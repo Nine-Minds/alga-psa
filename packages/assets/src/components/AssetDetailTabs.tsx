@@ -27,13 +27,13 @@ export const AssetDetailTabs: React.FC<AssetDetailTabsProps> = ({ asset }) => {
   // Determine initial active tab based on URL parameter
   const [activeTab, setActiveTab] = useState<string>(() => tabParam?.toLowerCase() || DEFAULT_TAB);
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const targetTab = tabParam?.toLowerCase() || DEFAULT_TAB;
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-    }
-  }, [tabParam, activeTab]);
+    setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
+  }, [tabParam]);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab parameter
@@ -61,7 +61,7 @@ export const AssetDetailTabs: React.FC<AssetDetailTabsProps> = ({ asset }) => {
   const tabs = [
     {
       id: 'service-history',
-      label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service History' }),
+      label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service history' }),
       icon: History,
       content: <ServiceHistoryTab asset={asset} />
     },
@@ -79,14 +79,14 @@ export const AssetDetailTabs: React.FC<AssetDetailTabsProps> = ({ asset }) => {
     },
     {
       id: 'related-assets',
-      label: t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related Assets' }),
+      label: t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related assets' }),
       icon: Network,
       content: <RelatedAssetsTab asset={asset} />
     },
     {
       id: 'documents-passwords',
       label: t('assetDetailTabs.tabs.documentsPasswords', {
-        defaultValue: 'Documents & Passwords'
+        defaultValue: 'Documents & passwords'
       }),
       icon: Lock,
       content: <DocumentsPasswordsTab asset={asset} />

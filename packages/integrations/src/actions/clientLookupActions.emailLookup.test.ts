@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const createTenantKnexMock = vi.fn();
 const getContactByEmailMock = vi.fn();
 const createContactMock = vi.fn();
+const findOrCreateContactAsMock = vi.fn();
 const createDefaultTaxSettingsMock = vi.fn();
 const publishWorkflowEventMock = vi.fn();
 
@@ -52,6 +53,11 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: hasPermissionMock,
 }));
 
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  findOrCreateContactAs: findOrCreateContactAsMock,
+  isContactEmailInUseError: (e: any) => e instanceof Error && (e as any).code === 'CONTACT_EMAIL_IN_USE',
+}));
+
 vi.mock('@alga-psa/shared/models/contactModel', () => ({
   ContactModel: {
     getContactByEmail: getContactByEmailMock,
@@ -83,6 +89,7 @@ describe('integration contact email lookup helpers', () => {
     createTenantKnexMock.mockReset();
     getContactByEmailMock.mockReset();
     createContactMock.mockReset();
+    findOrCreateContactAsMock.mockReset();
     createDefaultTaxSettingsMock.mockReset();
     publishWorkflowEventMock.mockReset();
     clientFirstMock.mockReset();
@@ -143,65 +150,89 @@ describe('integration contact email lookup helpers', () => {
     });
   });
 
-  it('returns the existing contact instead of creating a duplicate when create-or-find matches an additional email', async () => {
-    getContactByEmailMock.mockResolvedValue({
-      contact_name_id: 'contact-1',
-      full_name: 'Ada Lovelace',
-      email: 'ada@example.com',
-      client_id: 'client-1',
-      role: 'Engineer',
-      default_phone_number: '555-0100',
-      phone_numbers: [{ is_default: true, phone_number: '555-0100' }],
-      additional_email_addresses: [
-        {
-          contact_additional_email_address_id: 'additional-1',
-          email_address: 'ada.personal@example.com',
-          display_order: 0,
-        },
-      ],
-    });
+  it('create-or-find goes through the shared create command and returns its result unchanged', async () => {
+    const found = {
+      contact: { contact_name_id: 'contact-1', email: 'ada@example.com', client_id: 'client-1', client_name: 'Acme Corp' },
+      isNew: false,
+    };
+    findOrCreateContactAsMock.mockResolvedValue(found);
 
     const { createOrFindIntegrationContactByEmail } = await import('./clientLookupActions');
     const result = await createOrFindIntegrationContactByEmail({
-      email: 'ada.personal@example.com',
+      email: 'Ada.Personal@Example.com',
       clientId: 'client-1',
+      phone: ' 555-0100 ',
+      title: 'Engineer',
     });
 
-    expect(result).toMatchObject({
-      isNew: false,
-      contact: {
-        contact_name_id: 'contact-1',
-        email: 'ada@example.com',
-        client_name: 'Acme Corp',
-      },
+    expect(result).toBe(found);
+    expect(findOrCreateContactAsMock).toHaveBeenCalledTimes(1);
+    const [, params] = findOrCreateContactAsMock.mock.calls[0] as any[];
+    expect(params.tenant).toBe('tenant-123');
+    expect(params.actor).toMatchObject({ user_id: 'user-1' });
+    expect(params.authorizeActor).toBeUndefined();
+    expect(params.input).toEqual({
+      full_name: 'Ada Personal',
+      email: 'ada.personal@example.com',
+      client_id: 'client-1',
+      phone_numbers: [{ phone_number: '555-0100', canonical_type: 'work', is_default: true, display_order: 0 }],
+      role: 'Engineer',
+      is_inactive: false,
     });
     expect(createContactMock).not.toHaveBeenCalled();
   });
 
-  it('returns a user-safe action error when an existing email belongs to another client', async () => {
-    getContactByEmailMock.mockResolvedValue({
-      contact_name_id: 'contact-1',
-      full_name: 'Ada Lovelace',
-      email: 'ada@example.com',
-      client_id: 'client-2',
-      role: 'Engineer',
-      default_phone_number: null,
-      phone_numbers: [],
-      additional_email_addresses: [],
-    });
-
-    const { createOrFindIntegrationContactByEmail } = await import('./clientLookupActions');
-    const result = await createOrFindIntegrationContactByEmail({
-      email: 'ada@example.com',
-      clientId: 'client-1',
-    });
-
-    expect(result).toEqual({
+  it.each([
+    ['named client', new Error('EMAIL_EXISTS: This email is already associated with Acme Corp'), {
       actionError: 'This email is already associated with Acme Corp',
       messageKey: 'msp/integrations:errors.clientLookup.emailOnAnotherClientNamed',
       messageParams: { clientName: 'Acme Corp' },
-    });
+    }],
+    ['no client row name', new Error('EMAIL_EXISTS: This email is already associated with another client'), {
+      actionError: 'This email is already associated with another client',
+      messageKey: 'msp/integrations:errors.clientLookup.emailOnAnotherClient',
+    }],
+    ['no client assignment', new Error('EMAIL_EXISTS: A contact with this email address already exists in the system without a client assignment'), {
+      actionError: 'A contact with this email address already exists in the system without a client assignment',
+      messageKey: 'msp/integrations:errors.clientLookup.contactWithoutClient',
+    }],
+    ['generic in-use', Object.assign(new Error('EMAIL_EXISTS: This email address is already in use'), { code: 'CONTACT_EMAIL_IN_USE' }), {
+      actionError: 'This email is already associated with another client',
+      messageKey: 'msp/integrations:errors.clientLookup.emailOnAnotherClient',
+    }],
+    ['rbac denial', new Error('Permission denied: Cannot create contacts'), {
+      actionError: 'You do not have permission to create contacts for this client',
+      messageKey: 'msp/integrations:errors.clientLookup.permissionDenied',
+    }],
+    ['scope denial', new Error('Permission denied: Cannot create contact'), {
+      actionError: 'You do not have permission to create contacts for this client',
+      messageKey: 'msp/integrations:errors.clientLookup.permissionDenied',
+    }],
+  ])('maps the command refusal (%s) to a user-safe action error', async (_label, error, expected) => {
+    findOrCreateContactAsMock.mockRejectedValue(error);
+
+    const { createOrFindIntegrationContactByEmail } = await import('./clientLookupActions');
+    const result = await createOrFindIntegrationContactByEmail({ email: 'ada@example.com', clientId: 'client-1' });
+
+    expect(result).toEqual(expected);
     expect(createContactMock).not.toHaveBeenCalled();
+  });
+
+  it('rethrows an unrelated command error unchanged', async () => {
+    const boom = new Error('connection reset');
+    findOrCreateContactAsMock.mockRejectedValue(boom);
+
+    const { createOrFindIntegrationContactByEmail } = await import('./clientLookupActions');
+    await expect(createOrFindIntegrationContactByEmail({ email: 'ada@example.com', clientId: 'client-1' })).rejects.toBe(boom);
+  });
+
+  it('createOrFindContact passes a command refusal through', async () => {
+    findOrCreateContactAsMock.mockRejectedValue(new Error('Permission denied: Cannot create contacts'));
+
+    const { createOrFindContact } = await import('./email-actions/emailActions');
+    const result = await createOrFindContact({ email: 'ada@example.com', client_id: 'client-1' } as any);
+
+    expect(result).toMatchObject({ messageKey: 'msp/integrations:errors.clientLookup.permissionDenied' });
   });
 
   it('integration email actions inherit additional-email lookup support through the client lookup helper', async () => {

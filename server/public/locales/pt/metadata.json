@@ -6,6 +6,9 @@
     "devices": {
       "title": "Meus dispositivos"
     },
+    "equipment": {
+      "title": "Meus equipamentos"
+    },
     "documents": {
       "title": "Documentos"
     },
@@ -50,6 +53,9 @@
           "title": "Configuração do cartão"
         }
       }
+    },
+    "checkouts": {
+      "title": "Empréstimos"
     },
     "clientSettings": {
       "description": "Gerencie as configurações da sua empresa",
@@ -99,6 +105,20 @@
     "layout": {
       "titleTemplate": "%s | Portal do cliente",
       "defaultTitle": "Painel | Portal do cliente"
+    },
+    "reports": {
+      "title": "Relatórios",
+      "description": "Relatórios que seu provedor disponibilizou para você",
+      "warranty": {
+        "title": "Vencimento da garantia"
+      },
+      "audits": {
+        "title": "Auditorias no local",
+        "detailTitle": "Auditoria no local"
+      },
+      "serviceSummary": {
+        "title": "Resumo de serviço"
+      }
     }
   },
   "msp": {
@@ -150,19 +170,19 @@
     },
     "inventory": {
       "counts": {
-        "title": "Contagens Cíclicas"
+        "title": "Contagens cíclicas"
       },
       "ghostUsage": {
-        "title": "Uso Fantasma"
+        "title": "Uso fantasma"
       },
       "loaners": {
-        "title": "Unidades de Empréstimo"
+        "title": "Unidades de empréstimo"
       },
       "locations": {
-        "title": "Localizações de Estoque"
+        "title": "Localizações de estoque"
       },
       "margin": {
-        "title": "Relatório de Margem"
+        "title": "Relatório de margem"
       },
       "stock": {
         "title": "Estoque"
@@ -171,10 +191,10 @@
         "title": "Transferências"
       },
       "units": {
-        "title": "Unidades de Estoque"
+        "title": "Unidades de estoque"
       },
       "vendorBills": {
-        "title": "Faturas de Fornecedores"
+        "title": "Faturas de fornecedores"
       },
       "vendors": {
         "title": "Fornecedores"
@@ -194,6 +214,9 @@
       "title": "Inventário",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor do estoque"
       }
     },
     "jobs": {
@@ -209,7 +232,7 @@
       "detail": {
         "tasks": {
           "detail": {
-            "title": "Tarefa do Projeto"
+            "title": "Tarefa do projeto"
           }
         },
         "fallbackTitle": "Detalhes do projeto",
@@ -254,6 +277,9 @@
       },
       "formBuilder": {
         "title": "Editor de formulário"
+      },
+      "submit": {
+        "title": "Enviar solicitação de serviço"
       }
     },
     "surveys": {
@@ -272,10 +298,13 @@
       "settings": {
         "title": "Configurações de pesquisas"
       },
-      "title": "Pesquisas"
+      "title": "Pesquisas",
+      "formBuilder": {
+        "title": "Formulário de resposta do inquérito"
+      }
     },
     "technicianDispatch": {
-      "title": "Alocação de Técnicos"
+      "title": "Alocação de técnicos"
     },
     "tickets": {
       "export": {
@@ -396,6 +425,13 @@
       "audits": {
         "title": "Auditorias de locais",
         "detailTitle": "Auditoria de local"
+      },
+      "licenses": {
+        "title": "Licenças",
+        "detailTitle": "Licença"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "createContact": {
@@ -494,7 +530,7 @@
       "runs": {
         "detail": {
           "layout": {
-            "title": "Execução do Fluxo de Trabalho"
+            "title": "Execução do fluxo de trabalho"
           }
         }
       },

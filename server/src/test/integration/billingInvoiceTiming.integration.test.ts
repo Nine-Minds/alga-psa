@@ -3223,7 +3223,7 @@ it('T104: generation blocks partially materialized client-cadence windows when e
     generateInvoiceForSelectionInput(blockedMember!.selectorInput),
   ).resolves.toEqual({
     actionError:
-      "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or check Billing > Service Periods, then preview again.",
+      "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic invoices page, or check Billing > Service periods, then preview again.",
     messageKey: 'msp/invoicing:manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED',
   });
 }, HOOK_TIMEOUT);

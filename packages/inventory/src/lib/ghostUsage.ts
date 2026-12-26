@@ -1,4 +1,8 @@
+import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import type { Knex } from 'knex';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
+import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   GhostClassificationResult,
   GhostClassificationVerdict,
@@ -10,6 +14,11 @@ import type {
 } from './ghostUsageTypes';
 
 type Db = Knex | Knex.Transaction;
+/**
+ * Limits the report to the clients the viewer may read, by ANDing a predicate onto the ticket root every
+ * funnel count and row list is built from. Omitted (or a no-op) for a viewer nothing narrows.
+ */
+export type NarrowGhostTickets = (builder: Knex.QueryBuilder, alias: string) => void;
 type CountRow = { count?: string | number | bigint };
 type RawCandidateRow = Omit<GhostUsageCandidateRow, 'ai_confidence' | 'closed_at'> & {
   ai_confidence: string | number | null;
@@ -27,16 +36,17 @@ function isBareDate(value: string): boolean {
 }
 
 function applyClosedDateFilters(
+  tenant: string,
   query: Knex.QueryBuilder,
   filters: GhostUsageFilters,
 ): Knex.QueryBuilder {
   if (filters.closedFrom) {
-    query.andWhere('t.closed_at', '>=', filters.closedFrom);
+    query.andWhere('t.closed_at', '>=', reportMidnight(tenant, filters.closedFrom, filters.timeZone));
   }
 
   if (filters.closedTo) {
     if (isBareDate(filters.closedTo)) {
-      query.andWhereRaw("t.closed_at < (?::date + interval '1 day')", [filters.closedTo]);
+      query.andWhere('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.closedTo), filters.timeZone));
     } else {
       query.andWhere('t.closed_at', '<=', filters.closedTo);
     }
@@ -45,7 +55,7 @@ function applyClosedDateFilters(
   return query;
 }
 
-function applyHardwareScope(query: Knex.QueryBuilder, filters: GhostUsageFilters): Knex.QueryBuilder {
+function applyHardwareScope(query: Knex.QueryBuilder, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
   const boardIds = nonEmptyIds(filters.boardIds);
   if (boardIds.length > 0) {
     query.andWhere(function () {
@@ -56,7 +66,9 @@ function applyHardwareScope(query: Knex.QueryBuilder, filters: GhostUsageFilters
   const categoryIds = nonEmptyIds(filters.categoryIds);
   if (categoryIds.length > 0) {
     query.andWhere(function () {
-      this.whereIn('t.category_id', categoryIds).orWhereIn('t.subcategory_id', categoryIds);
+      const parent = sameCategoryOrStandardCopy('t', 'category_id', categoryIds, tenant);
+      const child = sameCategoryOrStandardCopy('t', 'subcategory_id', categoryIds, tenant);
+      this.whereRaw(parent.sql, parent.bindings).orWhereRaw(child.sql, child.bindings);
     });
   }
 
@@ -82,7 +94,12 @@ function applyReviewAbsentPredicate(query: Knex.QueryBuilder, db: Db): Knex.Quer
   });
 }
 
-function baseClosedTicketQuery(db: Db, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
+function baseClosedTicketQuery(
+  db: Db,
+  tenant: string,
+  filters: GhostUsageFilters,
+  narrow?: NarrowGhostTickets,
+): Knex.QueryBuilder {
   const query = db('tickets as t')
     .leftJoin('statuses as s', function () {
       this.on('t.status_id', 's.status_id')
@@ -96,11 +113,17 @@ function baseClosedTicketQuery(db: Db, tenant: string, filters: GhostUsageFilter
       this.whereNull('s.name').orWhereRaw('LOWER(s.name) NOT IN (?, ?, ?)', ['cancelled', 'canceled', 'void']);
     });
 
-  return applyClosedDateFilters(query, filters);
+  narrow?.(query, 't');
+  return applyClosedDateFilters(tenant, query, filters);
 }
 
-function baseHardwareScopedQuery(db: Db, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
-  return applyHardwareScope(baseClosedTicketQuery(db, tenant, filters), filters);
+function baseHardwareScopedQuery(
+  db: Db,
+  tenant: string,
+  filters: GhostUsageFilters,
+  narrow?: NarrowGhostTickets,
+): Knex.QueryBuilder {
+  return applyHardwareScope(baseClosedTicketQuery(db, tenant, filters, narrow), tenant, filters);
 }
 
 async function countRows(query: Knex.QueryBuilder): Promise<number> {
@@ -142,8 +165,13 @@ function mapCandidateRow(row: RawCandidateRow): GhostUsageCandidateRow {
   };
 }
 
-function candidateRowsBase(db: Db, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
-  const query = baseHardwareScopedQuery(db, tenant, filters)
+function candidateRowsBase(
+  db: Db,
+  tenant: string,
+  filters: GhostUsageFilters,
+  narrow?: NarrowGhostTickets,
+): Knex.QueryBuilder {
+  const query = baseHardwareScopedQuery(db, tenant, filters, narrow)
     .leftJoin('boards as b', function () {
       this.on('t.board_id', 'b.board_id')
         .andOn('t.tenant', 'b.tenant');
@@ -194,22 +222,23 @@ export async function queryGhostUsageReport(
   tenant: string,
   filters: GhostUsageFilters = {},
   candidateCap = 500,
+  narrow?: NarrowGhostTickets,
 ): Promise<GhostUsageReportResult> {
   const cap = normalizeCap(candidateCap, 500);
 
-  const closedInScope = await countRows(baseClosedTicketQuery(trx, tenant, filters));
-  const hardwareScoped = await countRows(baseHardwareScopedQuery(trx, tenant, filters));
-  const withConsumption = await countRows(applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters), trx, true));
-  const candidatesCount = await countRows(applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters), trx, false));
+  const closedInScope = await countRows(baseClosedTicketQuery(trx, tenant, filters, narrow));
+  const hardwareScoped = await countRows(baseHardwareScopedQuery(trx, tenant, filters, narrow));
+  const withConsumption = await countRows(applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), trx, true));
+  const candidatesCount = await countRows(applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), trx, false));
 
-  const candidateRows = await candidateRowsBase(trx, tenant, filters)
+  const candidateRows = await candidateRowsBase(trx, tenant, filters, narrow)
     .andWhere(function () {
       this.whereNull('gr.review_id').orWhere('gr.disposition', 'pending');
     })
     .orderBy('t.closed_at', 'desc')
     .limit(cap);
 
-  const worklistRows = await candidateRowsBase(trx, tenant, filters)
+  const worklistRows = await candidateRowsBase(trx, tenant, filters, narrow)
     .andWhere('gr.disposition', 'confirmed')
     .orderBy('gr.reviewed_at', 'desc')
     .limit(200);
@@ -219,10 +248,18 @@ export async function queryGhostUsageReport(
     .where({ tenant, is_inactive: false })
     .orderBy('board_name', 'asc');
 
-  const categories = await trx('categories')
-    .select('category_id', 'category_name', 'parent_category')
-    .where({ tenant })
-    .orderBy('category_name', 'asc');
+  // R9: every ITIL board owns its own copy of each standard category, so this tenant-wide filter
+  // list keeps one entry per standard category instead of one per board.
+  const categories = dedupeStandardCategoriesForFilter(
+    await trx('categories')
+      .select('category_id', 'category_name', 'parent_category', 'board_id', 'standard_category_id')
+      .where({ tenant })
+      .orderBy('category_name', 'asc')
+  ).map(({ category_id, category_name, parent_category }) => ({
+    category_id,
+    category_name,
+    parent_category,
+  }));
 
   return {
     funnel: {

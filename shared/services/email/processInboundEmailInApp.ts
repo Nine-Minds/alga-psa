@@ -11,21 +11,30 @@ import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailW
 import { createHash, randomUUID } from 'node:crypto';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { extractEmailDomain, normalizeEmailAddress } from '../../lib/email/addressUtils';
+import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
 import {
   detectAutomatedInboundMessage,
   extractRelevantInboundHeaders,
   type AutomatedMessageSignal,
 } from '../../lib/email/automatedMessage';
+import { isMailboxOriginProven } from '../../lib/email/mailboxOrigin';
+import { classifySubjectPrefix } from '../../lib/email/subjectPrefix';
+import { buildMailboxOwnerReplyMetadata } from '../../lib/tickets/mailboxOwnerReply';
 import {
   checkInboundReopenRateLimit,
   type InboundReopenRateLimitResult,
 } from './inboundReopenRateLimiter';
-import { processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
+import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
   blocksFromEmailBody,
 } from './inboundEmbeddedImageUrlRewrite';
+import {
+  hasSubstantiveReplyContent,
+  newTicketBodyForDescription,
+  replyBodyForComment,
+} from './inboundReplyBody';
 import {
   buildInboundWatchListRecipients,
   getActiveWatchListEmails,
@@ -53,16 +62,32 @@ import {
   type NotificationLoopDetectionResult,
 } from './notificationLoopDetection';
 import {
-  allowsContactSenderAttribution,
+  contactDkimAlignedFromEvidence,
+  trustedAuthBlocksFromEvidence,
   isMicrosoftIntraOrgSender,
   allowsInternalSenderAttribution,
-  verifySenderAuthentication,
+  senderAuthResultsFromEvidence,
 } from '../../lib/email/senderAuthVerification';
+import {
+  evaluateContactAttribution,
+  parseArcAuthenticationResults,
+  type ArcSealVerdict,
+  type InboundAuthTrustPolicy,
+} from '../../lib/email/authResultsChain';
 
 export interface ProcessInboundEmailInAppInput {
   tenantId: string;
   providerId: string;
   emailData: EmailMessageDetails;
+  /**
+   * The inbox's trusted-gateway policy and the ARC seal verdict computed from the
+   * raw MIME (see inboundAuthTrust.ts). Absent means mode `off`, i.e. only the
+   * receiving MTA's own Authentication-Results block can attribute a contact.
+   */
+  inboundAuthTrust?: {
+    policy: InboundAuthTrustPolicy;
+    arcSeal?: ArcSealVerdict | null;
+  };
 }
 
 async function logInboundSenderAuthFailure(input: {
@@ -75,11 +100,9 @@ async function logInboundSenderAuthFailure(input: {
   try {
     const { withAdminTransaction, tenantDb } = await import('@alga-psa/db');
     await withAdminTransaction(async (trx: any) => {
-      // audit_logs has a legacy trigger that derives tenant from this
-      // transaction-local GUC rather than from the insert payload.
-      await trx.raw("select set_config('app.current_tenant', ?, true)", [input.tenantId]);
       await tenantDb(trx, input.tenantId).table('audit_logs').insert({
         audit_id: randomUUID(),
+        tenant: input.tenantId,
         operation: 'inbound_email_internal_sender_auth_failed',
         table_name: 'email_providers',
         record_id: input.providerId,
@@ -116,7 +139,26 @@ export interface ProcessInboundEmailInAppOptions {
   };
 }
 
+/** Why a message from the connected mailbox's own address was not recorded on a ticket. */
+type OwnerReplyFailedGate =
+  | 'automated'
+  | 'not_a_reply'
+  | 'origin_unproven'
+  | 'co_managed_token'
+  | 'outbound_ledger'
+  | 'no_ticket_match'
+  | 'client_contact_address'
+  | 'narrower_audience'
+  | 'audience_refused';
+
 export interface ProcessInboundEmailInAppDiagnostics extends Record<string, unknown> {
+  /** Present only when the From is the connected mailbox address and the message has reply signals. */
+  ownerReply?: {
+    eligible: boolean;
+    failedGate: OwnerReplyFailedGate | null;
+    /** Nobody on the client side was addressed, so the reply was stored as an internal note. */
+    internalNote?: true;
+  };
   senderResolution?: {
     autoCreatedContactId: string | null;
     autoCreateSkipReason: 'auto_create_disabled' | 'auth_not_aligned' | 'automated' | 'provider_mailbox' | 'exists_elsewhere' | 'client_inactive' | 'error' | null;
@@ -173,7 +215,8 @@ export interface ProcessInboundEmailInAppDiagnostics extends Record<string, unkn
   /**
    * Present only when `outcome.reason === 'notification_loop'`: the composite
    * evidence that decided this was our own outbound notification looping back
-   * through a different connected mailbox, not genuine correspondence. See
+   * into a connected mailbox (directly, or through a group, alias or forwarding
+   * rule), not genuine correspondence. See
    * `notificationLoopDetection.ts` for what each field means.
    */
   notificationLoop?: NotificationLoopDetectionResult;
@@ -194,6 +237,8 @@ type ProcessInboundEmailInAppBaseResult =
       outcome: 'skipped';
       reason: 'missing_defaults' | 'invalid_email_data' | 'self_notification' | 'notification_loop' | 'rule_skip';
       rule?: { ruleId: string; ruleName: string };
+      /** A mailbox owner's reply that matched no ticket yet; the caller may look again (`nextTicketWaitMs`). */
+      ticketMayFollow?: true;
     }
   | {
       outcome: 'deduped';
@@ -256,6 +301,7 @@ type InboundReplyReopenPolicyContext = {
   inboundReplyReopenStatusId: string | null;
   inboundReplyAiAckSuppressionEnabled: boolean;
   clientId: string | null;
+  contactId: string | null;
   attributes: unknown;
 };
 
@@ -397,30 +443,6 @@ function extractConversationToken(parsedEmail: any): string | undefined {
   return undefined;
 }
 
-function stripAutomatedReplyMarkers(text: string): string {
-  return text
-    .replace(/\\?\[ALGA-REPLY-TOKEN[^\]\n\r]*(?:\])?/gi, ' ')
-    .replace(/ALGA-REPLY-TOKEN:[^\n\r]*/gi, ' ')
-    .replace(/ALGA-(?:TICKET|PROJECT|COMMENT|THREAD)-ID:[^\n\r]*/gi, ' ')
-    .replace(/---\s*Please reply above this line\s*---/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function hasSubstantiveReplyContent(parsedEmail: any, emailData: EmailMessageDetails): boolean {
-  const candidateText =
-    parsedEmail?.sanitizedText ??
-    parsedEmail?.text ??
-    emailData.body?.text ??
-    '';
-
-  if (String(candidateText).trim()) return stripAutomatedReplyMarkers(String(candidateText)).length > 0;
-  // HTML-only mail has no sanitizedText in the reply parser. Use its existing
-  // HTML text projection, without reviving quoted HTML when a text part exists.
-  if (emailData.body?.text?.trim()) return false;
-  return stripAutomatedReplyMarkers(htmlToVisibleText(parsedEmail?.sanitizedHtml ?? emailData.body?.html ?? '')).length > 0;
-}
-
 function normalizePositiveInteger(value: unknown, fallback: number): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed <= 0) {
@@ -487,6 +509,7 @@ async function loadInboundReplyPolicyContext(params: {
         'is_closed',
         'closed_at',
         'client_id',
+        'contact_name_id',
         'attributes',
       )
       .where('ticket_id', params.ticketId)
@@ -534,6 +557,7 @@ async function loadInboundReplyPolicyContext(params: {
       inboundReplyReopenStatusId: board?.inbound_reply_reopen_status_id ?? null,
       inboundReplyAiAckSuppressionEnabled: Boolean(board?.inbound_reply_ai_ack_suppression_enabled),
       clientId: ticket.client_id ?? null,
+      contactId: ticket.contact_name_id ?? null,
       attributes: ticket.attributes,
     };
   });
@@ -704,6 +728,78 @@ async function findExistingEmailComment(params: {
   });
 }
 
+/**
+ * A comment of this ticket stored from the same RFC Message-ID, whatever its source bytes. Only for
+ * a mailbox owner's reply, whose sent copy and group copy differ in bytes: for any other sender a
+ * reused Message-ID with a different digest is a different message (see findExistingEmailComment).
+ * `ownerReplyByUserId` narrows it to a reply already recorded for that user as mailbox owner.
+ */
+async function findExistingCommentByMessageId(params: {
+  tenantId: string;
+  ticketId: string;
+  messageId: string;
+  ownerReplyByUserId?: string;
+}): Promise<string | null> {
+  const forms = rfcMessageIdLookupForms(params.messageId);
+  if (forms.length === 0) return null;
+  return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
+    const query = db.table('comments as c')
+      .select('c.comment_id as commentId')
+      .where('c.ticket_id', params.ticketId)
+      .whereRaw("(c.metadata->'email'->>'messageId' = ANY(?) OR c.metadata->>'messageId' = ANY(?))", [forms, forms]);
+    if (params.ownerReplyByUserId) {
+      query.where('c.user_id', params.ownerReplyByUserId).whereRaw("c.metadata->'mailboxOwnerReply' IS NOT NULL");
+    }
+    const row = await query.first();
+    return row?.commentId ?? null;
+  });
+}
+
+async function isActiveUser(tenantId: string, userId: string): Promise<boolean> {
+  return withTenantAdminTransaction(tenantId, async (_trx: any, db: any) => {
+    const user = await db.table('users').where({ user_id: userId }).first('is_inactive');
+    return Boolean(user) && !user.is_inactive;
+  });
+}
+
+async function isInternalCommentThread(tenantId: string, threadId: string): Promise<boolean> {
+  return withTenantAdminTransaction(tenantId, async (_trx: any, db: any) => {
+    const thread = await db.table('comment_threads').where({ thread_id: threadId }).first('is_internal');
+    return Boolean(thread?.is_internal);
+  });
+}
+
+/** Those of the given addresses that belong to this tenant's own side: staff users and connected mailboxes. */
+async function findOwnSideAddresses(tenantId: string, addresses: string[]): Promise<Set<string>> {
+  return withTenantAdminTransaction(tenantId, async (_trx: any, db: any) => {
+    const users = await db.table('users')
+      .select('email')
+      .where({ user_type: 'internal' })
+      .whereRaw('lower(email) = ANY(?)', [addresses]);
+    const mailboxes = await db.table('email_providers')
+      .select('mailbox as email')
+      .whereRaw('lower(mailbox) = ANY(?)', [addresses]);
+    return new Set<string>([...users, ...mailboxes].map((row: any) => String(row.email).toLowerCase()));
+  });
+}
+
+/** Every address, primary and additional, of the contacts that own one of the given addresses. */
+async function findAddressesOfSameContacts(tenantId: string, addresses: string[]): Promise<string[]> {
+  if (addresses.length === 0) return [];
+  return withTenantAdminTransaction(tenantId, async (trx: any, db: any) => {
+    const contacts = await db.table('contacts')
+      .select('contacts.contact_name_id', 'contacts.email')
+      .where(function (this: any) {
+        for (const address of addresses) this.orWhere(contactEmailMatch(db, trx, address));
+      });
+    if (contacts.length === 0) return [];
+    const additional = await db.table('contact_additional_email_addresses')
+      .select('normalized_email_address as email')
+      .whereIn('contact_name_id', contacts.map((contact: any) => contact.contact_name_id));
+    return [...contacts, ...additional].map((row: any) => row.email).filter(Boolean);
+  });
+}
+
 async function findExistingEmailTicket(params: {
   tenantId: string;
   providerId: string;
@@ -749,12 +845,13 @@ async function cmTokenIsRequesterThread(tenantId: string, metadata: unknown): Pr
 async function resolveReplyTargetFromComment(params: {
   tenantId: string;
   commentId: string;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<{ ticketId: string; threadId: string; parentCommentId: string; namedConversation?: true } | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
-    const source = await db.table('comments')
-      .select('ticket_id as ticketId', 'thread_id as threadId')
-      .where({ comment_id: params.commentId })
-      .first();
+    const sourceQuery = db.table('comments')
+      .select('comments.ticket_id as ticketId', 'comments.thread_id as threadId', 'thread.conversation_id as conversationId')
+      .where({ 'comments.comment_id': params.commentId });
+    db.tenantJoin(sourceQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
+    const source = await sourceQuery.first();
 
     if (!source?.ticketId || !source?.threadId) {
       return null;
@@ -772,6 +869,7 @@ async function resolveReplyTargetFromComment(params: {
           ticketId: source.ticketId,
           threadId: source.threadId,
           parentCommentId: latest.parentCommentId,
+          ...(source.conversationId ? { namedConversation: true as const } : {}),
         }
       : null;
   });
@@ -780,10 +878,10 @@ async function resolveReplyTargetFromComment(params: {
 async function resolveReplyTargetFromCommentThread(params: {
   tenantId: string;
   threadId: string;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<ReplyTarget | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const thread = await db.table('comment_threads')
-      .select('ticket_id as ticketId', 'thread_id as threadId')
+      .select('ticket_id as ticketId', 'thread_id as threadId', 'conversation_id as conversationId')
       .where({ thread_id: params.threadId })
       .first();
 
@@ -798,6 +896,17 @@ async function resolveReplyTargetFromCommentThread(params: {
       .orderBy('comment_id', 'desc')
       .first();
 
+    // A named thread stays a match even with no comment left: "no match" would let the message
+    // fall through to another thread or a new ticket instead of being quarantined.
+    if (thread.conversationId) {
+      return {
+        ticketId: thread.ticketId,
+        threadId: thread.threadId,
+        parentCommentId: latest?.parentCommentId ?? null,
+        namedConversation: true,
+      };
+    }
+
     return latest?.parentCommentId
       ? {
           ticketId: thread.ticketId,
@@ -809,7 +918,13 @@ async function resolveReplyTargetFromCommentThread(params: {
 }
 
 type OutboundLogRow = { threadId: string | null; entityType: string | null; entityId: string | null };
-type ReplyTarget = { ticketId: string; threadId: string | null; parentCommentId: string | null };
+type ReplyTarget = {
+  ticketId: string;
+  threadId: string | null;
+  parentCommentId: string | null;
+  /** The matched thread belongs to a named conversation: quarantine, never write. */
+  namedConversation?: true;
+};
 
 // LEVERAGE: friction rfc-lookup-forms-bracketed — rfcMessageIdLookupForms yields bare + raw forms, but
 // email_sending_logs stores the bracketed header value, so callers re-derive the bracketed variant.
@@ -928,7 +1043,7 @@ async function resolveReplyTargetFromReferences(params: {
 async function resolveReplyTargetFromProviderThreadId(params: {
   tenantId: string;
   providerThreadId?: string | null;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<ReplyTarget | null> {
   const providerThreadId = params.providerThreadId?.trim();
   if (!providerThreadId) {
     return null;
@@ -1032,15 +1147,38 @@ export async function processInboundEmailInApp(
   const emailData = input.emailData;
   const dedupeKey = buildDedupeKey(input);
   const senderEmail = normalizeEmailAddress(emailData.from?.email);
-  const authenticationResultsHeader = Object.entries(emailData.headers ?? {}).find(
-    ([name]) => name.toLowerCase() === 'authentication-results'
-  )?.[1];
-  const senderAuthResults = verifySenderAuthentication(authenticationResultsHeader, senderEmail);
+  // The only sender-auth input is the evidence the ingestion path stamped. Raw
+  // Authentication-Results text in emailData.headers is diagnostics and is never parsed
+  // here; missing or untrusted evidence is null results (fail closed).
+  const senderAuthResults = senderAuthResultsFromEvidence(emailData.senderAuth, senderEmail);
+  const headerValue = (name: string) =>
+    Object.entries(emailData.headers ?? {}).find(([key]) => key.toLowerCase() === name)?.[1];
+  // Trusted-gateway policy: the receiving-MTA block comes from ingestion evidence only
+  // (never re-parsed from raw headers). ARC sets are seal-verified (arc-sealed) or vouched
+  // for by that trusted block's arc=pass (mta-arc-pass), so they are not a forgeable
+  // Authentication-Results source.
+  const contactAttribution = evaluateContactAttribution({
+    blocks: trustedAuthBlocksFromEvidence(emailData.senderAuth, senderEmail),
+    arcSets: parseArcAuthenticationResults(
+      { authenticationResults: headerValue('arc-authentication-results'), seal: headerValue('arc-seal') },
+      senderEmail
+    ),
+    arcSeal: input.inboundAuthTrust?.arcSeal ?? null,
+    policy: input.inboundAuthTrust?.policy ?? null,
+  });
   const isVerifiedListRewrite = Boolean(emailData.headers?.['x-resolved-original-sender']);
   // Same-M365-tenant mail has no Authentication-Results; Exchange's internal-auth stamp
   // stands in for aligned SPF/DKIM for both contact and internal-user attribution.
   const isTrustedIntraOrgSender = isMicrosoftIntraOrgSender(emailData.provider, emailData.headers);
-  const contactSenderTrusted = allowsContactSenderAttribution(senderAuthResults) || isVerifiedListRewrite || isTrustedIntraOrgSender;
+  // Independent raw-MIME DKIM (IMAP only) widens CONTACT attribution and nothing else: the
+  // internal-user gate and cm2 internalAttributionTrusted below read senderAuthResults only.
+  const contactSenderTrusted = contactAttribution.trusted
+    || contactDkimAlignedFromEvidence(emailData.senderAuth, senderEmail)
+    || isVerifiedListRewrite
+    || isTrustedIntraOrgSender;
+  // Set when a known contact matched the From address but authentication did not vouch
+  // for it; such an unverified address must not be added as a watcher (and so mailed).
+  let contactMatchDroppedForAuth = false;
   const durableExecution = options.durableExecution ?? null;
 
   const helperExecutionOptions = (kind: 'ticket' | 'comment'): InboundEmailExecutionOptions | undefined => {
@@ -1146,11 +1284,14 @@ export async function processInboundEmailInApp(
       return null;
     }
     if (contactSenderTrusted) return matched;
+    contactMatchDroppedForAuth = true;
     console.warn('processInboundEmailInApp: sender auth not aligned; discarding contact match', {
       tenantId, providerId, emailId: emailData.id, senderEmail,
       contactId: matched.contact_id ?? null,
       contactClientId: matched.client_id ?? null,
       authResults: senderAuthResults,
+      authSource: contactAttribution.source,
+      reason: contactAttribution.reason,
     });
     return null;
   };
@@ -1195,7 +1336,8 @@ export async function processInboundEmailInApp(
       })
     : undefined;
 
-  // Cross-mailbox notification-loop guard: runs before the narrower
+  // Notification-loop guard (another connected mailbox, or a group, alias or
+  // forwarding rule that delivers into this one): runs before the narrower
   // single-mailbox self_notification heuristics below (and before any
   // ticket/comment/watch-list mutation) because it is the most authoritative
   // signal available — a tenant-scoped ledger correlation, not a sender-string
@@ -1237,6 +1379,8 @@ export async function processInboundEmailInApp(
       tier: loopDetection.tier,
       matchedEntityType: loopDetection.matchedEntityType,
       matchedEntityId: loopDetection.matchedEntityId,
+      recipientIndependentMatch: loopDetection.evidence.recipientIndependentMatch,
+      notificationStamp: loopDetection.evidence.notificationStamp,
     });
     if (diagnostics) {
       diagnostics.threading.failureReason = 'notification_loop';
@@ -1244,7 +1388,10 @@ export async function processInboundEmailInApp(
     return withDiagnostics({ outcome: 'skipped', reason: 'notification_loop' }, diagnostics);
   }
 
-  if (conversationToken && !hasSubstantiveReplyContent(parsedEmail, emailData)) {
+  // Attachment submissions must reach the comment writer (response state and notifications)
+  // and artifact processing even when the parsed body is empty, as in the workflow path.
+  if (conversationToken && !emailData.attachments?.length
+    && !hasSubstantiveReplyContent(parsedEmail, emailData.body)) {
     console.info('processInboundEmailInApp: skipping token-only inbound email with no reply content', {
       tenantId,
       providerId,
@@ -1269,7 +1416,7 @@ export async function processInboundEmailInApp(
     Boolean(emailData.threadId) ||
     Boolean(emailData.references?.length);
 
-  if (senderIsProviderMailbox && hasReplySignals) {
+  const skipOwnMailboxMessage = (failedGate: OwnerReplyFailedGate): ProcessInboundEmailInAppResult => {
     console.info('processInboundEmailInApp: skipping self-sent notification email', {
       tenantId,
       providerId,
@@ -1280,12 +1427,80 @@ export async function processInboundEmailInApp(
       hasInReplyTo: Boolean(emailData.inReplyTo),
       hasThreadId: Boolean(emailData.threadId),
       hasReferences: Boolean(emailData.references?.length),
+      failedGate,
     });
     if (diagnostics) {
+      diagnostics.ownerReply = { eligible: false, failedGate };
       diagnostics.threading.failureReason = 'self_notification';
     }
-    return withDiagnostics({ outcome: 'skipped', reason: 'self_notification' }, diagnostics);
+    return withDiagnostics({
+      outcome: 'skipped',
+      reason: 'self_notification',
+      ...(failedGate === 'no_ticket_match' ? { ticketMayFollow: true as const } : {}),
+    }, diagnostics);
+  };
+
+  // A message from the connected mailbox's own address is one of our notifications, another
+  // tool's notice, or the owner answering a ticket email from their mail client. Only the last
+  // may continue, and only onto an existing ticket: every gate that fails keeps the skip.
+  const isOwnerReply = senderIsProviderMailbox && hasReplySignals;
+  if (isOwnerReply) {
+    if (detectAutomatedInboundMessage(emailData).isAutomated) return skipOwnMailboxMessage('automated');
+    // Forwards go to a third party; notices carry no reply prefix.
+    if (classifySubjectPrefix(emailData.subject) !== 'reply') return skipOwnMailboxMessage('not_a_reply');
+    if (!isMailboxOriginProven(emailData)) return skipOwnMailboxMessage('origin_unproven');
+    if (conversationToken && classifyReplyToken(conversationToken) !== 'native') {
+      return skipOwnMailboxMessage('co_managed_token');
+    }
+    const [sentByUs] = await findOutboundLogRowsForMessageIds(tenantId, [emailData.id]);
+    if (sentByUs) return skipOwnMailboxMessage('outbound_ledger');
+    if (diagnostics) diagnostics.ownerReply = { eligible: true, failedGate: null };
   }
+
+  /**
+   * The author of a proven owner reply: the active internal user of the mailbox address, or null
+   * for a neutral author (shared mailbox). An address that is a client contact is refused.
+   */
+  const resolveOwnerReplyAuthor = async (ticketId: string) => {
+    const matched = senderEmail ? await findContactByEmail(senderEmail, tenantId, { ticketId }) : null;
+    if (matched && matched.user_type !== 'internal') return 'client_contact' as const;
+    return matched?.user_id && (await isActiveUser(tenantId, matched.user_id)) ? matched : null;
+  };
+
+  /** To and Cc of the owner's reply, without the mailbox itself. */
+  const ownerReplyRecipients = isOwnerReply
+    ? Array.from(new Set(
+        [...(emailData.to ?? []), ...(emailData.cc ?? [])]
+          .map((recipient) => normalizeEmailAddress(recipient.email))
+          .filter((email): email is string => Boolean(email) && email !== senderEmail)
+      ))
+    : [];
+
+  /**
+   * Whether the owner's reply was addressed to anyone on the client side of the ticket: its
+   * contact, a contact of its client, a watcher or a one-off recipient. If not, recording the reply
+   * as public would show the client a message that was never sent to them. Colleagues and our own
+   * mailboxes do not count even when they watch the ticket.
+   */
+  const ownerReplyReachedClientSide = async (
+    ticketId: string,
+    policyContext: InboundReplyReopenPolicyContext | null,
+    oneOffRecipients: Set<string>
+  ): Promise<boolean> => {
+    if (!policyContext || ownerReplyRecipients.length === 0) return false;
+
+    const ownSide = await findOwnSideAddresses(tenantId, ownerReplyRecipients);
+    const watchers = getActiveWatchListEmails(policyContext.attributes);
+    for (const address of ownerReplyRecipients) {
+      if (ownSide.has(address)) continue;
+      if (watchers.includes(address) || oneOffRecipients.has(address)) return true;
+      const contact = await findContactByEmail(address, tenantId, { ticketId });
+      if (!contact?.contact_id || contact.user_type === 'internal') continue;
+      if (contact.contact_id === policyContext.contactId) return true;
+      if (policyContext.clientId && contact.client_id === policyContext.clientId) return true;
+    }
+    return false;
+  };
 
   const buildCommentEmailMetadata = (options: {
     matchedSenderEmail?: string | null;
@@ -1314,6 +1529,13 @@ export async function processInboundEmailInApp(
     oneOffRecipients?: Set<string>
   ) => {
     if (matchedContactId || !senderEmail || senderIsProviderMailbox) {
+      return [] as TicketWatchListRecipientInput[];
+    }
+
+    // The From address matched a contact but failed authentication: it may be
+    // spoofed, so it is neither a watcher nor a notification recipient. The
+    // address stays in the message metadata, and the Default Contact is untouched.
+    if (contactMatchDroppedForAuth) {
       return [] as TicketWatchListRecipientInput[];
     }
 
@@ -1431,7 +1653,21 @@ export async function processInboundEmailInApp(
     authorizedRequesterClientId?: string;
     /** The audience the answered notification was sent with, when its reply token recorded one. */
     notificationAudience?: CommentAudience | null;
+    namedConversation?: boolean;
   }): Promise<ProcessInboundEmailInAppResult | null> => {
+    // First, for every sender: a native match on a named conversation's thread is quarantined
+    // before dedupe, reopen, new-ticket reroute, watch list or internal-thread retargeting.
+    if (params.namedConversation) {
+      return quarantined({
+        reason: 'reply_to_named_conversation',
+        ticketId: params.ticketId,
+        matchedBy: params.matchedBy,
+        securityEvent: {
+          name: 'inbound_reply_to_named_conversation',
+          details: { tenantId, providerId, ticketId: params.ticketId, emailId: emailData.id, matchedBy: params.matchedBy },
+        },
+      });
+    }
     let matchedSenderContact: Awaited<ReturnType<typeof resolveSenderContact>> | undefined;
     if (params.authorizedRequesterContactId) {
       try {
@@ -1453,13 +1689,7 @@ export async function processInboundEmailInApp(
         matchedBy: params.matchedBy,
       });
     }
-    const existingCommentId = await findExistingEmailComment({
-      tenantId,
-      ticketId: params.ticketId,
-      messageId: emailData.id,
-      sourceSha256: emailData.sourceSha256,
-    });
-    if (existingCommentId) {
+    const dedupedByComment = (existingCommentId: string) => {
       if (diagnostics) {
         diagnostics.threading.matchedCommentId = existingCommentId;
         diagnostics.threading.failureReason = 'deduped';
@@ -1470,22 +1700,48 @@ export async function processInboundEmailInApp(
         ticketId: params.ticketId,
         commentId: existingCommentId,
       }, diagnostics);
-    }
+    };
+    const existingCommentId = isOwnerReply
+      ? await findExistingCommentByMessageId({ tenantId, ticketId: params.ticketId, messageId: emailData.id })
+      : await findExistingEmailComment({
+          tenantId,
+          ticketId: params.ticketId,
+          messageId: emailData.id,
+          sourceSha256: emailData.sourceSha256,
+        });
+    if (existingCommentId) return dedupedByComment(existingCommentId);
 
     const oneOffRecipients = await loadTicketOneOffRecipients(tenantId, params.ticketId);
 
-    const parsedHtml = parsedEmail?.sanitizedHtml ?? emailData.body?.html;
-    const parsedText = parsedEmail?.sanitizedText ?? emailData.body?.text;
+    const { html: parsedHtml, text: parsedText } = replyBodyForComment(parsedEmail, emailData.body);
     const blocks = await blocksFromEmailBody({
       html: parsedHtml,
       text: parsedText,
     });
     const serializedBlocks = JSON.stringify(blocks);
-    if (!matchedSenderContact) matchedSenderContact = await resolveSenderContact({ ticketId: params.ticketId });
+    if (isOwnerReply) {
+      const ownerAuthor = await resolveOwnerReplyAuthor(params.ticketId);
+      if (ownerAuthor === 'client_contact') return skipOwnMailboxMessage('client_contact_address');
+      matchedSenderContact = ownerAuthor;
+    } else if (!matchedSenderContact) {
+      matchedSenderContact = await resolveSenderContact({ ticketId: params.ticketId });
+    }
     const senderContact = matchedSenderContact;
     const matchedSenderIsInternalUser = senderContact?.user_type === 'internal';
+    // A shared mailbox's reply has no user but is still ours, never a client's.
+    const authorIsInternal = matchedSenderIsInternalUser || isOwnerReply;
     const matchedSenderContactId = senderContact?.contact_id || undefined;
-    const senderKind = matchedSenderIsInternalUser ? 'internal' : 'client';
+    const senderKind = authorIsInternal ? 'internal' : 'client';
+    if (matchedSenderIsInternalUser && !isOwnerReply && senderContact?.user_id) {
+      // The same reply can also reach another connected mailbox through a group.
+      const ownerReplyCommentId = await findExistingCommentByMessageId({
+        tenantId,
+        ticketId: params.ticketId,
+        messageId: emailData.id,
+        ownerReplyByUserId: senderContact.user_id,
+      });
+      if (ownerReplyCommentId) return dedupedByComment(ownerReplyCommentId);
+    }
     if (matchedSenderIsInternalUser && isForwardedSenderResolutionEnabled()) {
       // Observability only: forwards into an existing thread keep the thread's client.
       try {
@@ -1532,8 +1788,9 @@ export async function processInboundEmailInApp(
           notificationAudience: params.notificationAudience,
         }))
       : null;
-    if (!matchedSenderIsInternalUser && params.notificationAudience && params.notificationAudience !== 'requester') {
-      return refuseReplyOutsideAudience();
+    const answersNarrowerAudience = Boolean(params.notificationAudience && params.notificationAudience !== 'requester');
+    if (!matchedSenderIsInternalUser && answersNarrowerAudience) {
+      return isOwnerReply ? skipOwnMailboxMessage('narrower_audience') : refuseReplyOutsideAudience();
     }
     const seatReply = replyAudience?.seat ? replyAudience : null;
 
@@ -1551,6 +1808,25 @@ export async function processInboundEmailInApp(
         ticketId: params.ticketId,
         error: error instanceof Error ? error.message : String(error),
       });
+    }
+
+    // Nobody on the client side was addressed: the reply becomes an internal note in its own thread.
+    let ownerReplyAsInternalNote = false;
+    let ownerReplyIsInternal = false;
+    if (isOwnerReply) {
+      // A reply into an internal thread inherits it from the parent comment and stays internal.
+      ownerReplyIsInternal = seatReply
+        ? seatReply.audience !== 'requester'
+        : Boolean(params.parentCommentId && params.threadId && (await isInternalCommentThread(tenantId, params.threadId)));
+      if (!ownerReplyIsInternal) {
+        if (answersNarrowerAudience) return skipOwnMailboxMessage('narrower_audience');
+        if (!(await ownerReplyReachedClientSide(params.ticketId, policyContext, oneOffRecipients))) {
+          // A seat technician works for the client: no audience of theirs excludes the client side.
+          if (seatReply) return skipOwnMailboxMessage('audience_refused');
+          ownerReplyAsInternalNote = true;
+          ownerReplyIsInternal = true;
+        }
+      }
     }
 
     if (params.matchedBy === 'thread_headers') {
@@ -1596,7 +1872,7 @@ export async function processInboundEmailInApp(
 
       if (
         !senderIsTicketClientContact
-        && !matchedSenderIsInternalUser
+        && !authorIsInternal
         && !senderIsActiveWatcher
         && !senderIsOneOffRecipient
       ) {
@@ -1661,7 +1937,9 @@ export async function processInboundEmailInApp(
     };
 
     let shouldReopen = false;
-    if (policyContext?.ticketIsClosed) {
+    // The reopen policy is for a client asking for more work. The mailbox owner's own answer is
+    // recorded on the closed ticket as it is: no reopen and no reroute to a new ticket.
+    if (policyContext?.ticketIsClosed && !isOwnerReply) {
       if (!policyContext.inboundReplyReopenEnabled) {
         decisionMetadata.action = 'comment_only';
       } else {
@@ -1799,7 +2077,7 @@ export async function processInboundEmailInApp(
           buildUnmatchedSenderWatchListRecipients(matchedSenderContactId ?? null, oneOffRecipients)
         );
     let replyParentCommentId = params.parentCommentId ?? null;
-    if (!matchedSenderIsInternalUser) {
+    if (!authorIsInternal) {
       const retarget = await retargetAwayFromInternalThread({
         tenantId,
         ticketId: params.ticketId,
@@ -1819,14 +2097,21 @@ export async function processInboundEmailInApp(
       }
       replyParentCommentId = retarget.parentCommentId;
     }
+    const mailboxOwnerReply = isOwnerReply
+      ? buildMailboxOwnerReplyMetadata(emailData, await findAddressesOfSameContacts(tenantId, ownerReplyRecipients))
+      : null;
     const commentId = await createCommentFromEmail(
       {
         ticket_id: params.ticketId,
         content: serializedBlocks,
-        parent_comment_id: seatReply && !seatReply.joinThread ? undefined : replyParentCommentId ?? undefined,
+        // A comment takes the visibility of its parent's thread, so the note never joins a public one.
+        parent_comment_id: ownerReplyAsInternalNote || (seatReply && !seatReply.joinThread)
+          ? undefined
+          : replyParentCommentId ?? undefined,
+        ...(ownerReplyAsInternalNote ? { is_internal: true } : {}),
         ...(seatReply ? { audience: { author: seatReply.author, audience: seatReply.audience } } : {}),
         source: 'email',
-        author_type: matchedSenderIsInternalUser ? 'internal' : 'contact',
+        author_type: authorIsInternal ? 'internal' : 'contact',
         author_id: senderContact?.user_id,
         contact_id: matchedSenderIsInternalUser ? undefined : matchedSenderContactId,
         metadata: {
@@ -1841,6 +2126,7 @@ export async function processInboundEmailInApp(
             warnings: parsedEmail?.warnings,
           },
           inboundReopenDecision: decisionMetadata,
+          ...(mailboxOwnerReply ? { mailboxOwnerReply } : {}),
         },
         inboundReplyEvent: {
           messageId: normalizeRfc822MessageId(emailData.id) ?? emailData.id,
@@ -1860,7 +2146,13 @@ export async function processInboundEmailInApp(
       },
       tenantId,
       ...helperExtraArgs('comment')
-    );
+    ).catch((error: any) => {
+      // In a co-managed workspace the writer refuses a staff comment that names no audience, before
+      // it writes anything. For an owner reply that means skip, not a failed message to retry.
+      if (isOwnerReply && ['COMMENT_AUDIENCE_INVALID', 'CO_MANAGED_AUDIENCE_REQUIRED'].includes(error?.code)) return null;
+      throw error;
+    });
+    if (commentId === null) return skipOwnMailboxMessage('audience_refused');
 
     if (skipInlineArtifacts) {
       // Artifacts become durable `inbound_email_artifacts` manifest rows created
@@ -1874,12 +2166,13 @@ export async function processInboundEmailInApp(
         emailData,
         scopeLabel: 'reply',
         clientVisibleAttachments: Boolean(
-          !matchedSenderIsInternalUser
+          !authorIsInternal
           && senderContact?.client_id
           && policyContext?.clientId
           && senderContact?.client_id === policyContext.clientId
         ),
         clientVisibleEmbeddedImages: () => isClientVisibleComment(tenantId, commentId),
+        staffOnly: ownerReplyIsInternal,
       });
       await applyEmbeddedImageUrlMappingsToStoredBodies({
         tenantId,
@@ -1892,7 +2185,7 @@ export async function processInboundEmailInApp(
       });
     }
 
-    await upsertWatchListBestEffort(params.ticketId, watchListRecipients);
+    if (!isOwnerReply) await upsertWatchListBestEffort(params.ticketId, watchListRecipients);
 
     console.info('processInboundEmailInApp: inbound threaded reply decision', {
       tenantId,
@@ -1905,6 +2198,7 @@ export async function processInboundEmailInApp(
 
     if (diagnostics) {
       diagnostics.threading.matchedCommentId = commentId;
+      if (ownerReplyAsInternalNote) diagnostics.ownerReply = { eligible: true, failedGate: null, internalNote: true };
     }
     return withDiagnostics({
       outcome: 'replied',
@@ -2003,7 +2297,8 @@ export async function processInboundEmailInApp(
           // participant, never through the native writer, so the audience is stamped on the thread.
           const writer = await coManagedInboundCommentSeam.resolve(tenantId);
           if (!writer) throw new InboundRetryLaterError('co-managed inbound writer is not available in this process; leaving the message to retry');
-          const text = (parsedEmail?.sanitizedText ?? emailData.body?.text ?? htmlToVisibleText(parsedEmail?.sanitizedHtml ?? emailData.body?.html ?? '')).trim();
+          const commentBody = replyBodyForComment(parsedEmail, emailData.body);
+          const text = (commentBody.text ?? htmlToVisibleText(commentBody.html ?? '')).trim();
           const written = await writer.write({
             tenant: tenantId,
             ticketId: admission.ticketId,
@@ -2063,6 +2358,7 @@ export async function processInboundEmailInApp(
           authorizedRequesterContactId,
           authorizedRequesterClientId,
           notificationAudience: readNotificationAudience(match.metadata),
+          namedConversation: replyTarget?.namedConversation,
         });
         if (handled) {
           return handled;
@@ -2090,6 +2386,7 @@ export async function processInboundEmailInApp(
   let threadedTicketId: string | null = null;
   let threadedParentCommentId: string | null = null;
   let threadedThreadId: string | null = null;
+  let threadedNamedConversation = false;
   if (!rerouteToNewTicket) {
     if (diagnostics) {
       diagnostics.threading.headerLookupAttempted = true;
@@ -2119,6 +2416,7 @@ export async function processInboundEmailInApp(
         threadedTicketId = threadTarget.ticketId;
         threadedParentCommentId = threadTarget.parentCommentId;
         threadedThreadId = threadTarget.threadId;
+        threadedNamedConversation = Boolean(threadTarget.namedConversation);
         if (diagnostics) {
           diagnostics.threading.headerLookupMatched = true;
           diagnostics.threading.headerLookupMissReason = null;
@@ -2172,11 +2470,15 @@ export async function processInboundEmailInApp(
       matchedBy: 'thread_headers',
       parentCommentId: threadedParentCommentId,
       threadId: threadedThreadId,
+      namedConversation: threadedNamedConversation,
     });
     if (handled) {
       return handled;
     }
   }
+
+  // The mailbox owner's reply never opens a ticket.
+  if (isOwnerReply) return skipOwnMailboxMessage('no_ticket_match');
 
   // New ticket path.
   // Inbound email rules run only here — replies that threaded above never reach
@@ -2519,8 +2821,12 @@ export async function processInboundEmailInApp(
     }
   }
 
-  const parsedHtml = parsedEmail?.sanitizedHtml ?? emailData.body?.html;
-  const parsedText = parsedEmail?.sanitizedText ?? emailData.body?.text;
+  // A forward is trimmed in the description (and the opening comment, which reuses these blocks)
+  // only when the raw MIME will be archived as the `original_email` artifact. Durable execution
+  // archives it after commit through an `original_email` manifest row that is always written, and
+  // its artifact worker re-parses the same staged source, so the same payload check holds there.
+  const archiveConfirmed = await canArchiveOriginalEmail(emailData);
+  const { html: parsedHtml, text: parsedText } = newTicketBodyForDescription(parsedEmail, emailData.body, { archiveConfirmed });
   const blocks = await blocksFromEmailBody({
     html: parsedHtml,
     text: parsedText,

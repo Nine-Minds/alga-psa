@@ -70,7 +70,6 @@ export function discoverEnvironment(options = {}) {
     site,
     paths: {
       kubeconfig: options.kubeconfig || site?.kubeconfig || null,
-      talosconfig: options.talosconfig || site?.talosconfig || null,
     },
     nodeIp: discoveredNodeIp,
     appUrl: discoveredAppUrl,
@@ -89,7 +88,6 @@ export function selectDiscoveredSite(environment, siteId) {
     paths: {
       ...environment.paths,
       kubeconfig: environment.paths.kubeconfig || site.kubeconfig,
-      talosconfig: environment.paths.talosconfig || site.talosconfig,
     },
     nodeIp: environment.nodeIp || readTextIfExists(site.nodeIpFile) || null,
     appUrl: environment.appUrl || readTextIfExists(site.appUrlFile) || null,

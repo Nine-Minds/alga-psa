@@ -1,5 +1,8 @@
 'use client';
 
+import { buildSpendByProfileCsv } from '../../../lib/SpendByBillingProfileReportCsv';
+export { buildSpendByProfileCsv } from '../../../lib/SpendByBillingProfileReportCsv';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight, Download, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -10,15 +13,20 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
+import { PrintableDocument } from '@alga-psa/ui/components/PrintableDocument';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { downloadCsv } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import {
   getChargesForBillingProfile,
@@ -46,9 +54,12 @@ import { billingProfileSourceSentence } from '@alga-psa/ui/lib/billingProfileAtt
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
+
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
-interface SpendByBillingProfileReportProps {
+interface SpendByBillingProfileReportProps extends HostedReportProps {
+  initialCompare?: boolean;
+  onCompareChange?: (compare: boolean) => void;
   clientId: string;
 }
 
@@ -64,6 +75,13 @@ function lastCompleteMonth(today = new Date()): { start: string; end: string } {
   };
 }
 
+/** The day after a calendar day, for turning an inclusive end bound into the action's exclusive one. */
+function dayAfter(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 /** The equally long window immediately before `range` — the natural comparison. */
 function precedingWindow(range: { start: string; end: string }): { start: string; end: string } {
   const start = new Date(`${range.start}T00:00:00Z`);
@@ -75,25 +93,32 @@ function precedingWindow(range: { start: string; end: string }): { start: string
   };
 }
 
-function toCsv(rows: string[][]): string {
-  const escape = (cell: string) =>
-    /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
-  return rows.map((row) => row.map(escape).join(',')).join('\n');
-}
-
-export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileReportProps) {
+export function SpendByBillingProfileReport({ clientId, hostedRange, initialCompare = false, onCompareChange }: SpendByBillingProfileReportProps) {
   const { t } = useTranslation('msp/billing');
-  const { formatCurrency } = useFormatters();
-  const { isSegmented, isLoading: profilesLoading } = useClientBillingProfiles(
-    clientId,
-    loadBillingProfiles,
-  );
+  const { formatCurrency, formatCalendarDate } = useFormatters();
+  const {
+    profiles,
+    isSegmented,
+    isLoading: profilesLoading,
+    error: profilesError,
+    refresh: refreshProfiles,
+  } = useClientBillingProfiles(clientId, loadBillingProfiles);
 
-  const [range, setRange] = useState(() => lastCompleteMonth());
-  const [compare, setCompare] = useState(false);
+  // Hosted in the reports hub the window is the hub's (and the URL's); standalone this report keeps
+  // its own from/to pickers and defaults to the last complete month.
+  const hosted = hostedRange !== undefined;
+  const [ownRange, setOwnRange] = useState(() => lastCompleteMonth());
+  const range = useMemo(
+    // The action's end bound is exclusive, so the hub's inclusive last day is pushed one day out.
+    () => (hostedRange ? { start: hostedRange.from, end: dayAfter(hostedRange.to) } : ownRange),
+    [hostedRange?.from, hostedRange?.to, ownRange],
+  );
+  const setRange = setOwnRange;
+  const [compare, setCompare] = useState(initialCompare);
   const [result, setResult] = useState<SpendByProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [expandedProfileId, setExpandedProfileId] = useState<string | null>(null);
   const [charges, setCharges] = useState<SpendByProfileChargeRow[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
@@ -101,6 +126,7 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setNoAccess(null);
     try {
       const comparison = compare ? precedingWindow(range) : null;
       const response = await getSpendByBillingProfile({
@@ -111,7 +137,14 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
         comparisonPeriodEnd: comparison?.end ?? null,
       });
       if (isReturnedActionError(response)) {
-        setError(getErrorMessage(response));
+        // A refusal from the report catalog — plan floor, missing permission, a client outside the
+        // viewer's scope — is a boundary, not a fault: it reads as the catalogued sentence in place of
+        // the table. A real failure keeps the red alert above the pickers that can fix it.
+        if (isReportAccessRefusal(response)) {
+          setNoAccess(getErrorMessage(response));
+        } else {
+          setError(getErrorMessage(response));
+        }
         setResult(null);
         return;
       }
@@ -161,42 +194,18 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
 
   const grandTotal = (result?.rows ?? []).reduce((sum, row) => sum + row.total, 0);
 
-  const handleExport = () => {
-    if (!result) return;
-    const header = [
-      t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
-      t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
-      t('spendByProfile.columns.net', { defaultValue: 'Net' }),
-      t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
-      t('spendByProfile.columns.total', { defaultValue: 'Total' }),
-      t('spendByProfile.columns.unattributed', { defaultValue: 'Unattributed (fell back to default)' }),
-    ];
-    if (result.comparison) {
-      header.push(t('spendByProfile.columns.priorTotal', { defaultValue: 'Prior period total' }));
-    }
-    const body = result.rows.map((row) => {
-      const cells = [
-        row.profileName,
-        String(row.chargeCount),
-        (row.netAmount / 100).toFixed(2),
-        (row.taxAmount / 100).toFixed(2),
-        (row.total / 100).toFixed(2),
-        (row.clientDefaultFallbackAmount / 100).toFixed(2),
-      ];
-      if (result.comparison) {
-        cells.push(((comparisonByProfileId.get(row.billingProfileId)?.total ?? 0) / 100).toFixed(2));
-      }
-      return cells;
-    });
+  // What is loaded, as a document: this screen's own Export button, the hub's Export CSV button and
+  // the printable page all read it, so none of the three can say something the others do not.
+  const exportDocument = useMemo(
+    () => (result ? buildSpendByProfileCsv(result, range, t) : null),
+    [result, range, t],
+  );
 
-    const blob = new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `spend-by-billing-profile-${range.start}-to-${range.end}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const handleExport = () => {
+    if (exportDocument) downloadCsv(exportDocument);
   };
+
+  useRegisterReportCsv(useMemo(() => (exportDocument ? () => exportDocument : null), [exportDocument]));
 
   const columns: ColumnDefinition<SpendByProfileRow>[] = [
     {
@@ -298,13 +307,76 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
   ];
 
   // F058 — no report for a client that has nothing to compare.
-  if (profilesLoading || !isSegmented) {
-    return null;
+  //
+  // On a client's billing view that means rendering nothing at all: a client with one billing profile
+  // must not see the feature exist. In the reports hub this report *is* the pane — the reader picked it
+  // by name and then named a client — so vanishing reads as a hung screen, with Print and Export CSV
+  // stuck disabled and no word why. Hosted, the pane says which case it is instead.
+  if (profilesLoading) {
+    return hosted ? <Skeleton className="h-40 w-full" /> : null;
+  }
+  if (!isSegmented) {
+    if (!hosted) return null;
+    return (
+      <Card className="border-0 p-0 shadow-none">
+        {profilesError ? (
+          // A read that failed is not a client with one profile, and must not be reported as one.
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="flex flex-wrap items-center gap-3">
+              {t('spendByProfile.profilesFailed', {
+                defaultValue: "This client's billing profiles could not be loaded, so there is nothing to compare yet.",
+              })}
+              <Button
+                id="retry-spend-by-profile-profiles"
+                variant="outline"
+                size="sm"
+                onClick={() => void refreshProfiles()}
+              >
+                <RefreshCw className="mr-1 h-4 w-4" />
+                {t('common.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <p id="spend-by-profile-single-profile" className="text-sm text-[rgb(var(--color-text-600))]">
+            {profiles.length === 1
+              ? t('spendByProfile.singleProfile', {
+                  defaultValue:
+                    'Every charge for this client is billed through its only profile, {{profile}}, so there is nothing to compare. Pick a client billed through more than one profile.',
+                  profile: profiles[0].name,
+                })
+              : t('spendByProfile.noProfiles', {
+                  defaultValue: 'This client has no billing profile yet, so there is no spend to break down.',
+                })}
+          </p>
+        )}
+      </Card>
+    );
+  }
+
+  // The catalog refusing this role, this plan, or this client as one outside the viewer's scope: the
+  // catalogued sentence stands in for the table. The window pickers go with it — no date they offer
+  // changes the answer — and the red alert is kept for failures a reader can actually act on.
+  if (noAccess) {
+    return (
+      <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-6'}>
+        {hosted ? null : (
+          <h3 className="mb-2 text-lg font-semibold">
+            {t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
+          </h3>
+        )}
+        <p id="spend-by-profile-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+          {noAccess}
+        </p>
+      </Card>
+    );
   }
 
   return (
-    <Card className="p-6">
+    <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-6'}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        {hosted ? null : (
         <div>
           <h3 className="text-lg font-semibold">
             {t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
@@ -316,7 +388,10 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
             })}
           </p>
         </div>
+        )}
         <div className="flex flex-wrap items-end gap-3">
+          {hosted ? null : (
+          <>
           <div>
             <Label htmlFor="spend-by-profile-start">
               {t('spendByProfile.from', { defaultValue: 'From' })}
@@ -341,24 +416,29 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
               }
             />
           </div>
+          </>
+          )}
           <SwitchWithLabel
+            id="spend-by-profile-compare"
             label={t('spendByProfile.comparePrevious', { defaultValue: 'Compare to previous period' })}
             checked={compare}
-            onCheckedChange={setCompare}
+            onCheckedChange={(value) => { setCompare(value); onCompareChange?.(value); }}
           />
           <Button id="refresh-spend-by-profile" variant="outline" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-4 w-4" />
             {t('common.refresh', { defaultValue: 'Refresh' })}
           </Button>
-          <Button
-            id="export-spend-by-profile"
-            variant="outline"
-            disabled={!result || result.rows.length === 0}
-            onClick={handleExport}
-          >
-            <Download className="mr-1 h-4 w-4" />
-            {t('common.export', { defaultValue: 'Export' })}
-          </Button>
+          {hosted ? null : (
+            <Button
+              id="export-spend-by-profile"
+              variant="outline"
+              disabled={!result || result.rows.length === 0}
+              onClick={handleExport}
+            >
+              <Download className="mr-1 h-4 w-4" />
+              {t('common.export', { defaultValue: 'Export' })}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -422,6 +502,23 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
           )}
         </div>
       )}
+
+      {/* The printable page. The table on screen is app chrome the print stylesheet strips, and with no
+          print region at all the hub's Print button beside this report would print a blank sheet. */}
+      <PrintableDocument
+        id="spend-by-billing-profile-print-region"
+        title={t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
+        // The bounds in the reader's own date format: a printed page is no place for ISO days.
+        subtitle={
+          hostedRange
+            ? `${formatCalendarDate(hostedRange.from)} – ${formatCalendarDate(hostedRange.to)}`
+            : `${formatCalendarDate(range.start)} – ${formatCalendarDate(range.end)}`
+        }
+        document={exportDocument}
+        emptyMessage={t('spendByProfile.empty', {
+          defaultValue: 'No finalized charges for this client in the selected period.',
+        })}
+      />
     </Card>
   );
 }

@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Lägg till",
-      "cancel": "Avbryt",
       "configure": "Konfigurera",
       "delete": "Radera",
       "edit": "Redigera",
       "openMenu": "Öppna meny",
       "remove": "Ta bort",
-      "reset": "Återställ",
-      "save": "Spara",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…"
+      "reset": "Återställ"
     },
     "errors": {
       "errorWithMessage": "Fel: {{message}}"
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Avbryt",
       "createPreset": "Skapa förinställning för avtalsrad",
-      "saving": "Sparar…",
       "updatePreset": "Uppdatera förinställning för avtalsrad"
     },
     "basics": {
@@ -702,7 +696,10 @@
         "defaultConfigType": "Förvald",
         "standard": "Standard",
         "custom": "Anpassad",
-        "unreviewed": "Ej granskad"
+        "unreviewed": "Ej granskad",
+        "fixed": "Fast",
+        "hourly": "Per timme",
+        "usage": "Förbrukning"
       },
       "billingMethod": {
         "fixed": "Fast pris",
@@ -823,6 +820,9 @@
       "missingField": "Ett obligatoriskt fält för avtalsraden saknas.",
       "missingFieldNamed": "Ett obligatoriskt fält för avtalsraden saknas: {{field}}.",
       "advanceTimingNotAllowed": "Fakturering i förskott är bara tillgänglig för fasta avtalsrader. Timbaserade rader och användningsrader faktureras alltid i efterskott, efter att arbetet har utförts.",
+      "clientCadenceFrequencyNotAllowed": "Den här raden faktureras enligt kundens faktureringsschema ({{cycle}}), så dess pris debiteras en gång per {{cycle}}-period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}}-period eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra kundens faktureringsschema.",
+      "clientCadenceFrequencyUnsupported": "En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra kundens faktureringsschema.",
       "versionConflict": "Den här avtalsraden har ändrats av någon annan sedan du började redigera. Ladda om den och gör om din ändring."
     },
     "templateLine": {

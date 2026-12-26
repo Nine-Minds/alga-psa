@@ -1,0 +1,618 @@
+{
+  "timeEntryList": {
+    "actions": {
+      "addEntry": "Voeg inskrywing by"
+    }
+  },
+  "common": {
+    "actions": {
+      "view": "Bekyk",
+      "cancel": "Kanselleer",
+      "reset": "Stel terug",
+      "delete": "Skrap",
+      "change": "Verander",
+      "select": "Kies",
+      "getStarted": "Begin",
+      "addItem": "Voeg item by",
+      "addEntry": "Inskrywing",
+      "addComment": "Voeg opmerking by",
+      "adding": "Voeg tans by…",
+      "approve": "Keur goed",
+      "reject": "Keur af",
+      "requestChanges": "Versoek wysigings",
+      "reverseApproval": "Trek goedkeuring terug",
+      "reopen": "Heropen",
+      "reopenForEdits": "Heropen vir wysigings",
+      "submitTimeSheet": "Dien tydstaat in",
+      "showDetails": "Wys besonderhede",
+      "hideDetails": "Versteek besonderhede",
+      "copyToAnotherDay": "Kopieer na ’n ander dag",
+      "viewDetails": "Bekyk besonderhede",
+      "manageTimePeriods": "Bestuur tydperke",
+      "selectWorkItem": "Kies werkitem",
+      "clearFilter": "Vee filter uit",
+      "remove": "Verwyder",
+      "clear": "Vee uit"
+    },
+    "states": {
+      "inProgress": "Aan die gang",
+      "submitted": "Ingedien",
+      "approved": "Goedgekeur",
+      "changesRequested": "Wysigings versoek",
+      "unknown": "Onbekend",
+      "current": "Huidig",
+      "active": "Aktief",
+      "addressed": "Afgehandel",
+      "changeRequested": "Wysiging versoek",
+      "loading": "Laai tans…"
+    },
+    "fallbacks": {
+      "na": "N.v.t.",
+      "none": "Geen inskrywings",
+      "notFound": "Nie gevind nie",
+      "untitled": "Sonder titel",
+      "unassigned": "Nie toegewys nie",
+      "noDueDate": "Geen sperdatum",
+      "noServiceSelected": "Geen diens gekies nie",
+      "noNotes": "Geen notas",
+      "noUserFound": "Geen gebruiker gevind nie"
+    },
+    "units": {
+      "hoursShort": "h",
+      "minutesShort": "min",
+      "hoursAbbrev": "h",
+      "dayOne": "dag",
+      "dayOther": "dae",
+      "percentBillable": "{{value}}% faktureerbaar"
+    },
+    "types": {
+      "all": "Alle tipes",
+      "ticket": "Ondersteuningskaartjie",
+      "tickets": "Ondersteuningskaartjies",
+      "projectTask": "Projektaak",
+      "projectTasks": "Projektake",
+      "interaction": "Interaksie",
+      "interactions": "Interaksies",
+      "adHocEntry": "Ad hoc-inskrywing",
+      "adHocEntries": "Ad hoc-inskrywings",
+      "billable": "Faktureerbaar"
+    }
+  },
+  "timeTracking": {
+    "subjectUserLabel": "Gebruiker"
+  },
+  "timeEntryProvider": {
+    "errors": {
+      "initialize": "Die tydinskrywings kon nie geïnisialiseer word nie."
+    }
+  },
+  "timePeriodList": {
+    "title": "Kies ’n tydperk",
+    "columns": {
+      "period": "Tydperk",
+      "status": "Status",
+      "hoursEntered": "Ure ingevoer",
+      "daysLogged": "Dae met inskrywings",
+      "lastEntry": "Laaste inskrywing",
+      "actions": "Aksies"
+    },
+    "lastEntry": {
+      "none": "Geen inskrywings"
+    },
+    "bulk": {
+      "selectedCount": "{{count}} gekies"
+    },
+    "delete": {
+      "success": "Tydstate verwyder: {{count}}",
+      "partialFailure": "Tydstate wat nie verwyder kon word nie: {{count}}",
+      "error": "Die tydstate kon nie verwyder word nie."
+    },
+    "removePeriod": {
+      "success": "Tydperke verwyder: {{count}}",
+      "partialFailure": "Tydperke wat nie verwyder kon word nie: {{count}}",
+      "error": "Die tydperke kon nie verwyder word nie."
+    },
+    "remove": {
+      "title": "Verwyder ongebruikte items",
+      "message": "Wil u die gekose tydperke verwyder ({{count}})? Ongebruikte betaaltydperke word vir die hele organisasie verwyder, saam met enige leë konseptydstate vir dié tydperke. Dit kan nie ongedaan gemaak word nie.",
+      "timesheetMessage": "Wil u die ongebruikte tydstate verwyder ({{count}})? Slegs leë konseptydstate word verwyder. Dit kan nie ongedaan gemaak word nie."
+    }
+  },
+  "timeEntryForm": {
+    "labels": {
+      "service": "Diens",
+      "date": "Datum",
+      "startTime": "Begintyd",
+      "endTime": "Eindtyd",
+      "duration": "Tydsduur",
+      "billable": "Faktureerbaar",
+      "notes": "Notas",
+      "deleteTimeEntry": "Skrap tydinskrywing",
+      "unsavedChanges": "Wysigings wat nog nie gestoor is nie",
+      "contractLine": "Kontrakreël",
+      "operational": "Operasioneel – word nie gefaktureer nie"
+    },
+    "placeholders": {
+      "selectService": "Kies ’n diens",
+      "searchServices": "Soek dienste…",
+      "selectDate": "Kies datum",
+      "addNotes": "Voeg notas by",
+      "selectContractLine": "Kies ’n kontrakreël"
+    },
+    "validation": {
+      "startBeforeEnd": "Die begintyd moet vroeër as die eindtyd wees.",
+      "endAfterStart": "Die eindtyd moet later as die begintyd wees.",
+      "durationMinimum": "Die tydsduur moet minstens 1 minuut wees.",
+      "minimumDuration": "Die minimum tydsduur is 1 minuut.",
+      "serviceRequired": "Kies ’n diens vir die tydinskrywing.",
+      "timePeriodRange": "Die datum moet binne die huidige tydperk ({{periodRange}}) val.",
+      "endAfterStartPicker": "Die eindtyd moet ná die begintyd wees.",
+      "durationSameDay": "Die tydinskrywing moet op dieselfde dag eindig.",
+      "endSameDay": "Die begin- en eindtyd moet op dieselfde dag val.",
+      "invalidTimeRange": "Voer ’n geldige begin- en eindtyd in.",
+      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie.",
+      "servicesLoadFailed": "Die dienste kon nie gelaai word nie. Maak dit toe en probeer weer."
+    },
+    "serviceSource": {
+      "task": "Verstekdiens van die taak",
+      "phase": "Verstekdiens van die fase",
+      "project": "Verstekdiens van die projek"
+    },
+    "options": {
+      "resolveContractLineLater": "Geen kontrakreël – word later bepaal",
+      "noServicesFound": "Geen dienste gevind nie"
+    }
+  },
+  "workItemPicker": {
+    "actions": {
+      "createAdHocEntry": "Skep ad hoc-inskrywing"
+    },
+    "placeholders": {
+      "search": "Soek werkitems…",
+      "adHocTitle": "Voer ’n titel vir die ad hoc-inskrywing in",
+      "startTime": "Begintyd",
+      "endTime": "Eindtyd"
+    },
+    "filters": {
+      "includeInactive": "Sluit onaktiewe items in",
+      "filters": "Filters",
+      "assignedTo": "Toegewys aan",
+      "assignedToMe": "Aan my toegewys",
+      "startDate": "Begindatum",
+      "endDate": "Einddatum"
+    },
+    "empty": {
+      "searching": "Soek tans…",
+      "noWorkItems": "Geen werkitems gevind nie"
+    },
+    "paymentWarningTitle": "Waarskuwing oor vereiste betaling",
+    "paymentWarning": "Die vereiste betaling vir ’n gemerkte faktureringsmylpaal van die projek is nog nie bevestig nie. Bevestig die betaling voordat u verder werk."
+  },
+  "workItemList": {
+    "meta": {
+      "assignedTo": "Toegewys aan: {{value}}",
+      "dueDate": "Sperdatum: {{value}}",
+      "contact": "Kontakpersoon: {{value}}",
+      "scheduledEnd": "Geskeduleerde einde: {{value}}"
+    },
+    "assignment": {
+      "oneUser": "1 gebruiker toegewys",
+      "multipleUsers": "{{count}} gebruikers toegewys",
+      "additionalUsers": "{{name}}, +{{count}} gebruiker",
+      "additionalUsersOther": "{{name}}, +{{count}} gebruikers"
+    },
+    "bundledUnder": "Gebundel → {{number}}",
+    "bundled": "Gebundel",
+    "pagination": {
+      "previous": "Vorige",
+      "next": "Volgende",
+      "pageInfo": "Bladsy {{current}} van {{total}} (totale aantal rekords: {{records}})"
+    },
+    "interactionType": "{{type}} • {{client}}",
+    "currentSelection": "Huidige werkitem"
+  },
+  "timeSheetHeader": {
+    "title": "Tydstaat",
+    "titleFor": "Tydstaat vir {{name}}",
+    "editedBy": "Gewysig deur {{name}}",
+    "aria": {
+      "previousWeek": "Vorige week",
+      "nextWeek": "Volgende week"
+    },
+    "pagination": {
+      "pageInfo": "Bladsy {{current}} van {{total}}"
+    },
+    "labels": {
+      "status": "Status:",
+      "grid": "Rooster",
+      "list": "Lys",
+      "showSuggestions": "Voorstelle"
+    }
+  },
+  "approval": {
+    "titleFor": "Goedkeuring van {{name}} se tydstaat",
+    "sections": {
+      "summary": "Opsomming",
+      "breakdownByWorkItemType": "Verdeling volgens tipe werkitem",
+      "dailyBreakdown": "Verdeling per dag",
+      "detailedEntries": "Gedetailleerde tydinskrywings",
+      "comments": "Opmerkings",
+      "timeEntryDetails": "Besonderhede van die tydinskrywing"
+    },
+    "labels": {
+      "period": "Tydperk",
+      "submitted": "Ingedien",
+      "total": "Totaal",
+      "billable": "Faktureerbaar",
+      "nonBillable": "Nie faktureerbaar nie",
+      "workItem": "Werkitem",
+      "service": "Diens",
+      "duration": "Tydsduur",
+      "notes": "Notas",
+      "entryChangeSuggestion": "Voorgestelde wysiging aan die inskrywing",
+      "approver": "Goedkeurder",
+      "employee": "Werknemer"
+    },
+    "table": {
+      "date": "Datum",
+      "workItem": "Werkitem",
+      "start": "Begin",
+      "end": "Einde",
+      "billable": "Faktureerbaar",
+      "status": "Status"
+    },
+    "comments": {
+      "changesRequestedHint": "(Wysigings is versoek. Lees die opmerkings.)",
+      "responsePlaceholder": "Tik u antwoord op die versoek om wysigings…",
+      "placeholder": "Voeg ’n opmerking by…",
+      "respondToChanges": "Beantwoord versoek"
+    },
+    "changeSuggestionPlaceholder": "Dui presies aan wat die werknemer in hierdie inskrywing moet regstel."
+  },
+  "approvalActions": {
+    "dialogs": {
+      "rejectTitle": "Keur tydstaat af",
+      "requestChangesTitle": "Versoek wysigings"
+    },
+    "labels": {
+      "rejectionReason": "Rede vir afkeuring"
+    },
+    "placeholders": {
+      "rejectionReason": "Voer die rede vir afkeuring in"
+    },
+    "confirm": {
+      "reject": "Bevestig afkeuring",
+      "changes": "Bevestig versoek om wysigings"
+    }
+  },
+  "comments": {
+    "placeholder": "Voeg ’n opmerking by…",
+    "responsePlaceholder": "Tik u antwoord op die versoek om wysigings…",
+    "respondToChanges": "Beantwoord versoek",
+    "loading": "Laai tans opmerkings…"
+  },
+  "feedback": {
+    "approverFeedback": "Terugvoer van die goedkeurder",
+    "viewHistory": "Bekyk terugvoergeskiedenis",
+    "approverOn": "{{name}} op {{value}}"
+  },
+  "managerDashboard": {
+    "access": {
+      "title": "Spanleiertoegang vereis",
+      "description": "U moet ’n spanleier wees om u spanlede se tydstate goed te keur.",
+      "goToTeamSettings": "Gaan na spaninstellings"
+    },
+    "title": "Goedkeuring van tydstate",
+    "actions": {
+      "hideApproved": "Versteek goedgekeurde tydstate",
+      "showApproved": "Wys goedgekeurde tydstate",
+      "bulkApproveSelected": "Keur seleksie goed",
+      "reverse": "Trek terug"
+    },
+    "columns": {
+      "select": "Kies",
+      "employee": "Werknemer",
+      "period": "Tydperk",
+      "status": "Status",
+      "actions": "Aksies"
+    },
+    "reverseApproval": {
+      "reason": "Goedkeuring deur bestuurder teruggetrek",
+      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}",
+      "unknownError": "Onbekende fout",
+      "confirmNamed": "Is u seker u wil die goedkeuring van {{name}} se tydstaat terugtrek?",
+      "confirm": "Is u seker u wil die goedkeuring van hierdie tydstaat terugtrek?"
+    },
+    "bulk": {
+      "actionBar": {
+        "selectedCount": "{{count}} gekies",
+        "clear": "Maak seleksie skoon"
+      }
+    }
+  },
+  "workItemDrawer": {
+    "errors": {
+      "genericTitle": "Fout met die laai van inhoud",
+      "genericDescription": "Probeer weer.",
+      "failedInteraction": "Die interaksiebesonderhede kon nie gelaai word nie.",
+      "interactionNotFound": "Die interaksie is nie gevind nie.",
+      "noUserSession": "Geen gebruikersessie is gevind nie.",
+      "failedTicket": "Die ondersteuningskaartjie kon nie gelaai word nie.",
+      "failedTask": "Die taak kon nie gelaai word nie.",
+      "failedTaskPhase": "Die taak se fase kon nie gelaai word nie.",
+      "failedTaskProjectMetadata": "Die projekmetadata vir die taak kon nie gelaai word nie.",
+      "failedAdHoc": "Die data vir die ad hoc-inskrywing kon nie gelaai word nie.",
+      "unsupportedType": "Hierdie tipe werkitem word nie ondersteun nie.",
+      "failedOpportunityStep": "Die data vir die stap in die verkoopsgeleentheid kon nie gelaai word nie."
+    },
+    "opportunityStep": {
+      "opportunity": "Verkoopsgeleentheid",
+      "client": "Kliënt",
+      "assignedTo": "Toegewys aan",
+      "openOpportunity": "Maak verkoopsgeleentheid oop"
+    }
+  },
+  "timeSheetClient": {
+    "errors": {
+      "delegationDisabled": "Tydinskrywing namens ander gebruikers is gedeaktiveer.",
+      "failedReopen": "Die tydstaat kon nie heropen word nie."
+    },
+    "reopen": {
+      "success": "Die tydstaat is vir wysigings heropen.",
+      "reason": "Heropen vir wysigings",
+      "title": "Heropen vir wysigings?",
+      "message": "Die tydstaat se status verander terug na “Wysigings versoek” sodat die tydinskrywings gewysig kan word."
+    }
+  },
+  "timeSheetTable": {
+    "empty": {
+      "title": "Geen werkitems op u tydstaat nie",
+      "description": "Voeg ’n nuwe werkitem by om u tyd vir hierdie week aan te teken.",
+      "getStarted": "Begin"
+    },
+    "reflectionLabel": "Datatabel vir die tydstaat",
+    "deleteWorkItem": {
+      "title": "Skrap werkitem",
+      "message": "Alle tydinskrywings vir hierdie werkitem sal permanent geskrap word. Dit kan nie ongedaan gemaak word nie."
+    },
+    "bundled": "Gebundel",
+    "bundledTo": "Gebundel → {{ticketNumber}}",
+    "addEntryForCell": "Voeg ’n tydinskrywing vir {{workItem}} op {{date}} by",
+    "saveTimeEntry": "Stoor tydinskrywing",
+    "weeklyTotal": "Weektotaal"
+  },
+  "timeSheetList": {
+    "delete": {
+      "title": "Skrap werkitem",
+      "message": "Alle tydinskrywings vir hierdie werkitem sal permanent geskrap word. Dit kan nie ongedaan gemaak word nie."
+    },
+    "summary": {
+      "entryOne": "inskrywing",
+      "entryOther": "inskrywings",
+      "total": "Totaal: {{value}}",
+      "billable": "Faktureerbaar: {{value}}"
+    },
+    "empty": {
+      "title": "Nog geen tydinskrywings nie",
+      "description": "Voeg ’n werkitem by en begin u tyd aanteken.",
+      "noEntries": "Geen inskrywings"
+    },
+    "columns": {
+      "workItem": "Werkitem",
+      "timeEntry": "Tydinskrywing",
+      "duration": "Tydsduur",
+      "billableDuration": "Faktureerbare tydsduur",
+      "actions": "Aksies"
+    },
+    "dayGroup": {
+      "entryOne": "{{count}} inskrywing",
+      "entryOther": "{{count}} inskrywings"
+    },
+    "focusFilter": {
+      "summary": "Inskrywings vir {{workItem}} op {{date}}: {{count}}",
+      "description": "Slegs inskrywings uit die gekose roostersel is sigbaar.",
+      "backToGrid": "Terug na die rooster"
+    }
+  },
+  "selectedWorkItem": {
+    "adHocNoWorkItem": "Ad hoc-inskrywing (geen werkitem nie)"
+  },
+  "contractInfo": {
+    "noContract": "Geen kontrakreël is vir hierdie diens gevind nie. Die tyd sal aan die verstekkontrak wat deur die stelsel bestuur word, toegewys word.",
+    "contract": "Kontrak: {{name}}",
+    "defaultContract": "Verstekkontrak wat deur die stelsel bestuur word",
+    "multipleEligible": "Meer as een kontrakreël kom vir hierdie datum in aanmerking. Kies ’n kontrakreël om die toewysing te stoor."
+  },
+  "billableLegend": {
+    "title": "Kleursleutel vir faktureerbare tyd",
+    "description": "Die kleure wys watter deel van die tyd faktureerbaar is."
+  },
+  "addWorkItemDialog": {
+    "title": "Voeg werkitem by",
+    "description": "Kies ’n werkitem om by die tydstaat te voeg.",
+    "close": "Sluit die dialoogvenster “Voeg werkitem by”",
+    "focus": "Plaas die fokus op die dialoogvenster “Voeg werkitem by”"
+  },
+  "timeEntryReadOnly": {
+    "viewEntryDetails": "Bekyk inskrywingsbesonderhede"
+  },
+  "messages": {
+    "serviceRequired": "Kies ’n diens voordat u tydinskrywings stoor.",
+    "invalidService": "U het ’n ongeldige diens gekies.",
+    "taxRegionRequired": "Kies ’n belastingstreek vir belasbare dienste.",
+    "invalidTimeEntry": "Gaan die waardes van die tydinskrywing na.",
+    "savingEntry": "Stoor tans die tydinskrywing…",
+    "entrySaved": "Tydinskrywing gestoor",
+    "entrySavedSuccess": "Die tydinskrywing is suksesvol gestoor.",
+    "taskUpdated": "Die taak is suksesvol bygewerk.",
+    "saveChangesFailed": "Die wysigings kon nie gestoor word nie.",
+    "changesSaved": "Die wysigings is suksesvol gestoor.",
+    "workItemDeleted": "Die werkitem is suksesvol geskrap.",
+    "submitFailed": "Die tydstaat kon nie ingedien word nie.",
+    "saveEntryFailed": "Die tydinskrywing kon nie gestoor word nie.",
+    "updateTaskFailed": "Die taak kon nie bygewerk word nie.",
+    "deleteWorkItemFailed": "Die werkitem kon nie geskrap word nie."
+  },
+  "bundleNotice": {
+    "withNumber": "Hierdie ondersteuningskaartjie is onder {{number}} gebundel. Tyd vir die bundel word gewoonlik op die hoofondersteuningskaartjie aangeteken.",
+    "withoutNumber": "Hierdie ondersteuningskaartjie is deel van ’n bundel. Tyd vir die bundel word gewoonlik op die hoofondersteuningskaartjie aangeteken."
+  },
+  "errors": {
+    "timeSheet": {
+      "notFoundRefresh": "Die tydstaat is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "onlySubmittedApprovable": "Slegs ingediende tydstate kan goedgekeur word.",
+      "idRequired": "Die tydstaat-ID word vereis.",
+      "ticketIdRequired": "Die ondersteuningskaartjie-ID word vereis.",
+      "workItemRemoveFailed": "Die werkitem kon nie verwyder word nie. Verfris en probeer weer.",
+      "onlyDraftRemovable": "Slegs konseptydstate kan verwyder word.",
+      "removeEntriesFirst": "Verwyder die tydinskrywings voordat u hierdie tydstaat verwyder.",
+      "onlyApprovedReopenable": "Slegs goedgekeurde tydstate kan heropen word.",
+      "invoicedCannotReopen": "Hierdie tydstaat bevat tyd wat reeds gefaktureer is en kan nie heropen word nie.",
+      "notEditable": "Hierdie tydstaat is gesluit. Kies ’n konseptydstaat of ’n tydstaat waarvoor wysigings versoek is."
+    },
+    "timeEntry": {
+      "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "serviceRequired": "Kies ’n diens voordat u hierdie tydinskrywing stoor.",
+      "operationalNoBilling": "U tyd word sonder ’n diens of faktureringsbesonderhede aangeteken. Verfris en probeer weer.",
+      "alreadyInvoiced": "Hierdie tydinskrywing is reeds gefaktureer en kan nie gewysig word nie.",
+      "workItemTypeUnsupported": "Die gekose tipe werkitem word nie vir tydinskrywings ondersteun nie.",
+      "bucketUpdateFailed": "Die urepoel se verbruik kon nie vir hierdie tydinskrywing bygewerk word nie. Verfris en probeer weer.",
+      "wrongTimeSheet": "Hierdie tydinskrywing hoort nie op die gekose tydstaat nie.",
+      "outsidePeriod": "Die tydinskrywing moet binne die gekose tydstaat se tydperk val.",
+      "invalidReference": "Die gekose tydinskrywing, tydstaat of werkitem is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose tydstaat, tydinskrywing, werkitem of gebruiker is nie meer geldig nie. Verfris en probeer weer.",
+      "duplicate": "Daar is reeds ’n tydinskrywing wat met hierdie een bots. Verfris en probeer weer.",
+      "missingField": "’n Verpligte veld vir die tydstaat of tydinskrywing ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die tydstaat of tydinskrywing ontbreek."
+    },
+    "timePeriod": {
+      "datesRequired": "Voer ’n geldige begindatum en einddatum in.",
+      "closed": "Hierdie tydperk is gesluit. Heropen dit voordat u wysigings aanbring.",
+      "permissions": {
+        "read": "U het nie toestemming om tydperke te bekyk nie.",
+        "create": "U het nie toestemming om tydperke te skep nie.",
+        "update": "U het nie toestemming om tydperke by te werk nie.",
+        "delete": "U het nie toestemming om tydperke te skrap nie."
+      }
+    },
+    "timePeriodSettings": {
+      "invalidValue": "Een van die waardes vir die tydperkinstellings is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose tydperkinstelling is nie meer geldig nie. Verfris en probeer weer.",
+      "duplicate": "Daar is reeds ’n tydperkinstelling wat met hierdie een bots.",
+      "missingField": "’n Verpligte veld vir die tydperkinstellings ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die tydperkinstellings ontbreek.",
+      "permissions": {
+        "read": "U het nie toestemming om tydperkinstellings te bekyk nie.",
+        "manage": "U het nie toestemming om tydperkinstellings te bestuur nie."
+      }
+    },
+    "stopwatch": {
+      "notFound": "Die stophorlosiesessie is nie gevind nie. Dit is moontlik reeds aangeteken of verwerp. Verfris die bladsy.",
+      "notOpen": "Hierdie stophorlosiesessie is reeds gesluit.",
+      "workItemNotFound": "Die werkitem vir hierdie stophorlosie kon nie gevind word nie.",
+      "unsupportedWorkItem": "U kan die stophorlosie slegs vir ondersteuningskaartjies en projektake begin.",
+      "boardDisabled": "Die stophorlosie is vir hierdie ondersteuningskaartjie se bord gedeaktiveer.",
+      "alreadyOpen": "Die stophorlosie loop reeds. Stop dit eers of verwerp die sessie.",
+      "serviceRequired": "Kies ’n diens voordat u hierdie stophorlosiesessie aanteken."
+    }
+  },
+  "workItemEntry": {
+    "sheetStatus": {
+      "DRAFT": "Konsep",
+      "SUBMITTED": "Ingedien",
+      "APPROVED": "Goedgekeur",
+      "CHANGES_REQUESTED": "Wysigings versoek",
+      "UNKNOWN": "Onbekend"
+    },
+    "sheetHint": "Tydstaat: {{range}} · {{status}}",
+    "defaultMoved": {
+      "supplied": "Vir die dag waarop die stophorlosie geloop het, kan u nie ’n nuwe tydinskrywing byvoeg nie. Die inskrywing begin dus op {{date}} om 08:00.",
+      "todayLocked": "Vandag se tydstaat het die status “{{status}}”. Die inskrywing begin dus op {{date}}, die naaste dag waarvoor u tyd kan aanteken.",
+      "todayUncovered": "Vandag val buite alle tydperke. Die inskrywing begin dus op {{date}}, die naaste dag waarvoor u tyd kan aanteken."
+    },
+    "save": {
+      "noPeriod": "{{date}} val buite alle tydperke. Kies ’n dag binne ’n tydperk.",
+      "sheetLocked": "Die tydstaat vir {{date}} het die status “{{status}}”. Kies ’n dag op ’n konseptydstaat of op ’n tydstaat waarvoor wysigings versoek is."
+    },
+    "multiDay": {
+      "notice": "Die stophorlosiesessie strek oor {{count}} dae. Vir elke dag sal ’n aparte tydinskrywing gestoor word. Verwyder ’n dag om die tyd vir daardie dag uit te laat.",
+      "dayHeading": "Dag {{index}} van {{count}} · {{date}}",
+      "remove": "Verwyder",
+      "total": "Totaal: {{duration}}"
+    }
+  },
+  "launch": {
+    "noUser": "Die huidige gebruiker kon nie vir tydinskrywing gelaai word nie.",
+    "entryNotFound": "Die tydinskrywing is nie gevind nie.",
+    "entryMissingSheet": "Hierdie tydinskrywing is nie aan ’n tydstaat gekoppel nie en kan dus nie hier gewysig word nie.",
+    "entryMissingPeriod": "Die tydstaat vir hierdie inskrywing het geen tydperk nie en kan dus nie oopgemaak word nie.",
+    "noPeriods": "Daar is nog geen tydperke opgestel nie. U kan dus nog nie tyd aanteken nie. Vra ’n administrateur om tydperke onder Instellings → Tydinskrywing te skep.",
+    "noEditablePeriods": "Alle tydstate is ingedien of goedgekeur. Daar is dus geen dag waarvoor u tyd kan aanteken nie. Vra ’n goedkeurder om ’n tydstaat te heropen of ’n administrateur om ’n tydperk by te voeg.",
+    "prepareFailed": "’n Fout het voorgekom tydens die voorbereiding van die tydinskrywing. Probeer weer.",
+    "periodRange": "{{start}} – {{end}}"
+  },
+  "suggestions": {
+    "title": "Voorstelle",
+    "description": "U het in hierdie tydperk aan dié ondersteuningskaartjies gewerk, maar nog geen tyd daarvoor aangeteken nie. Geen tyd word aangeteken voordat u “Teken tyd aan” kies nie.",
+    "loading": "Laai tans voorstelle…",
+    "empty": "Geen voorstelle vir hierdie tydperk nie",
+    "dismissAllForDay": "Wys alles vir dié dag af",
+    "logTime": "Teken tyd aan",
+    "dismiss": "Wys af",
+    "estimatedNotice": "Hierdie tye is op grond van u aktiwiteit op die ondersteuningskaartjie geraam. Pas dit aan om die tyd wat u werklik gewerk het, weer te gee.",
+    "dismissFailed": "Die voorstel kon nie afgewys word nie.",
+    "activitySummary_one": "Eerste aktiwiteit om {{first}} · laaste om {{last}} · {{count}} aksie ({{kinds}})",
+    "activitySummary_other": "Eerste aktiwiteit om {{first}} · laaste om {{last}} · {{count}} aksies ({{kinds}})",
+    "kinds": {
+      "created": "geskep",
+      "commented": "opmerking bygevoeg",
+      "internalNote": "interne nota",
+      "statusChanged": "status verander",
+      "priorityChanged": "prioriteit verander",
+      "assignmentChanged": "toewysing verander",
+      "documentsChanged": "dokumente gewysig",
+      "checklistChanged": "kontrolelys gewysig",
+      "linksChanged": "skakels gewysig",
+      "updated": "bygewerk"
+    },
+    "activitySummary_few": "Eerste aktiwiteit om {{first}} · laaste om {{last}} · {{count}} aksies ({{kinds}})",
+    "activitySummary_many": "Eerste aktiwiteit om {{first}} · laaste om {{last}} · {{count}} aksies ({{kinds}})"
+  },
+  "stopwatch": {
+    "pausedNotice_one": "{{active}} in {{count}} segment gemeet (onderbreek vir {{paused}})",
+    "pausedNotice_other": "{{active}} oor {{count}} segmente gemeet (onderbreek vir {{paused}})",
+    "discardDialog": {
+      "title": "Verwerp hierdie stophorlosiesessie?",
+      "message": "Die gemete tyd vir {{workItem}} ({{duration}}) sal geskrap word. Geen tydinskrywing sal geskep word nie. Dit kan nie ongedaan gemaak word nie.",
+      "confirm": "Verwerp",
+      "cancel": "Behou sessie"
+    },
+    "conflictDialog": {
+      "title": "’n Stophorlosie is reeds oop",
+      "message": "Die stophorlosie vir {{workItem}} wys reeds {{duration}}. Net een stophorlosie kan op ’n slag oop wees.",
+      "stopAndLog": "Stop, teken die tyd aan en begin ’n nuwe sessie",
+      "discard": "Verwerp die huidige sessie en begin ’n nuwe een (die gemete tyd word geskrap)",
+      "confirm": "Gaan voort",
+      "cancel": "Kanselleer"
+    },
+    "ticketFallbackName": "Ondersteuningskaartjie {{number}}",
+    "pausedNotice_few": "{{active}} oor {{count}} segmente gemeet (onderbreek vir {{paused}})",
+    "pausedNotice_many": "{{active}} oor {{count}} segmente gemeet (onderbreek vir {{paused}})"
+  },
+  "timeSheet": {
+    "reflectionLabel": "Tydstaatbestuur",
+    "delegationDisabledPrefix": "Tydinskrywing namens ander gebruikers is tans gedeaktiveer. Aktiveer die funksievlag",
+    "delegationDisabledSuffix": "om ander gebruikers se tydstate te wysig."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Die tydinskrywing kon nie gestoor word nie. Probeer weer.",
+    "deleteFailed": "Die tydinskrywing kon nie geskrap word nie. Probeer weer.",
+    "addTitle": "Voeg nuwe tydinskrywing vir {{name}} by",
+    "editTitle": "Wysig tydinskrywing vir {{name}}",
+    "viewTitle": "Wys tydinskrywing vir {{name}}",
+    "deleteConfirm": "Is u seker u wil hierdie tydinskrywing skrap?",
+    "discardTitle": "Verwerp wysigings",
+    "discardConfirm": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil dit verwerp?",
+    "discard": "Verwerp"
+  }
+}

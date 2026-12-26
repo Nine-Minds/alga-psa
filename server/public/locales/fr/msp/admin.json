@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Enregistrer les paramètres",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser",
       "refresh": "Actualiser",
       "close": "Fermer",
@@ -170,7 +168,8 @@
         "label": "Boîte aux lettres d'envoi",
         "placeholder": "Sélectionner une boîte aux lettres Microsoft 365 connectée",
         "none": "Ajoutez et autorisez d'abord un fournisseur Microsoft 365 dans l'onglet E-mail entrant.",
-        "help": "Les messages sont envoyés depuis cette boîte aux lettres via Microsoft Graph et enregistrés dans Éléments envoyés. Reconnectez les boîtes aux lettres existantes pour accorder Mail.Send."
+        "help": "Les messages sont envoyés depuis cette boîte aux lettres via Microsoft Graph et enregistrés dans Éléments envoyés. Reconnectez les boîtes aux lettres existantes pour accorder Mail.Send.",
+        "loadFailed": "Échec du chargement des boîtes aux lettres Microsoft 365"
       }
     },
     "domains": {
@@ -264,7 +263,7 @@
         "domain": "Domaine vérifié",
         "sendThrough": "Envoyer via",
         "displayName": "Nom affiché",
-        "displayNamePlaceholder": "Équipe Assistance"
+        "displayNamePlaceholder": "Équipe assistance"
       },
       "smtpHelp": "Votre relais SMTP doit autoriser cette adresse.",
       "microsoftHelp": "La boîte connectée doit disposer de l’autorisation Exchange Send As pour cette adresse.",
@@ -273,6 +272,11 @@
         "saveFailed": "Impossible d’ajouter l’expéditeur. Vérifiez l’adresse et réessayez.",
         "duplicateRoute": "Cette route d’expéditeur existe déjà.",
         "saveRoutingFailed": "Impossible d’enregistrer la route d’expéditeur. Réessayez."
+      },
+      "status": {
+        "unverified": "Non vérifié",
+        "verified": "Vérifié",
+        "failed": "Échec"
       }
     }
   },
@@ -330,7 +334,8 @@
     },
     "badges": {
       "active": "Actif",
-      "inactive": "Inactif"
+      "inactive": "Inactif",
+      "priorityNotOnBoard": "Priorité absente de ce tableau"
     },
     "fields": {
       "board": "Tableau :",
@@ -466,7 +471,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Retour à la bibliothèque",
       "updatedWithAssignments": "Mis à jour {{date}} · {{count}} affectation(s) active(s)",
       "eyebrow": "Espace de travail du bundle",
       "fallbackBundleName": "Bundle sélectionné",
@@ -561,8 +565,7 @@
       "groupEmpty": "Aucune affectation {{target}}.",
       "statusActions": {
         "disable": "Désactiver",
-        "enable": "Activer",
-        "saving": "Enregistrement..."
+        "enable": "Activer"
       },
       "statusLabels": {
         "active": "actif",
@@ -616,7 +619,7 @@
       "descriptionPlaceholder": "Bundle de restriction réutilisable pour une équipe, un groupe de clients ou un workflow spécifique."
     },
     "clone": {
-      "copySuffix": "{{name}} Copie"
+      "copySuffix": "{{name}} copie"
     },
     "errors": {
       "loadBundles": "Échec du chargement des bundles.",
@@ -676,7 +679,6 @@
       "empty": "Aucun client. Un utilisateur dont le portefeuille est vide se voit refuser tout ce que couvre une règle de portefeuille de clients.",
       "removeClient": "Retirer {{client}}",
       "save": "Enregistrer le portefeuille",
-      "saving": "Enregistrement...",
       "saved": "Portefeuille de clients enregistré.",
       "errors": {
         "load": "Impossible de charger le portefeuille de clients.",
@@ -858,7 +860,8 @@
           "pass": "Réussi",
           "warn": "Avertissement",
           "fail": "Échec",
-          "skip": "Ignoré"
+          "skip": "Ignoré",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Édition, niveau et disponibilité de l’accès",
@@ -936,8 +939,9 @@
             "other": "Autre"
           },
           "details": {
-            "completed": "Terminé",
-            "latestSyncFailure": "Dernier échec de synchronisation"
+            "latestSyncFailure": "Dernier échec de synchronisation",
+            "completeYes": "Terminé : oui",
+            "completeNo": "Terminé : non"
           },
           "columns": {
             "client": "Client",
@@ -948,7 +952,8 @@
             "details": "Détails"
           },
           "complete": "Terminé",
-          "partial": "Partiel"
+          "partial": "Partiel",
+          "partialRun": "(partiel)"
         },
         "remedies": {
           "connectEntra": "Connectez Microsoft Entra depuis Paramètres > Intégrations > Entra.",
@@ -1002,6 +1007,11 @@
           "schedulePaused": "La synchronisation automatique est activée, mais la planification Temporal est suspendue ; aucune exécution ne sera lancée.",
           "temporalWorkerUnknown": "Temporal est accessible, mais aucune donnée sur les processus interrogeant la file n’est disponible ; leur disponibilité n’a pas pu être confirmée.",
           "managedTenantConsentMissing": "Microsoft a accepté la connexion, mais a refusé la liste des locataires gérés. Un administrateur général doit consentir aux autorisations demandées."
+        },
+        "connectionStatuses": {
+          "connected": "Connecté",
+          "disconnected": "Déconnecté",
+          "validation_failed": "Échec de la validation"
         }
       }
     }

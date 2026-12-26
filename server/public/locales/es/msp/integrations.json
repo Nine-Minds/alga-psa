@@ -93,9 +93,8 @@
         "metadataLabel": "Metadatos (JSON)",
         "metadataPlaceholder": "Metadatos opcionales en formato JSON",
         "noKindOptions": "No se encontraron registros utilizables de este tipo en la organización conectada.",
-        "realmIdLabel": "ID de Realm",
+        "realmIdLabel": "ID de realm",
         "saveMapping": "Guardar asignación",
-        "saving": "Guardando…",
         "selectPlaceholder": "Seleccionar {{field}}..."
       },
       "manager": {
@@ -170,7 +169,7 @@
       "modules": {
         "tabs": {
           "clients": "Clientes",
-          "itemsServices": "Artículos / Servicios",
+          "itemsServices": "Artículos / servicios",
           "taxCodes": "Códigos fiscales",
           "paymentTerms": "Condiciones de pago",
           "discounts": "Descuentos"
@@ -375,7 +374,7 @@
           "errorsTitle": "Errores ({{count}})",
           "matched": "Coincidente",
           "matchedInvoices": "Facturas coincidentes",
-          "notPendingDescription": "Estas facturas se crearon con cálculo fiscal interno. Para importar impuestos desde Xero, las facturas deben configurarse con origen fiscal «Pending External» al exportarse.",
+          "notPendingDescription": "Estas facturas se crearon con cálculo fiscal interno. Para importar impuestos desde Xero, las facturas deben configurarse con origen fiscal «Pending external» al exportarse.",
           "notPendingSkip": "{{count}} factura(s) no tienen impuesto externo pendiente y se omitirán.",
           "notPendingTitle": "{{count}} factura(s) no utilizan cálculo fiscal externo.",
           "showingFirst20": "Mostrando las primeras 20 de {{count}} filas",
@@ -748,7 +747,6 @@
           "saveFailed": "No se pudo guardar la programación.",
           "saved": "Programación guardada.",
           "savedPending": "Ajuste guardado. La programación se actualizará cuando el worker vuelva a reconciliar.",
-          "saving": "Guardando…",
           "title": "Sincronización automática"
         },
         "sideRail": {
@@ -789,7 +787,9 @@
         "pendingCreate": "Los nuevos clientes aprobados ({{count}}) se crearán mediante esta sincronización explícita. Las sincronizaciones programadas no pueden crearlos.",
         "previewPrompt": "Previsualice los cambios de este cliente antes de escribir nada.",
         "remainingStarted": "Sincronización iniciada para los {{count}} clientes restantes.",
-        "started": "Sincronización iniciada para {{client}}."
+        "started": "Sincronización iniciada para {{client}}.",
+        "unnamedClient": "Cliente asignado",
+        "sharedDirectoryContext": "Directorio compartido · {{count}} clientes"
       },
       "preflight": {
         "buckets": {
@@ -822,7 +822,134 @@
         "showNames": "Mostrar nombres",
         "summary": "{{count}} identidades comprobadas a las {{time}}. No se cambió nada.",
         "summaryNoTime": "{{count}} identidades comprobadas. No se cambió nada.",
-        "title": "Qué haría esta sincronización"
+        "title": "Qué haría esta sincronización",
+        "unnamedPerson": "Usuario de directorio",
+        "unnamedClient": "Cliente asignado",
+        "sharedDirectoryBadge": "Directorio compartido · {{count}} clientes",
+        "clientIdentityCount": "{{count}} identidades",
+        "showDetails": "Mostrar detalles",
+        "hideDetails": "Ocultar detalles",
+        "incompleteSnapshotNotice": "La lectura del directorio fue incompleta. Las decisiones de asignación afectadas se pospusieron y no se marcará ningún contacto como inactivo por datos faltantes.",
+        "reasons": {
+          "noMatchingRule": "No coincide con las reglas del cliente",
+          "guestUser": "Cuenta de invitado",
+          "unlicensed": "Sin licencia de Microsoft",
+          "excludedGroup": "En grupo excluido",
+          "notInIncludeGroup": "Fuera del grupo requerido",
+          "excludedPattern": "Coincide con el patrón de exclusión",
+          "accountDisabled": "Deshabilitado en Entra",
+          "accountDeleted": "Eliminado en Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Todos los usuarios elegibles",
+          "group": "Grupo: {{value}}",
+          "unnamedGroupOne": "Grupo de directorio configurado",
+          "unnamedGroupMany": "{{count}} grupos de directorio configurados",
+          "emailDomain": "Dominio de correo: {{value}}",
+          "upnSuffix": "Sufijo UPN: {{value}}",
+          "department": "Departamento: {{value}}",
+          "companyName": "Empresa: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Acceso al portal de origen revocado",
+          "sourcePortalInviteRevokedOne": "1 invitación pendiente al portal revocada",
+          "sourcePortalInviteRevokedMany": "{{count}} invitaciones pendientes al portal revocadas",
+          "destPortalEnable": "Acceso al portal de destino habilitado",
+          "destPortalEnableWithRole": "Acceso al portal de destino habilitado ({{role}})",
+          "destPortalDeny": "Acceso al portal de destino denegado",
+          "destPortalDenyMissingGroup": "Acceso al portal de destino denegado (no pertenece a {{group}})",
+          "destPortalWorkflow": "Portal de destino gestionado por flujo de trabajo",
+          "destPortalDisabled": "Aprovisionamiento del portal de destino deshabilitado",
+          "destPortalUnknown": "Acceso al portal de destino evaluado al sincronizar",
+          "withdrawCoManagedInvitation": "Invitación co-gestionada pendiente retirada",
+          "revokeCoManagedSeat": "Plaza co-gestionada activa revocada",
+          "legacySeatReviewOne": "1 plaza co-gestionada heredada sin vínculo marcada para revisión manual (sin cambios)",
+          "legacySeatReviewMany": "{{count}} plazas co-gestionadas heredadas sin vínculo marcadas para revisión manual (sin cambios)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Altas y retornos",
+            "description": "Nuevos contactos creados, contactos existentes vinculados o contactos inactivos reactivados en este cliente.",
+            "createdCount": "{{count}} nuevos",
+            "linkedCount": "{{count}} vinculados",
+            "returnedCount": "{{count}} retornos",
+            "actionCreate": "Nuevo contacto",
+            "actionLink": "Vincular existente",
+            "actionReturn": "Contacto que regresa"
+          },
+          "updates": {
+            "label": "Actualizaciones",
+            "description": "Ya vinculados a este cliente con campos sincronizados que se actualizarán."
+          },
+          "transfers": {
+            "label": "Traslados",
+            "description": "Usuarios de directorio que cambian de cliente. A continuación se muestran ambos lados del cambio y sus efectos en portal, invitaciones y plazas co-gestionadas.",
+            "incomingCount": "{{count}} entrantes",
+            "outgoingCount": "{{count}} salientes"
+          },
+          "exclusions": {
+            "label": "Exclusiones",
+            "description": "Contactos vinculados anteriormente que ya no coinciden con este cliente o quedan excluidos por filtro.",
+            "deactivatedCount": "{{count}} desactivados",
+            "retainedCount": "{{count}} mantenidos activos"
+          },
+          "departures": {
+            "label": "Bajas",
+            "description": "Contactos vinculados cuyas cuentas de Microsoft están deshabilitadas o eliminadas."
+          },
+          "unchanged": {
+            "label": "Sin cambios",
+            "description": "Ya vinculados a este cliente sin cambios sincronizados."
+          },
+          "ambiguous": {
+            "label": "Requiere decisión",
+            "description": "Identidades retenidas para revisión por múltiples contactos coincidentes o reglas superpuestas."
+          },
+          "ownershipConflictBadge": "Conflicto de propiedad",
+          "localAmbiguousBadge": "Múltiples contactos coincidentes",
+          "priorOwnerHeld": "La propiedad actual se mantiene sin cambios para {{client}}."
+        },
+        "transfers": {
+          "sourceDeactivate": "Origen ({{client}}): el contacto se marcará como inactivo.",
+          "sourceRetain": "Origen ({{client}}): el contacto permanecerá activo según la política del cliente.",
+          "destCreate": "Destino ({{client}}): se creará un nuevo contacto.",
+          "destLink": "Destino ({{client}}): se vinculará un contacto existente.",
+          "destAmbiguous": "Destino ({{client}}): se encontraron varios contactos coincidentes; traslado retenido para decisión.",
+          "destBlocked": "Destino ({{client}}): traslado bloqueado."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Desactivado por política",
+          "retainedBadge": "Mantenido activo para revisión"
+        },
+        "departures": {
+          "disabledBadge": "Deshabilitado en Entra",
+          "deletedBadge": "Eliminado en Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Conflictos de propiedad ({{count}})",
+          "conflictsDescription": "Estos usuarios coinciden con reglas de más de un cliente. No habrá cambios de propiedad ni nuevos accesos hasta resolver la superposición.",
+          "unassignedTitle": "Usuarios sin asignar ({{count}})",
+          "deferredTitle": "Pospuestos por datos incompletos del directorio ({{count}})",
+          "deferredDescription": "Faltaban datos requeridos durante esta lectura. Los usuarios afectados se posponen sin inferir bajas."
+        },
+        "accessConsequences": {
+          "title": "Efectos en plazas e invitaciones co-gestionadas",
+          "withdrawInvitations": "Invitaciones co-gestionadas pendientes por retirar: {{count}}",
+          "revokeSeats": "Plazas co-gestionadas activas por revocar: {{count}}",
+          "legacyReviews": "Plazas co-gestionadas heredadas sin vínculo para revisión manual (sin cambios): {{count}}",
+          "stateInvited": "Invitación pendiente",
+          "stateActive": "Plaza activa"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Pertenencia a grupos no disponible",
+          "incomplete_directory_read": "Lectura incompleta del directorio",
+          "incomplete_delta": "Sincronización incremental incompleta",
+          "incomplete_user_facts": "Datos de usuario incompletos",
+          "unavailable_attribute": "Atributo de usuario no disponible",
+          "unknown_eligibility_group": "Grupo de elegibilidad no disponible",
+          "fresh_read_required": "Se requiere una nueva lectura del directorio",
+          "fallback": "Datos del directorio incompletos"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -852,9 +979,97 @@
         "success": {
           "dismissed": "{{identity}} descartado. No volverá en la próxima sincronización.",
           "resolvedExisting": "Elemento de cola {{queueItemId}} resuelto en el contacto existente {{contactNameId}}.",
-          "resolvedNew": "Elemento de cola {{queueItemId}} resuelto creando el contacto {{contactNameId}}."
+          "resolvedNew": "Elemento de cola {{queueItemId}} resuelto creando el contacto {{contactNameId}}.",
+          "resolvedExistingNamed": "Se vinculó {{identity}} con {{contact}}.",
+          "resolvedNewNamed": "Se creó un nuevo contacto para {{identity}}."
         },
-        "title": "Cola de coincidencias ambiguas"
+        "title": "Cola de coincidencias ambiguas",
+        "unnamedPerson": "Usuario de directorio",
+        "unnamedClient": "Cliente asignado",
+        "selectedContactFallback": "contacto seleccionado",
+        "scopedToNamedClient": "Las opciones de contacto existente se limitan a {{client}}.",
+        "filters": {
+          "all": "Todos ({{count}})",
+          "conflicts": "Conflictos de propiedad ({{count}})",
+          "access": "Acceso pendiente ({{count}})",
+          "incomplete": "Conciliaciones incompletas ({{count}})",
+          "matches": "Coincidencias de contacto ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Conflictos de propiedad ({{count}})",
+            "description": "Estos usuarios coincidieron con reglas de más de un cliente. La propiedad existente se mantiene sin cambios hasta actualizar las reglas o pertenencias."
+          },
+          "unresolvedAccess": {
+            "title": "Elementos de acceso sin resolver ({{count}})"
+          },
+          "incomplete": {
+            "title": "Conciliaciones incompletas ({{count}})",
+            "description": "Acciones de portal y plazas co-gestionadas aún pendientes o que requieren atención."
+          },
+          "ambiguousMatches": {
+            "title": "Coincidencias ambiguas de contacto ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Conflicto de propiedad",
+          "priorOwnerHeld": "La propiedad existente se mantiene sin cambios para {{client}}.",
+          "competingClients": "Clientes en conflicto y reglas coincidentes",
+          "correction": "Ajuste las reglas de partición superpuestas o actualice los grupos o atributos del usuario en el directorio y vuelva a previsualizar y sincronizar. Este elemento se resolverá automáticamente cuando la propiedad sea única."
+        },
+        "legacySeats": {
+          "badge": "Plaza co-gestionada heredada",
+          "stateActive": "Plaza activa",
+          "stateInvited": "Invitación pendiente",
+          "untouchedReason": "Se dejó sin cambios porque esta plaza heredada no tiene un vínculo de contacto verificado. Entra nunca revoca plazas solo por correo electrónico.",
+          "correction": "Revise este usuario en la configuración de TI co-gestionada y vincule la plaza a un contacto o revoque el acceso manualmente."
+        },
+        "portalConflicts": {
+          "badge": "Conflicto de identidad del portal",
+          "sources": {
+            "entraSync": "Sincronización de Entra",
+            "microsoftSignIn": "Inicio de sesión de Microsoft"
+          },
+          "reasons": {
+            "emailConflict": "La dirección de correo ya está en uso por otra cuenta.",
+            "oauthLinkConflict": "La identidad de inicio de sesión de Microsoft ya está vinculada a otra cuenta.",
+            "contactConflict": "Hay varias cuentas de portal vinculadas a este contacto.",
+            "roleConflict": "No se pudo resolver el rol predeterminado del portal del cliente.",
+            "signInConflict": "Los datos de inicio de sesión de Microsoft no coinciden con el contacto vinculado."
+          },
+          "correction": "Revise la cuenta existente y la configuración del portal del cliente para resolver el conflicto y vuelva a sincronizar o reintente el inicio de sesión."
+        },
+        "retainedExclusion": {
+          "badge": "Contacto excluido mantenido activo",
+          "explanation": "Este contacto ya no coincide con el alcance de Entra del cliente, pero permaneció activo según la política de exclusión.",
+          "correction": "Desactive el contacto manualmente si corresponde, actualice las reglas del cliente o descarte este aviso."
+        },
+        "triggers": {
+          "transfer": "Traslado",
+          "departure": "Baja",
+          "exclusion": "Exclusión",
+          "overlap": "Conflicto de propiedad",
+          "join": "Alta",
+          "return": "Retorno",
+          "sameOwner": "Actualización"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Revisión manual requerida",
+          "statusInProgress": "En curso",
+          "statusRetrying": "Reintentando",
+          "statusPending": "Pendiente",
+          "phaseBlock": "Bloquear acceso anterior",
+          "phaseEnable": "Habilitar nuevo acceso",
+          "attempts": "Intento {{count}} de {{max}}",
+          "waitingOnBlockPhase": "Esperando a que finalice la revocación del acceso de origen antes de habilitar el acceso de destino.",
+          "nextActionManual": "Se agotaron los reintentos automáticos. Revise el error, corrija la causa subyacente y ejecute la sincronización de nuevo.",
+          "nextActionAutomatic": "La conciliación se reintentará automáticamente en la próxima sincronización.",
+          "effects": {
+            "portalAccess": "Conciliación de acceso al portal del cliente",
+            "coManagedSeat": "Conciliación de plaza co-gestionada",
+            "pendingLinkPromotion": "Promoción pendiente del vínculo de contacto"
+          }
+        }
       },
       "settings": {
         "actions": {
@@ -866,14 +1081,13 @@
           "refresh": "Actualizar",
           "resetFieldSync": "Restablecer",
           "reviewMappings": "Revisar asignaciones",
-          "reviewRemap": "Revisar / Reasignar",
+          "reviewRemap": "Revisar / reasignar",
           "runDiscovery": "Ejecutar descubrimiento",
           "runDiscoveryAgain": "Volver a ejecutar descubrimiento",
           "runDiscoveryRunning": "Ejecutando descubrimiento…",
           "runInitialSync": "Ejecutar sincronización inicial",
           "runInitialSyncRunning": "Iniciando sincronización inicial…",
           "saveFieldSync": "Guardar controles de sincronización de campos",
-          "savingFieldSync": "Guardando…",
           "syncAll": "Sincronizar ahora todos los inquilinos",
           "syncAllStarting": "Iniciando…"
         },
@@ -1001,7 +1215,6 @@
           "save": "Guardar reglas",
           "saveFailed": "No se pudieron guardar las reglas de campo.",
           "saved": "Reglas de campo guardadas.",
-          "saving": "Guardando…",
           "title": "Reglas de campos"
         },
         "guidedStep": {
@@ -1130,12 +1343,13 @@
             "description": "Alga habla con Microsoft Graph mediante su relación de partner.",
             "label": "Partner directo de Microsoft",
             "prerequisites": {
-              "appRegistration": "Un registro de aplicación de Microsoft elegido abajo: la conexión directa siempre usa la aplicación de su propia organización.",
+              "appRegistration": "Un registro de aplicación de Microsoft elegido arriba: la conexión directa siempre usa la aplicación de su propia organización.",
               "globalAdmin": "Un administrador global que pueda aprobar los permisos.",
               "partnerRelationship": "Una relación de partner (GDAP) con los inquilinos que gestiona.",
               "lighthouse": "Microsoft 365 Lighthouse incorporado en su inquilino de partner."
             }
           },
+          "directNeedsAppRegistration": "Agregue o seleccione arriba un registro de aplicación de Microsoft para continuar.",
           "directReassurance": "Revisará la solicitud de permisos antes de conceder nada.",
           "prerequisitesTitle": "Necesitará",
           "recommendation": "La mayoría de los MSP deberían elegir Directo. Elija CIPP solo si ya tiene una instancia.",
@@ -1213,7 +1427,6 @@
         "title": "Configurar Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Volver a integraciones",
         "description": "Detecte los inquilinos que gestiona, asígnelos a clientes y mantenga los contactos al día.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -1236,7 +1449,7 @@
             "link": "vinculación",
             "match": "coincidencia"
           },
-          "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}",
+          "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}, omitidos {{skipped}}",
           "summaryFailed": "Contactos con errores: {{count}}",
           "summarySkipped": "Resultados de aprovisionamiento omitidos: {{count}}",
           "tenantHeader": "Inquilino {{tenant}} · {{status}}",
@@ -1256,15 +1469,29 @@
           "tenants": "Inquilinos: {{processed}}/{{total}} · Éxito: {{success}} · Fallidos: {{failed}}",
           "timing": "Iniciado {{started}} · Completado {{completed}}"
         },
-        "title": "Ejecuciones de sincronización recientes"
+        "title": "Ejecuciones de sincronización recientes",
+        "runTypes": {
+          "initial": "Sincronización inicial",
+          "allTenants": "Todos los inquilinos",
+          "singleTenant": "Un solo inquilino",
+          "preflight": "Verificación previa"
+        },
+        "statuses": {
+          "queued": "En cola",
+          "running": "En curso",
+          "completed": "Completada",
+          "partial": "Completada parcialmente",
+          "failed": "Fallida",
+          "skipped": "Omitida"
+        }
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancelar",
           "confirmSelected": "Confirmar asignaciones seleccionadas",
           "confirming": "Confirmando…",
           "import": "Importar como nuevo cliente",
           "importing": "Importando…",
+          "selectedClient": "el cliente seleccionado",
           "preselectExact": "Preseleccionar coincidencias exactas",
           "refresh": "Actualizar vista previa",
           "skip": "Omitir",
@@ -1350,7 +1577,6 @@
         "invalidPattern": "Expresión regular no válida.",
         "addPattern": "Añadir patrón",
         "remove": "Quitar",
-        "saving": "Guardando…",
         "saveFailed": "No se pudo guardar el filtro de importación.",
         "broadGroupWarning": "Este filtro incluye o excluye un grupo amplio, como «Todos los usuarios». Comprueba el impacto antes de guardar.",
         "deactivateExcludedContacts": "Desactivar los contactos vinculados excluidos por este filtro",
@@ -1381,8 +1607,6 @@
           "refresh": "Actualizar",
           "resetProviders": "Restablecer proveedores de Google",
           "resetting": "Restableciendo…",
-          "save": "Guardar",
-          "saving": "Guardando…",
           "disconnectProviders": "Desconectar proveedores de Google"
         },
         "afterSaveNotice": "Después de guardar, vaya a las integraciones de correo entrante y calendario y vuelva a autorizar los proveedores. Los proveedores de Google existentes no se migran.",
@@ -1403,8 +1627,8 @@
           "calendarClientId": "ID de cliente de OAuth para Calendar",
           "calendarClientSecret": "Secreto de cliente de OAuth para Calendar",
           "enterSecret": "Introducir client secret",
-          "gmailClientId": "Gmail OAuth Client ID",
-          "gmailClientSecret": "Gmail OAuth Client Secret",
+          "gmailClientId": "Gmail OAuth client ID",
+          "gmailClientSecret": "Gmail OAuth client secret",
           "sectionTitle": "Aplicación OAuth",
           "shareApp": "Usar la misma aplicación OAuth para Gmail y Calendar",
           "shareAppHelp": "Recomendado. Aún puede autorizar cuentas de Google distintas por integración.",
@@ -1489,6 +1713,7 @@
         "serial": "Número de serie",
         "archivedLabel": "Archivado",
         "excludedHint": "No importado (diseño excluido)",
+        "contactsHint": "Se sincroniza como contacto, no como activo",
         "buttons": {
           "importAll": "Importar todos los no coincidentes",
           "importingAll": "Importando...",
@@ -1497,7 +1722,6 @@
           "import": "Importar",
           "importing": "Importando...",
           "save": "Guardar asignaciones",
-          "saving": "Guardando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1584,7 +1808,8 @@
         "unmapped": "Sin asignar",
         "previous": "Anterior",
         "next": "Siguiente",
-        "pageLabel": "Página"
+        "pageLabel": "Página",
+        "imported": "Importado"
       },
       "mapping": {
         "title": "Asignaciones de empresas",
@@ -1597,7 +1822,6 @@
           "refresh": "Actualizar empresas",
           "refreshing": "Actualizando...",
           "save": "Guardar asignaciones",
-          "saving": "Guardando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1673,8 +1897,7 @@
         },
         "excludeOption": "No importar",
         "buttons": {
-          "save": "Guardar asignación de diseños",
-          "saving": "Guardando..."
+          "save": "Guardar asignación de diseños"
         },
         "success": {
           "saved": "Asignación de diseños de activos guardada."
@@ -1691,7 +1914,8 @@
             "create": "No se pudo crear un tipo de activo desde este diseño.",
             "slugConflict": "Ya existe un tipo de activo con este nombre. Selecciónelo de la lista en su lugar."
           }
-        }
+        },
+        "contactsOption": "Importar como contactos"
       },
       "settings": {
         "title": "Hudu",
@@ -1731,7 +1955,8 @@
           "connected": "Conectado a Hudu.",
           "testPassedWithPasswords": "La prueba de conexión de Hudu fue exitosa. El acceso a contraseñas está habilitado para esta clave.",
           "testPassedNoPasswords": "La prueba de conexión de Hudu fue exitosa. El acceso a contraseñas no está habilitado para esta clave.",
-          "disconnected": "Conexión de Hudu desconectada."
+          "disconnected": "Conexión de Hudu desconectada.",
+          "connectedNewInstance": "Conectado a Hudu. Esta es una instancia de Hudu distinta, por lo que se borraron el mapa de diseños de activos, la lista de clientes en caché, los diseños de contactos seleccionados y el informe de la última ejecución: hacían referencia a registros de la instancia anterior. Se conservaron las direcciones de sincronización, las políticas y el mapa de campos de contacto."
         },
         "errors": {
           "loadStatus": "No se pudo cargar el estado de conexión de Hudu.",
@@ -1749,25 +1974,159 @@
         },
         "sync": {
           "title": "Sincronización y automatización",
-          "description": "Importe activos de todos los clientes asignados a la vez y manténgalos actualizados automáticamente. Asignar una empresa o un diseño solo configura la integración: los activos aparecen únicamente tras una importación.",
-          "summary": "{{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
+          "description": "Ejecute de una sola vez todas las sincronizaciones que haya activado —los activos, además de las sincronizaciones de contactos y de la base de conocimientos configuradas más abajo— para todos los clientes asignados y manténgalos actualizados automáticamente. Asignar una empresa o un diseño solo configura la integración: los activos aparecen únicamente tras una importación. Una sincronización cuya dirección envía a Hudu escribe registros en Hudu.",
+          "summaryAssets": "Activos: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
           "toastErrorTitle": "Error de sincronización de Hudu",
           "importDoneTitle": "Importación de Hudu finalizada",
           "syncDoneTitle": "Sincronización de Hudu finalizada",
           "importing": "Importando…",
+          "selectedClient": "el cliente seleccionado",
           "importAll": "Importar todos los clientes asignados",
           "syncing2": "Sincronizando…",
           "syncAll": "Sincronizar todo",
           "autoSyncLabel": "Sincronización automática diaria",
-          "autoSyncHint": "Importe automáticamente activos nuevos y actualice los existentes una vez al día para cada cliente asignado.",
+          "autoSyncHint": "Una vez al día, para cada cliente asignado: importe los activos nuevos, actualice los existentes y ejecute cada sincronización que haya activado más abajo, incluidas las que escriben en Hudu.",
           "neverRun": "Aún no hay ninguna ejecución para todo el inquilino.",
-          "lastRun": "Última ejecución {{at}}: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
+          "lastRunAssets": "Última ejecución {{at}} — activos: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
+          "lastRunContacts": "Contactos: {{created}} creados · {{updated}} actualizados · {{pushed}} enviados a Hudu · {{review}} por revisar · {{failed}} con errores",
+          "lastRunKb": "Base de conocimiento: {{created}} importados · {{updated}} actualizados · {{pushed}} enviados a Hudu · {{failed}} con errores",
           "status": {
             "syncing": "En ejecución…",
             "completed": "Completada",
             "error": "Error"
           }
         }
+      },
+      "contactSync": {
+        "title": "Sincronización de contactos",
+        "description": "Sincronice los activos People de Hudu con los contactos de AlgaPSA. Los contactos que pertenecen a la sincronización de Entra nunca reciben cambios de campos desde Hudu.",
+        "loading": "Cargando la configuración de sincronización de contactos...",
+        "directionLabel": "Dirección",
+        "layoutLabel": "Diseño People",
+        "layoutDefault": "Usar los diseños marcados como «Importar como contactos»",
+        "deactivationLabel": "Desactivaciones",
+        "fieldMapLabel": "Mapa de campos",
+        "fieldMapHint": "Escriba la etiqueta del campo de Hudu tal como aparece en el diseño.",
+        "fieldPlaceholder": "Etiqueta del campo de Hudu",
+        "issuesTitle": "Algunos registros no se pudieron sincronizar:",
+        "conflictBadge": "Conflicto",
+        "staleBadge": "Obsoleto",
+        "reviewBadge": "Requiere revisión",
+        "syncedBadge": "Sincronizado",
+        "direction": {
+          "pull": "De Hudu a AlgaPSA",
+          "push": "De AlgaPSA a Hudu",
+          "twoWay": "Bidireccional"
+        },
+        "deactivation": {
+          "mirror": "Reflejar las desactivaciones",
+          "ignore": "Mantener los registros activos"
+        },
+        "fields": {
+          "email": "Correo electrónico",
+          "phone": "Teléfono",
+          "role": "Rol",
+          "notes": "Notas"
+        },
+        "buttons": {
+          "suggest": "Sugerir desde el diseño",
+          "suggesting": "Sugiriendo...",
+          "save": "Guardar sincronización de contactos",
+          "run": "Sincronizar contactos ahora",
+          "running": "Sincronizando...",
+          "clear": "Desvincular",
+          "confirm": "Confirmar vínculo",
+          "keepAlga": "Conservar AlgaPSA",
+          "keepHudu": "Conservar Hudu",
+          "showMore": "Mostrar más"
+        },
+        "table": {
+          "contact": "Contacto",
+          "huduPerson": "Persona de Hudu",
+          "status": "Estado"
+        },
+        "success": {
+          "saved": "Configuración de sincronización de contactos guardada.",
+          "suggested": "Mapa de campos sugerido a partir del diseño de Hudu.",
+          "ran": "{{created}} contactos creados · {{updated}} actualizados · {{pushed}} enviados a Hudu · {{conflicts}} conflictos · {{review}} por revisar · {{failed}} con errores",
+          "ranDisabled": "Nada que sincronizar: primero active la sincronización de contactos y designe un diseño People.",
+          "resolvedAlga": "Se conservan los valores de AlgaPSA. Se escribirán en Hudu en la próxima sincronización; use «Sincronizar contactos ahora» para aplicarlos de inmediato.",
+          "resolvedHudu": "Se conservan los valores de Hudu. Se aplicarán al contacto en la próxima sincronización; use «Sincronizar contactos ahora» para aplicarlos de inmediato."
+        },
+        "errors": {
+          "load": "No se pudo cargar la configuración de sincronización de contactos de Hudu.",
+          "save": "No se pudo guardar la configuración de sincronización de contactos de Hudu.",
+          "suggest": "No se pudieron leer los campos del diseño de Hudu.",
+          "run": "No se pudo ejecutar la sincronización de contactos de Hudu.",
+          "clear": "No se pudo quitar el vínculo del contacto de Hudu.",
+          "confirm": "No se pudo confirmar el vínculo de contacto de Hudu.",
+          "noLayout": "Primero elija un diseño People de Hudu.",
+          "resolve": "No se pudo resolver el conflicto del contacto de Hudu."
+        },
+        "conflictHint": "Cuando ambos lados cambian el mismo contacto, no se escribe nada. El vínculo se marca abajo y espera a que elija qué lado conservar.",
+        "layoutWarning": "Este diseño no está marcado como «Importar como contactos». Mientras la sincronización de contactos esté activa, sus activos se leen aquí como personas y quedan fuera de la importación de activos.",
+        "mappingCount": "Se muestran {{shown}} de {{total}} vínculos",
+        "mappingCapNote": "No se muestran aquí {{hidden}} vínculos más."
+      },
+      "kbSync": {
+        "title": "Sincronización de la base de conocimientos",
+        "description": "Sincronice los artículos de Hudu con los artículos de la base de conocimientos de AlgaPSA. Las imágenes alojadas en Hudu se mantienen como enlaces y los bloques que Hudu no puede representar se convierten en texto al enviarlos.",
+        "loading": "Cargando la configuración de la base de conocimientos...",
+        "directionLabel": "Dirección",
+        "includeCentralLabel": "Incluir la base de conocimientos central",
+        "includeCentralHint": "Sincronice también los artículos de Hudu que no pertenecen a ninguna empresa. Llegan sin restricción de cliente.",
+        "includeDraftsLabel": "Incluir borradores",
+        "includeDraftsHint": "Traiga también los borradores de artículos de Hudu (siempre llegan como borrador) y permita enviar los borradores de AlgaPSA.",
+        "pushUnmappedLabel": "Enviar artículos nuevos",
+        "pushUnmappedHint": "Cree artículos de Hudu para los artículos de la base de conocimientos restringidos exactamente a este cliente o, en la base central, para los artículos sin restricción que no pertenecen a ningún cliente. Un artículo compartido por varios clientes nunca se envía a la base de una sola empresa.",
+        "conflictBadge": "Conflicto",
+        "staleBadge": "Obsoleto",
+        "syncedBadge": "Sincronizado",
+        "direction": {
+          "pull": "De Hudu a AlgaPSA",
+          "push": "De AlgaPSA a Hudu",
+          "twoWay": "Bidireccional"
+        },
+        "buttons": {
+          "save": "Guardar sincronización de la base de conocimientos",
+          "run": "Sincronizar la base de conocimientos ahora",
+          "running": "Sincronizando...",
+          "clear": "Desvincular",
+          "keepAlga": "Conservar AlgaPSA",
+          "keepHudu": "Conservar Hudu",
+          "showMore": "Mostrar más"
+        },
+        "table": {
+          "document": "Artículo",
+          "article": "Artículo de Hudu",
+          "status": "Estado"
+        },
+        "success": {
+          "saved": "Configuración de la base de conocimientos guardada.",
+          "ran": "{{created}} artículos creados · {{updated}} actualizados · {{converted}} importaciones anteriores convertidas en artículos · {{pushed}} enviados a Hudu · {{conflicts}} conflictos · {{failed}} con error",
+          "ranDisabled": "Nada que sincronizar: primero active la sincronización de la base de conocimientos.",
+          "resolvedAlga": "Se conserva el artículo de AlgaPSA. Se escribirá en Hudu en la próxima sincronización; use «Sincronizar la base de conocimientos ahora» para aplicarlo de inmediato.",
+          "resolvedHudu": "Se conserva el artículo de Hudu. Se aplicará al artículo de AlgaPSA en la próxima sincronización; use «Sincronizar la base de conocimientos ahora» para aplicarlo de inmediato."
+        },
+        "errors": {
+          "load": "No se pudo cargar la configuración de la base de conocimientos de Hudu.",
+          "save": "No se pudo guardar la configuración de la base de conocimientos de Hudu.",
+          "run": "No se pudo ejecutar la sincronización de la base de conocimientos de Hudu.",
+          "clear": "No se pudo quitar el vínculo del artículo de Hudu.",
+          "resolve": "No se pudo resolver el conflicto del artículo de Hudu."
+        },
+        "conflictHint": "Cuando ambos lados cambian el mismo artículo, no se escribe nada. El vínculo se marca abajo y espera a que elija qué lado conservar.",
+        "issuesTitle": "Algunos artículos no se pudieron sincronizar:",
+        "mappingCount": "Se muestran {{shown}} de {{total}} vínculos",
+        "mappingCapNote": "No se muestran aquí {{hidden}} vínculos más.",
+        "newStatusLabel": "Los artículos nuevos llegan como",
+        "newStatusDraft": "Borrador",
+        "newStatusPublished": "Publicado",
+        "newAudienceLabel": "Audiencia de los artículos nuevos",
+        "newAudienceInternal": "Interno",
+        "newAudienceClient": "Cliente",
+        "newArticleHint": "Un artículo importado queda restringido al cliente de AlgaPSA al que está asignada su empresa de Hudu, de modo que, si más adelante lo cambia a la audiencia de clientes, solo ese cliente lo verá. Estos ajustes se aplican a las importaciones NUEVAS; una sincronización posterior actualiza el título y el contenido y nunca cambia el estado, la audiencia, la restricción, la categoría ni el identificador de un artículo.",
+        "newArticlePublishedClientHint": "Los artículos importados se publican de inmediato en el portal de clientes, para el único cliente de cuya empresa de Hudu provienen: nadie los revisa antes. Los artículos de la base central no llevan restricción de cliente, por lo que los vería cualquier usuario del portal."
       }
     },
     "microsoft": {
@@ -1793,7 +2152,7 @@
         "complete": {
           "consentDone": "Aprobado por su administrador de Microsoft 365. Ahora puede conectar un buzón.",
           "consentPending": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft está listo",
           "waiting": "Esperando la aprobación del administrador"
         },
@@ -1813,9 +2172,9 @@
           "platform": "No se pudo configurar la aplicación de Microsoft de la plataforma.",
           "popupBlocked": "Permita las ventanas emergentes en este sitio e inténtelo de nuevo.",
           "popupClosed": "La ventana de Microsoft se cerró antes de finalizar la configuración. Inténtelo de nuevo o elija otra opción de configuración.",
-          "tenantRequired": "Ingrese su Tenant ID de Microsoft o dominio verificado.",
+          "tenantRequired": "Ingrese su tenant ID de Microsoft o dominio verificado.",
           "manual": "No se pudo configurar la aplicación de Microsoft.",
-          "manualRequired": "Ingrese el nombre para mostrar, el ID de cliente, el secreto de cliente y el Tenant ID de Microsoft.",
+          "manualRequired": "Ingrese el nombre para mostrar, el ID de cliente, el secreto de cliente y el tenant ID de Microsoft.",
           "pendingProfileMissing": "No se encontró la aplicación de Microsoft pendiente.",
           "approvalLink": "No se pudo crear el enlace de aprobación de Microsoft.",
           "consentDenied": "Se denegó el inicio de sesión en Microsoft o el consentimiento de administrador. Elija otra opción de configuración o inténtelo de nuevo.",
@@ -1838,7 +2197,9 @@
           "tenantId": "Tenant ID de Microsoft",
           "clientSecret": "Secreto de cliente",
           "microsoftTenant": "Tenant ID de Microsoft o dominio verificado",
-          "redirectUri": "URI de redirección que se agregará en Entra"
+          "redirectUri": "URI de redirección del buzón",
+          "setupRedirectUri": "URI de redirección de consentimiento de administrador / configuración",
+          "redirectUrisHelp": "Registre ambas URI de redirección web en su aplicación de Microsoft Entra antes de continuar."
         },
         "manual": {
           "description": "Use una aplicación existente de Entra administrada por su organización.",
@@ -1888,7 +2249,6 @@
           "boundProfileLabel": "Perfil enlazado",
           "createFirst": "Cree primero un perfil",
           "needsAttention": "Requiere atención",
-          "saving": "Guardando…",
           "selectProfile": "Seleccionar un perfil",
           "unbound": "Sin enlazar",
           "noCapablePlaceholder": "No enabled profile"
@@ -1951,8 +2311,6 @@
           "displayName": "Nombre visible",
           "displayNamePlaceholder": "Inquilino de producción Acme",
           "editTitle": "Editar perfil de Microsoft",
-          "saveChanges": "Guardar cambios",
-          "saving": "Guardando…",
           "setDefault": "Establecer este perfil como perfil de Microsoft predeterminado",
           "setDefaultHelp": "Los perfiles predeterminados siguen disponibles para los flujos de gestión de perfiles y los metadatos seguros en la migración, no para el enrutamiento de consumidores.",
           "storedSecretHint": "Secret almacenado: {{secret}}. Deje este campo vacío para mantenerlo sin cambios.",
@@ -1993,7 +2351,7 @@
           "mspSsoTitle": "Guía de MSP SSO",
           "notConfigured": "No configurado",
           "redirectUri": "URI de redirección",
-          "requiresBaseUrl": "Requiere URL base y Client ID",
+          "requiresBaseUrl": "Requiere URL base y client ID",
           "scopes": "Permisos",
           "teamsBotRedirect": "URI de redirección del bot personal",
           "teamsMessageRedirect": "URI de redirección de message extension",
@@ -2028,9 +2386,9 @@
         },
         "readiness": {
           "archived": "Los perfiles archivados no pueden utilizarse para nuevos enlaces de Microsoft.",
-          "clientIdMissing": "Falta el Client ID.",
+          "clientIdMissing": "Falta el client ID.",
           "clientSecretMissing": "No se ha configurado el client secret.",
-          "tenantIdMissing": "Agregue un Tenant ID de Microsoft.",
+          "tenantIdMissing": "Agregue un tenant ID de Microsoft.",
           "adminConsentPending": "Solicite a un administrador de Microsoft 365 que apruebe el acceso al correo electrónico."
         },
         "statusBadges": {
@@ -2061,10 +2419,10 @@
           "setDefaultFailedTitle": "No se pudo establecer el perfil predeterminado"
         },
         "validation": {
-          "clientIdRequired": "El Microsoft OAuth Client ID es obligatorio",
-          "clientSecretRequired": "El Microsoft OAuth Client Secret es obligatorio",
+          "clientIdRequired": "El Microsoft OAuth client ID es obligatorio",
+          "clientSecretRequired": "El Microsoft OAuth client secret es obligatorio",
           "displayNameRequired": "El nombre visible del perfil de Microsoft es obligatorio",
-          "tenantIdRequired": "Se requiere el Tenant ID de Microsoft"
+          "tenantIdRequired": "Se requiere el tenant ID de Microsoft"
         },
         "disconnectDialog": {
           "cancel": "Mantener conectados los proveedores",
@@ -2089,7 +2447,6 @@
           "reconnect": "Reconectar QuickBooks",
           "refresh": "Actualizar",
           "saveCredentials": "Guardar credenciales de QuickBooks",
-          "saving": "Guardando…",
           "retryDisconnect": "Reintentar desconexión",
           "forceFinalizeDisconnect": "Forzar finalización"
         },
@@ -2254,7 +2611,6 @@
         "depositAccount": "Cuenta de depósito",
         "makeDefault": "Establecer como predeterminado",
         "noDefault": "Sin valor predeterminado",
-        "saving": "Guardando…",
         "undepositedFunds": "Fondos sin depositar (predeterminado)",
         "catalogLoadError": "No se pudieron cargar las opciones de configuración de sincronización de QuickBooks.",
         "healthCardTitleProvider": "Estado de sincronización de {{provider}}",
@@ -2343,7 +2699,8 @@
           "unmappedTax": "Código fiscal sin asignar",
           "skuConflict": "Conflicto de SKU",
           "nameCollision": "Nombre ya asignado",
-          "categorySkipped": "Categoría (no se importa)"
+          "categorySkipped": "Categoría (no se importa)",
+          "sharedItemMapping": "Compartido por varios servicios"
         },
         "result": {
           "summary": "Importación completada: {{created}} creados, {{updated}} actualizados, {{linked}} vinculados y {{skipped}} omitidos.",
@@ -2352,6 +2709,24 @@
         "errors": {
           "previewFailed": "No se pudo cargar la vista previa de la importación.",
           "executeFailed": "La importación falló."
+        },
+        "fields": {
+          "serviceName": "Nombre",
+          "defaultRate": "Tarifa",
+          "sku": "SKU",
+          "description": "Descripción",
+          "cost": "Costo",
+          "isActive": "Activo"
+        },
+        "values": {
+          "yes": "Sí",
+          "no": "No"
+        },
+        "itemTypes": {
+          "service": "Servicio",
+          "inventory": "Inventario",
+          "nonInventory": "Fuera de inventario",
+          "category": "Categoría"
         }
       },
       "taxCodes": {
@@ -2361,6 +2736,75 @@
         "pseudo": {
           "nonTaxable": "NON — exento de impuesto",
           "taxable": "TAX — sujeto a impuesto (Automated Sales Tax elige la tasa)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Revise sus clientes de Alga y vincúlelos con sus equivalentes en QuickBooks. Las coincidencias exactas se pueden aceptar en bloque; las aproximadas requieren confirmación individual; todo lo demás se puede vincular manualmente o crear en QuickBooks cuando lo necesite."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "No se pudieron cargar las coincidencias históricas.",
+            "backfillFailed": "Error en el relleno.",
+            "linkFailed": "No se pudieron vincular las facturas."
+          },
+          "description": "Relacione las facturas históricas de QuickBooks con las facturas de Alga por número de documento y total. Las facturas coincidentes se vinculan, no se exportan, para que su contabilidad se mantenga limpia. Es normal no obtener coincidencias si los números de factura de Alga difieren de los de QuickBooks.",
+          "windowStart": "Inicio del período histórico (opcional)",
+          "load": "Cargar coincidencias",
+          "reload": "Recargar",
+          "confidentTitle": "Coincidencias seguras ({{count}})",
+          "linked_one": "{{count}} factura vinculada",
+          "linked_other": "{{count}} facturas vinculadas",
+          "linking": "Vinculando…",
+          "linkAll": "Vincular todas ({{count}})",
+          "noConfident": "No se encontraron coincidencias seguras. Es normal si los números de factura difieren entre Alga y QuickBooks.",
+          "columns": {
+            "algaNumber": "N.º de Alga",
+            "qboNumber": "N.º de doc. de QBO",
+            "total": "Total",
+            "reason": "Motivo"
+          },
+          "backfillLabel": "Completar el estado de pago de las facturas vinculadas (recomendado)",
+          "backfilling": "Completando el estado de pago…",
+          "backfillComplete_one": "Estado de pago completado: {{applied}} aplicados, {{alreadyPaid}} ya pagados, {{count}} error.",
+          "backfillComplete_other": "Estado de pago completado: {{applied}} aplicados, {{alreadyPaid}} ya pagados, {{count}} errores.",
+          "reviewTitle": "Requieren revisión ({{count}}): sin vincular automáticamente",
+          "reviewDescription": "Estos candidatos tienen coincidencias ambiguas. Revíselos manualmente en QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Varias facturas de QuickBooks usan este número",
+            "totalMismatch": "Los totales no coinciden",
+            "customerMismatch": "Los clientes no coinciden",
+            "other": "Requiere una revisión manual"
+          }
+        },
+        "goLive": {
+          "completeFailed": "No se pudo completar el asistente.",
+          "description": "Establezca una fecha de corte para la puesta en marcha. Solo las facturas finalizadas en esa fecha o después se exportarán automáticamente a QuickBooks. Las facturas anteriores seguirán siendo solo manuales.",
+          "startDate": "Fecha de inicio de la sincronización automática",
+          "startDateHelp": "Solo las facturas finalizadas en esta fecha o después se exportarán automáticamente.",
+          "enableAutoSync": "Activar la sincronización automática",
+          "enableAutoSyncHelp": "Si se activa, las facturas, los pagos y los créditos se sincronizan con QuickBooks cada 15 minutos a partir de ahora. Déjela desactivada para revisar primero la configuración; puede activarla en cualquier momento desde el panel de configuración de QuickBooks.",
+          "complete": "Completar configuración"
+        },
+        "done": {
+          "title": "Configuración completada",
+          "description": "Su integración con QuickBooks está configurada. Las asignaciones de clientes, los vínculos de facturas históricas y la fecha de corte de la puesta en marcha están listos.",
+          "rerun": "Volver a ejecutar el asistente"
+        },
+        "steps": {
+          "customers": "Clientes",
+          "history": "Historial",
+          "items": "Productos y servicios",
+          "goLive": "Puesta en marcha"
+        },
+        "title": "Asistente de conciliación de QuickBooks",
+        "description": "Asigne clientes, vincule facturas históricas y establezca la fecha de corte de la puesta en marcha.",
+        "entry": {
+          "title": "Ejecutar el asistente de conciliación",
+          "description": "Asigne clientes, vincule facturas históricas y establezca la fecha de corte de la puesta en marcha antes de la primera sincronización.",
+          "run": "Ejecutar el asistente de configuración",
+          "completed": "Asistente de conciliación completado el {{date}}",
+          "rerun": "Volver a ejecutar el asistente de conciliación"
         }
       }
     },
@@ -2382,8 +2826,7 @@
           "moveUp": "Mover hacia arriba",
           "savePolling": "Guardar configuración de sondeo",
           "saveRule": "Guardar regla",
-          "saveWindow": "Guardar ventana",
-          "saving": "Guardando…"
+          "saveWindow": "Guardar ventana"
         },
         "days": {
           "sun": "Dom",
@@ -2606,7 +3049,6 @@
           "clientSecretPlaceholder": "Ingrese su secreto de cliente de NinjaOne",
           "clientSecretUpdatePlaceholder": "Ingrese un nuevo secreto para actualizarlo",
           "secretMaskedLabel": "Secreto",
-          "saving": "Guardando...",
           "save": "Guardar credenciales"
         },
         "region": {
@@ -2666,6 +3108,32 @@
           },
           "noData": "No hay datos de cumplimiento disponibles",
           "summaryError": "No se pudo cargar el resumen de cumplimiento",
+          "sync": {
+            "details": "Detalles",
+            "endedWithoutResult": "La sincronización terminó sin informar un resultado.",
+            "failed": {
+              "patches": "Error al sincronizar los parches: {{reason}}",
+              "software": "Error al sincronizar el software: {{reason}}"
+            },
+            "failedCount": "Dispositivos con error: {{value}}",
+            "partial": {
+              "patches": "Estado de parches sincronizado con errores",
+              "software": "Inventario de software sincronizado con errores"
+            },
+            "progress": "{{done}} / {{total}} dispositivos",
+            "retry": "Reintentar",
+            "running": {
+              "patches": "Sincronizando estado de parches…",
+              "software": "Sincronizando inventario de software…"
+            },
+            "startFailed": "No se pudo iniciar la sincronización.",
+            "succeeded": {
+              "patches": "Estado de parches sincronizado",
+              "software": "Inventario de software sincronizado"
+            },
+            "truncated": "Mostrando los primeros {{shown}} de {{total}} errores",
+            "updated": "Dispositivos actualizados: {{value}}"
+          },
           "title": "Cumplimiento de la flota"
         }
       },
@@ -2675,7 +3143,6 @@
         "configure": "Configurar integración",
         "selected": "{{title}} seleccionado",
         "title": "Integraciones RMM",
-        "backToList": "Todas las integraciones RMM",
         "loadingProvider": "Cargando la configuración de la integración de {{title}}...",
         "status": {
           "connected": "Conectado",
@@ -2692,8 +3159,6 @@
           "ingestSoftware": "Ingerir software",
           "ingesting": "Ingiriendo...",
           "refresh": "Actualizar",
-          "save": "Guardar",
-          "saving": "Guardando...",
           "syncAlerts": "Sincronizar alertas",
           "syncClients": "Sincronizar clientes",
           "syncDevices": "Sincronizar dispositivos",
@@ -2779,13 +3244,13 @@
           "notConfigured": "Estado: No configurado"
         },
         "success": {
-          "alertBackfillCompleted": "Relleno de alertas completado. Procesadas: {{processed}}, Creadas: {{created}}, Actualizadas: {{updated}}, Fallidas: {{failed}}",
+          "alertBackfillCompleted": "Relleno de alertas completado. Procesadas: {{processed}}, creadas: {{created}}, actualizadas: {{updated}}, fallidas: {{failed}}",
           "connection": "Conexión exitosa.",
-          "deviceSyncCompleted": "Sincronización de dispositivos completada. Procesados: {{processed}}, Creados: {{created}}, Actualizados: {{updated}}, Eliminados: {{deleted}}, Fallidos: {{failed}}",
+          "deviceSyncCompleted": "Sincronización de dispositivos completada. Procesados: {{processed}}, creados: {{created}}, actualizados: {{updated}}, eliminados: {{deleted}}, fallidos: {{failed}}",
           "disconnected": "Desconectado.",
-          "orgSyncCompleted": "Sincronización de organizaciones completada. Procesadas: {{processed}}, Creadas: {{created}}, Actualizadas: {{updated}}, Fallidas: {{failed}}",
+          "orgSyncCompleted": "Sincronización de organizaciones completada. Procesadas: {{processed}}, creadas: {{created}}, actualizadas: {{updated}}, fallidas: {{failed}}",
           "saved": "Configuración de Tactical RMM guardada.",
-          "softwareIngestionCompleted": "Ingestión de software completada. Procesadas: {{processed}}, Instaladas/Actualizadas: {{created}}, Activos actualizados: {{updated}}, Fallidas: {{failed}}"
+          "softwareIngestionCompleted": "Ingestión de software completada. Procesadas: {{processed}}, instaladas/actualizadas: {{created}}, activos actualizados: {{updated}}, fallidas: {{failed}}"
         },
         "tacticalIdLabel": "ID de Tactical: {{id}}",
         "title": "Tactical RMM",
@@ -2884,13 +3349,13 @@
         "success": {
           "saved": "Configuración de Datto RMM guardada. Ejecute «Probar conexión» para activarla.",
           "unnamedAccount": "su cuenta",
-          "connection": "Conexión exitosa. Cuenta: {{account}}. Sitios: {{sites}}, Dispositivos: {{devices}}.",
+          "connection": "Conexión exitosa. Cuenta: {{account}}. Sitios: {{sites}}, dispositivos: {{devices}}.",
           "disconnected": "Desconectado.",
-          "siteSyncCompleted": "Sincronización de sitios completada. Procesados: {{processed}}, Creados: {{created}}, Actualizados: {{updated}}, Fallidos: {{failed}}",
-          "deviceSyncCompleted": "Sincronización de dispositivos completada. Procesados: {{processed}}, Creados: {{created}}, Actualizados: {{updated}}, Fallidos: {{failed}}",
-          "alertBackfillCompleted": "Relleno de alertas completado. Procesadas: {{processed}}, Creadas: {{created}}, Actualizadas: {{updated}}, Fallidas: {{failed}}",
-          "softwareIngestionCompleted": "Ingestión de software completada. Procesados: {{processed}}, Instalados/Actualizados: {{created}}, Activos actualizados: {{updated}}, Fallidos: {{failed}}",
-          "clientsCreated": "Se crearon {{created}} clientes y se vincularon {{linked}} existentes. Omitidos: {{skipped}}, Fallidos: {{failed}}"
+          "siteSyncCompleted": "Sincronización de sitios completada. Procesados: {{processed}}, creados: {{created}}, actualizados: {{updated}}, fallidos: {{failed}}",
+          "deviceSyncCompleted": "Sincronización de dispositivos completada. Procesados: {{processed}}, creados: {{created}}, actualizados: {{updated}}, fallidos: {{failed}}",
+          "alertBackfillCompleted": "Relleno de alertas completado. Procesadas: {{processed}}, creadas: {{created}}, actualizadas: {{updated}}, fallidas: {{failed}}",
+          "softwareIngestionCompleted": "Ingestión de software completada. Procesados: {{processed}}, instalados/actualizados: {{created}}, activos actualizados: {{updated}}, fallidos: {{failed}}",
+          "clientsCreated": "Se crearon {{created}} clientes y se vincularon {{linked}} existentes. Omitidos: {{skipped}}, fallidos: {{failed}}"
         },
         "mappings": {
           "site": "Sitio de Datto",
@@ -2938,8 +3403,6 @@
         "actions": {
           "disconnect": "Desconectar",
           "refresh": "Actualizar",
-          "saving": "Guardando...",
-          "save": "Guardar",
           "testing": "Probando...",
           "testConnection": "Probar conexión",
           "disconnecting": "Desconectando...",
@@ -3094,8 +3557,8 @@
           "configurationSaved": "Configuración de Tanium guardada.",
           "connectionTestSucceeded": "La prueba de conexión de Tanium fue exitosa.",
           "disconnected": "Integración de Tanium desconectada.",
-          "inventorySyncCompleted": "Sincronización de inventario completada. Procesados: {{processed}}, Creados: {{created}}, Actualizados: {{updated}}",
-          "scopeDiscoveryCompleted": "Descubrimiento de ámbitos completado. Procesados: {{processed}}, Creados: {{created}}, Actualizados: {{updated}}"
+          "inventorySyncCompleted": "Sincronización de inventario completada. Procesados: {{processed}}, creados: {{created}}, actualizados: {{updated}}",
+          "scopeDiscoveryCompleted": "Descubrimiento de ámbitos completado. Procesados: {{processed}}, creados: {{created}}, actualizados: {{updated}}"
         },
         "sync": {
           "description": "Descubra ámbitos desde los grupos de computadoras de Tanium, asígnelos a clientes y luego ejecute la sincronización de inventario.",
@@ -3406,8 +3869,7 @@
           "ingestEscalationsHelp": "Las escalaciones usan la misma configuración de tablero, categoría, asignación de prioridades y cierre automático que los incidentes. Una escalación que abarca varias organizaciones crea un ticket por organización.",
           "closedStatus": "Estado de cierre",
           "selectStatus": "Seleccionar estado",
-          "save": "Guardar configuración de enrutamiento",
-          "saving": "Guardando…"
+          "save": "Guardar configuración de enrutamiento"
         },
         "messages": {
           "connected": "Cuenta de Huntress \"{{account}}\" conectada. Complete la configuración de enrutamiento siguiente para iniciar la creación de tickets.",
@@ -3473,8 +3935,7 @@
         "lastAnySyncNever": "Todavía no se ha ejecutado ninguna sincronización de dispositivos de ningún tipo.",
         "lastSyncError": "La última sincronización falló: {{error}}",
         "actions": {
-          "save": "Guardar programación de sincronización",
-          "saving": "Guardando..."
+          "save": "Guardar programación de sincronización"
         },
         "success": {
           "saved": "Programación de sincronización de dispositivos guardada. El programador la aplicará en unos minutos."
@@ -3532,6 +3993,192 @@
         "forbidden": "No tiene permiso para cambiar esto.",
         "clientNotFound": "Ese cliente ya no existe. Actualice e inténtelo de nuevo.",
         "contactNotForClient": "Ese contacto no pertenece al cliente al que está asignado este sitio."
+      },
+      "xcitium": {
+        "loadError": "No se pudo cargar la configuración de Xcitium.",
+        "operationError": "La operación falló. Inténtelo de nuevo.",
+        "mappingSaved": "Asignación de empresa guardada.",
+        "title": "Xcitium",
+        "host": "Host de Endpoint Manager",
+        "token": "Token de API",
+        "showToken": "Mostrar token",
+        "hideToken": "Ocultar token",
+        "keepToken": "Hay un token guardado. Deje el campo en blanco para conservarlo.",
+        "saved": "Configuración guardada. No se estableció ninguna conexión.",
+        "save": "Guardar configuración",
+        "tested": "API de empresas accesible para lectura: {{count}} empresas.",
+        "tested_one": "API de empresas accesible para lectura: {{count}} empresa.",
+        "tested_other": "API de empresas accesible para lectura: {{count}} empresas.",
+        "test": "Probar conexión",
+        "disconnected": "Token guardado eliminado. Se conservan los activos importados.",
+        "disconnect": "Eliminar token guardado",
+        "companies": "Asignación de empresas",
+        "discovered": "Se encontraron {{count}} empresas. Asigne un cliente antes de importar dispositivos.",
+        "discovered_one": "Se encontró {{count}} empresa. Asigne un cliente antes de importar dispositivos.",
+        "discovered_other": "Se encontraron {{count}} empresas. Asigne un cliente antes de importar dispositivos.",
+        "discover": "Sincronizar empresas",
+        "ownerHelp": "Asocia el correo electrónico del propietario de la inscripción en Xcitium a un contacto existente de Alga. Este no es el usuario que inició sesión en Windows. Deje esta opción desactivada si los propietarios son cuentas de administrador; se conservan las asignaciones manuales.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} dispositivo importado",
+        "devicesImported_other": "{{count}} dispositivos importados",
+        "contactsAssigned_one": "{{count}} contacto asignado",
+        "contactsAssigned_other": "{{count}} contactos asignados",
+        "companyColumn": "Empresa de Xcitium",
+        "companyId": "ID de Xcitium: {{id}}",
+        "clientColumn": "Cliente de Alga",
+        "selectClient": "Seleccionar cliente",
+        "ownerColumn": "Asociar propietario a contacto",
+        "ownerForCompany": "Asociar propietarios a contactos para {{company}}",
+        "lastImport": "Última importación",
+        "never": "Nunca",
+        "actionsColumn": "Acciones",
+        "description": "Conecte Xcitium y asigne sus empresas a clientes de Alga para importar dispositivos.",
+        "configured": "Credenciales guardadas",
+        "notConfigured": "No configurado",
+        "hostNotSet": "Host de Endpoint Manager sin configurar",
+        "mappingCount": "{{mapped}} de {{total}} empresas asignadas",
+        "mappingDescription": "Asigne cada empresa de Xcitium a un cliente de Alga existente o nuevo y luego seleccione los dispositivos que desea importar.",
+        "searchCompanies": "Buscar empresas",
+        "mappingStatus": "Estado de asignación",
+        "allCompanies": "Todas las empresas",
+        "mapped": "Asignadas",
+        "unmapped": "Sin asignar",
+        "loading": "Cargando empresas…",
+        "emptyCompanies": "No se encontraron empresas. Haga clic en Sincronizar empresas para cargarlas desde Xcitium.",
+        "noMatches": "Ninguna empresa coincide con su búsqueda o filtro.",
+        "capabilitiesHelp": "Explore los dispositivos de cada empresa e importe su selección. La programación de sincronización de dispositivos de la integración actualiza únicamente los dispositivos importados de todas las empresas asignadas. Escritorio remoto abre el cliente de Xcitium instalado.",
+        "monitorAlertsHelp": "Alertas de monitores: active el Sondeo de alertas a continuación para comprobar los monitores de Xcitium de los dispositivos importados. Un monitor activado se convierte en una alerta, sus reglas de alerta deciden si se abre un ticket y la alerta se resuelve cuando Xcitium informa de que el monitor se ha recuperado. Cada comprobación realiza una llamada a Xcitium por dispositivo importado. Las detecciones de antivirus y EDR no están incluidas.",
+        "selectedClient": "ese cliente",
+        "viewDevices": "Ver dispositivos",
+        "devices": {
+          "select": "Seleccionar {{name}}",
+          "name": "Dispositivo",
+          "identityMissing": "Identidad del dispositivo no disponible",
+          "os": "Sistema operativo",
+          "status": "Estado",
+          "deleted": "Eliminado",
+          "unknown": "Desconocido",
+          "online": "En línea",
+          "offline": "Sin conexión",
+          "owner": "Propietario de la inscripción",
+          "asset": "Activo de Alga",
+          "viewAsset": "Ver activo",
+          "differentClient": "Asignado a otro cliente",
+          "notImported": "No importado",
+          "title": "Dispositivos — {{company}}",
+          "destination": "Los dispositivos seleccionados se importarán en {{client}}.",
+          "mappedClient": "el cliente de Alga asignado",
+          "mapFirst": "Asigne esta empresa a un cliente de Alga antes de importar dispositivos.",
+          "mappingChanged": "La asignación de la empresa cambió. Cierre esta lista y vuelva a abrirla antes de importar.",
+          "search": "Buscar dispositivos",
+          "filter": "Estado de importación",
+          "all": "Todos los dispositivos",
+          "imported": "Importado",
+          "refresh": "Actualizar lista",
+          "selectFiltered": "Seleccionar dispositivos filtrados (hasta {{limit}})",
+          "clear": "Limpiar selección",
+          "selectedCount": "Seleccionados: {{selected}} · {{devices}}",
+          "loading": "Cargando dispositivos…",
+          "empty": "Ningún dispositivo coincide con esta vista.",
+          "help": "Importar un dispositivo existente actualiza su activo. Las asignaciones de contactos siguen la configuración de asociación de propietarios de la empresa; puede administrar las asignaciones desde Ver activo.",
+          "close": "Cerrar",
+          "importFailed": "No se pudo completar la importación o actualizar el resultado. Actualice la lista antes de volver a intentarlo.",
+          "softwareFailed_one": "No se pudo actualizar el inventario de software de {{count}} dispositivo; se conservó el software existente.",
+          "softwareFailed_other": "No se pudo actualizar el inventario de software de {{count}} dispositivos; se conservó el software existente.",
+          "importing": "Importando…",
+          "importSelected": "Importar seleccionados ({{count}})",
+          "loadFailed": "No se pudieron cargar los dispositivos. Intente actualizar la lista.",
+          "total_one": "{{count}} dispositivo",
+          "total_other": "{{count}} dispositivos"
+        }
+      },
+      "action1": {
+        "loadError": "No se pudo cargar la configuración de Action1.",
+        "operationError": "La operación falló. Inténtelo de nuevo.",
+        "mappingSaved": "Asignación de organización guardada.",
+        "title": "Action1",
+        "description": "Conecte Action1 y asigne sus organizaciones a clientes de Alga para sincronizar sus endpoints.",
+        "configured": "Credenciales guardadas",
+        "notConfigured": "No configurado",
+        "regionSaved": "Región: {{region}}",
+        "regionNotSet": "Región no establecida",
+        "mappingCount": "{{mapped}} de {{total}} organizaciones asignadas",
+        "region": "Región",
+        "regions": {
+          "na": "América del Norte",
+          "na-2": "América del Norte 2",
+          "eu": "Europa",
+          "uk": "Reino Unido",
+          "au": "Australia"
+        },
+        "regionLocked": "La región no se puede cambiar una vez que hay organizaciones asignadas.",
+        "clientId": "ID de cliente",
+        "keepClientId": "Hay un ID de cliente guardado. Déjelo en blanco para conservarlo.",
+        "clientSecret": "Secreto de cliente",
+        "keepSecret": "Hay un secreto de cliente guardado. Déjelo en blanco para conservarlo.",
+        "showSecret": "Mostrar el secreto de cliente",
+        "hideSecret": "Ocultar el secreto de cliente",
+        "save": "Guardar configuración",
+        "saved": "Configuración guardada. No se realizó ninguna conexión.",
+        "test": "Probar conexión",
+        "tested": "Action1 responde. La integración está activa.",
+        "disconnect": "Eliminar credenciales guardadas",
+        "disconnected": "Credenciales guardadas eliminadas. Los activos sincronizados se conservan.",
+        "organizations": "Asignación de organizaciones",
+        "mappingDescription": "Asigne cada organización de Action1 a un cliente de Alga existente o nuevo. Se sincronizan todos los endpoints de una organización asignada.",
+        "discover": "Sincronizar organizaciones",
+        "discovered": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
+        "discovered_one": "Se encontró {{count}} organización. Asigne un cliente antes de sincronizar endpoints.",
+        "discovered_other": "Se encontraron {{count}} organizaciones. Asigne un cliente antes de sincronizar endpoints.",
+        "syncDevices": "Sincronizar endpoints ahora",
+        "synced": "{{created}} creados, {{updated}} actualizados, {{failed}} con error.",
+        "softwareRotation": "El software instalado se actualiza solo para algunos endpoints en cada ejecución; el resto se completa según la programación de sincronización de endpoints.",
+        "searchOrganizations": "Buscar organizaciones",
+        "mappingStatus": "Estado de asignación",
+        "allOrganizations": "Todas las organizaciones",
+        "mapped": "Asignadas",
+        "unmapped": "Sin asignar",
+        "loading": "Cargando organizaciones…",
+        "emptyOrganizations": "No se encontraron organizaciones. Pulse «Sincronizar organizaciones» para cargarlas desde Action1.",
+        "noMatches": "Ninguna organización coincide con su búsqueda o filtro.",
+        "organizationColumn": "Organización de Action1",
+        "organizationId": "ID de Action1: {{id}}",
+        "clientColumn": "Cliente de Alga",
+        "selectClient": "Seleccionar cliente",
+        "userColumn": "Asociar usuario con contacto",
+        "userForOrganization": "Asociar los usuarios conectados con contactos de {{organization}}",
+        "lastSync": "Última sincronización",
+        "never": "Nunca",
+        "userHelp": "Asocie el usuario conectado del endpoint con un contacto existente de Alga. Las asignaciones manuales se conservan.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "Action1 no ofrece una API de alertas, por lo que Alga deriva estos estados del listado de endpoints según la programación de sondeo de alertas. Cada uno está desactivado de forma predeterminada; se abre un ticket a través de las reglas de alertas cuando el estado se mantiene durante su periodo de gracia y se cierra de nuevo cuando el endpoint se recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint sin conexión",
+            "help": "El endpoint lleva desconectado de Action1 más tiempo que el periodo de gracia."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinicio necesario",
+            "help": "Action1 informa de un reinicio pendiente desde hace más tiempo que el periodo de gracia."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Actualizaciones críticas pendientes",
+            "help": "Al endpoint le falta al menos una actualización crítica. Requiere que se recojan los recuentos de actualizaciones."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "Action1 informa de al menos una vulnerabilidad crítica. Requiere que se recojan los recuentos de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Periodo de gracia (minutos)",
+        "saveAlerts": "Guardar señales de alerta",
+        "checkAlerts": "Comprobar estados ahora",
+        "alertsChecked": "Comprobación de estados finalizada: {{opened}} tickets abiertos, {{resolved}} resueltos.",
+        "alertsCheckedRecorded": "Se registraron {{recorded}} estados sin ticket porque ninguna regla de alerta coincidió con ellos. Agregue una regla de alerta más abajo y vuelva a ejecutar esta comprobación.",
+        "alertsSaved": "Señales de alerta guardadas.",
+        "alertsHelp": "Las señales de actualizaciones y vulnerabilidades necesitan que Action1 informe sus recuentos, que el listado de endpoints solo recoge cuando los recuentos de parches están activados.",
+        "capabilitiesHelp": "Los endpoints de las organizaciones asignadas se sincronizan con su software instalado, un lote de endpoints por ejecución. Escritorio remoto abre una sesión de navegador de Action1 para los endpoints Windows.",
+        "selectedClient": "ese cliente"
       }
     },
     "sso": {
@@ -3589,7 +4236,6 @@
           "resetChallenge": "Restablecer desafío",
           "revoke": "Revocar",
           "saveDomains": "Guardar dominios",
-          "saving": "Guardando…",
           "verify": "Verificar"
         },
         "addDomainLabel": "Añadir dominio de inicio de sesión",
@@ -3607,7 +4253,7 @@
         "moved": {
           "title": "Dominios de inicio de sesión SSO del MSP",
           "body": "La configuración de inicio de sesión único, incluidas las declaraciones de dominio de inicio de sesión, se trasladó a Seguridad → Inicio de sesión único.",
-          "cta": "Open Single Sign-On settings"
+          "cta": "Open Single sign-on settings"
         },
         "dnsHost": "Host:",
         "dnsInstructions": "Añada el registro DNS TXT y luego haga clic en Verificar:",
@@ -3677,10 +4323,12 @@
             "description": "Permitir acciones rápidas de respuesta visibles para el cliente.",
             "label": "Responder al contacto"
           },
-          "saveChanges": "Guardar cambios",
           "saveDraft": "Guardar borrador",
-          "saving": "Guardando...",
-          "teamsActive": "Teams activo"
+          "teamsActive": "Teams activo",
+          "changeStatus": {
+            "label": "Cambiar estado",
+            "description": "Permitir acciones rápidas para cambiar el estado del ticket."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3688,7 +4336,7 @@
             "label": "Notificaciones de actividad"
           },
           "channelBot": {
-            "description": "Permitir que el bot responda cuando se le menciona con @ en canales de equipo. Las respuestas del bot (incluidos los detalles del ticket) son visibles para todos los miembros del canal.",
+            "description": "Permitir que el bot responda cuando se le @mencione y publique tarjetas interactivas proactivas de tickets en canales del equipo. Los mensajes del canal y los detalles del ticket son visibles para todos los miembros del canal.",
             "label": "Bot de canal"
           },
           "groupChatBot": {
@@ -3722,7 +4370,7 @@
           },
           "needsAction": "Requiere acción",
           "profileReady": {
-            "completed": "El perfil seleccionado tiene Client ID, Tenant ID y material de secreto almacenado.",
+            "completed": "El perfil seleccionado tiene client ID, tenant ID y material de secreto almacenado.",
             "label": "Perfil listo para la instalación de Teams",
             "pending": "Aún no hay un perfil de Teams seleccionado listo."
           },
@@ -3783,6 +4431,10 @@
           "slaRisk": {
             "description": "Notificar a los técnicos cuando se alcancen umbrales de riesgo de SLA.",
             "label": "Riesgo de SLA"
+          },
+          "newTicket": {
+            "label": "Nuevos tickets",
+            "description": "Notificar a los técnicos cuando se crean nuevos tickets."
           }
         },
         "package": {
@@ -3883,9 +4535,53 @@
             "package": "Genere el paquete de la aplicación de Teams antes de ejecutar la validación de extremo a extremo.",
             "baseUrl": "Vuelva a generar el paquete de Teams con una URL base accesible.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID y TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Seleccione un perfil de Microsoft con ID de cliente, ID de directorio (inquilino) y secreto de cliente para Teams en Configuración -> Integraciones -> Microsoft.",
+            "botProfileManifest": "Vuelva a generar el paquete de la aplicación de Teams para que su ID de bot coincida con el perfil de Microsoft seleccionado para Teams.",
             "userLinkage": "Vincule su cuenta de Microsoft en la configuración de su perfil.",
             "conversationReference": "Abra el bot de AlgaPSA en Teams y envíele primero cualquier mensaje, luego vuelva a intentarlo.",
             "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa."
+          },
+          "channelReadiness": {
+            "title": "Preparación de canales y tarjeta de ticket de prueba",
+            "description": "Verifique la configuración del bot de canal y los permisos de descubrimiento de canales de Graph y envíe una tarjeta de ticket interactiva de prueba a un canal de Teams.",
+            "check": "Comprobar preparación de canales",
+            "checking": "Comprobando...",
+            "error": "No se pudo comprobar la preparación de canales de Teams",
+            "channelBotEnabled": "Bot de canal habilitado",
+            "channelBotDisabled": "Bot de canal deshabilitado",
+            "installedChannels": "{{count}} canales instalados",
+            "noInstalledChannels": "Aún no hay canales instalados",
+            "permissionsTitle": "Permisos de descubrimiento de canales de Graph",
+            "remediationTitle": "Próximos pasos"
+          },
+          "channelTest": {
+            "loadChannels": "Cargar canales",
+            "refreshChannels": "Actualizar canales",
+            "loadingChannels": "Cargando canales...",
+            "channelLabel": "Canal de Teams de destino",
+            "channelPlaceholder": "Seleccione un canal de Teams",
+            "unnamedChannel": "Canal de Teams",
+            "sendButton": "Enviar tarjeta de ticket de prueba",
+            "sending": "Enviando...",
+            "botInstalledBadge": "Bot instalado",
+            "notInstalledBadge": "Aplicación no instalada",
+            "notInstalledHint": "Instale la aplicación de Teams de AlgaPSA en este equipo antes de publicar tarjetas proactivas de tickets en este canal.",
+            "empty": "Aún no se encontraron canales de Teams. Instale la aplicación AlgaPSA en un equipo o conceda los permisos Team.ReadBasic.All y Channel.ReadBasic.All y actualice los canales.",
+            "errors": {
+              "loadChannels": "No se pudieron cargar los canales de Microsoft Teams",
+              "sendCard": "No se pudo enviar la tarjeta de ticket de prueba de Teams"
+            },
+            "result": {
+              "sent": "Tarjeta de ticket de prueba de Teams enviada.",
+              "sentToChannel": "Tarjeta de ticket de prueba de Teams enviada a {{channel}}.",
+              "failed": "Error al enviar la tarjeta de ticket de prueba de Teams.",
+              "integrationInactive": "Active la integración de Teams antes de enviar una tarjeta de ticket de prueba.",
+              "capabilityDisabled": "Habilite la capacidad de bot de canal antes de enviar una tarjeta de ticket de prueba.",
+              "missingChannelId": "Seleccione un canal de Teams antes de enviar una tarjeta de ticket de prueba.",
+              "duplicateDelivery": "La tarjeta de ticket de prueba se omitió como entrega duplicada.",
+              "eeUnavailable": "La integración de Microsoft Teams solo está disponible en Enterprise Edition.",
+              "skipped": "Se omitió la tarjeta de ticket de prueba de Teams."
+            }
           }
         },
         "meetings": {
@@ -3912,7 +4608,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Ejecute el diagnóstico a continuación para obtener más detalles.",
-          "message": "El bot de Teams no puede responder: las credenciales del conector del bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) no están configuradas en el servidor."
+          "message": "El bot de Teams no puede responder: las credenciales del conector del bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) no están configuradas en el servidor.",
+          "profileMessage": "El bot de Teams no puede responder: el perfil de Microsoft seleccionado para Teams no proporciona credenciales del bot. Seleccione un perfil con ID de cliente, ID de directorio (inquilino) y secreto de cliente."
         },
         "wizard": {
           "title": "Configuración guiada de Teams",
@@ -3932,7 +4629,8 @@
             "permissionGranted": "Concedido",
             "permissionMissing": "Faltante",
             "bot": "Validar conector de Bot Framework",
-            "botOk": "Las credenciales de Bot Framework son válidas ({{appId}})."
+            "botOk": "Las credenciales de Bot Framework son válidas ({{appId}}).",
+            "channelDiscoveryTitle": "Permisos de descubrimiento de canales (para notificaciones en canales de Teams)"
           },
           "activationBlocked": "Valide el perfil de Microsoft anterior antes de activar Teams.",
           "step": {
@@ -4006,7 +4704,8 @@
             "customer_reply": "Respuesta del cliente",
             "approval_request": "Solicitud de aprobación",
             "escalation": "Escalación",
-            "sla_risk": "Riesgo de SLA"
+            "sla_risk": "Riesgo de SLA",
+            "new_ticket": "Nuevo ticket"
           }
         },
         "auditLog": {
@@ -4177,8 +4876,8 @@
           "dateFormat": "Formato de fecha",
           "dateFormatHelp": "Hágalo coincidir con la configuración regional de Xero.",
           "dateFormatOptions": {
-            "dmy": "DD/MM/AAAA (Día/Mes/Año)",
-            "mdy": "MM/DD/AAAA (Mes/Día/Año)"
+            "dmy": "DD/MM/AAAA (día/mes/año)",
+            "mdy": "MM/DD/AAAA (mes/día/año)"
           },
           "defaultCurrency": "Moneda predeterminada",
           "defaultCurrencyHelp": "Déjelo en blanco para usar la moneda de la factura.",
@@ -4264,7 +4963,6 @@
           "reconnect": "Reconectar Xero",
           "refresh": "Actualizar",
           "saveCredentials": "Guardar credenciales de Xero",
-          "saving": "Guardando…",
           "retryDisconnect": "Reintentar desconexión",
           "forceFinalizeDisconnect": "Forzar finalización",
           "disconnectAll": "Desconectar todas las organizaciones de Xero",
@@ -4325,7 +5023,7 @@
           "load": "No se pudo cargar la configuración de Xero.",
           "saveCredentials": "No se pudieron guardar las credenciales de Xero."
         },
-        "howItWorksDescription": "Guarde aquí un Xero Client ID y Client Secret propios del inquilino, complete el flujo OAuth de Xero, y AlgaPSA usará la organización de Xero seleccionada como predeterminada para las exportaciones y la sincronización en vivo.",
+        "howItWorksDescription": "Guarde aquí un Xero client ID y client secret propios del inquilino, complete el flujo OAuth de Xero, y AlgaPSA usará la organización de Xero seleccionada como predeterminada para las exportaciones y la sincronización en vivo.",
         "howItWorksTitle": "Cómo funciona Xero en vivo en esta versión",
         "loading": "Cargando configuración de Xero…",
         "mapping": {
@@ -4451,7 +5149,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "telephony": {
       "status": {
@@ -4471,6 +5169,28 @@
           "description": "Registra las llamadas de Teams Phone como interacciones al terminar cada llamada. Historial de llamadas, no aviso en pantalla en vivo.",
           "prerequisite": "Configure primero la integración de Microsoft Teams: Teams Phone reutiliza su perfil de Microsoft.",
           "label": "Teams Phone"
+        },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registra las llamadas de Zoom Phone, identifica a quienes llaman y crea tickets a partir de los mensajes de voz.",
+          "accountId": "ID de cuenta",
+          "clientId": "ID de cliente",
+          "clientSecret": "Secreto de cliente",
+          "webhookSecret": "Token secreto del webhook",
+          "eventUrl": "URL de notificación de eventos",
+          "copy": "Copiar",
+          "copied": "URL copiada",
+          "scopes": "Permisos necesarios",
+          "test": "Probar",
+          "connect": "Conectar",
+          "disconnect": "Desconectar",
+          "passed": "Conexión con Zoom Phone correcta.",
+          "voicemail": "Crear tickets para mensajes de voz identificados",
+          "badCredentials": "Compruebe el ID de cuenta, el ID de cliente y los secretos.",
+          "missingScopes": "Conceda los permisos necesarios de Zoom Phone.",
+          "requestFailed": "La solicitud falló. Inténtelo de nuevo.",
+          "permission": "Necesita permiso para administrar la configuración del sistema.",
+          "heading": "Zoom Phone · OAuth de servidor a servidor"
         },
         "threecx": {
           "label": "3CX",
@@ -4554,6 +5274,53 @@
             "cancel": "Cancelar",
             "save": "Crear contacto"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registra las llamadas de Yeastar P-Series como interacciones, muestra quién llama al técnico cuya extensión suena y permite marcar desde AlgaPSA.",
+          "permission": "Necesita el permiso de configuración del sistema para gestionar la integración de Yeastar.",
+          "copy": "Copiar",
+          "tierRequired": "La telefonía Yeastar requiere el plan Pro.",
+          "pbx": {
+            "title": "API de la centralita",
+            "help": "Cree una aplicación de API en la centralita, en «Integrations → API», y pegue aquí su Client ID y su Client Secret. Las grabaciones, la asignación de extensiones y la marcación con un clic requieren que AlgaPSA alcance la dirección de la centralita.",
+            "baseUrl": "Dirección de la centralita",
+            "clientId": "Id. de cliente",
+            "clientSecret": "Secreto de cliente",
+            "replaceSecret": "Reemplazar",
+            "save": "Guardar credenciales",
+            "test": "Probar conexión",
+            "clear": "Quitar",
+            "connected": "Conectado",
+            "lastChecked": "Última comprobación",
+            "notConnectedHint": "Conecte la API de la centralita arriba para usar esta función.",
+            "unreachable": "AlgaPSA no pudo alcanzar la dirección de la centralita. Las llamadas se siguen registrando desde el webhook, pero las grabaciones, la asignación de extensiones y la marcación con un clic requieren que nuestros servidores alcancen la centralita.",
+            "refused": "La centralita rechazó estas credenciales. Revise el Client ID y el Client Secret de la aplicación de API."
+          },
+          "webhook": {
+            "title": "Envío de eventos por webhook",
+            "help": "En la centralita, agregue un «Webhook Event Push» en «Integrations → API» con esta URL y el método POST, seleccione los eventos «Call Status Changed» y «Call End Details», pegue abajo el secreto de firma que generó la centralita y pulse «Test» en la centralita.",
+            "url": "URL del webhook",
+            "secret": "Secreto de firma de la centralita",
+            "save": "Guardar secreto de firma",
+            "verified": "Verificado",
+            "notVerified": "Aún sin verificar",
+            "verifiedAt": "Verificado",
+            "awaiting": "Esperando el primer evento firmado de la centralita.",
+            "callStatusMonitor": "Las tarjetas en tiempo real necesitan «Call Status Monitor» habilitado en los troncales de la centralita. Sin eso, las llamadas se registran al terminar, pero nadie ve la tarjeta de llamada entrante."
+          },
+          "extensions": {
+            "title": "Extensiones",
+            "sync": "Sincronizar desde la centralita",
+            "lastSync": "Última sincronización",
+            "empty": "Aún no se han sincronizado extensiones.",
+            "emptyAfterSync": "La centralita no devolvió extensiones; revise los permisos de la aplicación de API.",
+            "extension": "Extensión",
+            "pbxUser": "Usuario de la centralita",
+            "algaUser": "Usuario de AlgaPSA",
+            "unmapped": "Sin asignar",
+            "auto": "asignado por correo"
+          }
         }
       },
       "subscriptionExpires": "La suscripción se renueva antes de",
@@ -4571,11 +5338,25 @@
         "resolved": "Resuelta"
       },
       "callsPanel": {
-        "title": "Llamadas"
+        "title": "Llamadas",
+        "errors": {
+          "chooseClient": "Este contacto no tiene un cliente asociado. Seleccione un cliente en su lugar.",
+          "assignToLink": "Asigne la llamada a un cliente antes de vincular un ticket.",
+          "ticketClient": "Elija un ticket del mismo cliente que la llamada.",
+          "actionDenied": "No tiene permiso para realizar esta acción.",
+          "changed": "El registro ya no está disponible. Actualice la lista y vuelva a intentarlo.",
+          "partyMismatch": "El cliente o el contacto de la interacción no coincide con la llamada. Corrija la interacción y vuelva a intentarlo.",
+          "alreadyLinked": "La interacción de esta llamada ya está vinculada a un ticket.",
+          "failed": "La solicitud falló. Inténtelo de nuevo.",
+          "permission": "No tiene permiso para crear tickets.",
+          "assign": "Asigne la llamada a un cliente antes de crear un ticket.",
+          "board": "Configure un tablero predeterminado y un estado abierto para los tickets.",
+          "priority": "Configure una prioridad predeterminada para el tablero predeterminado."
+        }
       },
       "recentCalls": {
         "title": "Llamadas recientes",
-        "description": "Se capturan al terminar cada llamada: Microsoft Graph publica los registros después de la llamada, por lo que esto es un historial y no un flujo en vivo.",
+        "description": "Las llamadas aparecen aquí cuando finalizan.",
         "empty": "Todavía no se ha capturado ninguna llamada.",
         "createTicket": "Crear ticket",
         "openTicket": "Abrir ticket",
@@ -4587,6 +5368,7 @@
         "title": "Llamadas pendientes de atribución",
         "description": "Números que no pudimos identificar y números compartidos por más de un contacto. Resolver una llamada la archiva en la cronología correcta.",
         "empty": "Todas las llamadas capturadas están atribuidas.",
+        "restricted": "No tiene permiso para ver las llamadas pendientes de atribución.",
         "assignTo": "Asignar a",
         "searchPlaceholder": "Buscar contactos y clientes…",
         "noTargets": "No hay contactos ni clientes coincidentes.",
@@ -4608,6 +5390,20 @@
           "queue": "Una cola para números sin identificar y ambiguos, para que ninguna llamada se atribuya por conjetura.",
           "providers": "Hoy Teams Phone; el mismo núcleo de llamadas sostendrá a los futuros proveedores."
         }
+      },
+      "softphoneLink": {
+        "title": "Enlace para el softphone",
+        "description": "Pegue esto en el ajuste «abrir URL al responder» de su centralita. Abre una pantalla de ticket lista, con quien llama ya identificado. Funciona con cualquier centralita, esté conectada aquí o no.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "hint": "Sustituya {number} por el marcador que su centralita use para el número de quien llama. También puede añadir &callId= y &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Qué llamadas",
+        "answered_incoming": "Llamadas entrantes atendidas",
+        "missed": "Llamadas perdidas",
+        "outgoing": "Llamadas salientes",
+        "none": "Mientras todas las casillas estén vacías, ninguna llamada crea un ticket automáticamente."
       }
     },
     "qbd": {
@@ -4661,6 +5457,173 @@
           "nonInventory": "Pieza sin inventario",
           "inventory": "Pieza de inventario"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "La integración con Salesbuildr está disponible en Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA envía clientes, contactos, productos con precios y existencias a su cuenta de Salesbuildr. Solo se leen datos de vuelta para emparejar registros.",
+      "loading": "Cargando la configuración de Salesbuildr...",
+      "connection": {
+        "active": "Conectado",
+        "inactive": "Sin conexión",
+        "host": "Dirección de Salesbuildr",
+        "hostHelp": "Su dirección de Salesbuildr, por ejemplo https://yourcompany.salesbuildr.com, o https://yourcompany.eu1-salesbuildr.com para cuentas de la UE. También puede pegar la dirección de la API que termina en /public-api.",
+        "apiKey": "Clave de API",
+        "apiKeyStored": "Hay una clave guardada. Introduzca una nueva para reemplazarla.",
+        "apiKeyHelp": "Cree una clave de la API pública en Salesbuildr. Se guarda como secreto y no se vuelve a mostrar.",
+        "saved": "Conexión guardada. Pruébela para activar la integración.",
+        "test": "Probar conexión",
+        "tested": "Conectado. AlgaPSA está buscando registros coincidentes.",
+        "disconnect": "Desconectar",
+        "disconnected": "Salesbuildr está desconectado.",
+        "disconnectTitle": "¿Desconectar Salesbuildr?",
+        "disconnectMessage": "Se elimina la clave de API y se detiene la sincronización. Los registros de Salesbuildr no cambian y los vínculos se conservan por si vuelve a conectar la misma cuenta."
+      },
+      "phases": {
+        "client": "Empresas",
+        "contact": "Contactos",
+        "service": "Productos",
+        "stock": "Existencias"
+      },
+      "status": {
+        "title": "Estado de la sincronización",
+        "running": "Hay una sincronización en curso o a punto de empezar.",
+        "lastRun": "Última ejecución {{time}}: {{result}}",
+        "never": "Todavía no se ha ejecutado ninguna sincronización.",
+        "syncNow": "Sincronizar ahora",
+        "queued": "La sincronización empezará en un momento.",
+        "partialHelp": "La última ejecución se detuvo antes de terminar, normalmente por el límite de solicitudes de Salesbuildr. La siguiente continúa donde se detuvo.",
+        "states": {
+          "idle": "sin iniciar",
+          "running": "en curso",
+          "completed": "completada",
+          "partial": "completada en parte",
+          "failed": "con errores"
+        },
+        "outcomes": {
+          "ok": "Completado",
+          "partial": "Completado en parte",
+          "failed": "Con errores",
+          "skipped": "No ejecutado"
+        },
+        "columns": {
+          "type": "Tipo",
+          "result": "Resultado",
+          "checked": "Revisados",
+          "sent": "Enviados",
+          "attention": "Requieren atención",
+          "finished": "Finalizado"
+        }
+      },
+      "setup": {
+        "help": "Revise primero las coincidencias de abajo. No se crea ni se cambia nada en Salesbuildr hasta que finalice la configuración.",
+        "finish": "Finalizar configuración",
+        "finished": "La configuración ha finalizado. La primera sincronización completa empezará en un momento.",
+        "finishTitle": "¿Finalizar la configuración y empezar a sincronizar?",
+        "finishMessage": "AlgaPSA creará registros nuevos en Salesbuildr ({{create}}) y actualizará los que haya vinculado. Las coincidencias pendientes de revisión ({{review}}) no se envían hasta que usted decida."
+      },
+      "settings": {
+        "title": "Configuración de la sincronización",
+        "description": "Qué se envía a Salesbuildr y con qué frecuencia.",
+        "interval": "Sincronizar cada",
+        "intervalOption": "{{minutes}} minutos",
+        "defaultCategory": "Categoría predeterminada de Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr necesita una categoría para cada producto nuevo. Cargue la lista para elegir una y, si quiere, otra distinta para cada categoría de AlgaPSA.",
+        "noCategory": "Sin categoría predeterminada",
+        "useDefault": "Usar la categoría predeterminada",
+        "loadCategories": "Cargar categorías",
+        "includeServices": "Enviar también los servicios",
+        "includeServicesHelp": "Los servicios se envían como productos. Los de tarifa fija se marcan como mensuales.",
+        "stock": "Enviar existencias",
+        "stockHelp": "Para productos con control de existencias. No se cuentan las existencias reservadas ni retenidas, ni las guardadas para un cliente.",
+        "mode": "Cómo se envían las existencias",
+        "modeTotal": "Un total para las ubicaciones seleccionadas",
+        "modePerLocation": "Por separado para cada ubicación",
+        "locationIdsHelp": "Salesbuildr no muestra la lista de sus ubicaciones; pida a Salesbuildr el ID de cada una. Las ubicaciones sin ID no se envían.",
+        "locationIdPlaceholder": "ID de ubicación de Salesbuildr",
+        "save": "Guardar configuración",
+        "saved": "Configuración guardada."
+      },
+      "records": {
+        "title": "Asignación de registros",
+        "description": "Cómo se vinculan los registros de AlgaPSA con Salesbuildr. Los cambios se aplican en la próxima sincronización.",
+        "counts": "Vinculados: {{linked}} · Pendientes de envío: {{pending}} · Por revisar: {{review}} · Con problemas: {{failed}} · Excluidos: {{excluded}}",
+        "search": "Buscar por nombre",
+        "empty": "No hay registros coincidentes.",
+        "companyNumberNote": "Salesbuildr exige un número de empresa y no muestra el actual. Al vincular una empresa, su número se reemplaza por uno de AlgaPSA.",
+        "confirmAll": "Confirmar todas las coincidencias únicas",
+        "confirmedCount": "Coincidencias confirmadas: {{confirmed}}.",
+        "saved": "Guardado. Se aplica en la próxima sincronización.",
+        "filters": {
+          "all": "Todos los registros",
+          "review": "Por revisar",
+          "pending": "Pendientes de envío",
+          "linked": "Vinculados",
+          "attention": "Requieren atención",
+          "excluded": "Excluidos"
+        },
+        "columns": {
+          "name": "Registro de AlgaPSA",
+          "match": "Registro de Salesbuildr",
+          "status": "Estado",
+          "actions": "Acciones"
+        },
+        "statuses": {
+          "proposed": "Revisar coincidencia",
+          "create": "Se creará",
+          "confirmed": "Se vinculará",
+          "excluded": "Excluido",
+          "synced": "Sincronizado",
+          "error": "Problema",
+          "inactive": "Inactivo en Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmar",
+          "create": "Crear en Salesbuildr",
+          "exclude": "Excluir",
+          "include": "Volver a incluir",
+          "change": "Elegir otro",
+          "retry": "Reintentar"
+        },
+        "issues": {
+          "no_price": "Hoy no se aplica ningún precio en su moneda predeterminada, por lo que el producto no se ofrece.",
+          "no_category": "Elija una categoría predeterminada de Salesbuildr para poder crear este producto."
+        },
+        "stockIssues": {
+          "no_cost": "Las existencias no se envían: el producto no tiene costo en su moneda predeterminada.",
+          "rejected": "Salesbuildr rechazó la actualización de existencias. Se volverá a intentar en la próxima sincronización."
+        },
+        "dialog": {
+          "title": "Vincular {{name}}",
+          "help": "Busque en Salesbuildr y elija el registro con el que debe vincularse este.",
+          "search": "Buscar en Salesbuildr",
+          "noResults": "No se encontró nada.",
+          "select": "Vincular"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr aún no está configurado.",
+        "invalid_host": "Introduzca una dirección como https://yourcompany.salesbuildr.com o https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Esta configuración no es válida. Compruebe que haya al menos una ubicación de existencias seleccionada.",
+        "missing_api_key": "Introduzca la clave de API de Salesbuildr. Una dirección distinta necesita su propia clave.",
+        "unauthorized": "Salesbuildr rechazó la clave de API.",
+        "forbidden": "No tiene permiso para hacer esto, o la clave de API no tiene acceso.",
+        "not_found": "El registro ya no existe en Salesbuildr.",
+        "rate_limited": "Salesbuildr está limitando las solicitudes. Inténtelo de nuevo en unos minutos.",
+        "rejected": "Salesbuildr rechazó el registro.",
+        "unavailable": "No se pudo contactar con Salesbuildr.",
+        "address_refused": "La dirección de Salesbuildr no lleva a una dirección pública de internet.",
+        "bad_response": "Salesbuildr envió una respuesta que AlgaPSA no pudo leer.",
+        "conflict": "Este registro de Salesbuildr ya está vinculado a otro registro.",
+        "already_running": "Todavía hay una sincronización en curso. Inténtelo de nuevo cuando termine.",
+        "configuration_changed": "La conexión cambió durante la prueba. Vuelva a probarla.",
+        "inactive": "Pruebe primero la conexión.",
+        "tier": "Salesbuildr requiere el plan Pro.",
+        "cancelled": "La solicitud se canceló.",
+        "internal": "Algo salió mal. Inténtelo de nuevo."
       }
     }
   },
@@ -4778,6 +5741,7 @@
       "contentRequired": "El contenido CSV es obligatorio"
     },
     "clientLookup": {
+      "permissionDenied": "No tiene permiso para crear contactos para este cliente",
       "contactWithoutClient": "Ya existe en el sistema un contacto con esta dirección de correo electrónico sin asignación de cliente",
       "emailOnAnotherClient": "Este correo electrónico ya está asociado a otro cliente",
       "emailOnAnotherClientNamed": "Este correo electrónico ya está asociado a {{clientName}}"
@@ -4785,23 +5749,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "El usuario no tiene permiso para ver la configuración de integraciones",
       "manageIntegrationsPermission": "El usuario no tiene permiso para gestionar la configuración de integraciones"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Llamada entrante",
-      "unknownCaller": "Llamante desconocido",
-      "noNumber": "Sin identificador de llamada",
-      "extension": "Sonando en la extensión {{dn}}",
-      "openTickets": "Tickets abiertos",
-      "recentInteractions": "Interacciones recientes",
-      "openContact": "Abrir contacto",
-      "openClient": "Abrir cliente",
-      "newTicket": "Nuevo ticket",
-      "createContact": "Crear contacto",
-      "dismiss": "Descartar",
-      "answer": "Contestar",
-      "answerFailed": "La centralita no pudo contestar la llamada"
     }
   }
 }

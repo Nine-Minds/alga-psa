@@ -2,6 +2,7 @@ import React from 'react';
 import { cache } from 'react';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { Suspense } from 'react';
 import { TicketDetailsSkeleton } from '@alga-psa/tickets/components/ticket/TicketDetailsSkeleton';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
@@ -25,7 +26,7 @@ import { getTicketAutoCloseState } from '@alga-psa/tickets/actions/close-rules/c
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { listTicketMaterials } from '@alga-psa/tickets/actions/materialCatalogActions';
 import { hasAdminSettingsViewAccess } from '@alga-psa/tickets/components/ticket/commentMetadataDebug';
-import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
 import { getAdjacentTicketIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { parseReturnFilters, DEFAULT_TICKET_LIST_FILTERS } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { listEntityAssets } from '@alga-psa/assets/actions/assetActions';
@@ -84,7 +85,7 @@ export async function generateMetadata({ params }: TicketDetailsPageProps): Prom
   try {
     const { id } = await params;
     if (!TICKET_ID_PATTERN.test(id)) {
-      return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }) };
+      return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }) };
     }
     const ticket = await getCachedTicket(id);
     if (ticket && 'ticket_number' in ticket) {
@@ -99,7 +100,7 @@ export async function generateMetadata({ params }: TicketDetailsPageProps): Prom
   } catch (error) {
     console.error('[generateMetadata] Failed to fetch ticket title:', error);
   }
-  return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }) };
+  return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }) };
 }
 
 interface TicketDetailsPageProps {
@@ -158,6 +159,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       displaySettings,
       tags,
       onMyActivityList,
+      canCreateContact,
     ] = await Promise.all([
       getConsolidatedTicketData(id, capabilities),
       firstPaintPreloads.surveySummary,
@@ -172,6 +174,9 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       // The hero's personal "My group" chip (MSP only): answered here so it is on the first paint
       // rather than popping in above the hero form once a client check returns.
       isAlgaDesk ? Promise.resolve(null) : isActivityOnMyList('ticket', id).catch(() => null),
+      // `contact:create` for the contact picker's "Add new": the same rbac check the contact create action
+      // enforces, resolved in this batch so the button is on the first paint. null on error -> client fallback.
+      hasPermission(user, 'contact', 'create').catch(() => null),
     ]);
 
     const ticketDataError = getActionErrorMessage(ticketData);
@@ -202,6 +207,9 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
         .catch(() => null), null as Awaited<StreamOf['billingRollup']>),
       materials: gatedPreload('materials', () => listTicketMaterials(id).catch(() => []),
         [] as Awaited<StreamOf['materials']>),
+      interactions: gatedPreload('interactions', () => getTicketInteractions(id, { limit: 5 })
+        .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
+        .catch(() => []), [] as Awaited<StreamOf['interactions']>),
     });
     const bootstrap: TicketScreenBootstrap = {
       layoutPreference: safeLayoutPreference,
@@ -210,6 +218,9 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canCreateTimeEntries: permissions ? hasTimeEntryCreateAccess(permissions) : null,
+      canCreateContact,
+      canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
       teams: safeTeams,
       displaySettings,
       tags: safeTags,
@@ -227,9 +238,6 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           : Promise.resolve({ reactions: {}, userNames: {} })
         ).catch(() => ({ reactions: {}, userNames: {} })),
         ...streamPreloads,
-        interactions: getTicketInteractions(id, { limit: 5 })
-          .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
-          .catch(() => []),
         slaPolicyName: (ticketData.ticket?.sla_policy_id
           ? getTicketSlaPolicyName(id).then((result) => isReturnedActionError(result) ? null : result.policyName ?? null)
           : Promise.resolve(null)
@@ -312,9 +320,13 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
     );
   } catch (error) {
     console.error(`Error fetching ticket with id ${id}:`, error);
+    const { t } = await getServerTranslation(undefined, 'common');
     return (
       <div id="ticket-error-message">
-        Error: {error instanceof Error ? error.message : String(error)}
+        {t('pages.errors.withMessage', {
+          defaultValue: 'Error: {{message}}',
+          message: error instanceof Error ? error.message : String(error),
+        })}
       </div>
     );
   }

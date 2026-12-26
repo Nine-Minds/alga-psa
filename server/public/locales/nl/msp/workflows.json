@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Het geselecteerde interactietype is niet beschikbaar. Kies een ander type.",
     "common": {
       "emptyValue": "—"
     },
@@ -423,6 +424,7 @@
       "typeMismatches": "Type-inconsistenties",
       "typeMismatchLine": "{{field}}: gebeurtenis {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "De geselecteerde gebeurtenis ({{selectedEventType}}) komt mogelijk niet overeen met de trigger van deze workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "geen",
       "matchOptional": "Schemaverwijzingen komen overeen; triggerkoppeling wordt toegepast (optioneel).",
       "matchIdentity": "Schemaverwijzingen komen overeen; identiteitskoppeling wordt gebruikt (geen koppeling nodig).",
       "diffWillApply": "Schemaverwijzingen verschillen ({{eventSchemaRef}} → {{payloadSchemaRef}}); triggerkoppeling wordt toegepast.",
@@ -475,6 +477,7 @@
       "launchFailedTitle": "De uitvoering kon niet starten",
       "launchFailedDescription": "De uitvoering is vastgelegd en als mislukt gemarkeerd. Open deze om de fout te zien.",
       "genericTitle": "De uitvoering is niet gestart",
+      "missingRunId": "De server heeft geen uitvoerings-ID teruggegeven voor de gestarte uitvoering.",
       "technicalDetails": "Technische details"
     },
     "startProgress": "Verbinden met de workflow-engine…",
@@ -535,7 +538,9 @@
         "renewal": "de beslisdatum voor verlenging van het contract",
         "contractEnd": "de einddatum van het contract",
         "warrantyEnd": "de einddatum van de garantie van het asset",
+        "licenseExpiration": "de vervaldatum van de licentie (of de herinneringsdatum)",
         "maintenanceDue": "de vervaldatum van het onderhoud van het asset",
+        "checkinDue": "de verwachte terugnamedatum van de asset",
         "ticketDueDate": "de vervaldatum van het ticket",
         "ticketStatusAge": "de dag waarop het ticket het aantal dagen in de status bereikt"
       }
@@ -553,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Correlatiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Correlatiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Van",
       "toLabel": "Tot",
@@ -567,8 +572,7 @@
       "exportCsv": "CSV exporteren",
       "exportJson": "JSON exporteren",
       "close": "Sluiten",
-      "viewRunDetails": "Uitvoeringsdetails bekijken",
-      "backToEvents": "Terug naar gebeurtenissen"
+      "viewRunDetails": "Uitvoeringsdetails bekijken"
     },
     "table": {
       "schemaConflict": "catalogus ≠ indiening",
@@ -630,8 +634,7 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "loadMore": "Meer laden",
-      "backToList": "Terug naar dead-letter"
+      "loadMore": "Meer laden"
     },
     "table": {
       "columns": {
@@ -721,10 +724,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Terug naar workflows",
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
-      "saving": "Opslaan...",
       "publish": "Publiceren",
       "publishing": "Publiceren...",
       "run": "Uitvoeren",
@@ -741,6 +742,7 @@
       "pauseTitle": "Actief: nieuwe gebeurtenissen starten uitvoeringen. Klik om te pauzeren.",
       "pausedBadge": "Gepauzeerd",
       "activeBadge": "Actief",
+      "autoPausedTitle": "Automatisch gepauzeerd na {{rate}}% mislukte uitvoeringen ({{failed}} van {{finished}}). Klik om te activeren.",
       "runPausedReason": "Gepauzeerd: hervat de workflow om deze uit te voeren.",
       "pauseTitleDate": "Actief: uitvoeringen starten op de datums die deze workflow bewaakt. Klik om te pauzeren.",
       "resumeTitleDate": "Gepauzeerd: bewaakte datums starten geen uitvoeringen. Klik om te activeren.",
@@ -798,7 +800,9 @@
       "dateSourceRenewal": "Beslissingsdatum voor contractverlenging",
       "dateSourceContractEnd": "Einddatum contract",
       "dateSourceWarranty": "Einde garantie asset",
+      "dateSourceLicenseExpiration": "Verlopen van licentie",
       "dateSourceMaintenanceDue": "Onderhoud asset vervallen",
+      "dateSourceCheckinDue": "Terugname van asset vervalt",
       "dateOffset": "Dagen",
       "dateDirection": "Tijdstip",
       "before": "Voor",
@@ -835,8 +839,10 @@
       "statusAgeRepeatEvery": "Herhaal elke (dagen)",
       "statusAgeNoActivity": "Alleen als er in die tijd geen activiteit is geweest (reacties of wijzigingen door personen)",
       "statusAgeSummary": "Wordt dagelijks om {{time}} ({{timezone}}) uitgevoerd voor elk ticket dat het ingestelde aantal dagen in de gekozen status staat",
-      "saving": "Opslaan...",
-      "saveSettings": "Instellingen opslaan"
+      "saveSettings": "Instellingen opslaan",
+      "eventCategoryOther": "Overig",
+      "eventCategoryUnknown": "Onbekende gebeurtenis",
+      "unknownEventOption": "Onbekende gebeurtenis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Alleen-lezentoegang: het bewerken van stappen is uitgeschakeld.",
@@ -1100,6 +1106,10 @@
       "assets.set_maintenance_paused": {
         "label": "Assetonderhoud pauzeren of hervatten",
         "description": "Pauzeer of hervat een onderhoudsplan."
+      },
+      "assets.find": {
+        "label": "Assets zoeken",
+        "description": "Selecteer de apparaten die aan een voorwaarde voldoen: openstaande patches, mislukte patches, agentstatus, verouderde laatste verbinding, tijd sinds de laatste herstart, garantie, schijfgebruik of antivirusstatus."
       }
     },
     "validation": {
@@ -1168,7 +1178,7 @@
           "description": "Itereren over items"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Fouten afhandelen"
         },
         "control.callWorkflow": {
@@ -1189,7 +1199,7 @@
             "description": "Itereren over items"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Fouten afhandelen"
           },
           "callWorkflow": {
@@ -1287,6 +1297,10 @@
           "label": "Ticket",
           "description": "Ticketacties"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Selecteer de apparaten die aan een voorwaarde voldoen, zoals openstaande patches of een verouderde laatste verbinding."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contactacties"
@@ -1315,6 +1329,10 @@
           "label": "CRM",
           "description": "CRM-acties"
         },
+        "activities": {
+          "label": "Activiteiten",
+          "description": "Activiteitengroepen van gebruikers oplossen en activiteiten zoals tickets daarin plaatsen."
+        },
         "transform": {
           "label": "Transformeren",
           "description": "Transformatieacties"
@@ -1330,6 +1348,10 @@
         "maintenance": {
           "label": "Onderhoud",
           "description": "Zoek onderhoud, koppel tickets, voltooi of sla onderhoudsbeurten over en pauzeer of hervat plannen."
+        },
+        "tags": {
+          "label": "Labels",
+          "description": "Labels toevoegen aan of verwijderen van tickets, klanten, contactpersonen en andere records met labels."
         }
       },
       "noMatches": {
@@ -1395,6 +1417,7 @@
       "autoPauseFailureRate": "Automatisch pauzeren bij faalpercentage",
       "failureRateThreshold": "Drempel faalpercentage",
       "minRunsBeforeAutoPause": "Minimale uitvoeringen voor automatische pauze",
+      "autoPausedNotice": "Automatisch gepauzeerd na {{rate}}% mislukte uitvoeringen ({{failed}} van {{finished}}).",
       "resizeHint": "Sleep om het formaat aan te passen. Dubbelklik om te verbreden of te versmallen."
     },
     "trigger": {
@@ -1430,7 +1453,8 @@
       "mapDataFromPrefix": "Koppel gegevens uit",
       "mapDataFromSuffix": "aan de workflowinvoer.",
       "viewSchema": "Schema bekijken",
-      "viewEffective": "Effectief schema bekijken"
+      "viewEffective": "Effectief schema bekijken",
+      "moreIssues": "+{{count}} meer"
     },
     "schemaSettings": {
       "lockVersion": "Schemaversie vergrendelen",
@@ -1467,7 +1491,10 @@
       "publishedSnapshotMissing": "De momentopname van het gepubliceerde schema ontbreekt; de huidige uitvoer van het schemaregister wordt weergegeven.",
       "publishedLoadFailed": "Laden van het gepubliceerde schema mislukt.",
       "noPublishedSnapshot": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}.",
-      "noPublishedSnapshotWithRef": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Het schemavoorbeeld is beschikbaar zodra het schema is geladen.",
+      "unknownSchema": "{{schema}} (onbekend)",
+      "moreFields": "+{{count}} meer"
     },
     "expression": {
       "insertField": "Veld invoegen",
@@ -1492,7 +1519,12 @@
       "copyPath": "{{path}} kopiëren",
       "copied": "Gekopieerd!",
       "noPreviousSteps": "Geen eerdere stappen waarvoor \"Resultaat opslaan als\" is ingesteld",
-      "globals": "Globale variabelen"
+      "globals": "Globale variabelen",
+      "transformedObject": "Uitvoer van het getransformeerde object",
+      "environmentVariables": "Omgevingsvariabelen",
+      "workflowSecrets": "Workflowgeheimen",
+      "caughtErrorStep": "Fout die door deze try/catch is opgevangen",
+      "caughtErrorOption": "error (opgevangen door deze try/catch)"
     },
     "logoAlt": "Logo van de workfloweditor",
     "nodes": {
@@ -1578,7 +1610,6 @@
         "not_contains_ci": "bevat niet, zonder onderscheid in hoofdletters",
         "starts_with": "begint met",
         "ends_with": "eindigt op",
-        "not_contains": "bevat niet",
         "not_starts_with": "begint niet met",
         "not_ends_with": "eindigt niet op",
         "is_empty": "is leeg",
@@ -1717,7 +1748,9 @@
       "client": "Klant selecteren",
       "contact": "Contact selecteren",
       "user": "Gebruiker selecteren",
-      "userOrTeam": "Gebruiker of team selecteren"
+      "userOrTeam": "Gebruiker of team selecteren",
+      "field": "{{field}} selecteren",
+      "users": "Gebruikers selecteren"
     },
     "errors": {
       "loadTicket": "Kan ticket niet laden",
@@ -1744,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Kies eerst een vast bord om subcategorieopties te laden.",
         "category_id": "Kies eerst een vaste categorie om subcategorieopties te laden."
+      },
+      "project-phase": {
+        "project_id": "Kies eerst een vast project om faseopties te laden.",
+        "target_project_id": "Kies eerst een vast project om faseopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om faseopties te laden."
+        }
+      },
+      "project-task": {
+        "project_id": "Kies eerst een vast project om taakopties te laden.",
+        "phase_id": "Kies eerst een vaste fase om taakopties te laden.",
+        "target_project_id": "Kies eerst een vast project om taakopties te laden.",
+        "target_phase_id": "Kies eerst een vaste fase om taakopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om taakopties te laden.",
+          "phase_id": "Kies eerst een vaste fase om taakopties te laden."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Kies eerst een vast project om statusopties te laden.",
+        "phase_id": "Kies eerst een vaste fase om statusopties te laden.",
+        "target_project_id": "Kies eerst een vast project om statusopties te laden.",
+        "target_phase_id": "Kies eerst een vaste fase om statusopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om statusopties te laden.",
+          "phase_id": "Kies eerst een vaste fase om statusopties te laden."
+        }
       }
     },
     "ticketNoMatches": "Geen tickets gevonden. Probeer het ticketnummer (bijvoorbeeld 1122) of woorden uit de titel.",
@@ -1756,7 +1816,9 @@
       "noEndDate": "Geen einddatum",
       "warrantyEndsOn": "Garantie eindigt op {{date}}",
       "noWarrantyEnd": "Geen einddatum van garantie",
-      "anyBoardStatus": "{{name}} (elk bord)"
+      "anyBoardStatus": "{{name}} (elk bord)",
+      "user": "Gebruiker: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle klanten worden getoond",
@@ -1820,7 +1882,6 @@
   },
   "taskInbox": {
     "title": "Taken-inbox",
-    "backToList": "← Terug naar takenlijst",
     "tabs": {
       "pending": "In behandeling",
       "claimed": "Geclaimd",
@@ -1915,8 +1976,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mijn taken",
-    "viewAll": "Alles bekijken",
-    "backToTasks": "← Terug naar taken"
+    "viewAll": "Alles bekijken"
   },
   "actionButton": {
     "processing": "Verwerken...",
@@ -1931,7 +1991,13 @@
     "toggleLabel": "Uitvoer opslaan",
     "placeholder": "bijv. ticketDefaults",
     "copyPathTitle": "Volledig pad kopiëren",
-    "accessibleAs": "Toegankelijk als:"
+    "accessibleAs": "Toegankelijk als:",
+    "validation": {
+      "reservedName": "\"{{name}}\" is een gereserveerde variabelenaam",
+      "pointerField": "Opslagpaden met een JSON-pointer moeten naar een payload-veld verwijzen",
+      "pathShape": "Het uitvoerpad moet een variabelenaam zijn of een pad met bereik, zoals payload.result",
+      "segmentNames": "Padsegmenten moeten met een letter beginnen en mogen alleen letters, cijfers en onderstrepingstekens bevatten"
+    }
   },
   "aiSchemaSection": {
     "heading": "AI-antwoordformaat",
@@ -1984,7 +2050,17 @@
       "noCodeBlock": "Referenties kunnen niet in codeblokken worden ingevoegd. Plaats de cursor in een ander blok en probeer het opnieuw."
     },
     "placeholder": "Markdown-tekst opstellen…",
-    "referenceHint": "Verwijzingen worden weergegeven als inline chips en bewaard als workflowveilige verwijzingsnodes."
+    "referenceHint": "Verwijzingen worden weergegeven als inline chips en bewaard als workflowveilige verwijzingsnodes.",
+    "blockTypes": {
+      "paragraph": "Alinea",
+      "heading1": "Kop 1",
+      "heading2": "Kop 2",
+      "heading3": "Kop 3",
+      "bulletList": "Lijst met opsommingstekens",
+      "numberedList": "Genummerde lijst",
+      "quote": "Blokcitaat",
+      "codeBlock": "Codeblok"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2008,7 +2084,15 @@
     "emptyActivePrompt": "Nieuwe stappen komen hier. Kies er een uit het palet.",
     "stepCount": "({{count}} stappen)",
     "stepCount_few": "({{count}} stappen)",
-    "stepCount_many": "({{count}} stappen)"
+    "stepCount_many": "({{count}} stappen)",
+    "summary": {
+      "iterateAs": "doorlopen als",
+      "catchAs": "opvangen als",
+      "filters": "filters: {{total}}",
+      "timeout": "time-out: {{ms}} ms",
+      "waitFor": "gedurende {{duration}}",
+      "untilExpression": "tot expressie"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Expressie-editor",
@@ -2070,12 +2154,44 @@
         }
       },
       "functionsHeading": "Functies",
-      "transformsPointer": "Voor zwaarder tekstwerk voegt u in plaats daarvan een Transform-stap toe: Tekst afkappen, Tekst samenstellen, Tekst splitsen, Regex-extractie, Regex-vervanging en meer. Zoek in het palet naar \"tekst\" of \"regex\"."
+      "transformsPointer": "Voor zwaarder tekstwerk voegt u in plaats daarvan een Transform-stap toe: Tekst afkappen, Tekst samenstellen, Tekst splitsen, Regex-extractie, Regex-vervanging en meer. Zoek in het palet naar \"tekst\" of \"regex\".",
+      "functions": {
+        "nowIso": "Huidige tijdstempel als ISO 8601-tekenreeks.",
+        "coalesce": "Eerste argument dat niet null of undefined is, anders null.",
+        "len": "Lengte van een tekenreeks of array; 0 voor al het andere.",
+        "toString": "Tekenreeksvorm van elke waarde; lege tekenreeks voor null/undefined.",
+        "append": "Voegt waarden toe aan een lijst. Lijsten die geen array zijn, worden omgezet in een array ([] voor null/undefined); elementen van arrays worden afzonderlijk toegevoegd.",
+        "contains": "Waar als text part bevat (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "containsCI": "Waar als text aanwezig is en part bevat, ongeacht hoofdletters.",
+        "notContainsCI": "Waar als text aanwezig is en part niet bevat, ongeacht hoofdletters.",
+        "startsWith": "Waar als text met prefix begint (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "endsWith": "Waar als text op suffix eindigt (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "notContains": "Waar tenzij text part bevat (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element part bevat.",
+        "notStartsWith": "Waar tenzij text met prefix begint (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element met prefix begint.",
+        "notEndsWith": "Waar tenzij text op suffix eindigt (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element op suffix eindigt.",
+        "lower": "Tekst in kleine letters; lege tekenreeks voor null/undefined. Gebruik dit voor vergelijkingen die niet hoofdlettergevoelig zijn.",
+        "upper": "Tekst in hoofdletters; lege tekenreeks voor null/undefined.",
+        "truncate": "Tekst ingekort tot maximaal length tekens, met ‘...’ (of uw eigen einde) als er is ingekort. Lege tekenreeks voor null/undefined.",
+        "substring": "Deel van de tekst vanaf start (0 is het eerste teken; negatief telt vanaf het einde), maximaal length tekens. Lege tekenreeks voor null/undefined."
+      }
     },
     "preview": {
       "title": "Voorbeeld met voorbeeldgegevens",
       "emptyResult": "(leeg)",
       "cannotPreview": "Nog geen voorbeeld mogelijk: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflowstatus",
+      "traceId": "Trace-ID",
+      "tags": "Workflowlabels"
+    },
+    "errorFields": {
+      "message": "Wat er misging",
+      "code": "Foutcode van de mislukte actie, bijv. NOT_FOUND",
+      "category": "Soort fout, bijv. ActionError of ValidationError",
+      "nodePath": "Welke stap is mislukt",
+      "at": "Wanneer het misging (ISO 8601)",
+      "details": "Extra details van de mislukte actie"
     }
   },
   "sourceDataTree": {
@@ -2129,7 +2245,7 @@
     "askAi": {
       "ariaLabel": "Vraag AI om hulp bij transformaties",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor transformatiehulp"
+      "shortcutHint": "Open \"Snel vragen\" voor transformatiehulp"
     },
     "applySuggestions": "Suggesties toepassen ({{count}})",
     "applySuggestionTitle": "Suggestie toepassen: {{sourcePath}}",
@@ -2156,7 +2272,24 @@
     },
     "primitiveList": {
       "placeholder": "Voer één waarde per regel in of gescheiden door komma's",
-      "helperText": "Gebruik nieuwe regel, komma of puntkomma als scheidingsteken."
+      "helperText": "Gebruik nieuwe regel, komma of puntkomma als scheidingsteken.",
+      "errors": {
+        "number": "Item {{index}} is geen geldig getal",
+        "integer": "Item {{index}} moet een geheel getal zijn",
+        "minimum": "Item {{index}} moet >= {{value}} zijn",
+        "maximum": "Item {{index}} moet <= {{value}} zijn",
+        "boolean": "Item {{index}} moet true/false zijn",
+        "email": "Item {{index}} is geen geldig e-mailadres",
+        "minLength_one": "Item {{index}} moet minimaal {{count}} teken bevatten",
+        "minLength_other": "Item {{index}} moet minimaal {{count}} tekens bevatten",
+        "maxLength_one": "Item {{index}} mag maximaal {{count}} teken bevatten",
+        "maxLength_other": "Item {{index}} mag maximaal {{count}} tekens bevatten",
+        "pattern": "Item {{index}} voldoet niet aan de vereiste indeling",
+        "minItems_one": "Minimaal {{count}} waarde vereist",
+        "minItems_other": "Minimaal {{count}} waarden vereist",
+        "maxItems_one": "Maximaal {{count}} waarde toegestaan",
+        "maxItems_other": "Maximaal {{count}} waarden toegestaan"
+      }
     },
     "structuredGroup": {
       "collapseAria": "{{title}} inklappen",
@@ -2229,7 +2362,14 @@
     "partialMatchSuffix": "(vergelijkbare naam: controleer voor gebruik)",
     "kindMatchSuffix": "(zelfde soort record)",
     "kindMatchSuffixAn": "(ook een {{kind}})",
-    "kindMatchSuffixA": "(ook een {{kind}})"
+    "kindMatchSuffixA": "(ook een {{kind}})",
+    "compatibility": {
+      "exact": "Exacte overeenkomst",
+      "coercible": "Kan worden geconverteerd",
+      "incompatible": "Incompatibele typen",
+      "unknown": "Onbekende compatibiliteit",
+      "unknownType": "onbekend"
+    }
   },
   "schemaReference": {
     "selectAction": "Selecteer een actie om het invoer-/uitvoerschema ervan te zien",
@@ -2251,7 +2391,8 @@
     "copyAllPaths": "Alle paden kopiëren",
     "copyAllPathsTitle": "Alle veldpaden kopiëren",
     "copied": "Gekopieerd!",
-    "pathsCopied": "{{count}} paden gekopieerd",
+    "pathsCopied_one": "{{count}} pad gekopieerd",
+    "pathsCopied_other": "{{count}} paden gekopieerd",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Waarden: {{list}}{{suffix}}",
@@ -2347,7 +2488,6 @@
     },
     "actions": {
       "replay": "Opnieuw afspelen",
-      "cancel": "Annuleren",
       "refresh": "Vernieuwen"
     },
     "status": {
@@ -2474,7 +2614,7 @@
       "action": "Actie: {{actionId}}",
       "ifCondition": "Als-voorwaarde",
       "forEach": "Voor elk",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Wachten op gebeurtenis",
       "waitForTime": "Wachten op tijd",
       "humanTask": "Handmatige taak",
@@ -2514,12 +2654,8 @@
     "lastRefreshed": "Laatst vernieuwd {{time}}",
     "navigation": {
       "backToRuns": "← Terug naar workflow-uitvoeringen",
-      "breadcrumbLabel": "Locatie van de uitvoering",
-      "workflows": "Workflows",
-      "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
-      "currentRun": "Uitvoering {{id}}",
-      "backToWorkflow": "Terug naar workflow"
+      "currentRun": "Uitvoering {{id}}"
     },
     "title": "Workflow-uitvoeringsstudio",
     "communityEdition": {
@@ -2545,8 +2681,6 @@
       "resume": "Hervatten",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "saving": "Bezig met opslaan…",
-      "saveChanges": "Wijzigingen opslaan",
       "create": "Planning maken",
       "rowMenu": "Planningsacties voor {{name}}"
     },
@@ -3351,7 +3485,7 @@
       "error": "Opgevangen fout",
       "workflow": "Workflowuitvoering"
     },
-    "chooseSpecific": "Kies een specifieke {{entity}}…",
+    "chooseSpecific": "Kies een specifiek item: {{entity}}…",
     "typeText": "Typ tekst (voeg onderweg velden in)…",
     "enterValue": "Voer een vaste waarde in…",
     "tierSameName": "Dezelfde naam",
@@ -3361,7 +3495,7 @@
     "placeholder": "Kies een veld uit eerdere stappen of de trigger",
     "noMatches": "Geen passende velden. Kies een vaste waarde of schrijf een expressie.",
     "groupSuggested": "Voorgesteld",
-    "currentSpecific": "Een specifieke {{entity}}",
+    "currentSpecific": "Een specifiek item: {{entity}}",
     "currentText": "Tekst",
     "currentFixed": "Vaste waarde",
     "currentExpression": "Expressie",
@@ -3465,5 +3599,30 @@
     "includeCustomFieldsCount": "Aangepaste velden ({{n}})",
     "includeChecklistCount": "Controlelijst ({{total}} items: {{templates}} uit sjablonen / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Items uit sjablonen worden opnieuw toegepast vanuit het huidige sjabloon, dus wijzigingen op dit ticket worden niet overgenomen."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Typ payload., vars. of meta. voor automatisch aanvullen"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "bord",
+    "client": "klant",
+    "clientLocation": "klantlocatie",
+    "contact": "contact",
+    "contract": "contract",
+    "emailSender": "e-mailafzender",
+    "opportunity": "verkoopkans",
+    "project": "project",
+    "projectPhase": "projectfase",
+    "projectTask": "projecttaak",
+    "projectTaskStatus": "projecttaakstatus",
+    "role": "rol",
+    "ticket": "ticket",
+    "ticketCategory": "ticketcategorie",
+    "ticketPriority": "ticketprioriteit",
+    "ticketStatus": "ticketstatus",
+    "ticketSubcategory": "ticketsubcategorie",
+    "user": "gebruiker",
+    "userOrTeam": "gebruiker of team"
   }
 }

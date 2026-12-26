@@ -53,7 +53,7 @@
       "description": "Observe sinais críticos entre clientes e acione a automação quando necessário."
     },
     "security": {
-      "title": "Gestão de Segurança",
+      "title": "Gestão de segurança",
       "description": "Gerencie políticas, aprovações e respostas de auditoria em um só lugar."
     },
     "projects": {
@@ -166,7 +166,7 @@
         "cta": "Conectar SSO"
       },
       "portal": {
-        "title": "Configurar o Portal do Cliente",
+        "title": "Configurar o portal do cliente",
         "description": "Configure seu portal para que os clientes possam fazer login em seu domínio com sua marca.",
         "cta": "Abra as configurações do portal"
       },

@@ -9,7 +9,7 @@
   "onHold": "In attesa",
   "timeline": "Cronologia",
   "milestones": "Traguardi",
-  "phasesAndTasks": "Fasi e Attività",
+  "phasesAndTasks": "Fasi e attività",
   "kanbanView": "Kanban",
   "listView": "Elenco",
   "ganttView": "Cronologia",
@@ -62,11 +62,9 @@
     "endDate": "Data di fine",
     "endDatePlaceholder": "Data di fine",
     "cancelEditing": "Annulla modifica",
-    "saveChanges": "Salva modifiche",
     "editPhase": "Modifica fase",
     "deletePhase": "Elimina fase",
     "cancel": "Annulla",
-    "save": "Salva",
     "taskCount_other": "{{count}} attività",
     "startLabel": "Inizio",
     "dueLabel": "Scadenza",
@@ -187,18 +185,17 @@
     "updateError": "Impossibile aggiornare il progetto",
     "unsavedTitle": "Modifiche non salvate",
     "unsavedMessage": "Hai modifiche non salvate. Vuoi davvero annullare?",
-    "saveTitle": "Salva modifiche",
     "saveMessage": "Vuoi salvare le modifiche e chiudere il pannello?",
     "continueEditing": "Continua a modificare",
     "discardChanges": "Scarta modifiche",
     "saveAndClose": "Salva e chiudi",
-    "saving": "Salvataggio...",
     "serviceLabel": "Servizio predefinito (per registrazioni ore)",
     "noService": "Nessun servizio",
     "servicePlaceholder": "Seleziona servizio predefinito",
     "serviceHelp": "Usato per le registrazioni ore su questo progetto quando né l’attività né la sua fase impostano un servizio."
   },
   "projectDetail": {
+    "permissionDenied": "Non hai il permesso di visualizzare questo progetto.",
     "allAgents": "Tutti gli agenti",
     "primaryAssigneeOnly": "Mostra solo le attività in cui l’agente selezionato è l’assegnatario principale",
     "taskType": "Tipo attività",
@@ -260,8 +257,6 @@
     "moveTaskFailed": "Impossibile spostare l'attività. Riprova.",
     "loading": "Caricamento...",
     "loadingListView": "Caricamento vista elenco...",
-    "importSuccess": "Importate {{phases}} fasi e {{tasks}} attività",
-    "importFailed": "Import non riuscito: {{error}}",
     "completionSummary": "{{completed}} / {{total}} completate",
     "selectedPhaseCompletionHelp": "Mostra la percentuale di attività completate solo per la fase selezionata \"{{phaseName}}\"",
     "showStickyStatusNames": "Mostra nomi stato fissi",
@@ -318,7 +313,28 @@
     "timeline": "Cronologia",
     "loadingTimeline": "Caricamento cronologia...",
     "bulkTagsSuccess_few": "Tag aggiunti a {{count}} attività",
-    "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività"
+    "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività",
+    "tasksLoadFailed": "Impossibile caricare le attività del progetto",
+    "checklistLabel": "Lista di controllo:",
+    "phasesLoadFailed": "Impossibile caricare le fasi del progetto",
+    "taskMoveFailed": "Impossibile spostare l'attività",
+    "initialDataLoadFailed": "Impossibile caricare i dati iniziali",
+    "phaseTasksLoadFailed": "Impossibile caricare le attività della fase selezionata",
+    "taskLoadFailed": "Impossibile caricare l'attività",
+    "tasksMoveFailed": "Impossibile spostare le attività",
+    "phaseReorderFailed": "Impossibile riordinare la fase",
+    "taskAddFailed": "Impossibile aggiungere la nuova attività. Riprova.",
+    "taskUpdateFailed": "Impossibile aggiornare l'attività",
+    "taskAssigneeUpdateFailed": "Impossibile aggiornare l'assegnatario dell'attività. Riprova.",
+    "taskUpdateFailedRetry": "Impossibile aggiornare l'attività. Riprova.",
+    "dependencyAddFailed": "Impossibile aggiungere la dipendenza. Riprova.",
+    "dependencyRemoveFailed": "Impossibile rimuovere la dipendenza. Riprova.",
+    "phaseUpdateFailed": "Impossibile aggiornare la fase. Riprova.",
+    "phaseDeleteFailed": "Impossibile eliminare la fase. Riprova.",
+    "tasksReorderFailed": "Impossibile riordinare le attività",
+    "taskDuplicateLoadFailed": "Impossibile caricare i dettagli dell'attività da duplicare.",
+    "taskDuplicateFailed": "Impossibile duplicare l'attività.",
+    "taskDeleteFailed": "Impossibile eliminare l'attività."
   },
   "taskForm": {
     "addTitle": "Aggiungi attività",
@@ -405,6 +421,7 @@
     "editChecklistItem": "Modifica elemento",
     "removeChecklistItem": "Rimuovi elemento",
     "tagsTitle": "Tag",
+    "noTagsAvailable": "Nessun tag per le attività di progetto disponibile",
     "checklistTitle": "Lista di controllo",
     "createFromTicket": "Crea da ticket",
     "deletingTitle": "Elimina attività",
@@ -424,10 +441,6 @@
     "deleteTicketsLabel": "Elimina ticket",
     "keepTicketsLabel": "Mantieni ticket",
     "deleting": "Eliminazione…",
-    "save": "Salva",
-    "update": "Aggiorna",
-    "adding": "Aggiunta...",
-    "updating": "Aggiornamento...",
     "deletedSuccess": "Attività eliminata con successo",
     "movedSuccess": "Attività spostata con successo",
     "duplicatedSuccess": "Attività \"{{taskName}}\" duplicata con successo!",
@@ -503,8 +516,6 @@
     "editDocumentTitle": "Modifica documento",
     "viewDocumentTitle": "Visualizza documento",
     "pdfLabel": "PDF",
-    "save": "Salva",
-    "saving": "Salvataggio...",
     "downloadFile": "Scarica file",
     "selectFolderTitle": "Seleziona cartella per il nuovo documento",
     "selectFolderDescription": "Scegli dove salvare questo nuovo documento"
@@ -741,18 +752,10 @@
     "largeImportConfirm": "Conferma importazione grande ({{tasks}} attività)",
     "largeImportHelp": "Stai importando {{tasks}} attività. L’elaborazione potrebbe richiedere un po’ di tempo.",
     "primaryAgent": "Agente principale",
-    "processing": "Importazione di fasi e attività...",
-    "importingButton": "Importazione…",
-    "completeTitle": "Importazione completata",
-    "completeWithIssuesTitle": "Importazione completata con problemi",
-    "createdSummary": "Create {{phases}} fasi e {{tasks}} attività",
-    "successSummary": "Create con successo {{phases}} fasi e {{tasks}} attività",
-    "errorsLabel": "Errori:",
     "emptyCsvError": "Il file CSV è vuoto o non ha righe di dati",
     "readCsvError": "Errore nella lettura del file CSV",
     "requiredFieldNotMapped": "Il campo obbligatorio \"{{fieldLabel}}\" non è mappato",
     "processCsvError": "Errore nell'elaborazione dei dati CSV",
-    "importDataError": "Errore durante l'importazione dei dati",
     "table": {
       "status": "Stato",
       "row": "Riga",
@@ -794,7 +797,38 @@
     "statusFallbackTooltip": "Utilizzo dello stato di ripiego predefinito per questa fase.",
     "inPhaseBadge": "nella fase {{phase}}",
     "taskCountLabel_few": "({{count}} attività)",
-    "taskCountLabel_many": "({{count}} attività)"
+    "taskCountLabel_many": "({{count}} attività)",
+    "rowTooLarge": "Questa riga è troppo lunga per essere importata. Accorcia la descrizione.",
+    "tooManyNewPhases": "Questo file creerebbe {{phases}} nuove fasi. Un'importazione può crearne al massimo {{max}}. Controlla la mappatura delle colonne o dividi il file.",
+    "tooManyNewStatuses": "Questo file creerebbe {{statuses}} nuovi stati. Un'importazione può crearne al massimo {{max}}. Mappane alcuni a stati esistenti.",
+    "otherProjectRunning": "Questa importazione aggiunge attività a un altro progetto. Potrai avviarne una qui quando sarà terminata.",
+    "otherProjectEnded": "Questa importazione ha aggiunto attività a un altro progetto.",
+    "openOtherProject": "Apri quel progetto",
+    "assigneesNotified": "Gli assegnatari ricevono una notifica man mano che le loro attività vengono create",
+    "assigneesNotNotified": "Gli assegnatari non hanno ricevuto notifiche",
+    "notifyAssignees": "Avvisa gli assegnatari delle loro nuove attività",
+    "notifyAssigneesOnHelp": "Persone che riceveranno un'e-mail e una notifica per ognuna delle loro attività: {{people}}. Attività: {{tasks}}.",
+    "notifyAssigneesOffHelp": "Non vengono inviate e-mail né notifiche. Le automazioni e i webhook per l'assegnazione delle attività non vengono eseguiti.",
+    "repeatedFile": {
+      "title": "Questo sembra l'ultimo file che hai importato",
+      "help": "Ha lo stesso nome e lo stesso numero di attività. Confermo di aver compreso che ogni attività verrà creata di nuovo."
+    },
+    "rows": {
+      "nameMissing": "Il nome dell'attività è obbligatorio",
+      "noStatuses": "Il progetto non ha stati per le attività. Aggiungine prima uno al progetto.",
+      "statusNotInPhase": "Lo stato selezionato non appartiene alla fase {{phase}}.",
+      "agentsNotAdded": "Agenti aggiuntivi che non è stato possibile aggiungere all'attività: {{agents}}",
+      "imageNotPermitted": "Non puoi usare un'immagine di questa descrizione. La riga non è stata importata.",
+      "imageUnavailable": "Un'immagine di questa descrizione non è più disponibile. La riga non è stata importata.",
+      "assigneeInvalid": "Non è possibile assegnare questa attività alla persona selezionata. Scegli un utente interno attivo.",
+      "conflict": "La riga è in conflitto con un'attività, una fase o uno stato esistente. Importala di nuovo.",
+      "referenceMissing": "Una fase, uno stato, una priorità, un servizio o un utente di questa riga non esiste più. Importa di nuovo il file.",
+      "missingValueNamed": "Manca un valore obbligatorio: {{field}}.",
+      "invalidValue": "Uno dei valori di questa riga non è valido.",
+      "created": "Attività creata",
+      "nameNotConfirmed": "«{{name}}» non esiste e la sua creazione non è stata confermata"
+    },
+    "unnamedStatus": "Senza nome"
   },
   "dialogs": {
     "moveTask": {
@@ -865,12 +899,12 @@
       "openFailed": "Impossibile aprire l'attività",
       "task": "Attività",
       "tasks": "Attività",
-      "badgeCount_other": "{{count}} Attività",
-      "badgeCount_one": "{{count}} Attività",
+      "badgeCount_other": "{{count}} attività",
+      "badgeCount_one": "{{count}} attività",
       "billsToProject": "Le ore sono fatturate come ore di progetto",
       "billsToClient": "Le ore sono fatturate a livello cliente",
-      "badgeCount_few": "{{count}} Attività",
-      "badgeCount_many": "{{count}} Attività"
+      "badgeCount_few": "{{count}} attività",
+      "badgeCount_many": "{{count}} attività"
     },
     "bulkMoveTask": {
       "title": "Sposta attività",
@@ -1035,7 +1069,17 @@
       "rename_impact_following": "Recepisce subito questa rinomina: {{columns}} colonna/e in {{projects}}.",
       "rename_impact_keeping": "Mantiene il nome «{{name}}»: {{columns}} colonna/e in {{projects}}. Queste colonne non sono collegate a questo stato della Libreria stati attività, quindi quei progetti continueranno a riportare il nome precedente finché non rinomini la colonna lì.",
       "rename_impact_more": "e altre {{remaining}}",
-      "rename_impact_none": "Questo stato non è ancora usato come colonna in nessun progetto."
+      "rename_impact_none": "Questo stato non è ancora usato come colonna in nessun progetto.",
+      "unnamed": "Stato senza nome",
+      "icon_categories": {
+        "Status": "Stato",
+        "Progress": "Avanzamento",
+        "Tasks": "Attività",
+        "Time": "Tempo",
+        "Markers": "Marcatori",
+        "Alerts": "Avvisi",
+        "Actions": "Azioni"
+      }
     }
   },
   "templates": {
@@ -1067,7 +1111,12 @@
       "replace_failed": "Impossibile sostituire la colonna di stato",
       "repair_status_columns": "Ripara colonne di stato",
       "unresolved_apply_guard": "Le colonne di stato devono essere riparate ({{count}})",
-      "pending_row_hint": "Completa la colonna di stato vuota prima di aggiungerne un’altra."
+      "pending_row_hint": "Completa la colonna di stato vuota prima di aggiungerne un’altra.",
+      "add_failed": "Impossibile aggiungere la colonna di stato",
+      "remove_failed": "Impossibile rimuovere la colonna di stato",
+      "reorder_failed": "Impossibile riordinare le colonne di stato",
+      "copy_failed": "Impossibile copiare le impostazioni predefinite del modello",
+      "revert_failed": "Impossibile ripristinare gli stati della fase"
     },
     "list": {
       "title": "Modelli di progetto",
@@ -1255,7 +1304,6 @@
       "editTitle": "Modifica attività",
       "addAction": "Aggiungi attività",
       "updateAction": "Aggiorna attività",
-      "saving": "Salvataggio…",
       "saveFailed": "Impossibile salvare l'attività",
       "taskNameRequired": "Il nome dell'attività è obbligatorio",
       "taskNamePlaceholder": "Inserisci nome attività",
@@ -1295,7 +1343,8 @@
       "additionalAgentsLabel": "Agenti aggiuntivi",
       "additionalAgentsHelp": "Altri membri del team da assegnare a questa attività",
       "assignedWhenApplied": "Questo utente verrà assegnato quando il modello sarà applicato",
-      "dependenciesLabel": "Dipendenze"
+      "dependenciesLabel": "Dipendenze",
+      "newDependency": "Nuova"
     },
     "wizard": {
       "next": "Avanti",
@@ -1392,7 +1441,9 @@
         "estimatedHours": "Ore stimate",
         "taskDetailsByPhase": "Dettagli attività per fase",
         "readyToCreate": "Pronto per la creazione",
-        "readyDescription": "Una volta creato questo modello, potrai usarlo per avviare rapidamente nuovi progetti con questa struttura. Clicca su \"{{action}}\" per terminare."
+        "readyDescription": "Una volta creato questo modello, potrai usarlo per avviare rapidamente nuovi progetti con questa struttura. Clicca su \"{{action}}\" per terminare.",
+        "itemCount_one": "{{count}} elemento",
+        "itemCount_other": "{{count}} elementi"
       },
       "clientPortal": {
         "title": "Visibilità portale cliente",
@@ -1461,7 +1512,8 @@
     "onHold": "In attesa",
     "cancelled": "Annullato",
     "active": "Attivo",
-    "inactive": "Inattivo"
+    "inactive": "Inattivo",
+    "planning": "Pianificazione"
   },
   "messages": {
     "noProjects": "Nessun progetto trovato",
@@ -1472,7 +1524,6 @@
     "errorWithMessage": "Errore: {{message}}",
     "notFoundOrNoAccess": "Progetto non trovato oppure non hai accesso a questo progetto."
   },
-  "backToProjects": "Torna ai Progetti",
   "invalidProjectData": "Dati del progetto non validi",
   "viewDetails": "Visualizza dettagli →",
   "details": "Dettagli",
@@ -1538,7 +1589,13 @@
     "loading": "Caricamento...",
     "empty": "Nessun commento ancora. Sii il primo a commentare!",
     "loadError": "Impossibile caricare i commenti.",
-    "retry": "Riprova"
+    "retry": "Riprova",
+    "audiences": {
+      "requester": "Richiedente e IT",
+      "shared_it": "Condiviso con i team IT",
+      "organization_private": "Solo la nostra organizzazione"
+    },
+    "deletedPlaceholder": "[eliminato]"
   },
   "clientPortal": {
     "clientsWillSee": "I clienti vedranno:",
@@ -1606,7 +1663,8 @@
     "nameRequired": "Il nome dello stato è obbligatorio",
     "duplicateName": "Esiste già uno stato con questo nome",
     "createdSuccess": "Stato \"{{name}}\" creato con successo",
-    "createFailed": "Impossibile creare lo stato"
+    "createFailed": "Impossibile creare lo stato",
+    "clickToChangeColor": "Fai clic per cambiare colore"
   },
   "dependencies": {
     "dependsOn": "Dipende da",
@@ -1671,8 +1729,7 @@
     "cancel": "Annulla",
     "delete": "Elimina",
     "done": "Fatto",
-    "edit": "Modifica",
-    "save": "Salva"
+    "edit": "Modifica"
   },
   "loadError": "Impossibile caricare i progetti",
   "billingView": "Fatturazione",
@@ -1829,7 +1886,6 @@
       "date": "Data di attivazione",
       "datePlaceholder": "Seleziona una data",
       "add": "Aggiungi voce",
-      "saving": "Salvataggio...",
       "created": "Voce del piano aggiunta",
       "updated": "Voce del piano aggiornata",
       "errorDescription": "È richiesta una descrizione",
@@ -1853,7 +1909,6 @@
       "thresholdsHint": "Percentuali del limite separate da virgole.",
       "noCap": "Nessun limite",
       "saved": "Limite di budget aggiornato",
-      "saving": "Salvataggio...",
       "errorAmount": "Inserisci un limite maggiore di zero"
     },
     "generateProjectInvoice": "Genera fattura progetto",
@@ -1876,7 +1931,6 @@
       "noRemap": "Nessuna rimappatura",
       "saved": "Tariffa sostitutiva salvata",
       "deleted": "Tariffa sostitutiva rimossa",
-      "saving": "Salvataggio...",
       "errorPhase": "Seleziona una fase",
       "errorRate": "Inserisci una tariffa valida",
       "errorRequirement": "Imposta una tariffa o un servizio sostitutivo"
@@ -1972,7 +2026,7 @@
   },
   "gantt": {
     "title": "Cronologia",
-    "taskColumn": "Fase / Attività",
+    "taskColumn": "Fase / attività",
     "zoomLabel": "Scala della cronologia",
     "zoomDay": "Giorno",
     "zoomWeek": "Settimana",
@@ -2065,7 +2119,10 @@
     "notConfigured": "La ricerca intelligente non è configurata su questo server",
     "failedCount": "{{count}} progetti non sono stati valutati",
     "unscored": "Non valutati",
-    "addOnRequired": "La ricerca intelligente richiede il componente aggiuntivo Assistente IA"
+    "addOnRequired": "La ricerca intelligente richiede il componente aggiuntivo Assistente IA",
+    "failed": "Ricerca intelligente non riuscita",
+    "endedEarly": "La ricerca è terminata prima che tutto fosse valutato",
+    "interrupted": "La connessione si è chiusa prima della fine della ricerca"
   },
   "dependencyGuard": {
     "blockedTitle": "Questa attività è bloccata",
@@ -2111,7 +2168,6 @@
     "actionFailed": "Non ha funzionato. Riprova.",
     "installed": "{{count}} articolo/i installato/i. Ora sono materiali di progetto.",
     "installFailed": "Installazione non riuscita.",
-    "backToProject": "← Torna al progetto",
     "title": "Allestimento",
     "heading": "Allestimento",
     "intro": "Riserva e allestisci l'attrezzatura prima dell'installazione, imballala in scatole etichettate, quindi installala. Lo stock viene utilizzato, e diventa fatturabile, solo quando un articolo viene installato.",
@@ -2275,5 +2331,10 @@
       }
     }
   },
-  "backToSharedTasks": "← Torna alle attività condivise"
+  "allOpenProjects": "Tutti i progetti aperti",
+  "allClosedProjects": "Tutti i progetti chiusi",
+  "taskList": {
+    "clickToEdit": "Fai clic per modificare"
+  },
+  "taskCompletionHelp": "Mostra la percentuale di attività completate nell'intero progetto"
 }

@@ -36,7 +36,7 @@ export default function ProjectPhasesSection({ projectId, showCompletion }: Proj
         }
       } catch (err) {
         console.error('Error fetching project phases:', err);
-        setError('Failed to load project phases');
+        setError(t('projectDetail.phasesLoadFailed', { defaultValue: 'Failed to load project phases' }));
       } finally {
         setLoading(false);
       }
@@ -70,7 +70,7 @@ export default function ProjectPhasesSection({ projectId, showCompletion }: Proj
   if (phases.length === 0) {
     return (
       <div className="bg-[rgb(var(--color-border-50))] p-4 rounded-lg">
-        <h3 className="text-lg font-semibold mb-2">{t('phases.title', 'Project Phases')}</h3>
+        <h3 className="text-lg font-semibold mb-2">{t('phases.title', 'Project phases')}</h3>
         <p className="text-[rgb(var(--color-text-600))] text-sm">{t('phases.noPhases', 'No phases to display')}</p>
       </div>
     );
@@ -78,7 +78,7 @@ export default function ProjectPhasesSection({ projectId, showCompletion }: Proj
 
   return (
     <div className="bg-[rgb(var(--color-border-50))] p-4 rounded-lg mb-6">
-      <h3 className="text-lg font-semibold mb-4">{t('phases.title', 'Project Phases')}</h3>
+      <h3 className="text-lg font-semibold mb-4">{t('phases.title', 'Project phases')}</h3>
       <div className="space-y-3">
         {phases.map((phase) => (
           <div key={phase.phase_id} className="bg-[rgb(var(--color-card))] p-4 rounded-lg border border-[rgb(var(--color-border-200))]">
@@ -103,13 +103,13 @@ export default function ProjectPhasesSection({ projectId, showCompletion }: Proj
             <div className="flex gap-4 text-sm text-[rgb(var(--color-text-600))] mt-2">
               {phase.start_date && (
                 <div>
-                  <span className="font-medium">{t('startDate', 'Start Date')}:</span>{' '}
+                  <span className="font-medium">{t('startDate', 'Start date')}:</span>{' '}
                   {format(new Date(phase.start_date), 'PPP', { locale: dateLocale })}
                 </div>
               )}
               {phase.end_date && (
                 <div>
-                  <span className="font-medium">{t('endDate', 'End Date')}:</span>{' '}
+                  <span className="font-medium">{t('endDate', 'End date')}:</span>{' '}
                   {format(new Date(phase.end_date), 'PPP', { locale: dateLocale })}
                 </div>
               )}

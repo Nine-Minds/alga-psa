@@ -8,9 +8,9 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Info, Search } from 'lucide-react';
+import { Info } from 'lucide-react';
 import {
   getAllBillingCycles
 } from '@alga-psa/billing/actions/billingCycleActions';
@@ -292,10 +292,7 @@ const BillingCycles: React.FC = () => {
 
   const formatBillingCycle = (cycle: BillingCycleType): string =>
     t(`billingCycles.cycles.${cycle}`, {
-      defaultValue: cycle
-        .split('-')
-        .map((word): string => word.charAt(0).toUpperCase() + word.slice(1))
-        .join('-'),
+      defaultValue: cycle.charAt(0).toUpperCase() + cycle.slice(1),
     });
 
   const columns: ColumnDefinition<Partial<IClient>>[] = [
@@ -343,7 +340,7 @@ const BillingCycles: React.FC = () => {
     },
     {
       title: t('billingCycles.columns.currentBillingCycle', {
-        defaultValue: 'Current Billing Cycle',
+        defaultValue: 'Current billing cycle',
       }),
       id: 'current_billing_cycle',
       dataIndex: 'client_id',
@@ -374,7 +371,7 @@ const BillingCycles: React.FC = () => {
           <Button id="billing-cycles-view-client" asChild variant="outline" size="sm">
             <Link href={`/msp/clients/${value}?tab=Billing`}>
               {t('billingCycles.actions.viewClientBilling', {
-                defaultValue: 'View Client Billing',
+                defaultValue: 'View client billing',
               })}
             </Link>
           </Button>
@@ -398,7 +395,7 @@ const BillingCycles: React.FC = () => {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-2xl font-bold">
-            {t('billingCycles.title', { defaultValue: 'Billing Cycles' })}
+            {t('billingCycles.title', { defaultValue: 'Billing cycles' })}
           </h2>
           <Tooltip
             content={t('billingCycles.tooltip', {
@@ -419,9 +416,7 @@ const BillingCycles: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-end gap-4">
             <div className="relative flex-1 min-w-[240px] max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="text"
+              <SearchInput
                 placeholder={t('billingCycles.searchPlaceholder', {
                   defaultValue: 'Search clients...',
                 })}
@@ -430,7 +425,11 @@ const BillingCycles: React.FC = () => {
                   setSearchTerm(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="pl-10"
+                onClear={() => {
+                  setSearchTerm('');
+                  setCurrentPage(1);
+                }}
+                className="w-full h-9 text-sm"
               />
             </div>
             <DateRangePicker

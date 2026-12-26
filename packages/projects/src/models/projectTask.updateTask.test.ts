@@ -9,32 +9,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const updatePayloads = vi.hoisted(() => [] as Record<string, any>[]);
 
-/** Chainable stub for `.where(...).update(payload).returning('*')`. */
-function stubTable(): any {
-  const builder: any = {
-    where: () => builder,
-    update: (payload: Record<string, any>) => {
-      updatePayloads.push(payload);
-      return builder;
-    },
-    returning: async () => [{ task_id: 'task-1', ...updatePayloads[updatePayloads.length - 1] }],
-  };
-  return builder;
-}
-
 vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({ table: () => stubTable() }),
+  tenantDb: vi.fn(),
+  withTransaction: async (trx: unknown, work: (trx: unknown) => unknown) => work(trx),
+}));
+
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  updateProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, input: { patch: Record<string, any> }) => {
+    updatePayloads.push(input.patch);
+    return { task: input.patch };
+  },
 }));
 
 vi.mock('@alga-psa/shared/billingClients/ticketProjectAttribution', () => ({
   billableTicketProjectsQuery: vi.fn(),
 }));
 
-vi.mock('./project', () => ({ default: {} }));
-
 import ProjectTaskModel from './projectTask';
 
-const knexStub: any = { fn: { now: () => 'now()' } };
+const knexStub: any = {};
 
 /** Run updateTask and hand back the payload it would have written. */
 async function capturePayload(taskData: Record<string, any>): Promise<Record<string, any>> {

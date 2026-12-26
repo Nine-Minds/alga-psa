@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ getAssetGroup: vi.fn(), toastError: vi.fn() }));
 
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('react-hot-toast', () => ({ toast: { error: h.toastError } }));
 vi.mock('swr', () => ({ useSWRConfig: () => ({ mutate: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -30,7 +31,7 @@ describe('AssetGroupDrawer permission denial', () => {
     h.getAssetGroup.mockResolvedValue({ permissionError: 'Permission denied', messageKey: 'msp/assets:errors.permissions.readAssets' });
     render(<AssetGroupDrawer groupId="restricted-group" />);
 
-    expect(await screen.findByText('You do not have permission to view this group.')).toBeTruthy();
+    expect(await screen.findByText('Permission denied: Cannot read assets')).toBeTruthy();
     expect(screen.queryByText('Loading...')).toBeNull();
     expect(screen.queryByLabelText('Name')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete group' })).toBeNull();
@@ -44,7 +45,7 @@ describe('AssetGroupDrawer permission denial', () => {
       : Promise.resolve({ permissionError: 'Permission denied' }));
     const view = render(<AssetGroupDrawer groupId="old" />);
     view.rerender(<AssetGroupDrawer groupId="new" />);
-    expect(await screen.findByText('You do not have permission to view this group.')).toBeTruthy();
+    expect(await screen.findByText('Permission denied: Cannot read assets')).toBeTruthy();
 
     resolveOld({ group_id: 'old', name: 'Stale private group', kind: 'bundle', members: [], contacts: [] });
     await waitFor(() => expect(screen.queryByText('Stale private group')).toBeNull());

@@ -43,14 +43,14 @@ const SurveySettings = (): React.JSX.Element => {
     return subtab?.toLowerCase() || DEFAULT_TAB;
   });
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const subtab = searchParams?.get('subtab');
     const targetTab = subtab?.toLowerCase() || DEFAULT_TAB;
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-    }
-  }, [searchParams, activeTab]);
+    setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
+  }, [searchParams]);
 
   // Update URL when tab changes
   const handleTabChange = useCallback((tabId: string) => {
@@ -192,7 +192,7 @@ const SurveySettings = (): React.JSX.Element => {
   return (
     <Card className="space-y-6 p-6">
       <CardHeader className="px-0">
-        <CardTitle>{t('settings.title', { defaultValue: 'Customer Satisfaction Surveys' })}</CardTitle>
+        <CardTitle>{t('settings.title', { defaultValue: 'Customer satisfaction surveys' })}</CardTitle>
         <CardDescription>
           {t('settings.subtitle', {
             defaultValue: 'Configure templates, triggers, and delivery to collect post-ticket feedback.',

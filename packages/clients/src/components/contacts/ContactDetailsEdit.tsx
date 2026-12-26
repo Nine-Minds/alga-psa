@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { ContactEmailAddressInput, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient, IContact, ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Flex, Text, Heading } from '@radix-ui/themes';
 import { updateContact, getContactsByClient, getContactLocationCount, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -22,8 +22,6 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ButtonComponent, FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
-import ContactAvatarUpload from './ContactAvatarUpload';
-import { getContactAvatarUrlActionAsync } from '../../lib/usersHelpers';
 import ContactPhoneNumbersEditor, {
   compactContactPhoneNumbers,
   validateContactPhoneNumbers,
@@ -80,7 +78,6 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [error, setError] = useState<string | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [inboundDestinationOptions, setInboundDestinationOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
   const [countries, setCountries] = useState<ICountry[]>([]);
@@ -144,17 +141,12 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           return;
         }
         setTags(fetchedTags);
-        
-        if (contact.tenant) {
-          const contactAvatarUrl = await getContactAvatarUrlActionAsync(contact.contact_name_id, contact.tenant);
-          setAvatarUrl(contactAvatarUrl);
-        }
       } catch (err) {
         console.error('Error fetching data:', err);
       }
     };
     fetchData();
-  }, [contact.contact_name_id, contact.tenant]);
+  }, [contact.contact_name_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -279,7 +271,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         setError(t('contactDetailsEdit.validation.emailRequired', { defaultValue: 'Email address is required' }));
         return;
       }
-      const currentEmailErrors = validateContactEmailAddresses(contact);
+      const currentEmailErrors = validateContactEmailAddresses(contact, t);
       setEmailValidationErrors(currentEmailErrors);
       if (currentEmailErrors.length > 0) {
         setError(currentEmailErrors[0]);
@@ -379,39 +371,29 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsEdit.title', {
-        defaultValue: 'Edit Contact - {{name}}',
+        defaultValue: 'Edit contact - {{name}}',
         name: contact.full_name
       })}
     >
-      <div className="p-6 bg-white shadow rounded-lg">
+      <div className="p-6 bg-[rgb(var(--color-card))] shadow rounded-lg">
         {error && (
           <Alert variant="destructive" className="mb-4">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <div className="flex justify-between items-center mb-4">
-          <Heading size="6">
+          <h2 className="text-2xl font-semibold">
             {t('contactDetailsEdit.heading', {
-              defaultValue: 'Edit Contact: {{name}}',
+              defaultValue: 'Edit contact: {{name}}',
               name: contact.full_name
             })}
-          </Heading>
-        </div>
-        
-        {/* Contact Avatar Upload */}
-        <div className="mb-6">
-          <ContactAvatarUpload
-            contactId={contact.contact_name_id}
-            contactName={contact.full_name}
-            currentAvatarUrl={avatarUrl}
-            onAvatarUpdated={(newAvatarUrl) => setAvatarUrl(newAvatarUrl)}
-          />
+          </h2>
         </div>
         <table className="min-w-full">
           <tbody>
             <TableRow 
               id={`${id}-full-name`}
-              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full Name' })} 
+              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full name' })} 
               value={contact.full_name} 
               onChange={(value) => handleInputChange('full_name', value)} 
             />
@@ -479,11 +461,11 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                   }
                   disabled={isInboundDestinationOptionsLoading}
                 />
-                <Text size="1" className="text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('contactDetailsEdit.fields.inboundTicketDestinationHelp', {
                     defaultValue: 'Precedence: Contact override -> Client destination -> Provider default.'
                   })}
-                </Text>
+                </span>
               </td>
             </tr>
             <tr>
@@ -530,11 +512,11 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                     </Button>
                   )}
                 </div>
-                <Text size="1" className="text-gray-500 mt-1 block">
+                <span className="text-xs text-[rgb(var(--color-text-500))] mt-1 block">
                   {t('contactDetailsEdit.fields.reportsToHelp', {
                     defaultValue: 'Must be someone at the same client. Used for portal "my staff" visibility of tickets, devices and projects.'
                   })}
-                </Text>
+                </span>
               </td>
             </tr>
             <tr>
@@ -563,7 +545,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
               <td className="py-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-700">
+                    <span className="text-sm text-[rgb(var(--color-text-700))]">
                       {contact.is_inactive
                         ? t('contactDetailsEdit.status.inactive', { defaultValue: 'Inactive' })
                         : t('contactDetailsEdit.status.active', { defaultValue: 'Active' })}
@@ -626,20 +608,14 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />
         <DrawerFooter className="gap-4">
-          <Button
-            id={`${id}-cancel-button`}
-            variant="soft"
-            onClick={onCancel}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id={`${id}-save-button`}
-            variant="default"
-            onClick={handleSave}
-          >
-            {t('common.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-button`}
+            saveId={`${id}-save-button`}
+            mode="edit"
+            onCancel={onCancel}
+            onSave={handleSave}
+          />
         </DrawerFooter>
       </div>
     </ReflectionContainer>

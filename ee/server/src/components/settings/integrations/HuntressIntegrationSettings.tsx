@@ -27,6 +27,7 @@ import {
   type HuntressConnectionStatus,
 } from '../../../lib/actions/integrations/huntressActions';
 import HuntressOrganizationMappingManager from './huntress/OrganizationMappingManager';
+import { filterPrioritiesForBoard } from '@alga-psa/tickets/lib/boardDefaultPriority';
 
 type RoutingOptions = Awaited<ReturnType<typeof getHuntressRoutingOptions>>;
 
@@ -214,9 +215,14 @@ const HuntressIntegrationSettings: React.FC = () => {
 
   const boardOptions =
     routingOptions?.boards.map((b: any) => ({ value: b.board_id, label: b.board_name })) ?? [];
-  const priorityOptions =
-    routingOptions?.priorities.map((p: any) => ({ value: p.priority_id, label: p.priority_name })) ??
-    [];
+  // R3/F094: the severity map offers the priorities the selected board uses, so an incident is
+  // never routed with a priority that board's family does not include.
+  const selectedBoardPriorityType = routingOptions?.boards.find((b: any) => b.board_id === boardId)
+    ?.priority_type;
+  const priorityOptions = filterPrioritiesForBoard(
+    routingOptions?.priorities ?? [],
+    selectedBoardPriorityType,
+  ).map((p: any) => ({ value: p.priority_id, label: p.priority_name }));
   const categoryOptions = [
     { value: '', label: t('integrations.rmm.huntress.routing.noCategory', { defaultValue: 'None' }) },
     ...(routingOptions?.categories
@@ -253,14 +259,14 @@ const HuntressIntegrationSettings: React.FC = () => {
             <Input
               id="huntress-api-key"
               type="password"
-              placeholder={t('integrations.rmm.huntress.connect.apiKeyPlaceholder', { defaultValue: 'API Key' })}
+              placeholder={t('integrations.rmm.huntress.connect.apiKeyPlaceholder', { defaultValue: 'API key' })}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
             <Input
               id="huntress-api-secret"
               type="password"
-              placeholder={t('integrations.rmm.huntress.connect.apiSecretPlaceholder', { defaultValue: 'API Secret Key' })}
+              placeholder={t('integrations.rmm.huntress.connect.apiSecretPlaceholder', { defaultValue: 'API secret key' })}
               value={apiSecret}
               onChange={(e) => setApiSecret(e.target.value)}
             />
@@ -347,7 +353,7 @@ const HuntressIntegrationSettings: React.FC = () => {
 
           <Card id="huntress-routing-card">
             <CardHeader>
-              <CardTitle>{t('integrations.rmm.huntress.routing.title', { defaultValue: 'Ticket Routing' })}</CardTitle>
+              <CardTitle>{t('integrations.rmm.huntress.routing.title', { defaultValue: 'Ticket routing' })}</CardTitle>
               <CardDescription>
                 {t('integrations.rmm.huntress.routing.description', {
                   defaultValue:
@@ -508,7 +514,7 @@ const HuntressIntegrationSettings: React.FC = () => {
 
               <Button id="huntress-save-routing" onClick={handleSaveRouting} disabled={isPending}>
                 {isPending
-                  ? t('integrations.rmm.huntress.routing.saving', { defaultValue: 'Saving…' })
+                  ? t('common:actions.saving')
                   : t('integrations.rmm.huntress.routing.save', { defaultValue: 'Save routing configuration' })}
               </Button>
             </CardContent>

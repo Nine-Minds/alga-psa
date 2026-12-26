@@ -39,7 +39,8 @@ export interface SmartSearchState<TRow> {
   buckets: SmartSearchBuckets<TRow>;
   /** Ids from failed batches, in arrival order. Hydrated by the panel. */
   unscoredIds: string[];
-  error: { code: SmartSearchErrorCode | 'STREAM_INTERRUPTED'; message: string } | null;
+  /** `message` is text the server or the browser sent; null when only the code says what happened. */
+  error: { code: SmartSearchErrorCode | 'STREAM_INTERRUPTED' | 'STREAM_ENDED_EARLY'; message: string | null } | null;
   /** Token usage reported by the server on completion. */
   inputTokens: number | null;
 }
@@ -204,14 +205,14 @@ export function useSmartSearchStream<TScope, TRow, TMetadata>(
           setState((prev) => ({
             ...prev,
             status: 'error',
-            error: { code: 'STREAM_INTERRUPTED', message: error instanceof Error ? error.message : 'Network error' },
+            error: { code: 'STREAM_INTERRUPTED', message: error instanceof Error ? error.message : null },
           }));
           return;
         }
 
         if (!response.ok) {
           let code: SmartSearchErrorCode = 'INTERNAL_ERROR';
-          let message = `Smart search failed (${response.status})`;
+          let message: string | null = null;
           try {
             const parsed = (await response.json()) as { code?: string; error?: string };
             if (typeof parsed.code === 'string') {
@@ -221,7 +222,7 @@ export function useSmartSearchStream<TScope, TRow, TMetadata>(
               message = parsed.error;
             }
           } catch {
-            // body was not JSON; keep the status-derived message
+            // body was not JSON; the code alone decides what the panel shows
           }
           if (isCurrent()) {
             setState((prev) => ({ ...prev, status: 'error', error: { code, message } }));
@@ -231,7 +232,7 @@ export function useSmartSearchStream<TScope, TRow, TMetadata>(
 
         if (!response.body) {
           if (isCurrent()) {
-            setState((prev) => ({ ...prev, status: 'error', error: { code: 'STREAM_INTERRUPTED', message: 'Empty response' } }));
+            setState((prev) => ({ ...prev, status: 'error', error: { code: 'STREAM_INTERRUPTED', message: null } }));
           }
           return;
         }
@@ -259,7 +260,7 @@ export function useSmartSearchStream<TScope, TRow, TMetadata>(
               status: 'error',
               error: {
                 code: (typeof err.code === 'string' ? err.code : 'INTERNAL_ERROR') as SmartSearchErrorCode,
-                message: typeof err.error === 'string' ? err.error : 'Smart search failed',
+                message: typeof err.error === 'string' ? err.error : null,
               },
             }));
             return;
@@ -299,7 +300,7 @@ export function useSmartSearchStream<TScope, TRow, TMetadata>(
           setState((prev) => ({
             ...prev,
             status: 'error',
-            error: { code: 'STREAM_INTERRUPTED', message: error instanceof Error ? error.message : 'Stream interrupted' },
+            error: { code: 'STREAM_INTERRUPTED', message: error instanceof Error ? error.message : null },
           }));
           return;
         }
@@ -316,8 +317,8 @@ export function useSmartSearchStream<TScope, TRow, TMetadata>(
             ...prev,
             status: 'error',
             error: {
-              code: 'STREAM_INTERRUPTED',
-              message: sawDone ? 'The search ended before everything was scored' : 'The connection closed before the search finished',
+              code: sawDone ? 'STREAM_ENDED_EARLY' : 'STREAM_INTERRUPTED',
+              message: null,
             },
           };
         });

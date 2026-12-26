@@ -3,9 +3,7 @@
     "back": "Zurück",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "edit": "Bearbeiten",
-    "save": "Speichern",
-    "saveChanges": "Änderungen speichern"
+    "edit": "Bearbeiten"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Dokument anhängen",
-      "backToList": "Zurück zu Verkaufschancen",
       "confidence": "Ihr Vertrauen",
       "confidenceNote": "Die Einschätzung trifft die zuständige Person. Die Phase ergibt sich aus Belegen. Beides steht nebeneinander und wird nie vermischt.",
       "createQuote": "Angebot erstellen",
@@ -586,9 +583,24 @@
       "sourcesLoading": "Quellen werden geladen…",
       "addSource": "Quelle hinzufügen",
       "noSourcesAvailable": "Keine weiteren Interaktionen oder Dokumente zu diesem Deal",
-      "save": "Speichern",
       "editEvidence": "Nachweise bearbeiten",
       "addEvidence": "Nachweis hinzufügen"
+    }
+  },
+  "reports": {
+    "title": "Pipeline",
+    "csv": {
+      "currency": "Währung",
+      "stage": "Phase",
+      "byStage": "Nach Phase",
+      "openCount": "Offene Geschäfte",
+      "openMrr": "Offener MRR",
+      "openOneTime": "Offener Einmalbetrag",
+      "weightedMrr": "Gewichteter MRR",
+      "weightedOneTime": "Gewichteter Einmalbetrag",
+      "closing30dCount": "Abschluss in 30 Tagen",
+      "wonQuarterCount": "In diesem Quartal gewonnen",
+      "wonQuarterMrr": "In diesem Quartal gewonnener MRR"
     }
   }
 }

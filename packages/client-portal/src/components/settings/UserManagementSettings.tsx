@@ -10,6 +10,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { 
@@ -18,7 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Search, MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
 import ClientUserDetails from './ClientUserDetails';
 import {
   getCurrentUser,
@@ -43,12 +44,13 @@ import { useDrawer } from "@alga-psa/ui";
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 
 export function UserManagementSettings() {
   const { t: tProfile } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const router = useRouter();
   const [users, setUsers] = useState<IUser[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -241,7 +243,7 @@ export function UserManagementSettings() {
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: tProfile('clientSettings.users.deleteError', 'Failed to validate user deletion'),
+        message: tProfile('clientSettings.users.deleteError', 'Failed to delete user'),
         dependencies: [],
         alternatives: []
       });
@@ -292,7 +294,7 @@ export function UserManagementSettings() {
         if (!result.success) {
           setError(
             tProfile("clientSettings.users.updateFailed", {
-              defaultValue: result.error,
+              defaultValue: "Failed to update user",
             }),
           );
           return;
@@ -329,7 +331,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to prepare user deactivation",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -394,7 +396,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to deactivate user",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -430,7 +432,7 @@ export function UserManagementSettings() {
       dataIndex: 'phone',
       width: '12%',
       render: (value, record) => (
-        <PhoneText value={record.phone} fallback="N/A" />
+        <PhoneText value={record.phone} fallback={tProfile('account.notAvailable', { defaultValue: 'N/A' })} />
       ),
     },
     {
@@ -449,15 +451,14 @@ export function UserManagementSettings() {
       },
     },
     {
-      title: tProfile('clientSettings.users.lastLogin', 'Last Login'),
+      title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
       width: '15%',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{tProfile('clientSettings.users.never', 'Never')}</span>;
         }
-        const date = new Date(lastLoginAt);
-        const formattedDate = date.toLocaleDateString('en-US', {
+        const formattedDate = formatDate(new Date(lastLoginAt), {
           month: 'short',
           day: 'numeric',
           year: 'numeric'
@@ -547,14 +548,13 @@ export function UserManagementSettings() {
       <CardContent className="pt-6">
         <div className="flex justify-between mb-4">
           <div className="relative">
-            <Input
-              type="text"
+            <SearchInput
               placeholder={tProfile('clientSettings.users.searchUsers')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+              onClear={() => setSearchTerm('')}
+              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           </div>
           <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
         </div>
@@ -629,7 +629,7 @@ export function UserManagementSettings() {
                   placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
                 />
               </div>
-              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create User')}</Button>
+              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create user')}</Button>
             </div>
           </div>
         )}

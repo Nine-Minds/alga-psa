@@ -10,6 +10,7 @@ import {
   quoteSupersededEventPayloadSchema,
   quoteCancelledEventPayloadSchema,
 } from './quoteEventSchemas';
+import { serviceRequestSubmittedEventPayloadSchema } from './serviceRequestEventSchemas';
 import type { ZodType } from 'zod';
 import {
   emailProviderConnectedEventPayloadSchema,
@@ -60,6 +61,7 @@ import {
   projectTaskDependencyBlockedEventPayloadSchema,
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
+  projectTaskUnassignedEventPayloadSchema,
   projectTaskUpdatedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
   taskCommentAddedEventPayloadSchema,
@@ -164,12 +166,25 @@ import {
   integrationWebhookReceivedEventPayloadSchema,
 } from './integrationEventSchemas';
 import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './marketplaceEventSchemas';
+import {
   assetAssignedEventPayloadSchema,
+  assetCheckedInEventPayloadSchema,
+  assetCheckedOutEventPayloadSchema,
   assetCreatedEventPayloadSchema,
   assetCustodyChangedEventPayloadSchema,
   assetUnassignedEventPayloadSchema,
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
+  checkoutAcceptedEventPayloadSchema,
+  checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
+  checkoutDeclinedEventPayloadSchema,
+  assetCheckinDueEventPayloadSchema,
+  checkoutRejectedEventPayloadSchema,
+  checkoutRequestedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -288,6 +303,7 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.ProjectTaskCreated.v1': projectTaskCreatedEventPayloadSchema,
   'payload.ProjectTaskUpdated.v1': projectTaskUpdatedEventPayloadSchema,
   'payload.ProjectTaskAssigned.v1': projectTaskAssignedEventPayloadSchema,
+  'payload.ProjectTaskUnassigned.v1': projectTaskUnassignedEventPayloadSchema,
   'payload.ProjectTaskAdditionalAgentAssigned.v1': projectTaskAdditionalAgentAssignedEventPayloadSchema,
   'payload.ProjectTaskStatusChanged.v1': projectTaskStatusChangedEventPayloadSchema,
   'payload.ProjectTaskCompleted.v1': projectTaskCompletedEventPayloadSchema,
@@ -409,6 +425,8 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.IntegrationTokenExpiring.v1': integrationTokenExpiringEventPayloadSchema,
   'payload.IntegrationTokenRefreshFailed.v1': integrationTokenRefreshFailedEventPayloadSchema,
   'payload.ExternalMappingChanged.v1': externalMappingChangedEventPayloadSchema,
+  'payload.MarketplaceIssueOpened.v1': marketplaceIssueOpenedEventPayloadSchema,
+  'payload.MarketplaceRenewalWindowDue.v1': marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Assets + Media
   'payload.AssetCreated.v1': assetCreatedEventPayloadSchema,
@@ -417,6 +435,15 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.AssetUnassigned.v1': assetUnassignedEventPayloadSchema,
   'payload.AssetWarrantyExpiring.v1': assetWarrantyExpiringEventPayloadSchema,
   'payload.AssetCustodyChanged.v1': assetCustodyChangedEventPayloadSchema,
+  'payload.AssetCheckedOut.v1': assetCheckedOutEventPayloadSchema,
+  'payload.AssetCheckedIn.v1': assetCheckedInEventPayloadSchema,
+  'payload.CheckoutRequested.v1': checkoutRequestedEventPayloadSchema,
+  'payload.CheckoutApproved.v1': checkoutApprovedEventPayloadSchema,
+  'payload.CheckoutRejected.v1': checkoutRejectedEventPayloadSchema,
+  'payload.CheckoutCheckinRequested.v1': checkoutCheckinRequestedEventPayloadSchema,
+  'payload.CheckoutAccepted.v1': checkoutAcceptedEventPayloadSchema,
+  'payload.CheckoutDeclined.v1': checkoutDeclinedEventPayloadSchema,
+  'payload.AssetCheckinDueEvent.v1': assetCheckinDueEventPayloadSchema,
   'payload.FileUploaded.v1': fileUploadedEventPayloadSchema,
   'payload.MediaProcessingSucceeded.v1': mediaProcessingSucceededEventPayloadSchema,
   'payload.MediaProcessingFailed.v1': mediaProcessingFailedEventPayloadSchema,
@@ -446,6 +473,9 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.InventoryTransferReceived.v1': inventoryTransferReceivedEventPayloadSchema,
   'payload.InventoryCountSubmitted.v1': inventoryCountSubmittedEventPayloadSchema,
   'payload.InventoryCountApproved.v1': inventoryCountApprovedEventPayloadSchema,
+
+  // Service Requests
+  'payload.ServiceRequestSubmitted.v1': serviceRequestSubmittedEventPayloadSchema,
 };
 
 export type WorkflowEventPayloadSchemaRef = keyof typeof workflowEventPayloadSchemas;

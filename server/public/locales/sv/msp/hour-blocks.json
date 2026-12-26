@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Timblock",
-    "description": "Förbetalda timblock som köps vid ett tillfälle. De fångar bara tid som ingen avtalsrad täcker. Block som utfärdas av en avtalsrad av typen Förbetalt block dras endast av den radens egen tid.",
+    "description": "Förbetalda timblock som köps vid ett tillfälle. De fångar bara tid som ingen avtalsrad täcker. Block som utfärdas av en avtalsrad av typen förbetalt block dras endast av den radens egen tid.",
     "availableBalance": "Tillgänglig tid: {{hours}} h",
     "noBlocks": "Inga timblock ännu. Sälj ett timblock till den här kunden eller bevilja kostnadsfria timmar.",
     "loadFailed": "Det gick inte att läsa in timblocken. Försök igen."
@@ -16,7 +16,6 @@
     "viewDetails": "Visa detaljer",
     "openMenu": "Öppna meny",
     "close": "Stäng",
-    "submit": "Spara",
     "cancel": "Avbryt",
     "confirmVoid": "Makulera timblock",
     "viewInvoice": "Visa faktura"
@@ -31,7 +30,8 @@
     "expiration": "Utgångsdatum",
     "source": "Källa",
     "actions": "Åtgärder",
-    "validFrom": "Giltig från {{date}}"
+    "validFrom": "Giltig från {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Väntande",
@@ -132,7 +132,8 @@
     "unknownUser": "System",
     "sourceContract": "Avtal: {{contract}}",
     "remainingValue": "Värde på återstående timmar: {{value}}",
-    "validFrom": "Giltig från {{date}}"
+    "validFrom": "Giltig från {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "Det gick inte att låta timblocket löpa ut.",

@@ -1,7 +1,10 @@
+import { quickBooksTermRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { mappedInvoiceTerm } from './invoicePaymentTerm';
+import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Accounting export adapter - intentionally bridges billing and QuickBooks integration APIs */
 import logger from '@alga-psa/core/logger';
-import { AppError, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
+import { AppError, currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { Knex } from 'knex';
 import {
   AccountingChangeSet,
@@ -38,6 +41,7 @@ import {
   CLIENT_ENTITY_TYPE,
   resolveInvoiceExportTarget,
 } from '@alga-psa/shared/billingClients/billingProfileExternalMapping';
+import { algaMappingConflictTarget } from '@alga-psa/shared/externalMappings/algaMappingConflictTarget';
 import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import {
   QBO_AST_PSEUDO_TAX_CODES,
@@ -55,9 +59,16 @@ import {
 } from '@alga-psa/integrations/lib/qbo/qboCompanyCountry';
 import { getAccountingSyncSettings } from '../../services/accountingSync/accountingSyncSettings';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
-import { resolveClientExportEmail, resolveExportRecipientEmails } from './exportRecipientEmails';
+import {
+  fitBillEmailCc,
+  isSingleQboAddress,
+  resolveClientExportEmail,
+  resolveExportCopyEmails,
+  resolveExportRecipientEmails
+} from './exportRecipientEmails';
 
 const QBO_MAX_QUANTITY_DECIMALS = 6;
+const QBO_MAX_UNIT_PRICE_DECIMALS = 7;
 
 /**
  * QuickBooks' US pseudo tax codes. Intuit ships exactly these two on every US
@@ -69,7 +80,7 @@ const QBO_MAX_QUANTITY_DECIMALS = 6;
  * taxability. Opting a line out therefore requires sending NON explicitly.
  */
 
-type DbInvoice = {
+type DbInvoice = InvoiceTermSnapshot & {
   invoice_id: string;
   invoice_number: string;
   po_number?: string | null;
@@ -90,6 +101,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -106,8 +118,8 @@ type DbCharge = {
 type DbClient = {
   client_id: string;
   client_name: string;
-  billing_email?: string | null;
   payment_terms?: string | null;
+  billing_email?: string | null;
 };
 
 type MappingRowRaw = {
@@ -146,7 +158,11 @@ interface InvoiceDocumentPayload {
   };
   /** QBO entity type: 'Invoice' for standard invoices, 'CreditMemo' for credit notes. */
   documentType?: 'Invoice' | 'CreditMemo';
+  /** Copy recipients that did not fit in BillEmailCc. */
+  billEmailCcOmitted?: string[];
 }
+
+type BillEmailCcOmission = { invoiceId: string; emails: string[] };
 
 type DbVendorBill = {
   bill_id: string;
@@ -348,8 +364,15 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
 
     const linesByInvoice = groupBy(context.lines, (line) => line.document_id);
     const documents: AccountingExportDocument[] = [];
+    const copiesOmitted: BillEmailCcOmission[] = [];
     const taxCodeCache = new Map<string, string | null>();
-    const paymentTermCache = new Map<string, string | null>();
+    let termClient: QboClientService | undefined;
+    const getTerm = mappedInvoiceTerm(resolver, {
+      tenantId, adapterType: this.type, targetRealm: context.batch.target_realm,
+    }, async id => {
+      termClient ??= await QboClientService.create(tenantId, context.batch.target_realm ?? null);
+      return quickBooksTermRule(await termClient.read<QuickBooksTermFields>('Term', id));
+    });
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {
       const invoice = invoicesById.get(invoiceId);
@@ -623,10 +646,15 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
           unitPriceCents:
             rawUnitPriceCents !== null && isCreditNote ? Math.abs(rawUnitPriceCents) : rawUnitPriceCents,
           amountCents: netAmountCents,
-          maxQuantityDecimals: QBO_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: QBO_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: QBO_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoiceCurrency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(invoiceCurrency)
         });
         salesDetail.Qty = isCreditNote ? Math.abs(lineQuantity.quantity) : lineQuantity.quantity;
-        salesDetail.UnitPrice = fromMinorUnits(lineQuantity.unitPriceCents, 'en-US', invoiceCurrency);
+        salesDetail.UnitPrice = Number(
+          fromMinorUnits(lineQuantity.unitPriceCents, 'en-US', invoiceCurrency).toFixed(QBO_MAX_UNIT_PRICE_DECIMALS)
+        );
         if (shouldIncludeAuthoritativeTax) {
           const rawTaxCents = coerceChargeCents(charge.tax_amount);
           if (rawTaxCents !== null) {
@@ -683,23 +711,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         qboInvoice.DepartmentRef = { value: tenantDefaultDepartmentRef.value };
       }
 
-      if (clientRow?.payment_terms) {
-        let termRef = paymentTermCache.get(clientRow.payment_terms);
-        if (termRef === undefined) {
-          const termMapping = await resolver.resolvePaymentTermMapping({
-            tenantId: context.batch.tenant,
-            adapterType: this.type,
-            paymentTermId: clientRow.payment_terms,
-            targetRealm: context.batch.target_realm
-          });
-          const resolvedTermRef = termMapping?.external_entity_id ?? null;
-          termRef = resolvedTermRef;
-          paymentTermCache.set(clientRow.payment_terms, resolvedTermRef);
-        }
-        if (termRef) {
-          qboInvoice.SalesTermRef = { value: termRef };
-        }
-      }
+      const termRef = await getTerm(invoice, clientRow?.payment_terms);
+      if (termRef) qboInvoice.SalesTermRef = { value: termRef };
 
       if (invoice.currency_code) {
         qboInvoice.CurrencyRef = { value: invoice.currency_code };
@@ -710,8 +723,28 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       }
 
       const billEmail = clientData.recipientEmails?.get(invoiceId) ?? clientRow?.billing_email ?? null;
-      if (billEmail) {
+      let billEmailCcOmitted: string[] = [];
+      if (billEmail && !isSingleQboAddress(billEmail)) {
+        logger.warn('QuickBooks adapter: billing address is not a single address, exporting without it', {
+          invoiceId,
+          tenant: tenantId
+        });
+      } else if (billEmail) {
         qboInvoice.BillEmail = { Address: billEmail };
+        // Invoices only: QuickBooks is not confirmed to accept BillEmailCc on a CreditMemo.
+        const cc = fitBillEmailCc(isCreditNote ? [] : clientData.copyEmails?.get(invoiceId) ?? []);
+        if (cc.value) {
+          qboInvoice.BillEmailCc = { Address: cc.value };
+        }
+        billEmailCcOmitted = cc.omitted;
+      }
+      if (billEmailCcOmitted.length > 0) {
+        copiesOmitted.push({ invoiceId, emails: billEmailCcOmitted });
+        logger.warn('QuickBooks adapter: some invoice copy recipients did not fit in BillEmailCc', {
+          invoiceId,
+          tenant: tenantId,
+          omitted: billEmailCcOmitted.length
+        });
       }
 
       const clientMetadataRaw = clientMapping.metadata ?? {};
@@ -735,7 +768,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         totals: {
           amountCents: invoiceNetCents
         },
-        documentType: isCreditNote ? 'CreditMemo' : 'Invoice'
+        documentType: isCreditNote ? 'CreditMemo' : 'Invoice',
+        ...(billEmailCcOmitted.length > 0 ? { billEmailCcOmitted } : {})
       };
 
       documents.push({
@@ -753,7 +787,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         lines: context.lines.length,
         taxDelegationMode: context.taxDelegationMode ?? 'none',
         taxExcluded: context.excludeTaxFromExport || context.taxDelegationMode === 'delegate',
-        automatedSalesTax: automatedSalesTaxEnabled
+        automatedSalesTax: automatedSalesTaxEnabled,
+        ...(copiesOmitted.length > 0 ? { billEmailCcOmitted: copiesOmitted } : {})
       }
     };
   }
@@ -793,7 +828,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     return withTransaction(knex, async (trx) => {
       const invoiceMappingRepository = new KnexInvoiceMappingRepository(trx);
 
-      const deliveredLines: { lineId: string; externalDocumentRef?: string | null }[] = [];
+      const deliveredLines: AccountingExportDeliveryResult['deliveredLines'] = [];
+      const copiesOmitted: BillEmailCcOmission[] = [];
       const failedDocuments: AccountingExportDeliveryDocumentFailure[] = [];
 
       // One batch transaction holds every invoice row lock until it commits,
@@ -812,10 +848,15 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
             trx
           });
 
+          const { billEmailCcOmitted } = document.payload as unknown as InvoiceDocumentPayload;
+          if (billEmailCcOmitted) {
+            copiesOmitted.push({ invoiceId: document.documentId, emails: billEmailCcOmitted });
+          }
           deliveredLines.push(
             ...document.lineIds.map((lineId) => ({
               lineId,
-              externalDocumentRef: externalRef
+              externalDocumentRef: externalRef,
+              ...(billEmailCcOmitted ? { metadata: { billEmailCcOmitted } } : {})
             }))
           );
         } catch (error) {
@@ -848,7 +889,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         metadata: {
           adapter: this.type,
           deliveredInvoices: transformResult.documents.length - failedDocuments.length,
-        failedInvoices: failedDocuments.length
+        failedInvoices: failedDocuments.length,
+          ...(copiesOmitted.length > 0 ? { billEmailCcOmitted: copiesOmitted } : {})
         }
       };
     });
@@ -1209,7 +1251,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       })
       // Matches idx_unique_alga_mapping, which includes the realm expression —
       // the same local entity may be mapped once per realm.
-      .onConflict(knex.raw("(tenant, integration_type, alga_entity_type, alga_entity_id, COALESCE(external_realm_id, ''))"))
+      .onConflict(algaMappingConflictTarget(knex))
       .merge({
         external_entity_id: params.externalEntityId,
         external_realm_id: params.targetRealm ?? null,
@@ -1266,6 +1308,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const mappingMetadata = mapping?.metadata ?? null;
     const existingMetadata = mappingMetadata ?? undefined;
     const qboEntityType = payload.documentType ?? 'Invoice';
+    const billEmailCc = payload.invoice.BillEmailCc?.Address ?? null;
+    const exportedBillEmailCc = existingMetadata?.exported_bill_email_cc ?? null;
     let response: QboInvoice;
 
     if (mapping?.externalInvoiceId) {
@@ -1290,6 +1334,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
 
       const updatePayload = {
         ...payload.invoice,
+        // A sparse update keeps what it is not told about, so copies we once sent are cleared by name.
+        ...(exportedBillEmailCc && !billEmailCc ? { BillEmailCc: { Address: '' } } : {}),
         Id: mapping.externalInvoiceId,
         SyncToken: syncToken as string,
         sparse: true
@@ -1324,6 +1370,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       // Drift baseline: what we believe the document looks like in QBO.
       exported_total: typeof response.TotalAmt === 'number' ? response.TotalAmt : (existingMetadata?.exported_total ?? null),
       doc_number: response.DocNumber ?? existingMetadata?.doc_number ?? null,
+      ...(billEmailCc || exportedBillEmailCc ? { exported_bill_email_cc: billEmailCc } : {}),
       chargeLineMappings, // Store mapping for tax import
       external_entity_type: qboEntityType
     };
@@ -1362,6 +1409,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         'po_number',
         'invoice_date',
         'due_date',
+        'payment_term_id', 'payment_term_name', 'payment_term_rule', 'payment_term_source', 'due_date_overridden',
         'total_amount',
         'client_id',
         'currency_code',
@@ -1417,7 +1465,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     tenantId: string,
     context: AccountingExportAdapterContext,
     invoices: Map<string, DbInvoice>
-  ): Promise<{ clients: Map<string, DbClient>; mappings: Map<string, MappingRow>; recipientEmails?: Map<string, string | null> }> {
+  ): Promise<{ clients: Map<string, DbClient>; mappings: Map<string, MappingRow>; recipientEmails?: Map<string, string | null>; copyEmails?: Map<string, string[]> }> {
     const clientIds = new Set<string>();
     // Profiles the invoices in this batch bill for. A sub-customer mapping is
     // keyed on the profile, not the client (F121).
@@ -1453,13 +1501,11 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       client.billing_email = await resolveClientExportEmail(knex, tenantId, client.client_id);
     }
     const clientMap = new Map(clients.map((client) => [client.client_id, client]));
-    const recipientEmails = await resolveExportRecipientEmails(
-      knex,
-      tenantId,
-      Array.from(invoices.values()).filter(
-        (invoice): invoice is DbInvoice & { client_id: string } => Boolean(invoice.client_id),
-      ),
+    const addressedInvoices = Array.from(invoices.values()).filter(
+      (invoice): invoice is DbInvoice & { client_id: string } => Boolean(invoice.client_id),
     );
+    const recipientEmails = await resolveExportRecipientEmails(knex, tenantId, addressedInvoices);
+    const copyEmails = await resolveExportCopyEmails(knex, tenantId, addressedInvoices, recipientEmails);
 
     const mappingRows = await tenantDb(knex, tenantId).table<MappingRowRaw>('tenant_external_entity_mappings')
       .select('*')
@@ -1487,7 +1533,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       mappingMap.set(normalized.alga_entity_id, normalized);
     });
 
-    return { clients: clientMap, mappings: mappingMap, recipientEmails };
+    return { clients: clientMap, mappings: mappingMap, recipientEmails, copyEmails };
   }
 
   /**

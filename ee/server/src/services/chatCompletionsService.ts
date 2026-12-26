@@ -5,6 +5,7 @@ import { v4 as uuid } from 'uuid';
 import { getAssetDetailBundle } from '@alga-psa/assets/actions/assetActions';
 import { isAssetActionError } from '@alga-psa/assets/actions/assetActionErrors';
 import { getClientById, getContactByContactNameId } from '@alga-psa/clients/actions';
+import { paymentTermDisplayName } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { getProject } from '@alga-psa/projects/actions/projectActions';
 import { getTicketById } from '@alga-psa/tickets/actions/ticketActions';
 import { findCommentsByTicketId } from '@alga-psa/tickets/actions/comment-actions/commentActions';
@@ -2560,7 +2561,11 @@ export class ChatCompletionsService {
             if (client.city || client.state) lines.push(`  city/state: ${[client.city, client.state, client.zip].filter(Boolean).join(', ')}`);
             if (client.country) lines.push(`  country: ${client.country}`);
             if (c.account_manager_full_name) lines.push(`  account_manager: ${c.account_manager_full_name}${client.account_manager_id ? ` (user_id: ${client.account_manager_id})` : ''}`);
-            if (client.payment_terms) lines.push(`  payment_terms: ${client.payment_terms}`);
+            if (client.payment_terms) {
+              const { knex, tenant } = await createTenantKnex();
+              const name = tenant && await paymentTermDisplayName(knex, tenant, client.payment_terms);
+              if (name) lines.push(`  payment_terms: ${name}`);
+            }
             if (client.billing_cycle) lines.push(`  billing_cycle: ${client.billing_cycle}`);
             if (client.tax_region) lines.push(`  tax_region: ${client.tax_region}`);
             if (client.is_tax_exempt) lines.push(`  tax_exempt: true`);

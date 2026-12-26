@@ -88,7 +88,7 @@ describe('MicrosoftProviderForm', () => {
   it('should render form fields', () => {
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
 
-    expect(screen.getByPlaceholderText('e.g., Support Mailbox (internal)')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('e.g., Support mailbox (internal)')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('support@client.com')).toBeInTheDocument();
     expect(screen.queryByText('Redirect URI')).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('Inbox, Support, Custom Folder')).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('MicrosoftProviderForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'Test Provider');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'Test Provider');
 
     // Type invalid email
     const emailInput = screen.getByPlaceholderText('support@client.com');
@@ -149,7 +149,7 @@ describe('MicrosoftProviderForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'Test Provider');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'Test Provider');
 
     const emailInput = screen.getByPlaceholderText('support@client.com');
 
@@ -192,7 +192,7 @@ describe('MicrosoftProviderForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'Test Microsoft Provider');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'Test Microsoft Provider');
     await user.type(screen.getByPlaceholderText('support@client.com'), 'test@microsoft.com');
 
     await user.click(screen.getByRole('button', { name: /add provider/i }));
@@ -238,7 +238,7 @@ describe('MicrosoftProviderForm', () => {
       screen.getByText(/exact folder name as it appears in Outlook.*nested folders as Inbox\/Subfolder/i),
     ).toBeInTheDocument();
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'TopLeft');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'TopLeft');
     await user.type(screen.getByPlaceholderText('support@client.com'), 'help@topleft.team');
     await user.type(
       screen.getByPlaceholderText('Inbox, Support, Custom Folder'),
@@ -265,7 +265,7 @@ describe('MicrosoftProviderForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'Test Provider');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'Test Provider');
     await user.type(screen.getByPlaceholderText('support@client.com'), 'test@microsoft.com');
 
     await user.click(screen.getByRole('button', { name: /add provider/i }));
@@ -549,7 +549,7 @@ describe('MicrosoftProviderForm', () => {
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
     await screen.findByText('AlgaPSA app (managed by Nine Minds)');
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'New Microsoft');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'New Microsoft');
     await user.type(screen.getByPlaceholderText('support@client.com'), 'new@microsoft.com');
     await user.click(screen.getByRole('button', { name: /sign in with microsoft/i }));
 
@@ -597,7 +597,7 @@ describe('MicrosoftProviderForm', () => {
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
     await screen.findByText('AlgaPSA app (managed by Nine Minds)');
 
-    await user.type(screen.getByPlaceholderText('e.g., Support Mailbox (internal)'), 'New Microsoft');
+    await user.type(screen.getByPlaceholderText('e.g., Support mailbox (internal)'), 'New Microsoft');
     await user.type(screen.getByPlaceholderText('support@client.com'), 'new@microsoft.com');
     await user.click(screen.getByRole('button', { name: /sign in with microsoft/i }));
 

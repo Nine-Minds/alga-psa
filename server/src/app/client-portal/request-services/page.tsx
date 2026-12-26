@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('clientPortal.requestServices.title', { defaultValue: 'Request Services' }),
+    title: t('clientPortal.requestServices.title', { defaultValue: 'Request services' }),
   };
 }
 import { ServiceRequestCard } from './ServiceRequestCard';
@@ -190,6 +190,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
                 pending: t('myRequests.statuses.pending'),
                 succeeded: t('myRequests.statuses.succeeded'),
                 failed: t('myRequests.statuses.failed'),
+                cancelled: t('myRequests.statuses.cancelled'),
               },
             }}
           />

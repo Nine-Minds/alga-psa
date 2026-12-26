@@ -27,7 +27,7 @@ import {
  * setting nothing reads.
  */
 // LEVERAGE: pattern rmm-provider-registration — hand-maintained provider list
-export const DEVICE_SYNC_SUPPORTED_PROVIDERS: readonly RmmProvider[] = ['ninjaone', 'levelio', 'unifi', 'tacticalrmm', 'datto', 'tanium'];
+export const DEVICE_SYNC_SUPPORTED_PROVIDERS: readonly RmmProvider[] = ['ninjaone', 'levelio', 'unifi', 'tacticalrmm', 'datto', 'tanium', 'xcitium', 'action1'];
 
 export function supportsScheduledDeviceSync(provider: RmmProvider): boolean {
   return DEVICE_SYNC_SUPPORTED_PROVIDERS.includes(provider);
@@ -254,7 +254,7 @@ export function RmmDeviceSyncSettings({ provider, status, onSaved }: RmmDeviceSy
           {isSaving ? (
             <>
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-              {t('integrations.rmm.deviceSync.actions.saving', { defaultValue: 'Saving...' })}
+              {t('common:actions.saving')}
             </>
           ) : (
             <>

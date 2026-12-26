@@ -177,6 +177,8 @@ function createCreditApplicationTrx() {
         where: vi.fn((_criteriaOrColumn: any, _value?: any, _extra?: any) => builder),
         andWhere: vi.fn((_criteriaOrColumn: any, _value?: any, _extra?: any) => builder),
         whereNot: vi.fn(() => builder),
+        whereNull: vi.fn(() => builder),
+        clone: vi.fn(() => trx(tableName)),
         whereIn: vi.fn(() => builder),
         orderBy: vi.fn(() => builder),
         forUpdate: vi.fn(() => builder),
@@ -274,6 +276,16 @@ function createCreditApplicationTrx() {
             client_contract_id: null,
           },
         ]),
+      };
+      return builder;
+    }
+
+    if (tableName === 'algapay_invoice_delegations') {
+      // Non-delegated invoice: canonical delegation mutation guard is a no-op.
+      const builder: any = {
+        where: vi.fn(() => builder),
+        forUpdate: vi.fn(() => builder),
+        first: vi.fn(async () => undefined),
       };
       return builder;
     }

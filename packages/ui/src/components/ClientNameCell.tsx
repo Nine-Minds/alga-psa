@@ -32,7 +32,7 @@ export const ClientNameCell = ({
 }: ClientNameCellProps) => {
   const { t } = useTranslation('common');
   const name = clientName?.trim();
-  const resolvedEmptyLabel = emptyLabel ?? t('clientNameCell.noClient', { defaultValue: 'No Client' });
+  const resolvedEmptyLabel = emptyLabel ?? t('clientNameCell.noClient', { defaultValue: 'No client' });
 
   if (!name && children == null) {
     return (

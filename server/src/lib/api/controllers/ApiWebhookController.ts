@@ -17,6 +17,7 @@ import {
   bulkWebhookOperationSchema,
   webhookSearchSchema,
   webhookAnalyticsSchema,
+  webhookOwnerScopeSchema,
   webhookSubscriptionSchema,
   webhookTemplateSchema,
   webhookEventSchema,
@@ -51,6 +52,7 @@ import {
   buildWebhookEnvelope,
 } from '../../webhooks/processWebhookDeliveryJob';
 import { performWebhookDeliveryRequest } from '../../webhooks/delivery';
+import { assertWebhookOperationAllowed } from '../../webhooks/ownerGuard';
 import { getTenantProduct, ProductAccessError } from '@/lib/productAccess';
 import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
 import { partialWithoutDefaults } from '@alga-psa/validation/lib/partialWithoutDefaults';
@@ -434,6 +436,7 @@ export class ApiWebhookController {
           if (!webhook) {
             throw new NotFoundError('Webhook not found');
           }
+          assertWebhookOperationAllowed(webhook, 'test');
 
           const signingSecret = await webhookModel.getSigningSecret(id, apiRequest.context!.tenant);
           if (!signingSecret) {
@@ -598,7 +601,7 @@ export class ApiWebhookController {
           const query = this.validateQuery(apiRequest, z.object({
             page: z.coerce.number().min(1).default(1),
             limit: z.coerce.number().min(1).max(100).default(25),
-            status: z.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned']).optional(),
+            status: z.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'wait_expired']).optional(),
             from_date: z.string().datetime().optional(),
             to_date: z.string().datetime().optional()
           }));
@@ -932,13 +935,16 @@ export class ApiWebhookController {
           // Check permissions
           await this.checkPermission(apiRequest, 'analytics');
 
-          const query = this.validateQuery(apiRequest, webhookAnalyticsSchema.omit({ metrics: true }));
+          const query = this.validateQuery(apiRequest, webhookAnalyticsSchema
+            .omit({ metrics: true })
+            .extend({ owner_kind: webhookOwnerScopeSchema.default('tenant') }));
           
           const analytics = await this.webhookService.getWebhookAnalytics(
             query.webhook_id,
             query.date_from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
             query.date_to || new Date().toISOString(),
-            apiRequest.context!.tenant
+            apiRequest.context!.tenant,
+            query.owner_kind
           );
           
           return createSuccessResponse(analytics.data);

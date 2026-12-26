@@ -1,0 +1,157 @@
+{
+  "client-portal": {
+    "cancel": 3,
+    "back": 3,
+    "arrow": 1
+  },
+  "features/appointments": {
+    "cancel": 1
+  },
+  "features/billing": {
+    "cancel": 2,
+    "back": 2
+  },
+  "features/documents": {
+    "cancel": 1
+  },
+  "features/inventory": {
+    "cancel": 1
+  },
+  "features/projects": {
+    "cancel": 4,
+    "back": 3,
+    "arrow": 1
+  },
+  "features/tickets": {
+    "cancel": 10,
+    "back": 4
+  },
+  "msp/account": {
+    "cancel": 1
+  },
+  "msp/admin": {
+    "cancel": 2
+  },
+  "msp/assets": {
+    "cancel": 5,
+    "back": 2
+  },
+  "msp/auth": {
+    "arrow": 1
+  },
+  "msp/billing-settings": {
+    "cancel": 13,
+    "back": 1
+  },
+  "msp/billing": {
+    "cancel": 5,
+    "back": 1
+  },
+  "msp/calendar": {
+    "cancel": 1
+  },
+  "msp/chat": {
+    "cancel": 1
+  },
+  "msp/clients": {
+    "cancel": 7,
+    "back": 1
+  },
+  "msp/co-managed-lifecycle": {
+    "cancel": 2,
+    "back": 1
+  },
+  "msp/contacts": {
+    "cancel": 3,
+    "back": 1
+  },
+  "msp/contract-lines": {
+    "cancel": 1
+  },
+  "msp/contracts": {
+    "cancel": 7,
+    "back": 2
+  },
+  "msp/core": {
+    "cancel": 2,
+    "back": 1
+  },
+  "msp/credentials": {
+    "cancel": 2
+  },
+  "msp/credits": {
+    "cancel": 1
+  },
+  "msp/email-providers": {
+    "cancel": 8,
+    "back": 2
+  },
+  "msp/extensions": {
+    "cancel": 6
+  },
+  "msp/hour-blocks": {
+    "cancel": 1
+  },
+  "msp/integrations": {
+    "save": 1,
+    "cancel": 16,
+    "back": 4
+  },
+  "msp/invoicing": {
+    "cancel": 11,
+    "arrow": 1
+  },
+  "msp/jobs": {
+    "cancel": 1
+  },
+  "msp/keyboard-shortcuts": {
+    "back": 1
+  },
+  "msp/knowledge-base": {
+    "cancel": 1
+  },
+  "msp/licensing": {
+    "cancel": 7,
+    "back": 1
+  },
+  "msp/onboarding": {
+    "cancel": 1,
+    "back": 1
+  },
+  "msp/opportunities": {
+    "cancel": 1,
+    "back": 1,
+    "arrow": 1
+  },
+  "msp/profile": {
+    "cancel": 3
+  },
+  "msp/quotes": {
+    "cancel": 2,
+    "back": 3
+  },
+  "msp/schedule": {
+    "cancel": 4
+  },
+  "msp/service-catalog": {
+    "cancel": 4
+  },
+  "msp/service-requests": {
+    "cancel": 1
+  },
+  "msp/settings": {
+    "cancel": 25
+  },
+  "msp/time-entry": {
+    "cancel": 2,
+    "back": 1
+  },
+  "msp/user-activities": {
+    "cancel": 1
+  },
+  "msp/workflows": {
+    "cancel": 11,
+    "back": 1,
+    "arrow": 2
+  }
+}

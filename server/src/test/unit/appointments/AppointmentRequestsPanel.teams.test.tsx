@@ -33,6 +33,11 @@ const {
   toastMock: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/scheduling/actions', () => ({
   getAppointmentRequests,
   getTeamsMeetingCapability,
@@ -258,7 +263,7 @@ describe('AppointmentRequestsPanel Teams UI', () => {
     );
     const scoped = within(view.container);
 
-    await scoped.findByText('Approval Details');
+    await scoped.findByText('Approval details');
     await waitFor(() => expect(getTeamsMeetingCapability).toHaveBeenCalled());
     expect(scoped.queryByLabelText('Generate Microsoft Teams meeting link')).not.toBeInTheDocument();
   });
@@ -277,7 +282,7 @@ describe('AppointmentRequestsPanel Teams UI', () => {
       />
     );
 
-    expect(await screen.findByRole('button', { name: 'Join Teams Meeting' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join Teams meeting' })).toBeInTheDocument();
   });
 
   it('offers a Reschedule control for approved requests and reschedules through the appointment action', async () => {

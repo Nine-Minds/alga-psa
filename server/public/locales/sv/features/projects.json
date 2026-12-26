@@ -62,11 +62,9 @@
     "endDate": "Slutdatum",
     "endDatePlaceholder": "Slutdatum",
     "cancelEditing": "Avbryt redigering",
-    "saveChanges": "Spara ändringar",
     "editPhase": "Redigera fas",
     "deletePhase": "Radera fas",
     "cancel": "Avbryt",
-    "save": "Spara",
     "taskCount_other": "{{count}} uppgifter",
     "startLabel": "Start",
     "dueLabel": "Klart senast",
@@ -187,18 +185,17 @@
     "updateError": "Det gick inte att uppdatera projektet",
     "unsavedTitle": "Osparade ändringar",
     "unsavedMessage": "Du har osparade ändringar. Vill du avbryta?",
-    "saveTitle": "Spara ändringar",
     "saveMessage": "Vill du spara dina ändringar och stänga sidopanelen?",
     "continueEditing": "Fortsätt redigera",
     "discardChanges": "Kasta ändringar",
     "saveAndClose": "Spara och stäng",
-    "saving": "Sparar…",
     "serviceLabel": "Standardtjänst (för tidposter)",
     "noService": "Ingen tjänst",
     "servicePlaceholder": "Välj standardtjänst",
     "serviceHelp": "Används för tidposter i det här projektet när varken uppgiften eller dess fas anger någon tjänst."
   },
   "projectDetail": {
+    "permissionDenied": "Du har inte behörighet att visa det här projektet.",
     "allAgents": "Alla handläggare",
     "primaryAssigneeOnly": "Visa endast uppgifter där den valda handläggaren är huvudansvarig",
     "taskType": "Uppgiftstyp",
@@ -260,8 +257,6 @@
     "moveTaskFailed": "Det gick inte att flytta uppgiften. Försök igen.",
     "loading": "Läser in…",
     "loadingListView": "Läser in listvyn…",
-    "importSuccess": "{{phases}} faser och {{tasks}} uppgifter har importerats",
-    "importFailed": "Importen misslyckades: {{error}}",
     "completionSummary": "{{completed}} / {{total}} klara",
     "selectedPhaseCompletionHelp": "Visar andelen slutförda uppgifter enbart för den valda fasen ”{{phaseName}}”",
     "showStickyStatusNames": "Visa fästa statusnamn",
@@ -318,7 +313,28 @@
     "timeline": "Tidslinje",
     "loadingTimeline": "Läser in tidslinje...",
     "bulkTagsSuccess_few": "Taggar har lagts till på {{count}} uppgifter",
-    "bulkTagsSuccess_many": "Taggar har lagts till på {{count}} uppgifter"
+    "bulkTagsSuccess_many": "Taggar har lagts till på {{count}} uppgifter",
+    "tasksLoadFailed": "Det gick inte att läsa in projektuppgifterna",
+    "checklistLabel": "Checklista:",
+    "phasesLoadFailed": "Det gick inte att läsa in projektfaserna",
+    "taskMoveFailed": "Det gick inte att flytta uppgiften",
+    "initialDataLoadFailed": "Det gick inte att läsa in startdata",
+    "phaseTasksLoadFailed": "Det gick inte att läsa in uppgifterna för den valda fasen",
+    "taskLoadFailed": "Det gick inte att läsa in uppgiften",
+    "tasksMoveFailed": "Det gick inte att flytta uppgifterna",
+    "phaseReorderFailed": "Det gick inte att ändra fasens ordning",
+    "taskAddFailed": "Det gick inte att lägga till den nya uppgiften. Försök igen.",
+    "taskUpdateFailed": "Det gick inte att uppdatera uppgiften",
+    "taskAssigneeUpdateFailed": "Det gick inte att uppdatera vem som ansvarar för uppgiften. Försök igen.",
+    "taskUpdateFailedRetry": "Det gick inte att uppdatera uppgiften. Försök igen.",
+    "dependencyAddFailed": "Det gick inte att lägga till beroendet. Försök igen.",
+    "dependencyRemoveFailed": "Det gick inte att ta bort beroendet. Försök igen.",
+    "phaseUpdateFailed": "Det gick inte att uppdatera fasen. Försök igen.",
+    "phaseDeleteFailed": "Det gick inte att radera fasen. Försök igen.",
+    "tasksReorderFailed": "Det gick inte att ändra uppgifternas ordning",
+    "taskDuplicateLoadFailed": "Det gick inte att läsa in uppgiftsinformationen för duplicering.",
+    "taskDuplicateFailed": "Det gick inte att duplicera uppgiften.",
+    "taskDeleteFailed": "Det gick inte att radera uppgiften."
   },
   "taskForm": {
     "addTitle": "Lägg till ny uppgift",
@@ -405,6 +421,7 @@
     "editChecklistItem": "Redigera checklistpunkt",
     "removeChecklistItem": "Ta bort checklistpunkt",
     "tagsTitle": "Taggar",
+    "noTagsAvailable": "Inga projektuppgiftstaggar tillgängliga",
     "checklistTitle": "Checklista",
     "createFromTicket": "Skapa från ärende",
     "deletingTitle": "Radera uppgift",
@@ -424,10 +441,6 @@
     "deleteTicketsLabel": "Radera ärenden",
     "keepTicketsLabel": "Behåll ärenden",
     "deleting": "Raderar…",
-    "save": "Spara",
-    "update": "Uppdatera",
-    "adding": "Lägger till…",
-    "updating": "Uppdaterar…",
     "deletedSuccess": "Uppgiften har raderats",
     "movedSuccess": "Uppgiften har flyttats",
     "duplicatedSuccess": "Uppgiften ”{{taskName}}” har duplicerats",
@@ -503,8 +516,6 @@
     "editDocumentTitle": "Redigera dokument",
     "viewDocumentTitle": "Visa dokument",
     "pdfLabel": "PDF",
-    "save": "Spara",
-    "saving": "Sparar…",
     "downloadFile": "Ladda ner fil",
     "selectFolderTitle": "Välj mapp för nytt dokument",
     "selectFolderDescription": "Välj var det nya dokumentet ska sparas"
@@ -741,18 +752,10 @@
     "largeImportConfirm": "Bekräfta stor import ({{tasks}} uppgifter)",
     "largeImportHelp": "Du importerar {{tasks}} uppgifter. Bearbetningen kan ta en stund.",
     "primaryAgent": "Primär handläggare",
-    "processing": "Importerar faser och uppgifter…",
-    "importingButton": "Importerar…",
-    "completeTitle": "Importen är klar",
-    "completeWithIssuesTitle": "Importen slutfördes med problem",
-    "createdSummary": "{{phases}} faser och {{tasks}} uppgifter har skapats",
-    "successSummary": "{{phases}} faser och {{tasks}} uppgifter har skapats",
-    "errorsLabel": "Fel:",
     "emptyCsvError": "CSV-filen är tom eller saknar datarader",
     "readCsvError": "Fel vid läsning av CSV-filen",
     "requiredFieldNotMapped": "Det obligatoriska fältet ”{{fieldLabel}}” är inte mappat",
     "processCsvError": "Fel vid bearbetning av CSV-data",
-    "importDataError": "Fel vid import av data",
     "table": {
       "status": "Status",
       "row": "Rad",
@@ -794,7 +797,38 @@
     "statusFallbackTooltip": "Använder standardstatusen som reserv för den här fasen.",
     "inPhaseBadge": "i {{phase}}",
     "taskCountLabel_few": "({{count}} uppgifter)",
-    "taskCountLabel_many": "({{count}} uppgifter)"
+    "taskCountLabel_many": "({{count}} uppgifter)",
+    "rowTooLarge": "Raden är för lång för att importeras. Korta ner beskrivningen.",
+    "tooManyNewPhases": "Filen skulle skapa nya faser: {{phases}}. En import kan skapa högst {{max}}. Kontrollera kolumnmappningen eller dela upp filen.",
+    "tooManyNewStatuses": "Filen skulle skapa nya statusar: {{statuses}}. En import kan skapa högst {{max}}. Mappa några av dem till befintliga statusar.",
+    "otherProjectRunning": "Den här importen lägger till uppgifter i ett annat projekt. Du kan starta en här när den är klar.",
+    "otherProjectEnded": "Den här importen lade till uppgifter i ett annat projekt.",
+    "openOtherProject": "Öppna det projektet",
+    "assigneesNotified": "Ansvariga meddelas när deras uppgifter skapas",
+    "assigneesNotNotified": "Ansvariga meddelades inte",
+    "notifyAssignees": "Meddela ansvariga om deras nya uppgifter",
+    "notifyAssigneesOnHelp": "Personer som får ett e-postmeddelande och en avisering för var och en av sina uppgifter: {{people}}. Uppgifter: {{tasks}}.",
+    "notifyAssigneesOffHelp": "Inga e-postmeddelanden eller aviseringar skickas. Automatiseringar och webhooks för tilldelning av uppgifter körs inte.",
+    "repeatedFile": {
+      "title": "Det här ser ut som den fil du importerade senast",
+      "help": "Den har samma namn och samma antal uppgifter. Jag förstår att alla uppgifter skapas igen."
+    },
+    "rows": {
+      "nameMissing": "Uppgiftens namn krävs",
+      "noStatuses": "Projektet har inga uppgiftsstatusar. Lägg först till en i projektet.",
+      "statusNotInPhase": "Den valda statusen tillhör inte fasen {{phase}}.",
+      "agentsNotAdded": "Ytterligare handläggare som inte kunde läggas till i uppgiften: {{agents}}",
+      "imageNotPermitted": "Du kan inte använda en bild i den här beskrivningen. Raden importerades inte.",
+      "imageUnavailable": "En bild i den här beskrivningen är inte längre tillgänglig. Raden importerades inte.",
+      "assigneeInvalid": "Uppgiften kan inte tilldelas den valda personen. Välj en aktiv intern användare.",
+      "conflict": "Raden står i konflikt med en befintlig uppgift, fas eller status. Importera den igen.",
+      "referenceMissing": "En fas, status, prioritet, tjänst eller användare på den här raden finns inte längre. Importera filen igen.",
+      "missingValueNamed": "Ett obligatoriskt värde saknas: {{field}}.",
+      "invalidValue": "Ett av värdena på den här raden är ogiltigt.",
+      "created": "Uppgiften har skapats",
+      "nameNotConfirmed": "”{{name}}” finns inte, och att skapa det har inte bekräftats"
+    },
+    "unnamedStatus": "Namnlös"
   },
   "dialogs": {
     "moveTask": {
@@ -1035,7 +1069,17 @@
       "rename_impact_following": "Följer namnbytet direkt: {{columns}} kolumn(er) i {{projects}}.",
       "rename_impact_keeping": "Behåller namnet ”{{name}}”: {{columns}} kolumn(er) i {{projects}}. Dessa kolumner är inte kopplade till den här statusen i statusbiblioteket för uppgifter, så de projekten rapporterar det gamla namnet till du byter namn på kolumnen där.",
       "rename_impact_more": "och {{remaining}} till",
-      "rename_impact_none": "Den här statusen används inte som kolumn i något projekt ännu."
+      "rename_impact_none": "Den här statusen används inte som kolumn i något projekt ännu.",
+      "unnamed": "Namnlös status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Förlopp",
+        "Tasks": "Uppgifter",
+        "Time": "Tid",
+        "Markers": "Markörer",
+        "Alerts": "Larm",
+        "Actions": "Åtgärder"
+      }
     }
   },
   "templates": {
@@ -1067,7 +1111,12 @@
       "replace_failed": "Det gick inte att ersätta statuskolumnen",
       "repair_status_columns": "Reparera statuskolumner",
       "unresolved_apply_guard": "Statuskolumner behöver repareras ({{count}})",
-      "pending_row_hint": "Fyll i den tomma statuskolumnen innan du lägger till en till."
+      "pending_row_hint": "Fyll i den tomma statuskolumnen innan du lägger till en till.",
+      "add_failed": "Det gick inte att lägga till statuskolumnen",
+      "remove_failed": "Det gick inte att ta bort statuskolumnen",
+      "reorder_failed": "Det gick inte att ändra statuskolumnernas ordning",
+      "copy_failed": "Det gick inte att kopiera mallens standardvärden",
+      "revert_failed": "Det gick inte att återställa fasens statusar"
     },
     "list": {
       "title": "Projektmallar",
@@ -1255,7 +1304,6 @@
       "editTitle": "Redigera uppgift",
       "addAction": "Lägg till uppgift",
       "updateAction": "Uppdatera uppgift",
-      "saving": "Sparar…",
       "saveFailed": "Det gick inte att spara uppgiften",
       "taskNameRequired": "Uppgiftsnamn krävs",
       "taskNamePlaceholder": "Ange uppgiftsnamn",
@@ -1295,7 +1343,8 @@
       "additionalAgentsLabel": "Ytterligare handläggare",
       "additionalAgentsHelp": "Ytterligare teammedlemmar att tilldela uppgiften",
       "assignedWhenApplied": "Den här användaren tilldelas när mallen tillämpas",
-      "dependenciesLabel": "Beroenden"
+      "dependenciesLabel": "Beroenden",
+      "newDependency": "Nytt"
     },
     "wizard": {
       "next": "Nästa",
@@ -1394,7 +1443,9 @@
         "estimatedHours": "Uppsk. timmar",
         "taskDetailsByPhase": "Uppgiftsdetaljer per fas",
         "readyToCreate": "Klar att skapa",
-        "readyDescription": "När du har skapat mallen kan du använda den för att snabbt starta nya projekt med den här strukturen. Klicka på ”{{action}}” för att slutföra."
+        "readyDescription": "När du har skapat mallen kan du använda den för att snabbt starta nya projekt med den här strukturen. Klicka på ”{{action}}” för att slutföra.",
+        "itemCount_one": "{{count}} objekt",
+        "itemCount_other": "{{count}} objekt"
       },
       "clientPortal": {
         "title": "Synlighet i kundportalen",
@@ -1461,7 +1512,8 @@
     "onHold": "Pausat",
     "cancelled": "Avbrutet",
     "active": "Aktivt",
-    "inactive": "Inaktivt"
+    "inactive": "Inaktivt",
+    "planning": "Planering"
   },
   "messages": {
     "noProjects": "Inga projekt hittades",
@@ -1472,7 +1524,6 @@
     "errorWithMessage": "Fel: {{message}}",
     "notFoundOrNoAccess": "Projektet hittades inte eller så saknar du åtkomst till det."
   },
-  "backToProjects": "Tillbaka till projekt",
   "invalidProjectData": "Ogiltiga projektdata",
   "viewDetails": "Visa detaljer →",
   "details": "Detaljer",
@@ -1512,7 +1563,13 @@
     "loading": "Läser in…",
     "empty": "Inga kommentarer ännu. Skriv den första kommentaren.",
     "loadError": "Det gick inte att läsa in kommentarerna.",
-    "retry": "Försök igen"
+    "retry": "Försök igen",
+    "audiences": {
+      "requester": "Beställare och IT",
+      "shared_it": "Delas med IT-team",
+      "organization_private": "Endast vår organisation"
+    },
+    "deletedPlaceholder": "[raderad]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Uppgiftsstatus",
@@ -1606,7 +1663,8 @@
     "nameRequired": "Statusnamn krävs",
     "duplicateName": "En status med det här namnet finns redan",
     "createdSuccess": "Statusen ”{{name}}” har skapats",
-    "createFailed": "Det gick inte att skapa statusen"
+    "createFailed": "Det gick inte att skapa statusen",
+    "clickToChangeColor": "Klicka för att ändra färg"
   },
   "dependencies": {
     "dependsOn": "Beror på",
@@ -1671,8 +1729,7 @@
     "cancel": "Avbryt",
     "delete": "Radera",
     "done": "Klar",
-    "edit": "Redigera",
-    "save": "Spara"
+    "edit": "Redigera"
   },
   "loadError": "Det gick inte att läsa in projekt",
   "billingView": "Fakturering",
@@ -1829,7 +1886,6 @@
       "date": "Utlösningsdatum",
       "datePlaceholder": "Välj ett datum",
       "add": "Lägg till post",
-      "saving": "Sparar…",
       "created": "En post har lagts till i betalningsplanen",
       "updated": "Posten i betalningsplanen har uppdaterats",
       "errorDescription": "En beskrivning krävs",
@@ -1853,7 +1909,6 @@
       "thresholdsHint": "Kommaseparerade procentsatser av taket.",
       "noCap": "Inget tak",
       "saved": "Budgettaket har uppdaterats",
-      "saving": "Sparar…",
       "errorAmount": "Ange ett tak som är större än noll"
     },
     "generateProjectInvoice": "Skapa projektfaktura",
@@ -1876,7 +1931,6 @@
       "noRemap": "Ingen ommappning",
       "saved": "Den åsidosatta taxan har sparats",
       "deleted": "Den åsidosatta taxan har tagits bort",
-      "saving": "Sparar…",
       "errorPhase": "Välj en fas",
       "errorRate": "Ange en giltig taxa",
       "errorRequirement": "Ange en taxa eller en ersättningstjänst"
@@ -1972,7 +2026,7 @@
   },
   "gantt": {
     "title": "Tidslinje",
-    "taskColumn": "Fas / Uppgift",
+    "taskColumn": "Fas / uppgift",
     "zoomLabel": "Tidslinjens skala",
     "zoomDay": "Dag",
     "zoomWeek": "Vecka",
@@ -2065,7 +2119,10 @@
     "notConfigured": "Smart sökning är inte konfigurerad på den här servern",
     "failedCount": "Det gick inte att bedöma relevansen för {{count}} projekt",
     "unscored": "Det gick inte att bedöma relevansen",
-    "addOnRequired": "Smart sökning kräver tillägget AI Assistant"
+    "addOnRequired": "Smart sökning kräver tillägget AI Assistant",
+    "failed": "Smart sökning misslyckades",
+    "endedEarly": "Sökningen avslutades innan allt hade bedömts",
+    "interrupted": "Anslutningen stängdes innan sökningen var klar"
   },
   "dependencyGuard": {
     "blockedTitle": "Den här uppgiften är blockerad",
@@ -2111,7 +2168,6 @@
     "actionFailed": "Det gick inte. Försök igen.",
     "installed": "{{count}} artikel(ar) installerad(e). De är nu projektmaterial.",
     "installFailed": "Installationen misslyckades.",
-    "backToProject": "← Tillbaka till projektet",
     "title": "Förberedelse",
     "heading": "Förberedelse",
     "intro": "Reservera och förbered utrustning inför installationen, packa den i märkta lådor och installera den sedan. Lagret används, och blir fakturerbart, först när en artikel installeras.",
@@ -2275,5 +2331,10 @@
       }
     }
   },
-  "backToSharedTasks": "← Tillbaka till delade uppgifter"
+  "allOpenProjects": "Alla öppna projekt",
+  "allClosedProjects": "Alla avslutade projekt",
+  "taskList": {
+    "clickToEdit": "Klicka för att redigera"
+  },
+  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
 }

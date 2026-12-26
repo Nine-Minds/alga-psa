@@ -91,7 +91,7 @@ describe('service request definition editor', () => {
       expect.arrayContaining([
         {
           key: 'all-authenticated-client-users',
-          displayName: 'All Authenticated Client Users',
+          displayName: 'All authenticated client users',
         },
       ])
     );

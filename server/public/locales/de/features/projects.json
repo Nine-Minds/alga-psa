@@ -62,11 +62,9 @@
     "endDate": "Enddatum",
     "endDatePlaceholder": "Enddatum",
     "cancelEditing": "Bearbeitung abbrechen",
-    "saveChanges": "Änderungen speichern",
     "editPhase": "Phase bearbeiten",
     "deletePhase": "Phase löschen",
     "cancel": "Abbrechen",
-    "save": "Speichern",
     "taskCount_other": "{{count}} Aufgaben",
     "startLabel": "Start",
     "dueLabel": "Fällig",
@@ -187,18 +185,17 @@
     "updateError": "Projekt konnte nicht aktualisiert werden",
     "unsavedTitle": "Ungespeicherte Änderungen",
     "unsavedMessage": "Sie haben ungespeicherte Änderungen. Möchten Sie wirklich abbrechen?",
-    "saveTitle": "Änderungen speichern",
     "saveMessage": "Möchten Sie Ihre Änderungen speichern und das Panel schließen?",
     "continueEditing": "Weiter bearbeiten",
     "discardChanges": "Änderungen verwerfen",
     "saveAndClose": "Speichern und schließen",
-    "saving": "Wird gespeichert...",
     "serviceLabel": "Standard-Service (für Zeiterfassung)",
     "noService": "Kein Service",
     "servicePlaceholder": "Standard-Service auswählen",
     "serviceHelp": "Wird für Zeiteinträge in diesem Projekt verwendet, wenn weder die Aufgabe noch ihre Phase einen Service festlegt."
   },
   "projectDetail": {
+    "permissionDenied": "Sie haben keine Berechtigung, dieses Projekt anzuzeigen.",
     "allAgents": "Alle Agenten",
     "primaryAssigneeOnly": "Nur Aufgaben anzeigen, bei denen der ausgewählte Agent der Hauptverantwortliche ist",
     "taskType": "Aufgabentyp",
@@ -260,8 +257,6 @@
     "moveTaskFailed": "Aufgabe konnte nicht verschoben werden. Bitte erneut versuchen.",
     "loading": "Wird geladen...",
     "loadingListView": "Listenansicht wird geladen...",
-    "importSuccess": "{{phases}} Phasen und {{tasks}} Aufgaben importiert",
-    "importFailed": "Import fehlgeschlagen: {{error}}",
     "completionSummary": "{{completed}} / {{total}} erledigt",
     "selectedPhaseCompletionHelp": "Zeigt nur den Prozentsatz der abgeschlossenen Aufgaben für die ausgewählte Phase „{{phaseName}}\"",
     "showStickyStatusNames": "Fixierte Statusnamen anzeigen",
@@ -318,7 +313,28 @@
     "timeline": "Zeitplan",
     "loadingTimeline": "Zeitplan wird geladen...",
     "bulkTagsSuccess_few": "Tags zu {{count}} Aufgaben hinzugefügt",
-    "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt"
+    "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt",
+    "tasksLoadFailed": "Projektaufgaben konnten nicht geladen werden",
+    "checklistLabel": "Checkliste:",
+    "phasesLoadFailed": "Projektphasen konnten nicht geladen werden",
+    "taskMoveFailed": "Aufgabe konnte nicht verschoben werden",
+    "initialDataLoadFailed": "Die anfänglichen Daten konnten nicht geladen werden",
+    "phaseTasksLoadFailed": "Aufgaben der ausgewählten Phase konnten nicht geladen werden",
+    "taskLoadFailed": "Aufgabe konnte nicht geladen werden",
+    "tasksMoveFailed": "Aufgaben konnten nicht verschoben werden",
+    "phaseReorderFailed": "Phase konnte nicht neu angeordnet werden",
+    "taskAddFailed": "Neue Aufgabe konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "taskUpdateFailed": "Aufgabe konnte nicht aktualisiert werden",
+    "taskAssigneeUpdateFailed": "Die zugewiesene Person der Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "taskUpdateFailedRetry": "Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "dependencyAddFailed": "Abhängigkeit konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "dependencyRemoveFailed": "Abhängigkeit konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+    "phaseUpdateFailed": "Phase konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "phaseDeleteFailed": "Phase konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+    "tasksReorderFailed": "Aufgaben konnten nicht neu angeordnet werden",
+    "taskDuplicateLoadFailed": "Aufgabendetails für die Duplizierung konnten nicht geladen werden.",
+    "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
+    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden."
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -405,6 +421,7 @@
     "editChecklistItem": "Checklistenpunkt bearbeiten",
     "removeChecklistItem": "Checklistenpunkt entfernen",
     "tagsTitle": "Tags",
+    "noTagsAvailable": "Keine Projektaufgaben-Tags verfügbar",
     "checklistTitle": "Checkliste",
     "createFromTicket": "Aus Ticket erstellen",
     "deletingTitle": "Aufgabe löschen",
@@ -424,10 +441,6 @@
     "deleteTicketsLabel": "Tickets löschen",
     "keepTicketsLabel": "Tickets behalten",
     "deleting": "Wird gelöscht…",
-    "save": "Speichern",
-    "update": "Aktualisieren",
-    "adding": "Wird hinzugefügt...",
-    "updating": "Wird aktualisiert...",
     "deletedSuccess": "Aufgabe erfolgreich gelöscht",
     "movedSuccess": "Aufgabe erfolgreich verschoben",
     "duplicatedSuccess": "Aufgabe \"{{taskName}}\" erfolgreich dupliziert!",
@@ -503,8 +516,6 @@
     "editDocumentTitle": "Dokument bearbeiten",
     "viewDocumentTitle": "Dokument anzeigen",
     "pdfLabel": "PDF",
-    "save": "Speichern",
-    "saving": "Wird gespeichert...",
     "downloadFile": "Datei herunterladen",
     "selectFolderTitle": "Ordner für neues Dokument auswählen",
     "selectFolderDescription": "Wählen Sie aus, wo dieses neue Dokument gespeichert werden soll"
@@ -741,18 +752,10 @@
     "largeImportConfirm": "Großen Import bestätigen ({{tasks}} Aufgaben)",
     "largeImportHelp": "Sie importieren {{tasks}} Aufgaben. Die Verarbeitung kann einen Moment dauern.",
     "primaryAgent": "Hauptagent",
-    "processing": "Phasen und Aufgaben werden importiert...",
-    "importingButton": "Wird importiert…",
-    "completeTitle": "Import abgeschlossen",
-    "completeWithIssuesTitle": "Import mit Problemen abgeschlossen",
-    "createdSummary": "{{phases}} Phasen und {{tasks}} Aufgaben erstellt",
-    "successSummary": "{{phases}} Phasen und {{tasks}} Aufgaben erfolgreich erstellt",
-    "errorsLabel": "Fehler:",
     "emptyCsvError": "CSV-Datei ist leer oder enthält keine Datenzeilen",
     "readCsvError": "Fehler beim Lesen der CSV-Datei",
     "requiredFieldNotMapped": "Pflichtfeld „{{fieldLabel}}\" ist nicht zugeordnet",
     "processCsvError": "Fehler bei der Verarbeitung der CSV-Daten",
-    "importDataError": "Fehler beim Importieren der Daten",
     "table": {
       "status": "Status",
       "row": "Zeile",
@@ -794,7 +797,38 @@
     "statusFallbackTooltip": "Verwendung des Standard-Ersatzstatus für diese Phase.",
     "inPhaseBadge": "Phase {{phase}}",
     "taskCountLabel_few": "({{count}} Aufgaben)",
-    "taskCountLabel_many": "({{count}} Aufgaben)"
+    "taskCountLabel_many": "({{count}} Aufgaben)",
+    "rowTooLarge": "Diese Zeile ist zu lang für den Import. Kürzen Sie die Beschreibung.",
+    "tooManyNewPhases": "Diese Datei würde {{phases}} neue Phasen erstellen. Ein Import kann höchstens {{max}} erstellen. Prüfen Sie die Spaltenzuordnung oder teilen Sie die Datei auf.",
+    "tooManyNewStatuses": "Diese Datei würde {{statuses}} neue Status erstellen. Ein Import kann höchstens {{max}} erstellen. Ordnen Sie einige davon vorhandenen Status zu.",
+    "otherProjectRunning": "Dieser Import fügt einem anderen Projekt Aufgaben hinzu. Sobald er beendet ist, können Sie hier einen starten.",
+    "otherProjectEnded": "Dieser Import hat einem anderen Projekt Aufgaben hinzugefügt.",
+    "openOtherProject": "Dieses Projekt öffnen",
+    "assigneesNotified": "Zuständige werden benachrichtigt, sobald ihre Aufgaben erstellt werden",
+    "assigneesNotNotified": "Zuständige wurden nicht benachrichtigt",
+    "notifyAssignees": "Zuständige über ihre neuen Aufgaben benachrichtigen",
+    "notifyAssigneesOnHelp": "Personen, die für jede ihrer Aufgaben eine E-Mail und eine Benachrichtigung erhalten: {{people}}. Aufgaben: {{tasks}}.",
+    "notifyAssigneesOffHelp": "Es werden keine E-Mails oder Benachrichtigungen gesendet. Automatisierungen und Webhooks für Aufgabenzuweisungen werden nicht ausgeführt.",
+    "repeatedFile": {
+      "title": "Dies scheint die Datei zu sein, die Sie zuletzt importiert haben",
+      "help": "Sie hat denselben Namen und dieselbe Anzahl an Aufgaben. Mir ist bewusst, dass jede Aufgabe noch einmal erstellt wird."
+    },
+    "rows": {
+      "nameMissing": "Der Aufgabenname ist erforderlich",
+      "noStatuses": "Das Projekt hat keine Aufgabenstatus. Fügen Sie dem Projekt zuerst einen hinzu.",
+      "statusNotInPhase": "Der ausgewählte Status gehört nicht zur Phase {{phase}}.",
+      "agentsNotAdded": "Weitere Agenten, die der Aufgabe nicht hinzugefügt werden konnten: {{agents}}",
+      "imageNotPermitted": "Sie dürfen ein Bild in dieser Beschreibung nicht verwenden. Die Zeile wurde nicht importiert.",
+      "imageUnavailable": "Ein Bild in dieser Beschreibung ist nicht mehr verfügbar. Die Zeile wurde nicht importiert.",
+      "assigneeInvalid": "Diese Aufgabe kann der ausgewählten Person nicht zugewiesen werden. Wählen Sie einen aktiven internen Benutzer.",
+      "conflict": "Die Zeile steht im Konflikt mit einer vorhandenen Aufgabe, einer Phase oder einem Status. Importieren Sie sie erneut.",
+      "referenceMissing": "Eine Phase, ein Status, eine Priorität, eine Dienstleistung oder ein Benutzer aus dieser Zeile ist nicht mehr vorhanden. Importieren Sie die Datei erneut.",
+      "missingValueNamed": "Erforderlicher Wert fehlt: {{field}}.",
+      "invalidValue": "Einer der Werte in dieser Zeile ist ungültig.",
+      "created": "Aufgabe erstellt",
+      "nameNotConfirmed": "„{{name}}“ ist nicht vorhanden, und das Erstellen wurde nicht bestätigt"
+    },
+    "unnamedStatus": "Unbenannt"
   },
   "dialogs": {
     "moveTask": {
@@ -1035,7 +1069,17 @@
       "rename_impact_following": "Übernimmt diese Umbenennung sofort: {{columns}} Spalte(n) in {{projects}}.",
       "rename_impact_keeping": "Behält den Namen „{{name}}“: {{columns}} Spalte(n) in {{projects}}. Diese Spalten sind nicht mit diesem Status aus Ihrer Aufgaben-Statusbibliothek verknüpft, daher melden diese Projekte weiterhin den alten Namen, bis Sie die Spalte dort umbenennen.",
       "rename_impact_more": "und {{remaining}} weitere",
-      "rename_impact_none": "Dieser Status wird noch in keinem Projekt als Spalte verwendet."
+      "rename_impact_none": "Dieser Status wird noch in keinem Projekt als Spalte verwendet.",
+      "unnamed": "Unbenannter Status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Fortschritt",
+        "Tasks": "Aufgaben",
+        "Time": "Zeit",
+        "Markers": "Markierungen",
+        "Alerts": "Warnungen",
+        "Actions": "Aktionen"
+      }
     }
   },
   "templates": {
@@ -1067,7 +1111,12 @@
       "replace_failed": "Statusspalte konnte nicht ersetzt werden",
       "repair_status_columns": "Statusspalten reparieren",
       "unresolved_apply_guard": "Statusspalten müssen repariert werden ({{count}})",
-      "pending_row_hint": "Füllen Sie die leere Statusspalte aus, bevor Sie eine weitere hinzufügen."
+      "pending_row_hint": "Füllen Sie die leere Statusspalte aus, bevor Sie eine weitere hinzufügen.",
+      "add_failed": "Statusspalte konnte nicht hinzugefügt werden",
+      "remove_failed": "Statusspalte konnte nicht entfernt werden",
+      "reorder_failed": "Statusspalten konnten nicht neu angeordnet werden",
+      "copy_failed": "Vorlagenstandards konnten nicht kopiert werden",
+      "revert_failed": "Phasenstatus konnten nicht zurückgesetzt werden"
     },
     "list": {
       "title": "Projektvorlagen",
@@ -1255,7 +1304,6 @@
       "editTitle": "Aufgabe bearbeiten",
       "addAction": "Aufgabe hinzufügen",
       "updateAction": "Aufgabe aktualisieren",
-      "saving": "Wird gespeichert…",
       "saveFailed": "Aufgabe konnte nicht gespeichert werden",
       "taskNameRequired": "Aufgabenname ist erforderlich",
       "taskNamePlaceholder": "Aufgabenname eingeben",
@@ -1295,7 +1343,8 @@
       "additionalAgentsLabel": "Zusätzliche Agenten",
       "additionalAgentsHelp": "Weitere Teammitglieder, die dieser Aufgabe zugewiesen werden",
       "assignedWhenApplied": "Dieser Benutzer wird zugewiesen, wenn die Vorlage angewendet wird",
-      "dependenciesLabel": "Abhängigkeiten"
+      "dependenciesLabel": "Abhängigkeiten",
+      "newDependency": "Neu"
     },
     "wizard": {
       "next": "Weiter",
@@ -1392,7 +1441,9 @@
         "estimatedHours": "Geschätzte Std.",
         "taskDetailsByPhase": "Aufgabendetails nach Phase",
         "readyToCreate": "Bereit zum Erstellen",
-        "readyDescription": "Nach dem Erstellen dieser Vorlage können Sie damit schnell neue Projekte mit dieser Struktur starten. Klicken Sie auf „{{action}}\", um abzuschließen."
+        "readyDescription": "Nach dem Erstellen dieser Vorlage können Sie damit schnell neue Projekte mit dieser Struktur starten. Klicken Sie auf „{{action}}\", um abzuschließen.",
+        "itemCount_one": "{{count}} Element",
+        "itemCount_other": "{{count}} Elemente"
       },
       "clientPortal": {
         "title": "Sichtbarkeit im Kundenportal",
@@ -1461,7 +1512,8 @@
     "onHold": "Ausgesetzt",
     "cancelled": "Abgebrochen",
     "active": "Aktiv",
-    "inactive": "Inaktiv"
+    "inactive": "Inaktiv",
+    "planning": "Planung"
   },
   "messages": {
     "noProjects": "Keine Projekte gefunden",
@@ -1472,7 +1524,6 @@
     "errorWithMessage": "Fehler: {{message}}",
     "notFoundOrNoAccess": "Projekt nicht gefunden oder Sie haben keinen Zugriff auf dieses Projekt."
   },
-  "backToProjects": "Zurück zu Projekten",
   "invalidProjectData": "Ungültige Projektdaten",
   "viewDetails": "Details anzeigen →",
   "details": "Einzelheiten",
@@ -1538,7 +1589,13 @@
     "loading": "Laden...",
     "empty": "Noch keine Kommentare. Seien Sie der Erste!",
     "loadError": "Kommentare konnten nicht geladen werden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "audiences": {
+      "requester": "Anfragende Person und IT",
+      "shared_it": "Mit IT-Teams geteilt",
+      "organization_private": "Nur unsere Organisation"
+    },
+    "deletedPlaceholder": "[gelöscht]"
   },
   "clientPortal": {
     "clientsWillSee": "Kunden werden sehen:",
@@ -1606,7 +1663,8 @@
     "nameRequired": "Statusname ist erforderlich",
     "duplicateName": "Ein Status mit diesem Namen existiert bereits",
     "createdSuccess": "Status \"{{name}}\" erfolgreich erstellt",
-    "createFailed": "Status konnte nicht erstellt werden"
+    "createFailed": "Status konnte nicht erstellt werden",
+    "clickToChangeColor": "Klicken Sie, um die Farbe zu ändern"
   },
   "dependencies": {
     "dependsOn": "Abhängig von",
@@ -1671,8 +1729,7 @@
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "done": "Fertig",
-    "edit": "Bearbeiten",
-    "save": "Speichern"
+    "edit": "Bearbeiten"
   },
   "loadError": "Projekte konnten nicht geladen werden",
   "billingView": "Abrechnung",
@@ -1829,7 +1886,6 @@
       "date": "Auslösedatum",
       "datePlaceholder": "Datum auswählen",
       "add": "Eintrag hinzufügen",
-      "saving": "Wird gespeichert...",
       "created": "Planeintrag hinzugefügt",
       "updated": "Planeintrag aktualisiert",
       "errorDescription": "Eine Beschreibung ist erforderlich",
@@ -1853,7 +1909,6 @@
       "thresholdsHint": "Kommagetrennte Prozentsätze der Obergrenze.",
       "noCap": "Keine Obergrenze",
       "saved": "Budgetobergrenze aktualisiert",
-      "saving": "Wird gespeichert...",
       "errorAmount": "Geben Sie eine Obergrenze größer als null ein"
     },
     "generateProjectInvoice": "Projektrechnung erstellen",
@@ -1876,7 +1931,6 @@
       "noRemap": "Keine Neuzuordnung",
       "saved": "Satzabweichung gespeichert",
       "deleted": "Satzabweichung entfernt",
-      "saving": "Wird gespeichert...",
       "errorPhase": "Wählen Sie eine Phase aus",
       "errorRate": "Geben Sie einen gültigen Satz ein",
       "errorRequirement": "Legen Sie einen Satz oder eine Ersatzleistung fest"
@@ -2065,7 +2119,10 @@
     "notConfigured": "Die intelligente Suche ist auf diesem Server nicht konfiguriert",
     "failedCount": "{{count}} Projekte konnten nicht bewertet werden",
     "unscored": "Nicht bewertet",
-    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on"
+    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on",
+    "failed": "Intelligente Suche fehlgeschlagen",
+    "endedEarly": "Die Suche wurde beendet, bevor alles bewertet war",
+    "interrupted": "Die Verbindung wurde getrennt, bevor die Suche abgeschlossen war"
   },
   "dependencyGuard": {
     "blockedTitle": "Diese Aufgabe ist blockiert",
@@ -2111,7 +2168,6 @@
     "actionFailed": "Das hat nicht funktioniert. Bitte versuchen Sie es erneut.",
     "installed": "{{count}} Artikel installiert. Sie sind jetzt Projektmaterial.",
     "installFailed": "Installation fehlgeschlagen.",
-    "backToProject": "← Zurück zum Projekt",
     "title": "Bereitstellung",
     "heading": "Bereitstellung",
     "intro": "Reservieren und stellen Sie Ausrüstung vor der Installation bereit, verpacken Sie sie in beschriftete Boxen und installieren Sie sie anschließend. Der Bestand wird erst verwendet und abrechenbar, wenn ein Artikel installiert wird.",
@@ -2275,5 +2331,10 @@
       }
     }
   },
-  "backToSharedTasks": "← Zurück zu gemeinsamen Aufgaben"
+  "allOpenProjects": "Alle offenen Projekte",
+  "allClosedProjects": "Alle abgeschlossenen Projekte",
+  "taskList": {
+    "clickToEdit": "Klicken Sie zum Bearbeiten"
+  },
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
 }

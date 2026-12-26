@@ -28,8 +28,13 @@ jobs:
     outputs:
       should_run: ${{ steps.filter.outputs.should_run }}
       full: ${{ steps.filter.outputs.full }}
+      tier1_shards: ${{ steps.size.outcome == 'success' && steps.size.outputs.shards || '[1]' }}
+      tier1_total: ${{ steps.size.outcome == 'success' && steps.size.outputs.total || '1' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         with:
@@ -44,11 +49,29 @@ jobs:
         # The same conservative policy drives selection inside the Tier-1 job.
         run: node scripts/select-integration-tests.mjs
 
+      # This estimate can add workers but never selects tests. On timeout
+      # or missing tooling the original single worker runs the same set.
+      - name: Estimate Tier-1 integration work
+        id: size
+        if: steps.filter.outputs.should_run == 'true' && steps.filter.outputs.full == 'false' && github.event.inputs.suite != 'full'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          TIER1_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          TIER1_HEAD_SHA: ${{ github.sha }}
+        run: |
+          git sparse-checkout disable
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/tier1" --ignore-scripts --no-audit --no-fund --fetch-retries=1 "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/tier1/node_modules/typescript" node_modules/typescript
+          node scripts/size-tier1-integration.mjs
+
   integration-tests:
     name: Integration shard ${{ matrix.shard }}
     needs: [check-changes, images]
     # `needs` is skipped entirely on schedule; `always()` lets the nightly run proceed.
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
 
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21 and the
     # Chromium install below dies with "Playwright does not support chromium
@@ -59,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '[1,2,3,4]' || '[1]') }}
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '[1,2,3,4]' || needs.check-changes.outputs.tier1_shards || '[1]') }}
 
     services:
       postgres:
@@ -98,11 +121,18 @@ jobs:
 
     env:
       INTEGRATION_SHARD_INDEX: ${{ matrix.shard }}
-      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || '1' }}
+      INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') }}
+      INTEGRATION_SHARD_TOTAL: ${{ strategy.job-total }}
       COMMENT_SMTP_ISOLATED: 'true'
       RUN_SLA_GREENMAIL_SMOKE: '1'
       DB_HOST: localhost
       DB_PORT: '5432'
+      # The migration-apply advisory lock refuses to run over a pooled
+      # connection (see server/src/lib/migrations/migrationApplyLock.ts); this
+      # service Postgres has no PgBouncer in front of it, so the direct admin
+      # endpoint is the same host/port as DB_HOST/DB_PORT.
+      DB_HOST_ADMIN: localhost
+      DB_PORT_ADMIN: '5432'
       DB_USER_ADMIN: postgres
       DB_PASSWORD_ADMIN: test_password
       DB_USER_SERVER: app_user
@@ -124,8 +154,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The Tier-1 gate diffs against TIER1_BASE_SHA to pick affected suites.
-          fetch-depth: 0
+          # Full runs execute the entire directory. Keep history for
+          # Tier 1 because Vitest uses a three-dot diff against the base.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
 
       - name: Configure isolated SMTP ports
         env:
@@ -162,8 +193,20 @@ jobs:
       # devServerStartup.integration.test.ts exercises real browser hydration.
       # Install on every shard: suite selection can move it between shards.
       - uses: ./.github/actions/prepare-apt
-      - name: Install Chromium for integration browser assertions
-        run: npx --no-install playwright install --with-deps chromium
+      - name: Install Chromium and build shared libraries
+        id: integration_prerequisites
+        shell: bash
+        run: |
+          # Native imports from the onboarding seeds need built package exports.
+          # Nx and Playwright read the same completed install. Join both before
+          # proceeding to the remaining apt work or starting any tests.
+          NX_DAEMON=false NODE_OPTIONS=--max-old-space-size=8192 \
+            npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3 &
+          build=$!
+          status=0
+          npx --no-install playwright install --with-deps chromium || status=$?
+          wait "$build" || status=$?
+          exit "$status"
 
       - name: Install PDF comparison tools
         # poppler-utils provides pdftotext, a hard dependency of the invoice PDF
@@ -181,7 +224,7 @@ jobs:
           set -uo pipefail
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
           update_log="$(mktemp)"
-          if ! sudo apt-get update >"$update_log" 2>&1; then
+          if ! { sudo apt-get update; } >"$update_log" 2>&1; then
             cat "$update_log"
             unexpected="$(grep -E '^E:' "$update_log" | grep -vE '403|Some index files failed to download' || true)"
             if [ -n "$unexpected" ] || ! grep -qE '403' "$update_log"; then
@@ -198,17 +241,6 @@ jobs:
 
       - name: Install locked collaboration server for integration tests
         run: npm ci --prefix hocuspocus --ignore-scripts
-
-      # Same step as unit-tests.yml: vitest aliases @alga-psa/* to src for test
-      # files, but code loaded natively at runtime resolves package "exports" ->
-      # dist. The onboarding seeds (ee/server/seeds/onboarding/psa/*.cjs) do
-      # `await import('@alga-psa/db')` when tests invoke them, which dies with
-      # "Cannot find module .../dist/index.js" unless the dists are built.
-      - name: Build shared libraries
-        run: npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3
-        env:
-          NX_DAEMON: 'false'
-          NODE_OPTIONS: '--max-old-space-size=8192'
 
       - name: Wait for Postgres to be ready
         run: |
@@ -290,11 +322,15 @@ jobs:
   integration-execution-complete:
     name: Integration execution complete
     needs: [check-changes, integration-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || '1' }}
+      FULL_VERIFIER_INPUTS: |
+        /.gitignore
+        /scripts/
+        /server/src/test/integration/tier1.manifest.json
+      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || needs.check-changes.outputs.tier1_total || '1' }}
       INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') }}
       INTEGRATION_JOB_RESULT: ${{ needs.integration-tests.result }}
       INTEGRATION_SELECTION_RESULT: ${{ needs.check-changes.result }}
@@ -304,10 +340,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Independent Tier-1 discovery needs the same merge base as the runner.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
+          # Only the full-suite verifier can use the index alone. Tier 1
+          # needs the complete tree and history for independent collection.
+          sparse-checkout: ${{ env.INTEGRATION_FULL == 'true' && env.FULL_VERIFIER_INPUTS || '' }}
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check full integration inventory and manifest
+        if: env.INTEGRATION_FULL == 'true'
+        run: node scripts/verify-sparse-checkout.mjs integration
       - name: Install tooling for independent affected collection
         if: env.INTEGRATION_FULL != 'true' && needs.integration-tests.result == 'success'
         run: |
@@ -352,7 +396,7 @@ jobs:
   infrastructure-tests:
     name: Infrastructure shard ${{ matrix.shard }}
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -481,10 +525,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # Infrastructure shard 1 runs in both Tier 1 and full mode. It has
+      # the same workspace install and finishes well before integration
+      # shard 1, where collecting these six suites added up to 139s.
+      - name: Collect small manual suites without executing test bodies
+        if: always() && matrix.shard == 1
+        run: node scripts/collect-manual-vitest-inventory.mjs
+
+      - name: Preserve manual collection and review metadata
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-test-inventory
+          path: test-results/repository-discovery/manual-vitest/
+          if-no-files-found: error
+          retention-days: 30
+
   infrastructure-complete:
     name: Infrastructure execution complete
     needs: [check-changes, infrastructure-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -529,9 +589,13 @@ jobs:
           TEST_METRICS_SHEET_ID: ${{ vars.TEST_METRICS_SHEET_ID }}
 
   workspace-db-tests:
-    name: Workspace database tests
+    name: Workspace database tests (shard ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -627,26 +691,15 @@ jobs:
         timeout-minutes: 75
         run: node scripts/run-workspace-db-tests.mjs
         env:
+          DB_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           NODE_OPTIONS: '--max-old-space-size=8192'
-
-      - name: Collect small manual suites without executing test bodies
-        if: always()
-        run: node scripts/collect-manual-vitest-inventory.mjs
-
-      - name: Preserve manual collection and review metadata
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: manual-test-inventory
-          path: test-results/repository-discovery/manual-vitest/
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Upload workspace database execution evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: workspace-db-evidence
+          name: workspace-db-shard-${{ matrix.shard }}
+          overwrite: true
           path: test-results/workspace-db/
           if-no-files-found: error
           retention-days: 30
@@ -654,7 +707,7 @@ jobs:
   workspace-db-complete:
     name: Workspace database execution complete
     needs: [check-changes, workspace-db-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -664,7 +717,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -672,8 +727,22 @@ jobs:
         if: always() && needs.workspace-db-tests.result != 'skipped'
         uses: actions/download-artifact@v4
         with:
+          pattern: workspace-db-shard-*
+          path: test-results/workspace-db-shards
+      - name: Reconcile workspace database partitions
+        if: always() && needs.workspace-db-tests.result != 'skipped'
+        env:
+          DB_SHARD_RESULT: ${{ needs.workspace-db-tests.result }}
+        run: node scripts/merge-database-shards.mjs workspace-db test-results/workspace-db-input
+      - name: Publish combined database evidence for inventory and shadow comparison
+        if: always() && needs.workspace-db-tests.result != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
           name: workspace-db-evidence
           path: test-results/workspace-db-input
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
       - name: Independently verify database coverage and execution
         if: always()
         run: node scripts/verify-workspace-db-execution.mjs

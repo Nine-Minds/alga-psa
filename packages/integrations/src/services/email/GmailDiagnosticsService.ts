@@ -144,7 +144,7 @@ export async function runGmailDeliveryDiagnostics(
     },
     () => ({
       remediation:
-        'Set NEXT_PUBLIC_BASE_URL (or NGROK_URL for local development) to the public HTTPS address of this Alga instance, then run Refresh Pub/Sub & Watch. Google will not deliver to an address it cannot reach.',
+        'Set NEXT_PUBLIC_BASE_URL (or NGROK_URL for local development) to the public HTTPS address of this Alga instance, then run Refresh Pub/Sub & watch. Google will not deliver to an address it cannot reach.',
     })
   );
 
@@ -214,7 +214,7 @@ export async function runGmailDeliveryDiagnostics(
       (error) => ({
         remediation:
           error?.code === 404
-            ? `Topic ${topicPath} does not exist. Run Refresh Pub/Sub & Watch to create it, or create it manually in Google Cloud.`
+            ? `Topic ${topicPath} does not exist. Run Refresh Pub/Sub & watch to create it, or create it manually in Google Cloud.`
             : `Could not read topic ${topicPath}. Grant the service account roles/pubsub.viewer (or roles/pubsub.admin) on the project.`,
       })
     );
@@ -291,13 +291,13 @@ export async function runGmailDeliveryDiagnostics(
           data,
           remediation:
             `The subscription ${mismatches.join(', and the ')}. Every push signed with the wrong audience is rejected with 401 and the message is dropped. ` +
-            'Run Refresh Pub/Sub & Watch to rewrite the push configuration, or correct the base URL this instance is configured with.',
+            'Run Refresh Pub/Sub & watch to rewrite the push configuration, or correct the base URL this instance is configured with.',
         };
       },
       (error) => ({
         remediation:
           error?.code === 404
-            ? `Subscription ${subscriptionPath} does not exist, so Google has nowhere to deliver. Run Refresh Pub/Sub & Watch to create it.`
+            ? `Subscription ${subscriptionPath} does not exist, so Google has nowhere to deliver. Run Refresh Pub/Sub & watch to create it.`
             : `Could not read subscription ${subscriptionPath}. Grant the service account roles/pubsub.viewer on the project.`,
       })
     );
@@ -318,7 +318,7 @@ export async function runGmailDeliveryDiagnostics(
           status: 'fail' as const,
           data: { watchExpiration: null },
           remediation:
-            'No Gmail watch has been registered for this mailbox, so Gmail publishes nothing. Run Refresh Pub/Sub & Watch.',
+            'No Gmail watch has been registered for this mailbox, so Gmail publishes nothing. Run Refresh Pub/Sub & watch.',
         };
       }
 
@@ -334,7 +334,7 @@ export async function runGmailDeliveryDiagnostics(
           status: 'fail' as const,
           data,
           remediation:
-            'The Gmail watch has expired, so Gmail has stopped publishing notifications for this mailbox. Run Refresh Pub/Sub & Watch. Gmail watches last seven days and are renewed automatically only on Enterprise Edition, so Community Edition needs this refresh weekly.',
+            'The Gmail watch has expired, so Gmail has stopped publishing notifications for this mailbox. Run Refresh Pub/Sub & watch. Gmail watches last seven days and are renewed automatically only on Enterprise Edition, so Community Edition needs this refresh weekly.',
         };
       }
 
@@ -343,13 +343,13 @@ export async function runGmailDeliveryDiagnostics(
           status: 'warn' as const,
           data,
           remediation:
-            'The Gmail watch expires within a day. Run Refresh Pub/Sub & Watch before it lapses — once expired, Gmail silently stops publishing.',
+            'The Gmail watch expires within a day. Run Refresh Pub/Sub & watch before it lapses — once expired, Gmail silently stops publishing.',
         };
       }
 
       return { status: 'pass' as const, data };
     },
-    () => ({ remediation: 'The stored watch expiration could not be read. Run Refresh Pub/Sub & Watch.' })
+    () => ({ remediation: 'The stored watch expiration could not be read. Run Refresh Pub/Sub & watch.' })
   );
 
   // 7. Evidence that pushes are actually landing.

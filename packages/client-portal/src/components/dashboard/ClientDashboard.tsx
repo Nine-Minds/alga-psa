@@ -127,7 +127,7 @@ function activityDescriptionKey(activity: RecentActivity): string {
 function activityTitleKey(activity: RecentActivity): string {
   const validStatusByType: Partial<Record<RecentActivityType, ReadonlySet<string>>> = {
     quote: new Set(['sent', 'accepted', 'rejected', 'expired']),
-    service_request: new Set(['pending', 'succeeded', 'failed']),
+    service_request: new Set(['pending', 'succeeded', 'failed', 'cancelled']),
     appointment: new Set(['pending', 'approved', 'declined', 'cancelled']),
   };
   const allowed = validStatusByType[activity.type];
@@ -686,7 +686,7 @@ export function ClientDashboard({
                           <Clock className="h-3 w-3" />
                           {dt
                             ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })
-                            : 'N/A'}
+                            : t('account.notAvailable', { defaultValue: 'N/A' })}
                           <span>· {appointment.requested_duration}m</span>
                         </div>
                       </div>

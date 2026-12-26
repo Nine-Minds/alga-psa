@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildCommentThreadGroups } from '@alga-psa/ui/components/CommentThreadList';
 
 const TICKET_1 = '00000000-0000-4000-8000-000000000001';
 const TICKET_HIDDEN = '00000000-0000-4000-8000-000000000002';
 const SIBLING_TICKET = '00000000-0000-4000-8000-000000000003';
 
+const originPolicy = vi.hoisted(() => ({ readable: true }));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => originPolicy.readable }));
 vi.mock('../../lib/portalTicketExternalLinks', () => ({ loadPortalTicketExternalLinks: vi.fn(async () => []) }));
 vi.mock('@shared/lib/ticketCommentAttachments', () => ({
   reconcileCommentAttachments: vi.fn(), filterReadableCommentAttachments: vi.fn(async (_trx, _tenant, _userId, rows) => rows),
@@ -173,7 +176,7 @@ function makeChainable(result: any = []) {
   const builder: any = {};
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereNull', 'whereIn',
-    'orWhereIn', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
   ]) {
     builder[method] = vi.fn(() => builder);
   }
@@ -198,6 +201,7 @@ function makeDetailBuilder(ticket: any) {
 describe('client portal ticket visibility enforcement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    originPolicy.readable = true;
     applyTicketVisibilityFilterMock.mockImplementation((query) => query);
     currentUser = {
       user_id: 'client-user-1',
@@ -239,6 +243,7 @@ describe('client portal ticket visibility enforcement', () => {
       }
       if (table === 'tickets') return ticketBuilder;
       if (table === 'documents as d') return documentBuilder;
+      if (table === 'clients') return makeChainable();
       throw new Error(`Unexpected table: ${table}`);
     }, { raw: vi.fn() });
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
@@ -262,7 +267,9 @@ describe('client portal ticket visibility enforcement', () => {
     }]);
   });
 
-  it('T008: client portal ticket list applies the assigned visibility group boards', async () => {
+  it.each([true, false])('T008: portal board scope with origin readability %s', async readable => {
+    originPolicy.readable = readable;
+    const originQuery = makeChainable();
     const ticketsBuilder = makeListBuilder([
       {
         ticket_id: TICKET_1,
@@ -285,6 +292,7 @@ describe('client portal ticket visibility enforcement', () => {
 
           // Additional-agent subqueries are built via tenantDb(trx, tenant)
           // .table('ticket_resources as tr' | 'ticket_resources as tr2').
+          if (table === 'external_entity_links as origin') return originQuery;
           if (table === 'ticket_resources as tr' || table === 'ticket_resources as tr2') {
             return makeChainable();
           }
@@ -309,6 +317,13 @@ describe('client portal ticket visibility enforcement', () => {
 
     const { getClientTickets } = await import('./client-tickets');
     await getClientTickets('all');
+    if (readable) {
+      expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.tenant = t.tenant');
+      expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.entity_id = t.ticket_id');
+      expect(originQuery.where).toHaveBeenCalledWith({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true });
+    } else {
+      expect(originQuery.select).not.toHaveBeenCalled();
+    }
 
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
@@ -318,6 +333,7 @@ describe('client portal ticket visibility enforcement', () => {
   });
 
   it('T009: client portal ticket list stays unrestricted when no visibility group is assigned', async () => {
+    const originQuery = makeChainable();
     const ticketsBuilder = makeListBuilder([]);
 
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
@@ -333,6 +349,7 @@ describe('client portal ticket visibility enforcement', () => {
 
           // Additional-agent subqueries are built via tenantDb(trx, tenant)
           // .table('ticket_resources as tr' | 'ticket_resources as tr2').
+          if (table === 'external_entity_links as origin') return originQuery;
           if (table === 'ticket_resources as tr' || table === 'ticket_resources as tr2') {
             return makeChainable();
           }
@@ -357,6 +374,9 @@ describe('client portal ticket visibility enforcement', () => {
 
     const { getClientTickets } = await import('./client-tickets');
     await getClientTickets('all');
+    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.tenant = t.tenant');
+    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.entity_id = t.ticket_id');
+    expect(originQuery.where).toHaveBeenCalledWith({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true });
 
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
@@ -412,6 +432,8 @@ describe('client portal ticket visibility enforcement', () => {
           ) {
             return makeChainable();
           }
+
+          if (table === 'clients') return makeChainable();
 
           if (table === 'asset_associations as aa') {
             return {
@@ -488,6 +510,8 @@ describe('client portal ticket visibility enforcement', () => {
             return makeChainable();
           }
 
+          if (table === 'clients') return makeChainable();
+
           if (table === 'asset_associations as aa') {
             return {
               innerJoin: vi.fn().mockReturnThis(),
@@ -535,8 +559,10 @@ describe('client portal ticket visibility enforcement', () => {
     ];
 
     let lastDetail: any;
+    let lastProjection: ReturnType<typeof vi.fn>;
 
     async function loadConversations(commentRows: any[]) {
+      lastProjection = vi.fn().mockResolvedValue({ rows: [] });
       const ticketBuilder = makeDetailBuilder({
         ticket_id: TICKET_1,
         ticket_number: 'T-1',
@@ -563,7 +589,7 @@ describe('client portal ticket visibility enforcement', () => {
             }
             return makeChainable();
           },
-          { raw: vi.fn().mockResolvedValue({ rows: [] }) },
+          { raw: lastProjection },
         );
         return callback(trx);
       });
@@ -598,6 +624,28 @@ describe('client portal ticket visibility enforcement', () => {
       metadata: null,
       bundle_mirror_source_comment_id: null,
       ...over,
+    });
+
+    it.each([false, true])('retains microseconds for conversation ordering (newestFirst=%s)', async newestFirst => {
+      const source = [
+        row({ comment_id: 'earlier', thread_id: 'earlier', created_at: '2026-03-15T00:00:00.123Z', created_at_iso: '2026-03-15T00:00:00.123100Z' }),
+        row({ comment_id: 'later', thread_id: 'later', created_at: '2026-03-15T00:00:00.123Z', created_at_iso: '2026-03-15T00:00:00.123900Z' }),
+      ];
+      const comments = await loadConversations(source);
+      expect(lastProjection).toHaveBeenCalledWith(
+        `to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`,
+        ['comments.created_at', 'created_at_iso'],
+      );
+      expect(comments.map(comment => comment.created_at)).toEqual(source.map(comment => comment.created_at_iso));
+      expect(comments.every(comment => !('created_at_iso' in comment))).toBe(true);
+      const groups = buildCommentThreadGroups<any>({
+        comments, newestFirst,
+        getCommentId: comment => comment.comment_id,
+        getThreadId: comment => comment.thread_id,
+        getParentCommentId: comment => comment.parent_comment_id,
+        getCreatedAt: comment => comment.created_at,
+      });
+      expect(groups.map(group => group.root.comment_id)).toEqual(newestFirst ? ['later', 'earlier'] : ['earlier', 'later']);
     });
 
     it('drops metadata.email and Bcc from published comments, keeps Cc', async () => {
@@ -737,6 +785,8 @@ describe('client portal ticket visibility enforcement', () => {
           ) {
             return makeChainable();
           }
+
+          if (table === 'clients') return makeChainable();
 
           if (table === 'asset_associations as aa') {
             return {

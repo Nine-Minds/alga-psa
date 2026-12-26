@@ -256,18 +256,14 @@ describe('BentoTimelineTile audience composer', () => {
     conversationConfig = { audiences: ['requester', 'organization_private'] };
   });
 
-  it('fails closed: send is disabled until an audience is chosen, then sends it', async () => {
+  it('starts on the narrowest audience offered when the source names no default, and sends it', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);
     renderTimeline({ onAddNewComment });
     fireEvent.click(screen.getByTestId('composer-editor'));
 
     expect(byId(AUDIENCE)).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Internal' })).toBeNull();
-    expect(send()).toBeDisabled();
-    fireEvent.click(send());
-    expect(onAddNewComment).not.toHaveBeenCalled();
-
-    fireEvent.change(byId(AUDIENCE)!, { target: { value: 'organization_private' } });
+    expect((byId(AUDIENCE) as HTMLSelectElement).value).toBe('organization_private');
     expect(send()).not.toBeDisabled();
     fireEvent.click(send());
     await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
@@ -350,7 +346,7 @@ describe('BentoTimelineTile audience composer', () => {
     const view = render(
       <BentoTimelineTile {...defaultProps} conversations={[conversation]} userMap={{}} />,
     );
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
 
     view.rerender(
       <BentoTimelineTile {...defaultProps} conversations={[conversation]} userMap={{
@@ -359,6 +355,6 @@ describe('BentoTimelineTile audience composer', () => {
     );
 
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
 });

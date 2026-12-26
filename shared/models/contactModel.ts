@@ -12,6 +12,11 @@ import { isEnterprise } from '@alga-psa/core';
 import { closeOpenAssignmentsForContact } from './assetAssignmentModel';
 import { clearGroupContactLinksForContact } from './assetGroupContactModel';
 import {
+  captureAddressesUsedByInvoiceCopies,
+  reconcileInvoiceCopyRecipientsForContactEmails,
+  removeInvoiceCopyRecipientsForContact,
+} from '../billingClients/invoiceCopyRecipients';
+import {
   CONTACT_PHONE_CANONICAL_TYPES,
   type ContactPhoneCanonicalType,
   type ContactPhoneNumberInput,
@@ -70,20 +75,24 @@ export async function clearContactLinksBeforeDelete(
   await scoped.table('contacts')
     .where({ manager_contact_id: contactId })
     .update({ manager_contact_id: null });
-  await scoped.table('assets')
-    .where({ contact_name_id: contactId })
-    .update({ contact_name_id: null });
   // quote_decisions.contact_id is a NO ACTION composite FK on Citus; the signer name
   // and email stay on the row, so the acceptance audit trail survives the contact.
   await scoped.table('quote_decisions')
     .where({ contact_id: contactId })
     .update({ contact_id: null });
-  // FR-C5: the assignments the contact held are closed, not deleted — "who had
-  // this laptop in March" must survive the person leaving.
-  await closeOpenAssignmentsForContact(db, tenant, contactId);
   // FR-E6: the contact stops being a workspace user; a deleted bundle owner
-  // leaves its members unassigned.
+  // leaves its members unassigned through the checkout engine.
   await clearGroupContactLinksForContact(db, tenant, contactId);
+  // FR-C5 / F011: the checkouts and assignments the contact held are closed
+  // through the engine (preserving asset status and clearing descendant effective
+  // contacts), not deleted — "who had this laptop in March" must survive the
+  // person leaving.
+  await closeOpenAssignmentsForContact(db, tenant, contactId);
+  // Clear any legacy drifted assets rows that still reference the deleted
+  // contact without an open checkout so the NO ACTION composite FK never blocks deletion.
+  await scoped.table('assets')
+    .where({ contact_name_id: contactId })
+    .update({ contact_name_id: null });
 }
 
 export interface DeleteContactCascadeOptions {
@@ -134,6 +143,7 @@ export async function deleteContactCascade(
   await options.deleteTags?.(trx, contactId);
 
   // Child records owned by the contact
+  await removeInvoiceCopyRecipientsForContact(trx, tenant, contactId);
   await tenantScopedTable(trx, 'contact_phone_numbers', tenant).where({ contact_name_id: contactId }).delete();
   await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant).where({ contact_name_id: contactId }).delete();
   await tenantScopedTable(trx, 'comments', tenant).where({ contact_id: contactId }).delete();
@@ -912,15 +922,19 @@ export class ContactModel {
   static async createContact(
     input: CreateContactInput,
     tenant: string,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    options: { allowMissingEmail?: boolean } = {}
   ): Promise<IContact> {
-    if (!input.full_name?.trim() && !input.email?.trim()) {
+    // Only the ticket CSV import (a contact name and no email) passes allowMissingEmail. It skips the
+    // email-required check and nothing else; a supplied email is still validated and checked for duplicates.
+    const allowMissingEmail = options.allowMissingEmail === true;
+    if (!input.full_name?.trim() && !input.email?.trim() && !allowMissingEmail) {
       throw new Error('VALIDATION_ERROR: Full name and email address are required');
     }
     if (!input.full_name?.trim()) {
       throw new Error('VALIDATION_ERROR: Full name is required');
     }
-    if (!input.email?.trim()) {
+    if (!input.email?.trim() && !allowMissingEmail) {
       throw new Error('VALIDATION_ERROR: Email address is required');
     }
 
@@ -934,18 +948,20 @@ export class ContactModel {
       additional_email_addresses: PreparedEmailAddressInput[];
       primary_email_custom_type?: string | null;
     };
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
-      throw new Error('VALIDATION_ERROR: Please enter a valid email address');
-    }
+    const normalizedEmail = input.email?.trim().toLowerCase() || null;
+    if (normalizedEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalizedEmail)) {
+        throw new Error('VALIDATION_ERROR: Please enter a valid email address');
+      }
 
-    const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
-      .where('email', normalizedEmail)
-      .first();
+      const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
+        .where('email', normalizedEmail)
+        .first();
 
-    if (existingContact) {
-      throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system');
+      if (existingContact) {
+        throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system');
+      }
     }
 
     if (input.client_id) {
@@ -1211,6 +1227,9 @@ export class ContactModel {
       removedLocationCount = await tenantScopedTable(trx, 'contact_locations', tenant)
         .where('contact_name_id', contactId)
         .delete();
+
+      // A copy of one client's invoices must not follow the contact to another client.
+      await removeInvoiceCopyRecipientsForContact(trx, tenant, contactId);
     }
 
     const now = new Date().toISOString();
@@ -1247,6 +1266,12 @@ export class ContactModel {
       }
     }
 
+    // Rewriting the additional addresses replaces every row, so the ones invoice copies point at
+    // are read before and matched up again after.
+    const addressesUsedByInvoiceCopies = updateData.additional_email_addresses !== undefined
+      ? await captureAddressesUsedByInvoiceCopies(trx, tenant, contactId)
+      : null;
+
     if (shouldClearAdditionalEmailAddressesBeforePrimarySwap) {
       // Whenever the primary email changes (promotion or replacement) and the rows are being
       // rewritten anyway, clear the stored additional rows before updating contacts.email so
@@ -1266,7 +1291,14 @@ export class ContactModel {
         await this.replacePhoneNumbers(contactId, tenant, updateData.phone_numbers, trx, now);
       }
       if (updateData.additional_email_addresses !== undefined) {
-        await this.replaceAdditionalEmailAddresses(contactId, tenant, updateData.additional_email_addresses, trx, now);
+        const savedAddresses = await this.replaceAdditionalEmailAddresses(contactId, tenant, updateData.additional_email_addresses, trx, now);
+        if (addressesUsedByInvoiceCopies) {
+          await reconcileInvoiceCopyRecipientsForContactEmails(trx, tenant, contactId, {
+            previousRows: addressesUsedByInvoiceCopies,
+            nextRows: savedAddresses,
+            nextPrimaryEmail: updateData.email ?? existingContact.email,
+          });
+        }
       }
     } catch (err) {
       const emailConflict = contactEmailConflictMessage(err);

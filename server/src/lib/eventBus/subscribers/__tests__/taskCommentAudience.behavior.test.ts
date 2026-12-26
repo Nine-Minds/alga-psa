@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   notifications: [] as any[],
   emails: [] as any[],
+  mentionEmailError: null as Error | null,
   allowed: new Set<string>(),
   projectIds: [] as string[],
   primaryAssignee: 'primary',
@@ -16,6 +17,9 @@ vi.mock('../../../db/db', () => ({ getConnection: async () => fakeDb() }));
 vi.mock('../../../db', () => ({ createTenantKnex: async () => ({ knex: fakeDb() }) }));
 vi.mock('@alga-psa/db', () => ({
   getUserWithRoles: vi.fn(async () => null),
+  registerManagedRoleIdentity: vi.fn(),
+  registerManagedRoleRefusal: vi.fn(),
+  runAsRoleOwner: vi.fn((_owner: string, fn: () => unknown) => fn()),
   tenantDb: (conn: any) => ({ table: (name: string) => conn(name), tenantJoin: (query: any) => query }),
 }));
 vi.mock('../../../notifications/projectNotificationAudience', () => ({
@@ -31,7 +35,20 @@ vi.mock('@alga-psa/formatting/blocknoteUtils', () => ({
 }));
 vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({ getTenantDefaultLocale: async () => 'en' }));
 vi.mock('@alga-psa/notifications', () => ({ getEmailEventChannel: () => 'email' }));
-vi.mock('../../../notifications/sendEventEmail', () => ({ sendEventEmail: async (request: any) => { state.emails.push(request); } }));
+vi.mock('../../../notifications/sendEventEmail', () => ({
+  sendEventEmail: async (request: any) => { state.emails.push(request); },
+}));
+vi.mock('../../../notifications/mentionEmailDelivery', () => ({
+  lazyMentionRecipients: (_db: unknown, _tenantId: string, userIds: string[]) => async () => ({
+    subtypeId: 1, forUser: (userId: string) => userIds.includes(userId) ? { email: `${userId}@example.test` } : null,
+  }),
+  deliverUserMentionEmail: vi.fn(async (_db: unknown, _tenantId: string, userId: string, input: any, batch: any) => {
+    if (!batch.forUser(userId)) return 'skipped';
+    if (state.mentionEmailError) throw state.mentionEmailError;
+    state.emails.push({ to: `${userId}@example.test`, context: input });
+    return 'sent';
+  }),
+}));
 vi.mock('@alga-psa/tenancy/server', () => ({ resolveTenantAppBase: async () => ({ source: 'canonical', baseUrl: 'https://example.test' }) }));
 vi.mock('@alga-psa/core', () => ({ isValidEmail: (email: string) => email.includes('@') }));
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
@@ -51,6 +68,7 @@ function fakeDb() {
         if (name === 'project_tasks') return { task_id: 'task-1', task_name: 'Secret task', assigned_to: state.primaryAssignee, phase_id: 'phase-1', project_id: 'resolved-project', project_name: 'Secret project' };
         if (name === 'users' && where?.user_id === 'author') return { user_id: 'author', first_name: 'Author', last_name: 'User', email: 'author@example.test' };
         if (name === 'users' && where?.user_id === 'primary') return { user_id: 'primary', email: 'primary@example.test' };
+        if (name === 'users' && where?.user_id) return { user_id: where.user_id, email: `${where.user_id}@example.test` };
         return undefined;
       },
       insert: async () => undefined,
@@ -73,6 +91,7 @@ function fakeDb() {
   return db;
 }
 
+import logger from '@alga-psa/core/logger';
 import { internalNotificationSubscriberTestHarness } from '../internalNotificationSubscriber';
 import { projectEmailSubscriberTestHarness } from '../projectEmailSubscriber';
 
@@ -90,6 +109,7 @@ const event = (eventType: string, commentContent: string, oldCommentContent = '[
 beforeEach(() => {
   state.notifications = [];
   state.emails = [];
+  state.mentionEmailError = null;
   state.allowed = new Set(['allowed', 'primary', 'additional']);
   state.projectIds = [];
   state.primaryAssignee = 'primary';
@@ -98,8 +118,9 @@ beforeEach(() => {
 
 describe('task comment notification audience', () => {
   it('gates direct mentions and @everyone against the resolved project, excludes author, and keeps admitted content', async () => {
+    const commentContent = commentMentions('allowed', 'denied', '@everyone');
     await internalNotificationSubscriberTestHarness.handleTaskCommentAdded(
-      event('TASK_COMMENT_ADDED', commentMentions('allowed', 'denied', '@everyone')),
+      event('TASK_COMMENT_ADDED', commentContent),
     );
 
     expect(state.projectIds).toContain('resolved-project');
@@ -107,6 +128,36 @@ describe('task comment notification audience', () => {
     expect(state.notifications.map((request) => request.user_id)).toEqual(['allowed', 'primary', 'additional']);
     expect(state.notifications.some((request) => request.user_id === 'author' || request.user_id === 'denied')).toBe(false);
     expect(state.notifications.find((request) => request.user_id === 'allowed')?.metadata.commentText).toBe('secret comment body');
+    // projectEmailSubscriber mails the mentions of a new task comment.
+    expect(state.emails).toEqual([]);
+  });
+
+  it('keeps the in-app mention and resolves when the mention email of an edited comment fails', async () => {
+    state.mentionEmailError = new Error('mail transport failed');
+
+    await expect(internalNotificationSubscriberTestHarness.handleTaskCommentUpdated(
+      event('TASK_COMMENT_UPDATED', commentMention('allowed')),
+    )).resolves.toBeUndefined();
+
+    expect(state.emails).toEqual([]);
+    expect(state.notifications.filter((request) => request.user_id === 'allowed')).toHaveLength(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[InternalNotificationSubscriber] Mention email failed', expect.objectContaining({ userId: 'allowed' }),
+    );
+  });
+
+  it('mails only the user an edit mentions by name and notifies everyone in-app', async () => {
+    state.allowed = new Set(['allowed', 'primary']);
+    const commentContent = commentMentions('primary', '@everyone');
+    await internalNotificationSubscriberTestHarness.handleTaskCommentUpdated(
+      event('TASK_COMMENT_UPDATED', commentContent),
+    );
+
+    expect(state.notifications.map((request) => request.user_id)).toEqual(['primary', 'allowed']);
+    expect(state.emails).toEqual([{ to: 'primary@example.test', context: expect.objectContaining({
+      entityType: 'task comment', entityName: 'Secret task', contextName: 'Secret project',
+      commentContent, mailClass: 'project', url: '/task',
+    }) }]);
   });
 
   it('gates added-comment primary and additional assignee notifications without mention deduplication', async () => {
@@ -133,6 +184,7 @@ describe('task comment notification audience', () => {
     expect(state.projectIds).toEqual(['resolved-project']);
     expect(state.notifications.map((request) => request.user_id)).toEqual(['allowed']);
     expect(state.notifications[0].metadata.commentText).toBe('secret comment body');
+    expect(state.emails).toEqual([]);
   });
 
   it('gates primary and additional assignee emails and preserves admitted email content', async () => {

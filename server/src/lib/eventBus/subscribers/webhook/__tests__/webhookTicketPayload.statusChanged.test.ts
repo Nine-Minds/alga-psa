@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tagMappingState = vi.hoisted(() => ({
   getByEntityMock: vi.fn(),
@@ -12,7 +12,6 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
 
 import {
   buildTicketWebhookPayload,
-  clearTicketWebhookPayloadCache,
   type TicketWebhookSourceEvent,
 } from '../webhookTicketPayload';
 
@@ -93,13 +92,8 @@ function createFakeKnex(opts: {
 
 describe('buildTicketWebhookPayload status_changed (T021)', () => {
   beforeEach(() => {
-    clearTicketWebhookPayloadCache();
     tagMappingState.getByEntityMock.mockReset();
     tagMappingState.getByEntityMock.mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    clearTicketWebhookPayloadCache();
   });
 
   it('resolves previous_status_id from payload.changes.status_id.from and previous_status_name from the statuses table', async () => {
@@ -128,8 +122,7 @@ describe('buildTicketWebhookPayload status_changed (T021)', () => {
     expect(payload.previous_status_id).toBe(PREVIOUS_STATUS_ID);
     expect(payload.previous_status_name).toBe(PREVIOUS_STATUS_NAME);
     expect(payload.status_id).toBe(NEW_STATUS_ID);
-    // Snapshot join + fresh response_state read.
-    expect(calls.tickets).toBe(2);
+    expect(calls.tickets).toBe(1);
     expect(calls.statuses).toBe(1);
   });
 

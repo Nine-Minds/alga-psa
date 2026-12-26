@@ -1,5 +1,7 @@
 "use client";
 
+import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingClients/clientCadenceFrequencyRule";
+
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
@@ -13,6 +15,12 @@ import {
   isAdvanceTimingAllowedForLineType,
   resolveEffectiveBillingTiming,
 } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
+import { useFormatClientBillingCycleLabel } from "@alga-psa/billing/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice";
+import {
+  hourlyMinutesOrNull,
+  wholeMinutes,
+} from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useCurrencyFormat } from "@alga-psa/ui/lib";
 import type {
@@ -33,6 +41,13 @@ interface ScenarioPanelProps {
   discounts: ScenarioDiscount[];
   adjustments: ScenarioAdjustment[];
   currencyCode: string;
+  /**
+   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`).
+   * A line that invoices on the client's schedule is simulated on this cycle,
+   * exactly as the engine bills it, so the panel states the cycle instead of
+   * offering a frequency the simulation will not use.
+   */
+  clientBillingCycle?: string | null;
   modifiedLineKeys: Set<string>;
   hasModifications: boolean;
   focusedLineKey: string | null;
@@ -306,6 +321,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   discounts,
   adjustments,
   currencyCode,
+  clientBillingCycle = null,
   modifiedLineKeys,
   hasModifications,
   focusedLineKey,
@@ -317,6 +333,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   onAdjustmentsChange,
 }) => {
   const { t } = useTranslation("msp/contracts");
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const { money } = useCurrencyFormat();
   const scheduleRateFactor = 10 ** currencyFractionDigits(currencyCode);
   const eligibleScheduleLines = lines.filter((line) => {
@@ -524,9 +541,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         defaultValue:
                           "{{type}} · {{frequency}} · {{timing}} · {{services}}",
                         type: line.contract_line_type,
-                        frequency: t(
-                          `contractSimulator.scenario.frequencies.${line.billing_frequency}`,
-                          { defaultValue: line.billing_frequency },
+                        frequency: formatClientBillingCycleLabel(
+                          (line.cadence_owner ?? "client") === "client" && clientBillingCycle
+                            ? clientBillingCycle
+                            : line.billing_frequency,
                         ),
                         timing:
                           resolveEffectiveBillingTiming(
@@ -698,42 +716,78 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         </option>
                       </select>
                     </label>
-                    <label className={fieldLabelClass}>
-                      {t("contractSimulator.scenario.fields.billingFrequency", {
-                        defaultValue: "Billing frequency",
-                      })}
-                      <select
-                        aria-label={t(
-                          "contractSimulator.scenario.fields.billingFrequency",
-                          {
-                            defaultValue: "Billing frequency",
-                          },
-                        )}
-                        className={fieldClass}
-                        value={line.billing_frequency}
-                        onChange={(event) =>
-                          updateLine(line.key, (draft) => {
-                            draft.billing_frequency = event.target.value;
-                          })
-                        }
-                      >
-                        {[
-                          "monthly",
-                          "quarterly",
-                          "semi-annually",
-                          "annually",
-                        ].map((value) => (
-                          <option key={value} value={value}>
-                            {t(
-                              `contractSimulator.scenario.frequencies.${value}`,
-                              {
-                                defaultValue: value,
-                              },
-                            )}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    {resolveCadenceOwner(line.cadence_owner) === "client" ? (
+                      // The simulation bills this line once per CLIENT billing
+                      // period and never reads its frequency, so the panel
+                      // states the cycle and points at the control that does
+                      // let a frequency be chosen.
+                      <div className={fieldLabelClass}>
+                        {t("contractSimulator.scenario.fields.billingFrequency", {
+                          defaultValue: "Billing frequency",
+                        })}
+                        <span
+                          className="mt-1 block text-sm text-[rgb(var(--color-text-700))]"
+                          data-testid={`scenario-line-client-cycle-${line.key}`}
+                        >
+                          {clientBillingCycle
+                            ? formatClientBillingCycleLabel(clientBillingCycle)
+                            : t("contractSimulator.scenario.cadence.client", {
+                                defaultValue: "Use client billing schedule",
+                              })}
+                        </span>
+                        <span className="block font-normal text-[10px] text-[rgb(var(--color-text-500))]">
+                          {t("clientCadenceFrequency.pointerCadenceField", {
+                            defaultValue:
+                              'To bill on a different frequency, set "{{field}}" to "{{option}}".',
+                            field: t(
+                              "contractSimulator.scenario.fields.cadenceOwner",
+                              { defaultValue: "Billing schedule" },
+                            ),
+                            option: t(
+                              "contractSimulator.scenario.cadence.contract",
+                              { defaultValue: "Use contract line schedule" },
+                            ),
+                          })}
+                        </span>
+                      </div>
+                    ) : (
+                      <label className={fieldLabelClass}>
+                        {t("contractSimulator.scenario.fields.billingFrequency", {
+                          defaultValue: "Billing frequency",
+                        })}
+                        <select
+                          aria-label={t(
+                            "contractSimulator.scenario.fields.billingFrequency",
+                            {
+                              defaultValue: "Billing frequency",
+                            },
+                          )}
+                          className={fieldClass}
+                          value={line.billing_frequency}
+                          onChange={(event) =>
+                            updateLine(line.key, (draft) => {
+                              draft.billing_frequency = event.target.value;
+                            })
+                          }
+                        >
+                          {[
+                            "monthly",
+                            "quarterly",
+                            "semi-annually",
+                            "annually",
+                          ].map((value) => (
+                            <option key={value} value={value}>
+                              {t(
+                                `contractSimulator.scenario.frequencies.${value}`,
+                                {
+                                  defaultValue: value,
+                                },
+                              )}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {isAdvanceTimingAllowedForLineType(line.contract_line_type) ? (
                       <label className={fieldLabelClass}>
                         {t("contractSimulator.scenario.fields.billingTiming", {
@@ -788,16 +842,27 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         aria-label={t(
                           "contractSimulator.scenario.fields.cadenceOwner",
                           {
-                            defaultValue: "Cadence owner",
+                            defaultValue: "Billing schedule",
                           },
                         )}
                         className={fieldClass}
                         value={line.cadence_owner}
                         onChange={(event) =>
                           updateLine(line.key, (draft) => {
-                            draft.cadence_owner = event.target.value as
+                            const owner = event.target.value as
                               | "client"
                               | "contract";
+                            draft.cadence_owner = owner;
+                            if (owner === "contract" && !isSupportedContractCadenceFrequency(draft.billing_frequency)) {
+                              draft.billing_frequency = "monthly";
+                            }
+                            // Moving onto the client's schedule stores that
+                            // cycle, like the contract line editor does, so the
+                            // line never carries a frequency the simulation
+                            // (and the engine) would ignore.
+                            if (owner === "client" && clientBillingCycle) {
+                              draft.billing_frequency = clientBillingCycle;
+                            }
                           })
                         }
                       >
@@ -869,6 +934,78 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       </span>
                     )}
                   </div>
+                  {line.contract_line_type === "Hourly" && (
+                    <>
+                      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                        <label className={fieldLabelClass}>
+                          {t(
+                            "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
+                            {
+                              defaultValue: "Line minimum billable minutes",
+                            },
+                          )}
+                          <input
+                            aria-label={t(
+                              "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
+                              {
+                                defaultValue: "Line minimum billable minutes",
+                              },
+                            )}
+                            type="number"
+                            min={0}
+                            className={fieldClass}
+                            placeholder={t(
+                              "contractSimulator.scenario.placeholders.fromServiceTerms",
+                              { defaultValue: "from services" },
+                            )}
+                            value={line.minimum_billable_time ?? ""}
+                            onChange={(event) =>
+                              updateLine(line.key, (draft) => {
+                                draft.minimum_billable_time =
+                                  event.target.value === ""
+                                    ? null
+                                    : wholeMinutes(event.target.value);
+                              })
+                            }
+                          />
+                        </label>
+                        <label className={fieldLabelClass}>
+                          {t(
+                            "contractSimulator.scenario.fields.lineRoundUpMinutes",
+                            { defaultValue: "Line round up to minutes" },
+                          )}
+                          <input
+                            aria-label={t(
+                              "contractSimulator.scenario.fields.lineRoundUpMinutes",
+                              { defaultValue: "Line round up to minutes" },
+                            )}
+                            type="number"
+                            min={0}
+                            className={fieldClass}
+                            placeholder={t(
+                              "contractSimulator.scenario.placeholders.fromServiceTerms",
+                              { defaultValue: "from services" },
+                            )}
+                            value={line.round_up_to_nearest ?? ""}
+                            onChange={(event) =>
+                              updateLine(line.key, (draft) => {
+                                draft.round_up_to_nearest =
+                                  event.target.value === ""
+                                    ? null
+                                    : wholeMinutes(event.target.value);
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+                      <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                        {t("contractSimulator.scenario.lineHourlyTermsHint", {
+                          defaultValue:
+                            "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
+                        })}
+                      </p>
+                    </>
+                  )}
                   {line.enable_overtime && (
                     <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                       <label className={fieldLabelClass}>
@@ -879,7 +1016,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         <input
                           aria-label={t(
                             "contractSimulator.scenario.fields.overtimeThreshold",
-                            { defaultValue: "Overtime threshold hours" },
+                            { defaultValue: "Overtime threshold (hours)" },
                           )}
                           type="number"
                           className={fieldClass}
@@ -1045,7 +1182,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             <select
                               aria-label={t(
                                 "contractSimulator.scenario.fields.configurationType",
-                                { defaultValue: "Configuration type" },
+                                { defaultValue: "Service billing method" },
                               )}
                               disabled={service.item_kind === "product"}
                               className={fieldClass}
@@ -1151,7 +1288,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               <input
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.roundUpMinutes",
-                                  { defaultValue: "Round up minutes" },
+                                  { defaultValue: "Round up to minutes" },
                                 )}
                                 type="number"
                                 className={fieldClass}
@@ -1174,6 +1311,32 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </label>
                           </div>
                         )}
+                        {config.configuration_type === "Hourly" &&
+                          hourlyMinutesOrNull(line.minimum_billable_time) !==
+                            null && (
+                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                              {t(
+                                "contractSimulator.scenario.hourlyMinimumOverriddenByLine",
+                                {
+                                  defaultValue:
+                                    "The line's minimum replaces this service's minimum.",
+                                },
+                              )}
+                            </p>
+                          )}
+                        {config.configuration_type === "Hourly" &&
+                          hourlyMinutesOrNull(line.round_up_to_nearest) !==
+                            null && (
+                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                              {t(
+                                "contractSimulator.scenario.hourlyRoundingOverriddenByLine",
+                                {
+                                  defaultValue:
+                                    "The line's rounding replaces this service's rounding.",
+                                },
+                              )}
+                            </p>
+                          )}
                         {config.configuration_type === "Usage" && (
                           <div className="mt-1.5 space-y-1.5">
                             <div className="grid grid-cols-2 gap-1.5">
@@ -1251,8 +1414,12 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             {config.tiers.map((tier, tierIndex) => (
                               <div key={tierIndex}>
                                 <div className="mb-0.5 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                                  <span>Minimum</span>
-                                  <span>Maximum</span>
+                                  <span>{t("contractSimulator.scenario.columns.minimum", {
+                                    defaultValue: "Minimum",
+                                  })}</span>
+                                  <span>{t("contractSimulator.scenario.columns.maximum", {
+                                    defaultValue: "Maximum",
+                                  })}</span>
                                   <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
                                   <span className="w-3" />
                                 </div>
@@ -1570,8 +1737,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             </p>}
             {pricingSchedules.length > 0 && (
               <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective Date" })}</span>
-                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End Date" })}</span>
+                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective date" })}</span>
+                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End date" })}</span>
                 <span>{t("pricingSchedules.dialog.fields.lineFee", { defaultValue: "Fee per billing period" })}</span>
                 <span className="w-3" />
               </div>
@@ -1583,7 +1750,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               >
                 <div className="col-span-4">
                   <select
-                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies To" })}
+                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies to" })}
                     className={fieldClass}
                     value={schedule.contract_line_key ?? ""}
                     onChange={(event) => onPricingSchedulesChange(pricingSchedules.map((candidate, candidateIndex) =>
@@ -1860,6 +2027,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               contract_line_keys: event.target.value
                                 ? [event.target.value]
                                 : lines.map((line) => line.key),
+                              scope: event.target.value ? "line" : "contract",
+                              scope_service_id: null,
                             }
                           : candidate,
                       ),

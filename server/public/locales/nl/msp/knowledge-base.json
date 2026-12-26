@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Kan artikelen niet laden",
       "createError": "Kan artikel niet maken",
-      "userLoadError": "Kan gebruiker niet laden. Artikelbewerking is niet beschikbaar."
+      "userLoadError": "Kan gebruiker niet laden. Artikelbewerking is niet beschikbaar.",
+      "categoryLoadError": "Categorieën laden mislukt"
     },
     "newArticleTitle": "Nieuw artikel"
   },
@@ -48,7 +49,7 @@
     }
   },
   "list": {
-    "title": "Knowledge Base-artikelen",
+    "title": "Knowledge base-artikelen",
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",
@@ -120,21 +121,29 @@
         "delete": "Verwijderen",
         "clear": "Selectie wissen"
       }
+    },
+    "clientScope": {
+      "none": "Geen klant",
+      "oneClient": "1 geselecteerde klant",
+      "clientCount": "{{count}} klanten",
+      "tooltip": "Alleen deze klanten kunnen dit artikel zien: {{clients}}",
+      "noneTooltip": "Beperkt tot geselecteerde klanten, maar er is geen geselecteerd, dus geen enkele klant kan het zien."
+    },
+    "externalSource": {
+      "stale": "Bron verdwenen",
+      "staleTooltip": "Het {{integration}}-artikel waaruit dit is geïmporteerd is gearchiveerd of verdwenen. Hier is niets verwijderd; de inhoud wordt niet meer bijgewerkt."
     }
   },
   "editor": {
     "header": {
-      "untitled": "Naamloos artikel",
-      "back": "Terug"
+      "untitled": "Naamloos artikel"
     },
     "actions": {
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
       "archive": "Archiveren",
       "saveMetadata": "Metagegevens opslaan",
-      "saving": "Opslaan...",
-      "delete": "Permanent verwijderen",
-      "saveContent": "Opslaan"
+      "delete": "Permanent verwijderen"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweigerd",
@@ -149,7 +158,10 @@
       "submitForReviewSuccess": "Artikel ter beoordeling ingediend",
       "archiveSuccess": "Artikel gearchiveerd",
       "deleteError": "Kan artikel niet verwijderen",
-      "deleteSuccess": "Artikel permanent verwijderd"
+      "deleteSuccess": "Artikel permanent verwijderd",
+      "snapshotSyncFailed": "Synchronisatie van momentopname mislukt",
+      "contentSaveSuccess": "Inhoud van artikel opgeslagen",
+      "contentSaveError": "Kan inhoud van artikel niet opslaan"
     },
     "badges": {
       "reviewOverdue": "Beoordeling te laat"
@@ -171,7 +183,13 @@
         "category": "Categorie",
         "reviewCycle": "Beoordelingscyclus",
         "nextReview": "Volgende recensie",
-        "noCategory": "Geen categorie"
+        "noCategory": "Geen categorie",
+        "clientScope": "Zichtbaar voor",
+        "clientScopeAll": "Alle klanten",
+        "clientScopeRestricted": "Geselecteerde klanten",
+        "clientScopePlaceholder": "Klanten selecteren…",
+        "clientScopeEmpty": "Zonder geselecteerde klant kan geen enkele klant dit artikel zien.",
+        "clientScopePublicConflict": "Een openbaar artikel kan niet tot bepaalde klanten worden beperkt. Bij opslaan wordt de beperking verwijderd."
       }
     },
     "tags": {
@@ -199,7 +217,8 @@
       "audience": "Publiek",
       "articleType": "Artikeltype",
       "category": "Categorie",
-      "tags": "Labels"
+      "tags": "Labels",
+      "client": "Beperkt tot klant"
     },
     "placeholders": {
       "search": "Artikelen zoeken...",
@@ -207,7 +226,8 @@
       "audience": "Doelgroep selecteren...",
       "articleType": "Selecteer soort...",
       "category": "Categorie selecteren...",
-      "tags": "Filter op tags..."
+      "tags": "Filter op tags...",
+      "client": "Elke klant"
     },
     "options": {
       "status": {

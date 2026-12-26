@@ -1,13 +1,17 @@
 'use server'
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { loadPortalTicketExternalLinks } from '../../lib/portalTicketExternalLinks';
 import { commentAudienceVisibleSql } from '@alga-psa/shared/lib/commentAudience';
+import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { mailboxOwnerReplyAuthorName } from '@alga-psa/shared/lib/tickets/mailboxOwnerReply';
+import { restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal ticket actions intentionally compose ticketing feature APIs for client-facing workflows. */
 
@@ -151,6 +155,12 @@ function toClientTicketActionError(error: unknown): ClientTicketActionError | nu
       : actionError(error.message, error.messageKey, error.messageParams);
   }
 
+  // R6: the create funnel refused a priority that does not fit the requested board. The requester
+  // chose the value, so the refusal is theirs to see and correct.
+  if (isBoardFieldRuleError(error)) {
+    return actionError(error.message, error.messageKey, error.messageParams);
+  }
+
   // Write admission refused a co-managed workspace's write: an expected outcome, not a server fault.
   if (isCoManagedLifecycleError(error)) {
     return actionError(error.message, coManagedRefusalMessageKey(error));
@@ -282,6 +292,13 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         .select(trx.raw("COALESCE(json_agg(json_build_object('user_id', uu.user_id, 'name', CONCAT(uu.first_name, ' ', uu.last_name), 'role', 'staff')), '[]'::json)"))
         .as('additional_agents');
 
+      const canReadOrigins = await canSearchTicketOrigins(trx, tenant, userForPermission);
+      const sourceNumber = canReadOrigins ? scopedDb.table('external_entity_links as origin')
+        .select('origin.external_id')
+        .whereRaw('origin.tenant = t.tenant')
+        .whereRaw('origin.entity_id = t.ticket_id')
+        .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+        .as('source_ticket_number') : trx.raw('NULL as source_ticket_number');
       let query = scopedDb.table('tickets as t');
       scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
@@ -319,6 +336,7 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         db.raw("CONCAT(u.first_name, ' ', u.last_name) as entered_by_name"),
         db.raw("CONCAT(au.first_name, ' ', au.last_name) as assigned_to_name"),
         'tm.team_name as assigned_team_name',
+        sourceNumber,
         additionalAgentCountSubquery,
         additionalAgentsSubquery.as('additional_agents')
       )
@@ -437,6 +455,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
         'd.file_size', 'd.folder_path', 'd.is_client_visible',
       );
       scopedDb.tenantJoin(documentsQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+      await restrictTicketCallDocuments(documentsQuery, scopedDb, ticketId);
       documentsQuery.where({
         'da.entity_id': ticketId,
         'da.entity_type': 'ticket',
@@ -527,7 +546,11 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       // to follow a link to) the master ticket.
       scopedDb.tenantJoin(conversationsQuery, 'ticket_bundle_mirrors as bm', 'comments.comment_id', 'bm.child_comment_id', { type: 'left' });
       conversationsQuery
-        .select('comments.*', 'bm.source_comment_id as bundle_mirror_source_comment_id')
+        .select('comments.*',
+          // Keep microseconds when the conversation reorders historical comments;
+          // a distinct alias avoids duplicating `created_at` alongside `comments.*` under Citus.
+          trx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at_iso']),
+          'bm.source_comment_id as bundle_mirror_source_comment_id')
         .where({
           'comments.ticket_id': ticketId,
           'comments.is_internal': false,
@@ -562,7 +585,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       ]);
 
       // Never fetch link data until the existing client/board/contact ticket scope succeeds.
-      const portalExternalLinks = ticket ? await loadPortalTicketExternalLinks(trx, tenant, ticketId) : [];
+      const portalExternalLinks = ticket ? await loadPortalTicketExternalLinks(trx, tenant, ticketId, userForPermission) : [];
       /**
        * FR-E7b: a shared-workspace colleague may read an open ticket about the
        * hot desk, but it is not theirs to comment on or close — the write
@@ -685,7 +708,10 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
     const rawConversations = result.conversations as Array<Record<string, any>>;
     const servedIds = new Set(rawConversations.map((c) => c.comment_id));
     const conversationsWithProvenance = rawConversations.map((comment) => {
-      const { bundle_mirror_source_comment_id, ...commentRow } = comment;
+      const { bundle_mirror_source_comment_id, created_at_iso, ...commentRow } = comment;
+      if (created_at_iso !== undefined) {
+        commentRow.created_at = created_at_iso;
+      }
       const projected: Record<string, any> = commentRow.deleted_at
         ? tombstoneCommentForClient(commentRow as any)
         : redactCommentForClient(commentRow as any);
@@ -694,12 +720,16 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       }
       const authorUser = commentRow.user_id ? userMap[commentRow.user_id] : undefined;
       const authorContact = commentRow.contact_id ? contactMap[commentRow.contact_id] : undefined;
+      // A shared mailbox's reply has no user; it is named after the mailbox the client got it from.
+      const mailboxAuthorName = !commentRow.user_id && !commentRow.contact_id ? mailboxOwnerReplyAuthorName(commentRow.metadata) : null;
       const safeAuthor = projected.actor_display_name && projected.actor_organization_name
         ? { name: `${projected.actor_display_name} (${projected.actor_organization_name})`, role: 'collaborator' as const, avatarUrl: null }
         : authorUser
         ? { name: `${authorUser.first_name} ${authorUser.last_name}`.trim(), role: authorUser.user_type === 'internal' ? 'staff' as const : isInteractiveUserType(authorUser.user_type) ? 'client' as const : 'service' as const, avatarUrl: authorUser.avatarUrl }
         : authorContact
           ? { name: authorContact.full_name, role: 'contact' as const, avatarUrl: authorContact.avatarUrl }
+          : mailboxAuthorName
+          ? { name: mailboxAuthorName, role: 'staff' as const, avatarUrl: null }
           : projected.is_system_generated ? { name: 'System', role: 'system' as const, avatarUrl: null } : null;
       const commentWithoutPrivateIdentity = { ...projected };
       delete commentWithoutPrivateIdentity.user_id;
@@ -751,6 +781,8 @@ export const addClientTicketComment = withAuth(async (
   // flag server-side — the portal UI always passes false, but server actions
   // are directly invocable and the caller-supplied value must not be trusted.
   isInternal = false;
+  // Marking a resolution is MSP-only; portal callers can never set it.
+  isResolution = false;
   try {
     const userId = clientPortalUserIdOrError(user);
     if (typeof userId !== 'string') {
@@ -801,10 +833,21 @@ export const addClientTicketComment = withAuth(async (
       }
 
       if (parentCommentId) {
-        const parent = await tenantDb(trx, tenant).table('comments')
-          .where({ comment_id: parentCommentId, ticket_id: ticketId, is_internal: false, publish_state: 'published' })
-          .whereNull('deleted_at').forUpdate().first();
-        if (!parent) throw expectedClientTicketActionError('Parent comment not found');
+        const scopedDb = tenantDb(trx, tenant);
+        const parentQuery = scopedDb.table('comments')
+          .where({
+            'comments.comment_id': parentCommentId,
+            'comments.ticket_id': ticketId,
+            'comments.is_internal': false,
+            'comments.publish_state': 'published',
+          })
+          .whereNull('comments.deleted_at');
+        scopedDb.tenantJoin(parentQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
+        // Lock the parent comment only, never its thread.
+        const parent = await parentQuery.forUpdate('comments')
+          .first('comments.comment_id', 'thread.conversation_id as conversation_id');
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.conversation_id) throw expectedClientTicketActionError('Parent comment not found');
       }
       const commentId = await Comment.insert(trx, tenant, {
         ticket_id: ticketId,
@@ -1446,6 +1489,7 @@ export const getClientTicketDocuments = withAuth(async (user, { tenant }, ticket
         'd.file_size', 'd.folder_path', 'd.is_client_visible',
       );
       scopedDb.tenantJoin(documentsQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+      await restrictTicketCallDocuments(documentsQuery, scopedDb, ticketId);
 
       const rows = await documentsQuery
         .where({

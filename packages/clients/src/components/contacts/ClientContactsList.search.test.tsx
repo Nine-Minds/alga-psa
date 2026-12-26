@@ -176,7 +176,7 @@ describe('ClientContactsList search', () => {
     typeSearch('coffee');
     expect(screen.queryByTestId('row-contact-dorothy')).not.toBeInTheDocument();
 
-    typeSearch('');
+    fireEvent.click(screen.getByRole('button', { name: /clear.*search/i }));
     expect(screen.getByTestId('row-contact-zelda')).toBeInTheDocument();
     expect(screen.getByTestId('row-contact-dorothy')).toBeInTheDocument();
   });

@@ -97,6 +97,14 @@ interface ContactPortalTabProps {
     canRead: boolean;
   };
   /**
+   * Called with the contact's portal-admin state whenever this tab changes it.
+   * `contacts.is_client_admin` mirrors the client portal 'Admin' role once a
+   * portal user exists, so adding or removing that role here moves the flag the
+   * surrounding screen prints ("Client admin" / "Standard") — without this it
+   * stayed wrong until a reload (alga-2026-0003347).
+   */
+  onPortalAdminChanged?: (isClientAdmin: boolean) => void;
+  /**
    * Called after an invitation is sent, resent or revoked here. Whoever opened
    * this tab (the contact list behind a drawer, for one) shows the contact's
    * invitation state elsewhere, and that state is stale the moment this tab
@@ -118,6 +126,7 @@ interface UserRole {
 export function ContactPortalTab({
   contact,
   currentUserPermissions,
+  onPortalAdminChanged,
   onInvitationChanged
 }: ContactPortalTabProps) {
   const { t } = useTranslation(['msp/contacts', 'msp/settings']);
@@ -195,11 +204,12 @@ export function ContactPortalTab({
 
       // Check for existing user
       const { user, error } = await getUserByContactId(contact.contact_name_id);
-      if (!error && user) {
-        setExistingUser(user);
+      const portalUser = !error && user ? user : null;
+      if (portalUser) {
+        setExistingUser(portalUser);
         // Set user roles
-        if (user.roles && Array.isArray(user.roles)) {
-          setUserRoles(user.roles);
+        if (portalUser.roles && Array.isArray(portalUser.roles)) {
+          setUserRoles(portalUser.roles);
         }
       }
 
@@ -207,6 +217,23 @@ export function ContactPortalTab({
       const roles = await getRoles();
       const clientPortalRoles = roles.filter(role => role.client && !role.msp);
       setClientRoles(clientPortalRoles);
+
+      // Once a portal user exists the contact's portal-admin flag is a mirror
+      // of their client 'Admin' role, so this is where both this tab and the
+      // screen around it learn the state a role change just produced. Without
+      // a user the flag is still the pre-mark the toggle below owns, so it is
+      // left alone.
+      if (portalUser) {
+        const clientAdminRoleIds = new Set(
+          roles
+            .filter(role => role.client && (role.role_name || '').toLowerCase() === 'admin')
+            .map(role => role.role_id)
+        );
+        const holdsClientAdminRole = (Array.isArray(portalUser.roles) ? portalUser.roles : [])
+          .some((role: UserRole) => clientAdminRoleIds.has(role.role_id));
+        setIsPortalAdmin(holdsClientAdminRole);
+        onPortalAdminChanged?.(holdsClientAdminRole);
+      }
 
       const [groupRows, boardRows, assignment] = await Promise.all([
         getClientPortalVisibilityGroupsForContact(contact.contact_name_id),
@@ -301,7 +328,7 @@ export function ContactPortalTab({
     const trimmedName = visibilityGroupName.trim();
     if (!trimmedName) {
       toast({
-        title: t('contactPortalTab.toast.validationErrorTitle', { defaultValue: 'Validation Error' }),
+        title: t('contactPortalTab.toast.validationErrorTitle', { defaultValue: 'Validation error' }),
         description: t('portal.visibilityGroups.nameRequired', { defaultValue: 'Visibility group name is required' }),
         variant: 'destructive'
       });
@@ -436,7 +463,7 @@ export function ContactPortalTab({
   const handleSendInvitation = async () => {
     if (!currentUserPermissions.canInvite) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.sendInvitePermissionDenied', { defaultValue: 'You do not have permission to send invitations' }),
         variant: "destructive"
       });
@@ -509,7 +536,7 @@ export function ContactPortalTab({
   const handleResendInvitation = async (invitationId: string) => {
     if (!currentUserPermissions.canInvite) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.sendInvitePermissionDenied', { defaultValue: 'You do not have permission to send invitations' }),
         variant: "destructive"
       });
@@ -608,7 +635,7 @@ export function ContactPortalTab({
   const handlePortalAdminToggle = async (checked: boolean) => {
     if (!currentUserPermissions.canUpdateRoles) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.updatePortalSettingsPermissionDenied', { defaultValue: 'You do not have permission to update client settings' }),
         variant: "destructive"
       });
@@ -620,6 +647,7 @@ export function ContactPortalTab({
       const result = await updateContactPortalAdminStatus(contact.contact_name_id, checked);
       if (result.success) {
         setIsPortalAdmin(checked);
+        onPortalAdminChanged?.(checked);
         toast({
           title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }),
           description: checked
@@ -648,7 +676,7 @@ export function ContactPortalTab({
   const handleAddRole = async () => {
     if (!currentUserPermissions.canUpdateRoles || !existingUser || !selectedRoleId) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.updateRolesPermissionDenied', { defaultValue: 'You do not have permission to update user roles' }),
         variant: "destructive"
       });
@@ -690,7 +718,7 @@ export function ContactPortalTab({
   const handleRemoveRole = async (roleId: string) => {
     if (!currentUserPermissions.canUpdateRoles || !existingUser) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.updateRolesPermissionDenied', { defaultValue: 'You do not have permission to update user roles' }),
         variant: "destructive"
       });
@@ -731,7 +759,7 @@ export function ContactPortalTab({
   if (isLoading) {
     return (
       <SettingsTabSkeleton
-        title={t('contactPortalTab.title', { defaultValue: 'Client Portal Access' })}
+        title={t('contactPortalTab.title', { defaultValue: 'Portal access' })}
         description={t('contactPortalTab.loadingDescription', { defaultValue: 'Loading portal information...' })}
         showForm={true}
         showTable={false}
@@ -747,7 +775,7 @@ export function ContactPortalTab({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              {t('contactPortalTab.title', { defaultValue: 'Client Portal Access' })}
+              {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
             </CardTitle>
             <CardDescription>
               {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}
@@ -774,7 +802,7 @@ export function ContactPortalTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
-            {t('contactPortalTab.title', { defaultValue: 'Client Portal Access' })}
+            {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
           </CardTitle>
           <CardDescription>
             {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}
@@ -788,10 +816,10 @@ export function ContactPortalTab({
               {contact.contact_kind !== 'shared_mailbox' && <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
                   <Label htmlFor="portal-admin" className="text-base">
-                    {t('contactPortalTab.portalAdmin.label', { defaultValue: 'Portal Administrator' })}
+                    {t('contactPortalTab.portalAdmin.label', { defaultValue: 'Portal administrator' })}
                   </Label>
                   <p className="text-sm text-muted-foreground">
-                    {t('contactPortalTab.portalAdmin.helper', { defaultValue: 'When enabled, the user will be created with Client Admin role. When disabled, they\'ll get Client User role.' })}
+                    {t('contactPortalTab.portalAdmin.helper', { defaultValue: 'Invitations use Client Admin when enabled and Client User when disabled. Registration and provisioning use their assigned role.' })}
                   </p>
                 </div>
                 <Switch
@@ -815,7 +843,7 @@ export function ContactPortalTab({
                 </Alert>
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-medium">{t('contactPortalTab.noAccess.title', { defaultValue: 'No Portal Access' })}</h4>
+                    <h4 className="text-sm font-medium">{t('contactPortalTab.noAccess.title', { defaultValue: 'No portal access' })}</h4>
                     <p className="text-sm text-muted-foreground">
                       {t('contactPortalTab.noAccess.description', { defaultValue: 'This contact does not have client portal access yet' })}
                     </p>
@@ -829,7 +857,7 @@ export function ContactPortalTab({
                       <Mail className="h-4 w-4" />
                     {isSendingInvitation
                       ? t('contactPortalTab.actions.sending', { defaultValue: 'Sending...' })
-                      : t('contactPortalTab.actions.sendInvitation', { defaultValue: 'Send Portal Invitation' })}
+                      : t('contactPortalTab.actions.sendInvitation', { defaultValue: 'Send portal invitation' })}
                     </Button>
                   </div>
                 </div>
@@ -849,7 +877,7 @@ export function ContactPortalTab({
 
                 {/* Role Management */}
                 <div className="space-y-2">
-                  <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal Roles' })}</Label>
+                  <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal roles' })}</Label>
 
                   {/* Display current roles */}
                   <div className="space-y-2">
@@ -920,7 +948,7 @@ export function ContactPortalTab({
                         disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
                         size="sm"
                       >
-                        {t('contactPortalTab.roles.addButton', { defaultValue: 'Add Role' })}
+                        {t('contactPortalTab.roles.addButton', { defaultValue: 'Add role' })}
                       </Button>
                     )}
                   </div>
@@ -942,7 +970,7 @@ export function ContactPortalTab({
                 {/* Last Login Info */}
                 {existingUser.last_login_at && (
                   <div className="p-3 rounded-lg border bg-gray-50">
-                    <Label className="text-sm font-medium">{t('contactPortalTab.lastLogin.label', { defaultValue: 'Last Login' })}</Label>
+                    <Label className="text-sm font-medium">{t('contactPortalTab.lastLogin.label', { defaultValue: 'Last login' })}</Label>
                     <div className="mt-1 space-y-1">
                       <p className="text-sm text-muted-foreground">
                         {formatDate(existingUser.last_login_at)}
@@ -959,7 +987,7 @@ export function ContactPortalTab({
                 {/* User Status */}
                 <div className="flex items-center justify-between p-3 rounded-lg border">
                   <div>
-                    <Label htmlFor="user-status">{t('contactPortalTab.userStatus.label', { defaultValue: 'User Status' })}</Label>
+                    <Label htmlFor="user-status">{t('contactPortalTab.userStatus.label', { defaultValue: 'User status' })}</Label>
                     <p className="text-sm text-muted-foreground">
                       {existingUser.is_inactive
                         ? t('contactPortalTab.userStatus.inactive', { defaultValue: 'User is currently inactive' })
@@ -972,7 +1000,7 @@ export function ContactPortalTab({
                     onCheckedChange={async (checked) => {
                       if (!currentUserPermissions.canUpdateRoles) {
                         toast({
-                          title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+                          title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
                           description: t('contactPortalTab.toast.updateStatusPermissionDenied', { defaultValue: 'You do not have permission to update user status' }),
                           variant: "destructive"
                         });
@@ -1228,7 +1256,7 @@ export function ContactPortalTab({
             <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                  <h4 className="text-sm font-medium">{t('contactPortalTab.history.title', { defaultValue: 'Invitation History' })}</h4>
+                  <h4 className="text-sm font-medium">{t('contactPortalTab.history.title', { defaultValue: 'Invitation history' })}</h4>
                   <p className="text-sm text-muted-foreground">
                     {t('contactPortalTab.history.description', { defaultValue: 'Recent portal invitations sent to this contact' })}
                   </p>

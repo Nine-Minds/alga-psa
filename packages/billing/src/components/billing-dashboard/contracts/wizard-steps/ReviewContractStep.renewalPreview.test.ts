@@ -5,9 +5,9 @@ const source = readFileSync(new URL('./ReviewContractStep.tsx', import.meta.url)
 
 describe('ReviewContractStep renewal preview wiring', () => {
   it('includes renewal mode, notice period, and renewal term preview rows', () => {
-    expect(source).toContain('Renewal Mode');
-    expect(source).toContain('Notice Period');
-    expect(source).toContain('Renewal Term');
+    expect(source).toContain('Renewal mode');
+    expect(source).toContain('Notice period');
+    expect(source).toContain('Renewal term');
   });
 
   it('gates renewal preview details by mode and available values', () => {

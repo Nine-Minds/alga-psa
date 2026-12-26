@@ -40,7 +40,8 @@
     "sessionDetails": "Dettagli della sessione (per il supporto)",
     "sessionId": "ID sessione:",
     "goToAccountManagement": "Vai a Gestione account",
-    "enterpriseOnly": "Questa funzionalità è disponibile solo in Pro."
+    "enterpriseOnly": "Questa funzionalità è disponibile solo in Pro.",
+    "backToUsers": "Torna a Utenti"
   },
   "subscriptionForm": {
     "title": "Gestisci abbonamento licenze",
@@ -173,7 +174,7 @@
     "unavailable": "Il designer di workflow richiede Pro. Esegua l'upgrade per accedere a questa funzionalità."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio non è disponibile in questa edizione. (runId: {{runId}})"
+    "unavailable": "Workflow run studio non è disponibile in questa edizione. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Condivisione dei dati IA",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licenza",
-    "eyebrow": "Gestione delle licenze dell’appliance",
     "title": "Licenza",
     "subtitle": "Gestisci il livello di funzionalità di questa appliance ospitata autonomamente.",
     "notSelfHost": {
@@ -428,7 +428,7 @@
       "spareSeatTerms": "Usa subito una postazione a pagamento disponibile. Il totale delle postazioni del gruppo rimane invariato.",
       "confirmSpareSeat": "Conferma l’uso di una postazione a pagamento",
       "keepSeat": "Mantieni questa postazione",
-      "refresh": "Aggiorna lo stato della prova",
+      "refresh": "Aggiorna stato",
       "returnToTrial": "Torna alla prova della postazione del cliente",
       "notice": {
         "invitationSaved": "Invito salvato. Riprova a inviarlo qui sotto.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossibile caricare le bacheche disponibili.",
-        "actionFailed": "Impossibile completare l’operazione. Aggiorna lo stato della prova e riprova.",
+        "actionFailed": "Impossibile completare l’operazione. Aggiorna lo stato e riprova.",
         "paymentFailed": "Impossibile completare il pagamento. Controlla lo stato della prova."
       }
     },
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Questa richiesta è già stata inviata con dettagli diversi. Aggiorna e ricomincia.",
         "trialClaimUnavailable": "Questa prova è già in uso o è stata avviata per un altro cliente. Aggiorna e riprova.",
-        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova Seat. Controlla il piano e lo stato di fatturazione dell’account.",
+        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova seat. Controlla il piano e lo stato di fatturazione dell’account.",
         "invalidSeats": "Inserisci un numero intero di postazioni, almeno 1.",
         "invalidInvitation": "Scegli un contatto da invitare.",
         "contactNotFound": "Questo contatto non è più disponibile. Scegli un altro contatto.",
@@ -464,7 +464,7 @@
         "contactHasSeat": "Questo contatto ha già un posto o un invito in sospeso.",
         "emailInUse": "Questa email appartiene già a un account utente. Usa un altro indirizzo.",
         "emailInvited": "Questa email ha già un invito in sospeso.",
-        "seatLimit": "Tutte le postazioni sono in uso. Aggiungi postazioni o ritira prima un invito.",
+        "seatLimit": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista prima altri posti co-managed o ritira un invito.",
         "poolLimit": "Il pool non ha così tante postazioni disponibili.",
         "allocationConflict": "Le postazioni sono cambiate durante la modifica. Aggiorna e riprova.",
         "board": "Una bacheca selezionata non è più disponibile. Aggiorna e scegli di nuovo.",
@@ -474,7 +474,8 @@
         "arrangementGone": "Questo accordo di postazioni non è più attivo. Aggiorna per vederne lo stato.",
         "generic": "Non ha funzionato. Aggiorna e riprova.",
         "load": "Impossibile caricare le opzioni. Aggiorna e riprova.",
-        "submit": "La richiesta potrebbe non essere stata completata. Riprova; non verrà applicata due volte."
+        "submit": "La richiesta potrebbe non essere stata completata. Riprova; non verrà applicata due volte.",
+        "assignmentGone": "Questo tecnico non occupa più un posto. Aggiorna per vedere l’elenco attuale."
       },
       "purchase": {
         "checking": "Controllo del pool…",
@@ -525,7 +526,14 @@
         "invite": "Invita tecnico",
         "withdrawTitle": "Ritira invito",
         "withdrawMessage": "Ritirare l’invito per {{email}}? La postazione torna a questo accordo.",
-        "withdrawn": "Invito ritirato."
+        "withdrawn": "Invito ritirato.",
+        "revoke": "Revoca posto",
+        "revokeTitle": "Revoca posto",
+        "revokeMessage": "Revocare il posto di {{email}}? La sessione viene chiusa, l’account viene disattivato e il posto torna a questo accordo.",
+        "revoked": "Posto revocato.",
+        "drawsFromPool": "Tutti i {{count}} posti di questo cliente sono in uso. Con l'invito, a questo cliente viene assegnato uno dei {{available}} posti liberi del tuo pool.",
+        "trialFull": "La prova copre un tecnico. Convertila in un posto a pagamento per invitarne altri.",
+        "poolFull": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista altri posti co-managed per invitare un altro tecnico."
       },
       "panel": {
         "title": "Accordo di postazioni",
@@ -577,20 +585,15 @@
         "ended": "Terminato"
       }
     },
-    "portableExport": {
-      "title": "Esporta area di lavoro",
-      "description": "Scarica un archivio portabile e crittografato con i record e i file della tua area di lavoro.",
-      "recovery": "Conserva la passphrase di recupero in un luogo sicuro. Senza di essa, l'archivio non può essere aperto.",
-      "connections": "L'archivio contiene i record della tua area di lavoro e i file in essa archiviati. I record e le associazioni dei documenti, oltre alla cronologia di tempo, pianificazione, riunioni e conversazioni, non sono ancora inclusi e arriveranno in una versione successiva. Fatturazione, dati privati dell'MSP e segreti di integrazione non sono inclusi.",
-      "passphrase": "Passphrase di recupero",
-      "confirmPassphrase": "Conferma passphrase di recupero",
-      "download": "Prepara e scarica archivio",
-      "requested": "La richiesta si apre in una nuova scheda. La preparazione può richiedere alcuni minuti; il browser scaricherà il file quando sarà pronto.",
-      "loadError": "Non puoi esportare quest'area di lavoro con il tuo accesso attuale.",
-      "lengthError": "Usa una passphrase compresa tra 16 e 1024 byte UTF-8.",
-      "matchError": "Le passphrase di recupero devono coincidere.",
-      "unavailable": "L'esportazione dell'area di lavoro non è disponibile in questa edizione.",
-      "loading": "Caricamento…"
+    "ampExport": {
+      "title": "Esporta spazio di lavoro",
+      "description": "Scarica un pacchetto AMP contenente i dati e i file del tuo spazio di lavoro.",
+      "download": "Prepara e scarica pacchetto AMP",
+      "requested": "La richiesta si apre in una nuova scheda. Il browser scaricherà il pacchetto quando sarà pronto.",
+      "unavailable": "L’esportazione non è disponibile in questa edizione.",
+      "loadError": "Esportazione non disponibile. Aggiorna la pagina e riprova.",
+      "loading": "Caricamento…",
+      "security": "Il pacchetto contiene dati sensibili. Conservalo in modo sicuro. Credenziali e segreti dei fornitori sono esclusi."
     },
     "acceptance": {
       "accept": "Accetta e attiva lo spazio di lavoro",
@@ -667,7 +670,17 @@
       "capacity": "{{allocated}} di {{count}} postazioni co-gestite assegnate.",
       "openClient": "Configura l’IT co-gestita per questo cliente",
       "readOnly": "L'IT co-gestito è in sola lettura per questo spazio di lavoro. Vengono mostrate le relazioni esistenti; una nuova configurazione non è disponibile.",
-      "slaPriorities": "Mappature delle priorità SLA"
+      "slaPriorities": "Mappature delle priorità SLA",
+      "archive": "Archivio",
+      "clientsHeading": "Clienti co-gestiti",
+      "searchPlaceholder": "Cerca clienti…",
+      "accessType": "Tipo di accesso",
+      "trialBadge": "Prova gratuita",
+      "trialNote": "Le postazioni della prova gratuita non vengono prese dal pool di postazioni acquistate.",
+      "trialSeats": "{{total}} (prova)",
+      "emptyNone": "Ancora nessun cliente co-gestito",
+      "emptyNoneDescription": "Apri la scheda di un cliente e configura l'IT co-gestito nella sua scheda Co-gestito per vederlo qui.",
+      "clearSearch": "Cancella ricerca"
     },
     "provisioning": {
       "administrator": "Amministratore",
@@ -857,7 +870,15 @@
       "target": "Elemento",
       "technician": "Tecnico",
       "unavailable": "Non più disponibile",
-      "userProfile": "Profilo utente"
+      "userProfile": "Profilo utente",
+      "fields": {
+        "board_name": "Nome della bacheca",
+        "description": "Descrizione",
+        "enable_live_ticket_timer": "Timer ticket in tempo reale",
+        "first_name": "Nome",
+        "last_name": "Cognome",
+        "timezone": "Fuso orario"
+      }
     },
     "policy": {
       "access": "Accesso",
@@ -905,7 +926,6 @@
       "role": "Ruolo",
       "saved": "Salvato.",
       "saveError": "Impossibile salvare. Ricarica e riprova.",
-      "save": "Salva",
       "search": "Cerca",
       "shareTitle": "Cosa condividi",
       "team": "team",
@@ -917,7 +937,21 @@
       "viewOnly": "Sola lettura",
       "visibility": "Visibilità dei ticket",
       "whyTitle": "Perché qualcuno non riesce a vederlo?",
-      "readOnly": "Puoi visualizzare questa configurazione ma non modificarla."
+      "readOnly": "Puoi visualizzare questa configurazione ma non modificarla.",
+      "reasons": {
+        "relationship_not_active": "La relazione non è attiva.",
+        "workspace_unavailable": "Uno degli spazi di lavoro non è disponibile.",
+        "no_staff_assignment": "Questa persona non è assegnata al cliente.",
+        "no_customer_grant": "Il cliente non ha condiviso questa bacheca.",
+        "grant_dormant_escalation_only": "Il cliente condivide solo i singoli ticket che mette in escalation; la condivisione delle bacheche è inattiva.",
+        "home_permission_denied": "Questa persona non dispone dell'autorizzazione per i ticket nel tuo spazio di lavoro."
+      },
+      "layers": {
+        "lifecycle": "Relazione",
+        "staff": "Assegnazione",
+        "grant": "Accesso concesso dal cliente",
+        "home": "Le tue autorizzazioni"
+      }
     },
     "sharedTasks": {
       "link": "Attività condivise",
@@ -943,7 +977,6 @@
       "due": "Scadenza",
       "unassigned": "Non assegnata",
       "projectHeading": "Attività del progetto condiviso",
-      "back": "Torna ad Attività condivise",
       "search": "Cerca progetti condivisi",
       "searchSubmit": "Cerca",
       "resultCount": "{{count}} risultati",
@@ -973,16 +1006,22 @@
       "reloadLatest": "Ricarica l'ultima versione",
       "rejected": "Impossibile salvare questa attività.",
       "saved": "Salvato.",
-      "save": "Salva",
       "projectNotFound": "Questo progetto non è disponibile. Potrebbe non essere più condiviso con te."
     },
     "sla": {
-      "title": "Priorità SLA in co-gestione",
-      "description": "Scegli quale delle tue priorità, e quindi quale dei tuoi obiettivi SLA, si applica quando un cliente escala un ticket di ciascuna priorità.",
+      "title": "Mappature delle priorità SLA",
+      "description": "Quando il team IT di un cliente ti inoltra un ticket in escalation, scegli quale delle tue priorità riceve e quindi quale obiettivo SLA si applica.",
       "missingPolicy": "Nessuna policy SLA configurata",
       "settings": "Gestisci le policy SLA",
       "mappingFor": "La priorità cliente {{name}} corrisponde a",
-      "unmapped": "Non associata"
+      "unmapped": "Non associata",
+      "loading": "Caricamento delle mappature delle priorità SLA…",
+      "emptyTitle": "Ancora nessun cliente che esegue escalation",
+      "emptyDescription": "Le mappature si applicano ai clienti il cui team IT lavora nel proprio spazio di lavoro collegato e ti inoltra i ticket in escalation. Per collegarne uno, apri il cliente e configura l'IT co-gestito nella sua scheda Co-gestito.",
+      "emptyAction": "Vai ai clienti",
+      "client": "Cliente",
+      "cardHint": "Le modifiche si applicano alle escalation avviate dopo il salvataggio; quelle aperte mantengono l'obiettivo attuale.",
+      "discard": "Annulla modifiche"
     },
     "section": {
       "title": "Cogestione",
@@ -1003,7 +1042,6 @@
       "note": "Nota di passaggio",
       "noteAudience": "Visibile al personale IT autorizzato di entrambe le organizzazioni. Questa nota non viene inviata ai richiedenti.",
       "uncertain": "Impossibile confermare il risultato. Riprova la stessa richiesta o ricarica lo stato attuale prima di altre modifiche.",
-      "saving": "Salvataggio…",
       "retry": "Riprova",
       "reload": "Ricarica stato attuale",
       "cancel": "Annulla",
@@ -1310,10 +1348,14 @@
     "whoNeedsSeat": {
       "label": "Chi ha bisogno di una postazione?",
       "answer": "Solo i tecnici dei tuoi clienti. Chi si limita a inviare ticket è gratuito e i tuoi tecnici sono coperti dalle tue licenze AlgaPSA."
-    }
+    },
+    "trialSeatsNote": "La postazione della prova gratuita è aggiuntiva e non viene conteggiata qui."
   },
   "common": {
-    "cancel": "Annulla",
-    "save": "Salva"
+    "cancel": "Annulla"
+  },
+  "billingErrors": {
+    "customerUnverified": "Non è stato possibile verificare l'account di fatturazione di questo spazio di lavoro, quindi le modifiche alla fatturazione sono sospese. Riprovare non servirà: il nostro team di assistenza deve verificare e collegare l'account.",
+    "contactSupport": "Contatta l'assistenza Nine Minds"
   }
 }

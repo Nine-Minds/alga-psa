@@ -1,9 +1,11 @@
 'use server';
 
+import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
 import { projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { IClient, IClientContract } from '@alga-psa/types';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import {
   getAllClientsPaginated,
   getClientsWithBillingCycleRangePaginated,
@@ -30,6 +32,8 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
+import { completeRenewalActivation, describeRenewalActivationRefusal } from '../services/renewalActivationService';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   actionError,
   permissionError,
@@ -40,6 +44,16 @@ import {
 export type BillingClientsActionError = ActionMessageError | ActionPermissionError;
 
 function billingClientsActionErrorFrom(error: unknown): BillingClientsActionError | null {
+  if (error instanceof RenewalAssignmentActivationRequiredError) {
+    return actionError(error.message, 'msp/contracts:errors.renewals.activation.assignmentActivationRequired');
+  }
+
+  // "Set to Active" on a renewal draft completes the renewal; a refusal there is the
+  // operator's to act on (adjust the draft's dates), so it is shown where they clicked.
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
+  }
   if (error instanceof ContractAlreadyActiveScheduledError) {
     return actionError(
       error.message,
@@ -48,6 +62,9 @@ function billingClientsActionErrorFrom(error: unknown): BillingClientsActionErro
     );
   }
   if (error instanceof Error) {
+    if (error.message === CLIENT_CONTRACT_CLIENT_SCOPE_DENIED) {
+      return permissionError(error.message, 'msp/billing:errors.clientContract.clientScopeDenied');
+    }
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);
     }
@@ -134,6 +151,42 @@ async function assertClientContractAssignmentIsAuthorable(
     throw new Error(
       'System-managed default contracts are attribution-only; assignment lifecycle and date edits are disabled.',
     );
+  }
+}
+
+/**
+ * Refuses an assignment whose client the caller may not see (bundle-narrowed subjects only;
+ * a tenant with no published bundle assignment is unnarrowed and never pays for this).
+ * Thrown rather than returned so it travels the action's own error mapper, which turns it
+ * into a translated permission error.
+ */
+// Not exported: this module is `'use server'`, where only async functions may be.
+const CLIENT_CONTRACT_CLIENT_SCOPE_DENIED =
+  'Permission denied: Cannot change contract assignments for this client';
+
+function assertMspAssignmentActivation(user: IUserWithRoles, tenant: string): void {
+  // Portal roles may hold client:update, and tenants without bundles have an
+  // unrestricted client scope. Neither grants the MSP renewal handoff.
+  if (user.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: Cannot activate client contract assignments');
+  }
+}
+
+async function assertClientContractAssignmentInClientScope(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientContractId: string,
+): Promise<void> {
+  const row = await tenantScopedTable(trx, tenant, 'client_contracts')
+    .where({ client_contract_id: clientContractId })
+    .first('client_id');
+  const clientId = typeof row?.client_id === 'string' ? row.client_id : null;
+  if (!clientId) return;
+
+  const clientScope = await createClientScopeContext(trx, tenant, user);
+  if (!await clientScope.permits('client', clientId)) {
+    throw new Error(CLIENT_CONTRACT_CLIENT_SCOPE_DENIED);
   }
 }
 
@@ -282,6 +335,9 @@ export const updateClientContractForBilling = withAuth(async (
   updateData: Partial<IClientContract>
 ): Promise<IClientContract | BillingClientsActionError> => {
   return withBillingClientsActionErrors(async () => {
+  if (updateData.is_active === true) {
+    assertMspAssignmentActivation(user, tenant);
+  }
   if (!await hasPermission(user, 'client', 'update')) {
     throw new Error('Permission denied: Cannot update client contract assignments');
   }
@@ -289,7 +345,18 @@ export const updateClientContractForBilling = withAuth(async (
 
   const updated = await withTransaction(knex, async (trx: Knex.Transaction) => {
     await assertClientContractAssignmentIsAuthorable(trx, tenant, clientContractId);
-    const updatedAssignment = await updateClientContractAssignment(trx, tenant, clientContractId, updateData);
+    await assertClientContractAssignmentInClientScope(trx, tenant, user, clientContractId);
+    const { is_active, ...fields } = updateData;
+    let updatedAssignment = await updateClientContractAssignment(trx, tenant, clientContractId, {
+      ...fields, ...(is_active === false ? { is_active: false } : {}),
+    });
+    if (is_active === true) {
+      updatedAssignment = await activateClientContractAssignment(trx, tenant, clientContractId);
+      await completeRenewalActivation(trx, tenant, {
+        activatedContractId: updatedAssignment.contract_id,
+        actorUserId: typeof user.user_id === 'string' ? user.user_id : null,
+      });
+    }
     // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
     await syncRecurringServicePeriodsForContract(trx, {
       tenant,
@@ -311,6 +378,7 @@ export const activateClientContractForBilling = withAuth(async (
   clientContractId: string
 ): Promise<IClientContract | BillingClientsActionError> => {
   return withBillingClientsActionErrors(async () => {
+  assertMspAssignmentActivation(user, tenant);
   if (!await hasPermission(user, 'client', 'update')) {
     throw new Error('Permission denied: Cannot update client contract assignments');
   }
@@ -318,7 +386,18 @@ export const activateClientContractForBilling = withAuth(async (
 
   const activated = await withTransaction(knex, async (trx: Knex.Transaction) => {
     await assertClientContractAssignmentIsAuthorable(trx, tenant, clientContractId);
+    // Client-scope gate, as on the contract header update: activating a renewal draft here
+    // re-owns the expiring term's prepaid blocks, truncates its term and re-materializes its
+    // service periods for the owning client. A subject that may not see that client may not
+    // do that to it.
+    await assertClientContractAssignmentInClientScope(trx, tenant, user, clientContractId);
     const activatedAssignment = await activateClientContractAssignment(trx, tenant, clientContractId);
+    // A renewal draft going live completes its renewal here: blocks re-owned, the expiring
+    // term truncated to the day before this one starts, the work item closed.
+    await completeRenewalActivation(trx, tenant, {
+      activatedContractId: activatedAssignment.contract_id,
+      actorUserId: typeof user.user_id === 'string' ? user.user_id : null,
+    });
     // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
     await syncRecurringServicePeriodsForContract(trx, {
       tenant,

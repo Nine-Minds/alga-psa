@@ -40,6 +40,7 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
       <div className="flex justify-between items-center mb-2">
         <div className="rounded-full w-3 h-3 bg-[#00ffff]" />
         <div className="ml-2">
+          {/* i18n-literal: unused screen */}
           <div className="text-lg font-bold">Selector: {data.label}</div>
         </div>
       </div>
@@ -61,6 +62,7 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
         onClick={addInput}
         className="mt-2 px-2 py-1 bg-[#00ffff] text-[#2a2a3c] rounded"
       >
+        {/* i18n-literal: unused screen */}
         Add Input
       </button>
 

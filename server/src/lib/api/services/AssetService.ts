@@ -40,10 +40,15 @@ import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorizatio
 import { assetClosedFields, assetColumnsOpenTo, resolveAuthorizationSubjectForUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { isAssetAssigneeError, setAssetAssignee } from '@alga-psa/assets/lib/assetAssignment';
 import { getAuthorizedAssetGroupSummary, removeAssetFromAnyGroup } from '@alga-psa/assets/lib/assetGroups';
+import { hydrateAssetIdentityDetails } from '@alga-psa/assets/lib/assetIdentityDerivation';
 import type { AssetAuthUser } from '@alga-psa/assets/lib/assetReadAuthorization';
-import { createPredicateGuard } from '../controllers/authorizationKernel';
+import { authorizeApiResource, createPredicateGuard } from '../controllers/authorizationKernel';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
 import { assertBillingProfileForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import { claimAssetTag, prepareAssetIdentity, normalizeAssetTag, assetTagClaimsRequired } from '@alga-psa/shared/services/assetNumbering';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validationDetails(issues: Array<{ key: string; code: string; message: string }>) {
   return issues.map((issue) => ({ path: ['attributes', issue.key], code: issue.code, message: issue.message }));
@@ -296,16 +301,38 @@ export class AssetService extends BaseService<any> {
       countQuery.count('* as count')
     ]);
 
+    const identityByAsset = await hydrateAssetIdentityDetails(knex, context.tenant, data, {
+      authUser: this.toAssetAuthUser(context),
+      closedFields,
+    });
+    const hydratedData = data.map((row: any) => ({
+      ...row,
+      ...(identityByAsset.get(row.asset_id) ?? {}),
+    }));
+
     return {
-      data,
+      data: hydratedData,
       total: parseInt(count as string)
+    };
+  }
+
+  private toAssetAuthUser(context: ServiceContext): AssetAuthUser | null {
+    const requestUser = context.user as (AssetAuthUser & { clientId?: string | null }) | undefined;
+    if (!requestUser?.user_id) return null;
+    return {
+      user_id: requestUser.user_id,
+      user_type: requestUser.user_type === 'client' ? 'client' : requestUser.user_type === 'service' ? 'service' : 'internal',
+      clientId: requestUser.clientId,
+      apiKeyId: context.apiKeyId ?? null,
+      roles: requestUser.roles,
     };
   }
 
   async getById(id: string, context: ServiceContext): Promise<any | null> {
     const knex = await this.getDbForContext(context);
     return withTransaction(knex, async (trx) => {
-      const columns = await assetColumnsOpenTo(trx, await this.closedFieldsFor(trx, context), this.tableName) ?? [`${this.tableName}.*`];
+      const closedFields = await this.closedFieldsFor(trx, context);
+      const columns = await assetColumnsOpenTo(trx, closedFields, this.tableName) ?? [`${this.tableName}.*`];
       const query = scopedTable(trx, context.tenant, this.tableName)
         .where({ [`${this.tableName}.${this.primaryKey}`]: id });
       tenantDb(trx, context.tenant).tenantJoin(query, 'clients', 'assets.client_id', 'clients.client_id', { type: 'left' });
@@ -330,19 +357,15 @@ export class AssetService extends BaseService<any> {
 
       if (!asset) return null;
 
-      const requestUser = context.user as (AssetAuthUser & { clientId?: string | null }) | undefined;
-      const groupUser: AssetAuthUser | null = requestUser?.user_id
-        ? {
-            user_id: requestUser.user_id,
-            user_type: requestUser.user_type === 'client' ? 'client' : requestUser.user_type === 'service' ? 'service' : 'internal',
-            clientId: requestUser.clientId,
-            apiKeyId: context.apiKeyId ?? null,
-            roles: requestUser.roles,
-          }
-        : null;
+      const groupUser = this.toAssetAuthUser(context);
       asset.group = groupUser
         ? await getAuthorizedAssetGroupSummary(trx, context.tenant, groupUser, id)
         : null;
+      const identityByAsset = await hydrateAssetIdentityDetails(trx, context.tenant, [asset], {
+        authUser: groupUser,
+        closedFields,
+      });
+      Object.assign(asset, identityByAsset.get(asset.asset_id) ?? {});
       return asset;
     });
   }
@@ -355,15 +378,24 @@ export class AssetService extends BaseService<any> {
    */
   async getAuthorizationRecord(id: string, context: ServiceContext): Promise<Record<string, any> | null> {
     const knex = await this.getDbForContext(context);
-    const asset = await scopedTable(knex, context.tenant, this.tableName)
+    return this.loadAuthorizationRecord(knex, context.tenant, id);
+  }
+
+  private async loadAuthorizationRecord(
+    knex: Knex | Knex.Transaction,
+    tenant: string,
+    id: string,
+    lock = false,
+  ): Promise<Record<string, any> | null> {
+    const assetQuery = scopedTable(knex, tenant, this.tableName)
       .where({ asset_id: id })
-      .select('asset_id', 'client_id')
-      .first();
+      .select('asset_id', 'client_id');
+    const asset = await (lock ? assetQuery.forUpdate() : assetQuery).first();
     if (!asset) return null;
 
     const associations: Array<{ entity_type: string; entity_id: string }> = await scopedTable(
       knex,
-      context.tenant,
+      tenant,
       'asset_associations',
     )
       .where({ asset_id: id })
@@ -380,6 +412,88 @@ export class AssetService extends BaseService<any> {
       clientId: asset.client_id ?? null,
       teamIds,
     };
+  }
+
+  /**
+   * Inside the write transaction: lock the asset row and require an `update` kernel decision on it.
+   * A missing and a refused asset answer the same 404.
+   */
+  private async authorizeAssetUpdateInTransaction(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    assetId: string,
+  ): Promise<void> {
+    const record = await this.loadAuthorizationRecord(trx, context.tenant, assetId, true);
+    // Like the ticket and document checks below, a write with no loaded principal is refused rather than crashing.
+    const allowed = record && context.user && await authorizeApiResource({
+      knex: trx,
+      tenant: context.tenant,
+      user: context.user,
+      apiKeyId: context.apiKeyId,
+      resource: 'asset',
+      action: 'update',
+      recordContext: record as any,
+    });
+    if (!allowed) throw new NotFoundError('Asset not found');
+  }
+
+  /**
+   * Inside the write transaction: lock the ticket row and require an `update` decision from the shared ticket
+   * record authorization. A missing and a refused ticket answer the same 404, so the response does not reveal
+   * whether a ticket exists.
+   */
+  private async authorizeTicketUpdateInTransaction(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    ticketId: string,
+  ): Promise<void> {
+    const ticketRow = UUID_PATTERN.test(ticketId)
+      ? await scopedTable(trx, context.tenant, 'tickets')
+        .where({ ticket_id: ticketId })
+        .forUpdate()
+        .first(
+          'ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id',
+          'assigned_team_id', 'contact_name_id', 'billing_profile_id', 'attributes',
+        )
+      : undefined;
+    if (!ticketRow || !context.user) throw new NotFoundError('Ticket not found');
+    try {
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant: context.tenant,
+        // createTicketAuthorizationContext reads the key id snake_case to load the key's bundle rules.
+        user: { ...context.user, api_key_id: context.apiKeyId ?? context.user.api_key_id ?? null },
+        ticketId,
+        action: 'update',
+        ticketRow,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        throw new NotFoundError('Ticket not found');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Inside the write transaction: lock the document row and require the shared document update decision
+   * (coarse document:update plus the per-record document policy). Missing and refused answer the same 404.
+   */
+  private async authorizeDocumentUpdateInTransaction(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    documentId: string,
+  ): Promise<void> {
+    const document = UUID_PATTERN.test(documentId)
+      ? await scopedTable(trx, context.tenant, 'documents')
+        .where({ document_id: documentId })
+        .forUpdate()
+        .first('document_id')
+      : undefined;
+    const allowed = document && context.user && await assertAuthorizedAssociationTarget(
+      trx, context.tenant, context.user, 'document', documentId, 'update',
+    );
+    if (!allowed) throw new NotFoundError('Document not found');
   }
 
   async getWithDetails(id: string, context: ServiceContext): Promise<any | null> {
@@ -460,7 +574,7 @@ export class AssetService extends BaseService<any> {
     // One transaction: a rejected assignee must not leave an asset behind
     // without the contact the caller asked for, and a failed extension write
     // must not leave a committed asset with no extension row.
-    const asset = await knex.transaction(async (trx) => {
+    const asset = await withTransaction(knex, async (trx) => {
       const identity = await prepareAssetIdentity(trx, {
         tenant: context.tenant,
         clientId: assetColumns.client_id,
@@ -623,7 +737,7 @@ export class AssetService extends BaseService<any> {
     // extension row: separately, a failed assignment left the client move
     // committed without its FR-E5 group removal (or the other way round), and a
     // failed extension write left the rest of the same PUT committed.
-    const after = await knex.transaction(async (trx) => {
+    const after = await withTransaction(knex, async (trx) => {
       if (Object.prototype.hasOwnProperty.call(updateData, 'asset_tag')) {
         const physicalTag = String(updateData.asset_tag ?? '');
         const normalizedTag = normalizeAssetTag(physicalTag);
@@ -669,8 +783,13 @@ export class AssetService extends BaseService<any> {
     });
 
     // Publish event
+    const resolvedClientId =
+      (typeof (after as any)?.client_id === 'string' && (after as any).client_id)
+      || (typeof (before as any)?.client_id === 'string' && (before as any).client_id)
+      || undefined;
     const updatePayload = buildAssetUpdatedPayload({
       assetId: id,
+      ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
       before: (before ?? {}) as Record<string, unknown>,
       after: after as Record<string, unknown>,
       updatedPaths: Object.keys(updateData).filter((key) => key !== 'updated_at'),
@@ -858,20 +977,6 @@ export class AssetService extends BaseService<any> {
     }
   }
 
-  private async assertDocumentExists(
-    knex: Knex | Knex.Transaction,
-    tenant: string,
-    documentId: string
-  ): Promise<void> {
-    const document = await scopedTable(knex, tenant, 'documents')
-      .where({ document_id: documentId })
-      .first('document_id');
-
-    if (!document) {
-      throw new NotFoundError('Document not found');
-    }
-  }
-
   private async assertUserExists(
     knex: Knex | Knex.Transaction,
     tenant: string,
@@ -934,6 +1039,7 @@ export class AssetService extends BaseService<any> {
       payload: {
         tenantId: context.tenant,
         assetId: id,
+        ...(typeof asset.client_id === 'string' && asset.client_id.length > 0 ? { clientId: asset.client_id } : {}),
         userId: context.userId,
         timestamp: new Date().toISOString()
       }
@@ -1101,45 +1207,38 @@ export class AssetService extends BaseService<any> {
   ): Promise<any> {
     const knex = await this.getDbForContext(context);
 
-    const asset = await scopedTable(knex, context.tenant, 'assets')
-      .where({ asset_id: assetId })
-      .first();
-    if (!asset) {
-      throw new NotFoundError('Asset not found');
-    }
+    // Both endpoint decisions, the existence check and the insert share one transaction. The asset and the
+    // ticket are locked first (asset, then ticket) so neither can change between the decision and the write.
+    return withTransaction(knex, async (trx) => {
+      await this.authorizeAssetUpdateInTransaction(trx, context, assetId);
+      await this.authorizeTicketUpdateInTransaction(trx, context, data.ticket_id);
 
-    const ticket = await scopedTable(knex, context.tenant, 'tickets')
-      .where({ ticket_id: data.ticket_id })
-      .first();
-    if (!ticket) {
-      throw new NotFoundError('Ticket not found');
-    }
+      const existing = await scopedTable(trx, context.tenant, 'asset_associations')
+        .where({
+          asset_id: assetId,
+          entity_id: data.ticket_id,
+          entity_type: 'ticket'
+        })
+        .first();
+      if (existing) {
+        throw new ConflictError('Ticket is already linked to this asset');
+      }
 
-    const existing = await scopedTable(knex, context.tenant, 'asset_associations')
-      .where({
-        asset_id: assetId,
-        entity_id: data.ticket_id,
-        entity_type: 'ticket'
-      })
-      .first();
-    if (existing) {
-      throw new ConflictError('Ticket is already linked to this asset');
-    }
+      const [created] = await tenantDb(trx, context.tenant).table('asset_associations')
+        .insert({
+          tenant: context.tenant,
+          asset_id: assetId,
+          entity_id: data.ticket_id,
+          entity_type: 'ticket',
+          relationship_type: data.relationship_type || 'affected',
+          notes: data.notes ?? null,
+          created_by: context.userId,
+          created_at: new Date().toISOString()
+        })
+        .returning('*');
 
-    const [created] = await tenantDb(knex, context.tenant).table('asset_associations')
-      .insert({
-        tenant: context.tenant,
-        asset_id: assetId,
-        entity_id: data.ticket_id,
-        entity_type: 'ticket',
-        relationship_type: data.relationship_type || 'affected',
-        notes: data.notes ?? null,
-        created_by: context.userId,
-        created_at: new Date().toISOString()
-      })
-      .returning('*');
-
-    return created;
+      return created;
+    });
   }
 
   /**
@@ -1147,17 +1246,22 @@ export class AssetService extends BaseService<any> {
    */
   async unlinkTicket(assetId: string, ticketId: string, context: ServiceContext): Promise<void> {
     const knex = await this.getDbForContext(context);
-    const deleted = await scopedTable(knex, context.tenant, 'asset_associations')
-      .where({
-        asset_id: assetId,
-        entity_id: ticketId,
-        entity_type: 'ticket'
-      })
-      .del();
+    await withTransaction(knex, async (trx) => {
+      await this.authorizeAssetUpdateInTransaction(trx, context, assetId);
+      await this.authorizeTicketUpdateInTransaction(trx, context, ticketId);
 
-    if (!deleted) {
-      throw new NotFoundError('Asset-ticket association not found');
-    }
+      const deleted = await scopedTable(trx, context.tenant, 'asset_associations')
+        .where({
+          asset_id: assetId,
+          entity_id: ticketId,
+          entity_type: 'ticket'
+        })
+        .del();
+
+      if (!deleted) {
+        throw new NotFoundError('Asset-ticket association not found');
+      }
+    });
   }
 
   async createRelationship(assetId: string, data: CreateAssetRelationshipData, context: ServiceContext): Promise<any> {
@@ -1293,10 +1397,11 @@ export class AssetService extends BaseService<any> {
 
   async associateDocument(assetId: string, data: CreateAssetDocumentData, context: ServiceContext): Promise<any> {
     const knex = await this.getDbForContext(context);
-    await this.assertAssetExists(knex, context.tenant, assetId);
-    await this.assertDocumentExists(knex, context.tenant, data.document_id);
 
     return withTransaction(knex, async (trx) => {
+      // Asset, then document: lock and decide both before the association is written.
+      await this.authorizeAssetUpdateInTransaction(trx, context, assetId);
+      await this.authorizeDocumentUpdateInTransaction(trx, context, data.document_id);
       const db = tenantDb(trx, context.tenant);
       const genericAssociation = {
         entity_type: 'asset', entity_id: assetId, document_id: data.document_id,
@@ -1609,28 +1714,35 @@ export class AssetService extends BaseService<any> {
     return assets;
   }
 
-  /** FR-C8: the asset's assignment history, newest first. */
+  /**
+   * FR-C8 / F071: the asset's assignment history, newest first, served from the `checkouts` ledger
+   * (contact holders only; `requested` and `rejected` checkouts were never assignments). The keys are the legacy
+   * `asset_assignments` keys: `assignment_id` is `checkouts.legacy_assignment_id` (the original
+   * `asset_assignments.assignment_id`, durable across retirement of that table), falling back to `checkout_id` for
+   * ledger-only assignments that never had a legacy row.
+   */
   async getAssetAssignments(assetId: string, context: ServiceContext): Promise<any[]> {
     const knex = await this.getDbForContext(context);
-    const query = scopedTable(knex, context.tenant, 'asset_assignments as aa')
-      .where({ 'aa.asset_id': assetId })
+    const query = scopedTable(knex, context.tenant, 'checkouts as co')
+      .where({ 'co.item_kind': 'asset', 'co.item_id': assetId, 'co.holder_kind': 'contact' })
+      .whereIn('co.state', ['open', 'closed'])
       .select(
-        'aa.assignment_id',
-        'aa.asset_id',
-        'aa.contact_name_id',
-        'aa.assigned_at',
-        'aa.assigned_by_user_id',
-        'aa.unassigned_at',
-        'aa.unassigned_by_user_id',
-        'aa.source',
-        'aa.note',
+        knex.raw('COALESCE(co.legacy_assignment_id, co.checkout_id) as assignment_id'),
+        'co.item_id as asset_id',
+        'co.holder_id as contact_name_id',
+        'co.checked_out_at as assigned_at',
+        'co.checked_out_by as assigned_by_user_id',
+        'co.checked_in_at as unassigned_at',
+        'co.checked_in_by as unassigned_by_user_id',
+        'co.source',
+        'co.checkout_note as note',
         'contacts.full_name as contact_name',
       );
-    tenantDb(knex, context.tenant).tenantJoin(query, 'contacts', 'contacts.contact_name_id', 'aa.contact_name_id', {
+    tenantDb(knex, context.tenant).tenantJoin(query, 'contacts', 'contacts.contact_name_id', 'co.holder_id', {
       type: 'left',
     });
 
-    return query.orderBy('aa.assigned_at', 'desc');
+    return query.orderBy('co.checked_out_at', 'desc').orderBy('co.checkout_id', 'desc');
   }
 
   /** FR-B4: the tenant's asset statuses, in display order. */

@@ -4,6 +4,7 @@ import { documentPreviewErrorMessage } from './previewErrors';
 import path from 'path';
 import ffmpeg from 'fluent-ffmpeg';
 import { StorageProviderFactory } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { existsSync, promises as fs } from 'fs';
@@ -232,7 +233,7 @@ export class VideoDocumentHandler extends BaseDocumentHandler {
       const fileSize = document.file_size ? Math.round(Number(document.file_size) / 1024) + ' KB' : 'Unknown size';
       const mimeType = document.mime_type || 'Unknown';
       
-      const content = `Video File: ${fileName} (${fileSize})`;
+      const content = `Video file: ${fileName} (${fileSize})`;
 
       if (thumbnailBuffer) {
         console.log(`[VideoDocumentHandler] Generated thumbnail for ${document.file_id}, size=${thumbnailBuffer.length}`);
@@ -279,14 +280,14 @@ export class VideoDocumentHandler extends BaseDocumentHandler {
       
       return `
         <div class="video-document-info">
-          <h3>🎬 Video File</h3>
+          <h3>🎬 Video file</h3>
           <p><strong>Filename:</strong> ${fileName}</p>
           <p><strong>Type:</strong> ${mimeType}</p>
           <p><strong>Size:</strong> ${fileSize}</p>
           <div class="video-preview-note">
             <p>Video preview is handled by the client-side player.</p>
-            <p><a href="/api/documents/view/${document.file_id}" target="_blank">View Video</a></p>
-            <p><a href="/api/documents/download/${document.document_id}" target="_blank">Download Video</a></p>
+            <p><a href="/api/documents/view/${document.file_id}" target="_blank">View video</a></p>
+            <p><a href="/api/documents/download/${document.document_id}" target="_blank">Download video</a></p>
           </div>
         </div>
       `;
@@ -343,11 +344,11 @@ export class VideoDocumentHandler extends BaseDocumentHandler {
 
     try {
       const fileRecord = await tenantDb(knex, tenant).table('external_files')
-        .select('storage_path', 'mime_type')
+        .select('storage_path', 'mime_type', 'metadata')
         .where({ file_id: document.file_id, is_deleted: false })
         .first();
 
-      if (!fileRecord) {
+      if (!fileRecord || isProductArtifact(fileRecord)) {
         console.warn(`[VideoDocumentHandler] File record not found for ${document.file_id}`);
         return null;
       }

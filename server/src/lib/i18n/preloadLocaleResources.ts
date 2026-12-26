@@ -2,7 +2,7 @@ import 'server-only';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import { headers } from 'next/headers';
-import { getNamespacesForRoute } from '@alga-psa/core/i18n/config';
+import { getNamespacesForRoute, isDirectoryListRoute, LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -12,11 +12,26 @@ import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
  * network round-trips — the client seeds i18next from these resources.
  *
  * Namespaces are resolved from the middleware-stamped `x-pathname` header, so
- * the shared MSP layout preloads exactly what the concrete page needs.
+ * the shared MSP layout preloads exactly what the concrete page needs — unless
+ * the caller names them, which a page outside the MSP shell does (the public
+ * survey respond page mounts its own provider and wants its two namespaces,
+ * not the shell's).
  */
 export async function preloadLocaleResources(
   locale: string,
-): Promise<PreloadedNamespaceResources> {
+  namespaces: readonly string[],
+): Promise<PreloadedNamespaceResources>;
+export async function preloadLocaleResources(
+  locale: string,
+): Promise<{ resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }>;
+export async function preloadLocaleResources(
+  locale: string,
+  namespaces?: readonly string[],
+): Promise<PreloadedNamespaceResources | { resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }> {
+  if (namespaces) {
+    return readNamespaces(locale, Array.from(new Set(namespaces)));
+  }
+
   let pathname = '/';
   try {
     const headerList = await headers();
@@ -39,21 +54,46 @@ export async function preloadLocaleResources(
     'msp/keyboard-shortcuts',
     'msp/surveys',
     'features/projects',
-    'features/documents',
+    ...(!isDirectoryListRoute(pathname) ? ['features/documents'] : []),
   ];
-  const namespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  const resolvedNamespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  const [resources, fallbackResources] = await Promise.all([
+    readNamespaces(locale, resolvedNamespaces),
+    locale === LOCALE_CONFIG.defaultLocale ? undefined : readNamespaces(LOCALE_CONFIG.defaultLocale, ['common']),
+  ]);
+  return { resources, fallbackResources };
+}
+
+// Production locale JSON files are immutable build artifacts; caching parsed
+// bundles in memory avoids 10+ disk reads and JSON.parse calls on every SSR hit.
+const prodNamespaceCache = new Map<string, Record<string, unknown> | null>();
+
+async function readNamespace(localesDir: string, locale: string, namespace: string): Promise<Record<string, unknown> | null> {
+  const useCache = process.env.NODE_ENV === 'production';
+  const cacheKey = `${locale}:${namespace}`;
+  if (useCache && prodNamespaceCache.has(cacheKey)) {
+    return prodNamespaceCache.get(cacheKey) ?? null;
+  }
+  try {
+    const file = path.join(localesDir, `${namespace}.json`);
+    const raw = await readFile(file, 'utf8');
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (useCache) prodNamespaceCache.set(cacheKey, parsed);
+    return parsed;
+  } catch {
+    // Missing/unreadable namespace file: let the client backend fetch it.
+    if (useCache) prodNamespaceCache.set(cacheKey, null);
+    return null;
+  }
+}
+
+async function readNamespaces(locale: string, namespaces: string[]): Promise<PreloadedNamespaceResources> {
   const localesDir = path.join(process.cwd(), 'public', 'locales', locale);
 
   const entries = await Promise.all(
     namespaces.map(async (namespace) => {
-      try {
-        const file = path.join(localesDir, `${namespace}.json`);
-        const raw = await readFile(file, 'utf8');
-        return [namespace, JSON.parse(raw) as Record<string, unknown>] as const;
-      } catch {
-        // Missing/unreadable namespace file: let the client backend fetch it.
-        return null;
-      }
+      const parsed = await readNamespace(localesDir, locale, namespace);
+      return parsed ? ([namespace, parsed] as const) : null;
     }),
   );
 

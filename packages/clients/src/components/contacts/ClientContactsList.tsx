@@ -23,7 +23,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Eye, ExternalLink, MoreVertical, Pen } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -523,7 +523,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-2" />
-              {t('clientContactsList.actions.quickView', { defaultValue: 'Quick View' })}
+              {t('clientContactsList.actions.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
@@ -602,19 +602,19 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               {
                 value: 'active',
                 label: t('clientContactsList.filter.active', {
-                  defaultValue: 'Active Contacts'
+                  defaultValue: 'Active contacts'
                 })
               },
               {
                 value: 'inactive',
                 label: t('clientContactsList.filter.inactive', {
-                  defaultValue: 'Inactive Contacts'
+                  defaultValue: 'Inactive contacts'
                 })
               },
               {
                 value: 'all',
                 label: t('clientContactsList.filter.all', {
-                  defaultValue: 'All Contacts'
+                  defaultValue: 'All contacts'
                 })
               }
             ]}
@@ -660,12 +660,13 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             ]}
           />}
           {/* W7 (roast gap): a client with dozens of contacts had no search. */}
-          <Input
+          <SearchInput
             id="client-contacts-search"
             placeholder={t('clientContactsList.filter.searchPlaceholder', { defaultValue: 'Search contacts...' })}
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-            className="h-[38px] text-sm"
+            onClear={() => { setSearchTerm(''); setCurrentPage(1); }}
+            className="h-[38px] text-sm w-full"
             containerClassName="w-[220px]"
           />
         </div>

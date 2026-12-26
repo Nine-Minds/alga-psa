@@ -1094,10 +1094,10 @@ export default function WorkflowScheduleDialog({
         disabled={!canSave || isSaving || dialogBusy}
       >
         {isSaving
-          ? t('schedules.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : mode === 'edit'
-            ? t('schedules.actions.saveChanges', { defaultValue: 'Save Changes' })
-            : t('schedules.actions.create', { defaultValue: 'Create Schedule' })}
+            ? t('common:actions.saveChanges')
+            : t('schedules.actions.create', { defaultValue: 'Create schedule' })}
       </Button>
     </div>
   );
@@ -1107,8 +1107,8 @@ export default function WorkflowScheduleDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={mode === 'edit'
-        ? t('schedules.dialog.title.edit', { defaultValue: 'Edit Schedule' })
-        : t('schedules.dialog.title.create', { defaultValue: 'Create Schedule' })}
+        ? t('schedules.dialog.title.edit', { defaultValue: 'Edit schedule' })
+        : t('schedules.dialog.title.create', { defaultValue: 'Create schedule' })}
       className="max-w-5xl"
       footer={footer}
     >
@@ -1232,7 +1232,7 @@ export default function WorkflowScheduleDialog({
                         setRecurringMode('builder');
                       }}
                     >
-                      {t('schedules.dialog.recurring.builderMode', { defaultValue: 'Schedule Builder' })}
+                      {t('schedules.dialog.recurring.builderMode', { defaultValue: 'Schedule builder' })}
                     </button>
                     <button
                       type="button"
@@ -1248,7 +1248,7 @@ export default function WorkflowScheduleDialog({
                         setRecurringMode('advanced');
                       }}
                     >
-                      {t('schedules.dialog.recurring.advancedMode', { defaultValue: 'Advanced Cron' })}
+                      {t('schedules.dialog.recurring.advancedMode', { defaultValue: 'Advanced cron' })}
                     </button>
                   </div>
                 </div>
@@ -1540,7 +1540,7 @@ export default function WorkflowScheduleDialog({
                     size="sm"
                     onClick={() => handlePayloadModeChange('form')}
                   >
-                    {t('schedules.dialog.payload.mode.form', { defaultValue: 'Form Mode' })}
+                    {t('schedules.dialog.payload.mode.form', { defaultValue: 'Form mode' })}
                   </Button>
                   <Button
                     id="schedule-dialog-mode-json"
@@ -1548,7 +1548,7 @@ export default function WorkflowScheduleDialog({
                     size="sm"
                     onClick={() => handlePayloadModeChange('json')}
                   >
-                    {t('schedules.dialog.payload.mode.json', { defaultValue: 'JSON Mode' })}
+                    {t('schedules.dialog.payload.mode.json', { defaultValue: 'JSON mode' })}
                   </Button>
                 </div>
               </div>

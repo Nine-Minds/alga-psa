@@ -21,6 +21,8 @@ import {
   CoManagedTicketHandoffError,
   escalateCoManagedTicket,
   exportCoManagedTicketQueue,
+  getCoManagedSharedTicketDetails,
+  getCoManagedTicketAssignment,
   getCoManagedTicketQueue,
   handBackCoManagedTicket,
   revokeCoManagedTicketGrant,
@@ -33,6 +35,13 @@ import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 const describeDb = await describeWithDb();
+
+// Citus rejects UPDATE statements that include a distribution column, even
+// when the assigned value is unchanged. Restore only mutable row values.
+const withoutTenant = <T extends { tenant: unknown }>(row: T) => {
+  const { tenant: _tenant, ...mutableValues } = row;
+  return mutableValues;
+};
 
 interface Customer {
   tenant: string;
@@ -181,6 +190,31 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
     expect(tag(await rq('oversight', { search: '1002' }))).toEqual(['A:1002', 'B:1002']);
     // Sponsor-client narrowing is by relationship.
     expect(tag(await rq('oversight', { clientId: B.sponsorClientId }))).toEqual(['B:1001', 'B:1002']);
+  });
+
+  it('searches origins only in authorized workspaces and honors relationship redactions', async () => {
+    const sourceNumber = 'OLD-AMP-10421';
+    const links = [A, B, C].map(customer => ({
+      tenant: customer.tenant, link_id: randomUUID(), entity_type: 'ticket',
+      entity_id: Object.values(customer.tickets)[0], ticket_id: Object.values(customer.tickets)[0],
+      system: 'psa_import', external_id: sourceNumber, relationship: 'origin',
+    }));
+    try {
+      for (const link of links) await db('external_entity_links').insert(link);
+      const result = await rq('oversight', { search: sourceNumber, state: 'all' });
+      expect(result.items.map(item => item.tenant).sort()).toEqual([A.tenant, B.tenant].sort());
+      expect(result.totalCount).toBe(2);
+      expect(result.items.every(item => !('source_number_matches' in item))).toBe(true);
+      for (const hidden of ['ticket_number', 'external_entity_links', 'external_links.external_id']) {
+        await db('co_management_relationships').where({ tenant: A.tenant, relationship_id: A.relationshipId }).update({ redacted_fields: [hidden] });
+        const masked = await rq('oversight', { search: sourceNumber, state: 'all' });
+        expect(masked.items.map(item => item.tenant)).toEqual([B.tenant]);
+        expect(masked.totalCount).toBe(1);
+      }
+    } finally {
+      await db('co_management_relationships').where({ tenant: A.tenant, relationship_id: A.relationshipId }).update({ redacted_fields: [] });
+      for (const link of links) await db('external_entity_links').where({ tenant: link.tenant, link_id: link.link_id }).delete();
+    }
   });
 
   it('paginates with a stable total across pages and equals the export', async () => {
@@ -347,6 +381,209 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
     }
   }, 120_000);
 
+  it('applies bundle assignment redactions without vacuous signal checks', async () => {
+    const unassignedId = A.tickets.a4, assignedId = A.tickets.a3, customerAssignedId = B.tickets.b1;
+    const a4Ticket = await db('tickets').where({ tenant: A.tenant, ticket_id: unassignedId }).first();
+    const a3Ticket = await db('tickets').where({ tenant: A.tenant, ticket_id: assignedId }).first();
+    const a4Work = await work(A, 'a4'), a3Work = await work(A, 'a3');
+    const a3ReferenceBefore = await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).first();
+    const bTicket = await db('tickets').where({ tenant: B.tenant, ticket_id: customerAssignedId }).first();
+    const bWork = await work(B, 'b1');
+    const bReference = await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).first();
+    const priorTechName = await db('users').where({ tenant: msp, user_id: tech.userId }).first('first_name', 'last_name');
+    const priorCustomerAssigneeName = await db('users').where({ tenant: B.tenant, user_id: B.admin.userId }).first('first_name', 'last_name');
+    const previousPolicies = await Promise.all([A, B].map(c => db('co_management_relationships').where({ tenant: c.tenant, relationship_id: c.relationshipId }).first('redacted_fields')));
+    const openStatus = await db('statuses').where({ tenant: A.tenant, is_closed: false }).first('status_id');
+    const bundleId = randomUUID(), revisionId = randomUUID();
+    const a3EscalationId = randomUUID();
+    const reference = (ticketId: string, tenant = A.tenant, relationshipId = A.relationshipId) =>
+      db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: tenant, relationship_id: relationshipId, ticket_id: ticketId }).first();
+    const ticketState = (ticketId: string, tenant = A.tenant) => db('tickets').where({ tenant, ticket_id: ticketId }).first('assigned_to', 'response_state');
+    const expectVisibleSignals = async () => {
+      const page = await rq('working', { state: 'all' });
+      expect(page.signals).toEqual({ escalatedUnassigned: 1, awaitingReply: 2 });
+      expect((await rq('working', { signal: 'escalated_unassigned' })).items.map(row => row.ticketId)).toContain(unassignedId);
+      expect((await rq('working', { signal: 'awaiting_reply' })).items.map(row => row.ticketId).sort()).toEqual([assignedId, customerAssignedId].sort());
+      return page;
+    };
+    try {
+      await db('tickets').where({ tenant: A.tenant, ticket_id: unassignedId }).update({ status_id: openStatus.status_id, is_closed: false });
+      if (a4Work) throw new Error('Expected an untouched A:a4 work row for this isolated signal regression');
+      if (!a3Work || a3Work.responsibility !== 'customer' || a3Work.grant_revoked_at || !a3ReferenceBefore) {
+        throw new Error('Expected A:a3 to retain its customer-handled explicit grant from the earlier handoff fixture');
+      }
+      await escalate(A, 'a4', 0);
+      await escalate(A, 'a3', a3Work.revision, a3EscalationId);
+      await db('users').where({ tenant: msp, user_id: tech.userId }).update({ first_name: 'Queue', last_name: 'Tester' });
+      await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId })
+        .update({ assigned_to: tech.userId, assigned_team_id: null });
+      await db('tickets').where({ tenant: A.tenant, ticket_id: assignedId }).update({ response_state: 'awaiting_internal' });
+      if (!bWork || !bReference) throw new Error('Expected B:b1 work and reference from the preceding queue fixtures');
+      await db('users').where({ tenant: B.tenant, user_id: B.admin.userId }).update({ first_name: 'Customer', last_name: 'Assignee' });
+      await db('tickets').where({ tenant: B.tenant, ticket_id: customerAssignedId }).update({ assigned_to: B.admin.userId, response_state: 'awaiting_internal' });
+      await db('co_management_ticket_work').where({ tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId })
+        .update({ responsibility: 'customer', grant_revoked_at: null });
+      await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId })
+        .update({ assigned_to: tech.userId, assigned_team_id: null });
+
+      const plainWorking = await expectVisibleSignals();
+      expect(tag(plainWorking)).toContain('A:1004');
+      expect(tag(plainWorking)).toContain('A:1003');
+      expect(tag(plainWorking)).toContain('B:1001');
+      const plainUnassigned: any = await getCoManagedTicketAssignment(db, tech, resource(A, 'a4'));
+      expect(plainUnassigned).toMatchObject({ hasAssignment: false, mspAssignment: null });
+      const plainAssignment: any = await getCoManagedTicketAssignment(db, tech, resource(A, 'a3'));
+      expect(plainAssignment).toMatchObject({ hasAssignment: true, mspAssignment: { name: 'Queue Tester' } });
+      const plainDetails = await getCoManagedSharedTicketDetails(db, tech, resource(B, 'b1'));
+      expect(plainDetails.fields.customer_assignee).toEqual({ name: 'Customer Assignee' });
+      const plainOversight = await rq('oversight', { state: 'all' });
+      expect(plainOversight.items.find(row => row.tenant === B.tenant)?.workspaceName).toBe('Customer B');
+      expect(plainOversight.workspaces.find(workspace => workspace.tenant === B.tenant)?.name).toBe('Customer B');
+
+      // Capture durable assignment/response state before either policy is tightened.
+      const storedBeforeRedaction = {
+        a4Work: await work(A, 'a4'), a4Reference: await reference(unassignedId), a4Ticket: await ticketState(unassignedId),
+        a3Work: await work(A, 'a3'), a3Reference: await reference(assignedId), a3Ticket: await ticketState(assignedId),
+        bWork: await work(B, 'b1'), bReference: await reference(customerAssignedId, B.tenant, B.relationshipId), bTicket: await ticketState(customerAssignedId, B.tenant),
+      };
+
+      const beforeBundleRedaction = await expectVisibleSignals();
+      expect(tag(beforeBundleRedaction)).toEqual(expect.arrayContaining(['A:1004', 'A:1003', 'B:1001']));
+
+      // A published user bundle contributes redactions to both authorized relationship projections.
+      await db('authorization_bundles').insert({ tenant: msp, bundle_id: bundleId, bundle_key: `queue-redact-${bundleId.slice(0, 8)}`, name: 'Queue redaction regression', is_system: false, status: 'active' });
+      await db('authorization_bundle_revisions').insert({ tenant: msp, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published' });
+      await db('authorization_bundles').where({ tenant: msp, bundle_id: bundleId }).update({ published_revision_id: revisionId });
+      await db('authorization_bundle_rules').insert({ tenant: msp, bundle_id: bundleId, revision_id: revisionId, resource_type: 'ticket', action: 'read',
+        template_key: 'selected_boards', constraint_key: 'hide_sensitive_fields', effect: 'narrow',
+        config: JSON.stringify({ redactedFields: ['tickets.assignee_name', 'values.organization_name'], selectedBoardIds: [mspBoard] }), position: 0 });
+      await db('authorization_bundle_assignments').insert({ tenant: msp, bundle_id: bundleId, target_type: 'user', target_id: tech.userId, status: 'active' });
+
+      const bundledWorking = await rq('working', { state: 'all' });
+      expect(tag(bundledWorking)).toContain('A:1004');
+      expect(tag(bundledWorking)).toContain('A:1003');
+      expect(tag(bundledWorking)).not.toContain('B:1001');
+      expect(bundledWorking.totalCount).toBe(2);
+      expect(bundledWorking.items.find(row => row.ticketId === unassignedId)?.fields.has_msp_assignment).toBeUndefined();
+      expect(bundledWorking.items.find(row => row.ticketId === assignedId)?.fields.has_msp_assignment).toBeUndefined();
+      expect(bundledWorking.signals).toEqual({ escalatedUnassigned: 0, awaitingReply: 0 });
+      expect(bundledWorking.items.every(row => row.workspaceName === '(redacted workspace)')).toBe(true);
+      expect(bundledWorking.workspaces.every(workspace => workspace.name === '(redacted workspace)')).toBe(true);
+      expect((await rq('working', { signal: 'escalated_unassigned' })).items).toEqual([]);
+      expect((await rq('working', { signal: 'awaiting_reply' })).items).toEqual([]);
+      const bundledEmptySignal = await rq('working', { signal: 'awaiting_reply' });
+      expect(bundledEmptySignal.items).toEqual([]);
+      expect(bundledEmptySignal.workspaces.every(workspace => workspace.name === '(redacted workspace)')).toBe(true);
+      expect(JSON.stringify(bundledWorking)).not.toContain('Queue Tester');
+      expect(JSON.stringify(bundledWorking)).not.toContain('Customer Assignee');
+      const bundledAssignment = await getCoManagedTicketAssignment(db, tech, resource(A, 'a3'));
+      expect(bundledAssignment).not.toHaveProperty('mspAssignment');
+      expect(JSON.stringify(bundledAssignment)).not.toContain('Queue Tester');
+      const bundledDetails = await getCoManagedSharedTicketDetails(db, tech, resource(B, 'b1'));
+      expect(bundledDetails.fields.customer_assignee).toBeUndefined();
+      expect(JSON.stringify(bundledDetails)).not.toContain('Customer Assignee');
+      const bundledOversight = await rq('oversight', { state: 'all' });
+      expect(bundledOversight.totalCount).toBe(plainOversight.totalCount);
+      const bundledExport = await exportCoManagedTicketQueue(db, tech, { view: 'oversight', state: 'all' });
+      expect(bundledExport.find(row => row.ticketId === assignedId)?.fields.has_msp_assignment).toBeUndefined();
+      expect(bundledOversight.items.every(row => row.workspaceName === '(redacted workspace)')).toBe(true);
+      expect(bundledOversight.workspaces.every(workspace => workspace.name === '(redacted workspace)')).toBe(true);
+      expect(bundledExport.every(row => row.workspaceName === '(redacted workspace)')).toBe(true);
+      expect(JSON.stringify(bundledOversight)).not.toContain('Queue Tester');
+      expect(JSON.stringify(bundledExport)).not.toContain('Queue Tester');
+      expect(JSON.stringify(bundledExport)).not.toContain('Customer Assignee');
+      expect(await work(A, 'a4')).toEqual(storedBeforeRedaction.a4Work);
+      expect(await reference(unassignedId)).toEqual(storedBeforeRedaction.a4Reference);
+      expect(await ticketState(unassignedId)).toEqual(storedBeforeRedaction.a4Ticket);
+      expect(await work(A, 'a3')).toEqual(storedBeforeRedaction.a3Work);
+      expect(await reference(assignedId)).toEqual(storedBeforeRedaction.a3Reference);
+      expect(await ticketState(assignedId)).toEqual(storedBeforeRedaction.a3Ticket);
+      expect(await work(B, 'b1')).toEqual(storedBeforeRedaction.bWork);
+      expect(await reference(customerAssignedId, B.tenant, B.relationshipId)).toEqual(storedBeforeRedaction.bReference);
+      expect(await ticketState(customerAssignedId, B.tenant)).toEqual(storedBeforeRedaction.bTicket);
+
+      await db('authorization_bundle_assignments').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await db('authorization_bundle_rules').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: msp, bundle_id: bundleId }).update({ published_revision_id: null });
+      await db('authorization_bundle_revisions').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: msp, bundle_id: bundleId }).delete();
+
+      const beforeRelationshipRedaction = await expectVisibleSignals();
+      expect(tag(beforeRelationshipRedaction)).toEqual(expect.arrayContaining(['A:1004', 'A:1003', 'B:1001']));
+      expect(await work(A, 'a4')).toEqual(storedBeforeRedaction.a4Work);
+      expect(await reference(unassignedId)).toEqual(storedBeforeRedaction.a4Reference);
+      expect(await ticketState(unassignedId)).toEqual(storedBeforeRedaction.a4Ticket);
+      expect(await work(A, 'a3')).toEqual(storedBeforeRedaction.a3Work);
+      expect(await reference(assignedId)).toEqual(storedBeforeRedaction.a3Reference);
+      expect(await ticketState(assignedId)).toEqual(storedBeforeRedaction.a3Ticket);
+      expect(await work(B, 'b1')).toEqual(storedBeforeRedaction.bWork);
+      expect(await reference(customerAssignedId, B.tenant, B.relationshipId)).toEqual(storedBeforeRedaction.bReference);
+      expect(await ticketState(customerAssignedId, B.tenant)).toEqual(storedBeforeRedaction.bTicket);
+      await db('co_management_relationships').where({ tenant: A.tenant, relationship_id: A.relationshipId }).update({ redacted_fields: ['tickets.assignee_name'] });
+      await db('co_management_relationships').where({ tenant: B.tenant, relationship_id: B.relationshipId }).update({ redacted_fields: ['values.organization_name'] });
+
+      const tightenedAssignment = await getCoManagedTicketAssignment(db, tech, resource(A, 'a3'));
+      expect(tightenedAssignment).not.toHaveProperty('mspAssignment');
+      expect(JSON.stringify(tightenedAssignment)).not.toContain('Queue Tester');
+      const tightenedDetails = await getCoManagedSharedTicketDetails(db, tech, resource(B, 'b1'));
+      expect(tightenedDetails.fields.customer_assignee).toEqual({ name: 'Customer Assignee' });
+      const tightenedWorking = await rq('working', { state: 'all' });
+      expect(tag(tightenedWorking)).toContain('A:1004');
+      expect(tag(tightenedWorking)).toContain('A:1003');
+      expect(tag(tightenedWorking)).not.toContain('B:1001');
+      expect(tightenedWorking.totalCount).toBe(2);
+      expect(tightenedWorking.signals).toEqual({ escalatedUnassigned: 0, awaitingReply: 0 });
+      expect((await rq('working', { signal: 'escalated_unassigned' })).items).toEqual([]);
+      expect((await rq('working', { signal: 'awaiting_reply' })).items).toEqual([]);
+      const tightenedOversight = await rq('oversight', { state: 'all' });
+      expect(tightenedOversight.items.find(row => row.tenant === B.tenant)?.workspaceName).toBe('(redacted workspace)');
+      expect(tightenedOversight.items.find(row => row.tenant === A.tenant)?.workspaceName).toBe('Customer A');
+      expect(tightenedOversight.workspaces.find(workspace => workspace.tenant === B.tenant)?.name).toBe('(redacted workspace)');
+      expect(tightenedOversight.workspaces.find(workspace => workspace.tenant === A.tenant)?.name).toBe('Customer A');
+      expect(tightenedOversight.totalCount).toBe(plainOversight.totalCount);
+      expect(tightenedOversight.openCount).toBe(plainOversight.openCount);
+      expect(tightenedWorking.assignedRelationshipCount).toBe(plainWorking.assignedRelationshipCount);
+      const exported = await exportCoManagedTicketQueue(db, tech, { view: 'oversight', state: 'all' });
+      expect(exported.find(row => row.tenant === B.tenant)?.workspaceName).toBe('(redacted workspace)');
+      expect(exported.find(row => row.tenant === A.tenant)?.workspaceName).toBe('Customer A');
+      expect(exported.map(row => row.ticketId)).toEqual(expect.arrayContaining([unassignedId, assignedId, customerAssignedId]));
+      expect(exported.find(row => row.ticketId === assignedId)?.fields.has_msp_assignment).toBeUndefined();
+      expect(exported.find(row => row.ticketId === customerAssignedId)?.fields.has_msp_assignment).toBeUndefined();
+      expect(await work(A, 'a4')).toEqual(storedBeforeRedaction.a4Work);
+      expect(await reference(unassignedId)).toEqual(storedBeforeRedaction.a4Reference);
+      expect(await ticketState(unassignedId)).toEqual(storedBeforeRedaction.a4Ticket);
+      expect(await work(A, 'a3')).toEqual(storedBeforeRedaction.a3Work);
+      expect(await reference(assignedId)).toEqual(storedBeforeRedaction.a3Reference);
+      expect(await ticketState(assignedId)).toEqual(storedBeforeRedaction.a3Ticket);
+      expect(await work(B, 'b1')).toEqual(storedBeforeRedaction.bWork);
+      expect(await reference(customerAssignedId, B.tenant, B.relationshipId)).toEqual(storedBeforeRedaction.bReference);
+      expect(await ticketState(customerAssignedId, B.tenant)).toEqual(storedBeforeRedaction.bTicket);
+      await expect(getCoManagedSharedTicketDetails(db, A.admin, resource(B, 'b1'))).rejects.toThrow();
+      await expect(getCoManagedTicketAssignment(db, A.admin, resource(B, 'b1'))).rejects.toThrow();
+      await expect(getCoManagedSharedTicketDetails(db, tech, { ...resource(B, 'b1'), id: unassignedId })).rejects.toThrow();
+    } finally {
+      await db('authorization_bundle_assignments').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await db('authorization_bundle_rules').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: msp, bundle_id: bundleId }).update({ published_revision_id: null });
+      await db('authorization_bundle_revisions').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: msp, bundle_id: bundleId }).delete();
+      await Promise.all([A, B].map((c, index) => db('co_management_relationships').where({ tenant: c.tenant, relationship_id: c.relationshipId })
+        .update({ redacted_fields: previousPolicies[index].redacted_fields ?? [] })));
+      await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: unassignedId }).delete();
+      await db('co_management_ticket_handoffs').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: unassignedId }).delete();
+      await db('co_management_ticket_work').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: unassignedId }).delete();
+      await db('co_management_ticket_handoffs').where({ tenant: A.tenant, relationship_id: A.relationshipId, operation_id: a3EscalationId }).delete();
+      await db('co_management_ticket_work').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).update(withoutTenant(a3Work));
+      await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).update(withoutTenant(a3ReferenceBefore));
+      await db('tickets').where({ tenant: A.tenant, ticket_id: unassignedId }).update({ status_id: a4Ticket.status_id, is_closed: a4Ticket.is_closed });
+      await db('tickets').where({ tenant: A.tenant, ticket_id: assignedId }).update({ response_state: a3Ticket.response_state });
+      await db('users').where({ tenant: msp, user_id: tech.userId }).update(priorTechName);
+      if (bWork) await db('co_management_ticket_work').where({ tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).update(withoutTenant(bWork));
+      if (bReference) await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).update(withoutTenant(bReference));
+      await db('tickets').where({ tenant: B.tenant, ticket_id: customerAssignedId }).update({ assigned_to: bTicket.assigned_to, response_state: bTicket.response_state });
+      await db('users').where({ tenant: B.tenant, user_id: B.admin.userId }).update(priorCustomerAssigneeName);
+    }
+  }, 120_000);
   // Last on purpose: these cases mutate relationship.redacted_fields and always restore it.
   describe('relationship redacted_fields apply to the queue, its search, sort, counts, chooser and export', { shuffle: false }, () => {
     const redactFor = (c: Customer, fields: string[]) =>
@@ -489,7 +726,7 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
     it('the export action\'s CSV bytes omit A\'s redacted title and workspace name, and keep B\'s', async () => {
       // The CSV is built by the server action (unparseCSV over the queue read), so assert at that level. Only the
       // auth/capability/connection seams are replaced; the queue read, redaction SQL and CSV builder are real.
-      vi.doMock('@alga-psa/auth', async importOriginal => ({ ...(await importOriginal<any>()), withAuth: (fn: any) => (...args: any[]) => fn({ user_id: tech.userId, user_type: 'internal' }, { tenant: msp }, ...args) }));
+      vi.doMock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: tech.userId, user_type: 'internal' }, { tenant: msp }, ...args) }));
       vi.doMock('@alga-psa/core/capability/server', () => ({ requireCapabilityForAction: async () => undefined }));
       vi.doMock('@alga-psa/db', async importOriginal => ({ ...(await importOriginal<any>()), createTenantKnex: async () => ({ knex: db }) }));
       vi.doMock('../../lib/co-managed/browserActor', () => ({ coManagedBrowserActor: async () => tech }));

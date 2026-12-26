@@ -52,4 +52,39 @@ describe('contact list view adapter', () => {
     expect(baseline.filters).toEqual({ status: 'active' });
     expect(baseline.sort).toEqual({ by: 'full_name', direction: 'asc' });
   });
+
+  const A = '11111111-1111-4111-8111-111111111111';
+  const B = '22222222-2222-4222-8222-222222222222';
+
+  it('round-trips the client filter and flags a changed client', () => {
+    const live = {
+      filters: { status: 'active' as const, clientIds: [A, B] },
+      sort: { by: 'full_name', direction: 'asc' as const },
+      pageSize: 25,
+    };
+    const stored = schema.parse(adapter.capture(live)) as ReturnType<typeof adapter.capture>;
+    expect(stored.filters).toEqual(live.filters);
+    const applied = adapter.apply(stored, { ...live, filters: {} });
+    expect(applied.filters.clientIds).toEqual([A, B]);
+    expect(adapter.differs(applied, stored)).toBe(false);
+    expect(adapter.differs({ ...applied, filters: { ...applied.filters, clientIds: [A] } }, stored)).toBe(true);
+  });
+
+  it('drops a client that is not known, but keeps it while clients are unverified', () => {
+    const settings = { filters: { clientIds: [A, B] } };
+    const verified = createContactListViewAdapter({ defaultPageSize: 10, knownClientIds: new Set([A]) });
+    expect(verified.sanitize(settings)).toEqual({
+      settings: { filters: { clientIds: [A] } },
+      dropped: [{ field: 'clientIds', count: 1 }],
+    });
+    expect(adapter.sanitize(settings)).toEqual({ settings, dropped: [] });
+  });
+
+  it.each([{ filters: { status: 'inactive', tags: ['vip'] } }, {}])('still applies a view stored before the client filter: %j', (stored) => {
+    const parsed = schema.parse(stored) as ReturnType<typeof adapter.capture>;
+    const applied = adapter.apply(adapter.sanitize(parsed).settings, {
+      filters: { clientIds: [A] }, sort: { by: 'email', direction: 'desc' }, pageSize: 25,
+    });
+    expect(applied.filters).toEqual({ status: 'active', ...stored.filters });
+  });
 });

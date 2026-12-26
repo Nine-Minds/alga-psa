@@ -8,7 +8,7 @@ describe('/msp/email-logs route', () => {
     const contents = await fs.readFile(filePath, 'utf8');
 
     expect(contents).toContain('export default');
-    expect(contents).toContain('Email Logs');
+    expect(contents).toContain('Email logs');
     expect(contents).not.toContain('FeatureFlagPageWrapper');
   });
 });

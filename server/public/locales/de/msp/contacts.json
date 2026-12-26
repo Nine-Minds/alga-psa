@@ -13,8 +13,6 @@
       "reactivate": "Reaktivieren",
       "remove": "Entfernen",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -39,7 +37,11 @@
     "addContact": "+ Kontakt hinzufügen",
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
+    "clientFilter": {
+      "placeholder": "Alle Kunden"
+    },
     "resetFilters": "Zurücksetzen",
+    "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
     "thisContact": "dieser Kontakt",
@@ -94,11 +96,9 @@
   "contactDetails": {
     "title": "Kontaktdetails",
     "description": "Kontakt-Detailansicht mit Tabs, Inline-Bearbeitung, Portalzugriff, Tags und Notizen",
-    "backToContacts": "Zurück zu Kontakten",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Zum Kontakt",
-      "saveChanges": "Änderungen speichern"
+      "goToContact": "Zum Kontakt"
     },
     "tabs": {
       "details": "Details",
@@ -195,8 +195,7 @@
       "nameRequired": "Name ist erforderlich",
       "emailRequired": "E-Mail ist erforderlich",
       "invalidEmail": "Ungültiges E-Mail-Format",
-      "processingCsv": "Fehler bei der Verarbeitung der CSV-Daten",
-      "importFailed": "Import fehlgeschlagen"
+      "processingCsv": "Fehler bei der Verarbeitung der CSV-Daten"
     },
     "importOptions": {
       "updateExisting": {
@@ -209,20 +208,16 @@
       }
     },
     "results": {
-      "title": "Importergebnisse",
       "downloadFailedRecords": "Fehlerhafte Datensätze herunterladen"
     },
     "table": {
       "status": "Status",
       "name": "Name",
       "email": "E-Mail",
-      "message": "Meldung",
       "exists": "Vorhanden",
       "issues": "Probleme"
     },
     "tooltips": {
-      "importSuccessful": "Import erfolgreich",
-      "importFailed": "Import fehlgeschlagen",
       "validReady": "Gültig - Bereit zum Import",
       "invalidHasErrors": "Ungültig - Enthält Fehler"
     },
@@ -256,15 +251,6 @@
       "totalRecords": "Datensätze gesamt:",
       "valid": "Gültig:",
       "invalid": "Ungültig:"
-    },
-    "importing": {
-      "title": "Kontakte werden importiert",
-      "processing": "Verarbeitung: {{current}} von {{total}}",
-      "currentItem": "Aktuell wird verarbeitet: {{item}}"
-    },
-    "complete": {
-      "title": "Import abgeschlossen",
-      "successMessage": "{{count}} Kontakte erfolgreich importiert"
     },
     "confirmUpdate": {
       "title": "Vorhandene Kontakte aktualisieren",
@@ -311,11 +297,20 @@
       "customTypeSearchPlaceholder": "Benutzerdefinierten E-Mail-Typ suchen oder eingeben...",
       "customTypeEmpty": "Keine passenden benutzerdefinierten E-Mail-Typen.",
       "customTypeUseValue": "\"{{value}}\" verwenden"
+    },
+    "validation": {
+      "enterEmail": "Geben Sie eine E-Mail-Adresse ein.",
+      "enterValidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "enterCustomLabel": "Geben Sie eine eigene E-Mail-Bezeichnung ein.",
+      "useTypePicker": "Verwenden Sie für diese Bezeichnung die Standard-Typauswahl.",
+      "matchesPrimary": "Die zusätzliche E-Mail-Adresse darf nicht mit der primären E-Mail-Adresse übereinstimmen.",
+      "duplicate": "Zusätzliche E-Mail-Adressen müssen eindeutig sein.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefonnummern",
-    "description": "Telefonnummern-Editor mit Typverwaltung, Validierung, Standardwerten und Erweiterungsunterstützung",
+    "description": "Fügen Sie eine oder mehrere Telefonnummern hinzu und wählen Sie genau eine Standardnummer.",
     "actions": {
       "addPhone": "Telefon hinzufügen"
     },
@@ -366,7 +361,7 @@
     "boardCount_one": "{{count}} Board",
     "boardCount_other": "{{count}} Boards",
     "title": "Portalzugriff",
-    "description": "Verwaltung des Kundenportalzugriffs für einen Kontakt, einschließlich Einladungen und Rollenaktualisierungen",
+    "description": "Zugriff auf das Kundenportal und Berechtigungen für diesen Kontakt verwalten",
     "loadingDescription": "Portalinformationen werden geladen...",
     "information": "Einladungs-E-Mails werden über das E-Mail-System Ihrer Organisation versendet. Antworten gehen an die Standard-E-Mail-Adresse des Kundenstandorts.",
     "activeAccess": "Portalzugriff aktiv",
@@ -379,7 +374,7 @@
     },
     "portalAdmin": {
       "label": "Portaladministrator",
-      "helper": "Wenn aktiviert, wird der Benutzer mit der Rolle Kundenadministrator erstellt. Wenn deaktiviert, erhält er die Rolle Kundenbenutzer."
+      "helper": "Einladungen verwenden bei aktivierter Einstellung die Rolle Kundenadministrator und bei deaktivierter Einstellung Kundenbenutzer. Registrierung und Bereitstellung verwenden die jeweils zugewiesene Rolle."
     },
     "roles": {
       "label": "Portalrollen",
@@ -496,7 +491,8 @@
       "role": "Rolle",
       "rolePlaceholder": "z. B. Manager, Entwickler usw.",
       "notes": "Notizen",
-      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu..."
+      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu...",
+      "client": "Kunde *"
     },
     "status": {
       "label": "Status",
@@ -534,7 +530,13 @@
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "invalidReferencePrefix": "Ungültige Referenz:",
-      "systemPrefix": "Systemfehler:"
+      "systemPrefix": "Systemfehler:",
+      "clientRequired": "Kunde ist erforderlich"
+    },
+    "duplicate": {
+      "message": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits.",
+      "existing": "Vorhandener Kontakt: {{name}}",
+      "useExisting": "Vorhandenen Kontakt verwenden"
     }
   },
   "contactDetailsEdit": {
@@ -925,7 +927,8 @@
       "cancel": "Abbrechen",
       "empty": "Noch keine Notizen",
       "add": "Notizen hinzufügen"
-    }
+    },
+    "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "errors": {
     "contact": {
@@ -979,6 +982,7 @@
       "groupInUse": "Die Sichtbarkeitsgruppe kann nicht gelöscht werden, solange sie Kontakten zugewiesen ist",
       "importEmailInvalid": "Ungültiges E-Mail-Format für Kontakt: {{name}}",
       "importClientMissing": "Kunde für Kontakt nicht gefunden: {{name}}",
+      "importClientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
       "invalidEmailValue": "Ungültiges E-Mail-Format: {{email}}",
       "invalidData": "Ungültige Kontaktdaten",
       "phoneExtensionInvalid": "Telefon {{index}}: Geben Sie eine gültige Durchwahl ein",
@@ -995,6 +999,7 @@
       "portalAdminUpdateFailed": "Der Portaladministratorstatus konnte nicht aktualisiert werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "userLoadFailed": "Benutzer konnte nicht abgerufen werden",
       "sharedMailboxAdmin": "Kontakte freigegebener Postfächer können keine Kundenadministratoren sein.",
+      "portalAdminRoleManaged": "Dieser Kontakt hat einen Portalbenutzer, daher wird der Portal-Administratorzugriff über die Rolle dieses Benutzers gesteuert.",
       "createFailed": "Beim Erstellen des Kontakts ist ein unerwarteter Fehler aufgetreten",
       "importDuplicateEmail": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits: {{value}}",
       "importDuplicateName": "Ein Kontakt mit diesem Namen existiert bereits: {{value}}",
@@ -1002,6 +1007,7 @@
         "readContacts": "Kontakte können nicht gelesen werden",
         "deleteContacts": "Kontakte können nicht gelöscht werden",
         "createContacts": "Kontakte können nicht erstellt werden",
+        "setClientDefaultContact": "Der Standardkontakt des Kunden kann nicht festgelegt werden",
         "updateContacts": "Kontakte können nicht aktualisiert werden",
         "managePhoneTypes": "Telefontypen können nicht verwaltet werden",
         "updateClientUsers": "Sie haben keine Berechtigung, Kundenbenutzer zu aktualisieren",
@@ -1010,7 +1016,10 @@
       "field": "Feld",
       "locationClientMismatch": "Dieser Standort gehört zu einem anderen Kunden.",
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
-      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile"
+      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
+      "importWorkArrangementInvalid": "Die Arbeitsform muss „on_site“, „hybrid“ oder „remote“ sein",
+      "importEmailLabelRepeated": "Der E-Mail-Typ „{{label}}“ kommt in dieser Zeile mehrmals vor",
+      "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
     }
   },
   "portal": {

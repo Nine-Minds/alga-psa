@@ -36,6 +36,7 @@ import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
+import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import {
   buildDocumentExpressionPathOptions,
@@ -86,17 +87,27 @@ type BindingOption = {
   path: string;
   label: string;
   category: InvoiceFieldCategory;
+  documentLabel: string;
   description: string;
   searchText: string;
 };
 
-const toBindingOption = (option: SharedExpressionPathOption): BindingOption | null => {
+const toBindingOption = (
+  option: SharedExpressionPathOption,
+  translate: (key: string, fallback: string, path: string) => string,
+): BindingOption | null => {
   const described = describeBindingOption(option);
   if (!described) return null;
+  const fallback = designerLabelFallback(described.label);
+  const label = translate(designerFieldTranslationKey(option.path, 'label'), fallback, option.path);
+  const description = translate(designerFieldTranslationKey(option.path, 'description'), described.description, option.path);
   return {
     path: option.path,
     ...described,
-    searchText: `${described.label} ${option.path} ${described.description} ${described.category}`.toLowerCase(),
+    documentLabel: label === fallback ? described.label : label,
+    label,
+    description,
+    searchText: `${label} ${option.path} ${description} ${described.category}`.toLowerCase(),
   };
 };
 
@@ -115,7 +126,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
   const options = useMemo(() => {
     const byPath = new Map<string, BindingOption>();
     buildDocumentExpressionPathOptions({ mode: 'template', includeRootPaths: false, documentKind })
-      .map(toBindingOption)
+      .map((option) => toBindingOption(option, (key, fallback, path) => t(key, { defaultValue: fallback, path })))
       .forEach((option) => {
         if (option && !byPath.has(option.path)) byPath.set(option.path, option);
       });
@@ -123,7 +134,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
     return Array.from(byPath.values())
       .filter((option) => normalized.length === 0 || option.searchText.includes(normalized))
       .slice(0, 50);
-  }, [documentKind, query]);
+  }, [documentKind, query, t]);
 
   const choose = (path: string) => {
     onInsert(path);
@@ -172,6 +183,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
         {options.map((option) => (
           <button
             key={option.path}
+            id={`${domId}-option-${option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
             type="button"
             role="option"
             aria-selected={false}
@@ -233,7 +245,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
       includeRootPaths: false,
       documentKind,
     })
-      .map(toBindingOption)
+      .map((option) => toBindingOption(option, (key, fallback, path) => t(key, { defaultValue: fallback, path })))
       .filter((option): option is BindingOption => option !== null)
       .filter((option) => {
         if (seen.has(option.path)) {
@@ -248,7 +260,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         }
         return left.label.localeCompare(right.label);
       });
-  }, [documentKind]);
+  }, [documentKind, t]);
 
   const filteredOptions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -274,16 +286,20 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
     const shouldSyncPlaceholder =
       currentPlaceholder.length === 0 || currentPlaceholder === autoPlaceholderLabel;
     if (shouldSyncPlaceholder) {
-      applyNormalized('metadata.placeholder', option.label, false);
+      applyNormalized('metadata.placeholder', option.documentLabel, false);
     }
     // Format, label and layer name follow the binding as one undo step (shared with the FIELDS tab).
-    rebindDataField(nodeId, option.path, option.label);
+    rebindDataField(nodeId, option.path, option.documentLabel);
     setQuery('');
   };
 
   const resultsRef = React.useRef<HTMLDivElement | null>(null);
 
-  const currentLabel = normalizedBinding ? resolveDocumentFieldLabel(normalizedBinding) : t('designer.inspector.binding.noFieldSelected', { defaultValue: 'No field selected' });
+  const currentLabel = normalizedBinding
+    ? t(designerFieldTranslationKey(normalizedBinding, 'label'), {
+        defaultValue: designerLabelFallback(resolveDocumentFieldLabel(normalizedBinding)),
+      })
+    : t('designer.inspector.binding.noFieldSelected', { defaultValue: 'No field selected' });
 
   if (customMode) {
     return (
@@ -303,6 +319,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
           {t('designer.inspector.binding.customHint', { defaultValue: 'Type any binding path when the field you need is not listed.' })}
         </p>
         <button
+          id={`${domId}-use-picker`}
           type="button"
           className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
           data-automation-id={`${domId}-use-picker`}
@@ -323,9 +340,9 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         {label}
       </label>
       <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))]">
-        <div className="text-[10px] uppercase tracking-wide text-slate-500">{t('designer.inspector.binding.current', { defaultValue: 'Current' })}</div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('designer.inspector.binding.current', { defaultValue: 'Current' })}</div>
         <div className="text-sm font-medium text-slate-800 dark:text-slate-200">{currentLabel}</div>
-        <div className="text-[11px] font-mono text-slate-500">{normalizedBinding || t('designer.inspector.binding.unbound', { defaultValue: 'Unbound' })}</div>
+        <div className="text-[11px] font-mono text-muted-foreground">{normalizedBinding || t('designer.inspector.binding.unbound', { defaultValue: 'Unbound' })}</div>
       </div>
       <Input
         id={`${domId}-search`}
@@ -352,16 +369,19 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         data-automation-id={`${domId}-results`}
       >
         {filteredOptions.length === 0 ? (
-          <p className="text-[11px] text-slate-500">{t('designer.inspector.binding.noMatches', { defaultValue: 'No matching fields.' })}</p>
+          <p className="text-[11px] text-muted-foreground">{t('designer.inspector.binding.noMatches', { defaultValue: 'No matching fields.' })}</p>
         ) : (
           Object.entries(groupedOptions).map(([category, categoryOptions]) => (
             <div key={category} className="space-y-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{category}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
+              </p>
               {categoryOptions.map((option) => {
                 const selected = option.path === normalizedBinding;
                 return (
                   <button
                     key={option.path}
+                    id={`${domId}-option-${option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                     type="button"
                     role="option"
                     aria-selected={selected}
@@ -396,6 +416,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         )}
       </div>
       <button
+        id={`${domId}-use-custom`}
         type="button"
         className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
         data-automation-id={`${domId}-use-custom`}
@@ -663,7 +684,24 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   );
   const translateOption = useCallback(
     (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, optionLabel: string) =>
-      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue}`, { defaultValue: optionLabel }),
+      // A key cannot end in an empty segment, so the "unset" option is keyed as `default`.
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue || 'default'}`, { defaultValue: optionLabel }),
+    [t],
+  );
+  const translateTooltip = useCallback(
+    (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, tooltip: string) =>
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.tooltips.${optionValue}`, { defaultValue: tooltip }),
+    [t],
+  );
+  const translatePlaceholder = useCallback(
+    (panel: DesignerInspectorPanel, field: Extract<DesignerInspectorField, { kind: 'string' | 'textarea' }>) =>
+      field.placeholder && field.placeholderIsText
+        ? t(`designer.schema.panels.${panel.id}.fields.${field.id}.placeholder`, {
+            defaultValue: field.placeholder,
+            // The text block's hint shows the token syntax itself.
+            binding: { path: '{{binding.path}}' },
+          })
+        : field.placeholder,
     [t],
   );
   const setNodeProp = useInvoiceDesignerStore((state) => state.setNodeProp);
@@ -802,7 +840,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
           <Input
             id={domId}
             value={valueAsString}
-            placeholder={examplePlaceholder(field.placeholder)}
+            placeholder={examplePlaceholder(translatePlaceholder(panel, field))}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -827,7 +865,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             id={domId}
             className="w-full border border-slate-300 rounded-md px-2 py-1 text-sm"
             value={valueAsString}
-            placeholder={field.placeholder}
+            placeholder={translatePlaceholder(panel, field)}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -909,8 +947,9 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             {field.options.map((option) => {
               const Icon = option.icon;
               const isSelected = option.value === valueAsString;
+              const optionLabel = translateOption(panel, field, option.value, option.label);
               return (
-                <Tooltip key={option.value} content={option.tooltip ?? option.label}>
+                <Tooltip key={option.value} content={option.tooltip ? translateTooltip(panel, field, option.value, option.tooltip) : optionLabel}>
                   <button
                     type="button"
                     onClick={() => setNodeProp(node.id, field.path, option.value, true)}
@@ -921,11 +960,11 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                     ].join(' ')}
                     aria-pressed={isSelected}
-                    aria-label={`${translateFieldLabel(panel, field)}: ${option.label}`}
+                    aria-label={`${translateFieldLabel(panel, field)}: ${optionLabel}`}
                     data-automation-id={`designer-inspector-icon-enum-${field.id}-${option.value}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
-                    <span className="text-[10px] leading-none">{translateOption(panel, field, option.value, option.label)}</span>
+                    <span className="text-[10px] leading-none">{optionLabel}</span>
                   </button>
                 </Tooltip>
               );

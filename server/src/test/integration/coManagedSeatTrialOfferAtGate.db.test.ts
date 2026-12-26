@@ -15,6 +15,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { buildMergedEeMigrationsDir } from '../../../test-utils/eeMigrations';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { createClient, createTenant, createUser, ensureContactWithEmail } from '../../../test-utils/testDataFactory';
 
 const holder = vi.hoisted(() => ({ db: null as unknown as Knex, user: { user_id: 'admin', tenant: '', user_type: 'internal' } }));
@@ -73,7 +74,7 @@ describeDb('co-managed Seat trial resolves the offer at the gate (database catal
     await db('tenants').where({ tenant: sponsor }).update({ billing_source: 'stripe', plan: 'pro', licensed_user_count: 1 });
     holder.user.tenant = sponsor;
     holder.user.user_id = await createUser(db, sponsor);
-    const [customer] = await db('stripe_customers').insert({ tenant: sponsor, stripe_customer_external_id: 'cus_' + sponsor, email: 'msp@example.test' }).returning('*');
+    const customer = await insertBoundStripeCustomer(db, { tenant: sponsor, stripe_customer_external_id: 'cus_' + sponsor, email: 'msp@example.test' });
     const [product] = await db('stripe_products').insert({ tenant: sponsor, stripe_product_external_id: 'prod_' + sponsor, name: 'Pro', product_type: 'license' }).returning('*');
     const [price] = await db('stripe_prices').insert({ tenant: sponsor, stripe_price_external_id: 'price_' + sponsor,
       stripe_product_id: product.stripe_product_id, unit_amount: 2900 }).returning('*');

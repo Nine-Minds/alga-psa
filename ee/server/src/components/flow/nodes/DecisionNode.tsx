@@ -85,6 +85,7 @@ const DecisionNode = memo(({ data, id }: NodeProps<DecisionNodeData>) => {
       <div className="flex justify-between items-center mb-2">
         <div className="rounded-full w-3 h-3 bg-[#00ffff]" />
         <div className="ml-2">
+          {/* i18n-literal: unused screen */}
           <div className="text-lg font-bold">Decision: {nodeData.label}</div>
         </div>
       </div>
@@ -97,6 +98,7 @@ const DecisionNode = memo(({ data, id }: NodeProps<DecisionNodeData>) => {
       
       {Object.entries(nodeData.conditions).map(([outputKey, condition], index) => (
         <div key={outputKey} className="mt-2 relative">
+          {/* i18n-literal: unused screen */}
           <label className="block text-sm font-medium text-gray-300">Condition {index + 1}</label>
           <Picker
             label={t('flow.nodes.decision.type')}
@@ -126,6 +128,7 @@ const DecisionNode = memo(({ data, id }: NodeProps<DecisionNodeData>) => {
         onClick={addCondition}
         className="mt-2 px-4 py-2 border border-transparent text-sm font-medium rounded-md text-[#2a2a3c] bg-[#00ffff] hover:bg-[#00cccc] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00ffff]"
       >
+        {/* i18n-literal: unused screen */}
         Add Condition
       </button>
 

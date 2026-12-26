@@ -44,8 +44,6 @@ describe('ContractTemplateDetail i18n wiring contract', () => {
       'templateDetail.loadingTemplate',
       'templateDetail.templateNotFound',
       'templateDetail.failedToLoadTemplate',
-      'templateDetail.backToTemplatesArrow',
-      'templateDetail.backToTemplates',
       'templateDetail.templateBadge',
       'templateDetail.templateSnapshotTitle',
       'contractDetail.tabs.lines',

@@ -17,8 +17,6 @@
     "refresh": "Refresh",
     "remove": "Remove",
     "reset": "Reset",
-    "save": "Save",
-    "saving": "Saving...",
     "success": "Success",
     "update": "Update",
     "yes": "Yes",
@@ -28,31 +26,32 @@
   "dashboard": {
     "title": "Billing",
     "beta": {
-      "title": "Beta Release",
+      "title": "Beta release",
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
-    "backToPresets": "Back to Contract Line Presets List",
-    "quoteTemplatesHeading": "Quote Templates",
+    "quoteTemplatesHeading": "Quote templates",
     "tabs": {
       "quotes": "Quotes",
-      "quoteLayouts": "Quote Layouts",
-      "quoteTemplates": "Quote Templates",
-      "clientContracts": "Client Contracts",
-      "accountingExports": "Accounting Exports",
-      "contractTemplates": "Contract Templates",
+      "quoteLayouts": "Quote layouts",
+      "quoteTemplates": "Quote templates",
+      "clientContracts": "Client contracts",
+      "accountingExports": "Accounting exports",
+      "contractTemplates": "Contract templates",
       "invoicing": "Invoicing",
-      "invoiceLayouts": "Invoice Layouts",
+      "invoiceLayouts": "Invoice layouts",
       "taxRates": "Tax",
-      "contractLinePresets": "Contract Line Presets",
-      "billingCycles": "Billing Cycles",
-      "servicePeriods": "Service Periods",
-      "usageTracking": "Usage Tracking",
+      "contractLinePresets": "Contract line presets",
+      "billingCycles": "Billing cycles",
+      "servicePeriods": "Service periods",
+      "usageTracking": "Usage tracking",
       "reports": "Reports",
-      "serviceTypes": "Service Types",
-      "serviceCategories": "Service Categories",
+      "serviceTypes": "Service types",
+      "serviceCategories": "Service categories",
       "serviceCatalog": "Services",
-      "products": "Products"
+      "products": "Products",
+      "payments": "Payments",
+      "marketplaceIssues": "Issue queue"
     }
   },
   "overview": {
@@ -62,32 +61,32 @@
     },
     "metrics": {
       "activeContractLines": {
-        "title": "Active Contract Lines",
-        "subtitle": "Active Contract Lines"
+        "title": "Active contract lines",
+        "subtitle": "Active contract lines"
       },
       "billingClients": {
-        "title": "Billing Clients",
-        "subtitle": "Total Clients"
+        "title": "Billing clients",
+        "subtitle": "Total clients"
       },
       "monthlyRevenue": {
-        "title": "Monthly Revenue",
-        "subtitle": "Current Month"
+        "title": "Monthly revenue",
+        "subtitle": "Current month"
       },
       "activeServices": {
-        "title": "Active Services",
-        "subtitle": "In Catalog"
+        "title": "Active services",
+        "subtitle": "In catalog"
       },
       "outstandingAmount": {
-        "title": "Outstanding Amount",
-        "subtitle": "Unpaid Invoices"
+        "title": "Outstanding amount",
+        "subtitle": "Unpaid invoices"
       },
       "creditBalance": {
-        "title": "Credit Balance",
-        "subtitle": "Total Credits"
+        "title": "Credit balance",
+        "subtitle": "Total credits"
       },
       "pendingApprovals": {
-        "title": "Pending Approvals",
-        "subtitle": "Time Entries"
+        "title": "Pending approvals",
+        "subtitle": "Time entries"
       }
     },
     "states": {
@@ -98,39 +97,39 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Monthly Activity",
+        "title": "Monthly activity",
         "subtitle": "Billable hours this month"
       },
       "serviceCatalog": {
-        "title": "Service Catalog Management",
+        "title": "Service catalog management",
         "description": "Manage your service offerings, pricing, and billing configurations",
-        "activeServicesLabel": "Active Services",
-        "button": "Manage Service Catalog"
+        "activeServicesLabel": "Active services",
+        "button": "Manage service catalog"
       }
     },
     "features": {
       "paymentProcessing": {
-        "title": "Payment Processing",
+        "title": "Payment processing",
         "description": "Track and manage client payments, process refunds, and handle payment disputes"
       },
       "billingCycles": {
-        "title": "Billing Cycles",
+        "title": "Billing cycles",
         "description": "Manage client billing schedules, cadence defaults, and invoice frequency settings"
       },
       "servicePeriods": {
-        "title": "Service Periods",
+        "title": "Service periods",
         "description": "Review recurring service periods and understand how invoice windows group them"
       },
       "invoiceManagement": {
-        "title": "Invoice Management",
+        "title": "Invoice management",
         "description": "Generate invoice windows for recurring service periods and create manual or prepayment documents when financial handling differs from recurring coverage"
       },
       "overduePayments": {
-        "title": "Overdue Payments",
+        "title": "Overdue payments",
         "description": "Monitor and follow up on overdue payments and payment reminders"
       },
       "serviceCatalog": {
-        "title": "Service Catalog",
+        "title": "Service catalog",
         "description": "Manage your service offerings, pricing, and contracts"
       }
     },
@@ -143,11 +142,11 @@
   "usage": {
     "bucketLoadError": "Bucket balances could not be loaded. Retry to see the current balances.",
     "retryBucketBalances": "Retry bucket balances",
-    "bucketHoursOverview": "Bucket Hours Overview",
-    "usageRecords": "Usage Records",
+    "bucketHoursOverview": "Bucket hours overview",
+    "usageRecords": "Usage records",
     "actions": {
-      "addUsage": "Add Usage",
-      "updateUsage": "Update Usage",
+      "addUsage": "Add usage",
+      "updateUsage": "Update usage",
       "edit": "Edit",
       "delete": "Delete",
       "resetFilters": "Reset"
@@ -157,33 +156,33 @@
       "service": "Service",
       "clientPlaceholder": "Filter by client",
       "servicePlaceholder": "Filter by service",
-      "allClients": "All Clients",
-      "allServices": "All Services"
+      "allClients": "All clients",
+      "allServices": "All services"
     },
     "table": {
       "client": "Client",
       "service": "Service",
       "quantity": "Quantity",
-      "usageDate": "Usage Date",
-      "contractLine": "Contract Line",
+      "usageDate": "Usage date",
+      "contractLine": "Contract line",
       "actions": "Actions",
-      "defaultContractLine": "Default Contract Line",
-      "contractLineLabel": "Contract Line: {{id}}..."
+      "defaultContractLine": "Default contract line",
+      "contractLineLabel": "Contract line: {{id}}..."
     },
     "states": {
       "loadingRecords": "Loading usage records",
       "noActiveBucketPlans": "No active bucket plans found."
     },
     "dialog": {
-      "addTitle": "Add Usage Record",
-      "editTitle": "Edit Usage Record",
+      "addTitle": "Add usage record",
+      "editTitle": "Edit usage record",
       "fields": {
         "client": "Client",
         "service": "Service",
         "quantity": "Quantity",
-        "usageDate": "Usage Date",
-        "comments": "Comments (Optional)",
-        "contractLine": "Contract Line"
+        "usageDate": "Usage date",
+        "comments": "Comments (optional)",
+        "contractLine": "Contract line"
       },
       "servicePlaceholder": "Select service"
     },
@@ -202,7 +201,7 @@
       "noEligibleNotice": "No eligible contract lines found for this service."
     },
     "deleteDialog": {
-      "title": "Delete Usage Record",
+      "title": "Delete usage record",
       "message": "Are you sure you want to delete this usage record? This action cannot be undone."
     },
     "toast": {
@@ -224,12 +223,12 @@
   },
   "lineItem": {
     "collapsed": {
-      "itemDiscount": "Item Discount",
-      "invoiceDiscount": "Invoice Discount",
+      "itemDiscount": "Item discount",
+      "invoiceDiscount": "Invoice discount",
       "appliedTo": "Applied to: {{description}}",
-      "selectService": "Select Service",
+      "selectService": "Select service",
       "taxable": "(Taxable)",
-      "nonTaxable": "(Non-Taxable)",
+      "nonTaxable": "(Non-taxable)",
       "calculatedOnSave": "(calculated on save)",
       "credit": "Credit"
     },
@@ -242,24 +241,25 @@
     "fields": {
       "service": "Service",
       "quantity": "Quantity",
-      "discountType": "Discount Type",
+      "discountType": "Discount type",
       "percentage": "Percentage",
       "amount": "Amount ({{currencySymbol}})",
-      "discountDescription": "Discount Description",
-      "applyDiscountTo": "Apply Discount To",
-      "entireInvoice": "Entire Invoice",
+      "discountDescription": "Discount description",
+      "applyDiscountTo": "Apply discount to",
+      "entireInvoice": "Entire invoice",
       "rate": "Rate ({{currencySymbol}})",
       "description": "Description",
       "creditUnit": "Unit credit ({{currencySymbol}})",
       "taxTreatment": "Tax treatment",
       "nonTaxable": "Non-taxable",
+      "accountingSystemTax": "Set by accounting system",
       "location": "Location",
       "clientDefaultLocation": "Client default",
       "billingProfile": "Billing profile",
       "clientDefaultProfile": "Client default"
     },
     "placeholders": {
-      "discountDescription": "e.g., Early Payment Discount",
+      "discountDescription": "e.g., Early payment discount",
       "creditDescription": "e.g., Goodwill credit"
     },
     "actions": {
@@ -271,8 +271,8 @@
       "removed": "This item will be removed when you save changes"
     },
     "summary": {
-      "percentageDiscount": "Percentage Discount",
-      "fixedDiscount": "Fixed Discount",
+      "percentageDiscount": "Percentage discount",
+      "fixedDiscount": "Fixed discount",
       "itemTotal": "{{percentage}}% of item total",
       "invoiceTotal": "{{percentage}}% of invoice total",
       "amount": "Amount: -{{currencySymbol}}{{amount}}",
@@ -282,25 +282,26 @@
     },
     "options": {
       "percentage": "Percentage",
-      "fixedAmount": "Fixed Amount"
+      "fixedAmount": "Fixed amount"
     },
     "errors": {
-      "serviceRequired": "Assign a service to this charge before saving."
+      "serviceRequired": "Assign a service to this charge before saving.",
+      "priceRequired": "This item has no catalog price. Enter a rate before saving."
     }
   },
   "contractLineServices": {
     "table": {
-      "serviceName": "Service Name",
+      "serviceName": "Service name",
       "category": "Category",
-      "billingMethod": "Billing Method",
+      "billingMethod": "Billing method",
       "quantity": "Quantity",
-      "defaultRate": "Default Rate",
+      "defaultRate": "Default rate",
       "actions": "Actions"
     },
     "billingMethods": {
-      "fixed": "Fixed Price",
+      "fixed": "Fixed price",
       "hourly": "Hourly",
-      "usageBased": "Usage Based",
+      "usageBased": "Usage based",
       "usage": "Usage"
     },
     "badges": {
@@ -308,10 +309,10 @@
       "service": "Service"
     },
     "actions": {
-      "editQuantity": "Edit Quantity",
+      "editQuantity": "Edit quantity",
       "remove": "Remove",
-      "addSelectedServices": "Add Selected Services",
-      "addSelectedServicesWithCount": "Add Selected Services ({{count}})"
+      "addSelectedServices": "Add selected services",
+      "addSelectedServicesWithCount": "Add selected services ({{count}})"
     },
     "tooltip": {
       "defaultRate": "Service's standard rate, used for internal value allocation and reporting within the fixed plan total. Not directly editable here."
@@ -323,8 +324,8 @@
       "missingPrice": "Missing {{currency}} price"
     },
     "addSection": {
-      "title": "Add Services to Contract Line",
-      "serviceType": "Service Type: {{value}}",
+      "title": "Add services to contract line",
+      "serviceType": "Service type: {{value}}",
       "method": "Method: {{value}}",
       "rate": "Rate: {{value}}",
       "catalogPrice": "{{currency}} price: {{value}}",
@@ -337,18 +338,18 @@
       "addServices": "Failed to add services",
       "removeService": "Failed to remove service"
     },
-    "unknownService": "Unknown Service"
+    "unknownService": "Unknown service"
   },
   "presetServices": {
     "warnings": {
-      "unsavedChanges": "You have unsaved changes. Click \"Save Changes\" to apply them."
+      "unsavedChanges": "You have unsaved changes. Click \"Save changes\" to apply them."
     },
     "table": {
-      "serviceName": "Service Name",
+      "serviceName": "Service name",
       "category": "Category",
-      "billingMethod": "Billing Method",
+      "billingMethod": "Billing method",
       "quantity": "Quantity",
-      "defaultRate": "Default Rate",
+      "defaultRate": "Default rate",
       "actions": "Actions",
       "pricing": "Pricing"
     },
@@ -361,31 +362,28 @@
       "emptyAvailable": "All available services are already associated with this contract line."
     },
     "addSection": {
-      "title": "Add Services to Contract Line",
-      "serviceType": "Service Type: {{value}}",
+      "title": "Add services to contract line",
+      "serviceType": "Service type: {{value}}",
       "method": "Method: {{value}}",
       "rate": "Rate: ${{value}}"
     },
     "actions": {
       "remove": "Remove",
-      "addSelectedServices": "Add Selected Services",
-      "addSelectedServicesWithCount": "Add Selected Services ({{count}})",
-      "saveChanges": "Save Changes",
-      "saveChangesDirty": "Save Changes *",
-      "saving": "Saving...",
+      "addSelectedServices": "Add selected services",
+      "addSelectedServicesWithCount": "Add selected services ({{count}})",
       "reset": "Reset"
     },
     "navigationDialog": {
-      "title": "Unsaved Changes",
+      "title": "Unsaved changes",
       "message": "You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.",
-      "confirmLabel": "Leave Page",
-      "cancelLabel": "Stay on Page"
+      "confirmLabel": "Leave page",
+      "cancelLabel": "Stay on page"
     },
     "toast": {
       "saveSuccess": "Contract line preset services saved successfully",
       "saveError": "Failed to save services"
     },
-    "unknownService": "Unknown Service",
+    "unknownService": "Unknown service",
     "pricing": {
       "product": "Billed by unit quantity",
       "bundle": "Part of the line total",
@@ -398,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Accounting Exports",
+    "title": "Accounting exports",
     "description": "Create export batches, validate mappings, and deliver files for manual import into your accounting system.",
     "table": {
       "batch": "Batch",
@@ -410,12 +408,12 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "newExport": "New Export",
+      "newExport": "New export",
       "open": "Open",
       "execute": "Execute",
-      "createBatch": "Create Batch",
+      "createBatch": "Create batch",
       "creating": "Creating...",
-      "cancelBatch": "Cancel Batch",
+      "cancelBatch": "Cancel batch",
       "retry": "Retry",
       "resolveUnmapped": "Resolve unmapped items"
     },
@@ -429,15 +427,15 @@
       "accessDeniedDescription": "You do not have permission to access accounting exports."
     },
     "createDialog": {
-      "title": "New Accounting Export",
+      "title": "New accounting export",
       "fields": {
         "adapter": "Adapter",
-        "startDate": "Start Date",
-        "endDate": "End Date",
-        "clientSearch": "Client Search",
-        "invoiceStatuses": "Invoice Statuses",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "clientSearch": "Client search",
+        "invoiceStatuses": "Invoice statuses",
         "notes": "Notes",
-        "realm": "Target Company (Realm)"
+        "realm": "Target company (realm)"
       },
       "placeholders": {
         "clientSearch": "Optional client name filter",
@@ -452,7 +450,7 @@
       "noQboConnection": "No QuickBooks Online connection is available. Connect it in accounting settings to export."
     },
     "detailDialog": {
-      "title": "Accounting Export Batch",
+      "title": "Accounting export batch",
       "fields": {
         "batchId": "Batch ID",
         "adapter": "Adapter",
@@ -463,11 +461,12 @@
         "delivered": "Delivered",
         "notes": "Notes"
       },
-      "errorDetails": "Error Details"
+      "errorDetails": "Error details"
     },
     "toast": {
       "created": "Accounting export batch created",
       "executing": "Batch execution started",
+      "copiesOmitted": "The copy field on QuickBooks invoices is full. Not added: {{emails}}",
       "loadBatchesError": "Failed to load accounting export batches",
       "loadDetailError": "Failed to load batch details",
       "createError": "Failed to create export batch",
@@ -485,7 +484,7 @@
       "posted": "Posted",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "needsAttention": "Needs Attention"
+      "needsAttention": "Needs attention"
     },
     "artifacts": {
       "title": "Delivered files",
@@ -527,40 +526,41 @@
     "loading": "Loading template preview...",
     "errorPrefix": "Error:",
     "empty": "Please select an invoice and a template to preview.",
-    "frameTitle": "Invoice preview"
+    "frameTitle": "Invoice preview",
+    "renderFailed": "Failed to render template using Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
       "selectField": "Select a field",
       "content": "Content",
-      "dataField": "Data Field",
+      "dataField": "Data field",
       "width": "Width",
       "height": "Height",
-      "fontSize": "Font Size",
+      "fontSize": "Font size",
       "color": "Color",
       "columns": "{{count}} column(s)",
       "rows": "{{count}} row(s)"
     },
     "conditionalRules": {
-      "title": "Conditional Display Rules",
-      "selectAction": "Select Action",
+      "title": "Conditional display rules",
+      "selectAction": "Select action",
       "show": "Show",
       "hide": "Hide",
       "format": "Format",
       "conditionPlaceholder": "Condition",
       "targetPlaceholder": "Target",
-      "addRule": "Add Rule"
+      "addRule": "Add rule"
     }
   },
   "contractsHub": {
     "title": "Contracts",
     "tabs": {
       "templates": "Templates",
-      "clientContracts": "Client Contracts"
+      "clientContracts": "Client contracts"
     }
   },
   "editQuantityDialog": {
-    "title": "Edit Quantity for {{serviceName}}",
+    "title": "Edit quantity for {{serviceName}}",
     "fields": {
       "quantity": "Quantity"
     },
@@ -570,8 +570,7 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saveQuantity": "Save Quantity",
-      "saving": "Saving..."
+      "saveQuantity": "Save quantity"
     },
     "errors": {
       "saveFailed": "Failed to update quantity. Please try again."
@@ -591,6 +590,9 @@
     "comparePrevious": "Compare to previous period",
     "defaultBadge": "Default",
     "empty": "No finalized charges for this client in the selected period.",
+    "singleProfile": "Every charge for this client is billed through its only profile, {{profile}}, so there is nothing to compare. Pick a client billed through more than one profile.",
+    "noProfiles": "This client has no billing profile yet, so there is no spend to break down.",
+    "profilesFailed": "This client's billing profiles could not be loaded, so there is nothing to compare yet.",
     "drillDownTitle": "Charges behind this number",
     "drillDownEmpty": "No charges found.",
     "priorPeriod": "was {{amount}}",
@@ -664,7 +666,8 @@
       "otherClientLocations": "Permission denied: cannot access locations for another client",
       "clientPortalUnavailable": "Permission denied: operation not available in client portal",
       "resolveCurrency": "Permission denied: Cannot resolve client billing currency",
-      "clientBillingAccess": "Permission denied: you do not have access to this client’s billing."
+      "clientBillingAccess": "Permission denied: you do not have access to this client’s billing.",
+      "exportExecute": "Permission denied: accounting export execution required"
     },
     "context": {
       "tenantNotFound": "Tenant not found",
@@ -686,7 +689,8 @@
       "duplicate": "This client contract assignment already exists.",
       "missingField": "Missing required client contract field.",
       "missingFieldNamed": "Missing required client contract field: {{field}}.",
-      "alreadyActiveScheduled": "This contract is already active and starts on {{startDate}}; there is nothing to activate."
+      "alreadyActiveScheduled": "This contract is already active and starts on {{startDate}}; there is nothing to activate.",
+      "clientScopeDenied": "Permission denied: Cannot change contract assignments for this client"
     },
     "cycle": {
       "cannotCreateNext": "Cannot create next billing cycle at this time"
@@ -718,6 +722,7 @@
     "usage": {
       "notFoundRefresh": "Usage record not found. It may have been deleted. Please refresh and try again.",
       "bucketUpdateFailed": "Unable to update bucket usage for this usage record. Please refresh and try again.",
+      "bucketPeriodConflict": "The bucket period conflicts with recorded usage. Review this bucket’s historical usage periods before recording more usage.",
       "invalidValue": "The selected usage record, client, service, or contract line is invalid. Please refresh and try again.",
       "referenceMissing": "The selected client, service, or contract line is no longer valid. Please refresh and try again.",
       "duplicate": "A conflicting usage record already exists. Please refresh and try again.",
@@ -795,7 +800,9 @@
         "preview": "Permission denied: cannot preview document templates",
         "readSalesOrders": "Permission denied: cannot read sales orders"
       },
-      "existingNotFound": "Document not found."
+      "existingNotFound": "Document not found.",
+      "labelQrContent": "A label QR code may only encode the record link; “{{node}}” encodes something else.",
+      "labelQrContentProduct": "A product label QR code may only encode the record link or the product's SKU; “{{node}}” encodes something else."
     },
     "billingProfile": {
       "periodOrder": "Choose a period whose start is on or before its end.",
@@ -806,6 +813,711 @@
       "itemNotFound": "That item no longer exists.",
       "alreadyInvoiced": "That item has already been invoiced.",
       "contractLineNotFound": "That contract line no longer exists."
+    },
+    "rateReview": {
+      "previewFailed": "Could not load rates for review. Please try again.",
+      "lineNotFound": "Contract line not found or is a template.",
+      "linePreviewFailed": "Could not inspect the line rate. Please try again.",
+      "applyFailed": "Could not apply rate review. No changes were made.",
+      "resetFailed": "Could not reset the line rate. No changes were made."
+    },
+    "rollout": {
+      "usageFailed": "Could not load service usage. Please try again.",
+      "invalidRate": "The new rate must be a non-negative amount.",
+      "serviceNotFound": "Service not found.",
+      "previewFailed": "Could not preview the price change. Please try again.",
+      "applyFailed": "Could not save the price change. No changes were made."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).",
+    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.",
+    "amountUnavailable": "Per-period amount unavailable; open the contract line for rate details.",
+    "loadError": "Could not load more contract lines. Please try again.",
+    "initialLoadError": "Could not load the contract billing frequency audit. Please try again.",
+    "title": "Contract lines billing on a different frequency than authored",
+    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period while it is active. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
+    "row": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills once per {{cycle}} period",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill once per {{cycle}} period",
+    "more": "and {{count}} more"
+  },
+  "payments": {
+    "header": {
+      "title": "AlgaPay payments",
+      "description": "Monitor collections, payouts, sync health, and review conflicts, and manage your AlgaPay merchant connection.",
+      "staffDescription": "Monitor AlgaPay collections, payouts, sync health, and reconciliation conflicts."
+    },
+    "tabs": {
+      "collections": "Collections",
+      "payouts": "Payouts",
+      "reviewQueue": "Review queue",
+      "connection": "Connection"
+    },
+    "states": {
+      "accessDeniedTitle": "Access denied",
+      "accessDeniedDescription": "You do not have permission to access AlgaPay payments."
+    },
+    "status": {
+      "ready": "Ready",
+      "pendingAuthorization": "Pending authorization",
+      "pendingRequirements": "Pending requirements",
+      "restricted": "Restricted",
+      "offline": "Offline",
+      "disconnected": "Disconnected"
+    },
+    "verificationState": {
+      "unverified": "Unverified",
+      "pending": "Pending verification",
+      "verified": "Verified",
+      "restricted": "Restricted",
+      "rejected": "Rejected"
+    },
+    "badges": {
+      "stale": "Stale"
+    },
+    "meta": {
+      "lastSync": "Last synced {{date}}",
+      "neverSynced": "Not synced yet",
+      "revokedAt": "Disconnected {{date}}",
+      "supportedCurrencies": "Currencies: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Start hosted onboarding",
+      "connectAlgaPay": "Connect AlgaPay",
+      "starting": "Starting onboarding...",
+      "checkStatus": "Check status",
+      "checkTransferStatus": "Check transfer status",
+      "restartOnboarding": "Restart onboarding",
+      "startNewOnboardingLink": "Generate new approval link",
+      "refreshStatus": "Refresh status",
+      "openMerchantConsole": "Open Merchant Console",
+      "disconnect": "Disconnect",
+      "resumeVerification": "Resume verification",
+      "resolveRequirements": "Reauthorize and resolve requirements",
+      "reauthorize": "Reauthorize connection",
+      "startWriterRotation": "Start transfer / writer rotation",
+      "restartTransfer": "Restart transfer",
+      "reconcileTransfer": "Reconcile transfer",
+      "reconciling": "Reconciling..."
+    },
+    "onboarding": {
+      "title": "Connect AlgaPay",
+      "reconnectTitle": "Connect AlgaPay",
+      "subtitle": "Review scope, data sharing, and payment methods before starting hosted onboarding with AlgaPay.",
+      "terms": {
+        "title": "Terms and scope",
+        "body": "AlgaPay handles post-invoice payment collection while AlgaPSA remains the sole invoice author. No processor keys or public appliance URL are required. Enrollment is opt-in with no retroactive invoice publication."
+      },
+      "dataSharing": {
+        "title": "Data sharing",
+        "body": "Only the minimum invoice summary is shared by default. Contact details and invoice descriptions are configured separately, PDF transfer requires explicit opt-in, and structured line items are never shared."
+      },
+      "methods": {
+        "title": "Payment methods and fees",
+        "body": "Supports online ACH debit and card collection. Merchant-specific processing rates and supported currencies are loaded from AlgaPay once your connection is approved."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Complete hosted onboarding in AlgaPay",
+      "reauthorizeTitle": "Complete authorization in AlgaPay",
+      "transferTitle": "Approve installation transfer in AlgaPay",
+      "description": "Open the single-use AlgaPay approval link in a new tab to approve this connection. This screen checks for updates automatically.",
+      "expiresAt": "Link expires {{date}}",
+      "openLink": "Open AlgaPay approval"
+    },
+    "pendingAuthorization": {
+      "title": "AlgaPay onboarding",
+      "awaitingTitle": "Awaiting merchant approval",
+      "awaitingBody": "Finish approving the connection in AlgaPay, then select Check status to complete setup.",
+      "expiredTitle": "Onboarding link expired",
+      "expiredBody": "The previous AlgaPay approval link expired before authorization completed. Restart onboarding to generate a fresh single-use link.",
+      "abandonedTitle": "Onboarding was cancelled",
+      "abandonedBody": "The previous onboarding session was abandoned before approval. Restart onboarding whenever you are ready to connect."
+    },
+    "pendingRequirements": {
+      "reviewTitle": "Verification under review",
+      "reviewDescription": "AlgaPay is reviewing the verification submission. Refresh status to check for an update.",
+      "title": "Additional verification required",
+      "description": "Complete the remaining verification requirements in AlgaPay before payment collection can begin."
+    },
+    "restricted": {
+      "title": "Merchant account restricted",
+      "description": "New payment collection attempts are paused while this merchant connection is restricted."
+    },
+    "offline": {
+      "title": "AlgaPay connection is offline",
+      "description": "This installation cannot currently reach AlgaPay or its credentials need reauthorization. Displayed capabilities and fees are stale.",
+      "writerFencedTitle": "Installation superseded by a newer writer",
+      "writerFencedBody": "This installation was fenced because a newer authorized writer is active for this merchant. Start writer rotation and reconcile existing references before publishing new requests."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Installation transfer awaiting approval",
+      "awaitingApprovalBody": "Approve the installation transfer in AlgaPay, then check transfer status to proceed to reconciliation.",
+      "reconciliationPendingTitle": "Transfer reconciliation required",
+      "reconciliationPendingBody": "Installation transfer approval is complete. Reconcile existing payment requests from AlgaPay before allowing outbound writes."
+    },
+    "disconnected": {
+      "title": "AlgaPay connection",
+      "historyPreserved": "New AlgaPay collection attempts are blocked. Existing financial history, invoices, and allocations are preserved."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Remote disconnect pending confirmation",
+      "pendingBody": "Local access is blocked while waiting for AlgaPay to confirm revocation. Reconnecting is blocked until disconnect completes.",
+      "reconciliationTitle": "Remote disconnect needs reconciliation",
+      "reconciliationBody": "Local access is blocked, but remote revocation at AlgaPay is unconfirmed. Reconnecting is blocked until disconnect is reconciled.",
+      "reconciliationGuidance": "Verify the connection status in the AlgaPay Merchant Console as an authorized administrator, then retry verification.",
+      "cleanupTitle": "Disconnect confirmed — credential cleanup pending",
+      "cleanupBody": "AlgaPay confirmed this connection is revoked. Finish removing the local credentials before reconnecting.",
+      "retryDisconnect": "Retry disconnect",
+      "retryVerification": "Retry verification",
+      "finishCleanup": "Finish cleanup"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay did not recognize the connection identifier during disconnect verification.",
+      "remote_refused_connection_revoked": "AlgaPay refused access because the connection appears revoked, but did not return a signed confirmation.",
+      "credentials_missing": "Local credentials are missing, so this installation cannot verify remote revocation automatically.",
+      "refresh_failed": "Stored credentials could not be refreshed to confirm disconnect with AlgaPay.",
+      "transport_failure": "AlgaPay could not be reached while confirming the disconnect.",
+      "malformed_response": "AlgaPay returned an unexpected response while verifying disconnect.",
+      "identity_mismatch": "The remote disconnect response did not match this installation and tenant identity.",
+      "not_revoked": "AlgaPay did not confirm a revoked state with a valid revocation timestamp.",
+      "remote_rejected": "AlgaPay rejected the disconnect confirmation request.",
+      "unknown": "Remote disconnect could not be confirmed automatically. Reconcile directly in the Merchant Console before retrying."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "This installation was superseded by a newer authorized writer.",
+      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
+      "connection_revoked": "This connection was revoked at AlgaPay.",
+      "verification_required": "Additional merchant verification is required.",
+      "account_restricted": "The merchant account is currently restricted.",
+      "compliance_hold": "The merchant account is under compliance review.",
+      "service_unavailable": "AlgaPay is temporarily unavailable.",
+      "network_error": "Could not reach AlgaPay over the network."
+    },
+    "requirements": {
+      "bank_account": "Connect a settlement bank account",
+      "business_verification": "Complete business verification",
+      "tax_id": "Verify tax identification details",
+      "beneficial_owners": "Confirm beneficial owners",
+      "identity_document": "Provide identity verification",
+      "terms_acceptance": "Accept updated merchant terms"
+    },
+    "capabilities": {
+      "title": "Enabled capabilities and terms",
+      "achDebit": "Online ACH debit",
+      "card": "Card payments",
+      "autopay": "Autopay",
+      "delegatedDelivery": "Delegated invoice delivery",
+      "pdfTransfer": "Invoice PDF transfer",
+      "refunds": "Refunds",
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "terms": {
+      "version": "Terms {{version}}",
+      "acceptedAt": "Accepted {{date}}"
+    },
+    "fees": {
+      "title": "Fee schedule",
+      "unavailable": "Fees unavailable. Rates will appear once AlgaPay publishes an active fee schedule.",
+      "staleNotice": "Showing the last synced fee schedule. Refresh when the connection is back online.",
+      "cardLabel": "Card processing",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "ACH debit",
+      "returnFeeLabel": "Return fee",
+      "disputeFeeLabel": "Dispute fee",
+      "zeroFeeFormatted": "{{amount}} (no fee)",
+      "version": "Schedule {{version}}",
+      "effectiveAt": "Effective {{date}}"
+    },
+    "merchants": {
+      "title": "Default merchant",
+      "futureOnlyNote": "Switching the default merchant applies to future obligations only. Existing delegated invoices stay pinned to their original merchant and connection.",
+      "unnamedMerchant": "Connected merchant",
+      "defaultBadge": "Default",
+      "selectorAriaLabel": "Select default AlgaPay merchant",
+      "saveDefault": "Set as default merchant",
+      "status": {
+        "active": "Active",
+        "transferring": "Transferring",
+        "retired": "Retired",
+        "unavailable": "Unavailable"
+      }
+    },
+    "console": {
+      "independentNote": "The independent Merchant Console uses its own sign-in and access checks."
+    },
+    "disconnectDialog": {
+      "title": "Disconnect AlgaPay?",
+      "description": "Disconnecting immediately blocks new AlgaPay collection attempts from this installation.",
+      "descriptionNamed": "Disconnecting {{merchant}} immediately blocks new AlgaPay collection attempts from this installation.",
+      "historyPreserved": "Existing financial history, invoice records, and allocations are preserved. Any in-flight payments remain available for reconciliation.",
+      "cancel": "Cancel",
+      "confirm": "Disconnect AlgaPay",
+      "disconnecting": "Disconnecting..."
+    },
+    "notices": {
+      "refreshed": "Connection status refreshed.",
+      "staleSnapshot": "The latest refresh failed. Showing the last synced capabilities and fee schedule as stale.",
+      "transferReconciled": "Installation transfer reconciled. Outbound collection is unblocked.",
+      "disconnectCompleted": "Disconnect confirmed and local credentials cleaned up.",
+      "defaultMerchantUpdated": "Default merchant updated for future obligations."
+    },
+    "errors": {
+      "title": "Action could not be completed",
+      "generic": "The AlgaPay action could not be completed. Please try again.",
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: billing or AlgaPay operational access is required.",
+      "readPermissionDenied": "Permission denied: invoice or billing read access is required.",
+      "invalidQuery": "Invalid operations query parameters.",
+      "invalidInvoice": "Invalid invoice identifier.",
+      "resolutionNoteRequired": "Provide a resolution note before resolving this discrepancy.",
+      "clientScopeDenied": "Permission denied: you do not have access to this client.",
+      "discrepancyAccessDenied": "Permission denied: you do not have access to this discrepancy.",
+      "tenantDiscrepancyAccessDenied": "Permission denied: you do not have access to tenant-wide discrepancies.",
+      "resolvePermissionDenied": "Permission denied: billing update or AlgaPay operational management permission is required to resolve discrepancies.",
+      "discrepancyNotFound": "Reconciliation discrepancy not found.",
+      "invoiceNotFound": "Invoice not found.",
+      "alreadyResolved": "This reconciliation discrepancy has already been resolved.",
+      "resolveFailed": "Failed to resolve reconciliation discrepancy.",
+      "refundFailed": "Refund could not be queued.",
+      "refundPermissionDenied": "Permission denied: algapay:refund is required to issue AlgaPay refunds.",
+      "invalidRefundInput": "Provide a valid positive refund amount and reason.",
+      "notDelegated": "This invoice is not delegated to AlgaPay.",
+      "connectionUnavailable": "The AlgaPay connection is unavailable for refunds right now.",
+      "refundsDisabled": "Refunds are not enabled for this AlgaPay merchant connection.",
+      "missingRefundGrant": "The AlgaPay connection does not hold the refunds:write grant.",
+      "paymentNotFound": "No settled AlgaPay payment matching that reference was found on this invoice.",
+      "currencyMismatch": "Payment currency does not match the invoice currency and requires manual review.",
+      "openDisputeBlocksRefund": "Cannot refund a payment while an open dispute is active.",
+      "refundExceedsRemaining": "Refund amount exceeds the remaining refundable balance for this payment."
+    },
+    "alerts": {
+      "openReviewQueue": "Open review queue",
+      "viewPayouts": "View payouts",
+      "viewConnection": "Inspect connection",
+      "viewCollections": "View collections"
+    },
+    "syncHealth": {
+      "title": "AlgaPay sync health",
+      "repairRequired": "Repair required",
+      "stale": "Stale sync",
+      "healthy": "Healthy",
+      "notConnected": "Not connected",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing...",
+      "lastSync": "Last sync / poll",
+      "never": "Never",
+      "lastPoll": "Polled:",
+      "outboxQueue": "Outbox queue",
+      "queued": "queued",
+      "parked": "parked",
+      "oldestPending": "Oldest pending:",
+      "authorityExpiry": "Collection authority",
+      "expired": "expired",
+      "expiringSoon": "expiring soon",
+      "nearestExpiry": "Next expiry:",
+      "stuckConfirmations": "Stuck confirmations",
+      "oldestStuck": "Oldest age:",
+      "discrepancies": "Discrepancies",
+      "openReview": "open in review",
+      "quarantinedEvents": "quarantined events",
+      "sequence": "Seq #{{sequence}}"
+    },
+    "feeLedger": {
+      "title": "Separate AlgaPay fee totals",
+      "description": "Processing, return, dispute, and payout fees are tracked separately from gross invoice receivables.",
+      "processing": "Processing:",
+      "return": "Return:",
+      "dispute": "Dispute:",
+      "payout": "Payout:"
+    },
+    "collections": {
+      "title": "Collections & payment states",
+      "description": "Monitor upcoming collections, pending ACH settlements, settled payments, failures, returns, disputes, and refunds.",
+      "empty": "No AlgaPay collection activity matches this filter.",
+      "autopayScheduled": "Autopay",
+      "recovered": "Recovered",
+      "needsRecovery": "Needs recovery",
+      "achSuppressed": "Pending ACH — reminders & checkout suppressed",
+      "evidenceDue": "Evidence due:",
+      "refundedPartial": "Refunded:",
+      "withdrawError": "Could not withdraw invoice from AlgaPay.",
+      "withdrawSuccess": "Withdrawal request queued for AlgaPay.",
+      "withdrawDialogTitle": "Withdraw invoice from AlgaPay",
+      "withdrawDialogBody": "Withdrawing stops online collection at AlgaPay and records your reason in the audit log.",
+      "withdrawReasonLabel": "Reason (audited)",
+      "withdrawReasonPlaceholder": "e.g. Client paying directly by wire transfer",
+      "withdrawing": "Withdrawing...",
+      "confirmWithdraw": "Confirm withdrawal",
+      "filters": {
+        "all": "All",
+        "upcoming": "Upcoming",
+        "processing": "Processing",
+        "settled": "Settled",
+        "failed": "Failed",
+        "returned": "Returned",
+        "disputed": "Disputed",
+        "refunded": "Refunded",
+        "ariaLabel": "Collection status filters"
+      },
+      "status": {
+        "upcoming": "Upcoming",
+        "processing": "Processing",
+        "settled": "Settled",
+        "failed": "Failed",
+        "returned": "Returned",
+        "disputed": "Disputed",
+        "refunded": "Refunded"
+      },
+      "dispute": {
+        "opened": "Dispute open",
+        "won": "Dispute won",
+        "lost": "Dispute lost"
+      },
+      "columns": {
+        "invoice": "Invoice & client",
+        "status": "Status",
+        "method": "Method & ref",
+        "amount": "Amount",
+        "fees": "Fees",
+        "updated": "Timestamp",
+        "actions": "Actions"
+      },
+      "actions": {
+        "refund": "Refund",
+        "withdraw": "Withdraw"
+      },
+      "methods": {
+        "achDebit": "ACH debit",
+        "card": "Card"
+      }
+    },
+    "payouts": {
+      "title": "Merchant payouts",
+      "description": "Settlement payouts with gross, fee, and net breakdowns linked to settled invoices.",
+      "refresh": "Refresh payouts",
+      "refreshing": "Refreshing...",
+      "empty": "No payouts have been recorded yet.",
+      "paidAt": "Paid:",
+      "arrivalDate": "Arrival date:",
+      "viewDetail": "View details",
+      "drawerTitle": "Payout details",
+      "close": "Close",
+      "includedPayments": "Included invoices & payments",
+      "noLinkedPayments": "No linked invoice payments found for this payout.",
+      "invoiceColumn": "Invoice",
+      "clientColumn": "Client",
+      "paymentRefColumn": "Payment ref",
+      "amountColumn": "Amount",
+      "status": {
+        "pending": "Pending",
+        "inTransit": "In transit",
+        "paid": "Paid",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "columns": {
+        "reference": "Payout",
+        "status": "Status",
+        "arrival": "Arrival / paid",
+        "gross": "Gross",
+        "fees": "Fees",
+        "net": "Net",
+        "payments": "Payments",
+        "details": "Details"
+      }
+    },
+    "reviewQueue": {
+      "title": "Manual review queue",
+      "description": "Quarantined currency, identity, balance, overpayment, and settlement conflicts with immutable resolution history.",
+      "empty": "No reconciliation conflicts match the selected filters.",
+      "resolve": "Resolve",
+      "expected": "Expected:",
+      "actual": "Actual:",
+      "historyTitle": "Resolution history",
+      "resolveError": "Could not resolve reconciliation conflict.",
+      "resolveSuccess": "Conflict resolved and appended to audit history.",
+      "resolveDialogTitle": "Resolve reconciliation conflict",
+      "resolveDialogBody": "Record how this conflict was reviewed and resolved. Prior history and financial ledger records remain immutable.",
+      "resolveNoteLabel": "Resolution note",
+      "resolveNotePlaceholder": "e.g. Verified wrong-currency payment refunded in merchant console",
+      "confirmResolve": "Mark resolved",
+      "filters": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "all": "All",
+        "ariaLabel": "Review queue status filters"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "kinds": {
+        "all": "All conflict types",
+        "currency": "Currency mismatch",
+        "identity": "Identity mismatch",
+        "balance": "Balance conflict",
+        "overpayment": "Overpayment",
+        "non_payable_invoice": "Non-payable invoice",
+        "reversal_mismatch": "Reversal mismatch",
+        "payout_failed": "Payout failed",
+        "dispute_opened": "Dispute opened",
+        "other": "Other conflict"
+      },
+      "actions": {
+        "detected": "Detected",
+        "staffResolved": "Resolved by staff",
+        "disputeOpened": "Dispute opened",
+        "disputeWon": "Dispute won",
+        "disputeLost": "Dispute lost",
+        "payoutFailed": "Payout failed",
+        "payoutPaid": "Payout paid"
+      }
+    },
+    "refund": {
+      "title": "Issue AlgaPay refund",
+      "cancel": "Cancel",
+      "confirm": "Confirm refund",
+      "submitting": "Submitting refund...",
+      "remainingLabel": "Remaining refundable:",
+      "originalGross": "Original payment:",
+      "alreadyRefunded": "Already refunded/reversed:",
+      "pendingRefund": "Pending refund:",
+      "paymentRef": "Reference:",
+      "paymentSelectLabel": "Settled payment",
+      "amountLabel": "Refund amount ({{currency}})",
+      "fullAmount": "Full remaining",
+      "exceedsRemaining": "Amount exceeds the remaining refundable balance.",
+      "reasonLabel": "Reason (audited)",
+      "reasonPlaceholder": "e.g. Partial SLA credit approved for client",
+      "ledgerNotice": "Original payment records are preserved. An offsetting refund entry is posted once AlgaPay confirms settlement.",
+      "queued": "Refund request submitted to AlgaPay.",
+      "error": "Could not submit refund request.",
+      "paymentOption": "{{paymentId}} — {{amount}} remaining"
+    }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "You do not have permission to view the Marketplace billing issue queue.",
+    "actions": {
+      "refresh": "Refresh",
+      "history": "History ({{entries}})",
+      "map": "Map",
+      "retry": "Retry",
+      "acknowledge": "Acknowledge",
+      "resolve": "Resolve",
+      "inspectSource": "Inspect source",
+      "openContract": "Open contract"
+    },
+    "description": "Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.",
+    "empty": {
+      "issues": "No actionable billing exceptions match the current filters.",
+      "reviews": "No unmapped or ambiguous subjects require review.",
+      "variances": "No expected variances or unused pool capacity recorded for active periods."
+    },
+    "errors": {
+      "loadFailed": "Failed to load marketplace billing issue queue.",
+      "historyLoadFailed": "Failed to load issue history.",
+      "acknowledgeFailed": "Failed to acknowledge issue.",
+      "resolveFailed": "Failed to resolve issue.",
+      "retryFailed": "Failed to retry reconciliation.",
+      "mapTargetUnknown": "Unable to determine mapping target for this issue.",
+      "mapFailed": "Failed to apply mapping repair."
+    },
+    "filters": {
+      "searchPlaceholder": "Search by client, contract, product, or subject...",
+      "statusLabel": "Issue status filter",
+      "severityLabel": "Issue severity filter",
+      "openAndAcknowledged": "Open & acknowledged",
+      "openOnly": "Open only",
+      "acknowledgedOnly": "Acknowledged only",
+      "resolvedOnly": "Resolved only",
+      "allStatuses": "All statuses",
+      "allSeverities": "All severities",
+      "blockingHolds": "Blocking holds",
+      "warnings": "Warnings"
+    },
+    "history": {
+      "title": "Issue history",
+      "titleFor": "Issue history — {{client}} · {{product}}",
+      "summary_one": "First occurred {{date}} · Current state: {{status}} · Reopened {{count}} time",
+      "summary_other": "First occurred {{date}} · Current state: {{status}} · Reopened {{count}} times",
+      "loading": "Loading chronological issue history...",
+      "actor": "Actor: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Opened",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved",
+      "reopened": "Reopened"
+    },
+    "issue": {
+      "acknowledgedBanner": "Acknowledged by {{actor}} on {{date}}: “{{reason}}”",
+      "acknowledgedHeldBanner": "Acknowledged by {{actor}} on {{date}}: “{{reason}}” — Billing hold remains active; acknowledgement does not supply cost or authorize a held charge.",
+      "assignedUsage": "Assigned / usage",
+      "billed": "Billed",
+      "billingHold": "Billing hold",
+      "contractLink": "Contract: {{name}}",
+      "contracted": "Contracted",
+      "derivedRate": "Derived rate",
+      "draft": "Draft {{number}}",
+      "draftWithAmount": "Draft {{number}} ({{amount}})",
+      "firstOccurred_one": "First occurred: {{date}} ({{count}} occurrence)",
+      "firstOccurred_other": "First occurred: {{date}} ({{count}} occurrences)",
+      "heldDerivedCharge": "Held derived charge",
+      "operator": "operator",
+      "period": "Period: {{start}} – {{end}}",
+      "procured": "Procured",
+      "reopened": "Reopened {{times}}×",
+      "resolvedBanner": "Resolved by {{actor}} on {{date}}: “{{reason}}”",
+      "resolvedKindBanner": "Resolved ({{kind}}) by {{actor}} on {{date}}: “{{reason}}”",
+      "sourceEvidence": "Source evidence ({{source}})",
+      "sourceFallback": "Source",
+      "system": "system"
+    },
+    "issueCodes": {
+      "over_allocated": "Over-allocated",
+      "billed_quantity_variance": "Billed quantity variance",
+      "conflicting_identity_claim": "Conflicting identity claim",
+      "unallocated_pool_assignment": "Unallocated pool assignment",
+      "missing_evidence": "Missing evidence",
+      "stale_evidence": "Stale evidence",
+      "incomplete_coverage": "Incomplete coverage",
+      "missing_price_evidence": "Missing price evidence",
+      "stale_price_evidence": "Stale price evidence",
+      "currency_mismatch": "Currency mismatch",
+      "ambiguous_cost_basis": "Ambiguous cost basis",
+      "unit_mismatch": "Unit mismatch",
+      "overlapping_authority": "Overlapping authority"
+    },
+    "loading": "Loading billing issue queue...",
+    "mapDialog": {
+      "title": "Map subject",
+      "subjectTitle": "Map subject — {{name}}",
+      "offerTitle": "Map offer — {{name}}",
+      "submit": "Save mapping & re-evaluate",
+      "applying": "Applying...",
+      "targetTypeLabel": "Mapping target type",
+      "client": "Client",
+      "sharedPool": "Shared licence pool",
+      "product": "Product",
+      "supplierOffer": "Supplier offer",
+      "targetClient": "Target client",
+      "targetSupplierOffer": "Target supplier offer",
+      "targetProduct": "Target product",
+      "selectTarget": "Select target...",
+      "noteLabel": "Resolution note (optional)",
+      "notePlaceholder": "Note why this mapping was selected...",
+      "help": "Saving repairs this mapping, replays retained observations, and re-evaluates only the affected bindings and drafts."
+    },
+    "notices": {
+      "acknowledged": "Issue acknowledged. Any active billing hold remains in effect until underlying evidence is repaired.",
+      "mapped": "Mapping updated. Re-evaluated: {{bindings}}. Cleared: {{issues}}. Unrelated clients and drafts were not modified.",
+      "mappedBindings_one": "{{count}} affected binding",
+      "mappedBindings_other": "{{count}} affected bindings",
+      "mappedIssues_one": "{{count}} issue",
+      "mappedIssues_other": "{{count}} issues",
+      "resolved": "Issue resolved and recorded in audit history.",
+      "retryCleared_one": "Retry complete: {{count}} issue cleared after re-evaluation.",
+      "retryCleared_other": "Retry complete: {{count}} issues cleared after re-evaluation.",
+      "retryRefreshed": "Retry complete: issue evidence re-evaluated."
+    },
+    "proFeature": {
+      "description": "The Marketplace billing issue queue requires Alga PSA Pro.",
+      "title": "Enterprise Edition feature"
+    },
+    "readOnlyNotice": "Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Acknowledge billing issue",
+      "resolveTitle": "Resolve billing issue",
+      "confirmAcknowledge": "Confirm acknowledgement",
+      "confirmResolve": "Confirm resolution",
+      "holdWarning": "Acknowledging records operator review only. It does not clear active billing holds, supply missing cost, or authorize a held derived charge.",
+      "reasonLabel": "Reason (required)",
+      "acknowledgePlaceholder": "Explain why this exception is acknowledged and what follow-up is pending...",
+      "resolvePlaceholder": "Explain how this exception was resolved..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Cleared by reconciliation",
+      "mapping_repaired": "Mapping repaired",
+      "operator_resolved": "Resolved by operator"
+    },
+    "reviewStatus": {
+      "unmapped": "Unmapped",
+      "ambiguous": "Ambiguous",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Subject",
+        "kindStatus": "Kind / status",
+        "sourceReason": "Source & reason",
+        "affected": "Affected contracts & drafts",
+        "action": "Action"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Seen {{times}}×",
+      "noneLinked": "None linked yet",
+      "mappedTo": "Mapped to {{target}}"
+    },
+    "sections": {
+      "actionable": "Actionable billing exceptions",
+      "actionableDescription": "Exceptions that block derived charges, require missing/stale evidence recovery, or indicate quantity/pricing discrepancies.",
+      "expectedVariances": "Expected variances & normal unused pool capacity",
+      "expectedVariancesDescription": "Informational pool residuals, committed minimums, and cost-only attributions. These are normal operating differences — not actionable billing exceptions or holds.",
+      "mappingReviews": "Unmapped & ambiguous subjects",
+      "mappingReviewsDescription": "Resolve unmapped or ambiguous offers, accounts, subscriptions, and pools directly from the queue. Only affected bindings and drafts are re-evaluated."
+    },
+    "severity": {
+      "blocking": "Blocking",
+      "warning": "Warning"
+    },
+    "status": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved"
+    },
+    "subjectKinds": {
+      "offer": "Offer",
+      "account": "Account",
+      "subscription_term": "Subscription term",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Open exceptions",
+      "blockingHolds": "Blocking billing holds",
+      "acknowledgedHeld": "Acknowledged (held)",
+      "unmappedSubjects": "Unmapped / ambiguous subjects",
+      "expectedUnusedCapacity": "Expected unused capacity"
+    },
+    "title": "Marketplace billing issue queue",
+    "varianceCodes": {
+      "expected_pool_residual": "Expected pool residual",
+      "expected_contracted_commitment": "Expected contracted commitment",
+      "expected_cost_only_attribution": "Expected cost-only attribution"
+    },
+    "variances": {
+      "columns": {
+        "item": "Client / contract / product",
+        "classification": "Classification",
+        "quantities": "Procured vs. assigned / residual",
+        "period": "Period",
+        "contract": "Contract"
+      },
+      "procured": "Procured: {{quantity}}",
+      "assigned": "Assigned: {{quantity}}",
+      "unusedPool": "Unused pool capacity: {{quantity}}"
+    }
+  },
+  "proFeature": {
+    "title": "Pro feature",
+    "billingFeatures": "Advanced billing features require Pro. Please upgrade to access this feature.",
+    "invoiceTemplates": "Custom invoice templates require Pro. Please upgrade to access this feature.",
+    "paymentProcessing": "Advanced payment processing requires Pro. Please upgrade to access this feature.",
+    "billingReports": "Advanced billing reports require Pro. Please upgrade to access this feature.",
+    "paymentProviders": "Payment provider integration (Stripe) is available in AlgaPSA Pro.",
+    "stripe": "Stripe payment integration is available in AlgaPSA Pro.",
+    "paymentSettings": "Payment settings configuration is available in AlgaPSA Pro."
   }
 }

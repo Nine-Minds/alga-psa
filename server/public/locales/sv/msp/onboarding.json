@@ -9,8 +9,6 @@
       "invite": "Bjud in",
       "next": "Nästa",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "skip": "Hoppa över",
       "submit": "Skicka in"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Slutför konfigurationen",
-      "saving": "Sparar…",
       "completing": "Slutför konfigurationen…"
     },
     "shell": {
@@ -396,6 +393,17 @@
     },
     "footer": {
       "note": "Alla fält på den här sidan måste fyllas i för att fortsätta."
+    },
+    "validation": {
+      "email": {
+        "required": "E-postadress krävs",
+        "spacesOnly": "E-postadressen får inte enbart innehålla blanksteg",
+        "noEmoji": "E-postadressen får inte innehålla emojier",
+        "invalid": "Ange en giltig e-postadress",
+        "permanentBusiness": "Använd en permanent e-postadress för företaget",
+        "business": "Ange en giltig e-postadress för företaget",
+        "domain": "Ange en giltig e-postdomän"
+      }
     }
   },
   "teamMembersStep": {
@@ -442,8 +450,6 @@
       "createdBadge": "Skapad",
       "invitedBadge": "Inbjuden",
       "actions": {
-        "saving": "Sparar…",
-        "save": "Spara",
         "sending": "Skickar…",
         "sendInvite": "Skicka inbjudan"
       }
@@ -590,6 +596,7 @@
         "empty": "Den här tavlan har redan alla standardkategorier."
       },
       "errors": {
+        "import": "Det gick inte att importera kategorier. Försök igen.",
         "missingParents": "Det går inte att importera underkategorier utan deras överordnade kategorier. Markera även: {{parents}}",
         "duplicate": "Kategorin finns redan på den här tavlan",
         "create": "Det gick inte att skapa kategorin. Försök igen.",
@@ -920,7 +927,7 @@
     "supportEmail": {
       "label": "Supportens e-postadress",
       "placeholder": "support@youritcompany.com",
-      "help": "Sparas som din kontaktadress för support – visas för kunder i portalen och används i e-postmeddelanden om bokningar. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
+      "help": "Sparas som din kontaktadress för support – används i e-postmeddelanden om bokningar och visas i panelen ”Behöver du hjälp?” i kundportalen när du väljer den under Inställningar > Kundportal > Varumärkesprofil. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
     },
     "finalRequirement": {
       "label": "Obligatoriskt:",

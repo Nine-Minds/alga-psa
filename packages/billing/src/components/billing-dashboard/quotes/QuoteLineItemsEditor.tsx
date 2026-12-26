@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useMemo, useState } from 'react';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -14,6 +15,8 @@ import { Pencil, Info } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import ServiceCatalogPicker from '../contracts/ServiceCatalogPicker';
+import { QuoteLineImage } from './QuoteLineImage';
+import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import LocationPicker from '../locations/LocationPicker';
 import LocationAddress from '../locations/LocationAddress';
 import {
@@ -34,11 +37,12 @@ import {
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
   editValue: string;
-  onCommit: (value: string) => void;
+  onCommit: (value: string, edited: boolean) => void;
   disabled?: boolean;
   type?: 'number' | 'text';
   min?: string;
@@ -58,17 +62,19 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(editValue);
+  const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isEditing) {
       setDraft(editValue);
+      setEdited(false);
       setTimeout(() => inputRef.current?.select(), 0);
     }
   }, [isEditing]);
 
   const commit = () => {
-    onCommit(draft);
+    onCommit(draft, edited);
     setIsEditing(false);
   };
 
@@ -92,7 +98,10 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
       type="text"
       inputMode={type === 'number' ? 'decimal' : 'text'}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        setEdited(true);
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
@@ -164,6 +173,8 @@ interface QuoteLineItemsEditorProps {
   currencyCode: string;
   disabled?: boolean;
   onChange: (items: DraftQuoteItem[]) => void;
+  /** Pictures of saved lines as embedded data, by quote_item_id. */
+  lineImages?: Record<string, string>;
   /**
    * Client locations available for assignment. When a second location is
    * chosen via "Add location", this dropdown feeds every group picker.
@@ -262,7 +273,6 @@ function computeMarkupPercent(
 const UNGROUPED_PHASE_KEY = '__ungrouped__';
 
 const getPhaseKey = (phase?: string | null): string => phase?.trim() || UNGROUPED_PHASE_KEY;
-const getPhaseLabel = (phase?: string | null): string => phase?.trim() || 'Ungrouped Items';
 
 /**
  * Discounts are deliberately never sited, so a band holding nothing but
@@ -279,6 +289,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   currencyCode,
   disabled = false,
   onChange,
+  lineImages = {},
   locations = [],
   showLocationGroups = false,
   extraGroupLocationIds = [],
@@ -334,23 +345,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     [items]
   );
 
-  const formatBillingMethod = (billingMethod?: DraftQuoteItem['billing_method'] | null): string => {
-    switch (billingMethod) {
-      case 'fixed':
-        return t('quoteLineItems.billingMethods.fixed', { defaultValue: 'Fixed' });
-      case 'hourly':
-        return t('quoteLineItems.billingMethods.hourly', { defaultValue: 'Hourly' });
-      case 'usage':
-        return t('quoteLineItems.billingMethods.usage', { defaultValue: 'Usage Based' });
-      case 'per_unit':
-        return t('quoteLineItems.billingMethods.perUnit', { defaultValue: 'Per Unit' });
-      default:
-        return billingMethod ?? '—';
-    }
-  };
-
   const formatMoney = (minorUnits: number): string => (
-    formatCurrency((minorUnits || 0) / 100, currencyCode)
+    formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
   );
 
   const updateItem = (localId: string, patch: Partial<DraftQuoteItem>) => {
@@ -429,19 +425,25 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (Number.isNaN(numericValue) || numericValue <= 0) {
       return;
     }
+    // A fixed discount is money in the quote currency: parse it at that
+    // currency's exponent so zero-decimal currencies are not scaled by 100.
+    const fixedAmountMinor = discountType === 'fixed' ? parseRateTextToMinorUnits(discountValue, currencyCode) : 0;
+    if (fixedAmountMinor === null || (discountType === 'fixed' && fixedAmountMinor <= 0)) {
+      return;
+    }
 
     const discountItem = createDraftDiscountQuoteItem({
       description: discountType === 'percentage' ? `Discount (${numericValue}%)` : 'Discount',
       discount_type: discountType,
       discount_percentage: discountType === 'percentage' ? Math.round(numericValue) : null,
-      fixed_amount: discountType === 'fixed' ? Math.round(numericValue * 100) : 0,
+      fixed_amount: fixedAmountMinor,
       applies_to_item_id: discountTargetType === 'item' ? discountTargetValue || null : null,
       applies_to_service_id: discountTargetType === 'service' ? discountTargetValue || null : null,
     });
 
     onChange([...items, discountItem]);
 
-    setDiscountValue(discountType === 'percentage' ? '10' : '0.00');
+    setDiscountValue(discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode));
     setDiscountTargetType('quote');
     setDiscountTargetValue('');
   };
@@ -543,6 +545,14 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               }
             </div>
             {!isDiscount && (
+              <QuoteLineImage
+                item={item}
+                savedImage={item.quote_item_id ? lineImages[item.quote_item_id] : undefined}
+                disabled={disabled}
+                onChoose={(image_choice) => updateItem(item.local_id, { image_choice })}
+              />
+            )}
+            {!isDiscount && (
               <UnitOfMeasureInput
                 id={`quote-line-item-unit-${item.local_id}`}
                 value={{ code: item.unit_code || '', label: item.unit_of_measure || '' }}
@@ -555,7 +565,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             {!isDiscount && (
               <div className="space-y-1">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / Section' })}
+                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / section' })}
                 </div>
                 <PhaseSectionInput
                   id={`quote-line-phase-${item.local_id}`}
@@ -579,7 +589,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </span>
           ) : (
             <>
-              {formatBillingMethod(item.billing_method)}
+              {quoteBillingMethodLabel(item.billing_method, t) ?? '—'}
               {item.is_recurring && item.billing_frequency ? (
                 <div className="mt-2 text-xs text-muted-foreground">
                   {formatBillingFrequency(item.billing_frequency)}
@@ -670,15 +680,17 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
                   : formatMoney(item.unit_price)}
-                editValue={(item.unit_price / 100).toFixed(2)}
+                editValue={minorUnitsToRateText(item.unit_price, currencyCode)}
                 type="number"
                 min="0"
-                step="0.01"
+                step={rateInputStep(currencyCode)}
                 disabled={disabled}
                 highlight={item.needs_price}
-                onCommit={(value) => {
-                  const nextValue = Math.round(Number.parseFloat(value || '0') * 100);
-                  updateItem(item.local_id, { unit_price: Number.isNaN(nextValue) || nextValue < 0 ? 0 : nextValue, needs_price: false });
+                onCommit={(value, edited) => {
+                  if (!edited) return;
+                  const unitPrice = parseRateTextToMinorUnits(value, currencyCode);
+                  if (unitPrice == null || unitPrice < 0) return;
+                  updateItem(item.local_id, { unit_price: unitPrice, needs_price: false });
                 }}
               />
               {item.needs_price && (
@@ -760,12 +772,22 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
-                <div className="text-sm font-semibold text-foreground">{section.label}</div>
+                <div className="text-sm font-semibold text-foreground">
+                  {section.label || t('quoteLineItems.labels.ungroupedItems', { defaultValue: 'Ungrouped items' })}
+                </div>
                 <div className="text-xs text-muted-foreground">
-                  {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
+                  {t('quoteLineItems.labels.itemCount', {
+                    count: section.items.length,
+                    defaultValue_one: '{{count}} item',
+                    defaultValue_other: '{{count}} items',
+                  })}
                 </div>
               </div>
-              <span className="text-sm text-muted-foreground">{isCollapsed ? 'Expand' : 'Collapse'}</span>
+              <span className="text-sm text-muted-foreground">{isCollapsed ? t('quoteLineItems.actions.expand', {
+                defaultValue: 'Expand',
+              }) : t('quoteLineItems.actions.collapse', {
+                defaultValue: 'Collapse',
+              })}</span>
             </button>
 
             {!isCollapsed ? (
@@ -778,7 +800,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit Price' })}</th>
+                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
@@ -804,6 +826,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         onAddCustom={(description) => handleAddCustomItemForLocation(description, locationId)}
         disabled={disabled}
         currencyCode={currencyCode}
+        showProductImages
         placeholder={t('quoteLineItems.placeholders.servicePicker', { defaultValue: 'Search or type custom item name...' })}
       />
     </div>
@@ -910,7 +933,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   return (
     <section className="space-y-4 rounded-lg border border-border bg-background/40 p-4">
       <div className="space-y-3">
-        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line Items' })}</h3>
+        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
         {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -922,8 +945,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             disabled={disabled}
           >
             {isDiscountOpen
-              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide Discount' })
-              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
+              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })
+              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
           </Button>
           {onAddLocationGroup ? (
             <Button
@@ -975,11 +998,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           <Input
             type="number"
             min="0"
-            step={discountType === 'percentage' ? '1' : '0.01'}
+            step={discountType === 'percentage' ? '1' : rateInputStep(currencyCode)}
             value={discountValue}
             onChange={(event) => setDiscountValue(event.target.value)}
             disabled={disabled}
-            placeholder={discountType === 'percentage' ? '10' : '0.00'}
+            placeholder={discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode)}
           />
           <CustomSelect
             id="quote-discount-target-type"
@@ -1034,7 +1057,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
           <Button id="quote-line-add-discount" type="button" onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }} disabled={disabled}>
-            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
+            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
           </Button>
         </div>
       )}
@@ -1080,7 +1103,7 @@ function buildPhaseSections(items: DraftQuoteItem[]): QuotePhaseSection[] {
     if (!grouped.has(key)) {
       grouped.set(key, {
         key,
-        label: getPhaseLabel(item.phase),
+        label: item.phase?.trim() || '',
         items: [],
       });
     }

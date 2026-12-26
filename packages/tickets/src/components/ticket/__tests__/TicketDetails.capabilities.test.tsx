@@ -146,6 +146,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     renderAgentSchedule: vi.fn(),
     launchTimeEntry: vi.fn(),
@@ -223,7 +224,9 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: () => <div data-testid="back-nav" />,
+  default: ({ href, backTo }: { href?: string; backTo: string }) => (
+    <div data-testid="back-nav" data-href={href} data-back-to={backTo} />
+  ),
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
@@ -391,7 +394,7 @@ describe('T002 TicketDetails Entry layout capability gates (mounted)', () => {
       initialUserMap: {},
     };
     const view = render(<TicketDataSourceProvider dataSource={nativeTicketDataSource}><TicketDetails {...props} /></TicketDataSourceProvider>);
-    expect(screen.getByTestId('ticket-conversation')).toHaveTextContent('Unknown User');
+    expect(screen.getByTestId('ticket-conversation')).toHaveTextContent('Unknown user');
 
     view.rerender(<TicketDataSourceProvider dataSource={nativeTicketDataSource}><TicketDetails {...props} initialUserMap={{
       'sponsor-user': { user_id: 'sponsor-user', first_name: 'Sponsor QA', last_name: '', user_type: 'internal', avatarUrl: null },
@@ -406,6 +409,22 @@ describe('T002 TicketDetails Entry layout capability gates (mounted)', () => {
       expect(present(), `${probeKey} with ${key} off`).toBe(probeKey !== key);
     }
     cleanup();
+  });
+});
+
+describe('TicketDetails back control', () => {
+  it.each([
+    ['native', {}, '/msp/tickets', 'tickets'],
+    ['shared', { backHref: '/msp/tickets/customer', backTo: 'customerTickets' }, '/msp/tickets/customer', 'customerTickets'],
+  ] as const)('%s: names the list it opens', (_source, behavior, href, backTo) => {
+    render(
+      <TicketDataSourceProvider dataSource={composeTicketDataSource(nativeTicketDataSource, { screen: behavior })}>
+        <TicketDetails bootstrap={entryLayoutBootstrap as any} initialTicket={ticket as any} />
+      </TicketDataSourceProvider>,
+    );
+    const back = screen.getByTestId('back-nav');
+    expect(back).toHaveAttribute('data-href', href);
+    expect(back).toHaveAttribute('data-back-to', backTo);
   });
 });
 
@@ -439,7 +458,7 @@ describe('TicketDetails refreshed conversation attribution', () => {
       </TicketDataSourceProvider>,
     );
 
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
     view.rerender(
       <TicketDataSourceProvider dataSource={dataSource}>
         <TicketDetails {...props} liveUserMap={newAuthorMap} />
@@ -448,6 +467,6 @@ describe('TicketDetails refreshed conversation attribution', () => {
 
     expect(getMaps()?.userMap['posting-user']).toEqual(newAuthorMap['posting-user']);
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
 });

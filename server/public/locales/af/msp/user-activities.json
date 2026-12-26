@@ -1,0 +1,450 @@
+{
+  "dashboard": {
+    "title": "Gebruikersaktiwiteite",
+    "viewSwitcher": {
+      "cards": "Kaarte",
+      "table": "Tabel"
+    },
+    "sections": {
+      "notifications": "Kennisgewings",
+      "schedule": "Skedule"
+    },
+    "filteredTitle": "Gefiltreerde aktiwiteite",
+    "allActivitiesTitle": "Alle aktiwiteite"
+  },
+  "table": {
+    "title": {
+      "all": "Alle aktiwiteite"
+    },
+    "columns": {
+      "type": "Tipe",
+      "title": "Titel",
+      "status": "Status",
+      "priority": "Prioriteit",
+      "dueDate": "Sperdatum",
+      "actions": "Aksies"
+    },
+    "values": {
+      "noDueDate": "Geen sperdatum",
+      "emDash": "—",
+      "unread": "Ongelees",
+      "recurringEvent": "Herhalende gebeurtenis",
+      "adHocBadge": "Ad hoc"
+    },
+    "actions": {
+      "refresh": "Verfris",
+      "print": "Druk",
+      "loadingMore": "Laai tans…",
+      "loadMoreSchedule": "Laai meer skeduleaktiwiteite"
+    },
+    "viewSwitcher": {
+      "flat": "Ongegroepeer",
+      "grouped": "Gegroepeer"
+    },
+    "states": {
+      "noActivities": "Geen aktiwiteite gevind nie",
+      "noMatching": "Geen aktiwiteite pas by die filters nie."
+    },
+    "errors": {
+      "loadFailed": "Die aktiwiteite kon nie gelaai word nie. Probeer later weer.",
+      "addAdHocFailed": "Die ad hoc-item kon nie bygevoeg word nie. Probeer weer."
+    },
+    "activityTypes": {
+      "schedule": "Skedule",
+      "projectTask": "Projektaak",
+      "ticket": "Ondersteuningskaartjie",
+      "timeEntry": "Tydinskrywing",
+      "workflowTask": "Werkvloeitaak",
+      "notification": "Kennisgewing",
+      "unknown": "Onbekend",
+      "activity": "Aktiwiteit"
+    },
+    "print": {
+      "optionsDialog": {
+        "title": "Drukopsies",
+        "description": "Kies watter kolomme u wil insluit wanneer u aktiwiteite druk."
+      }
+    },
+    "adHoc": {
+      "addPlaceholder": "Voeg aktiwiteit by",
+      "addButton": "Voeg by",
+      "markDone": "Merk as voltooi",
+      "markNotDone": "Merk as oop",
+      "convertToTicket": "Skakel om na ’n ondersteuningskaartjie",
+      "convertToTask": "Skakel om na ’n projektaak"
+    },
+    "viewingUser": {
+      "label": "U bekyk:",
+      "me": "My aktiwiteite"
+    }
+  },
+  "card": {
+    "noDescription": "Geen beskrywing verskaf nie",
+    "due": "Sperdatum: {{date}}",
+    "recurringEvent": "Herhalende gebeurtenis",
+    "unread": "Ongelees",
+    "noMessage": "Geen boodskap",
+    "estimatedHours": "Geraam: {{hours}} h",
+    "duration": "Tydsduur: {{hours}} h",
+    "hasForm": "Vorm beskikbaar",
+    "roles": "Rolle: {{roles}}"
+  },
+  "drawer": {
+    "loading": "Laai tans...",
+    "errorLoadingTitle": "Kon nie aktiwiteitsbesonderhede laai nie",
+    "errorLoadingMessage": "Die besonderhede van die aktiwiteit kon nie gelaai word nie. Probeer later weer.",
+    "userNotAuthenticated": "U is nie aangemeld nie.",
+    "scheduleEntryNotFound": "Skedule-inskrywing nie gevind nie",
+    "timeEntryNotFound": "Tydinskrywing nie gevind nie",
+    "unknownWorkItem": "Onbekende werkitem",
+    "timeEntryDetailsTitle": "Besonderhede van die tydinskrywing",
+    "errorLoadingTimeEntry": "Die tydinskrywing kon nie gelaai word nie.",
+    "workflowTaskTitle": "Werkvloeitaak",
+    "noAdditionalDetails": "Geen bykomende besonderhede beskikbaar nie.",
+    "failedToLoadDocument": "Die dokumentinhoud kon nie gelaai word nie.",
+    "notificationNotFound": "Kennisgewing nie gevind nie",
+    "failedToLoadTicket": "Die besonderhede van die ondersteuningskaartjie kon nie gelaai word nie.",
+    "failedToLoadTask": "Die taakbesonderhede kon nie gelaai word nie.",
+    "unsupportedTitle": "Aktiwiteitstipe word nie ondersteun nie",
+    "unsupportedDescription": "Die besonderhedevenster ondersteun nie hierdie aktiwiteitstipe ({{activityType}}) nie.",
+    "saveDocumentSuccess": "Die dokument is suksesvol gestoor.",
+    "saveDocumentError": "Die dokument kon nie gestoor word nie.",
+    "timeEntryUpdatedSuccess": "Die tydinskrywing is suksesvol bygewerk.",
+    "timeEntryUpdatedError": "Die tydinskrywing kon nie bygewerk word nie.",
+    "documentTitleEdit": "Wysig dokument",
+    "documentTitleViewer": "Dokumentkyker",
+    "actions": {
+      "edit": "Wysig"
+    },
+    "menu": {
+      "openMenu": "Maak kieslys oop",
+      "goToPage": "Gaan na bladsy",
+      "dismissError": "Die taak kon nie afgewys word nie: {{message}}"
+    },
+    "retryLater": "Probeer later weer.",
+    "tryAgain": "Probeer weer",
+    "adHoc": {
+      "endBeforeStart": "Die eindtyd moet ná die begintyd wees.",
+      "fields": {
+        "end": "Einde (opsioneel)",
+        "noTime": "Geen tyd",
+        "notes": "Notas",
+        "notesPlaceholder": "Voeg notas by…",
+        "start": "Begin (opsioneel)",
+        "title": "Titel",
+        "titlePlaceholder": "Titel"
+      },
+      "loadError": "Hierdie item kon nie gelaai word nie. Probeer later weer.",
+      "saveError": "Die item kon nie gestoor word nie.",
+      "saveSuccess": "Item gestoor",
+      "statusDone": "Voltooi",
+      "statusOpen": "Oop",
+      "title": "Ad hoc-item",
+      "toggleDoneError": "Die item kon nie bygewerk word nie."
+    },
+    "enterpriseOnly": "Werkvloeitake is ’n Pro-funksie.",
+    "nextAction": "Volgende aksie",
+    "overdueSince": "Agterstallig sedert {{date}}",
+    "dueOn": "Sperdatum: {{date}}",
+    "stage": "Fase",
+    "confidence": "Vertrouensvlak",
+    "owner": "Eienaar",
+    "expectedClose": "Verwagte sluitingsdatum",
+    "mrr": "MRR",
+    "nrr": "NRR",
+    "hardware": "Hardeware",
+    "contact": "Kontakpersoon",
+    "linkedQuotes": "Gekoppelde kwotasies",
+    "openOpportunity": "Maak verkoopsgeleentheid oop",
+    "opportunityNotFound": "Die verkoopsgeleentheid is nie gevind nie.",
+    "scheduleEntrySearchTruncated": "Die skeduleresultate is onvolledig. Maak die skedule oop om hierdie inskrywing te vind."
+  },
+  "groupedView": {
+    "addGroup": "Voeg groep by",
+    "groupNamePlaceholder": "Groepnaam",
+    "ariaLabels": {
+      "dragToReorder": "Sleep om die volgorde te verander",
+      "dragToReorderGroup": "Sleep om die groep se posisie te verander",
+      "expandGroup": "Vou groep oop",
+      "collapseGroup": "Vou groep toe",
+      "renameGroup": "Hernoem groep",
+      "deleteGroup": "Skrap groep",
+      "groupMenu": "Groepaksies"
+    },
+    "dropActivitiesHere": "Sleep aktiwiteite hierheen",
+    "ungroupedHeading": "Ongegroepeer",
+    "allInGroups": "Alle aktiwiteite is in groepe.",
+    "columns": {
+      "title": "Titel",
+      "status": "Status",
+      "priority": "Prioriteit",
+      "dueDate": "Sperdatum"
+    },
+    "defaultBadge": "Verstek",
+    "defaultBadgeHint": "Aktiwiteite wat u nog nie in ’n groep geplaas het nie, verskyn hier. Dit sluit werk in wat pas aan u toegewys is.",
+    "defaultGroupEmpty": "Nuwe werk wat aan u toegewys word, sal hier verskyn.",
+    "menu": {
+      "setDefault": "Stel as verstek vir nuwe werk",
+      "unsetDefault": "Verwyder as verstek"
+    },
+    "errors": {
+      "setDefaultFailed": "Die verstekgroep kon nie bygewerk word nie."
+    }
+  },
+  "printable": {
+    "defaultTitle": "Aktiwiteite",
+    "ungroupedHeading": "Ongegroepeer",
+    "empty": "(leeg)"
+  },
+  "sections": {
+    "projects": {
+      "title": "Projektake",
+      "actions": {
+        "refresh": "Verfris",
+        "viewAll": "Bekyk alles"
+      },
+      "ariaLabels": {
+        "refresh": "Verfris projektake"
+      },
+      "states": {
+        "loading": "Laai tans projektake...",
+        "empty": "Geen projektake gevind nie"
+      },
+      "errors": {
+        "loadFailed": "Die projektake kon nie gelaai word nie. Probeer later weer."
+      }
+    },
+    "tickets": {
+      "title": "Ondersteuningskaartjies",
+      "actions": {
+        "refresh": "Verfris",
+        "viewAll": "Bekyk alles"
+      },
+      "ariaLabels": {
+        "refresh": "Verfris ondersteuningskaartjies"
+      },
+      "states": {
+        "loading": "Laai tans ondersteuningskaartjies...",
+        "empty": "Geen ondersteuningskaartjies gevind nie"
+      },
+      "errors": {
+        "loadFailed": "Die ondersteuningskaartjies kon nie gelaai word nie. Probeer later weer."
+      }
+    },
+    "workflowTasks": {
+      "title": "Werkvloeitake",
+      "drawerTitle": "Werkvloeitake",
+      "actions": {
+        "refresh": "Verfris",
+        "viewAll": "Bekyk alles"
+      },
+      "ariaLabels": {
+        "refresh": "Verfris werkvloeitake"
+      },
+      "states": {
+        "loading": "Laai tans werkvloeitake...",
+        "empty": "Geen werkvloeitake gevind nie"
+      },
+      "errors": {
+        "loadFailed": "Die werkvloeitake kon nie gelaai word nie. Probeer later weer."
+      },
+      "listDrawer": {
+        "searchPlaceholder": "Soek take...",
+        "filters": "Filters",
+        "refresh": "Verfris",
+        "sortBy": "Sorteer volgens:",
+        "sortOptions": {
+          "priority": "Prioriteit",
+          "dueDate": "Sperdatum",
+          "createdAt": "Skeppingsdatum",
+          "title": "Titel"
+        },
+        "ascending": "Oplopend",
+        "descending": "Aflopend",
+        "states": {
+          "loading": "Laai tans werkvloeitake...",
+          "empty": "Geen werkvloeitake gevind nie"
+        },
+        "errors": {
+          "loadFailed": "Die werkvloeitake kon nie gelaai word nie. Probeer later weer."
+        }
+      }
+    },
+    "schedule": {
+      "title": "Skedule",
+      "actions": {
+        "refresh": "Verfris",
+        "viewAll": "Bekyk alles"
+      },
+      "states": {
+        "loading": "Laai tans skedule-aktiwiteite...",
+        "empty": "Geen skedule-aktiwiteite gevind nie"
+      },
+      "errors": {
+        "loadFailed": "Die skedule-aktiwiteite kon nie gelaai word nie. Probeer later weer.",
+        "refreshFailed": "Die skedule-aktiwiteite kon nie verfris word nie. Probeer later weer.",
+        "addAdHocFailed": "Die aktiwiteit kon nie bygevoeg word nie. Probeer weer."
+      }
+    },
+    "notifications": {
+      "title": "Kennisgewings",
+      "actions": {
+        "refresh": "Verfris",
+        "reset": "Stel terug",
+        "viewAll": "Bekyk alles"
+      },
+      "ariaLabels": {
+        "refresh": "Verfris kennisgewings"
+      },
+      "tabs": {
+        "unread": "Ongelees",
+        "all": "Alles",
+        "read": "Gelees"
+      },
+      "states": {
+        "loading": "Laai tans kennisgewings...",
+        "empty": "Geen kennisgewings gevind nie"
+      },
+      "errors": {
+        "loadFailed": "Die kennisgewings kon nie gelaai word nie. Probeer later weer."
+      },
+      "filterDialog": {
+        "fields": {
+          "category": "Kategorie",
+          "categoryPlaceholder": "Kies kategorie...",
+          "allCategories": "Alle kategorieë",
+          "categories": {
+            "tickets": "Ondersteuningskaartjies",
+            "projects": "Projekte",
+            "invoices": "Fakture",
+            "system": "Stelsel"
+          },
+          "dateRange": "Datumreeks"
+        }
+      },
+      "priority": {
+        "label": "Prioriteit",
+        "all": "Alles",
+        "allPriorities": "Alle prioriteite",
+        "placeholder": "Kies prioriteit...",
+        "high": "Hoog",
+        "normal": "Normaal",
+        "low": "Laag"
+      }
+    }
+  },
+  "pickers": {
+    "priority": {
+      "loading": "Laai tans...",
+      "empty": "Geen prioriteite beskikbaar nie",
+      "none": "Geen"
+    },
+    "status": {
+      "loading": "Laai tans...",
+      "empty": "Geen statusse beskikbaar nie",
+      "closedSuffix": "gesluit"
+    }
+  },
+  "filters": {
+    "labels": {
+      "types": "Tipes:",
+      "tickets": "Ondersteuningskaartjies:",
+      "tasks": "Take:",
+      "priority": "Prioriteit",
+      "search": "Soek",
+      "dueDate": "Sperdatum",
+      "showClosed": "Wys geslote items",
+      "client": "Kliënt",
+      "dueDateShort": "Sperdatum",
+      "createdShort": "Geskep",
+      "tags": "Etikette",
+      "tagsSelected": "Etikette: {{count}}",
+      "tasksCompact": "Take",
+      "ticketsCompact": "Ondersteuningskaartjies",
+      "opportunityScope": "Werk aan verkoopsgeleenthede"
+    },
+    "activityTypeOptions": {
+      "schedule": "Skedule",
+      "projectTask": "Projektake",
+      "ticket": "Ondersteuningskaartjies",
+      "workflowTask": "Werkvloeitake"
+    },
+    "placeholders": {
+      "allBoards": "Alle borde",
+      "allStatuses": "Alle statusse",
+      "allProjects": "Alle projekte",
+      "allPriorities": "Alle prioriteite",
+      "selectPriority": "Kies prioriteit...",
+      "search": "Soek aktiwiteite...",
+      "searchBoards": "Soek borde...",
+      "searchStatuses": "Soek statusse...",
+      "searchProjects": "Soek projekte...",
+      "allClients": "Alle kliënte",
+      "fromDateShort": "Vanaf",
+      "projectTaskTags": "Filtreer taaketikette...",
+      "ticketTags": "Filtreer etikette vir ondersteuningskaartjies...",
+      "toDateShort": "Tot"
+    },
+    "actions": {
+      "reset": "Stel terug",
+      "clearClient": "Vee kliëntfilter uit",
+      "clearDueDate": "Vee sperdatumfilter uit",
+      "clearCreatedDate": "Vee filter vir skeppingsdatum uit"
+    },
+    "statusClosedSuffix": " (gesluit)",
+    "summary": {
+      "boards_one": "{{count}} bord",
+      "boards_other": "{{count}} borde",
+      "statuses_one": "{{count}} status",
+      "statuses_other": "{{count}} statusse",
+      "projects_one": "{{count}} projek",
+      "projects_other": "{{count}} projekte",
+      "phases_one": "{{count}} fase",
+      "phases_other": "{{count}} fases",
+      "excludingName": "{{name}} uitgesluit",
+      "excludingCount_one": "{{count}} uitgesluit",
+      "excludingCount_other": "{{count}} uitgesluit",
+      "boards": "{{count}} borde",
+      "excludingCount": "{{count}} uitgesluit",
+      "phases": "{{count}} fases",
+      "projects": "{{count}} projekte",
+      "statuses": "{{count}} statusse"
+    },
+    "opportunityScopeOptions": {
+      "assigned": "Toegewysde verkoopstappe",
+      "owned": "Stappe vir eie verkoopsgeleenthede",
+      "all": "Stappe (albei opsies)"
+    }
+  },
+  "actions": {
+    "print": "Druk",
+    "printOptions": "Drukopsies"
+  },
+  "actionMenu": {
+    "moveToGroup": "Skuif na groep",
+    "loadingGroups": "Laai tans…",
+    "newGroupTitle": "Nuwe groep"
+  },
+  "deepLink": {
+    "notInView": "Hierdie item is nie in u huidige aansig nie.",
+    "notOnList": "Hierdie item is nie meer op u aktiwiteitslys nie.",
+    "clearFilters": "Vee filters uit"
+  },
+  "myGroup": {
+    "label": "My groep",
+    "chip": "My groep: {{name}}",
+    "ungrouped": "Ongegroepeer",
+    "privacyHint": "Net u kan hierdie groep sien. Dit help u om u aktiwiteitslys te orden.",
+    "selectPlaceholder": "Kies ’n groep",
+    "newGroup": "Nuwe groep…",
+    "newGroupPlaceholder": "Groepnaam",
+    "create": "Skep",
+    "cancel": "Kanselleer",
+    "showOnBoard": "Wys op “My aktiwiteite”",
+    "errors": {
+      "load": "U groepe kon nie gelaai word nie.",
+      "move": "U groep kon nie verander word nie. Probeer weer.",
+      "create": "Die groep kon nie geskep word nie. Probeer weer."
+    }
+  }
+}

@@ -2,19 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  Boxes,
-  CheckCircle2,
-  DollarSign,
-  ExternalLink,
-  PackagePlus,
-  RefreshCw,
-  Search,
-  ShoppingCart,
-} from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, PackagePlus, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import type { UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -22,6 +13,7 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -284,7 +276,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
       const fixedPrice = createDraft.kit_pricing_mode === 'fixed'
         ? toCents(createDraft.fixed_price, {
             requiredPositive: true,
-            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Kit price must be greater than 0.' }),
+            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Fixed kit price must be greater than 0.' }),
           })
         : null;
       const created = await createKitProduct({
@@ -321,7 +313,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
       const fixedPrice = pricingMode === 'fixed'
         ? toCents(fixedPriceInput, {
             requiredPositive: true,
-            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Kit price must be greater than 0.' }),
+            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Fixed kit price must be greater than 0.' }),
           })
         : null;
       const updated = await updateKitProduct(detail.service_id, {
@@ -408,35 +400,35 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
 
   return (
     <div className="space-y-5 p-6" id="kits-page">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-lg font-bold text-[rgb(var(--color-text-900))]">
-            {t('kits.title', { defaultValue: 'Inventory kits' })}
-          </h1>
-          <div className="mt-2 flex flex-wrap gap-2 text-xs text-[rgb(var(--color-text-500))]">
+      <PageHeader
+        title={t('kits.title', { defaultValue: 'Inventory kits' })}
+        subtitle={
+          <span className="flex flex-wrap gap-2">
             <span>{t('kits.summary.total', { defaultValue: '{{count}} kits', count: kits.length })}</span>
             <span>{t('kits.summary.ready', { defaultValue: '{{count}} ready', count: readyCount })}</span>
             <span>{t('kits.summary.attention', { defaultValue: '{{count}} need attention', count: attentionCount })}</span>
-          </div>
-        </div>
-        <Button id="kits-create-kit-button" onClick={openCreateDialog}>
-          <PackagePlus className="mr-2 h-4 w-4" />
-          {t('kits.actions.createKit', { defaultValue: 'Create kit' })}
-        </Button>
-      </div>
+          </span>
+        }
+        actions={
+          <Button id="kits-create-kit-button" onClick={openCreateDialog}>
+            <PackagePlus className="mr-2 h-4 w-4" />
+            {t('kits.actions.createKit', { defaultValue: 'Create kit' })}
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.5fr)]">
         <section className="min-w-0 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]" aria-label={t('kits.list.label', { defaultValue: 'Kit list' })}>
           <div className="border-b border-[rgb(var(--color-border-100))] p-4">
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-                <Input
+                <SearchInput
                   id="kits-search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
+                  onClear={() => setSearch('')}
                   placeholder={t('kits.searchPlaceholder', { defaultValue: 'Search kits or SKUs' })}
-                  className="pl-9"
+                  className="w-full h-9 text-sm"
                 />
               </div>
               <CustomSelect
@@ -496,7 +488,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
                         <span className="font-mono">{kit.sku || t('common.emptyValue', { defaultValue: '—' })}</span>
-                        <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of components' })}</span>
+                        <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of component prices' })}</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                         <span className="rounded-md bg-[rgb(var(--color-border-50))] px-2 py-1 text-[rgb(var(--color-text-600))]">
@@ -548,7 +540,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
                     <span>{t('kits.fields.sku', { defaultValue: 'SKU' })}: <span className="font-mono">{detail.sku || t('common.emptyValue', { defaultValue: '—' })}</span></span>
-                    <span>{t('kits.fields.unit', { defaultValue: 'Unit' })}: {detail.unit_of_measure || 'Kit'}</span>
+                    <span>{t('kits.fields.unit', { defaultValue: 'Unit' })}: {detail.unit_of_measure || t('kits.fields.defaultUnit', { defaultValue: 'Kit' })}</span>
                     <span>{t('kits.usage.usedOnSalesOrders', { defaultValue: 'Used on sales orders' })}: {detail.sales_order_count}</span>
                   </div>
                 </div>
@@ -614,7 +606,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       label={t('kits.fields.component', { defaultValue: 'Component' })}
                       required
                       value={componentServiceId}
-                      placeholder={t('kits.fields.componentPlaceholder', { defaultValue: 'Select a product' })}
+                      placeholder={t('kits.fields.componentPlaceholder', { defaultValue: 'Select a product…' })}
                       options={candidates.map((candidate) => ({
                         value: candidate.service_id,
                         label: candidate.service_name,
@@ -637,7 +629,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                     />
                     <Button id="kit-add-component-button" onClick={handleAddComponent} disabled={savingComponent || !detail}>
                       {savingComponent
-                        ? t('common.saving', { defaultValue: 'Saving…' })
+                        ? t('common:actions.saving')
                         : selectedComponentAlreadyExists
                           ? t('kits.actions.updateQuantity', { defaultValue: 'Update quantity' })
                           : t('kits.actions.addComponent', { defaultValue: 'Add component' })}
@@ -768,7 +760,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       </p>
                     )}
                     <Button id="kit-save-pricing-button" onClick={handleSavePricing} disabled={savingPricing || !pricingDirty}>
-                      {savingPricing ? t('common.saving', { defaultValue: 'Saving…' }) : t('kits.pricing.save', { defaultValue: 'Save pricing' })}
+                      {savingPricing ? t('common:actions.saving') : t('kits.pricing.save', { defaultValue: 'Save pricing' })}
                     </Button>
                   </div>
                 </Panel>
@@ -864,7 +856,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="kit-create-submit" onClick={handleCreate} disabled={creating || serviceTypes.length === 0}>
-              {creating ? t('common.saving', { defaultValue: 'Saving…' }) : t('kits.actions.createKit', { defaultValue: 'Create kit' })}
+              {creating ? t('common:actions.saving') : t('kits.actions.createKit', { defaultValue: 'Create kit' })}
             </Button>
           </div>
         )}

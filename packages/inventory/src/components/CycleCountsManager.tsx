@@ -8,6 +8,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -290,17 +291,15 @@ export function CycleCountsManager({
 
   return (
     <div className="p-6 space-y-4" id="cycle-counts-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('counts.title', 'Cycle Counts')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
-          </p>
-        </div>
-        <Button id="cycle-counts-start-button" onClick={openStart}>
-          {t('counts.startCount', 'Start count')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('counts.title', 'Cycle counts')}
+        subtitle={t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
+        actions={
+          <Button id="cycle-counts-start-button" onClick={openStart}>
+            {t('counts.startCount', 'Start count')}
+          </Button>
+        }
+      />
 
       <DataTable id="cycle-counts-table" data={sessions} columns={columns} />
 
@@ -426,7 +425,7 @@ export function CycleCountsManager({
                           disabled={busy !== null}
                           onClick={() => saveLine(line)}
                         >
-                          {busy === `line:${line.service_id}` ? t('common.saving', 'Saving…') : t('counts.saveCount', 'Save count')}
+                          {busy === `line:${line.service_id}` ? t('common:actions.saving') : t('counts.saveCount', 'Save count')}
                         </Button>
                       )}
 

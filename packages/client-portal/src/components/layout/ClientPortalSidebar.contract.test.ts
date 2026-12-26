@@ -68,6 +68,13 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
     );
   });
 
+  it('offers Reports to a viewer who holds any one portal report', () => {
+    // Each report's own flag opens the section; the routes enforce the same flags.
+    expect(sidebarSource).toMatch(
+      /permissions\.hasWarrantyReportAccess \|\| permissions\.hasAuditReportAccess \|\| permissions\.hasServiceSummaryReportAccess\s+\? \[\{ key: 'reports', href: '\/client-portal\/reports'/,
+    );
+  });
+
   it('falls back to the icon rail on a phone-sized viewport', () => {
     // A 16rem panel on a 390px screen leaves a request form field a few characters
     // wide, so below the breakpoint the rail is the only shape on offer.
@@ -78,6 +85,19 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
     expect(sidebarSource).toContain('{narrowViewport ? null : (');
     // Icon-only links still have to say what they are.
     expect(sidebarSource).toContain('aria-label={sidebarOpen ? undefined : item.label}');
+  });
+
+  it('closes the panel with the support contact footer, on every portal variant', () => {
+    // Between the nav and the collapse toggle, so it sits at the foot of the
+    // panel instead of scrolling away with the links — and outside the
+    // AlgaDesk gate, because every portal needs the MSP's number.
+    const navEnd = sidebarSource.indexOf('</nav>');
+    const footer = sidebarSource.indexOf('<ClientPortalSupportContact sidebarOpen={sidebarOpen} />');
+    const toggle = sidebarSource.indexOf('<CollapseToggleButton');
+    expect(navEnd).toBeGreaterThan(-1);
+    expect(footer).toBeGreaterThan(navEnd);
+    expect(footer).toBeLessThan(toggle);
+    expect(sidebarSource).not.toMatch(/isAlgaDeskPortal[^\n]*ClientPortalSupportContact/);
   });
 
   it('contains explicit AlgaDesk portal navigation gating', () => {

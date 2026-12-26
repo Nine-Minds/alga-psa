@@ -51,7 +51,6 @@ vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', () => ({ ve
 vi.mock('@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler', () => ({ renewGoogleGmailWatchSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-google-gmail-watch', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingArtifactWebhookHandler', () => ({ renewTeamsMeetingArtifactSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-teams-meeting-artifact-subscriptions', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/workflowQuotaResumeScanHandler', () => ({ workflowQuotaResumeScanHandler: (...a: unknown[]) => systemHandlerMock('workflow-quota-resume-scan', ...a) }));
-vi.mock('@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupTemporaryFormsJob', () => ({ cleanupTemporaryFormsJob: (...a: unknown[]) => systemHandlerMock('cleanup-temporary-workflow-forms', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupWebhookDeliveriesJob', () => ({ cleanupWebhookDeliveriesJob: (...a: unknown[]) => systemHandlerMock('cleanup-webhook-deliveries', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupInboundEmailQuarantineJob', () => ({ cleanupInboundEmailQuarantineJob: (...a: unknown[]) => systemHandlerMock('cleanup-inbound-email-quarantine', ...a) }));
@@ -134,6 +133,13 @@ describe('runMaintenanceJob', () => {
     expect(configuredDateLauncherMock).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 't-date', today: '2026-10-01', timezone: 'UTC' }));
   });
 
+  it('sweeps call artifacts for a tenant that only has expired Zoom media', async () => {
+    listTenantsMock.mockReturnValue([{ tenant: 't1' }, { tenant: 't2' }]);
+    selectTenantsMock.mockImplementation((table: string) => (table === 'zoom_phone_pending_media' ? [{ tenant: 't2' }] : []));
+    await runMaintenanceJob('sweep-telephony-call-artifacts');
+    expect(tenantHandlerMock.mock.calls).toEqual([['sweep-telephony-call-artifacts', { tenantId: 't2' }]]);
+  });
+
   it('does not consult a selector table for jobs that fan out to every tenant', async () => {
     listTenantsMock.mockReturnValue([{ tenant: 't1' }]);
     await runMaintenanceJob('auto-close-tickets');
@@ -206,14 +212,14 @@ describe('runMaintenanceJob', () => {
   });
 
   it.each([
-    ['renew-teams-meeting-artifact-subscriptions', 'teams_integrations'],
-    ['renew-telephony-call-subscriptions', 'telephony_providers'],
-    ['sweep-telephony-call-artifacts', 'telephony_call_records'],
-  ])('narrows %s to tenants selected from %s', async (jobName, table) => {
+    ['renew-teams-meeting-artifact-subscriptions', ['teams_integrations']],
+    ['renew-telephony-call-subscriptions', ['telephony_providers']],
+    ['sweep-telephony-call-artifacts', ['telephony_call_records', 'zoom_phone_pending_media']],
+  ])('narrows %s to tenants selected from %s', async (jobName, tables) => {
     listTenantsMock.mockReturnValue([{ tenant: 't1' }, { tenant: 't2' }]);
     selectTenantsMock.mockReturnValue([{ tenant: 't2' }]);
     const result = await runMaintenanceJob(jobName);
-    expect(selectorTablesSeen).toEqual([table]);
+    expect(selectorTablesSeen).toEqual(tables);
     expect(tenantHandlerMock).toHaveBeenCalledTimes(1);
     expect(tenantHandlerMock).toHaveBeenCalledWith(jobName, { tenantId: 't2' });
     expect(result.total).toBe(1);
@@ -323,6 +329,16 @@ describe('maintenance schedule / fan-out registry parity', () => {
   it('runs recurring-ticket generation every 15 minutes, matching the CE pg-boss schedule', () => {
     expect(SERVER_MAINTENANCE_JOBS.generateRecurringTickets).toBe('generate-recurring-tickets');
     expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' });
+  });
+
+  it('runs board unassigned escalation sweep every 5 minutes, matching the CE pg-boss schedule', () => {
+    expect(SERVER_MAINTENANCE_JOBS.boardUnassignedEscalationSweep).toBe('board-unassigned-escalation-sweep');
+    expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' });
+  });
+
+  it('schedules the EE-only marketplace renewal window scan every 15 minutes', () => {
+    expect(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan).toBe('marketplace-renewal-window-scan');
+    expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' });
   });
 
   it('schedules each job exactly once', () => {

@@ -63,6 +63,29 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/integrations/lib/qbo/qboTaxSettings', () => ({ isQboAutomatedSalesTaxEnabled: async () => false }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
+// Delegated no-rate taxability is opt-in per active accounting adapter (Xero
+// only; see delegatedTaxPolicy). Tests that exercise it select a Xero
+// connection through this override; every other test resolves the real
+// (unconnected) integration and keeps the internal-tax rules.
+const connectedIntegration = vi.hoisted(() => ({
+  override: null as null | { adapterType: 'xero' | 'quickbooks_online'; targetRealm: string },
+}));
+vi.mock('./accountingSync/connectedAccountingIntegration', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./accountingSync/connectedAccountingIntegration')>();
+  return {
+    ...actual,
+    resolveConnectedAccountingIntegration: async (...args: Parameters<typeof actual.resolveConnectedAccountingIntegration>) =>
+      connectedIntegration.override ?? actual.resolveConnectedAccountingIntegration(...args),
+  };
+});
+async function withConnectedXero<T>(run: () => Promise<T>): Promise<T> {
+  connectedIntegration.override = { adapterType: 'xero', targetRealm: 'xero-connection-1' };
+  try {
+    return await run();
+  } finally {
+    connectedIntegration.override = null;
+  }
+}
 
 const {
   persistManualInvoiceCharges,
@@ -2035,6 +2058,91 @@ describe('contract invoice adjustments (DB-backed)', () => {
     expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
   });
 
+  it('under delegated tax, a no-rate service line is taxable for an ordinary client but stays non_taxable for a tax-exempt client', () => withConnectedXero(async () => {
+    const fixture = await createDraftWithGeneratedChargeAndDiscount();
+    await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
+    await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
+    const persist = (itemId: string) => db.transaction((trx) => persistManualInvoiceCharges(
+      trx,
+      fixture.invoiceId,
+      [{ item_id: itemId, service_id: serviceId, description: 'Delegated no-rate line', quantity: 1, rate: 10_000 }],
+      { client_id: clientId, region_code: 'DEFAULT', default_currency_code: 'USD' },
+      { user: { id: userId } } as never,
+      tenant,
+    ));
+
+    const ordinaryItemId = uuidv4();
+    await persist(ordinaryItemId);
+    const ordinary = await db('invoice_charges').where({ tenant, item_id: ordinaryItemId }).first();
+    expect(ordinary.tax_treatment).toBe('taxable');
+    expect(ordinary.is_taxable).toBe(true);
+    expect(ordinary.tax_region).toBe('DEFAULT');
+
+    await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: true });
+    try {
+      const exemptItemId = uuidv4();
+      await persist(exemptItemId);
+      const exempt = await db('invoice_charges').where({ tenant, item_id: exemptItemId }).first();
+      expect(exempt.tax_treatment).toBe('non_taxable');
+      expect(exempt.is_taxable).toBe(false);
+      expect(exempt.tax_region).toBeNull();
+    } finally {
+      await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: false });
+    }
+  }));
+
+  it('under delegated tax without a Xero connection, a no-rate service line keeps the internal-tax rules', async () => {
+    const fixture = await createDraftWithGeneratedChargeAndDiscount();
+    await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
+    await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
+    const itemId = uuidv4();
+    await db.transaction((trx) => persistManualInvoiceCharges(
+      trx,
+      fixture.invoiceId,
+      [{ item_id: itemId, service_id: serviceId, description: 'Unconnected no-rate line', quantity: 1, rate: 10_000 }],
+      { client_id: clientId, region_code: 'DEFAULT', default_currency_code: 'USD' },
+      { user: { id: userId } } as never,
+      tenant,
+    ));
+    const row = await db('invoice_charges').where({ tenant, item_id: itemId }).first();
+    expect(row.tax_treatment).toBe('non_taxable');
+    expect(row.is_taxable).toBe(false);
+  });
+
+  it('draft adjustments on a delegated invoice: an added no-rate line is provider-taxed and edits rewrite the exported tax_treatment', () => withConnectedXero(async () => {
+    const fixture = await createDraftWithGeneratedChargeAndDiscount();
+    await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
+    await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
+    const region = await db('tax_regions').where({ tenant }).first('region_code');
+    const taxRateId = uuidv4();
+    await db('tax_rates').insert({
+      tenant, tax_rate_id: taxRateId, region_code: region.region_code, tax_percentage: 8.5,
+      description: 'Delegated edit rate', start_date: '2026-01-01', is_active: true,
+    });
+    const { updateInvoiceManualItems } = await import('../actions/invoiceModification');
+    const charge = () => db('invoice_charges').where({ tenant, item_id: itemId }).first();
+    const itemId = uuidv4();
+    const base = { item_id: itemId, service_id: serviceId, description: 'Added on the draft', quantity: 1, rate: 10_000 };
+
+    // The editor sends no tax choice (undefined) for a no-rate service under delegation.
+    expect(await updateInvoiceManualItems(fixture.invoiceId, {
+      newItems: [{ ...base, is_taxable: true } as any], updatedItems: [], removedItemIds: [],
+    }, { operationId: uuidv4(), expectedRevision: 0 })).toMatchObject({ invoice_id: fixture.invoiceId });
+    expect(await charge()).toMatchObject({ tax_treatment: 'taxable', is_taxable: true });
+
+    // Operator picks Non-taxable on the existing line: the export intent follows.
+    expect(await updateInvoiceManualItems(fixture.invoiceId, {
+      newItems: [], updatedItems: [{ ...base, tax_rate_id: null, is_taxable: false } as any], removedItemIds: [],
+    }, { operationId: uuidv4(), expectedRevision: 1 })).toMatchObject({ invoice_id: fixture.invoiceId });
+    expect(await charge()).toMatchObject({ tax_treatment: 'non_taxable', is_taxable: false, tax_region: null });
+
+    // And back to a rate.
+    expect(await updateInvoiceManualItems(fixture.invoiceId, {
+      newItems: [], updatedItems: [{ ...base, tax_rate_id: taxRateId, is_taxable: true } as any], removedItemIds: [],
+    }, { operationId: uuidv4(), expectedRevision: 2 })).toMatchObject({ invoice_id: fixture.invoiceId });
+    expect(await charge()).toMatchObject({ tax_treatment: 'taxable', is_taxable: true, tax_region: region.region_code });
+  }));
+
   it('a service-scoped contract discount lowers only the targeted line\'s tax on a mixed taxable/exempt invoice', async () => {
     await db('contract_discount_assignments').where({ tenant, client_contract_id: clientContractId }).delete();
     await db('discounts').where({ tenant, discount_id: configuredDiscountId }).update({ is_active: false });
@@ -3262,8 +3370,11 @@ describe('contract invoice adjustments (DB-backed)', () => {
         contract_line_type: 'fixed',
         is_active: true,
         start_date: '2026-01-01',
-        // Ends exactly at the assignment end; both paths must stop together.
-        end_date: '2026-12-31',
+        // Ends exactly at the assignment end. Authored line ends are half-open
+        // while the assignment end is inclusive, so the exclusive equivalent
+        // of the assignment's 2026-12-31 last day is 2027-01-01; both paths
+        // must stop together.
+        end_date: '2027-01-01',
       },
     ]);
     await db('client_contracts').insert({
@@ -3296,12 +3407,14 @@ describe('contract invoice adjustments (DB-backed)', () => {
       expect(line!.end_date).toBe('2026-03-14');
 
       // Assignment-only and line-ending-at-contract-end both stop at the same
-      // half-open boundary the materializer uses.
+      // half-open boundary the materializer uses: the assignment's inclusive
+      // 2026-12-31 last day converts to an exclusive 2027-01-01 bound, so the
+      // inclusive display end is 2026-12-31.
       for (const id of [assignmentOnlyLineId, contractEndLineId]) {
         const row = byLine.get(id);
         expect(row).toBeTruthy();
-        expect(row!.coverage_end_date).toBe('2026-12-31');
-        expect(row!.end_date).toBe('2026-12-30');
+        expect(row!.coverage_end_date).toBe('2027-01-01');
+        expect(row!.end_date).toBe('2026-12-31');
       }
 
       await db('contract_lines')

@@ -9,7 +9,7 @@ import { Calendar } from '@alga-psa/ui/components/Calendar';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { AlertCircle, CheckCircle2, Calendar as CalendarIcon, Clock, User, FileText } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { format } from 'date-fns';
@@ -56,6 +56,7 @@ interface Ticket {
   ticket_id: string;
   ticket_number: string;
   title: string;
+  source_ticket_numbers?: string[];
 }
 
 interface TimeSlot {
@@ -81,6 +82,7 @@ export function RequestAppointmentModal({
 }: RequestAppointmentModalProps) {
   const { t } = useTranslation('features/appointments');
   const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const { money } = useCurrencyFormat();
   const isEditMode = !!editingAppointment;
 
@@ -430,7 +432,8 @@ export function RequestAppointmentModal({
     const query = ticketSearchQuery.toLowerCase();
     return tickets.filter(ticket =>
       ticket.ticket_number.toLowerCase().includes(query) ||
-      ticket.title.toLowerCase().includes(query)
+      ticket.title.toLowerCase().includes(query) ||
+      ticket.source_ticket_numbers?.some(number => number.toLowerCase().includes(query))
     );
   }, [tickets, ticketSearchQuery]);
 
@@ -541,7 +544,7 @@ export function RequestAppointmentModal({
                 <input
                   type="text"
                   id="ticket-search-input"
-                  placeholder={t('step1.searchTickets') || 'Search tickets...'}
+                  placeholder={t('step1.searchTickets', { defaultValue: 'Search tickets...' })}
                   value={ticketSearchQuery}
                   onChange={(e) => setTicketSearchQuery(e.target.value)}
                   className="w-full px-3 py-2 mb-2 border border-[rgb(var(--color-border-300))] rounded-md text-sm bg-[rgb(var(--color-card))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
@@ -558,7 +561,7 @@ export function RequestAppointmentModal({
 
               {ticketSearchQuery && filteredTickets.length === 0 && (
                 <p className="text-xs text-red-600 mt-1">
-                  {t('step1.noTicketsFound') || 'No tickets found matching your search'}
+                  {t('step1.noTicketsFound', { defaultValue: 'No tickets found matching your search' })}
                 </p>
               )}
 
@@ -598,7 +601,7 @@ export function RequestAppointmentModal({
                   <div className="flex items-center gap-2 text-[rgb(var(--color-text-800))]">
                     <CalendarIcon className="h-4 w-4" />
                     <span className="font-medium">
-                      {t('step2.selectedDate')}: {format(selectedDate, 'MMMM d, yyyy')}
+                      {t('step2.selectedDate')}: {formatDate(selectedDate, { dateStyle: 'long' })}
                     </span>
                   </div>
                 </div>
@@ -622,7 +625,7 @@ export function RequestAppointmentModal({
                 <div className="mb-4 p-3 bg-[rgb(var(--color-border-50))] rounded-lg">
                   <div className="flex items-center gap-2 text-[rgb(var(--color-text-700))]">
                     <CalendarIcon className="h-4 w-4" />
-                    <span className="font-medium">{format(selectedDate, 'EEEE, MMMM d, yyyy')}</span>
+                    <span className="font-medium">{formatDate(selectedDate, { dateStyle: 'full' })}</span>
                   </div>
                 </div>
               )}
@@ -634,7 +637,9 @@ export function RequestAppointmentModal({
                 {timeSlots.length === 0 ? (
                   <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-lg text-center text-[rgb(var(--color-text-600))]">
                     <Clock className="h-8 w-8 text-[rgb(var(--color-text-400))] mx-auto mb-2" />
-                    <p className="text-sm">{t('step3.noTimeSlotsAvailable') || 'No time slots available for this date'}</p>
+                    <p className="text-sm">{t('step3.noTimeSlotsAvailable', {
+                      defaultValue: 'No time slots available for this date. Please select a different date.',
+                    })}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-2">
@@ -734,7 +739,7 @@ export function RequestAppointmentModal({
                         {t('step4.dateTime')}
                       </div>
                       <div className="text-sm text-[rgb(var(--color-text-900))]">
-                        {selectedDate && format(selectedDate, 'EEEE, MMMM d, yyyy')} {t('step4.at')} {selectedTime}
+                        {selectedDate && formatDate(selectedDate, { dateStyle: 'full' })} {t('step4.at')} {selectedTime}
                       </div>
                       <div className="text-xs text-[rgb(var(--color-text-600))]">
                         {t('step4.duration')}: {selectedTimeSlot?.duration} {t('step3.minutes')}

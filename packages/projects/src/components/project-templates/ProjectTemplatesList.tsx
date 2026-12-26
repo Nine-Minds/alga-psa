@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Plus, Trash, MoreVertical, Pencil, Play, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -152,12 +153,12 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
       render: (value) => (value as string) || '-'
     },
     {
-      title: t('templates.list.columns.timesUsed', 'Times Used'),
+      title: t('templates.list.columns.timesUsed', 'Times used'),
       dataIndex: 'use_count',
       render: (value) => value as number
     },
     {
-      title: t('templates.list.columns.lastUsed', 'Last Used'),
+      title: t('templates.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
       render: (value) =>
         value
@@ -189,7 +190,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleApply(row)}>
               <Play className="mr-2 h-4 w-4" />
-              {t('templates.list.applyTemplate', 'Apply Template')}
+              {t('templates.list.applyTemplate', 'Apply template')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => setDeleteConfirmation({ templateId: row.template_id, templateName: row.template_name })}
@@ -211,7 +212,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
           isOpen={true}
           onClose={() => setDeleteConfirmation(null)}
           onConfirm={handleDelete}
-          title={t('templates.list.deleteTitle', 'Delete Template')}
+          title={t('templates.list.deleteTitle', 'Delete template')}
           message={t('templates.list.deleteMessage', 'Are you sure you want to delete template "{{templateName}}"? This action cannot be undone.', {
             templateName: deleteConfirmation.templateName,
           })}
@@ -256,47 +257,51 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
       />
 
       <div className="p-6">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">{t('templates.list.title', 'Project Templates')}</h1>
-          <div className="flex gap-2">
-            <Button
-              id="apply-template"
-              onClick={() => {
-                setSelectedTemplateForApply(null);
-                setShowApplyDialog(true);
-              }}
-              variant="outline"
-            >
-              <Play className="h-4 w-4 mr-2" />
-              {t('templates.list.applyTemplate', 'Apply Template')}
-            </Button>
-            <Button
-              id="add-template"
-              onClick={() => setShowAddDialog(true)}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-            >
-              <Wand2 className="h-4 w-4 mr-2" />
-              {t('templates.list.addTemplate', 'Add Template')}
-            </Button>
-            <Button
-              id="create-template-from-project"
-              onClick={() => setShowCreateDialog(true)}
-              variant="default"
-            >
-              <Plus className="h-4 w-4" />
-              {t('templates.list.createFromProject', 'Create from Project')}
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          className="mb-6"
+          title={t('templates.list.title', 'Project templates')}
+          actions={
+            <>
+              <Button
+                id="apply-template"
+                onClick={() => {
+                  setSelectedTemplateForApply(null);
+                  setShowApplyDialog(true);
+                }}
+                variant="outline"
+              >
+                <Play className="h-4 w-4 mr-2" />
+                {t('templates.list.applyTemplate', 'Apply template')}
+              </Button>
+              <Button
+                id="add-template"
+                onClick={() => setShowAddDialog(true)}
+                className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
+              >
+                <Wand2 className="h-4 w-4 mr-2" />
+                {t('templates.list.addTemplate', 'Add template')}
+              </Button>
+              <Button
+                id="create-template-from-project"
+                onClick={() => setShowCreateDialog(true)}
+                variant="default"
+              >
+                <Plus className="h-4 w-4" />
+                {t('templates.list.createFromProject', 'Create from project')}
+              </Button>
+            </>
+          }
+        />
 
       <div className="flex gap-4 mb-6">
         <div className="w-80">
-          <Input
+          <SearchInput
             id="search-templates"
-            type="text"
             placeholder={t('templates.list.searchPlaceholder', 'Search templates...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm('')}
+            className="w-full h-9 text-sm"
           />
         </div>
         <div className="w-64">
@@ -305,7 +310,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
             value={selectedCategory}
             onValueChange={setSelectedCategory}
             options={[
-              { value: '', label: t('templates.list.allCategories', 'All Categories') },
+              { value: '', label: t('templates.list.allCategories', 'All categories') },
               ...categories.map(cat => ({ value: cat, label: cat }))
             ]}
             placeholder={t('templates.list.categoryPlaceholder', 'Filter by category')}

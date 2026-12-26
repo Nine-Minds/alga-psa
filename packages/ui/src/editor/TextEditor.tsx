@@ -14,7 +14,6 @@ import {
   getDefaultReactSlashMenuItems,
 } from "@blocknote/react";
 import { BlockNoteView } from '@blocknote/mantine';
-import '@blocknote/core/fonts/inter.css';
 import './blocknote-styles.css';
 import {
   BlockNoteEditor,
@@ -37,6 +36,7 @@ const DEBUG = false;
 // Custom emoji grid that silently hides when no items match, instead of
 // showing "No items found" (prevents flash after emoticon conversion).
 function EmojiGrid(props: GridSuggestionMenuProps<DefaultReactGridSuggestionItem>) {
+  const { t } = useTranslation('common');
   const { items, selectedIndex, onItemClick, columns, loadingState } = props;
 
   if (items.length === 0 && loadingState === 'loaded') {
@@ -44,7 +44,7 @@ function EmojiGrid(props: GridSuggestionMenuProps<DefaultReactGridSuggestionItem
   }
 
   if (loadingState === 'loading-initial' || loadingState === 'loading') {
-    return <div className="bn-grid-suggestion-menu-loader">Loading...</div>;
+    return <div className="bn-grid-suggestion-menu-loader">{t('status.loading', 'Loading...')}</div>;
   }
 
   return (
@@ -282,6 +282,11 @@ export default function TextEditor({
     }
 
     const trimmed = trimTrailingPlaceholderBlocks(splitEmbeddedNewlineBlocks(blocks));
+    // BlockNote adds a caret paragraph after a media insertion. Restore it on
+    // reopen so a user can paste again after a final, non-editable media block.
+    if (editable && MEDIA_BLOCK_TYPES.has(trimmed[trimmed.length - 1]?.type ?? '')) {
+      return [...trimmed, ...DEFAULT_BLOCK];
+    }
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
   })();
 
@@ -301,7 +306,7 @@ export default function TextEditor({
       return result;
     } : undefined,
     placeholders: {
-      default: placeholder || "Start typing...",
+      default: placeholder || t('editor.placeholder', 'Start typing...'),
     },
     domAttributes: {
       editor: {

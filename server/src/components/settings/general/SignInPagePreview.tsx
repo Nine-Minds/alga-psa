@@ -58,14 +58,14 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
               <>
                 <img
                   src={logoUrl}
-                  alt={clientName || 'Client Logo'}
+                  alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                   width={40}
                   height={40}
                   className="rounded-full mr-3 object-contain dark:hidden"
                 />
                 <img
                   src={logoDarkUrl}
-                  alt={clientName || 'Client Logo'}
+                  alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                   width={40}
                   height={40}
                   className="rounded-full mr-3 object-contain hidden dark:block"
@@ -74,7 +74,7 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
             ) : logoUrl ? (
               <img
                 src={logoUrl}
-                alt={clientName || 'Client Logo'}
+                alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                 width={40}
                 height={40}
                 className="rounded-full mr-3 object-contain"
@@ -82,7 +82,7 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
             ) : (
               <Image
                 src="/images/avatar-purple-background.png"
-                alt="Logo"
+                alt={t('clientPortal.signInPreview.logoAlt', 'Logo')}
                 width={40}
                 height={40}
                 className="rounded-full mr-3"
@@ -102,19 +102,19 @@ export default function SignInPagePreview({ branding }: SignInPagePreviewProps) 
                 <>
                   <img
                     src={logoUrl}
-                    alt={clientName || 'Client Logo'}
+                    alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                     className="w-20 h-20 object-contain dark:hidden"
                   />
                   <img
                     src={logoDarkUrl}
-                    alt={clientName || 'Client Logo'}
+                    alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                     className="w-20 h-20 object-contain hidden dark:block"
                   />
                 </>
               ) : logoUrl ? (
                 <img
                   src={logoUrl}
-                  alt={clientName || 'Client Logo'}
+                  alt={clientName || t('clientPortal.signInPreview.clientLogoAlt', 'Client logo')}
                   className="w-20 h-20 object-contain"
                 />
               ) : (

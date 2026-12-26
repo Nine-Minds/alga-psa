@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical, Calendar, Coins } from 'lucide-react';
 import {
@@ -187,24 +187,24 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
 
   const scheduleColumns: ColumnDefinition<IContractPricingSchedule>[] = [
     {
-      title: t('pricingSchedules.list.columns.effectiveDate', { defaultValue: 'Effective Date' }),
+      title: t('pricingSchedules.list.columns.effectiveDate', { defaultValue: 'Effective date' }),
       dataIndex: 'effective_date',
       render: (value) => toPlainDate(value as string).toLocaleString(locale)
     },
     {
-      title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
       render: (value) => value
         ? toPlainDate(value as string).toLocaleString(locale)
         : t('pricingSchedules.list.values.ongoing', { defaultValue: 'Ongoing' })
     },
     {
-      title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies To' }),
+      title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies to' }),
       dataIndex: 'contract_line_id',
       render: (_value, record) => renderTimelineScope(record)
     },
     {
-      title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom Rate' }),
+      title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
       render: (value) => value !== undefined && value !== null
         ? formatCustomRate(value as number)
@@ -250,7 +250,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
               onClick={(e) => { e.stopPropagation(); handleDelete(value as string); }}
               disabled={isReadOnly}
             >
-              {t('pricingSchedules.list.actions.deleteSchedule', { defaultValue: 'Delete Schedule' })}
+              {t('pricingSchedules.list.actions.deleteSchedule', { defaultValue: 'Delete schedule' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -260,11 +260,11 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-medium">
-              {t('pricingSchedules.list.title', { defaultValue: 'Pricing Schedules' })}
+              {t('pricingSchedules.list.title', { defaultValue: 'Pricing schedules' })}
             </h3>
             {isReadOnly ? (
               <p className="text-sm text-muted-foreground">
@@ -281,7 +281,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
               disabled={isReadOnly || isLoading}
             >
               <Plus className="h-4 w-4 mr-2" />
-              {t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add Schedule' })}
+              {t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add schedule' })}
             </Button>
           </div>
 
@@ -319,7 +319,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                   <div className="mb-6 p-4 bg-muted rounded-lg">
                     <h4 className="text-sm font-medium mb-3 flex items-center">
                       <Calendar className="h-4 w-4 mr-2" />
-                      {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing Timeline' })}
+                      {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing timeline' })}
                     </h4>
                     <div className="relative">
                       {/* Timeline line */}
@@ -383,7 +383,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
               )}
             </>
           )}
-        </Box>
+        </div>
       </Card>
 
       {showDialog && !isReadOnly && (

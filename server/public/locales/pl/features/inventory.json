@@ -24,9 +24,7 @@
     "run": "Uruchom",
     "runReport": "Uruchom raport",
     "running": "Uruchamianie…",
-    "save": "Zapisz",
     "saveFailed": "Zapisywanie nie powiodło się",
-    "saving": "Zapisywanie…",
     "search": "Szukaj",
     "status": "Status",
     "to": "Do",
@@ -490,6 +488,7 @@
       "recordInvalid": "Jeden z wybranych rekordów kosztu nabycia nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie."
     },
     "loaners": {
+      "alreadyCheckedOut": "Powiązany zasób tej jednostki jest już wydany. Zwróć go przed ponownym wypożyczeniem.",
       "cannotLoanOut": "Tej jednostki nie można wypożyczyć.",
       "cannotLoanOutStatus": {
         "allocated": "Tej jednostki nie można wypożyczyć — jest obecnie zarezerwowana.",
@@ -504,7 +503,12 @@
       "clientRequired": "Wybierz klienta przed wypożyczeniem jednostki.",
       "conflict": "Ta aktualizacja wypożyczenia koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "dueDateInvalid": "Wybierz prawidłowy termin.",
+      "holderClientMismatch": "Wybrany kontakt nie należy do wybranego klienta ani właściciela tej jednostki.",
+      "holderNotFound": "Nie znaleziono wybranego klienta lub kontaktu. Odśwież i spróbuj ponownie.",
       "invalidReferenceUnitClient": "To nie wygląda na prawidłowe odwołanie do rekordu. Wybierz jednostkę i klienta z list.",
+      "invalidStockLocation": "Wybrana lokalizacja zwrotu jest nieprawidłowa lub nieaktywna. Wybierz inną lokalizację.",
+      "missingDefaultCompany": "Skonfiguruj domyślną firmę w Ustawieniach przed wypożyczeniem zapasów MSP.",
+      "noOpenCheckout": "Dla tej jednostki nie ma otwartego wypożyczenia. Odśwież i spróbuj ponownie.",
       "notOnLoan": "Ta jednostka nie jest wypożyczona.",
       "notOnLoanStatus": {
         "allocated": "Ta jednostka nie jest wypożyczona — jest obecnie zarezerwowana.",
@@ -517,26 +521,26 @@
         "returned": "Ta jednostka nie jest wypożyczona — jest obecnie zwrócona."
       },
       "recordInvalid": "Jeden z wybranych rekordów wypożyczenia nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
-      "returnLocationRequired": "Wybierz lokalizację zwrotu."
-    },
-    "openingBalance": {
-      "conflict": "Import koliduje z istniejącymi rekordami magazynowymi. Zweryfikuj plik ponownie i spróbuj jeszcze raz.",
-      "recordInvalid": "Jeden z wybranych rekordów bilansu otwarcia nie jest już prawidłowy. Zweryfikuj plik ponownie i spróbuj jeszcze raz."
+      "returnLocationRequired": "Wybierz lokalizację zwrotu.",
+      "sharedMailboxContact": "Wspólne skrzynki pocztowe nie mogą być posiadaczem wypożyczenia. Wybierz osobę lub zostaw Kontakt pusty."
     },
     "permissions": {
       "inventoryRead": "Odmowa uprawnień: wymagane uprawnienie odczytu magazynu",
       "inventoryUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji magazynu",
       "settingsUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji ustawień",
       "vendorCreate": "Odmowa uprawnień: wymagane uprawnienie tworzenia dostawców",
-      "vendorUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji dostawców"
+      "vendorUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji dostawców",
+      "assetRead": "Brak uprawnień: wymagany odczyt zasobów"
     },
     "productSettings": {
       "alreadyExists": "Ustawienia magazynowe dla tego produktu już istnieją. Odśwież stronę i spróbuj ponownie.",
+      "invalidDefaultAssetOwnership": "Wybierz prawidłową domyślną własność zasobu.",
       "invalidKitPricingMode": "Wybierz prawidłowy tryb wyceny zestawu.",
       "productNotFound": "Nie znaleziono produktu. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "productsOnly": "Obsługę magazynu można włączyć tylko dla produktów.",
       "removeComponentsFirst": "Usuń wszystkie komponenty zestawu przed wyłączeniem oznaczenia zestawu.",
-      "serializedUnitsExist": "Ten produkt ma jednostki z numerami seryjnymi. Przenieś, wycofaj lub usuń te jednostki przed wyłączeniem numerów seryjnych."
+      "serializedUnitsExist": "Ten produkt ma jednostki z numerami seryjnymi. Przenieś, wycofaj lub usuń te jednostki przed wyłączeniem numerów seryjnych.",
+      "invalidAssetRole": "Wybierz prawidłową rolę zasobu."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "To zamówienie zakupu jest anulowane i nie można go edytować.",
@@ -669,7 +673,14 @@
       "moveUnitsBeforeDeactivate": "Przenieś lub wycofaj wszystkie jednostki z tej lokalizacji przed jej dezaktywacją.",
       "nameRequired": "Nazwa lokalizacji jest wymagana.",
       "notFound": "Nie znaleziono lokalizacji. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
-      "recordInvalid": "Jeden z wybranych rekordów lokalizacji nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie."
+      "recordInvalid": "Jeden z wybranych rekordów lokalizacji nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
+      "clientRequired": "Wybierz klienta dla lokalizacji magazynowej u klienta.",
+      "clientNotFound": "Nie znaleziono wybranego klienta. Wybierz innego klienta.",
+      "clientOnlyForClientSite": "Tylko lokalizacje u klienta mogą być przypisane do klienta.",
+      "clientSiteCannotBeDefault": "Lokalizacja u klienta nie może być ustawiona jako domyślna lokalizacja magazynowa.",
+      "cannotChangeOwnershipWithStock": "Przenieś cały stan magazynowy z tej lokalizacji przed zmianą właściciela.",
+      "cannotChangeOwnershipWithUnits": "Przenieś lub wycofaj wszystkie jednostki z tej lokalizacji przed zmianą właściciela.",
+      "cannotChangeOwnershipWithCheckouts": "Przyjmij zwrot wszystkich otwartych wydań produktów z tej lokalizacji przed zmianą właściciela."
     },
     "stockUnits": {
       "conflict": "To wyszukiwanie jednostki magazynowej koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
@@ -710,6 +721,25 @@
       "hasOpenPurchaseOrders": "Nie można dezaktywować dostawcy z otwartymi zamówieniami zakupu",
       "nameRequired": "Nazwa dostawcy jest wymagana",
       "notFound": "Nie znaleziono dostawcy"
+    },
+    "stockPools": {
+      "checkoutNotFound": "Nie znaleziono prośby o wypożyczenie. Odśwież stronę i spróbuj ponownie.",
+      "checkoutNotRequested": "Ta prośba nie oczekuje już na zatwierdzenie. Odśwież stronę i spróbuj ponownie.",
+      "clientNotFound": "Nie znaleziono klienta. Mógł zostać usunięty. Odśwież i spróbuj ponownie.",
+      "holderClientMismatch": "Wybrany posiadacz nie należy do tego klienta.",
+      "holderNotFound": "Nie znaleziono wybranego posiadacza. Wybierz innego posiadacza.",
+      "inactiveLocation": "Wybrana lokalizacja jest nieaktywna.",
+      "inactiveUser": "Wybrany użytkownik jest nieaktywny i nie może posiadać sprzętu.",
+      "insufficientStock": "Niewystarczający dostępny stan magazynowy w tej lokalizacji.",
+      "invalidHolderKind": "Wybrany typ posiadacza nie jest dozwolony dla tej pozycji.",
+      "invalidQuantity": "Ilość musi być dodatnią liczbą całkowitą.",
+      "invalidStockLocation": "Lokalizacja magazynowa nie jest aktywna dla tego klienta.",
+      "nonMspUser": "Wybrany użytkownik nie jest pracownikiem MSP.",
+      "productNotFound": "Nie znaleziono produktu. Odśwież i spróbuj ponownie.",
+      "selfApprovalForbidden": "Nie możesz zatwierdzić prośby, którą sam złożyłeś.",
+      "serializedProductNotSupported": "Produktów numerowanych seryjnie nie można wydawać z pul zapasów.",
+      "sharedMailboxContact": "Kontakty współdzielonej skrzynki pocztowej nie mogą posiadać sprzętu.",
+      "unsupportedProductRole": "Ten produkt nie jest skonfigurowany jako akcesorium, materiał eksploatacyjny ani komponent."
     }
   },
   "ghostUsage": {
@@ -783,39 +813,70 @@
     "actions": {
       "import": "Importuj",
       "importRows": "Importuj {{count}} wierszy",
-      "importing": "Importowanie…",
       "validate": "Sprawdź",
       "validating": "Sprawdzanie…"
     },
     "andMore": "…i {{count}} więcej",
     "andMoreValidRows": "…i {{count}} więcej prawidłowych wierszy",
-    "apply": {
-      "receipt": "{{count}} przyjęcie",
-      "receipts": "{{count}} przyjęć",
-      "success": "Zaimportowano {{receipts}} ({{units}}, {{value}}) jako „{{label}}”.",
-      "unit": "{{count}} jednostka",
-      "units": "{{count}} jednostek"
-    },
     "chooseFileFirst": "Najpierw wybierz plik CSV.",
     "dialogTitle": "Importuj bilanse otwarcia",
     "errors": {
-      "headingPlural": "{{count}} błędów — nic nie zostanie zaimportowane, dopóki każdy wiersz nie będzie poprawny:",
-      "headingSingular": "{{count}} błąd — nic nie zostanie zaimportowane, dopóki każdy wiersz nie będzie poprawny:"
+      "heading": "Wiersze, których nie można zaimportować: {{count}}"
     },
     "fields": {
       "batchLabel": "Etykieta partii",
       "csvFile": "Plik CSV",
       "enableTracking": "Włącz śledzenie zapasu dla produktów jeszcze nieśledzonych"
     },
-    "importFailed": "Import nie powiódł się — nic nie zapisano.",
     "intro": {
       "downloadTemplate": "Pobierz szablon",
       "forColumns": "dla oczekiwanych kolumn.",
-      "text": "Skonfiguruj stan początkowy z pliku CSV. Każdy wiersz trafia jako rzeczywiste przyjęcie w rejestrze oznaczone etykietą partii — wiersze z numerem seryjnym stają się pojedynczymi jednostkami, a wiersze bez niego stają się ilościami zbiorczymi."
+      "text": "Skonfiguruj stan początkowy z pliku CSV. Każdy wiersz trafia jako rzeczywiste przyjęcie w rejestrze oznaczone etykietą partii — wiersze z numerem seryjnym stają się pojedynczymi jednostkami, a wiersze bez niego stają się ilościami zbiorczymi.",
+      "repeat": "Produkt jest dodawany do lokalizacji raz na etykietę partii, a numer seryjny tylko raz, więc ten sam plik można bezpiecznie zaimportować ponownie."
     },
     "openButton": "Importuj bilanse otwarcia",
     "readFileFailed": "Nie udało się odczytać pliku.",
     "rowPrefix": "Wiersz {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Plik musi zawierać wiersz nagłówka",
+      "tooManyRows": "Plik może zawierać maksymalnie {{max}} wierszy",
+      "columnMissing": "Brakująca kolumna: {{column}}",
+      "rowTooLong": "Ten wiersz jest zbyt długi, aby go zaimportować",
+      "productMissing": "SKU lub produkt jest wymagany",
+      "locationMissing": "Lokalizacja jest wymagana",
+      "quantityInvalid": "Ilość musi być dodatnią liczbą całkowitą",
+      "serialQuantity": "Wiersz z numerem seryjnym musi mieć ilość 1 lub żadną",
+      "quantityMissing": "Ilość jest wymagana w wierszu bez numeru seryjnego",
+      "costInvalid": "Koszt jednostkowy musi być zerem lub kwotą dodatnią",
+      "locationNotFound": "Nie znaleziono lokalizacji zapasu lub nie możesz dodawać do niej zapasu",
+      "productNotFound": "Nie znaleziono produktu",
+      "alreadyImported": "Ten produkt ma już bilans otwarcia w tej lokalizacji z tą etykietą partii",
+      "alreadyImportedOther": "Z tą etykietą partii dodano już {{imported}} w tej lokalizacji, a wiersz podaje {{quantity}}. Zapas pozostaje bez zmian. Zaimportuj brakującą ilość z inną etykietą partii",
+      "serialExists": "Jednostka z tym numerem seryjnym już istnieje",
+      "macExists": "Jednostka z tym adresem MAC już istnieje",
+      "trackingMissing": "Śledzenie zapasu nie jest skonfigurowane dla tego produktu",
+      "trackingOff": "Śledzenie zapasu jest wyłączone dla tego produktu",
+      "serialNeeded": "Ten produkt jest śledzony według numeru seryjnego, a wiersz go nie zawiera",
+      "serialNotAllowed": "Ten produkt nie jest śledzony według numeru seryjnego",
+      "mixedKinds": "Niektóre wiersze tego produktu mają numer seryjny, a inne nie. Użyj jednego rodzaju dla całego produktu",
+      "duplicatePair": "Ten sam produkt i lokalizacja co w wierszu {{row}}. Żaden z tych wierszy nie zostanie zaimportowany: podaj łączną ilość w jednym wierszu",
+      "duplicateSerial": "Ten sam produkt i numer seryjny co w wierszu {{row}}",
+      "duplicateMac": "Ten sam adres MAC co w wierszu {{row}}",
+      "willAdd": "W lokalizacji jest już {{quantity}} na stanie. Import zostanie do tego dodany",
+      "conflict": "Wiersz jest w konflikcie z istniejącą jednostką. Zaimportuj go ponownie.",
+      "referenceMissing": "Produkt lub lokalizacja z tego wiersza już nie istnieje. Zaimportuj plik ponownie.",
+      "invalidValue": "Jedna z wartości w tym wierszu jest nieprawidłowa.",
+      "created": "Dodano zapas"
+    },
+    "skipInvalid": {
+      "label": "Pomiń nieprawidłowe wiersze",
+      "off": "Włącz tę opcję, aby zaimportować tylko prawidłowe wiersze, albo popraw plik i wybierz go ponownie.",
+      "on": "Wymienione powyżej wiersze zostaną pominięte. Popraw je i zaimportuj plik ponownie: wiersze już zaimportowane nie zostaną dodane drugi raz."
+    },
+    "skipped": {
+      "heading": "Wiersze już zaimportowane, które zostaną pominięte: {{count}}"
+    },
+    "skippedHelp": "Zapas, który był już zaimportowany, nie został dodany ponownie. Aby dodać kolejną partię tych samych produktów, zaimportuj ją z inną etykietą partii.",
     "summary": {
       "bulkQuantity": "Ilość zbiorcza:",
       "locations": "Lokalizacje:",
@@ -850,7 +911,8 @@
       "component": "Komponent",
       "componentPlaceholder": "Wybierz produkt…",
       "sku": "SKU",
-      "unit": "Jednostka"
+      "unit": "Jednostka",
+      "defaultUnit": "Zestaw"
     },
     "loadComponentsFailed": "Nie udało się wczytać komponentów",
     "loadKitsFailed": "Nie udało się wczytać zestawów",
@@ -1016,13 +1078,14 @@
     "daysOverdue": "{{n}} dni po terminie",
     "dueToday": "Termin dzisiaj",
     "dueInDays": "Termin za {{n}} dni",
-    "searchPlaceholder": "Szukaj numeru seryjnego, MAC, klienta lub produktu",
+    "searchPlaceholder": "Szukaj numeru seryjnego, MAC, klienta, kontaktu lub produktu",
     "columns": {
       "serial": "Nr seryjny",
       "product": "Produkt",
       "client": "Klient",
       "loaned": "Wypożyczono",
-      "due": "Termin"
+      "due": "Termin",
+      "contact": "Kontakt"
     },
     "summary": {
       "out": "{{n}} wypożyczonych",
@@ -1048,8 +1111,14 @@
       "client": "Klient",
       "dueDate": "Termin zwrotu",
       "returnLocation": "Zwróć do lokalizacji",
-      "locationPlaceholder": "Wybierz lokalizację…"
-    }
+      "locationPlaceholder": "Wybierz lokalizację…",
+      "contact": "Kontakt (opcjonalnie)",
+      "contactPlaceholder": "Opcjonalnie — zostaw puste, aby wypożyczyć klientowi",
+      "contactSelectClientFirst": "Najpierw wybierz klienta",
+      "contactLoading": "Wczytywanie kontaktów…",
+      "clearContact": "Wyczyść kontakt"
+    },
+    "loadContactsFailed": "Nie udało się wczytać kontaktów dla tego klienta."
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",
@@ -1064,7 +1133,8 @@
       "product": "Produkt",
       "sku": "SKU",
       "stock": "Zapas",
-      "type": "Typ"
+      "type": "Typ",
+      "client": "Klient"
     },
     "count": "{{n}} lokalizacja",
     "countPlural": "{{n}} lokalizacji",
@@ -1114,13 +1184,15 @@
     "suitePlaceholder": "Lokal, jednostka, piętro (opcjonalnie)",
     "title": "Lokalizacje magazynowe",
     "type": {
+      "clientSite": "Lokalizacja klienta",
       "office": "Biuro",
       "other": "Inne",
       "van": "Pojazd",
       "warehouse": "Magazyn"
     },
     "updated": "Lokalizacja zaktualizowana.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Wybierz klienta dla lokalizacji u klienta"
   },
   "margin": {
     "columns": {
@@ -1276,7 +1348,12 @@
     "title": "Zamówienia zakupu",
     "unnamedProduct": "Produkt bez nazwy",
     "vendorRequired": "Dostawca jest wymagany",
-    "vendorsLoadError": "Nie udało się wczytać dostawców."
+    "vendorsLoadError": "Nie udało się wczytać dostawców.",
+    "labels": {
+      "offer": "Przyjęto {{quantity}} × {{product}}. Wydrukować etykiety?",
+      "printProduct": "Drukuj etykiety produktów",
+      "printUnits": "Drukuj etykiety egzemplarzy ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Sprawa RMA otwarta.",
@@ -1497,7 +1574,8 @@
       "reopening": "Otwieranie ponowne…",
       "cancelSalesOrder": "Anuluj zamówienie sprzedaży",
       "moreActions": "Więcej działań",
-      "orderPdfs": "Pliki PDF zamówienia"
+      "orderPdfs": "Pliki PDF zamówienia",
+      "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
     "allocationMode": {
@@ -1604,6 +1682,9 @@
     "fromQuote": "Z oferty",
     "fulfillDialog": {
       "allocatedToThis": "Zaalokowane do tego zamówienia",
+      "assetOwnership": "Właściciel zasobu",
+      "assetOwnershipClient": "Własność klienta",
+      "assetOwnershipMsp": "Własność MSP",
       "hardHeldMany": "{{count}} jednostek jest twardo zarezerwowanych przez inne zamówienia i nie jest wyświetlanych.",
       "hardHeldOne": "{{count}} jednostka jest twardo zarezerwowana przez inne zamówienia i nie jest wyświetlana.",
       "loadingUnits": "Ładowanie jednostek…",
@@ -1613,6 +1694,7 @@
       "selectedMany": "Wybrano {{count}} jednostek",
       "selectedOne": "Wybrano {{count}} jednostkę",
       "shortStockNote": "Niski stan ostrzega, ale nigdy nie blokuje — zgodnie z automatycznym rozliczaniem materiałów.",
+      "nonStockNote": "Ta pozycja nie śledzi stanów magazynowych, więc żadne zapasy nie są zużywane.",
       "softAllocatedOther": "Miękko zaalokowane do innego zamówienia",
       "sourceLocation": "Lokalizacja źródłowa",
       "title": "Zrealizuj — {{name}}"
@@ -1692,10 +1774,19 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Drukuj etykietę",
       "receive": "Przyjmij"
     },
     "badge": {
-      "serial": "Nr seryjny"
+      "serial": "Nr seryjny",
+      "accessory": "Akcesorium",
+      "consumable": "Materiał eksploatacyjny",
+      "component": "Komponent"
+    },
+    "bulk": {
+      "printLabels": "Drukuj etykiety",
+      "selectAll": "Zaznacz wszystkie produkty",
+      "selectedCount": "Zaznaczono: {{count}}"
     },
     "clearFilters": "Wyczyść filtry",
     "columns": {
@@ -1724,6 +1815,7 @@
     },
     "loadLocationsFailed": "Nie udało się wczytać lokalizacji.",
     "loadProductsFailed": "Nie udało się wczytać produktów.",
+    "linkedProductNotTracked": "Ten produkt nie ma śledzenia zapasu, więc nie ma tu czego pokazać. Włącz dla niego śledzenie zapasu w Rozliczenia → Produkty.",
     "needsAttention": "Wymaga uwagi",
     "rebuild": {
       "button": "Przebuduj pamięci podręczne zapasu",
@@ -1943,6 +2035,10 @@
       "dispatched": "Wysłano",
       "received": "Odebrano",
       "cancelled": "Anulowano"
+    },
+    "printLabels": "Drukuj etykiety",
+    "labels": {
+      "noLines": "To przesunięcie nie ma pozycji do oznakowania."
     }
   },
   "vendorBills": {
@@ -2107,5 +2203,82 @@
       "writtenOff": "Odpisane: "
     },
     "truncatedNotice": "Wyświetlanie {{count}} najnowszych zdarzeń — powyższe sumy nadal obejmują cały okres. Zawęź zakres dat, aby zobaczyć wszystko wyszczególnione."
+  },
+  "stockPools": {
+    "title": "Pule zapasów rezerwowych",
+    "subtitle": "Akcesoria, materiały eksploatacyjne i komponenty w lokalizacjach magazynowych tego klienta.",
+    "loadError": "Nie można teraz załadować pul zapasów rezerwowych.",
+    "emptyTitle": "Brak zapasów rezerwowych",
+    "emptyDescription": "Przyjmij akcesoria, materiały eksploatacyjne lub komponenty do lokalizacji magazynowych tego klienta, aby je tu wydawać lub instalować.",
+    "availableCount": "{{count}} dostępnych",
+    "roles": {
+      "accessories": "Akcesoria",
+      "consumables": "Materiały eksploatacyjne",
+      "components": "Komponenty"
+    },
+    "columns": {
+      "product": "Produkt",
+      "location": "Lokalizacja",
+      "onHand": "Na stanie",
+      "checkedOut": "Wydane"
+    },
+    "actions": {
+      "checkOut": "Wydaj",
+      "checkingOut": "Wydawanie…",
+      "issue": "Rozchoduj",
+      "issuing": "Rozchodowywanie…",
+      "install": "Zainstaluj",
+      "installing": "Instalowanie…"
+    },
+    "dialog": {
+      "checkOutTitle": "Wydaj akcesorium",
+      "issueTitle": "Rozchoduj materiał eksploatacyjny",
+      "installTitle": "Zainstaluj komponent",
+      "itemSummary": "{{product}} — {{location}} ({{available}} dostępnych)",
+      "quantityInvalid": "Podaj liczbę całkowitą od 1 do {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Akcesorium wydane.",
+      "issued": "Materiał eksploatacyjny wydany.",
+      "installed": "Komponent zainstalowany."
+    },
+    "pending": {
+      "title": "Oczekujące prośby",
+      "count": "Oczekujące: {{count}}",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Zgłoszone przez {{name}} dnia {{date}}",
+      "approve": "Zatwierdź",
+      "reject": "Odrzuć",
+      "approved": "Prośba zatwierdzona.",
+      "rejected": "Prośba odrzucona.",
+      "failed": "Nie można teraz zaktualizować tej prośby."
+    }
+  },
+  "inventoryValue": {
+    "title": "Wartość zapasów",
+    "subtitle": "Stan magazynowy wyceniony według kosztu, według produktu i lokalizacji.",
+    "empty": "Brak stanu magazynowego.",
+    "loading": "Wczytywanie wartości zapasów…",
+    "runFailed": "Nie udało się uruchomić raportu wartości zapasów.",
+    "totalsRow": "Razem",
+    "perUnitCost": "Za sztukę",
+    "unassignedLocation": "Brak lokalizacji",
+    "totalForCurrency": "Wartość zapasów ({{currency}})",
+    "unitsOnHand": "{{count}} w magazynie",
+    "serializedYes": "Tak",
+    "serializedNo": "Nie",
+    "actions": {
+      "csv": "Pobierz CSV"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Lokalizacja",
+      "serialized": "Serializowany",
+      "quantity": "W magazynie",
+      "unitCost": "Koszt jednostkowy",
+      "value": "Wartość w koszcie",
+      "currency": "Waluta"
+    }
   }
 }

@@ -22,6 +22,9 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+// The one client-side board/priority rule. Taken from shared, not from @alga-psa/tickets: tickets
+// depends on this package through inventory, so importing it here would close a build cycle.
+import { filterPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardPriorityOptions';
 
 interface CreateTicketFromAssetButtonProps {
     asset: Asset;
@@ -175,7 +178,12 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
         };
     }, [isDialogOpen, board, t]);
 
-    const priorityOptions: SelectOption[] = priorities.map((p) => ({
+    // R3/F097: the dialog offers the priorities of the selected board's family, so it never
+    // suggests a value the create then refuses.
+    const priorityOptions: SelectOption[] = filterPrioritiesForBoard(
+        priorities,
+        boards.find((candidate) => candidate.board_id === board)?.priority_type,
+    ).map((p) => ({
         value: p.priority_id,
         label: p.priority_name
     }));
@@ -259,14 +267,14 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                 variant={variant}
                 size={size}
             >
-                {t('createTicketFromAssetButton.actions.open', { defaultValue: 'Create Ticket' })}
+                {t('createTicketFromAssetButton.actions.open', { defaultValue: 'Create ticket' })}
             </Button>
 
             <Dialog
                 {...withDataAutomationId({ id: 'create-ticket-dialog' })}
                 isOpen={isDialogOpen}
                 onClose={() => setIsDialogOpen(false)}
-                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create Ticket from Asset' })}
+                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create ticket from asset' })}
                 footer={(
                     <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-2">
                         <Button
@@ -284,7 +292,7 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                         >
                             {isSubmitting
                                 ? t('createTicketFromAssetButton.actions.creating', { defaultValue: 'Creating...' })
-                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create Ticket' })}
+                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create ticket' })}
                         </Button>
                     </div>
                 )}

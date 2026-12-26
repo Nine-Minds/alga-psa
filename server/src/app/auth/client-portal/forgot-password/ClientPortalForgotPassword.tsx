@@ -8,6 +8,7 @@ import * as Form from '@radix-ui/react-form';
 import { recoverPassword } from '@alga-psa/auth/actions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { appendPortalDomain } from '@alga-psa/auth/client';
@@ -28,14 +29,22 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
     email: '',
   });
 
+  const [retryAfterMinutes, setRetryAfterMinutes] = useState<number | null>(null);
+
   const router = useRouter();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     console.log('Password reset requested for client portal user:', formData.email);
 
-    // Always show success message for security - don't reveal if email exists
-    await recoverPassword(formData.email, 'client', portalDomain);
+    // Every outcome is the generic "link sent" message except a spent per-address
+    // budget, which does not depend on whether an account exists.
+    const result = await recoverPassword(formData.email, 'client', { portalDomain });
+    if (result.status === 'rate_limited') {
+      setRetryAfterMinutes(result.retryAfterMinutes);
+      return;
+    }
+    setRetryAfterMinutes(null);
     toast.success(t('auth.forgotPasswordPage.resetLinkSent', 'If an account exists with this email, a password reset link has been sent.'));
     const checkEmailHref = `/auth/check-email?email=${encodeURIComponent(formData.email)}&type=forgot_password&portal=client`;
     router.push(appendPortalDomain(checkEmailHref, portalDomain));
@@ -58,14 +67,14 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
               <>
                 <img
                   src={branding.logoUrl}
-                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                   width={60}
                   height={60}
                   className="h-[60px] w-[60px] rounded-full object-contain dark:hidden"
                 />
                 <img
                   src={branding.logoDarkUrl}
-                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                   width={60}
                   height={60}
                   className="h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
@@ -74,7 +83,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
             ) : branding?.logoUrl ? (
               <img
                 src={branding.logoUrl}
-                alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                 width={60}
                 height={60}
                 className="h-[60px] w-[60px] rounded-full object-contain"
@@ -82,7 +91,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
             ) : (
               <Image
                 src="/images/avatar-purple-background.png"
-                alt={t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                alt={t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                 width={60}
                 height={60}
                 className="rounded-full"
@@ -112,6 +121,17 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
               </Form.Control>
             </div>
           </Form.Field>
+          {retryAfterMinutes !== null && (
+            <Alert variant="destructive" id="client-forgot-password-rate-limited">
+              <AlertDescription>
+                {t('auth.forgotPasswordPage.rateLimited', {
+                  count: retryAfterMinutes,
+                  defaultValue_one: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+                  defaultValue_other: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="flex justify-center">
             <Form.Submit asChild>
               <Button
@@ -120,7 +140,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
                 type="submit"
                 className="w-full"
               >
-                {t('auth.forgotPasswordPage.sendResetButton', 'Send Reset Link')}
+                {t('auth.forgotPasswordPage.sendResetButton', 'Send reset link')}
               </Button>
             </Form.Submit>
           </div>

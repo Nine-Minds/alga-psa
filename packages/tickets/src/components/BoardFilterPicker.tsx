@@ -134,7 +134,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
 
     return [
       {
-        label: t('boardPicker.noBoard', 'No Board'),
+        label: t('boardPicker.noBoard', 'No board'),
         value: NO_BOARD_VALUE,
         type: 'board' as BoardType,
         selected: selectedBoards.includes(NO_BOARD_VALUE),
@@ -171,7 +171,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
   };
 
   const boardNameFor = (boardId: string): string | undefined => {
-    if (boardId === NO_BOARD_VALUE) return t('boardPicker.noBoard', 'No Board');
+    if (boardId === NO_BOARD_VALUE) return t('boardPicker.noBoard', 'No board');
     return boards.find((board) => board.board_id === boardId)?.board_name;
   };
 
@@ -206,7 +206,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
   const resolvedPlaceholder = placeholder || t('boardPicker.placeholder', 'Filter by board');
 
   return (
-    <ReflectionContainer id={id} label={t('boardPicker.title', 'Board Picker')}>
+    <ReflectionContainer id={id} label={t('boardPicker.title', 'Board picker')}>
       <div {...containerProps}>
         <TreeSelect
           options={treeOptions}

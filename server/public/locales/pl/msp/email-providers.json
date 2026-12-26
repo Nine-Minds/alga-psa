@@ -222,13 +222,32 @@
       "missingDescription": "Dla {{mailbox}} nie zarejestrowano obserwacji Gmaila, więc żadna poczta przychodząca nie dotrze. Użyj Odśwież Pub/Sub i oglądaj, aby ją zarejestrować.",
       "expiringTitle": "Dostarczanie push z Gmaila wygaśnie w ciągu doby",
       "expiringDescription": "Obserwacje Gmaila trwają siedem dni. Użyj Odśwież Pub/Sub i oglądaj, zanim ta wygaśnie, w przeciwnym razie poczta przychodząca ustanie bez dalszego ostrzeżenia."
+    },
+    "trustedGateway": {
+      "title": "Zaufana bramka przychodząca",
+      "description": "Jeśli bramka bezpieczeństwa poczty przepisuje wiadomości, zanim trafią do tej skrzynki, serwer odbierający może uznać uwierzytelnienie nadawcy za nieudane, mimo że bramka je potwierdziła. Wybierz, jak ufać werdyktowi bramki. Dotyczy to wyłącznie przypisania nadawcy do kontaktu klienta – nigdy użytkowników wewnętrznych.",
+      "modeLabel": "Tryb zaufania bramki",
+      "modes": {
+        "off": "Wyłączony (tylko serwer odbierający)",
+        "arcSealed": "Weryfikuj pieczęć ARC bramki",
+        "mtaArcPass": "Polegaj na wyniku ARC serwera pocztowego"
+      },
+      "idsLabel": "Zaufane authserv-id",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Rozdzielone przecinkami. Użyj nazwy, którą bramka umieszcza na początku nagłówka Authentication-Results (na przykład mx.avanan.net). Zaufane są tylko bramki wymienione tutaj.",
+      "contactOnly": "Tylko przypisanie kontaktu. Wiadomości z adresów należących do użytkowników wewnętrznych są nadal weryfikowane wyłącznie przez serwer odbierający.",
+      "verifies": {
+        "arcSealed": "Alga samodzielnie sprawdza pieczęcie ARC wiadomości. Wymieniona bramka jest zaufana tylko wtedy, gdy pieczęć zostanie zweryfikowana, domena podpisu pieczęci jest identyfikatorem authserv-id bramki lub jego domeną nadrzędną, a bramka zgłasza zgodny wynik SPF lub DKIM pass.",
+        "mtaArcPass": "Alga nie sprawdza samodzielnie pieczęci ARC. Polega na tym, że odbierający serwer poczty zgłasza arc=pass. Wymieniona bramka jest zaufana tylko wtedy, gdy domena podpisu pieczęci jest jej authserv-id lub jego domeną nadrzędną, a bramka zgłasza zgodny wynik SPF lub DKIM pass."
+      },
+      "saved": "Zapisano ustawienia zaufanej bramki",
+      "saveFailed": "Nie udało się zapisać ustawień zaufanej bramki"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
         "updateProvider": "Aktualizuj dostawcę",
         "addProvider": "Dodaj dostawcę",
         "createProvider": "Utwórz dostawcę",
@@ -318,7 +337,8 @@
         "pendingConsentEmpty": "Twoja aplikacja Microsoft czeka na zatwierdzenie przez administratora Microsoft 365. Po zatwierdzeniu u Dostawców wróć tutaj, aby się zalogować.",
         "pendingConsentHint": "Twoja własna aplikacja Microsoft nadal czeka na zatwierdzenie przez administratora Microsoft 365.",
         "ownAppPrompt": "Wolisz zalogować się za pomocą własnej aplikacji Microsoft?",
-        "ownAppSetupLink": "Skonfiguruj ją u Dostawców"
+        "ownAppSetupLink": "Skonfiguruj ją u Dostawców",
+        "loadFailed": "Nie udało się wczytać opcji aplikacji Microsoft"
       }
     },
     "gmail": {
@@ -389,7 +409,9 @@
         "hostRequired": "Wymagany jest host IMAP",
         "usernameRequired": "Wymagana jest nazwa użytkownika IMAP",
         "oauthInitiateFailed": "Nie udało się zainicjować IMAP OAuth",
-        "senderDisplayNameInvalid": "Nazwa wyświetlana nie może zawierać cudzysłowów, nawiasów ostrych ani znaków nowego wiersza"
+        "senderDisplayNameInvalid": "Nazwa wyświetlana nie może zawierać cudzysłowów, nawiasów ostrych ani znaków nowego wiersza",
+        "trustedAuthservIdsInvalid": "Każdy authserv-id musi być pojedynczym tokenem bez spacji, „;” ani „=”",
+        "trustedAuthservIdsTooMany": "Zbyt wiele authserv-id"
       },
       "basic": {
         "title": "Ustawienia podstawowe",
@@ -433,10 +455,13 @@
         "description": "Wybierz foldery i zachowanie przetwarzania.",
         "folderFilters": "Filtry folderów",
         "folderFiltersPlaceholder": "Skrzynka odbiorcza, wsparcie, zgłoszenia",
-        "active": "Aktywny"
+        "active": "Aktywny",
+        "trustedAuthservIds": "Zaufane serwery Authentication-Results",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.net. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
       },
       "messages": {
-        "reconnectRequired": "Ustawienia OAuth zostały zmienione. Połącz skrzynkę pocztową ponownie, aby autoryzować ją z nowymi ustawieniami."
+        "reconnectRequired": "Ustawienia połączenia lub uwierzytelniania uległy zmianie. Wprowadź nowe dane logowania lub połącz ponownie OAuth przed przetestowaniem połączenia."
       }
     }
   },
@@ -482,7 +507,10 @@
       "senderDisplayName": "Wyświetlana nazwa nadawcy",
       "senderDisplayNamePlaceholder": "np. Acme Support",
       "senderDisplayNameHelp": "Wyświetlana nazwa w nagłówku Od w wychodzących wiadomościach zgłoszenia (odpowiedzi, zamknięcia). Stosowana tylko, gdy ta skrzynka odpowiada wychodzącemu adresowi zgłoszeń organizacji. Zostaw puste, aby użyć nazwy tablicy zgłoszenia.",
-      "oauthClientSecretHelp": "Klucz tajny klienta jest bezpiecznie przechowywany i nie będzie wyświetlany. Pozostaw puste, aby zachować istniejący klucz."
+      "oauthClientSecretHelp": "Klucz tajny klienta jest bezpiecznie przechowywany i nie będzie wyświetlany. Pozostaw puste, aby zachować istniejący klucz.",
+      "trustedAuthservIds": "Zaufane serwery Authentication-Results",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.net. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
     },
     "authOptions": {
       "password": "Hasło",
@@ -504,12 +532,11 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
       "updateProvider": "Aktualizuj dostawcę",
       "createProvider": "Utwórz dostawcę"
     },
     "messages": {
-      "reconnectRequired": "Ustawienia OAuth zostały zmienione. Połącz skrzynkę pocztową ponownie, aby autoryzować ją z nowymi ustawieniami."
+      "reconnectRequired": "Ustawienia połączenia lub uwierzytelniania uległy zmianie. Wprowadź nowe dane logowania lub połącz ponownie OAuth przed przetestowaniem połączenia."
     }
   },
   "microsoftForm": {
@@ -584,7 +611,6 @@
       "addProvider": "Dodaj dostawcę",
       "manageDefaults": "Zarządzaj ustawieniami domyślnymi",
       "refreshList": "Odśwież listę",
-      "cancel": "Anuluj",
       "completeSetupSuffix": "& Ukończ konfigurację",
       "settingUp": "Konfigurowanie integracji Microsoft 365..."
     },
@@ -666,7 +692,9 @@
       "boardRequired": "Tablica jest wymagana",
       "statusRequired": "Status jest wymagany",
       "priorityRequired": "Wymagany jest priorytet",
-      "clientRequired": "Firma jest wymagana"
+      "clientRequired": "Firma jest wymagana",
+      "priorityBoardMismatch": "Zapisany priorytet nie jest oferowany przez tę tablicę, dlatego wiadomości e-mail używają domyślnego priorytetu tablicy. Wybierz priorytet dla tej tablicy.",
+      "priorityMissing": "Zapisany priorytet już nie istnieje, dlatego wiadomości e-mail używają domyślnego priorytetu tablicy. Wybierz priorytet dla tej tablicy."
     },
     "fields": {
       "shortName": {
@@ -809,7 +837,6 @@
           "verifyCert": "Weryfikuj certyfikat serwera",
           "verifyCertHint": "Wyłącz tę opcję tylko dla zaufanego przekaźnika we własnej sieci używającego certyfikatu z podpisem własnym."
         },
-        "savingButton": "Zapisywanie…",
         "saveButton": "Zapisz ustawienia SMTP",
         "test": {
           "title": "Przetestuj pocztę wychodzącą",
@@ -844,7 +871,6 @@
         "warningTitle": "Uwaga",
         "errorTitle": "Popraw adres nadawcy",
         "clearButton": "Wyczyść adres nadawcy",
-        "savingButton": "Zapisywanie…",
         "saveButton": "Zapisz adres nadawcy"
       },
       "microsoft": {
@@ -1029,7 +1055,6 @@
       "onNoMatch": "Jeśli żaden klient nie pasuje",
       "pattern": "Wzorzec (grupa przechwytująca 1 to nazwa klienta)",
       "regexPlaceholder": "Wyrażenie regularne",
-      "saving": "Zapisywanie…",
       "startDelimiter": "Ogranicznik początkowy",
       "update": "Zaktualizuj regułę",
       "valuePlaceholder": "Wartość",
@@ -1099,7 +1124,8 @@
       "to": "Do",
       "contactEmail": "e-mail kontaktu",
       "deviceName": "nazwa urządzenia",
-      "ambiguous": "{{target}} pasuje do {{count}} klientów — nie przypisano"
+      "ambiguous": "{{target}} pasuje do {{count}} klientów — nie przypisano",
+      "subjectPlaceholder": "Alert krytyczny (Acme Corp) - Wykrycie EDR"
     }
   },
   "errors": {
@@ -1157,7 +1183,8 @@
       "updateFailed": "Nie udało się zaktualizować ustawień domyślnych zgłoszeń przychodzących. Spróbuj ponownie.",
       "locationRequiresClient": "Wybierz firmę, zanim wybierzesz lokalizację",
       "locationClientMismatch": "Wybrana lokalizacja nie należy do wybranej firmy",
-      "referencedByProviders": "Ta konfiguracja jest nadal używana przez następujących dostawców poczty e-mail: {{providers}}. Wybierz inne domyślne ustawienia zgłoszeń przychodzących dla tych dostawców, zanim ją usuniesz."
+      "referencedByProviders": "Ta konfiguracja jest nadal używana przez następujących dostawców poczty e-mail: {{providers}}. Wybierz inne domyślne ustawienia zgłoszeń przychodzących dla tych dostawców, zanim ją usuniesz.",
+      "priorityNotValidForBoard": "Wybrany priorytet nie jest prawidłowy dla wybranej tablicy"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Odmowa uprawnień: nie można odczytać opcji pól zgłoszenia",
@@ -1210,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Nadawcy nie ma w zgłoszeniu",
       "reply_outside_sender_audience": "Odpowiedź poza odbiorcami powiadomienia",
+      "reply_to_named_conversation": "Odpowiedź w nazwanej konwersacji",
       "co_managed_token_refused": "Odrzucono link odpowiedzi współzarządzania",
       "co_managed_token_unserved": "Wątek współzarządzania nie jest tu akceptowany",
       "co_managed_sender_unauthenticated": "Nie zweryfikowano nadawcy współzarządzania"

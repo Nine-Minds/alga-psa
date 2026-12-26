@@ -26,6 +26,12 @@
  *   20260923120000_add_client_anniversary_workflow_event
  *   20261010120000_register_worker_schema_workflow_events
  *   20261016100000_seed_client_location_workflow_events
+ *   20261028020100_seed_quote_lifecycle_workflow_events
+ *   20261207070035_seed_service_request_submitted_workflow_event
+ *   20261210213931_upsert_asset_checkout_workflow_events
+ *   20261211180100_upsert_checkout_approval_workflow_events
+ *   20261218070100_upsert_marketplace_issue_opened_workflow_event
+ *   20261218080100_upsert_marketplace_renewal_window_workflow_event
  *
  * Adding a catalogued event: add the row here, add the seed migration, add the
  * schema to `workflowEventPayloadSchemas`, and add an entry to the emitter
@@ -49,12 +55,21 @@ export const WORKFLOW_EVENT_CATALOG = {
   APPOINTMENT_NO_SHOW: { schemaRef: 'payload.AppointmentNoShow.v1' },
   APPOINTMENT_RESCHEDULED: { schemaRef: 'payload.AppointmentRescheduled.v1' },
   ASSET_ASSIGNED: { schemaRef: 'payload.AssetAssigned.v1' },
+  ASSET_CHECKIN_DUE: { schemaRef: 'payload.AssetCheckinDueEvent.v1' },
+  ASSET_CHECKED_IN: { schemaRef: 'payload.AssetCheckedIn.v1' },
+  ASSET_CHECKED_OUT: { schemaRef: 'payload.AssetCheckedOut.v1' },
   ASSET_CREATED: { schemaRef: 'payload.AssetCreated.v1' },
   ASSET_CUSTODY_CHANGED: { schemaRef: 'payload.AssetCustodyChanged.v1' },
   ASSET_UNASSIGNED: { schemaRef: 'payload.AssetUnassigned.v1' },
   ASSET_UPDATED: { schemaRef: 'payload.AssetUpdated.v1' },
   ASSET_WARRANTY_EXPIRING: { schemaRef: 'payload.AssetWarrantyExpiring.v1' },
   CAPACITY_THRESHOLD_REACHED: { schemaRef: 'payload.CapacityThresholdReached.v1' },
+  CHECKOUT_ACCEPTED: { schemaRef: 'payload.CheckoutAccepted.v1' },
+  CHECKOUT_APPROVED: { schemaRef: 'payload.CheckoutApproved.v1' },
+  CHECKOUT_DECLINED: { schemaRef: 'payload.CheckoutDeclined.v1' },
+  CHECKOUT_REJECTED: { schemaRef: 'payload.CheckoutRejected.v1' },
+  CHECKOUT_CHECKIN_REQUESTED: { schemaRef: 'payload.CheckoutCheckinRequested.v1' },
+  CHECKOUT_REQUESTED: { schemaRef: 'payload.CheckoutRequested.v1' },
   CLIENT_ARCHIVED: { schemaRef: 'payload.ClientArchived.v1' },
   CLIENT_CREATED: { schemaRef: 'payload.ClientCreated.v1' },
   QUOTE_SENT: { schemaRef: 'payload.QuoteSent.v1' },
@@ -117,6 +132,8 @@ export const WORKFLOW_EVENT_CATALOG = {
   INVOICE_SENT: { schemaRef: 'payload.InvoiceSent.v1' },
   INVOICE_STATUS_CHANGED: { schemaRef: 'payload.InvoiceStatusChanged.v1' },
   INVOICE_WRITTEN_OFF: { schemaRef: 'payload.InvoiceWrittenOff.v1' },
+  MARKETPLACE_ISSUE_OPENED: { schemaRef: 'payload.MarketplaceIssueOpened.v1' },
+  MARKETPLACE_RENEWAL_WINDOW_DUE: { schemaRef: 'payload.MarketplaceRenewalWindowDue.v1' },
   MEDIA_PROCESSING_FAILED: { schemaRef: 'payload.MediaProcessingFailed.v1' },
   MEDIA_PROCESSING_SUCCEEDED: { schemaRef: 'payload.MediaProcessingSucceeded.v1' },
   NOTE_CREATED: { schemaRef: 'payload.NoteCreated.v1' },
@@ -142,6 +159,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   PROJECT_TASK_DEPENDENCY_BLOCKED: { schemaRef: 'payload.ProjectTaskDependencyBlocked.v1' },
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: { schemaRef: 'payload.ProjectTaskDependencyUnblocked.v1' },
   PROJECT_TASK_STATUS_CHANGED: { schemaRef: 'payload.ProjectTaskStatusChanged.v1' },
+  PROJECT_TASK_UNASSIGNED: { schemaRef: 'payload.ProjectTaskUnassigned.v1' },
   PROJECT_UPDATED: { schemaRef: 'payload.ProjectUpdated.v1' },
   RECURRING_BILLING_RUN_COMPLETED: { schemaRef: 'payload.RecurringBillingRunCompleted.v1' },
   RECURRING_BILLING_RUN_FAILED: { schemaRef: 'payload.RecurringBillingRunFailed.v1' },
@@ -231,6 +249,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   TASK_COMMENT_UPDATED: { schemaRef: 'payload.TaskCommentUpdated.v1' },
   TIME_ENTRY_SUBMITTED: { schemaRef: 'payload.TimeEntrySubmitted.v1' },
   TIME_ENTRY_APPROVED: { schemaRef: 'payload.TimeEntryApproved.v1' },
+  SERVICE_REQUEST_SUBMITTED: { schemaRef: 'payload.ServiceRequestSubmitted.v1' },
 } as const satisfies Record<string, { readonly schemaRef: string }>;
 
 export type WorkflowEventCatalog = typeof WORKFLOW_EVENT_CATALOG;

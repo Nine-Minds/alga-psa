@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salva impostazioni",
-      "saving": "Salvataggio in corso...",
       "reset": "Reimposta",
       "refresh": "Aggiorna",
       "close": "Chiudi",
@@ -170,7 +168,8 @@
         "label": "Cassetta postale di invio",
         "placeholder": "Seleziona una cassetta postale Microsoft 365 connessa",
         "none": "Aggiungi e autorizza prima un provider Microsoft 365 nella scheda Email in arrivo.",
-        "help": "I messaggi vengono inviati come questa cassetta postale tramite Microsoft Graph e salvati in Posta inviata. Riconnetti le cassette postali esistenti per concedere Mail.Send."
+        "help": "I messaggi vengono inviati come questa cassetta postale tramite Microsoft Graph e salvati in Posta inviata. Riconnetti le cassette postali esistenti per concedere Mail.Send.",
+        "loadFailed": "Impossibile caricare le cassette postali Microsoft 365"
       }
     },
     "domains": {
@@ -273,6 +272,11 @@
         "saveFailed": "Impossibile aggiungere il mittente. Controlla l’indirizzo e riprova.",
         "duplicateRoute": "Questa regola mittente esiste già.",
         "saveRoutingFailed": "Impossibile salvare la regola mittente. Riprova."
+      },
+      "status": {
+        "unverified": "Non verificato",
+        "verified": "Verificato",
+        "failed": "Non riuscito"
       }
     }
   },
@@ -330,7 +334,8 @@
     },
     "badges": {
       "active": "Attivo",
-      "inactive": "Inattivo"
+      "inactive": "Inattivo",
+      "priorityNotOnBoard": "Priorità non presente in questa bacheca"
     },
     "fields": {
       "board": "Bacheca:",
@@ -466,7 +471,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Torna alla libreria",
       "updatedWithAssignments": "Aggiornato {{date}} · {{count}} assegnazione/i attiva/e",
       "eyebrow": "Workspace del pacchetto",
       "fallbackBundleName": "Pacchetto selezionato",
@@ -561,8 +565,7 @@
       "groupEmpty": "Nessuna assegnazione {{target}}.",
       "statusActions": {
         "disable": "Disabilita",
-        "enable": "Abilita",
-        "saving": "Salvataggio..."
+        "enable": "Abilita"
       },
       "statusLabels": {
         "active": "attiva",
@@ -616,7 +619,7 @@
       "descriptionPlaceholder": "Pacchetto di restrizione riutilizzabile per un team, gruppo di clienti o workflow specifico."
     },
     "clone": {
-      "copySuffix": "{{name}} Copia"
+      "copySuffix": "{{name}} copia"
     },
     "errors": {
       "loadBundles": "Impossibile caricare i pacchetti.",
@@ -676,7 +679,6 @@
       "empty": "Nessun cliente. A un utente con portafoglio vuoto viene negato tutto ciò che una regola di portafoglio clienti copre.",
       "removeClient": "Rimuovi {{client}}",
       "save": "Salva portafoglio",
-      "saving": "Salvataggio...",
       "saved": "Portafoglio clienti salvato.",
       "errors": {
         "load": "Impossibile caricare il portafoglio clienti.",
@@ -687,7 +689,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Log Email",
+      "title": "Log email",
       "description": "Esamini l'attività delle email in uscita e risolva i problemi di consegna delle notifiche."
     },
     "metrics": {
@@ -722,7 +724,7 @@
     "refresh": "Aggiorna",
     "close": "Chiudi",
     "detail": {
-      "title": "Dettagli Log Email",
+      "title": "Dettagli log email",
       "noSubject": "Nessun oggetto",
       "sentAt": "Inviata il",
       "status": "Stato",
@@ -858,7 +860,8 @@
           "pass": "Superato",
           "warn": "Avviso",
           "fail": "Non riuscito",
-          "skip": "Ignorato"
+          "skip": "Ignorato",
+          "info": "Informazioni"
         },
         "steps": {
           "edition_tier_rbac": "Edizione, livello e disponibilità dell’accesso",
@@ -936,8 +939,9 @@
             "other": "Altro"
           },
           "details": {
-            "completed": "Completato",
-            "latestSyncFailure": "Ultimo errore di sincronizzazione"
+            "latestSyncFailure": "Ultimo errore di sincronizzazione",
+            "completeYes": "Completato: sì",
+            "completeNo": "Completato: no"
           },
           "columns": {
             "client": "Cliente",
@@ -948,7 +952,8 @@
             "details": "Dettagli"
           },
           "complete": "Completato",
-          "partial": "Parziale"
+          "partial": "Parziale",
+          "partialRun": "(parziale)"
         },
         "remedies": {
           "connectEntra": "Connetti Microsoft Entra da Impostazioni > Integrazioni > Entra.",
@@ -1002,6 +1007,11 @@
           "schedulePaused": "La sincronizzazione automatica è abilitata, ma la pianificazione Temporal è in pausa; non verranno avviate esecuzioni.",
           "temporalWorkerUnknown": "Temporal è raggiungibile, ma non sono disponibili dati sui processi che interrogano la coda; la loro disponibilità non è stata confermata.",
           "managedTenantConsentMissing": "Microsoft ha accettato l’accesso, ma ha rifiutato l’elenco dei tenant gestiti. Un amministratore globale deve concedere il consenso per le autorizzazioni richieste."
+        },
+        "connectionStatuses": {
+          "connected": "Connesso",
+          "disconnected": "Disconnesso",
+          "validation_failed": "Convalida non riuscita"
         }
       }
     }

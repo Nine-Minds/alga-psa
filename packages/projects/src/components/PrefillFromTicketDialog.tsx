@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import { ITicketListFilters, ITicketListItem, ITicketCategory, IBoard, IStatus } from '@alga-psa/types';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
@@ -76,6 +77,10 @@ export default function PrefillFromTicketDialog({
 
   // Filter state
   const [categories, setCategories] = useState<ITicketCategory[]>([]);
+  // R9: every id de-duplicated out of the list above, mapped to the representative that stands for
+  // the same standard category, so a ticket on another ITIL board still matches the filter.
+  const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
+  const [retainedCategoryAliases, setRetainedCategoryAliases] = useState<Record<string, string>>({});
   const [boards, setBoards] = useState<IBoard[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedUser, setSelectedUser] = useState('');
@@ -84,10 +89,10 @@ export default function PrefillFromTicketDialog({
   const [selectedTicketStatus, setSelectedTicketStatus] = useState('all');
   const [selectedPriority, setSelectedPriority] = useState('');
   const [statusOptions, setStatusOptions] = useState<SelectOption[]>([
-    { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All Statuses') }
+    { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All statuses') }
   ]);
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([
-    { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All Priorities') }
+    { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All priorities') }
   ]);
   const [filterOptionsLoaded, setFilterOptionsLoaded] = useState(false);
 
@@ -132,14 +137,22 @@ export default function PrefillFromTicketDialog({
           if (isReturnedActionError(fetchedCategories)) {
             handleError(getErrorMessage(fetchedCategories));
             setCategories([]);
+            setCategoryAliases({});
+            setRetainedCategoryAliases({});
           } else {
-            setCategories(fetchedCategories || []);
+            // R9/D10: this filter spans boards, and every ITIL board owns its own copy of each
+            // standard category (D9), so "Hardware" is listed once and the aliases keep a ticket
+            // holding another board's copy matching it.
+            const deduped = standardCategoryFilterOptions(fetchedCategories || []);
+            setCategories(deduped.categories);
+            setCategoryAliases(deduped.aliases);
+            setRetainedCategoryAliases(deduped.retainedAliases);
           }
           setBoards(fetchedBoards || []);
           const fetchedStatuses: IStatus[] = statuses || [];
 
           setStatusOptions([
-            { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All Statuses') },
+            { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All statuses') },
             ...fetchedStatuses.map((status: IStatus): SelectOption => ({
               value: status.status_id!,
               label: status.name ?? ''
@@ -147,7 +160,7 @@ export default function PrefillFromTicketDialog({
           ]);
 
           setPriorityOptions([
-            { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All Priorities') },
+            { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All priorities') },
             ...(priorities || []).map((priority): SelectOption => ({
               value: priority.priority_id,
               label: priority.priority_name
@@ -200,7 +213,8 @@ export default function PrefillFromTicketDialog({
         `.toLowerCase();
         const matchesSearch = searchTerms.length === 0 || searchTerms.every(term => searchableText.includes(term));
         const matchesCategory = selectedCategories.length === 0 ||
-          (ticket.category_id && selectedCategories.includes(ticket.category_id));
+          [ticket.category_id, ticket.subcategory_id].some(categoryId =>
+            matchesStandardCategoryFilter(categoryId, selectedCategories, categoryAliases, retainedCategoryAliases));
         const matchesUser = !selectedUser || ticket.assigned_to === selectedUser;
         const matchesBoard = !selectedBoard || selectedBoard === 'all' || ticket.board_id === selectedBoard;
         const matchesPriority = !selectedPriority || selectedPriority === 'all' || ticket.priority_id === selectedPriority;
@@ -214,7 +228,7 @@ export default function PrefillFromTicketDialog({
         status: ticket.status_name || undefined
       }))
       .filter(option => option.value);
-  }, [tickets, searchValue, selectedCategories, selectedUser, selectedBoard, selectedPriority, selectedTicketStatus, users]);
+  }, [tickets, searchValue, selectedCategories, categoryAliases, retainedCategoryAliases, selectedUser, selectedBoard, selectedPriority, selectedTicketStatus, users]);
 
   const handleConfirm = async () => {
     if (!selectedTicketId) return;
@@ -260,7 +274,7 @@ export default function PrefillFromTicketDialog({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('dialogs.prefillFromTicket.title', 'Prefill From Ticket')}
+      title={t('dialogs.prefillFromTicket.title', 'Prefill from ticket')}
       className="max-w-xl"
     >
       <DialogContent>
@@ -268,11 +282,12 @@ export default function PrefillFromTicketDialog({
           {/* Search and Category on same line */}
           <div className="flex gap-4">
             <div className="flex-1">
-              <Input
+              <SearchInput
                 placeholder={t('dialogs.prefillFromTicket.searchTicketsPlaceholder', 'Search tickets...')}
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                className="w-full"
+                onClear={() => setSearchValue('')}
+                className="w-full h-9 text-sm"
               />
             </div>
             <div className="flex-1">
@@ -292,7 +307,7 @@ export default function PrefillFromTicketDialog({
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('taskTicketLinks.assignedToLabel', 'Assigned To')}
+                  {t('taskTicketLinks.assignedToLabel', 'Assigned to')}
                 </label>
                 <UserPicker
                   value={selectedUser}
@@ -329,7 +344,7 @@ export default function PrefillFromTicketDialog({
                   value={selectedTicketStatus}
                   onValueChange={setSelectedTicketStatus}
                   options={statusOptions}
-                  placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All Statuses')}
+                  placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All statuses')}
                 />
               </div>
               <div>
@@ -340,7 +355,7 @@ export default function PrefillFromTicketDialog({
                   value={selectedPriority}
                   onValueChange={setSelectedPriority}
                   options={priorityOptions}
-                  placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All Priorities')}
+                  placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All priorities')}
                 />
               </div>
             </div>
@@ -420,7 +435,7 @@ export default function PrefillFromTicketDialog({
           {/* Ticket Select */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('dialogs.prefillFromTicket.selectTicket', 'Select Ticket')}
+              {t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')}
             </label>
             <TicketSelect
               options={filteredOptions}

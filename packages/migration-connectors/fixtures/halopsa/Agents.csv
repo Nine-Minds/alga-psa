@@ -1,0 +1,3 @@
+id,name,firstname,surname,email,isdisabled
+7,Tess Tech,Tess,Tech,tess@msp.example,false
+8,Omar Former,Omar,Former,omar@msp.example,true

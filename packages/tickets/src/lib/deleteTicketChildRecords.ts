@@ -59,6 +59,18 @@ export async function deleteTicketChildRecords(
     .where({ ticket_id: ticketId })
     .delete();
 
+  // Named conversations. `conversations` has no foreign key to tickets, so nothing else
+  // removes these rows. Their threads go first: comment_threads -> conversations is
+  // NO ACTION, and the ticket's own cascade would only reach the threads later.
+  // Main-stream threads (conversation_id IS NULL) are left to that cascade.
+  await tenantScopedTable(trx, 'comment_threads', tenant)
+    .where({ ticket_id: ticketId })
+    .whereNotNull('conversation_id')
+    .delete();
+  await tenantScopedTable(trx, 'conversations', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
+    .delete();
+
   await tenantScopedTable(trx, 'ticket_resources', tenant)
     .where({ ticket_id: ticketId })
     .delete();
@@ -98,6 +110,12 @@ export async function deleteTicketChildRecords(
   await tenantScopedTable(trx, 'rmm_alerts', tenant)
     .where({ ticket_id: ticketId })
     .update({ ticket_id: null, updated_at: new Date().toISOString() });
+
+  // Detach service request submissions the same way: created_ticket_id has no FK, and a
+  // dangling link leaves the requester a "View ticket" link in the portal that 404s.
+  await tenantScopedTable(trx, 'service_request_submissions', tenant)
+    .where({ created_ticket_id: ticketId })
+    .update({ created_ticket_id: null, updated_at: new Date().toISOString() });
 
   // Delete ticket activity/audit log rows (CitusDB doesn't support ON DELETE
   // CASCADE). Unlike sla_audit_log, ticket_audit_logs.ticket_id is NOT NULL

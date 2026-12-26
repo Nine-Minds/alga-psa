@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Einstellungen speichern",
-      "saving": "Wird gespeichert...",
       "reset": "Zurücksetzen",
       "refresh": "Aktualisieren",
       "close": "Schließen",
@@ -170,7 +168,8 @@
         "label": "Sendepostfach",
         "placeholder": "Verbundenes Microsoft 365-Postfach auswählen",
         "none": "Fügen Sie zuerst auf der Registerkarte Eingehende E-Mail einen Microsoft 365-Anbieter hinzu und autorisieren Sie ihn.",
-        "help": "Nachrichten werden als dieses Postfach über Microsoft Graph gesendet und in Gesendete Elemente gespeichert. Verbinden Sie vorhandene Postfächer erneut, um Mail.Send zu gewähren."
+        "help": "Nachrichten werden als dieses Postfach über Microsoft Graph gesendet und in Gesendete Elemente gespeichert. Verbinden Sie vorhandene Postfächer erneut, um Mail.Send zu gewähren.",
+        "loadFailed": "Die Microsoft-365-Postfächer konnten nicht geladen werden"
       }
     },
     "domains": {
@@ -273,6 +272,11 @@
         "saveFailed": "Absender konnte nicht hinzugefügt werden. Prüfen Sie die Adresse und versuchen Sie es erneut.",
         "duplicateRoute": "Diese Absenderroute ist bereits vorhanden.",
         "saveRoutingFailed": "Absenderzuordnung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+      },
+      "status": {
+        "unverified": "Nicht verifiziert",
+        "verified": "Verifiziert",
+        "failed": "Fehlgeschlagen"
       }
     }
   },
@@ -330,7 +334,8 @@
     },
     "badges": {
       "active": "Aktiv",
-      "inactive": "Inaktiv"
+      "inactive": "Inaktiv",
+      "priorityNotOnBoard": "Priorität nicht auf diesem Board"
     },
     "fields": {
       "board": "Board:",
@@ -466,7 +471,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Zurück zur Bibliothek",
       "updatedWithAssignments": "Aktualisiert {{date}} · {{count}} aktive Zuweisung(en)",
       "eyebrow": "Paket-Arbeitsbereich",
       "fallbackBundleName": "Ausgewähltes Paket",
@@ -561,8 +565,7 @@
       "groupEmpty": "Keine {{target}}-Zuweisungen.",
       "statusActions": {
         "disable": "Deaktivieren",
-        "enable": "Aktivieren",
-        "saving": "Wird gespeichert..."
+        "enable": "Aktivieren"
       },
       "statusLabels": {
         "active": "aktiv",
@@ -676,7 +679,6 @@
       "empty": "Keine Kunden. Einem Benutzer mit leerem Portfolio wird alles verweigert, was eine Kundenportfolio-Regel abdeckt.",
       "removeClient": "{{client}} entfernen",
       "save": "Portfolio speichern",
-      "saving": "Wird gespeichert...",
       "saved": "Kundenportfolio gespeichert.",
       "errors": {
         "load": "Das Kundenportfolio konnte nicht geladen werden.",
@@ -858,7 +860,8 @@
           "pass": "Bestanden",
           "warn": "Warnung",
           "fail": "Fehlgeschlagen",
-          "skip": "Übersprungen"
+          "skip": "Übersprungen",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Edition, Tarif und Zugriffsbereitschaft",
@@ -936,8 +939,9 @@
             "other": "Sonstige"
           },
           "details": {
-            "completed": "Abgeschlossen",
-            "latestSyncFailure": "Letzter Synchronisierungsfehler"
+            "latestSyncFailure": "Letzter Synchronisierungsfehler",
+            "completeYes": "Abgeschlossen: ja",
+            "completeNo": "Abgeschlossen: nein"
           },
           "columns": {
             "client": "Kunde",
@@ -948,7 +952,8 @@
             "details": "Details"
           },
           "complete": "Abgeschlossen",
-          "partial": "Teilweise"
+          "partial": "Teilweise",
+          "partialRun": "(unvollständig)"
         },
         "remedies": {
           "connectEntra": "Verbinden Sie Microsoft Entra unter Einstellungen > Integrationen > Entra.",
@@ -1002,6 +1007,11 @@
           "schedulePaused": "Die automatische Synchronisierung ist aktiviert, aber der Temporal-Zeitplan ist pausiert; es werden keine Läufe gestartet.",
           "temporalWorkerUnknown": "Temporal ist erreichbar, aber es fehlen Nachweise über abfragende Worker; deren Verfügbarkeit konnte nicht bestätigt werden.",
           "managedTenantConsentMissing": "Microsoft hat die Anmeldung akzeptiert, aber die Liste verwalteter Mandanten verweigert. Ein globaler Administrator muss den angeforderten Berechtigungen zustimmen."
+        },
+        "connectionStatuses": {
+          "connected": "Verbunden",
+          "disconnected": "Getrennt",
+          "validation_failed": "Validierung fehlgeschlagen"
         }
       }
     }

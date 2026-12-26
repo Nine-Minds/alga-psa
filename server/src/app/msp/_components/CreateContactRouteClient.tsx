@@ -19,7 +19,8 @@ export default function CreateContactRouteClient({ closeMode, prefill }: CreateC
   const { t } = useTranslation('msp/core');
   const { close, router } = useQuickCreateRouteClose(closeMode, '/msp/contacts');
   const handleContactAdded = (contact: IContact) => {
-    const contactName = `${contact.first_name || ''} ${contact.last_name || ''}`.trim() || 'Contact';
+    const contactName = `${contact.first_name || ''} ${contact.last_name || ''}`.trim()
+      || t('quickCreate.contactFallbackName', { defaultValue: 'Contact' });
     toast.success(
       t('quickCreate.success.contact', {
         defaultValue: '{{name}} added successfully',

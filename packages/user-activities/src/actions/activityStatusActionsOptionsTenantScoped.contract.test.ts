@@ -17,7 +17,7 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('activity status options tenant-scoped query contract', () => {
   it('uses structural tenant scoping for ticket and project-task status option roots', () => {
-    const section = sectionBetween('export const getActivityStatusOptions', 'export const updateActivityPriority');
+    const section = sectionBetween('async function loadProjectTaskStatusOptions', 'export const updateActivityPriority');
 
     expect(section).toContain('const scopedDb = tenantDb(trx, tenant);');
     expect(section).toContain('const tenantScopedTable = (table: string) => scopedDb.table(table);');

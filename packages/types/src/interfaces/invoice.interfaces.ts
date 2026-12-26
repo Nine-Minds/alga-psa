@@ -29,7 +29,15 @@ export function getTaxImportState(taxSource?: TaxSource | null): TaxImportState 
   }
 }
 
-export interface IInvoice extends TenantEntity {
+export interface InvoiceTermSnapshot {
+  payment_term_id?: string | null;
+  payment_term_name?: string | null;
+  payment_term_rule?: { kind: string; days: number } | null;
+  payment_term_source?: 'invoice' | 'profile' | 'client' | 'tenant' | 'system' | null;
+  due_date_overridden?: boolean | null;
+}
+
+export interface IInvoice extends TenantEntity, InvoiceTermSnapshot {
   invoice_id: string;
   client_id: string;
   /** Optional text shown on the credit issuance created by a prepayment invoice. */
@@ -101,7 +109,8 @@ export interface NetAmountItem {
  */
 export type ManualInvoiceSourceLink =
   | { kind: 'time_entry'; entryId: string }
-  | { kind: 'ticket_material'; materialId: string };
+  | { kind: 'ticket_material'; materialId: string; updatedAt: string }
+  | { kind: 'ticket_fixed_fee'; entryId: string; updatedAt: string };
 
 export interface IInvoiceChargeRecurringDetailPeriod {
   service_period_start?: ISO8601String | null;
@@ -207,6 +216,8 @@ export interface IInvoiceCharge extends TenantEntity, NetAmountItem {
   tax_rate?: number;
   is_manual: boolean;
   is_taxable?: boolean;
+  /** Durable per-line tax intent; null for legacy rows persisted before it existed. */
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
   is_discount?: boolean;
   /**
    * True when a manual row's amount was derived from `quantity × unit_price`
@@ -517,6 +528,7 @@ export type RecurringInvoiceFailureCode =
   | 'FIXED_LINE_NO_SERVICES'
   | 'USAGE_PERIOD_TOTAL_STALE'
   | 'RECURRING_PRICING_STALE'
+  | 'SOURCE_CHANGED'
   | 'RECURRING_PERIODS_NOT_MATERIALIZED'
   | 'NO_ACTIVE_CONTRACT_LINES'
   | 'NOTHING_TO_BILL'
@@ -632,7 +644,7 @@ export const INVOICE_STATUS_LABEL_DEFAULTS: Record<InvoiceStatus, string> = {
   cancelled: 'Cancelled',
   pending: 'Pending',
   prepayment: 'Prepayment',
-  partially_applied: 'Partially Applied',
+  partially_applied: 'Partially applied',
 };
 
 export const INVOICE_STATUS_DESCRIPTION_DEFAULTS: Record<InvoiceStatus, string> = {
@@ -749,7 +761,7 @@ export interface InvoiceBundleRowsLayout {
   childRows: TemplateChildRows;
 }
 
-export interface InvoiceViewModel {
+export interface InvoiceViewModel extends InvoiceTermSnapshot {
   invoice_number: string;
   client_id: string;
   po_number?: string | null;

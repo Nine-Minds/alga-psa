@@ -127,6 +127,28 @@ export function createServerActionErrorResponse(error: ServerActionErrorResult):
   }, { status });
 }
 
+/**
+ * The same status mapping as createServerActionErrorResponse, for a caller
+ * that must throw rather than return a NextResponse -- a service method
+ * sharing a transaction with its caller's insert, where only a thrown error
+ * rolls the write back. handleApiError already knows how to map the typed
+ * ApiError this throws, so the refusal still reaches the client as a 4xx
+ * instead of escaping as an unmapped fault.
+ */
+export function throwServerActionError(error: ServerActionErrorResult): never {
+  if ('permissionError' in error) {
+    throw new ForbiddenError(error.permissionError);
+  }
+  const status = getActionErrorStatus(error.actionError);
+  if (status === 404) {
+    throw new NotFoundError(error.actionError);
+  }
+  if (status === 409) {
+    throw new ConflictError(error.actionError);
+  }
+  throw new ValidationError(error.actionError);
+}
+
 const APPLICATION_ERROR_STATUS: Record<string, number> = {
   CO_MANAGED_NOT_ACTIVE: 409,
   CO_MANAGED_SEAT_LIMIT: 403,

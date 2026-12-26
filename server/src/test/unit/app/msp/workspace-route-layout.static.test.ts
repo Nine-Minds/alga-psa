@@ -7,8 +7,10 @@ const appMspRoot = path.resolve(process.cwd(), 'src/app/msp');
 const workLayoutFiles = [
   'assets/layout.tsx',
   'billing/layout.tsx',
-  'clients/layout.tsx',
-  'contacts/layout.tsx',
+  // The Clients and Contacts list pages mount the lighter DirectoryListProviders (checked below); their record
+  // routes keep the full workspace.
+  'clients/[id]/layout.tsx',
+  'contacts/[id]/layout.tsx',
   'create-ticket/layout.tsx',
   'create-client/layout.tsx',
   'create-contact/layout.tsx',
@@ -38,7 +40,17 @@ const appWideCreateModalPages = [
   '@modal/(.)create-product/page.tsx',
 ] as const;
 
+const directoryListPages = ['clients/page.tsx', 'contacts/page.tsx'] as const;
+
 describe('MSP workspace route layout coverage', () => {
+  it('mounts the directory list pages inside DirectoryListProviders instead of a route-level workspace layout', () => {
+    for (const relativePath of directoryListPages) {
+      const source = fs.readFileSync(path.join(appMspRoot, relativePath), 'utf8');
+      expect(source, relativePath).toContain('<DirectoryListProviders>');
+      expect(fs.existsSync(path.join(appMspRoot, path.dirname(relativePath), 'layout.tsx')), relativePath).toBe(false);
+    }
+  });
+
   it('wraps each work route folder with WorkspaceRouteLayout', () => {
     for (const relativePath of workLayoutFiles) {
       const source = fs.readFileSync(path.join(appMspRoot, relativePath), 'utf8');

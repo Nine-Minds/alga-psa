@@ -19,6 +19,7 @@ import { getClientTickets, updateTicketStatus, getClientPortalTicketStatuses } f
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getTicketCategories } from '@alga-psa/tickets/actions/ticketCategoryActions';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { ColumnDefinition } from '@alga-psa/types';
 import { ITicketCategory, TicketResponseState } from '@alga-psa/types';
 import type { ClientTicketListResponse } from '../../actions/client-portal-actions/clientTicketProjection';
@@ -27,7 +28,7 @@ import { ResponseStateBadge } from '@alga-psa/ui/components';
 import { CategoryPicker } from '@alga-psa/tickets/components';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -80,6 +81,10 @@ export function TicketList() {
   const [boardStatusOptions, setBoardStatusOptions] = useState<Record<string, SelectOption[]>>({});
   const [priorityOptions, setPriorityOptions] = useState<{ value: string; label: string }[]>([]);
   const [categories, setCategories] = useState<ITicketCategory[]>([]);
+  // R9 alias map alongside `categories` (another board's copy of a standard category → the kept
+  // representative), so a ticket's own board-specific category id still resolves to a label.
+  const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
+  const [retainedCategoryAliases, setRetainedCategoryAliases] = useState<Record<string, string>>({});
   const [selectedStatus, setSelectedStatus] = useState<string>(TICKET_STATUS_FILTER_ALL);
   const [selectedResponseStatus, setSelectedResponseStatus] = useState<'all' | 'awaiting_client' | 'awaiting_internal' | 'none'>('all');
   const [selectedPriority, setSelectedPriority] = useState('all');
@@ -168,7 +173,13 @@ export function TicketList() {
           }))
         ]);
 
-        setCategories(categories);
+        // R9: the portal filter spans boards, so a standard category is listed once; the alias
+        // map lets a ticket's own board-specific category id still resolve to a label instead of
+        // reporting "Unknown Category" once its row is de-duplicated out of the list.
+        const dedupedCategories = standardCategoryFilterOptions(categories);
+        setCategories(dedupedCategories.categories);
+        setCategoryAliases(dedupedCategories.aliases);
+        setRetainedCategoryAliases(dedupedCategories.retainedAliases);
       } catch (error) {
         console.error('Failed to load options:', error);
         setError(t('messages.filtersError', 'Failed to load filter options.'));
@@ -282,24 +293,18 @@ export function TicketList() {
         });
       }
 
+      // R9: both a saved selection and a ticket may hold another board's copy.
+      const categoryMatches = (ticket: ClientTicketListResponse, selected: string[]) => {
+        const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
+        return selected.some(id => id === 'no-category'
+          ? ids.length === 0
+          : ids.some(ticketId => matchesStandardCategoryFilter(ticketId, [id], categoryAliases, retainedCategoryAliases)));
+      };
       if (selectedCategories.length > 0) {
-        filteredTickets = filteredTickets.filter(ticket => {
-          if (selectedCategories.includes('no-category')) {
-            return !ticket.category_id && !ticket.subcategory_id;
-          }
-          return selectedCategories.includes(ticket.category_id || '') ||
-                 selectedCategories.includes(ticket.subcategory_id || '');
-        });
+        filteredTickets = filteredTickets.filter(ticket => categoryMatches(ticket, selectedCategories));
       }
-
       if (excludedCategories.length > 0) {
-        filteredTickets = filteredTickets.filter(ticket => {
-          if (excludedCategories.includes('no-category')) {
-            return ticket.category_id || ticket.subcategory_id;
-          }
-          return !excludedCategories.includes(ticket.category_id || '') &&
-                 !excludedCategories.includes(ticket.subcategory_id || '');
-        });
+        filteredTickets = filteredTickets.filter(ticket => !categoryMatches(ticket, excludedCategories));
       }
 
       if (selectedPriority !== 'all') {
@@ -313,6 +318,7 @@ export function TicketList() {
         filteredTickets = filteredTickets.filter(ticket =>
           ticket.title?.toLowerCase().includes(query) ||
           ticket.ticket_number?.toLowerCase().includes(query) ||
+          ticket.source_ticket_number?.toLowerCase().includes(query) ||
           ticket.status_name?.toLowerCase().includes(query) ||
           ticket.priority_name?.toLowerCase().includes(query)
         );
@@ -350,7 +356,7 @@ export function TicketList() {
       setError(t('messages.loadingError', 'Failed to load tickets. Please try again.'));
     }
     setLoading(false);
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, debouncedSearchQuery, sortField, sortDirection, t]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, retainedCategoryAliases, debouncedSearchQuery, sortField, sortDirection, t]);
 
   // Load tickets on initial mount and when filters/sorting change
   useEffect(() => {
@@ -374,7 +380,7 @@ export function TicketList() {
     if (!ticketToUpdateStatus) return;
 
     const { ticketId, newStatus } = ticketToUpdateStatus;
-    const newStatusLabel = rawStatusOptions.find(s => s.value === newStatus)?.label || t('status.unknown', { defaultValue: 'Unknown Status' });
+    const newStatusLabel = rawStatusOptions.find(s => s.value === newStatus)?.label || t('status.unknown', { defaultValue: 'Unknown status' });
 
     try {
       const result = await updateTicketStatus(ticketId, newStatus);
@@ -388,7 +394,7 @@ export function TicketList() {
       // Refresh tickets by calling loadTickets
       loadTickets(); 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }
@@ -434,7 +440,7 @@ export function TicketList() {
       width: '32%',
       render: (value: string, record: ClientTicketListResponse) => {
         const hasCategory = !!(record.category_id || record.subcategory_id);
-        const categoryLabel = hasCategory ? formatCategoryLabel(record, categories) : null;
+        const categoryLabel = hasCategory ? formatCategoryLabel(record, categories, categoryAliases) : null;
         return (
           <div className="flex flex-col gap-0.5 overflow-hidden">
             <Link
@@ -452,6 +458,7 @@ export function TicketList() {
               >
                 {record.ticket_number}
               </Link>
+              {record.source_ticket_number && <span className="font-mono">· {record.source_ticket_number}</span>}
               {categoryLabel && (
                 <>
                   <span className="text-[rgb(var(--color-text-300))]">·</span>
@@ -487,7 +494,7 @@ export function TicketList() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
-                  <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', { defaultValue: 'No Status' })}</span>
+                  <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', { defaultValue: 'No status' })}</span>
                   <ChevronDown className="h-3 w-3 shrink-0 text-[rgb(var(--color-text-400))]" />
                 </button>
               </DropdownMenu.Trigger>
@@ -522,8 +529,8 @@ export function TicketList() {
                 size="sm"
                 className="ml-auto shrink-0"
                 labels={{
-                  awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting Your Response'),
-                  awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting Support Response'),
+                  awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting your response'),
+                  awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting support response'),
                   awaitingClientTooltip: t('responseState.awaitingYourResponseTooltip', 'Support is waiting for your response'),
                   awaitingInternalTooltip: t('responseState.awaitingSupportResponseTooltip', 'Your response has been received. Support will respond soon.'),
                 }}
@@ -543,14 +550,14 @@ export function TicketList() {
             className="h-3.5 w-[3px] shrink-0 rounded-full"
             style={{ backgroundColor: record.priority_color || '#94a3b8' }}
           />
-          <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', { defaultValue: 'No Priority' })}</span>
+          <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', { defaultValue: 'No priority' })}</span>
         </div>
       ),
     },
     {
       // Two-line due cell: smart primary label + a relative "in N days" hint,
       // colored for overdue/soon urgency. (No SLA line — clients don't see SLA.)
-      title: t('fields.dueDate', 'Due Date'),
+      title: t('fields.dueDate', 'Due date'),
       dataIndex: 'due_date',
       width: '13%',
       render: (value: string | null) => {
@@ -615,7 +622,7 @@ export function TicketList() {
               <Tooltip
                 content={
                   <div className="text-xs space-y-1.5">
-                    <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', { defaultValue: 'Additional Agents:' })}</div>
+                    <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', { defaultValue: 'Additional agents:' })}</div>
                     {additionalAgents.map((agent, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <UserAvatar
@@ -684,16 +691,16 @@ export function TicketList() {
               setSelectedStatus(value);
               setCurrentPage(1);
             }}
-            placeholder={t('filters.selectStatus', { defaultValue: 'Select Status' })}
+            placeholder={t('filters.selectStatus', { defaultValue: 'Select status' })}
           />
 
           {responseStateTrackingEnabled && (
             <CustomSelect
               options={[
-                { value: 'all', label: t('filters.allResponseStatuses', 'All Response Statuses') },
-                { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting Your Response') },
-                { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting Support Response') },
-                { value: 'none', label: t('responseState.none', 'No Response Pending') },
+                { value: 'all', label: t('filters.allResponseStatuses', 'All response statuses') },
+                { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting your response') },
+                { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting support response') },
+                { value: 'none', label: t('responseState.none', 'No response state') },
               ]}
               value={selectedResponseStatus}
               onValueChange={(value) => {
@@ -704,7 +711,7 @@ export function TicketList() {
                 setSelectedResponseStatus(nextValue);
                 setCurrentPage(1);
               }}
-              placeholder={t('filters.responseStatus', 'Response Status')}
+              placeholder={t('filters.responseStatus', 'Response status')}
             />
           )}
 
@@ -715,7 +722,7 @@ export function TicketList() {
               setSelectedPriority(value);
               setCurrentPage(1);
             }}
-            placeholder={t('filters.allPriorities', { defaultValue: 'All Priorities' })}
+            placeholder={t('filters.allPriorities', { defaultValue: 'All priorities' })}
           />
 
           <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
@@ -735,7 +742,7 @@ export function TicketList() {
 
           <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
-          <Input
+          <SearchInput
             id="client-portal-search-tickets-input"
             placeholder={t('filters.search')}
             value={searchQuery}
@@ -743,7 +750,11 @@ export function TicketList() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-[38px] min-w-[350px] text-sm"
+            onClear={() => {
+              setSearchQuery('');
+              setCurrentPage(1);
+            }}
+            className="h-[38px] min-w-[350px] text-sm w-full"
             containerClassName=""
           />
 
@@ -798,7 +809,7 @@ export function TicketList() {
         isOpen={!!ticketToUpdateStatus}
         onClose={() => setTicketToUpdateStatus(null)}
         onConfirm={handleStatusChange}
-        title={t('statusChange.title', { defaultValue: 'Update Ticket Status' })}
+        title={t('statusChange.title', { defaultValue: 'Update ticket status' })}
         message={t('statusChange.message', {
           defaultValue: 'Are you sure you want to change the status from "{{from}}" to "{{to}}"?',
           from: ticketToUpdateStatus?.currentStatus,

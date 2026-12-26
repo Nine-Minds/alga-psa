@@ -1,5 +1,6 @@
 'use client';
 
+import type { TFn } from '../lib/assetSignals';
 import React, { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import {
@@ -55,16 +56,16 @@ interface TimelineEvent {
 }
 
 /** Relative age. `now` is injected so the formatter stays pure and testable. */
-export function formatEventAge(iso: string, now: number, locale?: string): string {
+export function formatEventAge(iso: string, now: number, t: TFn, locale?: string): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return '';
   const minutes = Math.floor((now - then) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return t('assetSignals.age.justNow', { defaultValue: 'just now' });
+  if (minutes < 60) return t('assetSignals.age.minutesAgo', { defaultValue: '{{count}}m ago', count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('assetSignals.age.hoursAgo', { defaultValue: '{{count}}h ago', count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return t('assetSignals.age.daysAgo', { defaultValue: '{{count}}d ago', count: days });
   return new Date(iso).toLocaleDateString(locale);
 }
 
@@ -125,6 +126,43 @@ export function describeAssetHistoryEntry(
     return { title: custody.title, detail: custody.detail, icon: icon[custody.kind], tone: custody.tone };
   }
 
+  const describeAssigned = (holderLabel: string, provider: string | null) => {
+    if (source === 'rmm') {
+      return {
+        title: provider
+          ? t('assetTimeline.events.autoAssignedFrom', {
+              defaultValue: 'Auto-assigned to {{contact}} from {{provider}}',
+              contact: holderLabel,
+              provider,
+            })
+          : t('assetTimeline.events.autoAssigned', {
+              defaultValue: 'Auto-assigned to {{contact}} from the signed-in user',
+              contact: holderLabel,
+            }),
+        detail: note,
+        icon: UserPlus,
+        tone: 'info' as BentoTone,
+      };
+    }
+    if (source === 'bundle') {
+      return {
+        title: t('assetTimeline.events.assignedViaBundle', {
+          defaultValue: 'Assigned to {{contact}} via bundle {{group}}',
+          contact: holderLabel,
+          group: note ?? groupName ?? '',
+        }),
+        icon: UserPlus,
+        tone: 'info' as BentoTone,
+      };
+    }
+    return {
+      title: t('assetTimeline.events.assignedTo', { defaultValue: 'Assigned to {{contact}}', contact: holderLabel }),
+      detail: note,
+      icon: UserPlus,
+      tone: 'good' as BentoTone,
+    };
+  };
+
   if (entry.change_type === 'assignee_changed') {
     if (!changes.contact_name_id) {
       return {
@@ -135,40 +173,28 @@ export function describeAssetHistoryEntry(
       };
     }
     const person = contactName ?? t('assetTimeline.events.aContact', { defaultValue: 'a contact' });
-    if (source === 'rmm') {
-      const provider = typeof changes.provider === 'string' && changes.provider ? changes.provider : null;
-      return {
-        title: provider
-          ? t('assetTimeline.events.autoAssignedFrom', {
-              defaultValue: 'Auto-assigned to {{contact}} from {{provider}}',
-              contact: person,
-              provider,
-            })
-          : t('assetTimeline.events.autoAssigned', {
-              defaultValue: 'Auto-assigned to {{contact}} from the signed-in user',
-              contact: person,
-            }),
-        detail: note,
-        icon: UserPlus,
-        tone: 'info',
-      };
-    }
-    if (source === 'bundle') {
-      return {
-        title: t('assetTimeline.events.assignedViaBundle', {
-          defaultValue: 'Assigned to {{contact}} via bundle {{group}}',
-          contact: person,
-          group: note ?? groupName ?? '',
-        }),
-        icon: UserPlus,
-        tone: 'info',
-      };
-    }
+    const provider = typeof changes.provider === 'string' && changes.provider ? changes.provider : null;
+    return describeAssigned(person, provider);
+  }
+
+  if (entry.change_type === 'checked_out') {
+    const holderName = typeof changes.holder_name === 'string' && changes.holder_name
+      ? changes.holder_name
+      : undefined;
+    const holder = holderName ?? contactName ?? t('assetTimeline.events.aContact', { defaultValue: 'a contact' });
+    const provider = typeof changes.provider === 'string' && changes.provider ? changes.provider : null;
+    return describeAssigned(holder, provider);
+  }
+
+  if (entry.change_type === 'checked_in') {
+    const holderName = typeof changes.holder_name === 'string' && changes.holder_name
+      ? changes.holder_name
+      : undefined;
     return {
-      title: t('assetTimeline.events.assignedTo', { defaultValue: 'Assigned to {{contact}}', contact: person }),
-      detail: note,
-      icon: UserPlus,
-      tone: 'good',
+      title: t('assetTimeline.events.unassigned', { defaultValue: 'Unassigned' }),
+      detail: note ?? (changes.transfer === true ? holderName : undefined),
+      icon: UserMinus,
+      tone: 'neutral',
     };
   }
 
@@ -488,7 +514,7 @@ export function AssetTimeline({
                     </span>
                   )}
                   <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
-                    {formatEventAge(event.at, now, i18n?.language)}
+                    {formatEventAge(event.at, now, t, i18n?.language)}
                   </span>
                 </div>
                 {event.detail || event.actor ? (

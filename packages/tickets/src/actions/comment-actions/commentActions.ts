@@ -34,6 +34,8 @@ import {
   type CommentEmailRecipientsInput,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../../lib/ticketRecordAuthorization';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { attachCommentTimeEntries } from '../../lib/commentTimeEntryLinks';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
@@ -158,9 +160,13 @@ async function assertCanCreateComment(
         'parent.thread_id',
         'thread.thread_id'
       )
-      .select('thread.is_internal as thread_is_internal')
+      .select('thread.is_internal as thread_is_internal', 'thread.conversation_id as thread_conversation_id')
       .where('parent.comment_id', comment.parent_comment_id)
       .first();
+    // A named conversation's thread is refused as if the parent did not exist.
+    if (parentThread?.thread_conversation_id) {
+      throw new Error('Parent comment not found');
+    }
     if (parentThread?.thread_is_internal) {
       throw new Error('Reply visibility must match the thread root visibility');
     }
@@ -218,7 +224,8 @@ export const findCommentsByTicketId = withAuth(async (user, { tenant }, ticketId
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, comments);
-      return projectCommentsForPrincipal(user, comments, threads);
+      return projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, ticketId, comments), threads);
     });
   } catch (error) {
     console.error(error);
@@ -242,7 +249,8 @@ export const findCommentById = withAuth(async (user, { tenant }, commentId: stri
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, [comment]);
-      const [projected] = projectCommentsForPrincipal(user, [comment], threads);
+      const [projected] = projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, comment.ticket_id, [comment]), threads);
       if (!projected) {
         throw commentReadNotFound();
       }
@@ -359,9 +367,16 @@ export const createComment = withAuth(async (
             'parent.thread_id',
             'thread.thread_id'
           )
-          .select('thread.is_internal as thread_is_internal', 'thread.collaboration_audience as thread_audience')
+          .select(
+            'thread.is_internal as thread_is_internal',
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
+          )
           .where('parent.comment_id', commentToInsert.parent_comment_id)
           .first();
+        if (parentThread?.thread_conversation_id) {
+          throw new Error('Parent comment not found');
+        }
         if (parentThread) {
           effectiveIsInternal = Boolean(parentThread.thread_is_internal);
           // Replies inherit a labelled thread's audience; Comment.insert asserts it against the parent.
@@ -659,6 +674,29 @@ async function assertMayChangeComment(
   tenant: string,
   operation: 'update' | 'delete',
 ): Promise<void> {
+  if (operation !== 'delete' || !existing.ticket_id) {
+    return assertMayChangeCommentByTicketRules(trx, user, existing, tenant, operation);
+  }
+  try {
+    return await assertMayChangeCommentByTicketRules(trx, user, existing, tenant, 'delete');
+  } catch (refusal) {
+    // A subject a built-in rule resolver governs (a co-managed seat technician) works a ticket's conversation, not
+    // the ticket's lifecycle, and never holds a ticket delete: removing their own comment is an update of a ticket
+    // they may work, as it is on a project task (withTaskCommentAccess), and never reaches anyone else's comment.
+    // Asked only after the delete rules refuse, so an ordinary delete issues no extra statement.
+    if (!(await isResolverGovernedUser(trx, { tenant, user: user as any }))) throw refusal;
+  }
+  await assertMayChangeCommentByTicketRules(trx, user, existing, tenant, 'update');
+  if (existing.user_id !== user.user_id) throw new Error('You can only delete your own comments');
+}
+
+async function assertMayChangeCommentByTicketRules(
+  trx: Knex.Transaction,
+  user: { user_id: string; user_type: string },
+  existing: IComment,
+  tenant: string,
+  operation: 'update' | 'delete',
+): Promise<void> {
   // authorizeTicketRecordAccess performs the coarse delete permission check
   // itself after its per-record decision. Keep update's coarse RBAC check here,
   // where the record authorization kernel intentionally evaluates only the
@@ -672,7 +710,14 @@ async function assertMayChangeComment(
   // Every principal is denied indistinguishably when the ticket is no longer
   // visible, even if the comment author still matches.
   if (existing.ticket_id) {
-    await authorizeTicketRecordAccessConcealed({ trx, tenant, user: user as any, ticketId: existing.ticket_id, action: operation, conceal: 'all' });
+    await authorizeTicketRecordAccessConcealed({ trx, tenant, user: user as any, ticketId: existing.ticket_id, action: operation, conceal: 'all' })
+      .catch((error: unknown) => {
+        // The ticket's delete rule stands in for the comment's: report the refusal as the comment's.
+        if (error instanceof Error && error.message === 'Permission denied: Cannot delete ticket') {
+          throw new Error('Permission denied: Cannot delete comment');
+        }
+        throw error;
+      });
   }
   if (existing.actor_reference_id) throw new Error('This comment belongs to a co-managed collaborator and cannot be changed here.');
   if (existing.user_id === user.user_id) return;

@@ -1,9 +1,9 @@
+import { descriptionImageIds } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import type { IProjectTask } from '@alga-psa/types';
 import type { Knex } from 'knex';
 
 import ProjectModel from '../models/project';
-import ProjectTaskModel from '../models/projectTask';
+import { createProjectTask, moveProjectTaskStatus } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 
 import {
   registerAction,
@@ -104,6 +104,10 @@ const createProjectTaskAction: InboundActionDefinition<CreateProjectTaskMappedVa
     { name: 'external_id', type: 'string', required: false, description: 'External task identifier to map' },
   ],
   async handle(ctx, mappedValues) {
+    // Webhooks have no user actor with whom to authorize document sharing.
+    if (descriptionImageIds(mappedValues.description).size) {
+      return inboundFailure('VALIDATION_ERROR', 'Task description images require an authenticated document editor', 'project_task', mappedValues.external_id, { field: 'description' });
+    }
     const { knex } = await createTenantKnex(ctx.tenant);
     let task;
     try {
@@ -132,7 +136,7 @@ const createProjectTaskAction: InboundActionDefinition<CreateProjectTaskMappedVa
           mappedValues.external_id,
         );
 
-        const created = await ProjectTaskModel.addTask(trx, ctx.tenant, phaseId, {
+        const created = await createProjectTask(trx, ctx.tenant, null, { phaseId, data: {
           task_name: mappedValues.task_name,
           description: mappedValues.description ?? null,
           assigned_to: mappedValues.assigned_to ?? null,
@@ -142,7 +146,7 @@ const createProjectTaskAction: InboundActionDefinition<CreateProjectTaskMappedVa
           priority_id: mappedValues.priority_id ?? null,
           task_type_key: mappedValues.task_type_key ?? 'task',
           service_id: mappedValues.service_id ?? null,
-        } as Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'>);
+        } });
 
         if (mappedValues.external_id) {
           await writeEntityMapping(ctx.tenant, ctx.webhookSlug, 'project_task', created.task_id, mappedValues.external_id, {
@@ -224,16 +228,18 @@ const updateProjectTaskStatusByExternalIdAction: InboundActionDefinition<UpdateP
           trx,
           ctx.tenant,
           task.project_id,
+          task.phase_id,
           mappedValues.project_status_mapping_id,
           mappedValues.external_id,
         );
 
-        return ProjectTaskModel.updateTaskStatus(
-          trx,
-          ctx.tenant,
-          task.task_id,
-          mappedValues.project_status_mapping_id,
-        );
+        // No actor: the change comes from outside the workspace.
+        const moved = await moveProjectTaskStatus(trx, ctx.tenant, null, {
+          taskId: task.task_id,
+          statusMappingId: mappedValues.project_status_mapping_id,
+          keepPlace: true,
+        });
+        return moved.task;
       });
     } catch (error) {
       const expectedResult = toExpectedInboundActionResult(error);
@@ -360,6 +366,9 @@ async function resolveStatusMappingId(
       .where((builder: any) => {
         builder.where({ project_id: projectId }).orWhereNull('project_id');
       })
+      .where((builder: any) => {
+        builder.where({ phase_id: phaseId }).orWhereNull('phase_id');
+      })
       .first('project_status_mapping_id');
     if (!mapping) {
       throwInboundFailure(
@@ -391,6 +400,7 @@ async function assertStatusMappingValidForTaskProject(
   trx: any,
   tenant: string,
   projectId: string,
+  phaseId: string,
   statusMappingId: string,
   externalId?: string,
 ): Promise<void> {
@@ -398,6 +408,9 @@ async function assertStatusMappingValidForTaskProject(
     .where({ project_status_mapping_id: statusMappingId })
     .where((builder: any) => {
       builder.where({ project_id: projectId }).orWhereNull('project_id');
+    })
+    .where((builder: any) => {
+      builder.where({ phase_id: phaseId }).orWhereNull('phase_id');
     })
     .first('project_status_mapping_id');
 

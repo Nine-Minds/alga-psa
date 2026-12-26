@@ -30,6 +30,9 @@ jobs:
       should_run: ${{ steps.select.outputs.should_run }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -65,6 +68,7 @@ jobs:
     # archive artifacts. Granted here, not workflow-wide, so the other lanes
     # never hold a package-writing token.
     permissions:
+      actions: read # Same-run builder progress and late image records
       contents: read
       packages: write
     secrets: inherit
@@ -81,19 +85,92 @@ jobs:
     uses: ./.github/workflows/citus-migration-smoke.yml
     secrets: inherit
 
+  # Observe the first attempt only. Failed-job reruns can reuse earlier bundles.
+  # Neither shadow job participates in inventory, readiness or runner selection.
+  shadow-plan:
+    name: Predict integration and browser tests
+    needs: selection
+    if: needs.selection.outputs.should_run == 'true' && github.run_attempt == '1' && github.event_name != 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 32
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # This job only downloads TypeScript. Saving its npm cache under
+      # the root lockfile key would crowd out full workspace installs.
+      - name: Install the locked compiler for import analysis
+        run: |
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/impact" --ignore-scripts --no-audit --no-fund "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/impact/node_modules/typescript" node_modules/typescript
+      - name: Freeze plans from the candidate checkout
+        run: node scripts/regression-shadow.mjs plan
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression-shadow-plan
+          path: test-results/regression-shadow/plan.json
+          if-no-files-found: error
+          retention-days: 30
+
+  shadow-score:
+    name: Compare integration and browser predictions
+    needs: [shadow-plan, integration, browser]
+    if: ${{ !cancelled() && github.run_attempt == '1' && needs.shadow-plan.result == 'success' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{regression-shadow-plan,server-integration-shard-*,workspace-db-evidence,fresh-install-playwright-community,fresh-install-playwright-enterprise}"
+          path: test-results/shadow-input
+          merge-multiple: false
+      - run: node scripts/regression-shadow.mjs score
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression-shadow-comparison
+          path: test-results/regression-shadow/comparison.json
+          if-no-files-found: error
+          retention-days: 30
+
   inventory:
     name: Repository test inventory
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [selection, unit, node, workspace, integration, browser, temporal, citus, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Only the candidate and diff base are needed. readChangedFiles
+          # fetches the exact base when a multi-commit push goes further back.
+          fetch-depth: 2
+          # Git retains the full index. React discovery reads test sources.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitignore
+            /scripts/
+            *.test.*
+            *.spec.*
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check inventory index and materialized test files
+        run: node scripts/verify-sparse-checkout.mjs inventory
       # Only collection/evidence bundles; image archives are intentionally absent.
       # Keep directories separate so equal report filenames cannot overwrite.
       - name: Download runner collection artifacts from this run
@@ -101,7 +178,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: "{server-unit-execution,workspace-unit-${{ github.sha }},workspace-runtime-${{ github.sha }},server-colocated-${{ github.sha }},nx-tooling-${{ github.sha }},ui-kit-showcase-${{ github.sha }},enterprise-integration-${{ github.sha }},ai-gateway-${{ github.sha }},enterprise-unit-shard-1,enterprise-unit-shard-2,enterprise-unit-shard-3,server-integration-shard-1,server-integration-shard-2,server-integration-shard-3,server-integration-shard-4,infrastructure-shard-1,infrastructure-shard-2,infrastructure-shard-3,workspace-db-evidence,fresh-install-api-community,temporal-readiness-execution,temporal-engine-execution,temporal-database-execution,mobile-execution,node-tooling-${{ github.sha }},appliance-node-${{ github.sha }},browser-discovery-${{ github.sha }},manual-test-inventory}"
+          pattern: "{server-unit-execution,workspace-unit-${{ github.sha }},workspace-runtime-${{ github.sha }},server-colocated-${{ github.sha }},nx-tooling-${{ github.sha }},ui-kit-showcase-${{ github.sha }},enterprise-integration-${{ github.sha }},ai-gateway-${{ github.sha }},enterprise-unit-shard-1,enterprise-unit-shard-2,enterprise-unit-shard-3,server-integration-shard-1,server-integration-shard-2,server-integration-shard-3,server-integration-shard-4,citus-runtime,infrastructure-shard-1,infrastructure-shard-2,infrastructure-shard-3,workspace-db-evidence,fresh-install-api-community,temporal-readiness-execution,temporal-engine-execution,temporal-database-execution,mobile-execution,node-tooling-${{ github.sha }},appliance-node-${{ github.sha }},browser-discovery-${{ github.sha }},manual-test-inventory}"
           path: test-results/inventory-input
           merge-multiple: false
       - name: Reconcile tracked candidates against actual runner registrations
@@ -131,6 +208,8 @@ jobs:
 
   readiness:
     name: Production regression readiness
+    # Stays always(): a skipped required check counts as passing. Every other
+    # job uses !cancelled() so a superseded run stops instead of finishing.
     if: always()
     needs: [selection, unit, node, workspace, integration, browser, temporal, citus, mobile, inventory]
     runs-on: ubuntu-latest
@@ -138,97 +217,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Only the candidate and diff base are needed. readChangedFiles
+          # fetches the exact base when a multi-commit push goes further back.
+          fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Download server-unit-aggregate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: server-unit-aggregate
-          path: test-results/readiness-input/server-unit-aggregate
-      - name: Download node-workflow-gate-${{ github.sha }}
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: node-workflow-gate-${{ github.sha }}
-          path: test-results/readiness-input/node-workflow-gate-${{ github.sha }}
-      - name: Download workspace-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: workspace-execution-gate
-          path: test-results/readiness-input/workspace-execution-gate
-      - name: Download integration-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: integration-execution-gate
-          path: test-results/readiness-input/integration-execution-gate
-      - name: Download infrastructure-execution-evidence
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: infrastructure-execution-evidence
-          path: test-results/readiness-input/infrastructure-execution-evidence
-      - name: Download workspace-db-aggregate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: workspace-db-aggregate
-          path: test-results/readiness-input/workspace-db-aggregate
-      - name: Download fresh-install-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: fresh-install-execution-gate
-          path: test-results/readiness-input/fresh-install-execution-gate
-      - name: Download temporal-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: temporal-execution-gate
-          path: test-results/readiness-input/temporal-execution-gate
-      - name: Download citus-aggregate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: citus-aggregate
-          path: test-results/readiness-input/citus-aggregate
-      - name: Download supported-upgrade execution
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: supported-upgrade-execution
-          path: test-results/readiness-input/supported-upgrade-execution
-      - name: Download supported Citus upgrade execution
+      # Fetch verdicts in parallel. Keep each under its exact artifact
+      # name so the verifier can reject any missing or stale evidence.
+      - name: Download execution verdicts
         if: always()
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: supported-citus-upgrade-execution
-          path: test-results/readiness-input/supported-citus-upgrade-execution
-      - name: Download Teams development execution
-        if: always()
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: teams-development-execution
-          path: test-results/readiness-input/teams-development-execution
-      - name: Download Microsoft callback execution
-        if: always()
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: microsoft-callback-execution
-          path: test-results/readiness-input/microsoft-callback-execution
-      - name: Download repository inventory
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: repository-inventory
-          path: test-results/readiness-input/repository-inventory
+          pattern: "{server-unit-aggregate,node-workflow-gate-${{ github.sha }},workspace-execution-gate,integration-execution-gate,infrastructure-execution-evidence,workspace-db-aggregate,fresh-install-execution-gate,temporal-execution-gate,citus-aggregate,supported-upgrade-execution,supported-citus-upgrade-execution,teams-development-execution,microsoft-callback-execution,repository-inventory}"
+          path: test-results/readiness-input
+          merge-multiple: false
       - name: Require every mandatory workflow and execution verdict
         if: always()
         run: node scripts/verify-production-readiness.mjs

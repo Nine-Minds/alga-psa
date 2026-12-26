@@ -52,7 +52,7 @@
       "filterPlaceholder": "Filtrar filas listas para facturar",
       "dateRange": "ventana de factura",
       "search": "Buscar",
-      "groupedPreviewUnavailable": "La vista previa admite selecciones agrupadas; La opción \"Generar desde vista previa\" directa sigue siendo de selección única.",
+      "groupedPreviewUnavailable": "La vista previa admite selecciones agrupadas; la opción \"Generar desde vista previa\" directa sigue siendo de selección única.",
       "selectionHintCombined": "1 factura si el padre lo selecciona",
       "selectionHintSeparate": "Seleccionar elementos individualmente",
       "needsApproval": {
@@ -232,7 +232,11 @@
         "usageCalculationError": "{{service}}: el uso registrado del {{periodStart}} al {{periodEnd}} no se pudo tarificar; corrija los precios del servicio en lugar de registrar más uso",
         "recordScopedUsage": "Registrar uso: {{service}} — {{line}}",
         "calculationContext": "{{service}}: del {{periodStart}} al {{periodEnd}} — el uso registrado no se pudo tarificar. Revise la configuración de precios de este servicio.",
-        "reportedPeriodTotalsHeading": "Cantidades del período informadas"
+        "reportedPeriodTotalsHeading": "Cantidades del período informadas",
+        "usageAlreadyInvoiced": "{{service}}: ya registrado y facturado del {{periodStart}} al {{periodEnd}}; no hay más uso que informar",
+        "usageReportedZero": "{{service}}: se informó cero del {{periodStart}} al {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: se informó cero del {{periodStart}} al {{periodEnd}}; se aplica el mínimo de {{minimum}}",
+        "usageOtherStatus": "{{service}}: {{status}} del {{periodStart}} al {{periodEnd}}"
       },
       "poOverage": {
         "title": "Excedentes del límite de órdenes de compra",
@@ -243,7 +247,7 @@
         "allowOverages": "Permitir excedentes (generar todas las facturas)",
         "skipInvoices": "Omitir facturas que sobrepasarían su orden de compra",
         "continue": "Continuar",
-        "singleDescription": "Esta factura excedería el monto autorizado de la Orden de Compra por {{amount}}.",
+        "singleDescription": "Esta factura excedería el monto autorizado de la orden de compra por {{amount}}.",
         "proceedAnyway": "¿Continuar de todos modos?",
         "proceedConfirm": "Continuar de todos modos",
         "skippedError": "Omitido debido a exceso de PO ({{poLabel}}): superado por {{amount}}."
@@ -280,8 +284,6 @@
       "title": "Se requiere reparación del período de servicio recurrente",
       "description": "A estas ventanas de cadencia de cliente les faltan períodos de servicio recurrentes persistentes, por lo que se les bloquea el trabajo listo para facturar hasta que se repare el cronograma canónico.",
       "labels": {
-        "servicePeriod": "Período de servicio",
-        "invoiceWindow": "ventana de factura",
         "scheduleKey": "Tecla de programación"
       },
       "reviewLink": "Revisar los períodos de servicio",
@@ -292,7 +294,9 @@
       "fixAllNoop": "Todas las programaciones de facturación ya están actualizadas. Todo lo que siga apareciendo abajo requiere revisión individual.",
       "fixAllError": "No se pudieron reconstruir los períodos de servicio. Inténtelo de nuevo.",
       "fixAllDenied": "No tiene permiso para reconstruir los períodos de servicio.",
-      "fixAllManualReview": "{{count}} período(s) por horas o de uso requieren revisión individual."
+      "fixAllManualReview": "{{count}} período(s) por horas o de uso requieren revisión individual.",
+      "servicePeriodRange": "Período de servicio: del {{start}} al {{end}}",
+      "invoiceWindowRange": "Ventana de factura: del {{start}} al {{end}}"
     },
     "errors": {
       "title": "Se produjeron errores al finalizar las facturas:",
@@ -381,6 +385,16 @@
     "billingProfile": {
       "label": "Perfil de facturación — {{client}}, factura {{index}}",
       "automatic": "Usar el perfil asignado al trabajo seleccionado"
+    },
+    "chargeTagNames": {
+      "fixed": "Tarifa fija",
+      "hourly": "Tiempo y materiales",
+      "usage": "Basado en el uso",
+      "bucket": "Bolsa de horas / anticipo",
+      "prepaidBlock": "Bloque prepagado"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Período de facturación recurrente"
     }
   },
   "manualInvoices": {
@@ -418,7 +432,6 @@
       "addCharge": "Agregar cargo",
       "addDiscount": "Agregar descuento",
       "generate": "Generar factura",
-      "saveChanges": "Guardar cambios",
       "processing": "Procesando...",
       "generateSalesOrderInvoice": "Generar factura de la orden de venta",
       "clearSalesOrderSource": "Quitar la orden de venta de origen",
@@ -454,8 +467,10 @@
       "CLIENT_NOT_FOUND": "No se encontró el cliente seleccionado. Actualice la página e inténtelo de nuevo.",
       "SERVICE_NOT_FOUND": "No se encontró el servicio {{serviceId}}. Actualice la página e inténtelo de nuevo.",
       "INVALID_QUANTITY": "La cantidad debe ser mayor que cero.",
+      "priceRequired": "Este artículo no tiene precio de catálogo. Introduzca una tarifa antes de guardar.",
       "NO_TAX_RATE": "No se encontró una tasa impositiva activa para {{region}} el {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "No se encontró el servicio {{serviceId}} para este descuento.",
+      "INVALID_PAYMENT_TERM": "Esta condición de pago no está disponible. Actualice la página y elija una condición activa.",
       "INVOICE_NUMBER_CONFLICT": "Este número de factura ya está en uso.",
       "PERMISSION_DENIED": "No tiene permiso para crear o actualizar esta factura.",
       "UNEXPECTED": "Se produjo un error al generar la factura. Indique la referencia {{ref}} al contactar con soporte.",
@@ -472,13 +487,19 @@
       "FIXED_LINE_RATE_UNRESOLVED": "La línea de tarifa fija {{lines}} no tiene tarifa. Defina una tarifa en la línea del contrato (o un precio para sus servicios en la moneda del contrato) e inténtelo de nuevo.",
       "FIXED_LINE_NO_SERVICES": "La línea de tarifa fija {{lines}} tiene una tarifa pero ningún servicio en el que facturarla. Agregue un servicio a la línea del contrato e inténtelo de nuevo.",
       "SOURCE_ALREADY_BILLED": "Algunos elementos seleccionados ya no son facturables (ya facturados, no aprobados o eliminados). Actualiza e inténtalo de nuevo.",
+      "SOURCE_CHANGED": "Un producto o servicio de tarifa fija cambió o ya se facturó. Actualice los cargos e inténtelo de nuevo.",
       "SOURCE_NOT_ELIGIBLE": "Uno de los elementos seleccionados no pertenece a este ticket o ya no es elegible. Actualiza e inténtalo de nuevo.",
       "SOURCE_CURRENCY_MISMATCH": "Algunos productos seleccionados tienen un precio en una moneda distinta a la de facturación de este cliente, por lo que no se pueden añadir. Factúralos por separado en su propia moneda.",
       "SERVICE_REQUIRED": "Asigne un servicio a este cargo antes de guardar.",
       "BILLING_PROFILE_NOT_FOUND": "El perfil de facturación seleccionado no está disponible para este cliente. Actualice la página e inténtelo de nuevo.",
       "sessionExpired": "Su sesión ha caducado. Sus cambios siguen aquí, pero no se guardaron. Inicie sesión de nuevo en otra pestaña y luego vuelva a intentar guardar.",
       "saveRefreshFailed": "Sus cambios se guardaron, pero la página de la factura no pudo actualizarse por completo. Recargue la página para ver la factura guardada.",
-      "BILLING_PROFILE_MISMATCH": "El perfil de facturación seleccionado excluiría cargos. Cantidad: {{count}}. Seleccione el perfil de facturación asignado a este trabajo o seleccione las líneas de cada perfil por separado."
+      "BILLING_PROFILE_MISMATCH": "El perfil de facturación seleccionado excluiría cargos. Cantidad: {{count}}. Seleccione el perfil de facturación asignado a este trabajo o seleccione las líneas de cada perfil por separado.",
+      "LOCATION_NOT_FOUND": "La ubicación seleccionada no pertenece al cliente de esta factura.",
+      "TAX_RATE_NOT_FOUND": "No se encontró el tratamiento fiscal seleccionado para este inquilino.",
+      "STALE_ADJUSTMENT_REVISION": "Esta factura ha cambiado desde que se cargó. Vuelva a cargarla antes de guardar los ajustes.",
+      "TAX_RATE_COVERAGE_GAP": "Ninguna tasa de impuesto activa cubre el período del {{startDate}} al {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Ninguna tasa de impuesto activa cubre el período del {{startDate}} al {{endDate}} en la región {{region}}"
     },
     "warnings": {
       "noBillingEmail": "Este cliente no tiene correo electrónico de facturación. La factura se puede generar, pero no se podrá enviar por correo electrónico ni pagar en línea hasta que configure un contacto de facturación, un correo electrónico de facturación del cliente o un correo electrónico en la ubicación de facturación o predeterminada."
@@ -525,7 +546,8 @@
         "increase": "{{description}} — {{units}} {{unitLabel}} adicionales, {{period}} — {{calculation}}",
         "decrease": "{{description}} — crédito por {{units}} {{unitLabel}} menos, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Ajuste de servicio"
+      "sourceDescriptionFallback": "Ajuste de servicio",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, redondeado por unidad)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: configure la asignación de descuentos antes de exportar {{description}}.",
@@ -537,6 +559,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Servicios",
+    "excludedFixedFees_one": "Se excluyó {{count}} servicio de tarifa fija porque su moneda difiere de la moneda de la factura.",
+    "excludedFixedFees_other": "Se excluyeron {{count}} servicios de tarifa fija porque su moneda difiere de la moneda de la factura.",
     "currencyExcluded": "Se excluyeron {{count}} producto(s) porque su moneda difiere de {{currency}}.",
     "action": "Factura rápida",
     "title": "Facturar rápidamente este ticket",
@@ -568,7 +593,8 @@
       "dueDate": "Fecha de vencimiento",
       "status": "Estado",
       "actions": "Acciones",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalizar",
@@ -640,6 +666,7 @@
       "status": "Estado",
       "actions": "Acciones",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Pago automático"
     },
     "actions": {
@@ -653,7 +680,8 @@
       "viewPayments": "Pagos"
     },
     "status": {
-      "finalized": "Finalizada"
+      "finalized": "Finalizada",
+      "voided": "Anulada"
     },
     "empty": {
       "title": "No hay facturas finalizadas",
@@ -778,7 +806,9 @@
       "invoice_linkage_repair": "Reparado después de la corrección de vinculación de factura",
       "admin_correction": "Corregido administrativamente",
       "initial_materialization": "Generado a partir de la cadencia fuente",
-      "backfill_materialization": "Generado durante el relleno"
+      "backfill_materialization": "Generado durante el relleno",
+      "hourly_usage_arrears_repair": "Cambiado a facturación vencida (las líneas por hora y por uso se facturan a período vencido)",
+      "stranded_advance_catch_up": "Regularización del tiempo registrado después de emitir una factura anticipada"
     },
     "governanceActions": {
       "view": "vista",
@@ -895,7 +925,16 @@
       "notRunNoReason": "La sincronización con {{provider}} no se ejecutó.",
       "error": "Error en la sincronización: {{error}}",
       "cycleFailed": "Error en la sincronización con {{provider}}: {{reason}} La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
-      "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización."
+      "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
+      "driftReexportQueued": "Reexportación a {{provider}} en cola.",
+      "driftAccepted": "Versión de {{provider}} aceptada.",
+      "acceptTaxApplied": "Impuesto de {{provider}} aplicado a esta factura.",
+      "acceptTaxRefused": "No se cambió el impuesto. Revise la factura en {{provider}} y vuelva a intentarlo.",
+      "acceptTaxRefusedPayments": "No se cambió el impuesto: hay un pago registrado en esta factura.",
+      "acceptTaxRefusedCredit": "No se cambió el impuesto: se aplicó crédito a esta factura.",
+      "acceptTaxRefusedExport": "No se cambió el impuesto: hay una exportación contable de esta factura en curso. Vuelva a intentarlo cuando termine.",
+      "driftReexportFailed": "Error al volver a exportar.",
+      "driftAcceptFailed": "Error al aceptar."
     },
     "sessionExpired": "La sesión expiró mientras se cargaba esta factura. Inicie sesión de nuevo y vuelva a cargar la vista previa.",
     "title": "Vista previa de factura",
@@ -914,13 +953,19 @@
       "unfinalize": "Desfinalizar",
       "viewSourceQuote": "Ver cotización fuente",
       "applyCredit": "Aplicar crédito",
-      "driftAccept": "Aceptar la versión de QuickBooks",
-      "driftReexport": "Reexportar a QuickBooks",
-      "syncNow": "Sincronizar con QuickBooks",
+      "driftAccept": "Aceptar la versión de {{provider}}",
+      "driftReexport": "Reexportar a {{provider}}",
+      "syncNow": "Sincronizar con {{provider}}",
       "viewInQbo": "Ver en QuickBooks",
       "voidInvoice": "Anular factura",
       "delegateTax": "Usar el impuesto del sistema contable",
-      "viewInXero": "Ver en Xero"
+      "viewInXero": "Ver en Xero",
+      "driftAcceptTax": "Aceptar impuesto de {{provider}}"
+    },
+    "acceptTaxDialog": {
+      "title": "Aceptar impuesto de {{provider}}",
+      "message": "{{provider}} calculó {{tax}} de impuesto para esta factura. El cliente ya la recibió, por lo que aplicar este impuesto cambia el total de la factura. El cambio queda registrado en el historial de la factura.",
+      "confirm": "Aplicar impuesto de {{provider}}"
     },
     "loading": "Cargando vista previa...",
     "empty": "Seleccione una factura para obtener una vista previa",
@@ -937,7 +982,9 @@
         "reverseDraft": "borrador inverso",
         "sendEmail": "enviar correo electrónico",
         "unfinalize": "desfinalizar factura"
-      }
+      },
+      "unknown": "Se produjo un error desconocido.",
+      "voidFailed": "No se pudo anular la factura."
     },
     "applyCreditDialog": {
       "title": "Aplicar crédito"
@@ -967,18 +1014,134 @@
       "ops": {
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reabierta",
-        "invoice_deleted": "Eliminada"
+        "invoice_deleted": "Eliminada",
+        "invoice_tax_refreshed_external": "Impuesto actualizado"
       },
       "change": "{{from}} → {{to}}",
-      "none": "ninguno"
+      "none": "ninguno",
+      "taxUpdated": "Impuesto actualizado desde {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "sistema contable"
+    },
+    "paymentLink": {
+      "copy": "Copiar enlace de pago",
+      "copied": "Enlace de pago copiado",
+      "manualCopy": "Su navegador bloqueó la copia. Copie el enlace de pago desde aquí:",
+      "retry": "Reintentar",
+      "reasons": {
+        "invoice-not-found": "No se encontró esta factura.",
+        "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
+        "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
+        "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
+        "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
+        "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
+        "online-payments-off": "Los pagos en línea no están habilitados para esta cuenta, por lo que no hay enlace de pago.",
+        "no-public-origin": "No hay una dirección web pública configurada para el portal del cliente, por lo que no se puede crear un enlace de pago.",
+        "link-unavailable": "No se pudo crear el enlace de pago en este momento. Inténtelo de nuevo.",
+        "algapay-provisioning-pending": "El enlace de pago de AlgaPay aún se está preparando. Vuelve a intentarlo en un momento.",
+        "algapay-payment-pending": "Hay un pago en proceso para esta factura, por lo que no hay un nuevo enlace de pago disponible.",
+        "algapay-authority-expired": "La autorización de cobro de AlgaPay para esta factura ha vencido. Es necesario conciliarla y renovarla antes de compartir un enlace de pago.",
+        "algapay-withdrawal-pending": "La retirada del cobro de AlgaPay para esta factura está pendiente, por lo que no hay un enlace de pago activo disponible.",
+        "algapay-reconciliation-required": "Es necesario conciliar el saldo de esta factura de AlgaPay antes de poder compartir un enlace de pago."
+      }
+    },
+    "algapay": {
+      "title": "Cobro con AlgaPay",
+      "effectiveBalance": "Saldo efectivo (AlgaPay):",
+      "pendingBalance": "Saldo pendiente (AlgaPSA):",
+      "awaitingConfirmation": "Esperando confirmación",
+      "activeReservation": "Hay un intento de cobro de AlgaPay en curso. Los créditos, anulaciones, ediciones y retiros están bloqueados hasta que el intento finalice y se concilie. Los pagos externos aún pueden registrarse y quedarán marcados para revisión.",
+      "reconciliationRequired": "Se requiere conciliación antes de poder renovar la autorización de cobro.",
+      "authorityExpired": "La autorización de cobro de AlgaPay ha vencido. Los nuevos cobros y modificaciones de saldo están pausados; solo se permiten consultas de estado y operaciones en curso hasta conciliar y renovar.",
+      "withdrawPending": "El retiro de AlgaPay está pendiente de confirmación. Las acciones locales que requieren revocación completada permanecen pausadas hasta que AlgaPay confirme.",
+      "amendPending": "Hay una actualización de saldo en cola para sincronizar con AlgaPay. El saldo efectivo refleja lo que AlgaPay mantiene actualmente hasta que finalice la sincronización.",
+      "authorityUpdatePending": "El saldo local cambió mientras la autorización de cobro estaba vencida o no disponible. Retira o realinea el cobro antes de renovar la autorización.",
+      "refreshStatus": "Actualizar estado",
+      "refreshing": "Actualizando...",
+      "statusRefreshed": "Actualización de estado de AlgaPay en cola.",
+      "markReconciled": "Marcar como conciliado",
+      "reconciled": "Discrepancia de AlgaPay marcada como conciliada.",
+      "renewAuthority": "Renovar autorización",
+      "renewing": "Renovando...",
+      "renewQueued": "Se ha puesto en cola la renovación de la autorización de cobro de AlgaPay.",
+      "withdraw": "Retirar de AlgaPay",
+      "withdrawing": "Retirando...",
+      "withdrawQueued": "Se ha puesto en cola el retiro de AlgaPay.",
+      "withdrawDialogTitle": "Retirar factura de AlgaPay",
+      "withdrawDialogBody": "El retiro detiene el cobro de AlgaPay para esta factura. La factura permanece en AlgaPSA para cobro manual o alternativo.",
+      "withdrawReasonLabel": "Motivo",
+      "withdrawReasonPlaceholder": "p. ej., El cliente paga mediante transferencia bancaria",
+      "confirmWithdraw": "Confirmar retiro",
+      "reconcileDialogTitle": "Marcar discrepancia de AlgaPay como conciliada",
+      "reconcileDialogBody": "Confirma que los pagos externos y los registros de AlgaPay fueron revisados y conciliados. Esto levanta el bloqueo de renovación sin emitir reembolsos ni cancelaciones automáticas.",
+      "reconcileNoteLabel": "Nota de resolución",
+      "reconcileNotePlaceholder": "p. ej., Pago con cheque verificado contra el libro mayor de AlgaPay",
+      "confirmReconcile": "Confirmar conciliación",
+      "timelineTitle": "Actividad y cronología de pagos AlgaPay",
+      "feesLabel": "Comisiones de AlgaPay:",
+      "issueRefund": "Emitir reembolso",
+      "payoutsLabel": "Liquidaciones vinculadas:",
+      "byActor": "Por:",
+      "evidenceDueBy": "Evidencia requerida:",
+      "refundQueued": "Solicitud de reembolso de AlgaPay enviada.",
+      "states": {
+        "provisioning": "En preparación",
+        "active": "Activa",
+        "partiallyPaid": "Parcialmente pagada",
+        "collectionInProgress": "Cobro en curso",
+        "paid": "Pagada",
+        "authorityExpired": "Autorización vencida",
+        "withdrawn": "Retirada"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Pago externo registrado mientras había un intento de cobro de AlgaPay activo",
+        "overpayment": "El pago externo superó el saldo pendiente de la factura",
+        "authorityExpired": "Pago externo registrado después de que venciera la autorización de cobro de AlgaPay",
+        "connectionUnavailable": "Pago externo registrado mientras la conexión con AlgaPay no estaba disponible",
+        "alreadySettled": "La factura ya estaba liquidada o en proceso de cobro en AlgaPay",
+        "amendBelowPaid": "El saldo local quedó por debajo del importe ya cobrado por AlgaPay",
+        "other": "El saldo local y el de AlgaPay requieren conciliación manual"
+      },
+      "payoutStatuses": {
+        "pending": "Pendiente",
+        "inTransit": "En tránsito",
+        "paid": "Pagada",
+        "failed": "Fallida",
+        "canceled": "Cancelada"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Neto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "En curso",
+        "succeeded": "Completado",
+        "sent": "Enviado",
+        "delivered": "Entregado",
+        "delayed": "Retrasado",
+        "bounced": "Rebotado",
+        "reserved": "Reservado",
+        "confirmed": "Confirmado",
+        "released": "Liberado",
+        "expired": "Vencido",
+        "processing": "En proceso",
+        "settled": "Liquidado",
+        "returned": "Devuelto",
+        "refunded": "Reembolsado",
+        "open": "Abierto",
+        "opened": "Abierta",
+        "won": "Ganada",
+        "lost": "Perdida",
+        "resolved": "Resuelto"
+      },
+      "feeKinds": {
+        "processing": "Comisión de procesamiento",
+        "return": "Comisión por devolución",
+        "dispute": "Comisión por disputa",
+        "payout": "Comisión por liquidación"
+      }
     }
   },
   "templateEditor": {
     "actions": {
-      "back": "Volver a diseños de facturas",
-      "cancel": "Cancelar",
       "save": "Guardar plantilla",
-      "saving": "Guardando...",
       "close": "Cerrar"
     },
     "titles": {
@@ -1088,7 +1251,7 @@
     },
     "helpText": "Las facturas aparecen aquí cuando se exportan con la delegación de impuestos externa habilitada. Importe el impuesto una vez que su sistema contable haya calculado los montos del impuesto.",
     "alerts": {
-      "pendingTitle": "Impuesto Pendiente de Importación",
+      "pendingTitle": "Impuesto pendiente de importación",
       "pendingDescription": "Esta factura fue exportada a {{adapter}} sin montos de impuestos. Importe el impuesto calculado una vez procesada la factura.",
       "importedTitle": "Impuesto importado de {{adapter}}",
       "significantDifference": "La diferencia supera el 1%",
@@ -1102,7 +1265,7 @@
       "history": "Historial de importación"
     },
     "reconciliationView": {
-      "title": "Conciliación Fiscal",
+      "title": "Conciliación fiscal",
       "description": "Comparar cálculos de impuestos internos y externos.",
       "tooltips": {
         "significantDifference": "La diferencia supera el 1%",
@@ -1110,7 +1273,7 @@
       },
       "summary": {
         "internal": "Interno (AlgaPSA)",
-        "external": "Externo (Contabilidad)"
+        "external": "Externo (contabilidad)"
       },
       "alerts": {
         "significantDifferenceTitle": "Diferencia fiscal significativa detectada",
@@ -1121,8 +1284,8 @@
       },
       "columns": {
         "description": "Descripción",
-        "internalTax": "Impuesto Interno",
-        "externalTax": "Impuesto Externo",
+        "internalTax": "Impuesto interno",
+        "externalTax": "Impuesto externo",
         "difference": "Diferencia"
       },
       "labels": {
@@ -1175,7 +1338,7 @@
     "loading": "Cargando información del destinatario...",
     "summary": {
       "invoices_one": "Factura {{count}}",
-      "invoices_other": "{{count}} Facturas",
+      "invoices_other": "{{count}} facturas",
       "readyToSend_one": "{{count}} listo para enviar",
       "readyToSend_other": "{{count}} listo para enviar",
       "missingEmail_one": "{{count}} falta correo electrónico",
@@ -1227,6 +1390,49 @@
       "loadRecipients": "No se pudo cargar la información del destinatario",
       "sendFailed": "No se pudieron enviar correos electrónicos",
       "scheduleFailed": "No se pudo programar el correo de la factura"
+    },
+    "invoiceCancelledRefusal": "Esta factura ha sido anulada, por lo que no se puede enviar por correo electrónico.",
+    "paidReceiptNotice": "Esta factura está pagada: el correo se enviará como recibo de pago.",
+    "deliveryMode": {
+      "label": "Método de entrega",
+      "automatic": "Automático (preferir remitente local)",
+      "local": "Remitente de correo electrónico local",
+      "delegated": "Entrega delegada de AlgaPay",
+      "nonpayment": "Correo electrónico local sin enlace de pago"
+    },
+    "resend": {
+      "label": "Enviar como reenvío intencional (genera una nueva entrega)",
+      "hint": "Déjelo sin marcar para reintentar de forma segura sin duplicar una factura ya enviada.",
+      "previousDelivery": "Estado de entrega anterior: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "No hay ningún remitente de correo electrónico local configurado disponible para este inquilino. Configure los ajustes de correo saliente o elija la entrega delegada de AlgaPay.",
+      "connectionUnusable": "La entrega delegada de AlgaPay no está disponible porque la conexión de AlgaPay no está activa ni lista.",
+      "missingDeliveryGrants": "La entrega delegada de AlgaPay requiere los permisos deliveries:write y deliveries:read en la conexión de AlgaPay.",
+      "delegatedDeliveryUnsupported": "La entrega delegada de AlgaPay no está habilitada en esta conexión de comercio.",
+      "delegationNotPublished": "Esta factura aún se está aprovisionando en AlgaPay. Espere a que finalice la publicación, reintente la sincronización o elija entrega local o sin pago.",
+      "delegationNotFound": "La entrega delegada de AlgaPay requiere una delegación activa de AlgaPay para esta factura.",
+      "pdfTransferProhibited": "La entrega delegada de AlgaPay no puede adjuntar el PDF de la factura porque el consentimiento para compartir el PDF o la capacidad pdf_transfer están deshabilitados.",
+      "contactSharingProhibited": "La entrega delegada de AlgaPay requiere el consentimiento para compartir los datos de contacto del destinatario antes del envío.",
+      "communicationOwnerConflict": "Esta comunicación de factura ya pertenece a otro canal de entrega y no puede cambiar de propietario."
+    },
+    "copies": {
+      "label": "Copias",
+      "remove": "No enviar copia a {{name}}",
+      "addLabel": "Agregar dirección para este envío",
+      "add": "Agregar",
+      "full": "Puede agregar hasta {{limit}} direcciones a una factura.",
+      "invalidEmail": "Introduzca una dirección de correo electrónico válida.",
+      "alreadyAdded": "{{email}} ya recibe esta factura.",
+      "algaPayNote": "No se envían copias cuando AlgaPay entrega la factura.",
+      "skipped": {
+        "inactiveContact": "contacto inactivo",
+        "invalidEmail": "sin correo electrónico válido",
+        "contactNotOnClient": "ya no pertenece a este cliente",
+        "addressRemoved": "dirección eliminada del contacto",
+        "sameAsTo": "ya es el destinatario principal",
+        "duplicate": "ya está en la lista"
+      }
     }
   },
   "generateTab": {
@@ -1234,7 +1440,7 @@
       "invoiceType": "Tipo de factura"
     },
     "types": {
-      "automatic": "Facturas Automáticas",
+      "automatic": "Facturas automáticas",
       "manual": "Factura manual",
       "prepayment": "Anticipo"
     },
@@ -1282,7 +1488,7 @@
       "rate": "Tarifa",
       "amount": "Importe",
       "salesOrder": "Orden de venta",
-      "cogsMargin": "Costo / Margen"
+      "cogsMargin": "Costo / margen"
     },
     "labels": {
       "contractSubtotal": "Subtotal del contrato:",
@@ -1373,7 +1579,6 @@
       "openMenu": "Abrir menú",
       "refresh": "Actualizar",
       "retry": "Intentar de nuevo",
-      "save": "Guardar",
       "search": "Buscar"
     },
     "labels": {
@@ -1445,7 +1650,10 @@
           "quote-totals": "Totales de cotización",
           "invoice": "Factura",
           "customer": "Cliente",
-          "tenant": "Inquilino"
+          "tenant": "Inquilino",
+          "work-tag": "Etiqueta de trabajo",
+          "asset": "Activo",
+          "sales-order": "Orden de venta"
         }
       },
       "noFieldsMatch": "Ningún campo coincide.",
@@ -1504,6 +1712,11 @@
       "insertDataField": "+ Insertar campo de datos…",
       "searchDataFields": "Buscar campos de datos…",
       "dataFields": "Campos de datos",
+      "bindingPathHint": "Escriba una ruta de vinculación si el campo que necesita no aparece en la lista.",
+      "useFieldPicker": "Usar selector de campos",
+      "currentField": "Actual",
+      "unbound": "Sin vincular",
+      "useCustomPath": "Usar ruta personalizada",
       "box": {
         "top": "Arriba",
         "right": "Derecha",
@@ -1552,244 +1765,254 @@
       "barcodeCode128": "Code 128",
       "barcodeValue": "Valor",
       "barcodeHintWorkTag": "Texto o un campo como {{example}} (el enlace al registro). Mantenga el código con al menos unos 20 mm de ancho para que se pueda escanear.",
-    "barcodeHint": "El texto que se codificará. Mantenga el código con al menos unos 20 mm de ancho para que se pueda escanear.",
-    "binding": {
-      "noFieldSelected": "Ningún campo seleccionado",
-      "customHint": "Ingrese una ruta de enlace si el campo que necesita no aparece en la lista.",
-      "useFieldPicker": "Usar selector de campos",
-      "current": "Actual",
-      "unbound": "Sin enlace",
-      "searchFields": "Buscar campos…",
-      "noMatches": "No hay campos que coincidan.",
-      "useCustomPath": "Usar ruta personalizada"
-    },
-    "customCssPreserved": "Valor CSS personalizado conservado hasta que se edite:",
-    "pickField": "Seleccionar {{field}}"
+      "barcodeHint": "El texto que se codificará. Mantenga el código con al menos unos 20 mm de ancho para que se pueda escanear.",
+      "binding": {
+        "noFieldSelected": "Ningún campo seleccionado",
+        "customHint": "Ingrese una ruta de enlace si el campo que necesita no aparece en la lista.",
+        "useFieldPicker": "Usar selector de campos",
+        "current": "Actual",
+        "unbound": "Sin enlace",
+        "searchFields": "Buscar campos…",
+        "noMatches": "No hay campos que coincidan.",
+        "useCustomPath": "Usar ruta personalizada"
+      },
+      "customCssPreserved": "Valor CSS personalizado conservado hasta que se edite:",
+      "pickField": "Seleccionar {{field}}"
     },
     "shell": {
       "selectedLabel": "Seleccionado:",
       "selectedNone": "Ninguno",
       "clickBlockHint": "Haga clic en un bloque del lienzo",
       "orUse": "o use",
-    "plusInLeftPanelHint": "+ en el panel izquierdo",
-    "sectionAlreadyFitted": "La sección ya está ajustada.",
-    "unbound": "Sin enlace",
-    "layoutMode": {
-      "flex": {
-        "label": "Pila",
-        "tooltip": "Pila (Flex)"
+      "plusInLeftPanelHint": "+ en el panel izquierdo",
+      "sectionAlreadyFitted": "La sección ya está ajustada.",
+      "unbound": "Sin enlace",
+      "layoutMode": {
+        "flex": {
+          "label": "Pila",
+          "tooltip": "Pila (flex)"
+        },
+        "grid": {
+          "label": "Cuadrícula",
+          "tooltip": "Diseño en cuadrícula"
+        }
       },
-      "grid": {
-        "label": "Cuadrícula",
-        "tooltip": "Diseño en cuadrícula"
+      "direction": {
+        "column": {
+          "label": "Vertical",
+          "tooltip": "Flujo vertical"
+        },
+        "row": {
+          "label": "Horizontal",
+          "tooltip": "Flujo horizontal"
+        }
+      },
+      "alignItems": {
+        "stretch": {
+          "label": "Estirar",
+          "tooltip": "Estirar elementos secundarios"
+        },
+        "start": {
+          "label": "Inicio",
+          "tooltip": "Alinear al inicio"
+        },
+        "center": {
+          "label": "Centro",
+          "tooltip": "Alinear al centro"
+        },
+        "end": {
+          "label": "Fin",
+          "tooltip": "Alinear al final"
+        }
+      },
+      "justify": {
+        "start": {
+          "label": "Inicio",
+          "tooltip": "Agrupar al inicio"
+        },
+        "center": {
+          "label": "Centro",
+          "tooltip": "Agrupar al centro"
+        },
+        "end": {
+          "label": "Fin",
+          "tooltip": "Agrupar al final"
+        },
+        "between": {
+          "label": "Entre elementos",
+          "tooltip": "Distribuir con espacio entre los elementos"
+        },
+        "around": {
+          "label": "Alrededor",
+          "tooltip": "Distribuir con espacio alrededor de los elementos"
+        },
+        "evenly": {
+          "label": "Uniforme",
+          "tooltip": "Distribuir con espacios iguales"
+        }
+      },
+      "mediaHorizontal": {
+        "left": {
+          "label": "Izquierda",
+          "tooltip": "Alinear la imagen a la izquierda"
+        },
+        "center": {
+          "label": "Centro",
+          "tooltip": "Centrar la imagen horizontalmente"
+        },
+        "right": {
+          "label": "Derecha",
+          "tooltip": "Alinear la imagen a la derecha"
+        }
+      },
+      "mediaVertical": {
+        "top": {
+          "label": "Arriba",
+          "tooltip": "Alinear la imagen arriba"
+        },
+        "center": {
+          "label": "Centro",
+          "tooltip": "Centrar la imagen verticalmente"
+        },
+        "bottom": {
+          "label": "Abajo",
+          "tooltip": "Alinear la imagen abajo"
+        }
+      },
+      "objectFit": {
+        "contain": {
+          "label": "Contener",
+          "tooltip": "Escalar para ajustar dentro del marco"
+        },
+        "cover": {
+          "label": "Cubrir",
+          "tooltip": "Llenar el marco y recortar lo que sobresalga"
+        },
+        "fill": {
+          "label": "Llenar",
+          "tooltip": "Estirar para llenar el marco"
+        },
+        "none": {
+          "label": "Ninguno",
+          "tooltip": "Mantener el tamaño original de la imagen"
+        },
+        "scaleDown": {
+          "label": "Reducir",
+          "tooltip": "Usar el tamaño original salvo que sea necesario reducirlo"
+        }
+      },
+      "widthMode": {
+        "auto": {
+          "label": "Auto",
+          "tooltip": "Lo decide el contenedor (se estira en una pila vertical)"
+        },
+        "fill": {
+          "label": "Llenar",
+          "tooltip": "Ocupar todo el ancho del contenedor"
+        },
+        "fit": {
+          "label": "Ajustar",
+          "tooltip": "Reducir para ajustarse al contenido"
+        },
+        "fixed": {
+          "label": "Fijo",
+          "tooltip": "Usar el ancho exacto indicado abajo"
+        }
+      },
+      "heightMode": {
+        "auto": {
+          "label": "Auto",
+          "tooltip": "Crecer con el contenido"
+        },
+        "fixed": {
+          "label": "Fijo",
+          "tooltip": "Usar el alto exacto indicado abajo"
+        }
+      },
+      "flexPreset": {
+        "natural": {
+          "label": "Natural",
+          "description": "Usa el tamaño del contenido del elemento, pero permite que se reduzca si falta espacio."
+        },
+        "fill": {
+          "label": "Llenar",
+          "description": "Ocupa el espacio sobrante manteniendo el tamaño preferido del elemento."
+        },
+        "share": {
+          "label": "Compartir",
+          "description": "Reparte el espacio disponible por igual entre los elementos que lo comparten."
+        },
+        "fixed": {
+          "label": "Fijo",
+          "description": "Mantiene el tamaño del elemento y no permite que flexbox lo reduzca."
+        }
+      },
+      "groups": {
+        "layout": "Diseño",
+        "direction": "Dirección",
+        "alignItems": "Alinear elementos",
+        "justifyContent": "Justificar contenido",
+        "objectFit": "Ajuste del objeto",
+        "horizontalAlign": "Alineación horizontal",
+        "verticalAlign": "Alineación vertical",
+        "columns": "Columnas"
+      },
+      "columnsAria": "Columnas: {{preset}}",
+      "axis": {
+        "width": "Ancho",
+        "height": "Alto",
+        "widthLower": "ancho",
+        "heightLower": "alto"
+      },
+      "flexItemHint": {
+        "row": "En esta pila horizontal, estas opciones controlan cómo el elemento comparte el ancho con los demás elementos del mismo nivel.",
+        "column": "En esta pila vertical, estas opciones controlan cómo el elemento comparte el alto con los demás elementos del mismo nivel."
+      },
+      "flexBehavior": "Comportamiento del {{axis}}",
+      "flexBehaviorAria": "Comportamiento del {{axis}}: {{preset}}",
+      "flexCustomNotice": "Este elemento tiene valores flex personalizados. Seleccione un preset para simplificarlo o modifique los valores avanzados a continuación.",
+      "advancedFlexValues": "Valores flex avanzados",
+      "flexGrow": "Ocupar espacio adicional",
+      "flexShrink": "Permitir reducción",
+      "flexBasis": "Tamaño preferido del {{axis}}",
+      "displayFormat": {
+        "singleLine": {
+          "label": "Una línea",
+          "description": "Muestra la dirección en una sola línea."
+        },
+        "multiline": {
+          "label": "Varias líneas",
+          "description": "Divide la dirección en varias líneas."
+        },
+        "raw": {
+          "label": "Sin procesar",
+          "description": "Usa el valor almacenado tal como está."
+        },
+        "onlyDataField": "Esto solo se aplica a los nodos de campo de datos.",
+        "aria": "Formato de visualización: {{format}}"
+      },
+      "attachments": {
+        "defaultLabel": "Adjunto",
+        "title": "Título",
+        "items": "Elementos",
+        "add": "Agregar",
+        "empty": "No hay adjuntos definidos."
+      },
+      "media": {
+        "altText": "Texto alternativo",
+        "aspectRatio": "Relación de aspecto",
+        "fitParentSection": "Ajustar la sección contenedora al bloque de medios",
+        "reflowsPrefix": "Redistribuye",
+        "reflowsSuffix": "para eliminar el espacio en blanco sobrante.",
+        "notInSection": "Este bloque de medios no está dentro de una sección."
+      },
+      "gridPreset": {
+        "single": "1 columna",
+        "two-equal": "2 columnas iguales",
+        "sidebar-main": "Barra lateral + principal",
+        "main-sidebar": "Principal + barra lateral",
+        "three-equal": "3 columnas iguales"
       }
-    },
-    "direction": {
-      "column": {
-        "label": "Vertical",
-        "tooltip": "Flujo vertical"
-      },
-      "row": {
-        "label": "Horizontal",
-        "tooltip": "Flujo horizontal"
-      }
-    },
-    "alignItems": {
-      "stretch": {
-        "label": "Estirar",
-        "tooltip": "Estirar elementos secundarios"
-      },
-      "start": {
-        "label": "Inicio",
-        "tooltip": "Alinear al inicio"
-      },
-      "center": {
-        "label": "Centro",
-        "tooltip": "Alinear al centro"
-      },
-      "end": {
-        "label": "Fin",
-        "tooltip": "Alinear al final"
-      }
-    },
-    "justify": {
-      "start": {
-        "label": "Inicio",
-        "tooltip": "Agrupar al inicio"
-      },
-      "center": {
-        "label": "Centro",
-        "tooltip": "Agrupar al centro"
-      },
-      "end": {
-        "label": "Fin",
-        "tooltip": "Agrupar al final"
-      },
-      "between": {
-        "label": "Entre elementos",
-        "tooltip": "Distribuir con espacio entre los elementos"
-      },
-      "around": {
-        "label": "Alrededor",
-        "tooltip": "Distribuir con espacio alrededor de los elementos"
-      },
-      "evenly": {
-        "label": "Uniforme",
-        "tooltip": "Distribuir con espacios iguales"
-      }
-    },
-    "mediaHorizontal": {
-      "left": {
-        "label": "Izquierda",
-        "tooltip": "Alinear la imagen a la izquierda"
-      },
-      "center": {
-        "label": "Centro",
-        "tooltip": "Centrar la imagen horizontalmente"
-      },
-      "right": {
-        "label": "Derecha",
-        "tooltip": "Alinear la imagen a la derecha"
-      }
-    },
-    "mediaVertical": {
-      "top": {
-        "label": "Arriba",
-        "tooltip": "Alinear la imagen arriba"
-      },
-      "center": {
-        "label": "Centro",
-        "tooltip": "Centrar la imagen verticalmente"
-      },
-      "bottom": {
-        "label": "Abajo",
-        "tooltip": "Alinear la imagen abajo"
-      }
-    },
-    "objectFit": {
-      "contain": {
-        "label": "Contener",
-        "tooltip": "Escalar para ajustar dentro del marco"
-      },
-      "cover": {
-        "label": "Cubrir",
-        "tooltip": "Llenar el marco y recortar lo que sobresalga"
-      },
-      "fill": {
-        "label": "Llenar",
-        "tooltip": "Estirar para llenar el marco"
-      },
-      "none": {
-        "label": "Ninguno",
-        "tooltip": "Mantener el tamaño original de la imagen"
-      },
-      "scaleDown": {
-        "label": "Reducir",
-        "tooltip": "Usar el tamaño original salvo que sea necesario reducirlo"
-      }
-    },
-    "widthMode": {
-      "auto": {
-        "label": "Auto",
-        "tooltip": "Lo decide el contenedor (se estira en una pila vertical)"
-      },
-      "fill": {
-        "label": "Llenar",
-        "tooltip": "Ocupar todo el ancho del contenedor"
-      },
-      "fit": {
-        "label": "Ajustar",
-        "tooltip": "Reducir para ajustarse al contenido"
-      },
-      "fixed": {
-        "label": "Fijo",
-        "tooltip": "Usar el ancho exacto indicado abajo"
-      }
-    },
-    "heightMode": {
-      "auto": {
-        "label": "Auto",
-        "tooltip": "Crecer con el contenido"
-      },
-      "fixed": {
-        "label": "Fijo",
-        "tooltip": "Usar el alto exacto indicado abajo"
-      }
-    },
-    "flexPreset": {
-      "natural": {
-        "label": "Natural",
-        "description": "Usa el tamaño del contenido del elemento, pero permite que se reduzca si falta espacio."
-      },
-      "fill": {
-        "label": "Llenar",
-        "description": "Ocupa el espacio sobrante manteniendo el tamaño preferido del elemento."
-      },
-      "share": {
-        "label": "Compartir",
-        "description": "Reparte el espacio disponible por igual entre los elementos que lo comparten."
-      },
-      "fixed": {
-        "label": "Fijo",
-        "description": "Mantiene el tamaño del elemento y no permite que flexbox lo reduzca."
-      }
-    },
-    "groups": {
-      "layout": "Diseño",
-      "direction": "Dirección",
-      "alignItems": "Alinear elementos",
-      "justifyContent": "Justificar contenido",
-      "objectFit": "Ajuste del objeto",
-      "horizontalAlign": "Alineación horizontal",
-      "verticalAlign": "Alineación vertical",
-      "columns": "Columnas"
-    },
-    "columnsAria": "Columnas: {{preset}}",
-    "axis": {
-      "width": "Ancho",
-      "height": "Alto",
-      "widthLower": "ancho",
-      "heightLower": "alto"
-    },
-    "flexItemHint": "En esta pila {{direction}}, estas opciones controlan cómo el elemento comparte el {{axis}} con los demás elementos del mismo nivel.",
-    "flexBehavior": "Comportamiento del {{axis}}",
-    "flexBehaviorAria": "Comportamiento del {{axis}}: {{preset}}",
-    "flexCustomNotice": "Este elemento tiene valores flex personalizados. Seleccione un preset para simplificarlo o modifique los valores avanzados a continuación.",
-    "advancedFlexValues": "Valores flex avanzados",
-    "flexGrow": "Ocupar espacio adicional",
-    "flexShrink": "Permitir reducción",
-    "flexBasis": "Tamaño preferido del {{axis}}",
-    "displayFormat": {
-      "singleLine": {
-        "label": "Una línea",
-        "description": "Muestra la dirección en una sola línea."
-      },
-      "multiline": {
-        "label": "Varias líneas",
-        "description": "Divide la dirección en varias líneas."
-      },
-      "raw": {
-        "label": "Sin procesar",
-        "description": "Usa el valor almacenado tal como está."
-      },
-      "onlyDataField": "Esto solo se aplica a los nodos de campo de datos.",
-      "aria": "Formato de visualización: {{format}}"
-    },
-    "attachments": {
-      "defaultLabel": "Adjunto",
-      "title": "Título",
-      "items": "Elementos",
-      "add": "Agregar",
-      "empty": "No hay adjuntos definidos."
-    },
-    "media": {
-      "altText": "Texto alternativo",
-      "aspectRatio": "Relación de aspecto",
-      "fitParentSection": "Ajustar la sección contenedora al bloque de medios",
-      "reflowsPrefix": "Redistribuye",
-      "reflowsSuffix": "para eliminar el espacio en blanco sobrante.",
-      "notInSection": "Este bloque de medios no está dentro de una sección."
-    }
     },
     "pageSetup": {
       "title": "Configuración de página",
@@ -1838,7 +2061,25 @@
           "fitWithScale": "Ajustar ({{percent}} %)"
         },
         "pageCaption": "Página {{page}} de {{total}}",
-        "frameTitle": "Vista previa de la factura"
+        "frameTitle": "Vista previa de la factura",
+        "errors": {
+          "mapInvoice": "No se pudieron asignar los detalles de la factura para la vista previa.",
+          "loadInvoice": "No se pudieron cargar los detalles de la factura.",
+          "shape": "Error al dar forma a los datos.",
+          "render": "Error de renderizado.",
+          "verification": "Error de verificación.",
+          "pipeline": "Error en la canalización de vista previa.",
+          "shaping": "Error al dar forma a los datos."
+        },
+        "severities": {
+          "error": "Error"
+        },
+        "statuses": {
+          "idle": "En espera",
+          "running": "En curso",
+          "success": "Correcto",
+          "error": "Error"
+        }
       },
       "tabs": {
         "design": "Diseño",
@@ -1942,6 +2183,17 @@
       "container": {
         "label": "Contenedor caja",
         "description": "Contenedor estilizado para agrupar contenido (bordes, fondos)."
+      },
+      "richText": {
+        "label": "Texto enriquecido",
+        "description": "Condiciones o textos redactados como texto enriquecido estructurado (enlaces, negrita, párrafos)."
+      },
+      "barcode": {
+        "label": "Código de barras / código QR",
+        "description": "Un código QR o un código de barras Code 128 escaneable generado a partir de un valor."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2050,9 +2302,10 @@
             },
             "display": {
               "options": {
-                "flex": "Pila (Flex)",
+                "flex": "Pila (flex)",
                 "grid": "Cuadrícula"
-              }
+              },
+              "label": "Modo"
             }
           }
         },
@@ -2096,6 +2349,9 @@
             },
             "containerPadding": {
               "label": "Relleno"
+            },
+            "backgroundColor": {
+              "label": "Fondo"
             }
           }
         },
@@ -2107,7 +2363,8 @@
                 "light": "Ligero",
                 "strong": "Fuerte",
                 "none": "Ninguno"
-              }
+              },
+              "label": "Estilo de borde"
             }
           }
         },
@@ -2120,22 +2377,64 @@
                 "number": "Número",
                 "currency": "Moneda",
                 "date": "Fecha"
-              }
+              },
+              "label": "Formato"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Subrayado",
                 "box": "Caja",
                 "none": "Ninguno"
-              }
+              },
+              "label": "Estilo de borde"
+            },
+            "label": {
+              "label": "Etiqueta",
+              "placeholder": "N.º de factura"
+            },
+            "bindingKey": {
+              "label": "Clave de vinculación"
+            },
+            "emptyValue": {
+              "label": "Valor vacío"
+            },
+            "placeholder": {
+              "label": "Marcador de posición del diseñador"
             }
           }
         },
         "field-layout": {
-          "title": "Disposición de campo"
+          "title": "Disposición de campo",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Alineación de etiqueta / valor",
+              "options": {
+                "space-between": "Espacio entre",
+                "flex-start": "Inicio",
+                "center": "Centro",
+                "flex-end": "Fin",
+                "space-around": "Espacio alrededor",
+                "space-evenly": "Distribución uniforme"
+              },
+              "tooltips": {
+                "space-between": "Llevar la etiqueta y el valor a bordes opuestos",
+                "flex-start": "Mantener la etiqueta y el valor juntos al inicio",
+                "center": "Centrar juntos la etiqueta y el valor",
+                "flex-end": "Colocar la etiqueta y el valor juntos al final",
+                "space-around": "Distribuir la etiqueta y el valor con espacio alrededor de cada uno",
+                "space-evenly": "Distribuir la etiqueta y el valor con espacio uniforme"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Contenido de texto"
+          "title": "Contenido de texto",
+          "fields": {
+            "text": {
+              "label": "Texto",
+              "placeholder": "Introducir texto o {{binding.path}}"
+            }
+          }
         },
         "label-style": {
           "title": "Texto de etiqueta",
@@ -2147,11 +2446,65 @@
                 "medium": "Medio",
                 "normal": "Normal"
               }
+            },
+            "text": {
+              "label": "Texto",
+              "placeholder": "Etiqueta"
+            },
+            "labelFontWeight": {
+              "label": "Grosor",
+              "options": {
+                "default": "Predeterminado",
+                "400": "Normal (400)",
+                "500": "Medio (500)",
+                "600": "Semi-negrita (600)",
+                "700": "Negrita (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Tamaño"
+            },
+            "labelColor": {
+              "label": "Color"
+            },
+            "labelFontFamily": {
+              "label": "Familia tipográfica"
+            },
+            "labelLineHeight": {
+              "label": "Interlineado"
+            },
+            "labelFontStyle": {
+              "label": "Estilo",
+              "options": {
+                "default": "Predeterminado",
+                "normal": "Normal",
+                "italic": "Cursiva"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Alineación del texto",
+              "options": {
+                "default": "Predeterminado",
+                "left": "Izquierda",
+                "center": "Centro",
+                "right": "Derecha"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Fila de totales"
+          "title": "Fila de totales",
+          "fields": {
+            "label": {
+              "label": "Etiqueta"
+            },
+            "bindingKey": {
+              "label": "Clave de vinculación"
+            },
+            "notes": {
+              "label": "Notas de cálculo"
+            }
+          }
         },
         "action-button": {
           "title": "Botón",
@@ -2160,12 +2513,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "Correo"
-              }
+              },
+              "label": "Tipo de acción"
+            },
+            "label": {
+              "label": "Etiqueta",
+              "placeholder": "Botón"
+            },
+            "actionValue": {
+              "label": "Valor de la acción"
             }
           }
         },
         "signature": {
-          "title": "Bloque de firma"
+          "title": "Bloque de firma",
+          "fields": {
+            "signerLabel": {
+              "label": "Etiqueta del firmante",
+              "placeholder": "Firma autorizada"
+            },
+            "includeDate": {
+              "label": "Incluir la fecha de firma"
+            }
+          }
         },
         "table": {
           "title": "Tabla"
@@ -2178,6 +2548,9 @@
             },
             "att-1": {
               "label": "Contrato.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Fondo"
             }
           }
         },
@@ -2196,7 +2569,8 @@
                 "400": "Normal (400)",
                 "500": "Medio (500)",
                 "600": "Semi-negrita (600)",
-                "700": "Negrita (700)"
+                "700": "Negrita (700)",
+                "default": "Predeterminado"
               }
             },
             "lineHeight": {
@@ -2215,7 +2589,8 @@
               "label": "Estilo",
               "options": {
                 "normal": "Normal",
-                "italic": "Cursiva"
+                "italic": "Cursiva",
+                "default": "Predeterminado"
               }
             },
             "color": {
@@ -2235,7 +2610,8 @@
                 "400": "Normal (400)",
                 "500": "Medio (500)",
                 "600": "Semi-negrita (600)",
-                "700": "Negrita (700)"
+                "700": "Negrita (700)",
+                "default": "Predeterminado"
               }
             },
             "lineHeight": {
@@ -2254,7 +2630,8 @@
               "label": "Estilo",
               "options": {
                 "normal": "Normal",
-                "italic": "Cursiva"
+                "italic": "Cursiva",
+                "default": "Predeterminado"
               }
             },
             "color": {
@@ -2272,6 +2649,9 @@
               "label": "Mantener junto en una sola página"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Filas de componentes del paquete"
         }
       }
     },
@@ -2371,6 +2751,418 @@
       "tenantClient_address": {
         "label": "Dirección del tenant",
         "description": "La dirección de su empresa."
+      },
+      "label_recordUrl": {
+        "label": "Enlace al registro",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identificador",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Valor del código de barras",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_title": {
+        "label": "Título",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Nombre del cliente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detalle / motivo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Identificador secundario",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Terminación del número de serie",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Número de serie completo del activo",
+        "description": "Número de serie completo del activo seleccionado, disponible solo en hojas de trabajo de cliente a página completa."
+      },
+      "label_ticketDescription": {
+        "label": "Descripción del ticket",
+        "description": "Descripción del ticket como texto sin formato, disponible solo en hojas de trabajo de cliente a página completa."
+      },
+      "label_contactName": {
+        "label": "Nombre del contacto",
+        "description": "Nombre del contacto asignado al ticket."
+      },
+      "label_contactPhone": {
+        "label": "Teléfono del contacto",
+        "description": "Número de teléfono principal del contacto asignado al ticket."
+      },
+      "label_contactEmail": {
+        "label": "Correo electrónico del contacto",
+        "description": "Dirección de correo electrónico del contacto asignado al ticket."
+      },
+      "label_custodyLocation": {
+        "label": "Ubicación de custodia",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Próxima acción",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Nombre del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Fabricante del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Modelo del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Sistema operativo del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "CPU del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Almacenamiento del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Nombre de la empresa sin logotipo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "Subtotal puntual",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "Impuesto puntual",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "Total puntual",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "Subtotal puntual",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "Impuesto puntual",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "Total puntual",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Subtotal recurrente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Impuesto recurrente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Total recurrente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Subtotal recurrente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Impuesto recurrente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Total recurrente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Subtotal opcional",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Impuesto opcional",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Total opcional",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Subtotal de productos",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Impuesto de productos",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Total de productos",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Subtotal de servicios",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Impuesto de servicios",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Total de servicios",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notas",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notas",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Método de pago",
+        "description": "Cómo paga el cliente esta factura, según el perfil de facturación en el momento de generarla."
+      },
+      "quote_subtotal": {
+        "label": "Subtotal",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotal",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Impuesto",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Impuesto",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_total": {
+        "label": "Total",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Total",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "Número de OC",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_status": {
+        "label": "Estado",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "Número de OC",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Estado",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Aceptada el",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Nombre de quien aceptó",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Notas del cliente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Fecha de cotización",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Válido hasta",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Total de descuentos",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Número de cotización",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Alcance",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Términos y condiciones",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Términos y condiciones (con formato)",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_title": {
+        "label": "Título",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "quote_version": {
+        "label": "Versión",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Código de moneda",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Fecha de envío prevista",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Fecha de la orden",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Número de orden",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Momento de facturación de la línea",
+        "description": "Momento de facturación de la línea, cuando esté disponible."
+      },
+      "item_description": {
+        "label": "Descripción de la línea",
+        "description": "Descripción de la línea."
+      },
+      "item_quantity": {
+        "label": "Cantidad de la línea",
+        "description": "Cantidad de la línea."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Fin del período de servicio de la línea",
+        "description": "Fecha de fin del período de servicio recurrente de la línea, cuando esté disponible."
+      },
+      "item_servicePeriodStart": {
+        "label": "Inicio del período de servicio de la línea",
+        "description": "Fecha de inicio del período de servicio recurrente de la línea, cuando esté disponible."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Texto del período de servicio de la línea",
+        "description": "Período de servicio recurrente de la línea como intervalo de fechas; en blanco en las líneas puntuales."
+      },
+      "item_total": {
+        "label": "Total de la línea",
+        "description": "Total de la línea."
+      },
+      "item_unitPrice": {
+        "label": "Precio unitario de la línea",
+        "description": "Precio unitario de la línea."
+      },
+      "item_unit_price": {
+        "label": "Precio unitario de la línea",
+        "description": "Precio unitario de la línea."
+      },
+      "item_billing_frequency": {
+        "label": "Frecuencia de facturación de la línea",
+        "description": "Frecuencia de la facturación recurrente."
+      },
+      "item_catalog_description": {
+        "label": "Descripción de la línea en el catálogo",
+        "description": "Descripción del elemento del catálogo en el momento de la cotización."
+      },
+      "item_is_optional": {
+        "label": "La línea es opcional",
+        "description": "Indica si la línea es un complemento opcional."
+      },
+      "item_is_recurring": {
+        "label": "La línea es recurrente",
+        "description": "Indica si la línea es recurrente."
+      },
+      "item_is_selected": {
+        "label": "La línea está seleccionada",
+        "description": "Indica si una línea opcional está seleccionada (incluida)."
+      },
+      "item_net_amount": {
+        "label": "Importe neto de la línea",
+        "description": "Total de la línea de la cotización, impuestos incluidos."
+      },
+      "item_optional_label": {
+        "label": "Texto de línea opcional",
+        "description": "Texto «Opcional» traducido para una línea opcional; en blanco si la línea no es opcional."
+      },
+      "item_service_name": {
+        "label": "Nombre del servicio de la línea",
+        "description": "Nombre del producto o servicio."
+      },
+      "item_tax_amount": {
+        "label": "Importe del impuesto de la línea",
+        "description": "Importe del impuesto de la línea de la cotización."
+      },
+      "item_total_price": {
+        "label": "Precio total de la línea",
+        "description": "Total de la línea de la cotización."
+      },
+      "item_allocated_serials": {
+        "label": "Números de serie asignados a la línea",
+        "description": "Números de serie asignados actualmente a esta línea."
+      },
+      "item_allocated_serials_display": {
+        "label": "Números de serie asignados a la línea (lista)",
+        "description": "Números de serie asignados actualmente a esta línea, separados por comas."
+      },
+      "item_amount": {
+        "label": "Importe de la línea",
+        "description": "Importe de la línea (cantidad × precio unitario)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Cantidad entregada de la línea",
+        "description": "Cantidad entregada hasta ahora."
+      },
+      "item_quantity_ordered": {
+        "label": "Cantidad pedida de la línea",
+        "description": "Cantidad pedida."
+      },
+      "item_service_sku": {
+        "label": "SKU de la línea",
+        "description": "SKU del producto."
+      },
+      "item_sku": {
+        "label": "SKU de la línea",
+        "description": "SKU del producto o etiqueta del activo del cliente."
+      },
+      "item_owner": {
+        "label": "Propietario del artículo",
+        "description": "A quién pertenece el artículo: MSP o cliente."
+      },
+      "item_serial": {
+        "label": "Número de serie del artículo",
+        "description": "Número de serie (completo en las unidades de inventario del MSP, solo la terminación en los activos del cliente)."
+      },
+      "item_taskName": {
+        "label": "Nombre de la tarea del artículo",
+        "description": "La tarea del proyecto para la que se prepara el artículo."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Descripción del ticket con formato",
+        "description": "Descripción estructurada del ticket para elementos de texto enriquecido en hojas de trabajo de cliente a página completa."
       }
     },
     "canvas": {
@@ -2391,7 +3183,15 @@
       "insertionMarker": "El siguiente bloque que añada irá aquí",
       "emptyContainer": "Vacío: selecciónelo y añada bloques desde el panel izquierdo",
       "localeChip": "Etiquetas traducidas mostradas en {{language}} (Idioma de vista previa)",
-      "badgeDragHint": "Arrastra para mover este bloque"
+      "badgeDragHint": "Arrastra para mover este bloque",
+      "emptyText": "Texto",
+      "discounts": "Descuentos",
+      "placeholderContent": "Contenido de ejemplo",
+      "optionalValue": "Opcional",
+      "sampleValue": "Valor de ejemplo",
+      "sampleYes": "Sí",
+      "sampleNo": "No",
+      "layoutNotEvaluated": "No se puede evaluar el diseño actual."
     },
     "dragOverlay": {
       "component": "Componente"
@@ -2423,23 +3223,23 @@
       "cannotInsert": "No se puede añadir {{block}} aquí.",
       "insertedOnPage": "Se añadió {{block}} a la página.",
       "insertedInto": "Se añadió {{block}} a {{parent}}.",
-    "fieldRebound": "{{name}} ahora muestra {{path}}.",
-    "dropIncompatibleComponent": "La zona de destino no es compatible con este componente.",
-    "dropIncompatible": "La zona de destino no es compatible.",
-    "dropIncompatiblePreset": "La zona de destino no es compatible con este preset.",
-    "dropOnCanvas": "Suelte en el lienzo para agregar este componente.",
-    "addComponentFailed": "No se puede agregar este componente en el contexto actual.",
-    "presetUnavailable": "La definición del preset no está disponible.",
-    "presetPlacementUnresolved": "No se pudo determinar dónde colocar este preset.",
-    "addPresetFailed": "No se puede agregar este preset en el contexto actual.",
-    "inserted": "Se insertó {{value}}.",
-    "insertedWithDiagnostic": "Se insertó {{value}}. {{diagnostic}}",
-    "selectTextBlock": "Seleccione un bloque de texto y luego active un campo de texto para insertar variables.",
-    "focusTextField": "Active un campo de texto en el inspector para insertar esta variable.",
-    "selectSectionToFit": "Seleccione una sección para ajustar.",
-    "sectionNoChildren": "La sección no tiene contenido para ajustar.",
-    "sectionFitted": "Se ajustó la sección al contenido.",
-    "sectionFittedFixed": "Se cambió la sección al modo de tamaño fijo y se ajustó al contenido."
+      "fieldRebound": "{{name}} ahora muestra {{path}}.",
+      "dropIncompatibleComponent": "La zona de destino no es compatible con este componente.",
+      "dropIncompatible": "La zona de destino no es compatible.",
+      "dropIncompatiblePreset": "La zona de destino no es compatible con este preset.",
+      "dropOnCanvas": "Suelte en el lienzo para agregar este componente.",
+      "addComponentFailed": "No se puede agregar este componente en el contexto actual.",
+      "presetUnavailable": "La definición del preset no está disponible.",
+      "presetPlacementUnresolved": "No se pudo determinar dónde colocar este preset.",
+      "addPresetFailed": "No se puede agregar este preset en el contexto actual.",
+      "inserted": "Se insertó {{value}}.",
+      "insertedWithDiagnostic": "Se insertó {{value}}. {{diagnostic}}",
+      "selectTextBlock": "Seleccione un bloque de texto y luego active un campo de texto para insertar variables.",
+      "focusTextField": "Active un campo de texto en el inspector para insertar esta variable.",
+      "selectSectionToFit": "Seleccione una sección para ajustar.",
+      "sectionNoChildren": "La sección no tiene contenido para ajustar.",
+      "sectionFitted": "Se ajustó la sección al contenido.",
+      "sectionFittedFixed": "Se cambió la sección al modo de tamaño fijo y se ajustó al contenido."
     },
     "translation": {
       "translatedAs": "Etiqueta estándar «{{name}}», traducida para cada destinatario",
@@ -2581,7 +3381,17 @@
       "operations": {
         "advancedPredicate": "Predicado avanzado",
         "groupBy": "Agrupar por {{field}}",
-        "readOnly": "Conservado como solo lectura en V1"
+        "readOnly": "Conservado como solo lectura en V1",
+        "unnamedField": "campo",
+        "allRows": "filas"
+      },
+      "operationTypes": {
+        "filter": "Filtro",
+        "sort": "Orden",
+        "group": "Grupo",
+        "aggregate": "Agregación",
+        "computedField": "Campo calculado",
+        "totalsCompose": "Totales"
       },
       "source": {
         "title": "Datos de origen",
@@ -2589,7 +3399,9 @@
         "sampleScenario": "Escenario de muestra",
         "selectInvoice": "Seleccionar factura",
         "collection": "Colección de origen",
-        "outputBindingId": "ID de vinculación de salida"
+        "outputBindingId": "ID de vinculación de salida",
+        "previewDataOption": "{{path}} (datos de vista previa)",
+        "currentOption": "{{path}} (actual)"
       },
       "metadata": {
         "title": "Metadatos de origen",
@@ -2644,6 +3456,16 @@
         "emptyConfigure": "Configure el origen, la vinculación de salida y las operaciones para obtener una vista previa de las filas transformadas.",
         "emptyNoData": "Elija datos de vista previa para inspeccionar la salida transformada.",
         "previewFailed": "Falló la vista previa de las transformaciones."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} elemento]",
+        "items_other": "[{{count}} elementos]"
+      },
+      "issues": {
+        "missingSource": "Elija una colección de origen antes de crear transformaciones.",
+        "missingOutput": "Establezca un ID de vinculación de salida antes de previsualizar o guardar transformaciones.",
+        "missingOperations": "Agregue al menos una operación de transformación antes de guardar la secuencia.",
+        "invalidSequence": "La operación \"{{id}}\" ({{type}}) no se puede ejecutar después de una salida agrupada."
       }
     },
     "tableEditor": {
@@ -2717,6 +3539,11 @@
         },
         "entryAmount": {
           "hint": "Importe facturado de la entrada"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Nombre del concepto + descripción del catálogo",
+          "header": "Descripción",
+          "hint": "Nombre del concepto encima de la descripción del catálogo; las líneas vacías se omiten"
         }
       },
       "sourceBinding": {
@@ -2820,16 +3647,20 @@
       "remove": "Quitar {{row}}",
       "label": "Etiqueta",
       "emphasize": "Destacar (estilo de total general)",
-      "hideWhenZero": "Ocultar si es cero"
+      "hideWhenZero": "Ocultar si es cero",
+      "presets": {
+        "subtotal": "Subtotal",
+        "tax": "Impuesto",
+        "total": "Total",
+        "discountTotal": "Descuentos",
+        "grossSubtotal": "Subtotal antes de descuentos"
+      }
     }
   },
   "draftInvoiceDetails": {
     "sessionExpired": "La sesión expiró mientras se cargaban los detalles de la factura. Inicie sesión de nuevo y vuelva a cargar los detalles.",
     "title": "Detalles de la factura",
     "description": "Edite los metadatos del borrador de factura antes de finalizarlo.",
-    "actions": {
-      "saving": "Guardando..."
-    },
     "errors": {
       "invoiceNumberRequired": "El número de factura es obligatorio.",
       "invoiceDateRequired": "La fecha de la factura es obligatoria."
@@ -2857,7 +3688,7 @@
       "labelClass": "Clase"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Estándar)",
+      "nameWithStandardSuffix": "{{name}} (estándar)",
       "copyName": "{{name}} (Copia)"
     },
     "toasts": {
@@ -2885,6 +3716,8 @@
         "labelClass": "Clase de etiqueta",
         "labelFields": "Campos que se muestran en la etiqueta",
         "labelFieldsHint": "El enlace del registro (código QR) y el identificador siempre se muestran.",
+        "worksheetPageHint": "Una etiqueta de trabajo de ticket con una página vertical de al menos 210 mm de ancho (A4, Carta, Oficio o papel personalizado que cumpla el requisito) se imprime como una hoja de trabajo del cliente a página completa, con los campos de número de serie completo del activo y descripción del ticket. Las páginas más pequeñas se imprimen como etiquetas.",
+        "worksheetFieldsHint": "Ocultar la terminación de serie también oculta el número completo; ocultar el detalle también oculta la descripción del ticket.",
         "notSaved": "Aún no guardado",
         "savedAt": "Guardado {{time}}",
         "version": "Versión"
@@ -2893,7 +3726,6 @@
         "templateName": "Plantilla de {{type}}"
       },
       "actions": {
-        "back": "Volver a diseños de {{type}}",
         "labelSettings": "Ajustes de etiqueta",
         "save": "Guardar diseño"
       },
@@ -2922,9 +3754,44 @@
       "salesOrder": "Orden de venta",
       "packingSlip": "Nota de entrega",
       "pickList": "Lista de preparación de pedidos",
-      "workTag": "Etiqueta de trabajo / Etiqueta",
+      "workTag": "Etiqueta de trabajo / etiqueta",
       "stagingManifest": "Manifiesto de embalaje",
       "rmaReturnSlip": "Albarán de devolución RMA"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Etiqueta de ticket",
+      "asset-identity": "Etiqueta de activo",
+      "stock-unit-identity": "Etiqueta de unidad de inventario",
+      "staging-container": "Etiqueta de contenedor de preparación",
+      "rma-work-tag": "Etiqueta RMA",
+      "product-identity": "Etiqueta de producto"
+    },
+    "labelFields": {
+      "clientName": "Nombre del cliente",
+      "title": "Título",
+      "detail": "Detalle / motivo",
+      "secondaryIdentifier": "Identificador secundario",
+      "serialSuffix": "Terminación del número de serie",
+      "assetSerialNumber": "Número de serie completo del activo",
+      "ticketDescription": "Descripción del ticket",
+      "custodyLocation": "Ubicación de custodia",
+      "nextAction": "Próxima acción",
+      "tenantLogo": "Logotipo de la empresa",
+      "tenantName": "Nombre de la empresa",
+      "productPrice": "Precio",
+      "productStorageLocation": "Ubicación de almacenamiento",
+      "productForLine": "Para (cliente / orden)",
+      "productManufacturerBarcode": "Código de barras del fabricante",
+      "productVendor": "Proveedor",
+      "productCategory": "Categoría de producto",
+      "productUnitOfMeasure": "Unidad de medida",
+      "assetName": "Nombre del activo",
+      "assetManufacturer": "Fabricante del activo",
+      "assetModel": "Modelo del activo",
+      "assetOs": "Sistema operativo",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Almacenamiento"
     }
   },
   "errors": {
@@ -2945,7 +3812,9 @@
       "paymentsRecordedIntegration": "Esta factura tiene pagos de su sistema contable ({{sources}}). Elimínelos o edítelos allí y la próxima sincronización los revertirá aquí, o reviértalos solo en AlgaPSA.",
       "paymentsRecordedGateway": "Esta factura tiene pagos cobrados mediante un proveedor de pagos ({{sources}}). Reembólselos allí antes de anular.",
       "paymentsRecordedMixed": "Revierta los pagos de esta factura ({{sources}}) antes de anularla.",
-      "creditNoteCreditApplied": "Esta nota de crédito tiene crédito aplicado. Desaplique el crédito antes de anular."
+      "creditNoteCreditApplied": "Esta nota de crédito tiene crédito aplicado. Desaplique el crédito antes de anular.",
+      "activeAttemptReservation": "Esta factura tiene un intento de cobro de AlgaPay en curso. Espere a que termine y se concilie antes de anularla.",
+      "remoteAlreadySettled": "Esta factura ya se ha liquidado en AlgaPay. Concilie el pago antes de anularla."
     },
     "reversePayment": {
       "permissionDenied": "Permiso denegado: para revertir pagos de facturas necesita el permiso de pago de facturas.",
@@ -3017,6 +3886,10 @@
       "missingField": "Falta un campo obligatorio de la plantilla de factura.",
       "missingFieldNamed": "Falta un campo obligatorio de la plantilla de factura: {{field}}.",
       "evaluationFailed": "Error en el enlace de datos de la plantilla: {{details}}"
+    },
+    "copies": {
+      "limit": "Puede agregar hasta {{limit}} direcciones a una factura.",
+      "invalidEmail": "«{{email}}» no es una dirección de correo electrónico válida."
     }
   },
   "periodTotal": {
@@ -3027,9 +3900,7 @@
     "correct": "Corregir la cantidad informada de {{quantity}} para {{service}} (del {{periodStart}} al {{periodEnd}})",
     "report": "Informar una cantidad del período para {{service}} (del {{periodStart}} al {{periodEnd}})",
     "quantityLabel": "Cantidad del período para {{service}}",
-    "saving": "Guardando…",
-    "saveCorrection": "Guardar corrección",
-    "save": "Guardar"
+    "saveCorrection": "Guardar corrección"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "La sesión expiró mientras se cargaban los ajustes de la factura. Inicie sesión de nuevo y vuelva a cargar esta factura.",
@@ -3039,6 +3910,9 @@
     "blocked": {
       "exported": "Esta factura está sincronizada con un sistema de contabilidad. Anúlela o emita un crédito por separado en lugar de editar sus conceptos.",
       "exporting": "Se está preparando una exportación contable para esta factura. Espere a que termine antes de cambiarla."
+    },
+    "errors": {
+      "load": "No se pudieron cargar los datos de ajuste."
     }
   },
   "invoicePayments": {
@@ -3050,7 +3924,8 @@
       "manual": "Registrado en AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Proveedor de pagos"
+      "gateway": "Proveedor de pagos",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Motivo"
@@ -3070,6 +3945,41 @@
     },
     "toasts": {
       "reversed": "Pago revertido"
+    }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Se han registrado pagos por {{amount}} en esta factura.",
+    "overpaidWarning": "El total del borrador es inferior al importe ya pagado ({{paid}}). Al finalizarla, la factura quedará con pago en exceso."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay no está habilitado para esta cuenta.",
+      "permissionDenied": "Permiso denegado: se requiere permiso de lectura de facturas.",
+      "invalidInvoice": "El identificador de la factura no es válido.",
+      "withdrawReasonRequired": "Indique un motivo para retirar esta factura de AlgaPay.",
+      "renewalHoursInvalid": "La solicitud de renovación no es válida. La autorización de cobro estándar puede renovarse entre 1 y {{hours}} horas.",
+      "resolutionNoteRequired": "Indique una breve nota de resolución antes de marcar esta discrepancia como conciliada.",
+      "clientScopeDenied": "Permiso denegado: no tiene acceso a este cliente.",
+      "withdrawPermissionDenied": "Permiso denegado: se requiere algapay:withdraw para retirar el cobro de AlgaPay.",
+      "notFound": "No se encontró la factura.",
+      "notDelegated": "Esta factura no está delegada a AlgaPay.",
+      "loadFailed": "No se pudo cargar la delegación de AlgaPay.",
+      "alreadyWithdrawn": "Esta factura ya se ha retirado de AlgaPay.",
+      "alreadyPaid": "Esta factura ya se ha liquidado en AlgaPay y no se puede retirar.",
+      "activeAttemptReservation": "Hay un intento de cobro de AlgaPay en curso. Espere a que termine y se concilie antes de retirar la factura.",
+      "renewPermissionDenied": "Permiso denegado: para renovar la autorización se requiere permiso de actualización de facturas o algapay:withdraw.",
+      "reconcilePermissionDenied": "Permiso denegado: para marcar discrepancias como conciliadas se requiere permiso de actualización de facturas o algapay:withdraw.",
+      "connectionUnavailable": "La conexión con AlgaPay no está disponible o está sin conexión. Restablézcala antes de renovar la autorización.",
+      "syncRequired": "El estado de la conexión con AlgaPay debe terminar de sincronizarse y conciliarse antes de renovar la autorización.",
+      "renewalBlocked": "La autorización de cobro de AlgaPay no se puede renovar en este momento.",
+      "renewalPaid": "No se puede renovar la autorización de cobro de AlgaPay porque la solicitud de pago ya está pagada.",
+      "renewalWithdrawn": "No se puede renovar la autorización de cobro de AlgaPay porque la solicitud de pago ya se ha retirado.",
+      "renewalAwaitingPublish": "No se puede renovar la autorización de cobro de AlgaPay hasta que finalice la publicación inicial.",
+      "renewalActiveAttempt": "No se puede renovar la autorización de cobro de AlgaPay mientras haya un intento de cobro en curso.",
+      "renewalOutsidePayment": "No se puede renovar la autorización de cobro de AlgaPay hasta que se concilie la discrepancia del pago externo.",
+      "renewalBalancesUnreconciled": "No se puede renovar la autorización de cobro de AlgaPay hasta que se concilien los saldos locales y remotos.",
+      "renewalChangesPending": "No se puede renovar la autorización de cobro de AlgaPay mientras haya cambios locales de la factura pendientes de sincronizar.",
+      "renewalBalanceDiffers": "No se puede renovar la autorización de cobro de AlgaPay mientras el saldo pendiente sea distinto del saldo vigente en AlgaPay."
     }
   }
 }

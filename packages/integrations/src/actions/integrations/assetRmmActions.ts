@@ -11,6 +11,7 @@
 
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { RmmRemoteConnectionType } from '../../lib/rmm/assetDeviceActions';
+import { isSafeRemoteSessionUrl, parseRmmConnectionType } from '../../lib/rmm/connectionTypes';
 import {
   isOperationClosed,
   loadAssetRmmData,
@@ -28,9 +29,9 @@ export interface RmmCommandResult {
 }
 
 /**
- * Datto reboots, component runs and Web Remote sessions are raw remote command execution, so they
- * need the dedicated RMM permission on top of asset update. Other providers
- * keep their existing asset-update gate.
+ * Datto commands and Xcitium/Datto/Action1 remote sessions allow remote
+ * execution, so they need the dedicated RMM permission on top of asset update.
+ * Other providers keep their existing asset-update gate.
  */
 const EXECUTE_COMMAND_DENIED_MESSAGE = 'Permission denied: Cannot execute RMM commands';
 
@@ -46,7 +47,7 @@ function dattoSafeMessage(error: unknown): string | null {
 }
 
 async function canExecuteCommands(user: unknown, provider: string | null | undefined): Promise<boolean> {
-  if (provider !== 'datto') return true;
+  if (provider !== 'datto' && provider !== 'xcitium' && provider !== 'action1') return true;
   return hasPermission(user as any, 'rmm', 'execute_command');
 }
 
@@ -137,14 +138,23 @@ export const getAssetRemoteControlUrl = withAuth(async (
 ): Promise<string | null> => {
   await requireAssetPermission(user, 'update');
   if (await isOperationClosed(user, tenant, 'remote_access')) throw new Error(OPERATION_CLOSED_MESSAGE);
+  // Server actions are a client boundary too: accept any provider id, but only a well-formed one.
+  const type = parseRmmConnectionType(connectionType);
+  if (!type) throw new Error('Invalid remote control type');
   const { asset, ref, actions } = await resolveDevice(tenant, assetId);
   // A Web Remote session is at least as powerful as a reboot.
   if (!(await canExecuteCommands(user, asset.rmm_provider))) throw new Error(EXECUTE_COMMAND_DENIED_MESSAGE);
   if (!actions.remoteControlUrl) return null;
+  let url: string | null;
   try {
-    return await actions.remoteControlUrl(ref, connectionType);
+    // The provider adapter may record who launched the session.
+    url = await actions.remoteControlUrl({ ...ref, actorUserId: user.user_id }, type);
   } catch (error) {
     console.warn('Remote control link not available:', error);
     return null;
   }
+  if (url === null || isSafeRemoteSessionUrl(url)) return url;
+  // Provider URLs are opened in the user's browser; a script/data scheme there would run in our origin's tab.
+  console.warn(`Refused unsafe ${asset.rmm_provider} remote control URL for type "${type}" on asset ${assetId}`);
+  return null;
 });
