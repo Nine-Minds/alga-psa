@@ -44,6 +44,9 @@ export {
 } from './lib/rbac';
 export type { PermissionCheck, PermissionResult } from './lib/rbac';
 
+export { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from './lib/clientPortalRoleScope';
+export type { ClientPortalRoleScopeError } from './lib/clientPortalRoleScope';
+
 export * from './lib/errors';
 
 // API auth helpers
