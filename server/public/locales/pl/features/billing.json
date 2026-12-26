@@ -313,7 +313,7 @@
       },
       "changed": {
         "title": "Ta oferta uległa zmianie",
-        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Skontaktuj się z nami."
+        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Odśwież stronę, aby zobaczyć zaktualizowaną kwotę całkowitą."
       },
       "optionalItems": "Pozycje opcjonalne",
       "optionalHint": "Wybierz pozycje opcjonalne, które chcesz uwzględnić. Twój wybór zostanie wysłany po akceptacji.",

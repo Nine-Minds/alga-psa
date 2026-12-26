@@ -313,7 +313,7 @@
       },
       "changed": {
         "title": "Este orçamento foi alterado",
-        "body": "Este orçamento foi alterado desde que você o abriu. Entre em contato conosco."
+        "body": "Este orçamento foi alterado desde que você o abriu. Recarregue a página para ver o total atualizado."
       },
       "optionalItems": "Itens opcionais",
       "optionalHint": "Escolha os itens opcionais que deseja. Sua escolha é enviada ao aceitar.",

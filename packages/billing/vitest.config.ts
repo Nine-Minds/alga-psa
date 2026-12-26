@@ -171,6 +171,8 @@ export default defineConfig({
       // clearing, discount lines staying unsited, the remove-location
       // move/delete choice, and the create-from-template item override.
       'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteLineItemsEditor.taxUnresolved.test.tsx',
+      'src/components/billing-dashboard/quotes/quoteLineItemDraft.test.ts',
       'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteLineImage.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteExternalSourceLine.test.tsx',

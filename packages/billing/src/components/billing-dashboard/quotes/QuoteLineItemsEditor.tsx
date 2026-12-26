@@ -5,6 +5,7 @@ import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -29,14 +30,16 @@ import {
   type LocationSummary,
 } from '../locations/locationGrouping';
 import {
-  calculateDraftQuoteTotals,
+  calculateDraftNetTotals,
   createCustomDraftQuoteItem,
   createDraftDiscountQuoteItem,
   createDraftQuoteItemFromService,
+  draftTaxRowKey,
   resolveDraftDiscountAmounts,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { isTaxUnresolvedLine, type DraftRowTaxById } from './QuoteTaxUnresolvedNote';
 import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
@@ -170,6 +173,10 @@ const PhaseSectionInput: React.FC<PhaseSectionInputProps> = ({
 
 interface QuoteLineItemsEditorProps {
   items: DraftQuoteItem[];
+  /** Tax region names by region code, for the "No tax rate for <region>" badge. */
+  taxRegionNames?: Record<string, string>;
+  /** The engine's per-row tax for these items (see `useQuoteDraftTax`); drives the unresolved badge. */
+  rowTaxById?: DraftRowTaxById | null;
   currencyCode: string;
   disabled?: boolean;
   onChange: (items: DraftQuoteItem[]) => void;
@@ -287,6 +294,8 @@ const isQuoteWideGroup = (group: LocationGroupEntry<DraftQuoteItem>): boolean =>
 const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   items,
   currencyCode,
+  taxRegionNames = {},
+  rowTaxById,
   disabled = false,
   onChange,
   lineImages = {},
@@ -631,6 +640,17 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 disabled={disabled}
                 onChange={(event) => updateItem(item.local_id, { is_taxable: event.target.checked })}
               />
+              {isTaxUnresolvedLine(item, rowTaxById) ? (
+                <Badge id={`quote-line-tax-unresolved-${item.local_id}`} variant="warning">
+                  {t('quoteLineItems.taxUnresolved.badge', {
+                    defaultValue: 'No tax rate for {{region}}',
+                    region: (() => {
+                      const region = rowTaxById?.[draftTaxRowKey(item)]?.taxRegion ?? item.tax_region ?? '';
+                      return (region && taxRegionNames[region]) || region;
+                    })(),
+                  })}
+                </Badge>
+              ) : null}
               <Checkbox
                 id={`quote-line-recurring-${item.local_id}`}
                 checked={item.is_recurring}
@@ -919,7 +939,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   };
 
   const renderLocationGroupSubtotal = (group: LocationGroupEntry<DraftQuoteItem>) => {
-    const totals = calculateDraftQuoteTotals(group.items);
+    const totals = calculateDraftNetTotals(group.items);
     return (
       <div className="flex flex-wrap items-center justify-end gap-6 border-t border-border bg-background/70 px-4 py-2 text-sm">
         <span className="text-xs uppercase tracking-wide text-muted-foreground">

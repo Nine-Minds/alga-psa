@@ -71,7 +71,7 @@ describe('PublicQuoteReview decision panel', () => {
   it('already_decided shows the decision date; changed and invalid show their own states', async () => {
     for (const [resp, id, text] of [
       [{ status: 'already_decided', decision: 'accepted', decidedAt: '2026-10-30' }, 'quote-link-decided', 'This quote was accepted on D(2026-10-30).'],
-      [{ status: 'changed' }, 'quote-link-changed', 'This quote has changed since you opened it. Please contact us.'],
+      [{ status: 'changed' }, 'quote-link-changed', 'This quote has changed since you opened it. Please reload the page to see the updated total.'],
       [{ status: 'invalid_link' }, 'quote-link-invalid', "This link isn't available"],
     ] as const) {
       cleanup();

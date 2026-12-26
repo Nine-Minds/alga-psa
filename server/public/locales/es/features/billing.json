@@ -313,7 +313,7 @@
       },
       "changed": {
         "title": "Esta cotización ha cambiado",
-        "body": "Esta cotización ha cambiado desde que la abrió. Póngase en contacto con nosotros."
+        "body": "Esta cotización ha cambiado desde que la abrió. Vuelva a cargar la página para ver el total actualizado."
       },
       "optionalItems": "Elementos opcionales",
       "optionalHint": "Elija los elementos opcionales que desea. Su selección se envía al aceptar.",

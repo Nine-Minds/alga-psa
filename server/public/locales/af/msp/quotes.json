@@ -279,7 +279,8 @@
       "editQuote": "Wysig kwotasie",
       "newQuote": "Nuwe kwotasie",
       "version": "v{{version}}",
-      "quoteTotalLabel": "Kwotasietotaal"
+      "quoteTotalLabel": "Kwotasietotaal",
+      "totalsError": "Belasting en totaal is nie op datum nie: wysig die reëls weer of herlaai die bladsy."
     },
     "breadcrumb": {
       "newQuote": "Nuwe kwotasie",
@@ -393,7 +394,8 @@
       "standardLayout": "Standaard",
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
-      "changeLayout": "Verander"
+      "changeLayout": "Verander",
+      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy."
     },
     "sectionTitles": {
       "title": "Afdelingstitels vir gegroepeerde kwotasies",
@@ -644,6 +646,10 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "taxUnresolved": {
+      "badge": "Geen belastingkoers vir {{region}}",
+      "totalsNote": "Belasting kon nie vir sommige reëls bereken word nie. Daardie reëls wys 0 belasting."
     },
     "image": {
       "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",
