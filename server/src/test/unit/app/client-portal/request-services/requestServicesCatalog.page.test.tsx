@@ -134,6 +134,17 @@ describe('/client-portal/request-services catalog', () => {
     expect(screen.getByText('Access Request')).toBeInTheDocument();
   });
 
+  it('links to My Requests even when nothing was submitted and the catalog is empty', async () => {
+    listRequestServiceCatalogGroupsActionMock.mockResolvedValue([]);
+
+    render(await ServiceRequestsPage({}));
+
+    expect(screen.getByRole('link', { name: 'My requests' })).toHaveAttribute(
+      'href',
+      '/client-portal/request-services/my-requests'
+    );
+  });
+
   describe('success banner', () => {
     const summary = {
       submission_id: 'submission-guid-1',
@@ -280,7 +291,7 @@ describe('/client-portal/request-services catalog', () => {
 
       expect(screen.getByText(t('detail.submitted'))).toBeInTheDocument();
       expect(screen.getByText(/Access Request, submitted/)).toBeInTheDocument();
-      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(document.querySelector('a[href^="/client-portal/tickets/"]')).toBeNull();
       expect(screen.queryByText(t('ticketReference.label'))).not.toBeInTheDocument();
     });
   });

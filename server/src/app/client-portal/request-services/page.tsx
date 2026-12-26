@@ -119,13 +119,22 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
 
       {/* Submit a new request — catalog grid */}
       <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {t('catalog.newRequestHeading', 'Submit a new request')}
-          </h2>
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('catalog.description')}
-          </p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">
+              {t('catalog.newRequestHeading', 'Submit a new request')}
+            </h2>
+            <p className="text-sm text-[rgb(var(--color-text-600))]">
+              {t('catalog.description')}
+            </p>
+          </div>
+          <Link
+            id="request-services-my-requests-link"
+            href="/client-portal/request-services/my-requests"
+            className="shrink-0 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
+          >
+            {t('catalog.myRequests')}
+          </Link>
         </div>
 
         {groups.length === 0 ? (
