@@ -1,13 +1,13 @@
 # Records imports
 
-A records import is a CSV import that a user starts from the screen of the records themselves: Clients, Contacts or
-Tickets. It runs as a job of the migration engine: the same tables, job names, runners and ledger as an import on the
+A records import is a CSV import that a user starts from the screen of the records themselves: Clients, Contacts,
+Tickets, a project or Stock. It runs as a job of the migration engine: the same tables, job names, runners and ledger as an import on the
 Migrations screen. Only these points differ from an ordinary migration:
 
 | | Ordinary migration | Records import |
 |---|---|---|
 | Marked by | – | `migration_jobs.records_import`, set once by the server |
-| Who may use it | `import_export` permission | The person who started it, with `create` (and `update`) on the records |
+| Who may use it | `import_export` permission | The person who started it, with the record type's `importAction` (`create` unless it says otherwise) on the records, and `update` too when existing records are updated |
 | Steps | Waits for a person at preflight and apply | Prepares and applies without stopping |
 | Matching | Planned in preflight | When each row is written |
 | Existing records | Fills empty fields | Skipped, or updated with the mapped columns |
@@ -38,7 +38,7 @@ screens promise an answer for every row exactly as it was typed.
 
 | Part | Where | What it does |
 |---|---|---|
-| Upload purpose `records-import` | `packages/documents/src/lib/documentUploadSessions.ts`, `server/src/lib/api/documentUploads/handlers.ts` | Internal users only, `.csv` only. The route asks for `create` on the records. The stored file is marked, and only a marked file of the same user can be imported |
+| Upload purpose `records-import` | `packages/documents/src/lib/documentUploadSessions.ts`, `server/src/lib/api/documentUploads/handlers.ts` | Internal users only, `.csv` only. The route asks for the record type's `importAction`. The stored file is marked, and only a marked file of the same user can be imported |
 | Server actions | `server/src/lib/recordsImport/recordsImportActions.ts` | Start, status, latest, results, cancel and dismiss, for every record type. They call `recordsImport/service.ts` and translate its messages. A message without a `key` reaches every reader in English, so a row importer gives each one a key |
 | `RecordsImportClientProvider` | `packages/ui/src/context/RecordsImportContext.tsx`, mounted by `MspLayoutClient` | Hands those actions to dialogs in packages that cannot import the server |
 | `useRecordsImport` | `packages/ui/src/components/recordsImport/useRecordsImport.ts` | Uploads, starts, asks for progress every two seconds while the dialog is open, and finds the user's last import when it opens |
@@ -81,6 +81,7 @@ The engine, the job table and the service know no record type by name. A type is
 | Part | Meaning |
 |---|---|
 | `recordType`, `resource`, `targetEntityType` | Its name, its permission resource and its table |
+| `importAction` | Optional: `update` when importing changes a record that exists, such as a project that gets tasks. Default `create` |
 | `fields` | The columns of the import file |
 | `parseOptions` | Optional: choices that apply to the whole file |
 | `createImporter` | The write code. It matches the row, checks access and writes |
@@ -156,5 +157,60 @@ Three things about tickets that another type may share:
 - **Rows the user leaves out.** Rows of a skipped client and invalid rows are not sent. The shared summary calls skipped rows
   "already existed", which would be wrong for them.
 
-Project tasks and opening stock balances follow the same list of files. Nothing under
-`packages/jobs/src/lib/migrations` changes except `recordTypes.ts`.
+### Second example: project tasks
+
+The files have the same names, in `packages/projects/src/lib/recordsImport`, and the dialog is
+`packages/projects/src/components/PhaseTaskImportDialog.tsx`. What differs from tickets:
+
+- **The parent record is an option.** Every task of a file goes to one project, so `projectId` is in the options and not in a
+  column. `parseOptions` checks only its form. The row importer checks the project for every row, before it writes anything: a
+  missing project, a missing permission and a project outside the user's access all end in `refuseRow()`.
+- **`importAction: 'update'`.** Adding tasks takes the right to change the project, as it does on the project's screen. The
+  start of the import, the check before every batch and the upload route all read it.
+- **One import per person and record type.** A user cannot import into two projects at once. When the import that
+  `useRecordsImport` finds belongs to another project, the dialog says so and links to that project. If that import has
+  ended, the dialog dismisses it, and it stays available as the previous import.
+- **An option that decides what a row publishes.** `PROJECT_TASK_CREATED` is always published after the row commits.
+  `PROJECT_TASK_ASSIGNED` is published only with `notifyAssignees`, because it sends an email and a notification for each task and
+  starts workflows and webhooks. The default is one constant that the dialog and the options parser share.
+- **Shared parsing.** `projectTaskImportRows.ts` has no server imports. The preview and the importer read dates and hours with
+  the same functions, and the file carries them as they were typed.
+- **Phases and statuses** are created like the statuses of a tickets import: confirmed in the dialog, capped, and written by the
+  first row that needs them. A status is looked up among the columns of its phase, which are the phase's own if it has any.
+
+The import writes tasks with `ProjectTaskModel`, so that model has to load in the Temporal worker. The functions it needs from
+the project model are in `packages/projects/src/models/projectStructure.ts`, which imports no server action.
+`verify-migration-build.mjs` fails the worker build if that changes.
+
+### Third example: opening stock balances
+
+The files are in `packages/inventory/src/lib/recordsImport`, and the dialog is
+`packages/inventory/src/components/ImportOpeningBalances.tsx`. What differs from the other two:
+
+- **The file carries names.** The columns are fixed, so the dialog has no mapping step and sends the cells as typed. The product
+  and the location are matched when the row is written. The preview uses the same lookups
+  (`openingBalanceReferences.ts`), for the same user, so it says what the import will say.
+- **A repeat must not add stock again.** The engine saves the stock of a row and its outcome in one transaction, so a job that is
+  delivered twice writes each row once. A second import of the same file is a new job, so the record type itself recognises what
+  is already in:
+
+  | Row | Counts as already in when | Then |
+  |---|---|---|
+  | Without a serial number | A receipt of this product at this location has the same batch label. The label is in the movement's `reason`, `opening_balance_import: <label>`, and case does not matter | Skipped |
+  | With a serial number | The product has a unit with this serial number, at any location and with any status | Skipped |
+
+  This needs no table of its own. It also covers another user, a changed file, and files imported before the background import,
+  which wrote the same reason. A second batch of the same products needs another label. The row importer locks the product's
+  inventory settings before it looks, so two imports of one product take turns.
+- **A corrected row must not count as a repeat.** The preview refuses every line of a product and location that stands on more than
+  one line, also when one of the lines has another error. If one of them were imported, the corrected total would be skipped. A row
+  that is skipped with another quantity than the one imported says both quantities.
+- **No "update existing".** The dialog passes `skippedHint` to `RecordsImportProgress`, which then shows that text for skipped rows and
+  not the advice to turn "update existing" on.
+- **Locations have rules of their own.** A location at a client outside the user's scope and a van of another technician get the same
+  answer as a location that does not exist, in the preview too. A van is open to its technician and its manager, as on the
+  other stock screens (`isLocationWritableBy` in `packages/inventory/src/lib/scope.ts`).
+- **The average cost** of a product moves with every row that has a cost. The formula is the one for stock received by hand
+  (`averageCostAfterReceipt`), so all stock on hand counts, whatever import or receipt it came from. The dialog sends quantities
+  without a cost last (`inImportOrder`). They therefore do not distort the average of the other rows of their file, wherever they
+  stand in it. From the next import on they count as stock on hand, like any other.

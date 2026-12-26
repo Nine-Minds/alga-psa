@@ -46,9 +46,7 @@ import { AssetTimeline } from './AssetTimeline';
 import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
-import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
-import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
-import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
+import { useAssetTypeLabel } from './shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getAssetCheckouts } from '../actions/assetCheckoutActions';
@@ -121,8 +119,7 @@ export function AssetDetailDrawerClient({
     [ASSET_DRAWER_TABS.DOCUMENTS]: t('assetDetailDrawer.tabs.documents', { defaultValue: 'Documents' }),
   } satisfies Record<AssetDrawerTab, string>), [t]);
 
-  const hasCustomType = !!asset?.asset_type && !isBuiltinAssetTypeSlug(asset.asset_type);
-  const typeEntries = useAssetTypeRegistry(hasCustomType);
+  const typeLabel = useAssetTypeLabel([asset?.asset_type]);
 
   // F021: a custom status reads as its registry label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
@@ -205,7 +202,7 @@ export function AssetDetailDrawerClient({
       case ASSET_DRAWER_TABS.OVERVIEW:
         return renderOverviewTab({
           asset,
-          typeLabel: resolveAssetTypeLabel(hasCustomType ? typeEntries : null, asset.asset_type),
+          typeLabel: typeLabel(asset.asset_type),
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
@@ -243,7 +240,6 @@ export function AssetDetailDrawerClient({
     defaultBoardId,
     desiredTab,
     documents,
-    hasCustomType,
     onClose,
     history,
     maintenanceHistory,
@@ -254,7 +250,7 @@ export function AssetDetailDrawerClient({
     tickets,
     t,
     translateStatus,
-    typeEntries,
+    typeLabel,
     visibleAssetId,
   ]);
 

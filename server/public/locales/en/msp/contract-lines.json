@@ -696,7 +696,10 @@
         "defaultConfigType": "Default",
         "standard": "Standard",
         "custom": "Custom",
-        "unreviewed": "Unreviewed"
+        "unreviewed": "Unreviewed",
+        "fixed": "Fixed",
+        "hourly": "Hourly",
+        "usage": "Usage"
       },
       "billingMethod": {
         "fixed": "Fixed price",

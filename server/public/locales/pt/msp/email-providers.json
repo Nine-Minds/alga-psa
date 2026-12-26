@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "Seu aplicativo da Microsoft está aguardando aprovação de um administrador do Microsoft 365. Depois de aprovado em Provedores, volte para entrar.",
         "pendingConsentHint": "Seu próprio aplicativo da Microsoft ainda aguarda aprovação de um administrador do Microsoft 365.",
         "ownAppPrompt": "Prefere entrar com seu próprio aplicativo da Microsoft?",
-        "ownAppSetupLink": "Configurá-lo em Provedores"
+        "ownAppSetupLink": "Configurá-lo em Provedores",
+        "loadFailed": "Falha ao carregar as opções de aplicativo da Microsoft"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "Para",
       "contactEmail": "e-mail do contato",
       "deviceName": "nome do dispositivo",
-      "ambiguous": "{{target}} corresponde a {{count}} clientes — não atribuído"
+      "ambiguous": "{{target}} corresponde a {{count}} clientes — não atribuído",
+      "subjectPlaceholder": "Alerta crítico (Acme Corp) - Detecção de EDR"
     }
   },
   "errors": {
@@ -1235,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "O remetente não está no ticket",
       "reply_outside_sender_audience": "Resposta fora do público da notificação",
+      "reply_to_named_conversation": "Resposta a uma conversa nomeada",
       "co_managed_token_refused": "Link de resposta de cogestão recusado",
       "co_managed_token_unserved": "Conversa de cogestão não aceita aqui",
       "co_managed_sender_unauthenticated": "Remetente de cogestão não verificado"

@@ -329,7 +329,8 @@
         "pendingConsentEmpty": "U Microsoft-toepassing wag op goedkeuring deur ’n Microsoft 365-administrateur. Keer hierheen terug om aan te meld sodra die toepassing onder “Verskaffers” goedgekeur is.",
         "pendingConsentHint": "U eie Microsoft-toepassing wag nog op goedkeuring deur ’n Microsoft 365-administrateur.",
         "ownAppPrompt": "Wil u eerder met u eie Microsoft-toepassing aanmeld?",
-        "ownAppSetupLink": "Stel dit onder “Verskaffers” op"
+        "ownAppSetupLink": "Stel dit onder “Verskaffers” op",
+        "loadFailed": "Die Microsoft-toepassingsopsies kon nie gelaai word nie."
       },
       "advanced": {
         "title": "Gevorderde instellings",
@@ -1123,7 +1124,8 @@
       "to": "Aan",
       "contactEmail": "kontakpersoon se e-posadres",
       "deviceName": "toestelnaam",
-      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie."
+      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie.",
+      "subjectPlaceholder": "Kritieke waarskuwing (Acme Corp) - EDR-opsporing"
     }
   },
   "errors": {
@@ -1235,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Die afsender mag nie op hierdie ondersteuningskaartjie antwoord nie.",
       "reply_outside_sender_audience": "Die antwoord kom van iemand wat nie onder die ontvangers van die kennisgewing was nie.",
+      "reply_to_named_conversation": "Antwoord op 'n benoemde gesprek",
       "co_managed_token_refused": "Gesamentlike bestuur – antwoordskakel geweier",
       "co_managed_token_unserved": "Gesamentlike bestuur – gesprek word nie hier aanvaar nie",
       "co_managed_sender_unauthenticated": "Gesamentlike bestuur – afsender nie geverifieer nie"

@@ -7,6 +7,7 @@ import './fixNode26FsStats';
 import vault from 'node-vault';
 import logger from '../logger';
 import type { ISecretProvider } from './ISecretProvider';
+import { resolveVaultToken, type VaultTokenReader } from '../vaultToken';
 
 type VaultClient = ReturnType<typeof vault>;
 type SecretDocument = Record<string, unknown>;
@@ -19,13 +20,14 @@ const APP_SECRET_DOCUMENT_TTL_MS = 60_000;
  *
  * Configuration is driven by environment variables:
  * - VAULT_ADDR: The address of the Vault server (e.g., "http://127.0.0.1:8200"). Required.
- * - VAULT_TOKEN: The Vault token for authentication. Required. (Other auth methods could be added later).
+ * - VAULT_TOKEN_FILE or VAULT_TOKEN: The Vault token for authentication. One is required (see vaultToken.ts).
  * - VAULT_APP_SECRET_PATH: The path for application secrets. Defaults to "kv/data/app/secrets".
  * - VAULT_TENANT_SECRET_PATH_TEMPLATE: The template path for tenant secrets.
  *   Defaults to "kv/data/tenants/{tenantId}/secrets". The "{tenantId}" placeholder will be replaced.
  */
 export class VaultSecretProvider implements ISecretProvider {
   private client: VaultClient | undefined;
+  private readonly readToken: VaultTokenReader;
   private readonly appSecretPath: string;
   private readonly tenantSecretPathTemplate: string;
   private isInitialized = false;
@@ -33,13 +35,13 @@ export class VaultSecretProvider implements ISecretProvider {
 
   constructor() {
     const vaultAddr = process.env.VAULT_ADDR;
-    const vaultToken = process.env.VAULT_TOKEN;
+    const readToken = resolveVaultToken();
     const appSecretPath = process.env.VAULT_APP_SECRET_PATH;
     const tenantSecretPathTemplate = process.env.VAULT_TENANT_SECRET_PATH_TEMPLATE;
 
-    if (!vaultAddr || !vaultToken) {
-      logger.error('VaultSecretProvider: VAULT_ADDR and VAULT_TOKEN environment variables are required.');
-      throw new Error('VAULT_ADDR and VAULT_TOKEN are required for VaultSecretProvider');
+    if (!vaultAddr || !readToken) {
+      logger.error('VaultSecretProvider: VAULT_ADDR and VAULT_TOKEN_FILE or VAULT_TOKEN environment variables are required.');
+      throw new Error('VAULT_ADDR and VAULT_TOKEN_FILE or VAULT_TOKEN are required for VaultSecretProvider');
     }
     if (!appSecretPath) {
       logger.error('VaultSecretProvider: VAULT_APP_SECRET_PATH environment variable is required.');
@@ -50,6 +52,7 @@ export class VaultSecretProvider implements ISecretProvider {
       throw new Error('VAULT_TENANT_SECRET_PATH_TEMPLATE is required for VaultSecretProvider');
     }
 
+    this.readToken = readToken;
     this.appSecretPath = appSecretPath;
     this.tenantSecretPathTemplate = tenantSecretPathTemplate;
 
@@ -57,7 +60,6 @@ export class VaultSecretProvider implements ISecretProvider {
       this.client = vault({
         apiVersion: 'v1',
         endpoint: vaultAddr,
-        token: vaultToken,
       });
       this.isInitialized = true;
       logger.info(`VaultSecretProvider initialized. Address: ${vaultAddr}, App Path: ${this.appSecretPath}, Tenant Template: ${this.tenantSecretPathTemplate}`);
@@ -66,6 +68,12 @@ export class VaultSecretProvider implements ISecretProvider {
       logger.error(`VaultSecretProvider: Failed to initialize Vault client: ${err.message}`);
       this.client = undefined;
     }
+  }
+
+  /** The client, carrying the token as it is now. Every Vault request goes through here. */
+  private async authenticated(client: VaultClient): Promise<VaultClient> {
+    client.token = await this.readToken();
+    return client;
   }
 
   /**
@@ -79,7 +87,7 @@ export class VaultSecretProvider implements ISecretProvider {
     }
 
     try {
-      const response = await this.client.read(secretPath);
+      const response = await (await this.authenticated(this.client)).read(secretPath);
       return (response?.data?.data as SecretDocument | undefined) ?? {};
     } catch (error: unknown) {
       const vaultError = error as { response?: { statusCode?: number }; message?: string };
@@ -196,7 +204,7 @@ export class VaultSecretProvider implements ISecretProvider {
       // For KV v2, we need to merge the new secret with existing ones at the path
       let existingData: Record<string, unknown> = {};
       try {
-        const response = await this.client.read(tenantPath);
+        const response = await (await this.authenticated(this.client)).read(tenantPath);
         if (response && response.data && response.data.data) {
           existingData = response.data.data;
         }
@@ -211,7 +219,7 @@ export class VaultSecretProvider implements ISecretProvider {
 
       const newData = { ...existingData, [name]: value };
       logger.debug(`VaultSecretProvider: Writing secret key '${name}' to path: ${tenantPath}`);
-      await this.client.write(tenantPath, { data: newData });
+      await (await this.authenticated(this.client)).write(tenantPath, { data: newData });
       logger.info(`VaultSecretProvider: Successfully set secret key '${name}' for tenant '${tenantId}'.`);
     } catch (error: unknown) {
       const vaultError = error as { response?: { statusCode?: number }; message?: string };
@@ -245,7 +253,7 @@ export class VaultSecretProvider implements ISecretProvider {
     try {
       // Read the current secrets at the path
       logger.debug(`VaultSecretProvider: Reading path '${tenantPath}' to delete key '${name}'.`);
-      const response = await this.client.read(tenantPath);
+      const response = await (await this.authenticated(this.client)).read(tenantPath);
 
       // Check if the path and data exist
       if (response && response.data && response.data.data) {
@@ -257,7 +265,7 @@ export class VaultSecretProvider implements ISecretProvider {
           delete currentData[name];
 
           logger.debug(`VaultSecretProvider: Writing updated data (without key '${name}') back to path: ${tenantPath}`);
-          await this.client.write(tenantPath, { data: currentData });
+          await (await this.authenticated(this.client)).write(tenantPath, { data: currentData });
           logger.info(`VaultSecretProvider: Successfully deleted secret key '${name}' for tenant '${tenantId}'.`);
         } else {
           // Key doesn't exist, consider it deleted (idempotent)

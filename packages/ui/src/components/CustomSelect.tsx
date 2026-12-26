@@ -103,7 +103,7 @@ const CustomSelect = ({
   showPlaceholderInDropdown = true,
   size = 'md',
   onAddNew,
-  addNewLabel = 'Add new',
+  addNewLabel,
   ...props
 }: CustomSelectProps & AutomationProps) => {
   const { t } = useTranslation();
@@ -435,7 +435,7 @@ const CustomSelect = ({
                   }}
                 >
                   <Plus className="h-4 w-4" />
-                  {addNewLabel}
+                  {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
                 </Button>
               </>
             )}

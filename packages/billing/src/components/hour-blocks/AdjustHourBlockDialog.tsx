@@ -7,11 +7,12 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import type { IHourBlock } from '@alga-psa/types';
 import { adjustHourBlockRemaining } from '@alga-psa/billing/actions/hourBlockActions';
+import { HOURS_FORMAT } from './hoursFormat';
 
 interface AdjustHourBlockDialogProps {
   block: IHourBlock | null;
@@ -21,6 +22,7 @@ interface AdjustHourBlockDialogProps {
 
 export default function AdjustHourBlockDialog({ block, onClose, onChanged }: AdjustHourBlockDialogProps) {
   const { t } = useTranslation('msp/hour-blocks');
+  const { formatNumber } = useFormatters();
 
   const [deltaHours, setDeltaHours] = useState<string>('');
   const [reason, setReason] = useState('');
@@ -74,7 +76,7 @@ export default function AdjustHourBlockDialog({ block, onClose, onChanged }: Adj
         <div className="space-y-4">
           {block && (
             <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('adjust.currentRemaining', { hours: currentRemainingHours.toFixed(1), defaultValue: 'Currently {{hours}} hrs remaining' })}
+              {t('adjust.currentRemaining', { hours: formatNumber(currentRemainingHours, HOURS_FORMAT), defaultValue: 'Currently {{hours}} hrs remaining' })}
             </p>
           )}
           <div className="space-y-1.5">

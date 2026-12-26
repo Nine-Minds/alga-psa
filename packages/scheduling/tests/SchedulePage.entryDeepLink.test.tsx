@@ -22,6 +22,8 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(hoisted.search),
+  usePathname: () => '/msp/schedule',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -63,7 +65,7 @@ import SchedulePage from '../src/components/schedule/SchedulePage';
 
 const lastCalendar = () => hoisted.calendarProps[hoisted.calendarProps.length - 1];
 
-describe('SchedulePage ?entryId deep link', () => {
+describe('SchedulePage schedule entry URL selection', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     hoisted.panelProps.length = 0;
@@ -74,36 +76,32 @@ describe('SchedulePage ?entryId deep link', () => {
     vi.clearAllMocks();
   });
 
-  it('passes the entry to the calendar and stops passing it once handled', async () => {
-    hoisted.search = `entryId=${ENTRY_ID}`;
+  it('passes a valid URL selection to the calendar', async () => {
+    hoisted.search = `entryId=${ENTRY_ID}&scheduleDate=2031-03-10&scheduleView=day`;
     render(<SchedulePage />);
     await act(async () => {});
 
-    expect(lastCalendar().deepLink).toEqual({ entryId: ENTRY_ID });
-    await act(async () => {
-      lastCalendar().onDeepLinkHandled();
-    });
-    expect(lastCalendar().deepLink).toBeNull();
+    expect(lastCalendar().entrySelection).toEqual({ entryId: ENTRY_ID, date: '2031-03-10', view: 'day' });
   });
 
   it('parses the occurrence and ignores a malformed one', async () => {
-    hoisted.search = `entryId=${ENTRY_ID}&occurrence=2031-03-10T09%3A00%3A00.000Z`;
+    hoisted.search = `entryId=${ENTRY_ID}&occurrenceStart=2031-03-10T09%3A00%3A00.000Z&scheduleDate=2031-03-10&scheduleView=week`;
     render(<SchedulePage />);
     await act(async () => {});
-    expect(lastCalendar().deepLink).toEqual({ entryId: ENTRY_ID, occurrence: new Date('2031-03-10T09:00:00.000Z') });
+    expect(lastCalendar().entrySelection).toEqual({ entryId: ENTRY_ID, occurrenceStart: '2031-03-10T09:00:00.000Z', date: '2031-03-10', view: 'week' });
 
     hoisted.calendarProps.length = 0;
-    hoisted.search = `entryId=${ENTRY_ID}&occurrence=garbage`;
+    hoisted.search = `entryId=${ENTRY_ID}&occurrenceStart=garbage&scheduleDate=2031-03-10`;
     render(<SchedulePage />);
     await act(async () => {});
-    expect(lastCalendar().deepLink).toEqual({ entryId: ENTRY_ID });
+    expect(lastCalendar().entrySelection).toBeNull();
   });
 
   it('passes no link without the parameter, and leaves the requests panel closed', async () => {
     hoisted.search = '';
     render(<SchedulePage />);
     await act(async () => {});
-    expect(lastCalendar().deepLink).toBeNull();
+    expect(lastCalendar().entrySelection).toBeNull();
     expect(hoisted.panelProps[hoisted.panelProps.length - 1].isOpen).toBe(false);
   });
 });

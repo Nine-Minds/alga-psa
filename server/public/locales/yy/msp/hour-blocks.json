@@ -30,7 +30,8 @@
     "expiration": "〖Ḗẋƥīřȧŧīȯƞ ····〗",
     "source": "〖Şȯŭřƈḗ ···〗",
     "actions": "〖Ȧƈŧīȯƞş ···〗",
-    "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ {{date}} ········〗"
+    "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ {{date}} ········〗",
+    "remainingOfTotal": "〖{{remaining}} / {{total}} ħřş ············〗"
   },
   "status": {
     "pending": "〖Ƥḗƞḓīƞɠ ···〗",
@@ -131,7 +132,8 @@
     "unknownUser": "〖Şẏşŧḗḿ ···〗",
     "sourceContract": "〖Ƈȯƞŧřȧƈŧ: {{contract}} ·········〗",
     "remainingValue": "〖Ṽȧŀŭḗ ȯƒ řḗḿȧīƞīƞɠ ħȯŭřş: {{value}} ··············〗",
-    "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ {{date}} ········〗"
+    "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ {{date}} ········〗",
+    "hours": "〖{{hours}} ħřş ······〗"
   },
   "expire": {
     "error": "〖Ƈȯŭŀḓ ƞȯŧ ḗẋƥīřḗ ŧħḗ ħȯŭř ƀŀȯƈķ. ·············〗",

@@ -40,18 +40,15 @@ it('uses NGROK_URL only in development, ahead of the public webhook origin', () 
     .toEqual(Array(3).fill('https://browser.example.test'));
 });
 
-it('uses the hosted email fallback without changing the generic webhook fallback', () => {
+it('never falls back to another deployment when no address is set', () => {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('APP_ENV', 'production');
   for (const name of ['NGROK_URL', 'PUBLIC_WEBHOOK_BASE_URL', 'APPLICATION_URL', 'NEXT_PUBLIC_BASE_URL', 'NEXTAUTH_URL']) {
     vi.stubEnv(name, '');
   }
-  expect([serverCallbackBase(), providerCallbackBase(), workerCallbackBase()])
-    .toEqual(['http://localhost:3000', 'http://localhost:3000', 'https://algapsa.com']);
-  expect([
-    serverCallbackBase(undefined, 'https://algapsa.com'),
-    providerCallbackBase(undefined, 'https://algapsa.com'),
-  ]).toEqual(['https://algapsa.com', 'https://algapsa.com']);
+  for (const resolve of [serverCallbackBase, providerCallbackBase, workerCallbackBase]) {
+    expect(() => resolve()).toThrow(/No address is configured for webhooks/);
+  }
 });
 
 it('uses the configured application origin for mailbox setup and renewal when browser sign-in has another origin', () => {

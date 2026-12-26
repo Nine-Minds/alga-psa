@@ -113,7 +113,9 @@ export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open'
   ], [data?.mailboxes, t]);
   const reasonOptions = useMemo(() => [
     { value: ALL, label: t('quarantine.filters.allReasons', { defaultValue: 'All reasons' }) },
-    ...QUARANTINE_REASONS.map((value) => ({ value, label: reasonLabel(value) })),
+    // Named conversations are not released yet, so their reason is not offered as a filter.
+    ...QUARANTINE_REASONS.filter((value) => value !== 'reply_to_named_conversation')
+      .map((value) => ({ value, label: reasonLabel(value) })),
   ], [reasonLabel, t]);
   const statusOptions = useMemo(() => [
     { value: ALL, label: t('quarantine.filters.allStatuses', { defaultValue: 'All statuses' }) },

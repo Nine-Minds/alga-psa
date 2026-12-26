@@ -468,6 +468,16 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     },
   ];
 
+  // The impact calculation names the rule that governs a rate in English.
+  const rateSourceLabel = (source: string): string => {
+    switch (source) {
+      case 'catalog rate': return t('priceBooks.reactivate.rateSource.catalog', { defaultValue: 'catalog rate' });
+      case 'contract override': return t('priceBooks.reactivate.rateSource.contractOverride', { defaultValue: 'contract override' });
+      case 'configured usage tiers': return t('priceBooks.reactivate.rateSource.usageTiers', { defaultValue: 'configured usage tiers' });
+      default: return source;
+    }
+  };
+
   const impactColumns: ColumnDefinition<PriceBookImpactLine>[] = [
     { title: t('priceBooks.import.impact.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
@@ -476,14 +486,22 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
     { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => (
       <div className="space-y-1">{row.rateImpacts?.length ? row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
-        <div>{impact.serviceName}: {money(impact.currentRateMinor, row.currency)} → {money(impact.newRateMinor, row.currency)} / {impact.rateUnit === 'hour' ? 'hour' : 'unit'}{impact.rateSource ? ` (${impact.rateSource})` : ''}</div>
-        {impact.userTypeRates?.map((rate) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${rate.userType}`}>{rate.userType}: {money(rate.rateMinor, row.currency)} / hour (user-type rate)</div>)}
+        <div>{t('priceBooks.import.impact.rateLine', {
+          defaultValue: '{{service}}: {{current}} → {{next}} / {{unit}}',
+          service: impact.serviceName,
+          current: money(impact.currentRateMinor, row.currency),
+          next: money(impact.newRateMinor, row.currency),
+          unit: impact.rateUnit === 'hour'
+            ? t('priceBooks.reactivate.rateUnit.hour', { defaultValue: 'hour' })
+            : t('priceBooks.reactivate.rateUnit.unit', { defaultValue: 'unit' }),
+        })}{impact.rateSource ? ` (${rateSourceLabel(impact.rateSource)})` : ''}</div>
+        {impact.userTypeRates?.map((rate) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${rate.userType}`}>{t('priceBooks.import.impact.userTypeRate', { defaultValue: '{{userType}}: {{rate}} / hour (user-type rate)', userType: rate.userType, rate: money(rate.rateMinor, row.currency) })}</div>)}
         {impact.tierRates?.map((tier) => <div className="pl-2 text-xs text-muted-foreground" key={`${impact.serviceName}:${tier.minQuantity}`}>
-          {tier.minQuantity}–{tier.maxQuantity ?? '∞'} units: {money(tier.rateMinor, row.currency)} / unit (configured tier)
+          {t('priceBooks.import.impact.tierRate', { defaultValue: '{{min}}–{{max}} units: {{rate}} / unit (configured tier)', min: tier.minQuantity, max: tier.maxQuantity ?? '∞', rate: money(tier.rateMinor, row.currency) })}
         </div>)}
       </div>) : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}`}
         {row.reason && <div className="text-xs text-muted-foreground">{row.reason}</div>}
-        {row.skippedInvoicedPeriods?.map((period) => <div className="text-xs text-muted-foreground" key={`${period.start}/${period.end}`}>Already invoiced: {period.start} – {period.end}</div>)}
+        {row.skippedInvoicedPeriods?.map((period) => <div className="text-xs text-muted-foreground" key={`${period.start}/${period.end}`}>{t('priceBooks.import.impact.alreadyInvoiced', { defaultValue: 'Already invoiced: {{start}} – {{end}}', start: period.start, end: period.end })}</div>)}
       </div>
     ) },
   ];

@@ -91,7 +91,9 @@
       "views": {
         "month": "Mese",
         "week": "Settimana",
-        "day": "Giorno"
+        "day": "Giorno",
+        "agenda": "Agenda",
+        "work_week": "Settimana lavorativa"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Occupato",
       "close": "Chiudi",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Carica altri appuntamenti"
   },
   "weeklyEvent": {
     "actions": {
@@ -418,7 +421,8 @@
         "saveSuccess": "Ore utente salvate",
         "saveError": "Impossibile salvare le ore utente",
         "deleteSuccess": "Disponibilità utente eliminata",
-        "deleteError": "Impossibile eliminare la disponibilità dell'utente"
+        "deleteError": "Impossibile eliminare la disponibilità dell'utente",
+        "loadError": "Impossibile caricare le ore utente"
       },
       "deleteDialog": {
         "title": "Elimina disponibilità utente",

@@ -24,7 +24,7 @@ This starts every emulator on its default port and the console at
 | `qbo` | `@alga-psa/emulator-qbo` | 4020 | Intuit OAuth + QBO v3 company API (query, CDC, void/delete, SyncTokens, credits) |
 | `webhook-sink` | `@alga-psa/emulator-webhook-sink` | 4030 | Any webhook receiver; records requests, echoes Graph validation tokens |
 | `smtp-sink` | `@alga-psa/emulator-smtp-sink` | 4040 | SMTP capture (MailHog stand-in) |
-| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions) + simulated hosted Checkout with signed webhooks |
+| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions, Connect accounts, AccountLinks, capabilities, webhook endpoints) + simulated hosted Checkout & Connect onboarding with signed webhooks |
 | `xero` | `@alga-psa/emulator-xero` | 4060 | Xero identity OAuth + connections list + api.xro/2.0 accounting API (invoices, contacts, settings) |
 | `levelio` | `@alga-psa/emulator-levelio` | 4080 | Level v2 REST API (groups, devices, alerts, updates) with API-key auth and cursor pagination; sends Level's native webhooks (signed envelopes, retries, re-run) and monitor-automation HTTP Request actions rendered with Level's system variables |
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
@@ -59,6 +59,19 @@ docker compose -f packages/emulators/compose.yml up
 
 The image contains only the built packages and their public npm
 dependencies; it never needs the monorepo at runtime.
+
+## Use from another repository
+
+The Stripe emulator and its host are published to npm, so another repository can
+start them in-process without this checkout or Docker.
+
+- [`@alga-psa/emulator-stripe`](stripe/README.md): the guide to installing,
+  configuring and using the Stripe emulator.
+- [`@alga-psa/emulator-host`](host/README.md): the host and the `algasim`
+  command.
+
+Maintainers release both with [RELEASING.md](RELEASING.md). The other emulators
+are not published.
 
 ## Point Alga at the emulators
 
@@ -1105,6 +1118,20 @@ still receives a correctly signed event. This follows
 Reference: [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature),
 reviewed 2026-09-08. This is callback authentication parity, not live sandbox
 verification or validation of every Stripe event payload/API field.
+
+### Stripe Connect accounts and onboarding
+
+The Stripe emulator models Connect accounts (`/v1/accounts`, `/v1/account`,
+`/v1/accounts/:id`, `/v1/accounts/:id/reject`, `/v1/accounts/:id/login_links`,
+`/v1/accounts/:id/capabilities`), AccountLinks (`/v1/account_links` with
+5-minute expiry, single-use URL consumption, `refresh_url` redirect on expiry or
+reuse, and `account_update` restrictions when `controller.requirement_collection`
+is `stripe`), and hosted Connect onboarding (`/connect/setup/c/:account/:token`)
+with `account.updated` (including `event.account` and `data.previous_attributes`)
+and `capability.updated` webhook delivery. Connect webhook endpoints respect
+`connect: true` vs `connect: false` scoping. Control-plane helpers include
+`seed/account`, `actions/update-account`, `actions/complete-account-link`,
+`state/accounts`, and `state/account-links`.
 
 ### QBO token error contracts
 

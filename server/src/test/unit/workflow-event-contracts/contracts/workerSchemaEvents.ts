@@ -406,7 +406,7 @@ export const workerSchemaContracts = {
     status: 'covered',
     cases: [
       {
-        site: `${PROJECT_ACTIONS}/projectTaskActions.ts#updateTaskWithChecklist`,
+        site: 'shared/lib/projects/projectTaskEvents.ts#queueTaskChanged',
         ctx: taskUserCtx,
         build: () =>
           buildProjectTaskUpdatedPayload({
@@ -419,7 +419,7 @@ export const workerSchemaContracts = {
           }),
       },
       {
-        site: `${PROJECT_ACTIONS}/projectTaskActions.ts#moveTaskToPhase`,
+        site: 'shared/lib/projects/projectTaskEvents.ts#queueTaskChanged',
         ctx: taskUserCtx,
         build: () =>
           buildProjectTaskUpdatedPayload({

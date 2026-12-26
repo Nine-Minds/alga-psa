@@ -91,7 +91,9 @@
       "views": {
         "month": "Maand",
         "week": "Week",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Werkweek"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Bezet",
       "close": "Sluiten",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Meer afspraken laden"
   },
   "weeklyEvent": {
     "actions": {
@@ -418,7 +421,8 @@
         "saveSuccess": "Gebruikersuren opgeslagen",
         "saveError": "Kan gebruikersuren niet opslaan",
         "deleteSuccess": "Beschikbaarheid van gebruiker verwijderd",
-        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen"
+        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen",
+        "loadError": "Kan gebruikersuren niet laden"
       },
       "deleteDialog": {
         "title": "Beschikbaarheid van gebruiker verwijderen",

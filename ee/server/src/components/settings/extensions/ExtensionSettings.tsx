@@ -43,6 +43,11 @@ const automationId = (id: string) => ({ 'data-automation-id': id });
 
 export default function ExtensionSettings() {
   const { t } = useTranslation('msp/extensions');
+  const scheduleStatusLabels: Record<string, string> = {
+    success: t('settings.schedules.statuses.success'),
+    error: t('settings.schedules.statuses.error'),
+    skipped: t('settings.schedules.statuses.skipped'),
+  };
   const params = useParams();
   const extensionId = params?.id as string;
 
@@ -223,7 +228,9 @@ export default function ExtensionSettings() {
           }
         } catch (scheduleErr) {
           console.warn('Failed to load extension schedules', scheduleErr);
-          setSchedulesError('Failed to load extension schedules');
+          setSchedulesError(t('messages.loadSchedulesFailed', {
+            defaultValue: 'Failed to load extension schedules',
+          }));
         } finally {
           setSchedulesLoading(false);
         }
@@ -250,7 +257,7 @@ export default function ExtensionSettings() {
       setSchedules(scheduleRows);
     } catch (e) {
       console.error('Failed to refresh schedules', e);
-      setSchedulesError('Failed to refresh schedules');
+      setSchedulesError(t('messages.refreshSchedulesFailed', { defaultValue: 'Failed to refresh schedules.' }));
       toast.error(t('messages.refreshSchedulesFailed'));
     } finally {
       setSchedulesLoading(false);
@@ -388,7 +395,9 @@ export default function ExtensionSettings() {
           toast.error(updateResult.message || t('messages.saveSettingsFailed'));
           return;
         }
-        configMessage = updateResult.message || 'Extension settings saved successfully.';
+        configMessage = updateResult.message || t('messages.settingsSaved', {
+          defaultValue: 'Extension settings saved successfully.',
+        });
       }
 
       const secretsPayload = secretDefinitions.reduce<Record<string, string>>((acc, definition) => {
@@ -683,7 +692,7 @@ export default function ExtensionSettings() {
                 <TabsList>
                   {categories.map((category) => (
                     <TabsTrigger key={category} value={category}>
-                      {category}
+                      {category === 'General' ? t('settings.generalCategory', { defaultValue: 'General' }) : category}
                     </TabsTrigger>
                   ))}
                 </TabsList>
@@ -1000,7 +1009,7 @@ export default function ExtensionSettings() {
                                 {s.endpoint_method} {s.endpoint_path}
                               </div>
                               <div className="text-xs text-gray-500 truncate">
-                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: s.last_run_status }) : ''}
+                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: scheduleStatusLabels[s.last_run_status] ?? s.last_run_status }) : ''}
                               </div>
                             </>
                           )}

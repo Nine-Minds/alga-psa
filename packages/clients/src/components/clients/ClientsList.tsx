@@ -16,7 +16,7 @@ import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { useRegisterChild } from '@alga-psa/ui/ui-reflection/useRegisterChild';
 import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/types';
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 
 
@@ -148,6 +148,7 @@ const ClientsList = ({
 }: ClientsListProps) => {
   const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
+  const { formatDate } = useFormatters();
   const selectedClientSet = React.useMemo(() => new Set(selectedClients), [selectedClients]);
   const rangeSelect = useRangeSelection<IClient>({
     items: filteredClients,
@@ -211,15 +212,16 @@ const ClientsList = ({
             width: '12%',
             render: (text: string | null, record: IClient) => {
                 if (!record.created_at) return t('common.states.na', { defaultValue: 'N/A' });
-                const date = new Date(record.created_at);
-                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                return formatDate(record.created_at, { month: 'short', day: 'numeric', year: 'numeric' });
             },
         },
         {
             title: t('clientsList.type', { defaultValue: 'Type' }),
             dataIndex: 'client_type',
             width: '8%',
-            render: (text: string | null, record: IClient) => record.client_type || t('common.states.na', { defaultValue: 'N/A' }),
+            render: (text: string | null, record: IClient) => record.client_type
+                ? t(`clientsPage.clientTypes.${record.client_type}`, { defaultValue: record.client_type })
+                : t('common.states.na', { defaultValue: 'N/A' }),
         },
         {
             title: t('clientsList.phone', { defaultValue: 'Phone' }),

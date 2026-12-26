@@ -248,7 +248,8 @@
       "save": "Impossibile salvare il preventivo",
       "saveFailed": "Salvataggio del preventivo non riuscito",
       "workflowAction": "Impossibile {{action}}",
-      "removeItem": "Impossibile rimuovere la voce dal preventivo"
+      "removeItem": "Impossibile rimuovere la voce dal preventivo",
+      "loadSenders": "Impossibile caricare gli indirizzi mittente."
     },
     "loading": "Caricamento modulo preventivo...",
     "notices": {
@@ -269,7 +270,8 @@
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
       "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
-      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale.",
+      "unnamedItem": "questa voce"
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -362,7 +364,12 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "unsaved": "Modifiche non salvate"
+      "unsaved": "Modifiche non salvate",
+      "justNow": "proprio ora",
+      "minutesAgo_one": "{{count}} min fa",
+      "minutesAgo_other": "{{count}} min fa",
+      "hoursAgo_one": "{{count}} h fa",
+      "hoursAgo_other": "{{count}} h fa"
     },
     "sidebar": {
       "quoteTotal": "Totale preventivo",
@@ -513,6 +520,37 @@
         "description": "Preventivo visualizzato tramite link email",
         "descriptionWithRecipient": "Preventivo visualizzato da {{email}} tramite link email",
         "type": "Visualizzato tramite link email"
+      },
+      "types": {
+        "created": "Creato",
+        "updated": "Aggiornato",
+        "createdRevision": "Revisione creata",
+        "createdFromQuote": "Creato da un preventivo",
+        "duplicated": "Duplicato",
+        "statusChanged": "Stato modificato",
+        "superseded": "Sostituito",
+        "sent": "Inviato",
+        "resent": "Inviato di nuovo",
+        "reminderSent": "Promemoria inviato",
+        "approvalSubmitted": "Inviato per approvazione",
+        "approved": "Approvato",
+        "changesRequested": "Modifiche richieste",
+        "accepted": "Accettato",
+        "rejected": "Rifiutato",
+        "cancelled": "Annullato",
+        "expired": "Scaduto",
+        "converted": "Convertito",
+        "convertedToContract": "Convertito in contratto",
+        "convertedToInvoice": "Convertito in fattura",
+        "convertedToSalesOrder": "Convertito in ordine di vendita",
+        "convertedInvoiceDeleted": "Fattura convertita eliminata",
+        "addedAsMaterials": "Aggiunto come materiali",
+        "signerConfirmationClaimed": "Conferma al firmatario in corso",
+        "signerConfirmationSent": "Conferma inviata al firmatario",
+        "signerConfirmationFailed": "Conferma al firmatario non riuscita",
+        "imagesLeftOut": "Immagini omesse",
+        "viewed": "Visualizzato",
+        "contractDeleted": "Contratto convertito eliminato"
       }
     }
   },
@@ -553,7 +591,9 @@
       "service": "servizio",
       "setPrice": "Imposta il prezzo",
       "taxable": "Imponibile",
-      "ungroupedItems": "Elementi non raggruppati"
+      "ungroupedItems": "Elementi non raggruppati",
+      "itemCount_one": "{{count}} articolo",
+      "itemCount_other": "{{count}} articoli"
     },
     "placeholders": {
       "phaseSection": "per esempio. Scoperta, implementazione, in corso",
@@ -858,7 +898,16 @@
       "shape": "Forma",
       "renderFailed": "Rendering non riuscito.",
       "shapeFailed": "Shaping non riuscito.",
-      "shapingFailed": "Shaping non riuscito."
+      "shapingFailed": "Shaping non riuscito.",
+      "severities": {
+        "error": "Errore"
+      },
+      "statuses": {
+        "idle": "In attesa",
+        "running": "In corso",
+        "success": "Riuscito",
+        "error": "Errore"
+      }
     },
     "tabs": {
       "code": "Codice",

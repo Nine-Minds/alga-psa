@@ -405,7 +405,7 @@ const SECTION_INSPECTOR: DesignerInspectorSchema = {
 
 const createLabelStylePanel = (): DesignerInspectorSchema['panels'][number] => ({
   id: 'label-style',
-  title: 'Label style',
+  title: 'Label text',
   tab: 'style',
   fields: [
     {
@@ -496,6 +496,7 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
           label: 'Label',
           path: 'metadata.label',
           placeholder: 'Invoice #',
+          placeholderIsText: true,
           translation: 'node-label',
         },
         {
@@ -618,6 +619,7 @@ const TEXT_INSPECTOR: DesignerInspectorSchema = {
           label: 'Text',
           path: 'metadata.text',
           placeholder: 'Enter text or {{binding.path}}',
+          placeholderIsText: true,
           enableExpressionInsert: true,
           translation: 'text-content',
         },
@@ -639,6 +641,7 @@ const LABEL_INSPECTOR: DesignerInspectorSchema = {
           label: 'Text',
           path: 'metadata.text',
           placeholder: 'Label',
+          placeholderIsText: true,
         },
       ],
     },
@@ -720,6 +723,7 @@ const ACTION_BUTTON_INSPECTOR: DesignerInspectorSchema = {
           label: 'Label',
           path: 'metadata.label',
           placeholder: 'Button',
+          placeholderIsText: true,
         },
         {
           kind: 'enum',
@@ -755,7 +759,8 @@ const SIGNATURE_INSPECTOR: DesignerInspectorSchema = {
           domId: 'designer-signature-label',
           label: 'Signer label',
           path: 'metadata.signerLabel',
-          placeholder: 'Authorized Signature',
+          placeholder: 'Authorized signature',
+          placeholderIsText: true,
         },
         {
           kind: 'boolean',
@@ -1196,7 +1201,7 @@ const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSch
   discount: {
     type: 'discount',
     label: 'Discount Row',
-    description: 'Displays the total of discounts and credits.',
+    description: 'Displays discount amount.',
     category: 'Content',
     defaults: {
       size: { width: 320, height: 56 },
@@ -1256,7 +1261,7 @@ const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSch
   logo: {
     type: 'logo',
     label: 'Logo',
-    description: 'Your company logo from branding settings.',
+    description: 'Tenant branding asset.',
     category: 'Media',
     defaults: {
       size: { width: 180, height: 72 },

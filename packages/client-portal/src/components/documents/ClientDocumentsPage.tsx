@@ -372,8 +372,8 @@ export default function ClientDocumentsPage() {
                   <CollapseToggleButton
                     id="client-docs-expand-sidebar"
                     isCollapsed={true}
-                    collapsedLabel="Show folders"
-                    expandedLabel="Collapse folders"
+                    collapsedLabel={t('folders.show', { defaultValue: 'Show folders' })}
+                    expandedLabel={t('folders.collapse', { defaultValue: 'Collapse folders' })}
                     expandDirection="right"
                     onClick={() => setIsFolderSidebarCollapsed(false)}
                     className="mx-auto"
@@ -385,8 +385,8 @@ export default function ClientDocumentsPage() {
                       <CollapseToggleButton
                         id="client-docs-collapse-sidebar"
                         isCollapsed={false}
-                        collapsedLabel="Show folders"
-                        expandedLabel="Collapse folders"
+                        collapsedLabel={t('folders.show', { defaultValue: 'Show folders' })}
+                        expandedLabel={t('folders.collapse', { defaultValue: 'Collapse folders' })}
                         expandDirection="right"
                         onClick={() => setIsFolderSidebarCollapsed(true)}
                       />

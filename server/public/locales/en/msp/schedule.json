@@ -91,7 +91,9 @@
       "views": {
         "month": "Month",
         "week": "Week",
-        "day": "Day"
+        "day": "Day",
+        "agenda": "Agenda",
+        "work_week": "Work week"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Busy",
       "close": "Close",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Load more schedules"
   },
   "weeklyEvent": {
     "actions": {
@@ -418,7 +421,8 @@
         "saveSuccess": "User hours saved",
         "saveError": "Failed to save user hours",
         "deleteSuccess": "User availability deleted",
-        "deleteError": "Failed to delete user availability"
+        "deleteError": "Failed to delete user availability",
+        "loadError": "Failed to load user hours"
       },
       "deleteDialog": {
         "title": "Delete user availability",

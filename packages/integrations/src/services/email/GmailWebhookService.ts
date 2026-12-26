@@ -4,6 +4,7 @@
  */
 
 import { EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { describeErrorForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { GmailAdapter } from './providers/GmailAdapter';
 
 export interface GmailPubSubSetupOptions {
@@ -60,7 +61,7 @@ export class GmailWebhookService {
       };
 
     } catch (error: any) {
-      console.error('❌ Failed to register Gmail watch:', error);
+      console.error('❌ Failed to register Gmail watch:', describeErrorForLog(error));
       return {
         success: false,
         error: `Gmail watch registration failed: ${error.message}`
@@ -90,7 +91,7 @@ export class GmailWebhookService {
       return { success: true };
 
     } catch (error: any) {
-      console.error('❌ Failed to remove Gmail webhook:', error);
+      console.error('❌ Failed to remove Gmail webhook:', describeErrorForLog(error));
       return {
         success: false,
         error: `Gmail webhook removal failed: ${error.message}`
@@ -133,7 +134,7 @@ export class GmailWebhookService {
       };
 
     } catch (error: any) {
-      console.error('❌ Error processing Gmail history:', error);
+      console.error('❌ Error processing Gmail history:', describeErrorForLog(error));
       return {
         messageIds: [],
         error: `Failed to process Gmail history: ${error.message}`

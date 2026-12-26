@@ -31,6 +31,14 @@
       "import": "./dist/lib/jobRunnerAccessor.js",
       "types": "./src/lib/jobRunnerAccessor.ts"
     },
+    "./deploymentUrls": {
+      "import": "./dist/lib/deploymentUrls.js",
+      "types": "./src/lib/deploymentUrls.ts"
+    },
+    "./webhookUrl": {
+      "import": "./dist/lib/webhookUrl.js",
+      "types": "./src/lib/webhookUrl.ts"
+    },
     "./features": {
       "import": "./dist/lib/features.js",
       "types": "./src/lib/features.ts"
@@ -111,6 +119,10 @@
       "import": "./dist/lib/numberInput.js",
       "types": "./src/lib/numberInput.ts"
     },
+    "./vaultToken": {
+      "import": "./dist/lib/vaultToken.js",
+      "types": "./src/lib/vaultToken.ts"
+    },
     "./secrets": {
       "import": "./dist/lib/secrets/index.js",
       "types": "./src/lib/secrets/index.ts"
@@ -134,6 +146,10 @@
     "./server": {
       "import": "./dist/server.js",
       "types": "./src/server.ts"
+    },
+    "./posthogConnection": {
+      "import": "./dist/lib/posthogConnection.js",
+      "types": "./src/lib/posthogConnection.ts"
     },
     "./i18n/config": {
       "import": "./dist/lib/i18n/config.js",

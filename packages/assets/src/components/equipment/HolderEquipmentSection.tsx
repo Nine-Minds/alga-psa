@@ -24,6 +24,7 @@ import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
 import { CheckoutHolderChip } from '../checkouts/CheckoutHolderChip';
 import { formatLicenseDate, licenseDetailHref } from '../licenses/licenseUiUtils';
@@ -86,6 +87,7 @@ export function HolderEquipmentSection({
     result && !permissionDenied && !actionError ? (result as HolderEquipmentResult) : null;
 
   const assets = equipment?.assets ?? [];
+  const typeLabel = useAssetTypeLabel(assets.map((row) => row.asset_type));
   const licenseSeats = equipment?.license_seats ?? [];
   const accessories = equipment?.accessories ?? [];
   const components = equipment?.components ?? [];
@@ -215,7 +217,7 @@ export function HolderEquipmentSection({
                           </div>
                         </div>
                         <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-                          {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                          {[typeLabel(row.asset_type), row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
                         </span>
                       </div>
                     );
@@ -263,7 +265,7 @@ export function HolderEquipmentSection({
                         )}
                       </div>
                       <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-                        {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                        {[typeLabel(row.asset_type), row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
                       </span>
                     </button>
                   );

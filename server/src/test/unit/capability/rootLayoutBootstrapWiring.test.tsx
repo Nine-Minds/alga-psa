@@ -110,7 +110,22 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
     // RootLayout bootstraps the asset-checkout rollout flag; the only capability flag read is ticket-conversations'
     // own (through its gate), and its raw value is never bootstrapped.
-    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'ticket-conversations', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
+  });
+
+  it("hands the browser this deployment's PostHog project, read at request time", async () => {
+    vi.stubEnv('POSTHOG_HOST', 'https://eu.i.posthog.com');
+    vi.stubEnv('POSTHOG_KEY', 'phc_eu');
+    try {
+      const provider = findElement(await RootLayout({ children: null }), PostHogProvider);
+      expect((provider!.props as any).connection).toEqual({
+        key: 'phc_eu',
+        host: 'https://eu.i.posthog.com',
+        uiHost: 'https://eu.posthog.com',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('FORCE_CAPABILITIES=co-managed:on reaches the client hook through the layout', async () => {
@@ -132,6 +147,6 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     const state = await renderLayoutProvider('de');
     expect(resolvePublicQuoteRequest).toHaveBeenCalledWith(token);
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'ticket-conversations', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
   });
 });

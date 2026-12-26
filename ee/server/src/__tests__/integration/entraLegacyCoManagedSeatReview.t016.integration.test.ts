@@ -751,7 +751,8 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
       }
     );
 
-    // Preflight endpoint obeys S12 dark posture: omits legacyCoManagedSeatReviews and writes NOTHING
+    // S15 (F041): Preflight endpoint forwards legacyCoManagedSeatReviews (manual-review only)
+    // with readable client names and writes NOTHING to domain/review tables.
     const beforeDry = await snapshotTenantState(env.tenantId);
     const preflight = await runEntraPreflight({
       tenantId: env.tenantId,
@@ -760,11 +761,11 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
       snapshotOverride: joinSnapshot,
     });
     expect(await snapshotTenantState(env.tenantId)).toEqual(beforeDry);
-    expect('legacyCoManagedSeatReviews' in preflight).toBe(false);
-    const serializedPreflight = JSON.stringify(preflight);
-    expect(serializedPreflight).not.toContain('legacyCoManagedSeatReviews');
-    expect(serializedPreflight).not.toContain(siblingActiveLegacy.assignmentId);
-    expect(serializedPreflight).not.toContain(targetInvitedLegacy.assignmentId);
+    expect(preflight.legacyCoManagedSeatReviews.count).toBe(2);
+    expect(
+      preflight.legacyCoManagedSeatReviews.items.map((item) => item.assignmentId).sort()
+    ).toEqual([siblingActiveLegacy.assignmentId, targetInvitedLegacy.assignmentId].sort());
+    expect(preflight.directoryPreview.legacyCoManagedSeatReviews.count).toBe(2);
 
     // Internal server-side dry-run still computes both legacy review items with zero DB writes
     const dryJoin = await runManagedDirectorySyncWithDb(db, {

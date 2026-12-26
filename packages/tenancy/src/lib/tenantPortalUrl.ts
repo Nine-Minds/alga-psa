@@ -1,5 +1,5 @@
 import logger from '@alga-psa/core/logger';
-import { getPortalDomainStatusForTenant } from './portalDomainStatus';
+import { getPortalDomainForTenant } from './portalDomainStatus';
 
 function parseHttpOrigin(candidate: string | undefined): string | null {
   if (!candidate) return null;
@@ -24,11 +24,11 @@ function parseHttpOrigin(candidate: string | undefined): string | null {
  */
 export async function getTenantPortalBaseUrl(tenantId: string): Promise<string | null> {
   try {
-    const portalDomain = await getPortalDomainStatusForTenant(tenantId);
-    if (portalDomain.status === 'active' && portalDomain.domain) {
+    const portalDomain = await getPortalDomainForTenant(tenantId);
+    if (portalDomain?.status === 'active' && portalDomain.domain) {
       const origin = parseHttpOrigin(`https://${portalDomain.domain}`);
       if (origin) return origin;
-    } else if (portalDomain.domain) {
+    } else if (portalDomain?.domain) {
       logger.warn('[tenancy/tenantPortalUrl] Custom portal domain is not active; using the base URL', {
         tenantId,
         status: portalDomain.status,

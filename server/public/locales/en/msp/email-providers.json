@@ -329,7 +329,8 @@
         "pendingConsentEmpty": "Your Microsoft app is waiting for Microsoft 365 administrator approval. Once it is approved in Providers, come back to sign in.",
         "pendingConsentHint": "Your own Microsoft app is still waiting for Microsoft 365 administrator approval.",
         "ownAppPrompt": "Prefer to sign in with your own Microsoft app?",
-        "ownAppSetupLink": "Set it up in Providers"
+        "ownAppSetupLink": "Set it up in Providers",
+        "loadFailed": "Failed to load Microsoft app options"
       },
       "advanced": {
         "title": "Advanced settings",
@@ -1123,7 +1124,8 @@
       "to": "To",
       "contactEmail": "Contact email",
       "deviceName": "device name",
-      "ambiguous": "{{target}} matches at {{count}} clients — not assigned"
+      "ambiguous": "{{target}} matches at {{count}} clients — not assigned",
+      "subjectPlaceholder": "Critical alert (Acme Corp) - EDR detection"
     }
   },
   "errors": {
@@ -1235,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Sender is not on the ticket",
       "reply_outside_sender_audience": "Reply outside the notification audience",
+      "reply_to_named_conversation": "Reply to a named conversation",
       "co_managed_token_refused": "Co-managed reply link refused",
       "co_managed_token_unserved": "Co-managed thread not accepted here",
       "co_managed_sender_unauthenticated": "Co-managed sender not verified"

@@ -171,6 +171,8 @@ function createState(providerType: 'microsoft' | 'google' | 'imap') {
 describe('EmailProviderLifecycleService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Registration needs a public address; setup.ts restores this after each test.
+    process.env.PUBLIC_WEBHOOK_BASE_URL = 'https://psa.example.com';
     mocks.operations.length = 0;
     mocks.secretReads.length = 0;
     mocks.imapOptions.length = 0;

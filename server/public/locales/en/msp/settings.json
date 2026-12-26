@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} unsaved change",
     "unsavedChanges_other": "{{count}} unsaved changes",
     "unsavedChanges_few": "{{count}} unsaved changes",
-    "unsavedChanges_many": "{{count}} unsaved changes"
+    "unsavedChanges_many": "{{count}} unsaved changes",
+    "loadError": "Failed to load escalation configurations",
+    "saveSuccess": "Escalation managers updated successfully",
+    "saveError": "Failed to save escalation managers",
+    "columns": {
+      "board": "Board",
+      "levelManager": "Level {{level}} manager"
+    },
+    "noManager": "None",
+    "title": "Escalation managers",
+    "description": "Configure escalation managers for each board. When a ticket reaches an escalation threshold, the assigned manager will be added to the ticket and notified via in-app notification and email.",
+    "levels": {
+      "title": "Escalation levels:",
+      "label": "Level {{level}}:",
+      "trigger": "Typically triggered at {{percent}}% of SLA time elapsed",
+      "triggerBreach": "Typically triggered at {{percent}}% of SLA time elapsed (breach)",
+      "thresholdsHint": "Escalation thresholds can be configured per priority in each SLA policy's targets."
+    },
+    "noBoards": "No boards found. Create a board first to configure escalation managers.",
+    "refresh": "Refresh"
   },
   "page": {
     "title": "Admin settings"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Failed to revoke invitation",
         "invitationNotFound": "Invitation not found or already used",
         "createContact": "Failed to create contact: {{reason}}",
-        "unknown": "Unknown error"
+        "unknown": "Unknown error",
+        "validateDeletion": "Failed to validate deletion",
+        "deleteUser": "Failed to delete user"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Close",
         "unavailable": "Effective access cannot be checked for this ticket in this edition or setup."
       }
+    },
+    "list": {
+      "unnamedClient": "Unnamed client",
+      "thisUser": "this user"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Working hours must be valid time ranges that end after they start."
       }
     },
-    "loading": "Loading user details..."
+    "loading": "Loading user details...",
+    "errorWithMessage": "Error: {{message}}"
   },
   "teams": {
     "title": "Team management",
@@ -510,9 +536,11 @@
         "deleteFailed": "Failed to delete team",
         "updateName": "Failed to update team name",
         "updateDescription": "Failed to update team description",
-        "saveChanges": "Failed to save changes. Please try again."
+        "saveChanges": "Failed to save changes. Please try again.",
+        "validateDeletion": "Failed to validate team deletion."
       }
-    }
+    },
+    "thisTeam": "this team"
   },
   "ticketing": {
     "title": "Ticket settings",
@@ -684,7 +712,8 @@
           "label": "SLA policy",
           "placeholder": "Select SLA policy",
           "help": "The SLA policy to apply to tickets on this board",
-          "none": "None"
+          "none": "None",
+          "defaultOption": "{{name}} (default)"
         },
         "ticketStatusSetup": {
           "label": "Ticket status setup",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Urgency levels define how quickly the issue needs resolution",
         "priorityDescription": "Priority is calculated from impact and urgency",
         "categories": {
-          "serviceRequest": "Service Request"
+          "serviceRequest": "Service Request",
+          "hardware": "Hardware",
+          "software": "Software",
+          "network": "Network",
+          "security": "Security"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Low (4)",
             "planning": "Planning (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Desktop/Laptop",
+          "networkEquipment": "Network Equipment",
+          "printer": "Printer",
+          "storage": "Storage",
+          "mobileDevice": "Mobile Device",
+          "operatingSystem": "Operating System",
+          "businessApplication": "Business Application",
+          "database": "Database",
+          "emailCollaboration": "Email/Collaboration",
+          "securitySoftware": "Security Software",
+          "customApplication": "Custom Application",
+          "connectivity": "Connectivity",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internet Access",
+          "lanWan": "LAN/WAN",
+          "firewall": "Firewall",
+          "malwareVirus": "Malware/Virus",
+          "unauthorizedAccess": "Unauthorized Access",
+          "dataBreach": "Data Breach",
+          "phishingSpam": "Phishing/Spam",
+          "policyViolation": "Policy Violation",
+          "accountLockout": "Account Lockout",
+          "accessRequest": "Access Request",
+          "newUserSetup": "New User Setup",
+          "softwareInstallation": "Software Installation",
+          "equipmentRequest": "Equipment Request",
+          "informationRequest": "Information Request",
+          "changeRequest": "Change Request"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Failed to update board status",
           "updateDefaultFailed": "Failed to update default board",
           "hasEmailSenderRoute": "Cannot delete board: it has a dedicated outbound email sender route. Clear the board's ticket sender in the board editor first.",
-          "referencedByAutomations": "Cannot delete board: other settings still target it. Point them at another board (or remove them) first."
+          "referencedByAutomations": "Cannot delete board: other settings still target it. Point them at another board (or remove them) first.",
+          "loadSendersFailed": "Could not load ticket senders.",
+          "cannotDelete": "Cannot delete board"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Skip this item",
           "importDifferentName": "Import with different name:",
           "importDifferentOrder": "Import with order {{order}}",
-          "resolve": "Import with resolutions"
+          "resolve": "Import with resolutions",
+          "summary": "Conflict: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "Skipped {{count}} statuses ({{reason}})",
           "importFailed": "Failed to import statuses",
           "defaultRequired": "One status must stay the default — set another status as default instead.",
-          "closedCannotBeDefault": "A closed status cannot be the default for new interactions."
+          "closedCannotBeDefault": "A closed status cannot be the default for new interactions.",
+          "updateFailed": "Failed to update status",
+          "updateDefaultFailed": "Failed to update default status",
+          "deleteFailed": "Failed to delete status",
+          "skippedNames": "Skipped: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "That image is much wider than it is tall. This slot fills square spaces — the wide logo slot is probably the one you want.",
         "expectWide": "That image is close to square. The wide logo slot is for a landscape wordmark — a square mark belongs in the slot above."
-      }
+      },
+      "saveFailed": "Failed to save branding settings"
     },
     "dashboardPreview": {
       "title": "Your client portal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Upcoming",
       "upcomingVisits": "Upcoming visits",
       "welcomeBack": "Welcome back",
-      "workspaceSection": "Workspace"
+      "workspaceSection": "Workspace",
+      "clientName": "Your client"
     },
     "signInPreview": {
       "portalTitle": "Client portal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Enter your password",
         "forgotPassword": "Forgot your password?",
         "mspStaffLogin": "MSP staff? Login here →"
-      }
+      },
+      "clientLogoAlt": "Client logo",
+      "logoAlt": "Logo"
     },
     "domain": {
       "title": "Custom domain",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Custom",
         "description": "Your own colors, edited below."
-      }
+      },
+      "lightPreview": "{{pair}} light",
+      "darkPreview": "{{pair}} dark"
     },
     "custom": {
       "title": "Custom theme",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Applied everywhere unless overridden by a user's personal preference or a client's configured default.",
       "availableLanguages": "Select which languages are available for users to choose from."
+    },
+    "messages": {
+      "defaultUpdated": "Organization default language updated to {{language}}",
+      "updateFailed": "Failed to update organization language settings",
+      "availableUpdateFailed": "Failed to update available languages"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italian",
         "pl": "Polish",
         "pt": "Portuguese",
-        "sv": "Swedish"
+        "sv": "Swedish",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -2758,6 +2842,7 @@
         "recurring_tickets": "Recurring tickets",
         "ticket_followers": "Ticket watchers, links and bundles",
         "comment_time": "Links between ticket comments and time entries",
+        "ticket_conversations": "Named ticket conversations",
         "board_rules": "Ticket closing, notification and escalation rules",
         "canned_responses": "Canned responses",
         "surveys": "Surveys and responses",
@@ -2784,7 +2869,8 @@
         "extensions": "Installed extensions and their data",
         "monitoring_alerts": "Monitoring alerts and alert rules",
         "marketplace_renewals": "Marketplace renewal window rules",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Prices waiting in unfinished price book imports"
       },
       "uncarriedDetails": {
         "notes": "notes",
@@ -3625,7 +3711,30 @@
         "invoice_layout_blocks": "Invoice layout blocks",
         "invoice_layout_rules": "Invoice layout rules",
         "quote_layouts": "Quote layouts",
-        "quote_layout_assignments": "Default quote layouts"
+        "quote_layout_assignments": "Default quote layouts",
+        "contract_buckets": "Contract hour buckets",
+        "contract_bucket_services": "Services that draw from hour buckets",
+        "prepaid_block_terms": "Prepaid block settings",
+        "prepaid_block_issuances": "Prepaid block purchases",
+        "contract_service_defaults": "Contract line service defaults",
+        "unit_pricing_revisions": "Unit quantity and price changes",
+        "assignment_unit_pricing_revisions": "Unit quantity and price changes for one client",
+        "unit_pricing_revision_history": "History of unit changes",
+        "unit_adjustments": "Mid-period unit adjustments",
+        "unit_adjustment_segments": "Steps of mid-period unit adjustments",
+        "service_rate_tiers": "Service rate tiers",
+        "usage_period_totals": "Usage totals by period",
+        "usage_measurement_revisions": "Usage measurement changes",
+        "bucket_usage": "Hour bucket usage",
+        "discounts": "Discounts",
+        "contract_line_discounts": "Contract line discounts",
+        "contract_discount_assignments": "Contract discounts",
+        "tax_holidays": "Tax holidays",
+        "tax_thresholds": "Tax thresholds",
+        "tax_composites": "Parts of combined tax rates",
+        "external_tax_imports": "Imported external tax records",
+        "billing_profile_contacts": "Billing profile contacts",
+        "portal_billing_profile_access": "Portal access to billing profiles"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3687,6 +3796,7 @@
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
         "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
+        "AMP_29_REQUIRED": "This table requires AMP 2.9.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4095,6 +4205,14 @@
         "soldInvoiced": "Of which invoiced",
         "materialsBilled": "Materials billed",
         "materialsUnbilled": "Materials not billed"
+      },
+      "contractUsage": {
+        "title": "Included and prepaid hours, usage and discounts, equal to the package",
+        "buckets": "Bucket hours in all periods: {{used}} used, {{overage}} overage, {{rolledOver}} rolled over.",
+        "bucketsOff": "Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. Past periods stay as they were copied. The current period is recalculated from its entries every night.",
+        "prepaid": "Prepaid hours: {{purchased}} purchased, {{remaining}} left. Blocks waiting to be purchased: {{scheduled}}.",
+        "usage": "Usage totals: {{recorded}} not billed yet, {{billed}} billed.",
+        "discounts": "Discounts: {{number}}."
       },
       "adjustments": {
         "title": "Changed to fit this workspace",
@@ -4704,31 +4822,111 @@
         "refresh": "Refresh",
         "retry": "Retry"
       },
-      "affectedBindingsLabel": "{{count}} affected bindings",
+      "addSourceDialog": {
+        "titleFor": "Add source — {{connection}}",
+        "adding": "Adding..."
+      },
+      "affectedBindingsLabel_one": "{{count}} affected binding",
+      "affectedBindingsLabel_other": "{{count}} affected bindings",
       "badges": {
         "fresh": "Fresh",
-        "stale": "Stale"
+        "stale": "Stale",
+        "failure": "Failure"
+      },
+      "bindingCount_one": "{{count}} binding",
+      "bindingCount_other": "{{count}} bindings",
+      "connectionStatus": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "error": "Error",
+        "pending_setup": "Pending setup"
+      },
+      "coverageStatus": {
+        "complete": "Complete",
+        "none": "None",
+        "partial": "Partial",
+        "unknown": "Unknown"
+      },
+      "dateBasis": {
+        "source_effective": "Effective date from source",
+        "first_observed": "First observed"
       },
       "description": "Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.",
       "emptyConnections": "No marketplace connections configured for this workspace.",
+      "entityFamilies": {
+        "offer": "Offer",
+        "subscription_term": "Subscription term",
+        "pool": "Pool",
+        "assignment": "Assignment",
+        "statement": "Statement"
+      },
       "errors": {
         "inspectFailed": "Failed to inspect marketplace source details.",
-        "loadFailed": "Failed to load marketplace sync health."
+        "loadFailed": "Failed to load marketplace sync health.",
+        "createConnectionFailed": "Failed to create marketplace connection.",
+        "updateStatusFailed": "Failed to update connection status.",
+        "addSourceFailed": "Failed to add source stream.",
+        "retryFailed": "Retry failed."
+      },
+      "examplePlaceholder": "e.g. {{example}}",
+      "failedPages_one": "{{count}} failed/aborted page",
+      "failedPages_other": "{{count}} failed/aborted pages",
+      "feedModes": {
+        "snapshot": "Snapshot",
+        "delta": "Delta"
       },
       "inspection": {
         "affectedBindings": "Affected contract bindings",
+        "bindingColumns": {
+          "authority": "Authority",
+          "client": "Client",
+          "contract": "Contract",
+          "link": "Link",
+          "product": "Product"
+        },
         "loading": "Loading run history, staged pages, and observations...",
         "noObservations": "No observations stored for this source yet.",
         "noRuns": "No ingestion runs recorded for this source yet.",
         "noStagedPages": "No staged pages recorded for the selected run.",
+        "observationColumns": {
+          "subject": "Subject",
+          "measure": "Measure",
+          "quantity": "Quantity / unit",
+          "unitAmount": "Unit amount",
+          "status": "Status",
+          "effective": "Effective / observed"
+        },
         "observations": "Scoped observations",
+        "observedAt": "Observed: {{time}}",
+        "openContract": "Open contract",
+        "pages": {
+          "page": "Page",
+          "status": "Status",
+          "completeness": "Completeness",
+          "window": "Window",
+          "records": "Records",
+          "abortReason": "Abort / failure reason",
+          "action": "Action",
+          "counts": "{{accepted}} accepted / {{deduplicated}} deduped / {{rejected}} rejected",
+          "retry": "Retry page"
+        },
+        "rejections": {
+          "evidence": "Evidence reference",
+          "family": "Family",
+          "field": "Field",
+          "reason": "Reason"
+        },
         "rowRejections": "Row-level rejections",
         "runHistory": "Ingestion run history",
+        "runSummary_one": "{{count}} page · {{accepted}} accepted · {{rejected}} rejected",
+        "runSummary_other": "{{count}} pages · {{accepted}} accepted · {{rejected}} rejected",
         "stagedPages": "Staged pages",
         "title": "Source run inspection"
       },
       "lastSync": "Last successful sync: {{time}}",
       "loading": "Loading marketplace source sync health...",
+      "never": "Never",
+      "noPeriodCovered": "No period covered yet",
       "noProviders": {
         "description": "New connections can be created once a procurement or consumption provider adapter is registered in the Enterprise provider registry. Any existing connections and historical sync evidence remain inspectable below.",
         "title": "No marketplace provider adapters are registered yet"
@@ -4741,16 +4939,62 @@
         "retryCompleted": "Retry finished with status \"{{status}}\" ({{accepted}} records accepted).",
         "sourceCreated": "Source stream added to connection."
       },
-      "openIssuesLabel": "{{count}} open issues",
+      "openIssuesLabel_one": "{{count}} open issue",
+      "openIssuesLabel_other": "{{count}} open issues",
+      "pageStatus": {
+        "staged": "Staged",
+        "committed": "Committed",
+        "aborted": "Aborted"
+      },
       "proFeature": {
         "description": "Marketplace source sync health and subscription feeds require Alga PSA Pro.",
         "title": "Enterprise Edition feature"
       },
       "providerUnregistered": "Adapter not loaded",
+      "quantityAuthority": {
+        "cost_only": "Cost only",
+        "contracted": "Contracted",
+        "procured": "Procured",
+        "assigned": "Assigned"
+      },
       "readOnlyNotice": "You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.",
+      "readerKinds": {
+        "procurement": "Procurement",
+        "consumption": "Consumption"
+      },
+      "rejectedRows_one": "{{count}} rejected row",
+      "rejectedRows_other": "{{count}} rejected rows",
+      "runStatus": {
+        "running": "Running",
+        "completed": "Completed",
+        "failed_retryable": "Failed (retryable)",
+        "failed_auth": "Failed (authentication)",
+        "failed_validation": "Failed (validation)",
+        "failed_conflict": "Failed (conflict)",
+        "interrupted": "Interrupted"
+      },
       "secretRefsLabel": "Secret refs: {{slots}}",
       "setupDialog": {
-        "title": "Add marketplace connection"
+        "title": "Add marketplace connection",
+        "create": "Create connection",
+        "provider": "Provider",
+        "connectionName": "Connection name",
+        "connectionNamePlaceholder": "e.g. Primary distributor feed",
+        "secretRefsNotice": "Tenant-scoped secret reference names only — never paste raw API keys or passwords.",
+        "optionalField": "{{label}} (optional)",
+        "initialStream": "Optional initial source stream"
+      },
+      "sourceFields": {
+        "stream": "Stream",
+        "accountScope": "Account scope",
+        "providerNamespace": "Provider namespace"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Connection inactive",
+        "source_inactive": "Source inactive",
+        "never_completed_authoritatively": "Never fully synced",
+        "stale_window_exceeded": "Not synced within the allowed time",
+        "explicit_stale_observation": "Marked as stale by the provider"
       },
       "summary": {
         "activeConnections": "Active connections",
@@ -4768,7 +5012,15 @@
         "lastSync": "Last successful sync",
         "source": "Source / stream"
       },
-      "title": "Marketplace source sync health"
+      "title": "Marketplace source sync health",
+      "valueStatus": {
+        "present": "Present",
+        "explicitZero": "Explicit zero",
+        "missing": "Missing",
+        "unsupported": "Unsupported",
+        "stale": "Stale",
+        "removed": "Removed"
+      }
     }
   },
   "orgChart": {
@@ -5067,7 +5319,9 @@
         "percentRange": "Must be between 0 and 200",
         "policyNameRequired": "Policy name is required",
         "targetRequired": "At least one priority should have a response or resolution time target"
-      }
+      },
+      "editTitle": "Edit SLA policy",
+      "createTitle": "Create SLA policy"
     },
     "policyList": {
       "actions": {
@@ -5214,7 +5468,14 @@
         "addHoliday": "Failed to add holiday",
         "deleteHoliday": "Failed to delete holiday"
       }
-    }
+    },
+    "loading": {
+      "policies": "Loading SLA policies...",
+      "businessHours": "Loading business hours...",
+      "pauseRules": "Loading pause settings...",
+      "escalation": "Loading escalation settings..."
+    },
+    "subtitle": "Configure service level agreement policies, business hours, and pause rules"
   },
   "clientPortalLanguage": {
     "title": "Client portal language",
@@ -5332,7 +5593,12 @@
     "description": "Let AI agents sign in to AlgaPSA and act with the roles you give them.",
     "errors": {
       "load": "Failed to load MCP settings.",
-      "update": "Failed to update MCP settings."
+      "update": "Failed to update MCP settings.",
+      "notAvailable": "MCP settings aren't available here. The MCP server may be turned off.",
+      "sessionExpired": "Your session expired. Sign in again.",
+      "status": "Something went wrong ({{status}}).",
+      "popupBlocked": "Popup blocked — allow popups for this site and try again.",
+      "connectFailed": "Connect failed."
     },
     "status": {
       "active": "Active",
@@ -5370,7 +5636,8 @@
         "audienceWhy": "Tokens your provider issued to other apps won't be accepted here.",
         "subjectClaimHelp": "Leave blank unless your provider tells you otherwise.",
         "issuer": "Issuer",
-        "jwksUri": "Signing keys URL"
+        "jwksUri": "Signing keys URL",
+        "subjectClaimPlaceholder": "azp (default)"
       },
       "actions": {
         "add": "Add provider"
@@ -5923,7 +6190,8 @@
     },
     "errors": {
       "saveFailed": "Failed to save settings"
-    }
+    },
+    "updateFailed": "Failed to update client portal default language"
   },
   "enums": {
     "locale": {

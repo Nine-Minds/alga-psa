@@ -474,9 +474,12 @@ const InteractionTypesSettings: React.FC = () => {
                     <div>
                       <h4 className="font-medium">{conflict.referenceItem.type_name}</h4>
                       <p className="text-sm text-muted-foreground">
-                        Conflict: {conflict.conflictType === 'name'
-                          ? t('interactions.types.dialog.conflicts.nameConflict')
-                          : t('interactions.types.dialog.conflicts.orderConflict', { order: conflict.referenceItem.display_order })}
+                        {t('interactions.types.dialog.conflicts.summary', {
+                          defaultValue: 'Conflict: {{reason}}',
+                          reason: conflict.conflictType === 'name'
+                            ? t('interactions.types.dialog.conflicts.nameConflict')
+                            : t('interactions.types.dialog.conflicts.orderConflict', { order: conflict.referenceItem.display_order }),
+                        })}
                       </p>
                     </div>
                     

@@ -99,6 +99,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/tickets/src/actions/ticketImportActions.ts', 'CSV import: the dialog matches names itself and offers each board its own family'],
   // Project-task priorities are a different family of rows (item_type 'project_task').
   ['packages/projects/src/actions/phaseTaskImportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
+  ['packages/projects/src/lib/recordsImport/projectTaskImportReferences.ts', 'project-task priorities (item_type project_task): checks that the one a row names still exists'],
   ['packages/projects/src/actions/projectTaskExportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
   // Delete dialogs name the rows that block a deletion; nothing is offered as a choice.
   ['packages/core/src/config/deletion/index.ts', 'names the subcategories blocking a category delete; offers no list to choose from'],
@@ -135,6 +136,7 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/notifications/boardUnassignedEscalationSweep.ts', DISPLAY_JOIN],
+  ['shared/lib/projects/projectTaskWriteCore.ts', `${DISPLAY_JOIN} (the priority name of a deleted project task)`],
 ]);
 
 /** Files that may write a ticket's board-owned fields directly. */

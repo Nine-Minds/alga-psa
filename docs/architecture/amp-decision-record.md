@@ -103,9 +103,11 @@ six-entity roster above.
    and the others of AMP 2.8 (2026-12-22) are separate from the core `products`, `vendor_products`,
    `stock_locations` and `product_stock`, which import another system's lists and match them by SKU. A native
    record needs every field and never a guess, as with `billing_contracts` and `contracts`. A pointer to one of
-   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). What the format still
-   leaves out is planned in three more minors: contract buckets, usage totals and discounts (2.9), contract
-   templates (2.10), marketplace pricing (2.11). Each can be released on its own.
+   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). AMP 2.9 (2026-12-24) added
+   contract buckets, prepaid blocks, usage totals, discounts and special tax rules. Where the product has such a pointer
+   without a kind, the exporter looks the type up (`lookedUpLinks.ts`) and fills the reference that fits. What the format
+   still leaves out is planned in two more minors: contract templates (2.10) and marketplace pricing (2.11). Each can be
+   released on its own.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk

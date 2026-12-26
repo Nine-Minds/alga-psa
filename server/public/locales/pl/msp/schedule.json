@@ -91,7 +91,9 @@
       "views": {
         "month": "Miesiąc",
         "week": "Tydzień",
-        "day": "Dzień"
+        "day": "Dzień",
+        "agenda": "Agenda",
+        "work_week": "Tydzień roboczy"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Zajęty",
       "close": "Zamknij",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Wczytaj więcej terminów"
   },
   "weeklyEvent": {
     "actions": {
@@ -418,7 +421,8 @@
         "saveSuccess": "Zapisano godziny użytkownika",
         "saveError": "Nie udało się zapisać godzin użytkownika",
         "deleteSuccess": "Dostępność użytkownika została usunięta",
-        "deleteError": "Nie udało się usunąć dostępności użytkownika"
+        "deleteError": "Nie udało się usunąć dostępności użytkownika",
+        "loadError": "Nie udało się wczytać godzin użytkownika"
       },
       "deleteDialog": {
         "title": "Usuń dostępność użytkownika",

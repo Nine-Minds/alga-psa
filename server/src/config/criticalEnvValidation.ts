@@ -261,7 +261,7 @@ export async function validateSecretUniqueness(): Promise<void> {
     }
 
     // Check if Vault provider is configured
-    if (process.env.VAULT_ADDR && process.env.VAULT_TOKEN) {
+    if (process.env.VAULT_ADDR && (process.env.VAULT_TOKEN_FILE || process.env.VAULT_TOKEN)) {
       try {
         const { loadVaultSecretProvider } = await import('@alga-psa/core/secrets');
         const vaultProvider = await loadVaultSecretProvider();

@@ -91,7 +91,9 @@
       "views": {
         "month": "Monat",
         "week": "Woche",
-        "day": "Tag"
+        "day": "Tag",
+        "agenda": "Agenda",
+        "work_week": "Arbeitswoche"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Beschäftigt",
       "close": "Schließen",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Weitere Termine laden"
   },
   "weeklyEvent": {
     "actions": {
@@ -418,7 +421,8 @@
         "saveSuccess": "Benutzerstunden gespeichert",
         "saveError": "Benutzerstunden konnten nicht gespeichert werden",
         "deleteSuccess": "Benutzerverfügbarkeit gelöscht",
-        "deleteError": "Benutzerverfügbarkeit konnte nicht gelöscht werden"
+        "deleteError": "Benutzerverfügbarkeit konnte nicht gelöscht werden",
+        "loadError": "Benutzerstunden konnten nicht geladen werden"
       },
       "deleteDialog": {
         "title": "Benutzerverfügbarkeit löschen",

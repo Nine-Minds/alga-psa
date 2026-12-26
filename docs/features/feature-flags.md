@@ -333,20 +333,26 @@ Controls access to the AlgaPay payment connection and collection integration acr
 - When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection, delegation, staff operations/refund/review-queue, client-portal payer, and MSP billing-profile autopay server action refuses before checking permissions or touching persistence. The Client Portal Payment Methods tab, Invoices tab, and MSP Client Billing Profiles render zero AlgaPay UI and fire zero AlgaPay server calls, preserving exact pre-S13 direct-provider and non-autopay behavior. The Invoice Preview Panel renders zero AlgaPay collection banners or timelines and fires zero AlgaPay delegation or timeline queries. `finalizeInvoiceWithKnex` creates zero `algapay_invoice_delegations` and zero `algapay_command_outbox` rows, and email/copy-link/pay-link/client-portal surfaces preserve exact pre-S7 behavior (portal-only or `online-payments-off` for delegated rows; never exposing AlgaPay URLs or retry controls). `SendInvoiceEmailDialog` omits the Delivery Method selector, and both `sendInvoiceEmailAction` and `InvoiceEmailHandler` execute the exact pre-S8 local send path (zero `algapay_delivery_records` written, zero AlgaPay delivery calls, Resend webhook AlgaPay status reporting is a no-op). Non-delegated invoices and unconnected tenants experience zero behavior changes; if an existing pre-rollback connection or delegation already exists, the sync engine, money posting handlers, and mutation guard continue to drain outcomes and reconcile those existing obligations safely without creating any new delegations or exposing UI surfaces.
 - When enabled: Users with operational billing/AlgaPay permissions (`algapay:manage_connection`, `algapay:refund`, `algapay:withdraw`, `invoice:read`, or `billing:read`) can access Billing → Payments in both Essentials (CE) and Pro (EE) to monitor sync health, operational alerts, collections (upcoming, pending ACH without dunning, settled, failed/returned recovery, disputes, refunds, separate fee totals), merchant payouts with linked invoice detail, and the manual review queue with immutable resolution history, and execute permissioned refunds (`algapay:refund`) and withdrawals (`algapay:withdraw`) audited with initiator and reason while enforcing tenant and client-scope boundaries server-side. Connection management (onboarding, fees/capabilities review, default merchant switching, transfer/reconciliation, and disconnect) remains strictly gated to `algapay:manage_connection`. Users without any of those permissions do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Finalizing an eligible positive invoice evaluates MSP → client → billing profile → invoice preferences, capabilities, currency, and granular data-sharing consent, atomically recording one delegation and one `payment_request.publish` outbox command with zero remote calls inside the transaction (and wiring `collection.mode: 'automatic'`, `authorization_reference`, and `scheduled_for` when the profile holds an active AlgaPay authorization). Once published by the outbound sync engine, email, copy-link, `/pay/<token>`, and client portal surfaces return the stored revocable `hosted_url` independent of any public PSA origin (enforcing billing-profile permissions server-side for portal users), or surface a clear pending/payment-pending/expired/withdrawal-pending/reconciliation-required state without ever substituting a direct Stripe session. Permitted client-portal payers and authorized MSP staff (`billing:read` / `billing:update`) can manage saved payment methods and autopay consent strictly on AlgaPay's hosted payer surface (no card/bank credentials ever enter PSA), configure per-profile approval caps, schedule timing (`due_date` vs `finalization`), and advance notice days, approve individual above-cap invoices for their exact revision/amount/currency (invalidated automatically on invoice amendment or withdrawal), and revoke consent immediately (deferring subsequent fresh or replayed automatic debit confirmations with zero reservations). Existing direct-provider Stripe mandates remain pinned to `direct` with their controls intact and never overlap with AlgaPay. Interactive (`sendInvoiceEmailAction`), scheduled/batch (`InvoiceEmailHandler`), and automatic invoice sends evaluate the shared S8 delivery policy (`automatic`, `local`, `delegated`, `nonpayment`), preferring a configured local sender, falling back to authorized AlgaPay delegated delivery when local mail is absent and capabilities/sharing consent allow (surfacing structured incompatibilities such as `pdf_transfer_prohibited` before dispatch), enforcing one owner per communication with stable `send_reference` across retries vs. fresh `send_reference` + incremented `resend_count` on intentional resend, checking `GET /v1/deliveries/{send_reference}` before any retry/fallback on ambiguous timeouts, publishing client portal documents only after acknowledgement, and syncing `delivered`/`bounced`/`delayed` statuses bidirectionally with AlgaPay. Every mutation path on a delegated invoice runs through the single canonical guard: active attempt reservations block conflicting edits/credits/voids/unfinalizes/reversals while real outside payments are accepted immediately, flagged on mismatch, and hold authority renewal until reconciled; compatible balance changes enqueue `PATCH` with `If-Match`; voids, full credits, and unfinalizes queue `/withdraw` with `If-Match`; and staff inspecting a delegated invoice see effective vs. pending balance alongside permission-gated refresh, reconcile, renew, and withdraw controls. Incoming AlgaPay money events and snapshot repairs settle and reverse gross receivables at most once via `recordExternalPayment` / `reverseExternalPayment` (deduplicated by transaction and allocation IDs), record processing/return/payout fees separately, preserve immutable correction history referencing `original_transaction_id`, suppress reminders/overdue transitions/competing checkout while ACH is pending, export cleanly to connected QBO/Xero without echo, emit single post-commit workflow events, and quarantine currency, identity, balance, overpayment, non-payable, and over-reversal conflicts in `algapay_reconciliation_discrepancies` with append-only history. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
 
-### 15. `release-v2-0-feature`
-Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)). The
-2.0 release shipped with it: the projects Timeline and the `co-managed` capability no longer read
-it, so turning it on for a tenant affects ticket conversations only.
+### 15. `ticket-conversations`
+Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
+has the same name. It replaces the 2.0 release flag `release-v2-0-feature`, which nothing reads any
+more, so tenants targeted by that flag are not admitted. Create the flag in PostHog before enabling
+the first tenant; until then the capability stays closed.
 
 **Affected Areas:**
 - **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
-  eligible, so the flag alone admits it; it is not served until its participation resolver is
-  registered. No conversation UI exists yet.
+  eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
+  row, whatever the flag says. No conversation UI, action or route exists yet.
 
 **Behavior:**
 - When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
-- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
+- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
+  `served: true` once it has a conversation).
+- Turning the flag off again stops new conversations; stored ones stay readable.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
+- Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
+  `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
+  and below Pro. It does not read the flag, and the flag does not open it.
 
 ### 16. `marketplace-core`
 Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscription Core user-facing surfaces, including Integration Settings source sync health and the Billing actionable issue queue (S16), Workflow Designer / Events Catalog triggers for marketplace reconciliation issues (S14) and subscription renewal/cancellation lead windows (S15), and the optional customer-safe invoice licence breakdown on PDFs, previews, custom templates, and the Client Portal (S18).
@@ -416,13 +422,13 @@ route and the middleware exemption all derive from it, so adding a capability is
 row in the seed table. `co-managed` and `co-managed-seat` shipped with 2.0 and carry no release
 flag. A gate may declare one (`featureFlag` in its seed row, or `registerCapabilityGate`) while a
 capability is rolling out, and then `admits` is flag AND eligibility; `ticket-conversations` does,
-on `release-v2-0-feature`.
+on `ticket-conversations`.
 
 | Capability | Admits | Serves |
 | --- | --- | --- |
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
-| `ticket-conversations` | every tenant (a constant `true` seeded in core, no SQL), so `release-v2-0-feature` alone admits it | unregistered until the conversations package registers it; an admitted tenant is meanwhile not served (`resolver-unregistered`) |
+| `ticket-conversations` | every tenant (a constant `true` seeded in core, no SQL), so the `ticket-conversations` flag alone admits it | a tenant with at least one `conversations` row (registered by `@alga-psa/conversations/server`) |
 
 **Seat surfaces on the hot path.** With no release flag to answer first, the seat surfaces ask
 `serves('co-managed-seat')` only where the authorization facts loaded with the reader say a seat
@@ -484,7 +490,8 @@ evaluation sends).
 caller's own tenant decision and reasons with `Cache-Control: no-store`, or the standard 404
 while the gate is closed. An unknown key gets the same 404, so the probe cannot be used to list
 capabilities. It accepts no parameters. With the flag on, `/api/v1/capabilities/ticket-conversations`
-answers `admitted: true, served: false` (`reasons.served: resolver-unregistered`).
+answers `admitted: true, served: false` (`reasons.served: not-participating`) until the tenant has a
+conversation.
 
 **Kill switch `FORCE_CAPABILITIES`** (server env): comma-separated `key:on|off`, e.g.
 `co-managed:off` or `ticket-conversations:off`. A malformed value on a known key forces that capability off. It overrides the

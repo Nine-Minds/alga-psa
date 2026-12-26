@@ -38,6 +38,10 @@ function recordingTrx() {
         call.where.push(...args);
         return builder;
       },
+      whereNotNull: (...args: unknown[]) => {
+        call.where.push(...args);
+        return builder;
+      },
       orWhereIn: () => builder,
       orWhere: () => builder,
       pluck: async () => [],
@@ -68,6 +72,20 @@ describe('deleteTicketChildRecords', () => {
     expect(submissions[0].where).toEqual([{ created_ticket_id: 'ticket-1' }]);
     expect(submissions[0].update).toMatchObject({ created_ticket_id: null });
     expect(typeof submissions[0].update?.updated_at).toBe('string');
+  });
+
+  it('removes named threads before the ticket-owned conversations they reference', async () => {
+    const { trx, calls } = recordingTrx();
+
+    await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
+
+    const deleted = calls.filter((call) => call.deleted);
+    const threads = deleted.findIndex((call) => call.table === 'comment_threads');
+    const conversations = deleted.findIndex((call) => call.table === 'conversations');
+    expect(threads).toBeGreaterThan(-1);
+    expect(conversations).toBeGreaterThan(threads);
+    expect(deleted[threads].where).toEqual([{ ticket_id: 'ticket-1' }, 'conversation_id']);
+    expect(deleted[conversations].where).toEqual([{ owner_type: 'ticket', owner_id: 'ticket-1' }]);
   });
 
   it('still removes the child rows that block the ticket delete', async () => {

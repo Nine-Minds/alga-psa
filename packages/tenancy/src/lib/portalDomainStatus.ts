@@ -44,6 +44,18 @@ function formatResponse(record: PortalDomain | null, canonicalHost: string): Por
   };
 }
 
+/**
+ * The tenant's registered domain, or null. Unlike the status below it needs no
+ * NEXTAUTH_URL, so background services without a web address can call it.
+ */
+export async function getPortalDomainForTenant(tenantId: string): Promise<PortalDomain | null> {
+  const { knex, tenant } = await createTenantKnex(tenantId);
+  if (!tenant) {
+    throw new Error('Tenant context is required to read the portal domain');
+  }
+  return getPortalDomain(knex, tenant);
+}
+
 export async function getPortalDomainStatusForTenant(tenantId: string): Promise<PortalDomainStatusResponse> {
   const { knex, tenant } = await createTenantKnex(tenantId);
 

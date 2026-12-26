@@ -23,6 +23,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/tenancy": "*",
     "posthog-node": "^4.18.0",

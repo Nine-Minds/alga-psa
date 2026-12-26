@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "Votre application Microsoft attend l'approbation d'un administrateur Microsoft 365. Une fois approuvée dans Fournisseurs, revenez pour vous connecter.",
         "pendingConsentHint": "Votre propre application Microsoft attend encore l'approbation d'un administrateur Microsoft 365.",
         "ownAppPrompt": "Préférez-vous vous connecter avec votre propre application Microsoft ?",
-        "ownAppSetupLink": "La configurer dans Fournisseurs"
+        "ownAppSetupLink": "La configurer dans Fournisseurs",
+        "loadFailed": "Échec du chargement des options d’application Microsoft"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "À",
       "contactEmail": "e-mail du contact",
       "deviceName": "nom de l’appareil",
-      "ambiguous": "{{target}} correspond à {{count}} clients — aucune attribution"
+      "ambiguous": "{{target}} correspond à {{count}} clients — aucune attribution",
+      "subjectPlaceholder": "Alerte critique (Acme Corp) - Détection EDR"
     }
   },
   "errors": {
@@ -1235,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "L'expéditeur ne figure pas sur le ticket",
       "reply_outside_sender_audience": "Réponse hors de l'audience de la notification",
+      "reply_to_named_conversation": "Réponse à une conversation nommée",
       "co_managed_token_refused": "Lien de réponse de cogestion refusé",
       "co_managed_token_unserved": "Fil de cogestion non accepté ici",
       "co_managed_sender_unauthenticated": "Expéditeur de cogestion non vérifié"

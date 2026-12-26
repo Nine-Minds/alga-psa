@@ -220,18 +220,18 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
   const { formatCalendarDate } = useFormatters();
   const formatDate = useCallback(
     (date: string | { toString(): string } | undefined | null) => {
-      if (!date) return 'N/A';
+      if (!date) return t('quotes.document.notAvailable', { defaultValue: 'N/A' });
       try {
         const dateStr = typeof date === 'string' ? date : date.toString();
         if (Number.isNaN(new Date(dateStr).getTime())) {
-          return 'Invalid date';
+          return t('quotes.document.invalidDate', { defaultValue: 'Invalid date' });
         }
         return formatCalendarDate(dateStr, DOCUMENT_DATE_OPTIONS);
       } catch {
-        return 'Invalid date';
+        return t('quotes.document.invalidDate', { defaultValue: 'Invalid date' });
       }
     },
-    [formatCalendarDate],
+    [formatCalendarDate, t],
   );
 
   // quote_date / valid_until are calendar dates stored as UTC midnight. Reduce to the

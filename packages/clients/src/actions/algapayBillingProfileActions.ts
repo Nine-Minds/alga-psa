@@ -42,6 +42,27 @@ export type MspAlgaPayBillingProfileActionError = ActionMessageError | ActionPer
 const ALGAPAY_FEATURE_FLAG = 'alga-pay';
 const KEY = 'msp/clients:errors.algapay';
 
+// The profile helper reuses one code for several refusals, so its keys follow the message.
+const PROFILE_REFUSAL_KEYS: Record<string, string> = {
+  'Permission denied: Cannot read AlgaPay auto-pay settings': 'readPermissionDenied',
+  'Permission denied: Cannot manage AlgaPay auto-pay settings': 'managePermissionDenied',
+  'AlgaPay is not configured for this installation.': 'notConfigured',
+  'Billing profile not found.': 'profileNotFound',
+  'This billing profile has an active direct auto-pay mandate.': 'directMandateActive',
+  'AlgaPay connection is not ready.': 'connectionNotReady',
+  'AlgaPay connection belongs to a different installation; complete authorized installation transfer before continuing.': 'connectionOtherInstallation',
+  'AlgaPay connection requires snapshot repair before starting payer sessions.': 'connectionNeedsRepair',
+  'No online payment methods are enabled on this AlgaPay connection.': 'noPaymentMethods',
+  'AlgaPay auto-pay is not enabled on this connection.': 'autopayNotEnabled',
+  'AlgaPay connection lacks required customer write permission.': 'customerWriteMissing',
+  'AlgaPay connection credentials are unavailable.': 'credentialsUnavailable',
+  'AlgaPay connection credentials could not be read.': 'credentialsUnreadable',
+  'AlgaPay connection is fenced as a stale writer; complete authorized transfer before continuing.': 'connectionStaleWriter',
+  'AlgaPay connection has been revoked.': 'connectionRevoked',
+  'AlgaPay returned an invalid hosted payer session URL.': 'invalidSessionUrl',
+  'No AlgaPay authorization exists for this billing profile.': 'authorizationMissing',
+};
+
 const profileTargetSchema = z
   .object({
     clientId: z.string().uuid(),
@@ -66,11 +87,12 @@ const revokeConsentSchema = profileTargetSchema
   .strict();
 
 function mapActionError(error: unknown): MspAlgaPayBillingProfileActionError {
+  const refusalKey = error instanceof Error ? PROFILE_REFUSAL_KEYS[error.message] : undefined;
   if (error instanceof Error && error.message.includes('Permission denied')) {
-    return permissionError(error.message, `${KEY}.permissionDenied`);
+    return permissionError(error.message, refusalKey && `${KEY}.${refusalKey}`);
   }
   if (error instanceof MspAlgaPayProfileError) {
-    return actionError(error.message, `${KEY}.${error.code}`);
+    return actionError(error.message, refusalKey && `${KEY}.${refusalKey}`);
   }
   if (isAlgaPayConfigError(error)) {
     return actionError('AlgaPay is not configured for this installation.', `${KEY}.notConfigured`);
@@ -183,7 +205,7 @@ export const updateMspBillingProfileAlgaPayPolicyAction = withAuth(
 
     const parsed = updatePolicySchema.safeParse(input);
     if (!parsed.success) {
-      return actionError('Invalid AlgaPay auto-pay policy settings.', `${KEY}.invalidInput`);
+      return actionError('Invalid AlgaPay auto-pay policy settings.', `${KEY}.invalidPolicy`);
     }
 
     try {

@@ -128,7 +128,22 @@
     "downgrade": "Gradeer af"
   },
   "addOns": {
-    "title": "Byvoegings"
+    "title": "Byvoegings",
+    "startCheckoutFailed": "Kon nie die betaalproses vir {{name}} begin nie.",
+    "cancelFailed": "Kon nie die byvoeging {{name}} kanselleer nie.",
+    "enterprise": {
+      "description": "Aktiveer Microsoft Entra-sinchronisasie vir huurderopsporing, kliëntkartering, kontaksinchronisasie, veldsinchronisasie en rekonsiliasiewerkvloeie.",
+      "addTitle": "Voeg Enterprise by",
+      "addBody": "Koop die Enterprise-byvoeging om Microsoft Entra-sinchronisasie vir hierdie huurder te aktiveer.",
+      "activeTitle": "Enterprise-byvoeging is aktief",
+      "activeBody": "Microsoft Entra-sinchronisasie is vir hierdie huurder beskikbaar."
+    },
+    "checkoutTitle": "Betaling vir {{name}}",
+    "checkoutBody": "Voltooi die betaling om hierdie byvoeging vir u huurder te aktiveer.",
+    "cancelTitle": "Kanselleer die byvoeging {{name}}?",
+    "cancelBody": "Dit sal hierdie huurder se intekening op die byvoeging {{name}} kanselleer.",
+    "cancelAccessNote": "Toegang word steeds deur die aktiewe byvoegingsinskrywing beheer en kan eindig wanneer Stripe die kansellasie bevestig.",
+    "removed": "Byvoeging {{name}} verwyder"
   },
   "aiAssistant": {
     "statusActive": "Aktief",
@@ -196,7 +211,14 @@
     "paidOn": "Betaal op {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Bekyk PDF",
-    "noInvoices": "Geen fakture gevind nie"
+    "noInvoices": "Geen fakture gevind nie",
+    "statuses": {
+      "draft": "Konsep",
+      "open": "Oop",
+      "paid": "Betaal",
+      "uncollectible": "Oninbaar",
+      "void": "Ongeldig"
+    }
   },
   "dangerZone": {
     "title": "Gevaarsone",
@@ -312,7 +334,18 @@
     "retrying": "Probeer tans weer...",
     "close": "Sluit",
     "previewFailed": "Die opgraderingsbesonderhede kon nie gelaai word nie.",
-    "startFailed": "Die opgradering kon nie begin word nie."
+    "startFailed": "Die opgradering kon nie begin word nie.",
+    "steps": {
+      "preflight": "Werkruimte word nagegaan",
+      "backfillSeeds": "Verstekdata word bygevoeg",
+      "rbacDelta": "Rolle en toestemmings word bygewerk",
+      "clientBackfill": "Kliënte word bygewerk",
+      "slaParity": "SLA’s word opgestel",
+      "coManaged": "Toegang vir gesamentlike bestuur word opgestel",
+      "stripeSwap": "Intekening word bygewerk",
+      "flip": "Skakel oor na AlgaPSA",
+      "verify": "Finale kontroles word uitgevoer"
+    }
   },
   "downgradeDialog": {
     "title": "Gradeer na Solo af",
@@ -426,6 +459,24 @@
       "empty": "Nog geen verbruik aangeteken nie.",
       "loading": "Laai tans…",
       "loadMore": "Laai meer"
+    },
+    "status": {
+      "none": "Geen",
+      "active": "Aktief",
+      "trialing": "In proeftydperk",
+      "pastDue": "Agterstallig",
+      "canceled": "Gekanselleer",
+      "unpaid": "Onbetaal"
+    },
+    "features": {
+      "chat": "Klets",
+      "chatTitle": "Kletstitel",
+      "emailReplyAck": "Erkenning van e-posantwoorde",
+      "emailRuleClassifier": "Klassifiseerder van e-posreëls",
+      "opportunityDrafting": "Opstel van geleenthede",
+      "workflowInference": "Werkvloei-inferensie",
+      "inventoryClassifier": "Voorraadklassifiseerder",
+      "documentAssist": "Dokumenthulp"
     }
   },
   "communityEdition": {

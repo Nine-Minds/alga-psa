@@ -123,6 +123,10 @@ export const SEARCH_CLIENT_RESOURCES = [...new Set(Object.values(SEARCH_TYPE_RES
  * The SQL predicate and the per-row visibility verifier both consume this value, so the
  * restriction is enforced in both layers without an `isInternal` shortcut to audit.
  *
+ * It carries client and board limits only. Relationship rules (`own`, `assigned`, `managed`,
+ * `same_team`, ...) and contact visibility are not in it, so it is not sufficient to read ticket
+ * rows: `prepareSearchVisibility` applies the ticket read policy.
+ *
  * Unrestricted users stay on `{ mode: 'all' }`: in a tenant with no published bundle assignment the
  * cached tenant probe is the only query (no subject load, no rule load, no `clients` scan, no
  * UUID array bound into the search query).
@@ -155,9 +159,11 @@ export async function resolveClientAccess(
 
 /**
  * The search principal for `user`, with its client and board restriction resolved by
- * `resolveClientAccess`. Every reader of `app_search_index` outside `runAppSearch` (smart search,
- * the chat search tool) builds its principal here, so none of them can fall back to an
- * unrestricted principal for a narrowed user.
+ * `resolveClientAccess`, for readers of `app_search_index` outside `runAppSearch` (smart search).
+ *
+ * Client and board limits are not sufficient to read ticket rows, and the query layer returns none
+ * for this principal as is. A reader of tickets either goes through `runAppSearch`, or calls
+ * `prepareSearchVisibility`, or admits ticket IDs through the ticket read policy itself.
  */
 export async function resolveSearchPrincipal(
   knex: Knex,

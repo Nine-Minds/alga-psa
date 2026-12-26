@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} osparad ändring",
     "unsavedChanges_other": "{{count}} osparade ändringar",
     "unsavedChanges_few": "{{count}} osparade ändringar",
-    "unsavedChanges_many": "{{count}} osparade ändringar"
+    "unsavedChanges_many": "{{count}} osparade ändringar",
+    "loadError": "Det gick inte att läsa in eskaleringsinställningarna",
+    "saveSuccess": "Eskaleringsansvariga har uppdaterats",
+    "saveError": "Det gick inte att spara eskaleringsansvariga",
+    "columns": {
+      "board": "Tavla",
+      "levelManager": "Ansvarig för nivå {{level}}"
+    },
+    "noManager": "Ingen",
+    "title": "Eskaleringsansvariga",
+    "description": "Ange eskaleringsansvariga för varje tavla. När ett ärende når en eskaleringströskel läggs den tilldelade ansvariga till i ärendet och aviseras i appen och via e-post.",
+    "levels": {
+      "title": "Eskaleringsnivåer:",
+      "label": "Nivå {{level}}:",
+      "trigger": "Utlöses vanligen när {{percent}} % av SLA-tiden har gått",
+      "triggerBreach": "Utlöses vanligen när {{percent}} % av SLA-tiden har gått (SLA-brott)",
+      "thresholdsHint": "Eskaleringströsklar kan ställas in per prioritet i målen för varje SLA-policy."
+    },
+    "noBoards": "Inga tavlor hittades. Skapa först en tavla för att ange eskaleringsansvariga.",
+    "refresh": "Uppdatera"
   },
   "page": {
     "title": "Administrationsinställningar"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Det gick inte att återkalla inbjudan",
         "invitationNotFound": "Inbjudan hittades inte eller har redan använts",
         "createContact": "Det gick inte att skapa kontakten: {{reason}}",
-        "unknown": "Okänt fel"
+        "unknown": "Okänt fel",
+        "validateDeletion": "Det gick inte att kontrollera om användaren kan raderas",
+        "deleteUser": "Det gick inte att radera användaren"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Stäng",
         "unavailable": "Effektiv åtkomst kan inte kontrolleras för det här ärendet i den här utgåvan eller konfigurationen."
       }
+    },
+    "list": {
+      "unnamedClient": "Namnlös kund",
+      "thisUser": "den här användaren"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Arbetstiderna måste vara giltiga tidsintervall som slutar efter att de börjar."
       }
     },
-    "loading": "Läser in användaruppgifter…"
+    "loading": "Läser in användaruppgifter…",
+    "errorWithMessage": "Fel: {{message}}"
   },
   "teams": {
     "title": "Teamhantering",
@@ -510,9 +536,11 @@
         "deleteFailed": "Det gick inte att radera teamet",
         "updateName": "Det gick inte att uppdatera teamnamnet",
         "updateDescription": "Det gick inte att uppdatera teambeskrivningen",
-        "saveChanges": "Det gick inte att spara ändringarna. Försök igen."
+        "saveChanges": "Det gick inte att spara ändringarna. Försök igen.",
+        "validateDeletion": "Det gick inte att kontrollera om teamet kan raderas."
       }
-    }
+    },
+    "thisTeam": "det här teamet"
   },
   "ticketing": {
     "title": "Ärendeinställningar",
@@ -684,7 +712,8 @@
           "label": "SLA-policy",
           "placeholder": "Välj SLA-policy",
           "help": "SLA-policyn som ska tillämpas på tavlans ärenden",
-          "none": "Ingen"
+          "none": "Ingen",
+          "defaultOption": "{{name}} (standard)"
         },
         "ticketStatusSetup": {
           "label": "Konfiguration av ärendestatusar",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Brådskenivåer anger hur snabbt problemet behöver lösas",
         "priorityDescription": "Prioriteten beräknas utifrån påverkan och brådska",
         "categories": {
-          "serviceRequest": "Tjänsteförfrågan"
+          "serviceRequest": "Tjänsteförfrågan",
+          "hardware": "Maskinvara",
+          "software": "Programvara",
+          "network": "Nätverk",
+          "security": "Säkerhet"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Låg (4)",
             "planning": "Planerad (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Stationär/bärbar dator",
+          "networkEquipment": "Nätverksutrustning",
+          "printer": "Skrivare",
+          "storage": "Lagring",
+          "mobileDevice": "Mobil enhet",
+          "operatingSystem": "Operativsystem",
+          "businessApplication": "Verksamhetsapplikation",
+          "database": "Databas",
+          "emailCollaboration": "E-post/samarbete",
+          "securitySoftware": "Säkerhetsprogramvara",
+          "customApplication": "Anpassad applikation",
+          "connectivity": "Anslutning",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internetåtkomst",
+          "lanWan": "LAN/WAN",
+          "firewall": "Brandvägg",
+          "malwareVirus": "Skadlig programvara/virus",
+          "unauthorizedAccess": "Obehörig åtkomst",
+          "dataBreach": "Dataintrång",
+          "phishingSpam": "Nätfiske/skräppost",
+          "policyViolation": "Policyöverträdelse",
+          "accountLockout": "Kontolåsning",
+          "accessRequest": "Åtkomstbegäran",
+          "newUserSetup": "Konfiguration av ny användare",
+          "softwareInstallation": "Programvaruinstallation",
+          "equipmentRequest": "Utrustningsförfrågan",
+          "informationRequest": "Informationsförfrågan",
+          "changeRequest": "Ändringsbegäran"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Det gick inte att uppdatera tavlans status",
           "updateDefaultFailed": "Det gick inte att uppdatera standardtavlan",
           "hasEmailSenderRoute": "Det går inte att radera tavlan: den har en egen routning för utgående avsändare. Ta först bort ärendeavsändaren i tavelredigeraren.",
-          "referencedByAutomations": "Det går inte att radera tavlan: andra inställningar pekar fortfarande på den. Rikta om dem till en annan tavla eller ta bort dem först."
+          "referencedByAutomations": "Det går inte att radera tavlan: andra inställningar pekar fortfarande på den. Rikta om dem till en annan tavla eller ta bort dem först.",
+          "loadSendersFailed": "Det gick inte att läsa in ärendeavsändare.",
+          "cannotDelete": "Det går inte att radera tavlan"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Hoppa över denna post",
           "importDifferentName": "Importera med ett annat namn:",
           "importDifferentOrder": "Importera med ordning {{order}}",
-          "resolve": "Importera med lösta konflikter"
+          "resolve": "Importera med lösta konflikter",
+          "summary": "Konflikt: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "{{count}} statusar hoppades över ({{reason}})",
           "importFailed": "Det gick inte att importera statusar",
           "defaultRequired": "En status måste förbli standard – ange en annan status som standard i stället.",
-          "closedCannotBeDefault": "En stängd status kan inte vara standard för nya interaktioner."
+          "closedCannotBeDefault": "En stängd status kan inte vara standard för nya interaktioner.",
+          "updateFailed": "Det gick inte att uppdatera statusen",
+          "updateDefaultFailed": "Det gick inte att uppdatera standardstatusen",
+          "deleteFailed": "Det gick inte att radera statusen",
+          "skippedNames": "Överhoppade: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Bilden är mycket bredare än den är hög. Den här platsen fyller kvadratiska ytor – du vill förmodligen använda platsen för en bred logotyp.",
         "expectWide": "Bilden är nästan kvadratisk. Platsen för en bred logotyp är avsedd för en liggande ordlogotyp – en kvadratisk logotyp hör hemma på platsen ovan."
-      }
+      },
+      "saveFailed": "Det gick inte att spara varumärkesinställningarna"
     },
     "dashboardPreview": {
       "title": "Din kundportal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Kommande",
       "upcomingVisits": "Kommande besök",
       "welcomeBack": "Välkommen tillbaka",
-      "workspaceSection": "Arbetsyta"
+      "workspaceSection": "Arbetsyta",
+      "clientName": "Din kund"
     },
     "signInPreview": {
       "portalTitle": "Kundportal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Ange ditt lösenord",
         "forgotPassword": "Glömt lösenordet?",
         "mspStaffLogin": "MSP-personal? Logga in här →"
-      }
+      },
+      "clientLogoAlt": "Kundlogotyp",
+      "logoAlt": "Logotyp"
     },
     "domain": {
       "title": "Egen domän",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Anpassad",
         "description": "Dina egna färger, som du redigerar nedan."
-      }
+      },
+      "lightPreview": "{{pair}} ljust",
+      "darkPreview": "{{pair}} mörkt"
     },
     "custom": {
       "title": "Anpassat tema",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Tillämpas överallt om inte användarens personliga inställning eller kundens konfigurerade standard anger något annat.",
       "availableLanguages": "Välj vilka språk användarna ska kunna välja mellan."
+    },
+    "messages": {
+      "defaultUpdated": "Organisationens standardspråk har ändrats till {{language}}",
+      "updateFailed": "Det gick inte att uppdatera organisationens språkinställningar",
+      "availableUpdateFailed": "Det gick inte att uppdatera tillgängliga språk"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italienska",
         "pl": "Polska",
         "pt": "Portugisiska",
-        "sv": "Svenska"
+        "sv": "Svenska",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -2758,6 +2842,7 @@
         "recurring_tickets": "Återkommande ärenden",
         "ticket_followers": "Bevakare, länkar och buntar för ärenden",
         "comment_time": "Länkar mellan ärendekommentarer och tidposter",
+        "ticket_conversations": "Namngivna ärendekonversationer",
         "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
         "canned_responses": "Standardsvar",
         "surveys": "Enkäter och svar",
@@ -2784,7 +2869,8 @@
         "extensions": "Installerade tillägg och deras data",
         "monitoring_alerts": "Övervakningslarm och larmregler",
         "marketplace_renewals": "Regler för förnyelsefrister i marketplace",
-        "webhooks": "Webhookar"
+        "webhooks": "Webhookar",
+        "price_list_drafts": "Priser som väntar i oavslutade prisboksimporter"
       },
       "uncarriedDetails": {
         "notes": "anteckningar",
@@ -3625,7 +3711,30 @@
         "invoice_layout_blocks": "Block i fakturalayouter",
         "invoice_layout_rules": "Regler för fakturalayouter",
         "quote_layouts": "Offertlayouter",
-        "quote_layout_assignments": "Standardlayouter för offerter"
+        "quote_layout_assignments": "Standardlayouter för offerter",
+        "contract_buckets": "Timpotter i avtal",
+        "contract_bucket_services": "Tjänster som använder timpotter",
+        "prepaid_block_terms": "Inställningar för förbetalda block",
+        "prepaid_block_issuances": "Köp av förbetalda block",
+        "contract_service_defaults": "Standardvärden för avtalsradens tjänster",
+        "unit_pricing_revisions": "Ändringar av antal och styckpris",
+        "assignment_unit_pricing_revisions": "Ändringar av antal och styckpris för en kund",
+        "unit_pricing_revision_history": "Historik över antalsändringar",
+        "unit_adjustments": "Justeringar av antal under perioden",
+        "unit_adjustment_segments": "Steg i justeringar under perioden",
+        "service_rate_tiers": "Prisnivåer för tjänster",
+        "usage_period_totals": "Förbrukningssummor per period",
+        "usage_measurement_revisions": "Ändringar av förbrukningsmätning",
+        "bucket_usage": "Användning av timpotter",
+        "discounts": "Rabatter",
+        "contract_line_discounts": "Rabatter på avtalsrader",
+        "contract_discount_assignments": "Rabatter på avtal",
+        "tax_holidays": "Skattefria perioder",
+        "tax_thresholds": "Skattetrösklar",
+        "tax_composites": "Delar av sammansatta skattesatser",
+        "external_tax_imports": "Importerade externa skatteposter",
+        "billing_profile_contacts": "Kontakter för faktureringsprofiler",
+        "portal_billing_profile_access": "Portalåtkomst till faktureringsprofiler"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3687,6 +3796,7 @@
         "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
         "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
         "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
+        "AMP_29_REQUIRED": "Den här tabellen kräver AMP 2.9.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -4095,6 +4205,14 @@
         "soldInvoiced": "Varav fakturerat",
         "materialsBilled": "Fakturerat material",
         "materialsUnbilled": "Ej fakturerat material"
+      },
+      "contractUsage": {
+        "title": "Ingående och förbetalda timmar, förbrukning och rabatter, samma som i paketet",
+        "buckets": "Timpottstimmar i alla perioder: {{used}} förbrukade, {{overage}} överförbrukning, {{rolledOver}} överförda.",
+        "bucketsOff": "Timpottsperioder som inte stämde med sina tids- och förbrukningsposter i den exporterade arbetsytan: {{number}}. Tidigare perioder förblir som de kopierades. Den aktuella perioden räknas om varje natt utifrån sina poster.",
+        "prepaid": "Förbetalda timmar: {{purchased}} köpta, {{remaining}} kvar. Block som väntar på köp: {{scheduled}}.",
+        "usage": "Förbrukningssummor: {{recorded}} ännu inte fakturerade, {{billed}} fakturerade.",
+        "discounts": "Rabatter: {{number}}."
       },
       "adjustments": {
         "title": "Ändrat för att passa den här arbetsytan",
@@ -4704,31 +4822,111 @@
         "refresh": "Uppdatera",
         "retry": "Försök igen"
       },
-      "affectedBindingsLabel": "{{count}} berörda bindningar",
+      "addSourceDialog": {
+        "titleFor": "Lägg till källa — {{connection}}",
+        "adding": "Lägger till..."
+      },
+      "affectedBindingsLabel_one": "{{count}} berörd bindning",
+      "affectedBindingsLabel_other": "{{count}} berörda bindningar",
       "badges": {
         "fresh": "Aktuell",
-        "stale": "Inaktuell"
+        "stale": "Inaktuell",
+        "failure": "Fel"
+      },
+      "bindingCount_one": "{{count}} bindning",
+      "bindingCount_other": "{{count}} bindningar",
+      "connectionStatus": {
+        "active": "Aktiv",
+        "disabled": "Inaktiverad",
+        "error": "Fel",
+        "pending_setup": "Väntar på konfiguration"
+      },
+      "coverageStatus": {
+        "complete": "Fullständig",
+        "none": "Ingen",
+        "partial": "Delvis",
+        "unknown": "Okänd"
+      },
+      "dateBasis": {
+        "source_effective": "Startdatum från källan",
+        "first_observed": "Först observerat"
       },
       "description": "Konfigurera distributions- och förbrukningsläsare med klientbegränsade hemlighetsreferenser, övervaka täckning och inaktualitet, kör om misslyckade sidor och granska observationer.",
       "emptyConnections": "Inga marknadsplatsanslutningar har konfigurerats för den här arbetsytan.",
+      "entityFamilies": {
+        "offer": "Erbjudande",
+        "subscription_term": "Prenumerationsperiod",
+        "pool": "Pool",
+        "assignment": "Tilldelning",
+        "statement": "Kontoutdrag"
+      },
       "errors": {
         "inspectFailed": "Kunde inte granska detaljer för marknadsplatskällan.",
-        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för marketplace."
+        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för marketplace.",
+        "createConnectionFailed": "Det gick inte att skapa marknadsplatsanslutningen.",
+        "updateStatusFailed": "Det gick inte att uppdatera anslutningens status.",
+        "addSourceFailed": "Det gick inte att lägga till källströmmen.",
+        "retryFailed": "Omförsöket misslyckades."
+      },
+      "examplePlaceholder": "t.ex. {{example}}",
+      "failedPages_one": "{{count}} misslyckad/avbruten sida",
+      "failedPages_other": "{{count}} misslyckade/avbrutna sidor",
+      "feedModes": {
+        "snapshot": "Ögonblicksbild",
+        "delta": "Ändringar"
       },
       "inspection": {
         "affectedBindings": "Berörda avtalsbindningar",
+        "bindingColumns": {
+          "authority": "Auktoritet",
+          "client": "Kund",
+          "contract": "Avtal",
+          "link": "Länk",
+          "product": "Produkt"
+        },
         "loading": "Läser in körningshistorik, mellanlagrade sidor och observationer...",
         "noObservations": "Inga observationer har lagrats för den här källan ännu.",
         "noRuns": "Inga inhämtningskörningar har registrerats för den här källan ännu.",
         "noStagedPages": "Inga mellanlagrade sidor har registrerats för den valda körningen.",
+        "observationColumns": {
+          "subject": "Objekt",
+          "measure": "Mått",
+          "quantity": "Kvantitet / enhet",
+          "unitAmount": "Belopp per enhet",
+          "status": "Status",
+          "effective": "Gäller / observerat"
+        },
         "observations": "Avgränsade observationer",
+        "observedAt": "Observerat: {{time}}",
+        "openContract": "Öppna avtal",
+        "pages": {
+          "page": "Sida",
+          "status": "Status",
+          "completeness": "Fullständighet",
+          "window": "Tidsfönster",
+          "records": "Poster",
+          "abortReason": "Orsak till avbrott / fel",
+          "action": "Åtgärd",
+          "counts": "{{accepted}} godkända / {{deduplicated}} deduplicerade / {{rejected}} avvisade",
+          "retry": "Försök igen med sidan"
+        },
+        "rejections": {
+          "evidence": "Underlagsreferens",
+          "family": "Familj",
+          "field": "Fält",
+          "reason": "Orsak"
+        },
         "rowRejections": "Avvisade rader",
         "runHistory": "Historik för inhämtningskörningar",
+        "runSummary_one": "{{count}} sida · {{accepted}} godkända · {{rejected}} avvisade",
+        "runSummary_other": "{{count}} sidor · {{accepted}} godkända · {{rejected}} avvisade",
         "stagedPages": "Mellanlagrade sidor",
         "title": "Granskning av källkörning"
       },
       "lastSync": "Senaste lyckade synkronisering: {{time}}",
       "loading": "Läser in synkroniseringsstatus för marknadsplatskällor...",
+      "never": "Aldrig",
+      "noPeriodCovered": "Ingen period täcks ännu",
       "noProviders": {
         "description": "Nya anslutningar kan skapas när en leverantörsadapter för inköp eller förbrukning har registrerats i Enterprise-registret. Befintliga anslutningar och historiska underlag kan granskas nedan.",
         "title": "Inga leverantörsadaptrar för marknadsplats har registrerats ännu"
@@ -4741,16 +4939,62 @@
         "retryCompleted": "Omförsök slutfört med status \"{{status}}\" ({{accepted}} poster godkända).",
         "sourceCreated": "Källström har lagts till i anslutningen."
       },
-      "openIssuesLabel": "{{count}} öppna ärenden",
+      "openIssuesLabel_one": "{{count}} öppet ärende",
+      "openIssuesLabel_other": "{{count}} öppna ärenden",
+      "pageStatus": {
+        "staged": "Mellanlagrad",
+        "committed": "Bekräftad",
+        "aborted": "Avbruten"
+      },
       "proFeature": {
         "description": "Synkroniseringsstatus för marknadsplatskällor och prenumerationsflöden kräver Alga PSA Pro.",
         "title": "Enterprise Edition-funktion"
       },
       "providerUnregistered": "Adapter ej inläst",
+      "quantityAuthority": {
+        "cost_only": "Endast kostnad",
+        "contracted": "Avtalat",
+        "procured": "Inköpt",
+        "assigned": "Tilldelat"
+      },
       "readOnlyNotice": "Du har skrivskyddad åtkomst till synkroniseringsstatus för marketplace. Kontakta en administratör med behörighet att ändra inställningar för att konfigurera anslutningar eller köra om synkroniseringar.",
+      "readerKinds": {
+        "procurement": "Inköp",
+        "consumption": "Förbrukning"
+      },
+      "rejectedRows_one": "{{count}} avvisad rad",
+      "rejectedRows_other": "{{count}} avvisade rader",
+      "runStatus": {
+        "running": "Körs",
+        "completed": "Slutförd",
+        "failed_retryable": "Misslyckad (kan försökas igen)",
+        "failed_auth": "Misslyckad (autentisering)",
+        "failed_validation": "Misslyckad (validering)",
+        "failed_conflict": "Misslyckad (konflikt)",
+        "interrupted": "Avbruten"
+      },
       "secretRefsLabel": "Hemlighetsreferenser: {{slots}}",
       "setupDialog": {
-        "title": "Lägg till marknadsplatsanslutning"
+        "title": "Lägg till marknadsplatsanslutning",
+        "create": "Skapa anslutning",
+        "provider": "Leverantör",
+        "connectionName": "Anslutningens namn",
+        "connectionNamePlaceholder": "t.ex. Flöde från huvuddistributör",
+        "secretRefsNotice": "Endast namn på hemlighetsreferenser inom din klientorganisation — klistra aldrig in råa API-nycklar eller lösenord.",
+        "optionalField": "{{label}} (valfritt)",
+        "initialStream": "Valfri första källström"
+      },
+      "sourceFields": {
+        "stream": "Ström",
+        "accountScope": "Kontoomfattning",
+        "providerNamespace": "Leverantörens namnrymd"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Anslutningen är inaktiv",
+        "source_inactive": "Källan är inaktiv",
+        "never_completed_authoritatively": "Aldrig fullständigt synkroniserad",
+        "stale_window_exceeded": "Inte synkroniserad inom tillåten tid",
+        "explicit_stale_observation": "Markerad som inaktuell av leverantören"
       },
       "summary": {
         "activeConnections": "Aktiva anslutningar",
@@ -4768,7 +5012,15 @@
         "lastSync": "Senaste lyckade synkronisering",
         "source": "Källa / ström"
       },
-      "title": "Synkroniseringsstatus för marknadsplatskällor"
+      "title": "Synkroniseringsstatus för marknadsplatskällor",
+      "valueStatus": {
+        "present": "Finns",
+        "explicitZero": "Uttryckligen noll",
+        "missing": "Saknas",
+        "unsupported": "Stöds inte",
+        "stale": "Inaktuell",
+        "removed": "Borttagen"
+      }
     }
   },
   "orgChart": {
@@ -5067,7 +5319,9 @@
         "percentRange": "Måste vara mellan 0 och 200",
         "policyNameRequired": "Policynamn krävs",
         "targetRequired": "Minst en prioritet bör ha ett mål för svars- eller lösningstid"
-      }
+      },
+      "editTitle": "Redigera SLA-policy",
+      "createTitle": "Skapa SLA-policy"
     },
     "policyList": {
       "actions": {
@@ -5214,7 +5468,14 @@
         "addHoliday": "Det gick inte att lägga till helgdagen",
         "deleteHoliday": "Det gick inte att radera helgdagen"
       }
-    }
+    },
+    "loading": {
+      "policies": "Läser in SLA-policyer…",
+      "businessHours": "Läser in öppettider…",
+      "pauseRules": "Läser in pausinställningar…",
+      "escalation": "Läser in eskaleringsinställningar…"
+    },
+    "subtitle": "Konfigurera SLA-policyer, öppettider och pausregler"
   },
   "clientPortalLanguage": {
     "title": "Kundportalens språk",
@@ -5332,7 +5593,12 @@
     "description": "Låt AI-agenter logga in i AlgaPSA och agera med de roller du tilldelar dem.",
     "errors": {
       "load": "Det gick inte att läsa in MCP-inställningarna.",
-      "update": "Det gick inte att uppdatera MCP-inställningarna."
+      "update": "Det gick inte att uppdatera MCP-inställningarna.",
+      "notAvailable": "MCP-inställningarna är inte tillgängliga här. MCP-servern kan vara avstängd.",
+      "sessionExpired": "Din session har gått ut. Logga in igen.",
+      "status": "Något gick fel ({{status}}).",
+      "popupBlocked": "Popupfönstret blockerades – tillåt popupfönster för den här webbplatsen och försök igen.",
+      "connectFailed": "Det gick inte att ansluta."
     },
     "status": {
       "active": "Aktiv",
@@ -5370,7 +5636,8 @@
         "audienceWhy": "Token som din leverantör har utfärdat till andra appar godkänns inte här.",
         "subjectClaimHelp": "Lämna tomt om inte identitetsleverantören anger något annat.",
         "issuer": "Utfärdare",
-        "jwksUri": "URL för signeringsnycklar"
+        "jwksUri": "URL för signeringsnycklar",
+        "subjectClaimPlaceholder": "azp (standard)"
       },
       "actions": {
         "add": "Lägg till identitetsleverantör"
@@ -5923,7 +6190,8 @@
     },
     "errors": {
       "saveFailed": "Det gick inte att spara inställningarna"
-    }
+    },
+    "updateFailed": "Det gick inte att uppdatera kundportalens standardspråk"
   },
   "enums": {
     "locale": {

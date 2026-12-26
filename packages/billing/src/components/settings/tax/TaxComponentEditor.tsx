@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
 import {
@@ -45,16 +46,22 @@ import {
 } from '../../../actions/taxSettingsActions';
 
 // Zod schema for form validation
-const taxComponentSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(100, 'Name max 100 characters'),
-  rate: z.number().min(0, 'Rate must be 0 or greater').max(100, 'Rate cannot exceed 100%'),
-  sequence: z.number().int().min(1, 'Sequence must be at least 1'),
+const buildTaxComponentSchema = (t: TFunction) => z.object({
+  name: z.string().min(1, t('tax.components.validation.nameRequired', { defaultValue: 'Name is required' })).max(100, t('tax.components.validation.nameMax', {
+    defaultValue: 'Name max 100 characters',
+  })),
+  rate: z.number().min(0, t('tax.components.validation.rateMin', { defaultValue: 'Rate must be 0 or greater' })).max(100, t('tax.components.validation.rateMax', {
+    defaultValue: 'Rate cannot exceed 100%',
+  })),
+  sequence: z.number().int().min(1, t('tax.components.validation.sequenceMin', {
+    defaultValue: 'Sequence must be at least 1',
+  })),
   is_compound: z.boolean(),
   start_date: z.string().optional().nullable(),
   end_date: z.string().optional().nullable(),
 });
 
-type TaxComponentFormData = z.infer<typeof taxComponentSchema>;
+type TaxComponentFormData = z.infer<ReturnType<typeof buildTaxComponentSchema>>;
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -86,6 +93,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
     setCurrentPage(1);
   };
 
+  const taxComponentSchema = useMemo(() => buildTaxComponentSchema(t), [t]);
   const form = useForm<TaxComponentFormData>({
     resolver: zodResolver(taxComponentSchema),
     defaultValues: {

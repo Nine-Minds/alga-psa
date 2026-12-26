@@ -42,6 +42,16 @@ describe('manual invoice error translation', () => {
     });
   });
 
+  it('keeps the region in a tax coverage gap when the server names one', () => {
+    const t = vi.fn((key: string) => key);
+    const failure = { code: 'TAX_RATE_COVERAGE_GAP' as const, message: 'server fallback' };
+
+    expect(translateManualInvoiceFailure(t, { ...failure, params: { region: 'US-NY' } }))
+      .toBe('manualInvoices.errors.TAX_RATE_COVERAGE_GAP_REGION');
+    expect(translateManualInvoiceFailure(t, { ...failure, params: { region: '' } }))
+      .toBe('manualInvoices.errors.TAX_RATE_COVERAGE_GAP');
+  });
+
   it('renders the support reference for unexpected failures', () => {
     const t = vi.fn((_key: string, options?: Record<string, unknown>) => (
       `Something went wrong generating the invoice. Quote reference ${options?.ref} when contacting support.`

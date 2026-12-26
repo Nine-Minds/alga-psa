@@ -3202,12 +3202,14 @@ export class TicketService extends BaseService<ITicket> {
             'parent.deleted_at',
             isHistoricalComment ? trx.raw('parent.created_at::text as parent_created_at') : 'parent.created_at as parent_created_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', apiParentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.thread_conversation_id) {
           throw new NotFoundError('Parent comment not found');
         }
         if (parent.ticket_id !== ticketId) {

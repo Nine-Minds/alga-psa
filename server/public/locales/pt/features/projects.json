@@ -257,8 +257,6 @@
     "moveTaskFailed": "Falha ao mover a tarefa. Por favor, tente novamente.",
     "loading": "Carregando...",
     "loadingListView": "Carregando visualização de lista...",
-    "importSuccess": "Fases {{phases}} importadas e tarefas {{tasks}}",
-    "importFailed": "Falha na importação: {{error}}",
     "completionSummary": "{{completed}} / {{total}} concluído",
     "selectedPhaseCompletionHelp": "Mostra a porcentagem de tarefas concluídas apenas para a fase selecionada \"{{phaseName}}\"",
     "showStickyStatusNames": "Mostrar nomes de status fixos",
@@ -315,7 +313,28 @@
     "timeline": "Linha do tempo",
     "loadingTimeline": "Carregando linha do tempo...",
     "bulkTagsSuccess_few": "Tags adicionadas às tarefas {{count}}",
-    "bulkTagsSuccess_many": "Tags adicionadas às tarefas {{count}}"
+    "bulkTagsSuccess_many": "Tags adicionadas às tarefas {{count}}",
+    "tasksLoadFailed": "Falha ao carregar as tarefas do projeto",
+    "checklistLabel": "Lista de verificação:",
+    "phasesLoadFailed": "Falha ao carregar as fases do projeto",
+    "taskMoveFailed": "Falha ao mover a tarefa",
+    "initialDataLoadFailed": "Falha ao carregar os dados iniciais",
+    "phaseTasksLoadFailed": "Falha ao carregar as tarefas da fase selecionada",
+    "taskLoadFailed": "Falha ao carregar a tarefa",
+    "tasksMoveFailed": "Falha ao mover as tarefas",
+    "phaseReorderFailed": "Falha ao reordenar a fase",
+    "taskAddFailed": "Falha ao adicionar a nova tarefa. Tente novamente.",
+    "taskUpdateFailed": "Falha ao atualizar a tarefa",
+    "taskAssigneeUpdateFailed": "Falha ao atualizar o responsável pela tarefa. Tente novamente.",
+    "taskUpdateFailedRetry": "Falha ao atualizar a tarefa. Tente novamente.",
+    "dependencyAddFailed": "Falha ao adicionar a dependência. Tente novamente.",
+    "dependencyRemoveFailed": "Falha ao remover a dependência. Tente novamente.",
+    "phaseUpdateFailed": "Falha ao atualizar a fase. Tente novamente.",
+    "phaseDeleteFailed": "Falha ao excluir a fase. Tente novamente.",
+    "tasksReorderFailed": "Falha ao reordenar as tarefas",
+    "taskDuplicateLoadFailed": "Falha ao carregar os detalhes da tarefa para duplicação.",
+    "taskDuplicateFailed": "Falha ao duplicar a tarefa.",
+    "taskDeleteFailed": "Falha ao excluir a tarefa."
   },
   "taskForm": {
     "addTitle": "Adicionar nova tarefa",
@@ -733,18 +752,10 @@
     "largeImportConfirm": "Confirmar importação grande (tarefas {{tasks}})",
     "largeImportHelp": "Você está importando tarefas {{tasks}}. O processamento pode demorar um pouco.",
     "primaryAgent": "Agente primário",
-    "processing": "Importando fases e tarefas...",
-    "importingButton": "Importando...",
-    "completeTitle": "Importação concluída",
-    "completeWithIssuesTitle": "Importação concluída com problemas",
-    "createdSummary": "Criou fases {{phases}} e tarefas {{tasks}}",
-    "successSummary": "Fases {{phases}} e tarefas {{tasks}} criadas com sucesso",
-    "errorsLabel": "Erros:",
     "emptyCsvError": "O arquivo CSV está vazio ou não possui linhas de dados",
     "readCsvError": "Erro ao ler arquivo CSV",
     "requiredFieldNotMapped": "O campo obrigatório \"{{fieldLabel}}\" não está mapeado",
     "processCsvError": "Erro ao processar dados CSV",
-    "importDataError": "Erro ao importar dados",
     "table": {
       "status": "Status",
       "row": "Linha",
@@ -786,7 +797,38 @@
     "statusFallbackTooltip": "Usando o status de fallback padrão para esta fase.",
     "inPhaseBadge": "em {{phase}}",
     "taskCountLabel_few": "(tarefas {{count}})",
-    "taskCountLabel_many": "(tarefas {{count}})"
+    "taskCountLabel_many": "(tarefas {{count}})",
+    "rowTooLarge": "Esta linha é longa demais para ser importada. Encurte a descrição.",
+    "tooManyNewPhases": "Este arquivo criaria {{phases}} novas fases. Uma importação pode criar no máximo {{max}}. Verifique o mapeamento das colunas ou divida o arquivo.",
+    "tooManyNewStatuses": "Este arquivo criaria {{statuses}} novos status. Uma importação pode criar no máximo {{max}}. Mapeie alguns deles para status existentes.",
+    "otherProjectRunning": "Esta importação adiciona tarefas a outro projeto. Você poderá iniciar uma aqui quando ela terminar.",
+    "otherProjectEnded": "Esta importação adicionou tarefas a outro projeto.",
+    "openOtherProject": "Abrir esse projeto",
+    "assigneesNotified": "Os responsáveis são notificados à medida que suas tarefas são criadas",
+    "assigneesNotNotified": "Os responsáveis não foram notificados",
+    "notifyAssignees": "Notificar os responsáveis sobre suas novas tarefas",
+    "notifyAssigneesOnHelp": "Pessoas que receberão um e-mail e uma notificação para cada uma das suas tarefas: {{people}}. Tarefas: {{tasks}}.",
+    "notifyAssigneesOffHelp": "Nenhum e-mail ou notificação é enviado. As automações e os webhooks de atribuição de tarefas não são executados.",
+    "repeatedFile": {
+      "title": "Este parece ser o último arquivo que você importou",
+      "help": "Ele tem o mesmo nome e o mesmo número de tarefas. Entendo que todas as tarefas serão criadas novamente."
+    },
+    "rows": {
+      "nameMissing": "O nome da tarefa é obrigatório",
+      "noStatuses": "O projeto não tem status de tarefa. Adicione primeiro um ao projeto.",
+      "statusNotInPhase": "O status selecionado não pertence à fase {{phase}}.",
+      "agentsNotAdded": "Agentes adicionais que não puderam ser adicionados à tarefa: {{agents}}",
+      "imageNotPermitted": "Você não pode usar uma imagem desta descrição. A linha não foi importada.",
+      "imageUnavailable": "Uma imagem desta descrição não está mais disponível. A linha não foi importada.",
+      "assigneeInvalid": "Não é possível atribuir esta tarefa à pessoa selecionada. Escolha um usuário interno ativo.",
+      "conflict": "A linha conflita com uma tarefa, fase ou status existente. Importe-a novamente.",
+      "referenceMissing": "Uma fase, um status, uma prioridade, um serviço ou um usuário desta linha não existe mais. Importe o arquivo novamente.",
+      "missingValueNamed": "Falta um valor obrigatório: {{field}}.",
+      "invalidValue": "Um dos valores desta linha é inválido.",
+      "created": "Tarefa criada",
+      "nameNotConfirmed": "\"{{name}}\" não existe e a sua criação não foi confirmada"
+    },
+    "unnamedStatus": "Sem nome"
   },
   "dialogs": {
     "moveTask": {
@@ -1027,7 +1069,17 @@
       "rename_impact_following": "Adota esta renomeação imediatamente: {{columns}} coluna(s) em {{projects}}.",
       "rename_impact_keeping": "Mantém o nome «{{name}}»: {{columns}} coluna(s) em {{projects}}. Estas colunas não estão ligadas a este status da sua Biblioteca de status de tarefas, por isso esses projetos continuam a reportar o nome antigo até você renomear a coluna lá.",
       "rename_impact_more": "e mais {{remaining}}",
-      "rename_impact_none": "Este status ainda não é usado como coluna em nenhum projeto."
+      "rename_impact_none": "Este status ainda não é usado como coluna em nenhum projeto.",
+      "unnamed": "Status sem nome",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Progresso",
+        "Tasks": "Tarefas",
+        "Time": "Tempo",
+        "Markers": "Marcadores",
+        "Alerts": "Alertas",
+        "Actions": "Ações"
+      }
     }
   },
   "templates": {
@@ -1059,7 +1111,12 @@
       "replace_failed": "Falha ao substituir a coluna de status",
       "repair_status_columns": "Reparar colunas de status",
       "unresolved_apply_guard": "As colunas de status precisam de reparo ({{count}})",
-      "pending_row_hint": "Preencha a coluna de status vazia antes de adicionar outra."
+      "pending_row_hint": "Preencha a coluna de status vazia antes de adicionar outra.",
+      "add_failed": "Falha ao adicionar a coluna de status",
+      "remove_failed": "Falha ao remover a coluna de status",
+      "reorder_failed": "Falha ao reordenar as colunas de status",
+      "copy_failed": "Falha ao copiar os padrões do modelo",
+      "revert_failed": "Falha ao restaurar os status da fase"
     },
     "list": {
       "title": "Modelos de projeto",
@@ -1286,7 +1343,8 @@
       "additionalAgentsLabel": "Agentes adicionais",
       "additionalAgentsHelp": "Membros adicionais da equipe para atribuir a esta tarefa",
       "assignedWhenApplied": "Este usuário será atribuído quando o modelo for aplicado",
-      "dependenciesLabel": "Dependências"
+      "dependenciesLabel": "Dependências",
+      "newDependency": "Nova"
     },
     "wizard": {
       "next": "Próximo",
@@ -1385,7 +1443,9 @@
         "estimatedHours": "Husa. Horas",
         "taskDetailsByPhase": "Detalhes da tarefa por fase",
         "readyToCreate": "Pronto para criar",
-        "readyDescription": "Depois de criar este modelo, você poderá usá-lo para iniciar rapidamente novos projetos com esta estrutura. Clique em \"{{action}}\" para finalizar."
+        "readyDescription": "Depois de criar este modelo, você poderá usá-lo para iniciar rapidamente novos projetos com esta estrutura. Clique em \"{{action}}\" para finalizar.",
+        "itemCount_one": "{{count}} item",
+        "itemCount_other": "{{count}} itens"
       },
       "clientPortal": {
         "title": "Visibilidade do portal do cliente",
@@ -1452,7 +1512,8 @@
     "onHold": "Em espera",
     "cancelled": "Cancelado",
     "active": "Ativo",
-    "inactive": "Inativo"
+    "inactive": "Inativo",
+    "planning": "Planejamento"
   },
   "messages": {
     "noProjects": "Nenhum projeto encontrado",
@@ -1502,7 +1563,13 @@
     "loading": "Carregando...",
     "empty": "Nenhum comentário ainda. Seja o primeiro a comentar!",
     "loadError": "Não foi possível carregar os comentários.",
-    "retry": "Tentar novamente"
+    "retry": "Tentar novamente",
+    "audiences": {
+      "requester": "Solicitante e TI",
+      "shared_it": "Compartilhado com as equipes de TI",
+      "organization_private": "Somente nossa organização"
+    },
+    "deletedPlaceholder": "[excluído]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Status da tarefa",
@@ -1596,7 +1663,8 @@
     "nameRequired": "O nome do status é obrigatório",
     "duplicateName": "Já existe um status com este nome",
     "createdSuccess": "Status \"{{name}}\" criado com sucesso",
-    "createFailed": "Falha ao criar status"
+    "createFailed": "Falha ao criar status",
+    "clickToChangeColor": "Clique para mudar a cor"
   },
   "dependencies": {
     "dependsOn": "Depende de",
@@ -2051,7 +2119,10 @@
     "notConfigured": "A pesquisa inteligente não está configurada neste servidor",
     "failedCount": "Não foi possível pontuar {{count}} projetos",
     "unscored": "Não pontuados",
-    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA"
+    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA",
+    "failed": "Falha na pesquisa inteligente",
+    "endedEarly": "A pesquisa terminou antes que tudo fosse pontuado",
+    "interrupted": "A conexão foi encerrada antes do fim da pesquisa"
   },
   "dependencyGuard": {
     "blockedTitle": "Esta tarefa está bloqueada",
@@ -2259,5 +2330,11 @@
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
-  }
+  },
+  "allOpenProjects": "Todos os projetos abertos",
+  "allClosedProjects": "Todos os projetos encerrados",
+  "taskList": {
+    "clickToEdit": "Clique para editar"
+  },
+  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto"
 }
