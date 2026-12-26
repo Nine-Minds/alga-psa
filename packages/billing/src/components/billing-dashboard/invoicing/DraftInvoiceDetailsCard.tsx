@@ -293,7 +293,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.status', { defaultValue: 'Status' })}
             </span>
-            <div className="h-10 flex items-center">
+            <div className="h-control flex items-center">
               <Badge variant="warning">
                 {invoice.status === 'draft'
                   ? t('draftsTab.status.draft', { defaultValue: 'Draft' })
@@ -341,7 +341,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.client', { defaultValue: 'Client' })}
             </span>
-            <div className="min-h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))]">
+            <div className="min-h-control rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-[5px] text-sm text-[rgb(var(--color-text-900))]">
               {invoice.client?.name || t('common.labels.unknownClient', { defaultValue: 'Unknown client' })}
             </div>
           </div>
@@ -350,7 +350,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.amount', { defaultValue: 'Amount' })}
             </span>
-            <div className="min-h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))]">
+            <div className="min-h-control rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-[5px] text-sm text-[rgb(var(--color-text-900))]">
               {money(Number(invoice.total_amount ?? 0), invoice.currencyCode || undefined)}
             </div>
           </div>

@@ -57,7 +57,7 @@ export function TagFilter({
         if (open) onOpen?.();
       }} modal={modal}>
       <Popover.Trigger asChild>
-        <Button id={`${id}-trigger`} variant="outline" className={`h-9 gap-2 whitespace-nowrap ${triggerClassName}`}>
+        <Button id={`${id}-trigger`} variant="outline" className={`gap-2 whitespace-nowrap ${triggerClassName}`}>
           <TagIcon className="h-4 w-4" />
           <span>
             {selectedTags.length > 0

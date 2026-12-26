@@ -9,7 +9,8 @@ type TextAreaSize = 'sm' | 'md' | 'lg';
 
 const textAreaSizeClasses: Record<TextAreaSize, string> = {
   sm: 'py-1 px-2 text-xs',
-  md: 'py-2 px-3',
+  // One row is as tall as a field: a 24px line plus this padding.
+  md: 'py-[calc((var(--ui-control-height)-1.5rem)/2)] px-3',
   lg: 'py-3 px-4 text-base',
 };
 
@@ -139,11 +140,11 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
   };
 
   return (
-    <div className={cn('mb-4 px-0.5', wrapperClassName)}>
+    <div className={cn('mb-field px-0.5', wrapperClassName)}>
       {label && (
         <label
           htmlFor={finalAutomationProps.id}
-          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
         >
           {label}
         </label>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -84,9 +85,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
     }
   };
 
-  return <div className="space-y-3 border-t pt-4">
-    <h3 className="font-semibold">{t('namedTerms.title')}</h3>
-    <p className="text-sm text-muted-foreground">{t('namedTerms.help')}</p>
+  return <SettingsPart title={t('namedTerms.title')} help={t('namedTerms.help')}>
     {activeCustomTerms.map((term, index) => (
       <div key={term.id} className="flex items-center gap-2">
         <span className="flex-1 break-words">{term.name}</span>
@@ -126,7 +125,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
     ))}
     {editing === null
       ? <Button id="new-payment-term" variant="outline" onClick={() => edit()}>{t('namedTerms.add')}</Button>
-      : <div className="space-y-3">
+      : <div className="space-y-field">
         <label className="block">{t('namedTerms.name')}
           <Input id="payment-term-name" value={name} maxLength={120} onChange={e => setName(e.target.value)} />
         </label>
@@ -154,5 +153,5 @@ export function PaymentTermEditor({ catalog, onChange }: {
         />
       </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
-  </div>;
+  </SettingsPart>;
 }

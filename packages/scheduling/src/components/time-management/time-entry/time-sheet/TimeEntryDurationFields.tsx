@@ -77,7 +77,7 @@ export function TimeEntryDurationFields({
         <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">{minutesLabel}</span>
       </div>
       {billable && (
-        <div className="inline-flex h-10 items-center gap-3 px-1">
+        <div className="inline-flex h-control items-center gap-3 px-1">
           <Switch
             id={billable.id}
             checked={billable.checked}

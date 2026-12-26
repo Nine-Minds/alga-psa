@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ClientPicker } from './ClientPicker';
 import { AsyncClientPicker, type PickerClientOption } from './AsyncClientPicker';
 import { ClientTagsProvider } from '../context/ClientTagsContext';
@@ -35,7 +35,7 @@ vi.mock('./tags/TagFilter', () => ({
   ),
 }));
 vi.mock('./ClientAvatar', () => ({
-  default: ({ clientName }: any) => <span data-testid="avatar">{clientName[0]}</span>,
+  default: ({ clientName, size }: any) => <span data-testid="avatar" data-size={size}>{clientName[0]}</span>,
 }));
 
 if (!('ResizeObserver' in globalThis)) {
@@ -357,11 +357,23 @@ describe('ClientPicker', () => {
     expect(trigger.className).toContain('pl-0');
     expect(trigger.className).toContain('text-left');
     // size="sm", and variant="ghost" instead of the outline default.
-    expect(trigger.className).toContain('h-9');
+    expect(trigger.className).toContain('h-control-sm');
     expect(trigger.className).not.toContain('border-[rgb(var(--color-border-400))]');
     expect(trigger.getAttribute('data-automation-type')).toBe('picker');
     // fitContent shrinks the wrapper too, otherwise the row still reserves full width.
     expect(document.getElementById('cp7')?.className).toContain('inline-block');
+  });
+
+  it.each([
+    ['async', { searchClients: vi.fn(async () => ({ clients: mk(1), total: 1 })) }],
+    ['in-memory', { clients: mk(1) as any }],
+  ])('keeps the %s trigger as tall as a field once a client is selected', async (_mode, source) => {
+    render(<ClientPicker id="cp8" {...source} onSelect={vi.fn()} selectedClientId="Client-0" />);
+    const trigger = document.getElementById('cp8-trigger')!;
+    // 24px picture + 4px padding + 2px border. The height is a minimum, so a larger picture would stretch it.
+    expect((await within(trigger).findByTestId('avatar')).dataset.size).toBe('xs');
+    expect(trigger.className.split(/\s+/)).toContain('py-0.5');
+    expect(trigger.className.split(/\s+/)).not.toContain('py-1');
   });
 
   it('logs an error and renders an empty in-memory picker when no searcher is available', () => {

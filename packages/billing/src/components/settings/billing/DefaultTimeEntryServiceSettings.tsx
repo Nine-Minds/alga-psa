@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import toast from 'react-hot-toast';
 import {
@@ -116,7 +117,12 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="space-y-2">
+    <SettingsField
+      help={t('general.timeEntryService.help', {
+        defaultValue:
+          'Used for new ticket time entries when the client has no default of its own. The service must still be active and covered by the client contract.',
+      })}
+    >
       <CustomSelect
         id="default-time-entry-service"
         options={options}
@@ -131,14 +137,9 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
           defaultValue: 'Default time-entry service',
         })}
         className="!w-fit"
+        containerClassName="mb-0"
       />
-      <p className="text-sm text-muted-foreground">
-        {t('general.timeEntryService.help', {
-          defaultValue:
-            'Used for new ticket time entries when the client has no default of its own. The service must still be active and covered by the client contract.',
-        })}
-      </p>
-    </div>
+    </SettingsField>
   );
 };
 

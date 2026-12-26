@@ -169,7 +169,26 @@ describe('CostRatesSettings', () => {
     expect(screen.getAllByText('Ended')).toHaveLength(1);
   });
 
-  it('shows a single Add Rate action and per-section empty states when no rates exist', async () => {
+  it('gives each group its heading at the left and its table at the right', async () => {
+    const { default: CostRatesSettings } = await import('./CostRatesSettings');
+    render(<CostRatesSettings />);
+
+    const defaultTable = await screen.findByTestId('cost-rates-default-table');
+    const groups = [
+      [defaultTable, 'Tenant default cost rate', 'add-cost-rate'],
+      [screen.getByTestId('cost-rates-users-table'), 'User rates', 'add-user-cost-rate'],
+    ] as const;
+    for (const [table, title, addId] of groups) {
+      const fields = table.parentElement!;
+      const columns = fields.parentElement!;
+      expect(columns.className).toContain('@[900px]:grid-cols-');
+      expect(columns.children).toHaveLength(2);
+      expect(columns.firstElementChild).toHaveTextContent(title);
+      expect(fields).toContainElement(document.getElementById(addId));
+    }
+  });
+
+  it('shows the empty state and an Add rate action in each group when no rates exist', async () => {
     listCostRatesMock.mockResolvedValue({ currency_code: 'EUR', default_rate_history: [], users: [] });
 
     const { default: CostRatesSettings } = await import('./CostRatesSettings');
@@ -177,7 +196,7 @@ describe('CostRatesSettings', () => {
 
     expect(await screen.findByText('No default rates yet.')).toBeInTheDocument();
     expect(screen.getByText('No user-specific rates.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add rate' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Add rate' })).toHaveLength(2);
     expect(screen.getByText('No tenant default is configured. Users without overrides will be uncosted.')).toBeInTheDocument();
   });
 
@@ -186,7 +205,7 @@ describe('CostRatesSettings', () => {
     render(<CostRatesSettings />);
 
     await screen.findAllByText('Alice A');
-    fireEvent.click(screen.getByRole('button', { name: 'Add rate' }));
+    fireEvent.click(document.getElementById('add-cost-rate')!);
     fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '62.50' } });
     fireEvent.change(document.getElementById('cost-rate-effective-from') as HTMLInputElement, { target: { value: '2026-02-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -200,6 +219,16 @@ describe('CostRatesSettings', () => {
         effective_to: null,
       });
     });
+  });
+
+  it('asks for the user when a rate is added from the user group', async () => {
+    const { default: CostRatesSettings } = await import('./CostRatesSettings');
+    render(<CostRatesSettings />);
+
+    await screen.findAllByText('Alice A');
+    fireEvent.click(document.getElementById('add-user-cost-rate')!);
+    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '62.50' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('warns before editing a rate that covers worked time', async () => {

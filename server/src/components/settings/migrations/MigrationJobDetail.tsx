@@ -166,7 +166,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
         <CardHeader className="flex-row items-start gap-3 space-y-0">
           <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
           <div className="min-w-0 space-y-1">
-            <div className="flex min-h-8 flex-wrap items-center gap-2">
+            <div className="flex min-h-control flex-wrap items-center gap-2">
               <CardTitle>{details.sourceFileName}</CardTitle>
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </div>

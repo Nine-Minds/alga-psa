@@ -3,6 +3,7 @@
 /**
  * The drawer-only "Open full ticket in new tab" button is the first item of the header action row,
  * opens /msp/tickets/<id> in a new tab, and is absent on the full ticket page.
+ * The title that appears on scroll shares that row and never changes its layout.
  *
  * TicketDetails is a ~4.8k-line container, so every child component, server action and context
  * hook is replaced with an inert stub (see `autoMock`); only the print button + dialog wiring and
@@ -10,8 +11,8 @@
  */
 
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import TicketDetails from './TicketDetails';
@@ -144,7 +145,7 @@ vi.mock('../../actions/ticketLayoutPreference', h.autoMock({ getTicketLayoutPref
 vi.mock('../../actions/recurringTicketActions', h.autoMock());
 
 // ---- sibling components ----
-vi.mock('./TicketInfo', h.autoMock());
+vi.mock('./TicketInfo', h.autoMock({ default: ({ titleRef, ticket }: any) => <h2 ref={titleRef}>{ticket.title}</h2> }));
 vi.mock('./TicketNotificationSuppressionControl', h.autoMock());
 vi.mock('./TicketProperties', h.autoMock());
 vi.mock('./TicketDocumentsSection', h.autoMock());
@@ -163,6 +164,19 @@ vi.mock('../BundleStatusPropagationDialog', h.autoMock());
 vi.mock('./ClosedMasterChoiceFields', h.autoMock());
 vi.mock('./TicketResolutionDialog', h.autoMock());
 
+/** Reports the card's title as scrolled away or back in view. */
+let reportCardTitle: (isIntersecting: boolean) => void;
+
+beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+      reportCardTitle = (isIntersecting) => act(() => callback([{ isIntersecting }]));
+    }
+    observe() {}
+    disconnect() {}
+  });
+});
+afterEach(() => { vi.unstubAllGlobals(); });
 
 function renderDetails(props: Record<string, unknown> = {}) {
   const ticket = { ticket_id: 'ticket-42', ticket_number: 'T-42', title: 'Screen is cracked', tenant: 'tenant-1' } as any;
@@ -202,5 +216,43 @@ describe('TicketDetails drawer popout button', () => {
     await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
     expect(document.getElementById('ticket-popout-button')).toBeNull();
     expect(screen.queryByTestId('ticket-popout-button')).toBeNull();
+  });
+});
+
+describe('TicketDetails sticky row title', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it.each([['page', false], ['drawer', true]])('on the %s: joins the row and changes nothing else in it', async (_where, isInDrawer) => {
+    renderDetails({ isInDrawer });
+    await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
+
+    const title = screen.getByRole('heading', { level: 1, name: 'Screen is cracked' });
+    const slot = title.parentElement!;
+    const row = slot.parentElement!;
+    // Between the ticket's own links and the actions, one line, no width of its own.
+    expect(row.className).toContain('min-h-control');
+    expect([...row.children].indexOf(slot)).toBe(1);
+    expect(row.children).toHaveLength(3);
+    expect(row.firstElementChild!.textContent).toContain('#T-42');
+    expect(slot.className.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'flex-1']));
+    expect(title.className.split(' ')).toContain('truncate');
+
+    const shown = () => title.className.split(' ').some((name) => name.endsWith(':opacity-100'));
+    /** The row without the title's own look: what the layout depends on. */
+    const layout = () => {
+      const copy = row.cloneNode(true) as HTMLElement;
+      copy.querySelector('h1')!.removeAttribute('class');
+      return copy.outerHTML;
+    };
+    const before = layout();
+    expect(shown()).toBe(false);
+
+    reportCardTitle(false);
+    expect(shown()).toBe(true);
+    expect(layout()).toBe(before);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    reportCardTitle(true);
+    expect(shown()).toBe(false);
   });
 });

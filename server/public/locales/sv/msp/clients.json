@@ -1571,10 +1571,10 @@
   },
   "clientsGrid": {
     "itemLabel": "kunder",
-    "itemsPerPage18": "18 kort/sida",
-    "itemsPerPage27": "27 kort/sida",
+    "itemsPerPage12": "12 kort/sida",
+    "itemsPerPage24": "24 kort/sida",
     "itemsPerPage36": "36 kort/sida",
-    "itemsPerPage9": "9 kort/sida"
+    "itemsPerPage48": "48 kort/sida"
   },
   "status": {
     "error": "Fel",

@@ -1,7 +1,6 @@
 import React from 'react';
+import { SettingsField, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
-import { Switch } from "@alga-psa/ui/components/Switch";
-import { Label } from "@alga-psa/ui/components/Label";
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -91,8 +90,12 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <SettingsField
+        help={t('general.zeroDollar.fields.handling.help', {
+          defaultValue: 'Choose how zero-dollar invoices should be handled when generated'
+        })}
+      >
         <CustomSelect
           id="zero-dollar-invoice-handling"
           options={handlingOptions}
@@ -105,31 +108,19 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
             defaultValue: 'Invoice handling'
           })}
           className="!w-fit"
+          containerClassName="mb-0"
         />
-        <p className="text-sm text-muted-foreground">
-          {t('general.zeroDollar.fields.handling.help', {
-            defaultValue: 'Choose how zero-dollar invoices should be handled when generated'
-          })}
-        </p>
-      </div>
+      </SettingsField>
 
-      <div className="flex items-center space-x-2">
-        <Switch
-          id="suppress"
-          checked={settings.suppressZeroDollarInvoices}
-          onCheckedChange={handleSuppressionChange}
-        />
-        <div className="space-y-1">
-          <Label htmlFor="suppress">
-            {t('general.zeroDollar.fields.suppress.label', { defaultValue: 'Suppress empty invoices' })}
-          </Label>
-          <p className="text-sm text-muted-foreground">
-            {t('general.zeroDollar.fields.suppress.help', {
-              defaultValue: 'Skip creation of invoices with no line items'
-            })}
-          </p>
-        </div>
-      </div>
+      <SettingsSwitchField
+        id="suppress"
+        checked={settings.suppressZeroDollarInvoices}
+        onCheckedChange={handleSuppressionChange}
+        label={t('general.zeroDollar.fields.suppress.label', { defaultValue: 'Suppress empty invoices' })}
+        help={t('general.zeroDollar.fields.suppress.help', {
+          defaultValue: 'Skip creation of invoices with no line items'
+        })}
+      />
     </div>
   );
 };

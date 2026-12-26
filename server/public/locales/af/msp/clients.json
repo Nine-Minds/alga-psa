@@ -1580,10 +1580,10 @@
   },
   "clientsGrid": {
     "itemLabel": "kliënte",
-    "itemsPerPage18": "18 kaarte per bladsy",
-    "itemsPerPage27": "27 kaarte per bladsy",
+    "itemsPerPage12": "12 kaarte per bladsy",
+    "itemsPerPage24": "24 kaarte per bladsy",
     "itemsPerPage36": "36 kaarte per bladsy",
-    "itemsPerPage9": "9 kaarte per bladsy"
+    "itemsPerPage48": "48 kaarte per bladsy"
   },
   "status": {
     "error": "Fout",

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import {
   isLightSurface,
   pickLogoForSurface,
@@ -142,7 +143,8 @@ describe('MSP sidebar branding', () => {
     expect(sidebar).toContain('const showWideLogo = sidebarOpen && !!tenantWideLogoUrl');
     expect(sidebar).toContain('src={tenantWideLogoUrl}');
     // Natural width, no circular frame — and the name span lives in the other branch.
-    expect(sidebar).toContain('h-14 w-auto max-w-full object-contain');
+    expect(sidebar).toContain('className={sideMenu.wideLogo}');
+    expect(sideMenu.wideLogo).toContain('w-auto max-w-full object-contain');
     const wideBranch = sidebar.indexOf('{showWideLogo && tenantWideLogoUrl ? (');
     const nameSpan = sidebar.indexOf('{brandDisplayName}</span>');
     expect(wideBranch).toBeGreaterThan(-1);

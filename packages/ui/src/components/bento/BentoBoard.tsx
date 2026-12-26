@@ -62,6 +62,13 @@ function slotElementId(boardId: string, tileKey: string) {
   return `${boardId}-slot-${tileKey}`;
 }
 
+// The column's row gap is one block. A label belongs to the card under it and rows of chips to each
+// other, so both take back the part of the gap they do not need: label to card `group-label`, row of
+// chips to row of chips 6px.
+const EYEBROW_TO_CARD = 'mb-[calc(var(--ui-space-group-label)-var(--ui-space-block))]';
+const EYEBROW_TO_CHIPS = 'mb-[calc(var(--ui-space-group-label)-6px)]';
+const CHIP_ROW = 'mt-[calc(6px-var(--ui-space-block))]';
+
 function Column({
   boardId,
   tiles,
@@ -97,20 +104,19 @@ function Column({
   }
   return (
     // Wrapping flex: live tiles and headings take the full row; shelved
-    // sections flow as a row of chips.
-    <div className="min-w-0 flex flex-wrap gap-x-2 gap-y-4 [&>*]:min-w-0">
-      {eyebrows.map((eyebrow, index) => (
+    // sections flow as a row of chips. A column whose slots are all empty takes no room.
+    <div className="min-w-0 flex flex-wrap gap-x-1.5 gap-y-block [&>*]:min-w-0 [&:not(:has(>div:not(:empty)))]:hidden">
+      {eyebrows.map((eyebrow) => (
         <h3
           key={eyebrow.key}
           style={{ order: eyebrow.order }}
-          // Pulled toward the section it labels (closer to its cards than cards are to each other).
-          className={`basis-full -mb-2 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1 ${index > 0 ? 'pt-3' : ''}`}
+          className={`basis-full ${EYEBROW_TO_CARD} text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1`}
         >
           {eyebrow.label}
         </h3>
       ))}
       {shelfIndex > 0 && emptyLabel ? (
-        <h3 style={{ order: 9999 }} className="basis-full -mb-2 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1 pt-2">
+        <h3 style={{ order: 9999 }} className={`basis-full ${EYEBROW_TO_CHIPS} text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1`}>
           {emptyLabel}
         </h3>
       ) : null}
@@ -121,7 +127,7 @@ function Column({
           // Programmatic focus target when the board opens this section; never in the tab order.
           tabIndex={-1}
           style={{ order: order.get(tile.key) }}
-          className={empty.has(tile.key) ? '-mt-2' : 'basis-full'}
+          className={empty.has(tile.key) ? CHIP_ROW : 'basis-full empty:hidden'}
         >
           <BentoBoardSlot tileKey={tile.key} shelved={empty.has(tile.key)} onSlotEmpty={onSlotEmpty} onSlotOpen={onSlotOpen}>
             {tile.node}
@@ -221,7 +227,7 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
   let body: React.ReactNode;
   if (tier === 'wide') {
     body = (
-      <div className="grid gap-4 items-start grid-cols-[minmax(260px,1fr)_minmax(0,2fr)_minmax(260px,1fr)]">
+      <div className="grid gap-block items-start grid-cols-[minmax(260px,1fr)_minmax(0,2fr)_minmax(260px,1fr)]">
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'start')} />
         <div className="min-w-0">{main}</div>
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'end')} />
@@ -229,14 +235,14 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     );
   } else if (tier === 'medium') {
     body = (
-      <div className="grid gap-4 items-start grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+      <div className="grid gap-block items-start grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         <div className="min-w-0">{main}</div>
         <Column {...columnProps} labels={labels} tiles={ranked} />
       </div>
     );
   } else if (narrowTabs) {
     body = (
-      <div className="space-y-3">
+      <div className="flex flex-col gap-head">
         <Column {...columnProps} emptyLabel={undefined} tiles={byRank.filter((tile) => tile.pinned)} />
         <ViewSwitcher<'main' | 'side'>
           currentView={narrowPane}
@@ -256,7 +262,7 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     );
   } else {
     body = (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-block">
         <Column {...columnProps} emptyLabel={undefined} tiles={byRank.filter((tile) => tile.pinned)} />
         <div className="min-w-0">{main}</div>
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => !tile.pinned)} />

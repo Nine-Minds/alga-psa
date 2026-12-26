@@ -823,7 +823,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
           id="ticket-activity-filter-reset"
           variant="ghost"
           size="sm"
-          className="h-9 px-3 text-xs"
+          className="px-3 text-xs"
           disabled={!filtersDirty}
           onClick={resetFilters}
         >

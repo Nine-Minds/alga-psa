@@ -65,11 +65,11 @@ export function ActivitiesTableSkeleton({ rowCount = 5 }: ActivitiesTableSkeleto
       <div className="flex items-center justify-between py-4 px-4 border-t border-gray-200">
         <Skeleton className="h-4 w-32" />
         <div className="flex items-center gap-2">
-          <Skeleton className="h-8 w-8 rounded" />
-          <Skeleton className="h-8 w-8 rounded" />
+          <Skeleton className="h-control w-control rounded" />
+          <Skeleton className="h-control w-control rounded" />
           <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-8 w-8 rounded" />
-          <Skeleton className="h-8 w-8 rounded" />
+          <Skeleton className="h-control w-control rounded" />
+          <Skeleton className="h-control w-control rounded" />
         </div>
       </div>
     </div>

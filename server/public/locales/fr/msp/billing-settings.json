@@ -1810,7 +1810,8 @@
       "ended": "Terminé"
     },
     "sections": {
-      "userRates": "Taux par utilisateur"
+      "userRates": "Taux par utilisateur",
+      "userRatesDescription": "Le taux propre à un utilisateur est utilisé à la place de la valeur par défaut du locataire."
     }
   },
   "priceChangeRollout": {

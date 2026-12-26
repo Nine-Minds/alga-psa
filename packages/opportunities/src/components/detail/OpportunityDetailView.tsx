@@ -308,7 +308,7 @@ export function OpportunityDetailView({
       <header className="mb-4">
         <div className="flex items-start gap-3">
           {back}
-          <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2.5">
+          <div className="flex min-h-control min-w-0 flex-1 flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{detail.title}</h1>
             {detail.status === 'won' ? (
               <Badge variant="success">{t('opportunities.status.won', 'Won')}</Badge>

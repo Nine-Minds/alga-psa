@@ -1810,7 +1810,8 @@
       "ended": "Beëindigd"
     },
     "sections": {
-      "userRates": "Gebruikerstarieven"
+      "userRates": "Gebruikerstarieven",
+      "userRatesDescription": "Het eigen tarief van een gebruiker wordt gebruikt in plaats van de tenantstandaard."
     }
   },
   "priceChangeRollout": {

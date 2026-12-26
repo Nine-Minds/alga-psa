@@ -406,9 +406,6 @@
     "ui-page-heading": 1,
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/settings/billing/BillingSettings.tsx": {
-    "ui-raw-button": 1
-  },
   "packages/billing/src/components/settings/billing/PriceChangeRolloutDialog.tsx": {
     "ui-raw-button": 1
   },
@@ -846,15 +843,16 @@
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/ticket/TicketDetails.tsx": {
-    "ui-page-heading": 1,
     "ui-raw-button": 2
   },
   "packages/tickets/src/components/ticket/TicketInfo.tsx": {
-    "ui-page-heading": 1,
     "ui-raw-button": 3
   },
   "packages/tickets/src/components/ticket/TicketProperties.tsx": {
     "ui-raw-button": 3
+  },
+  "packages/tickets/src/components/ticket/TicketStickyTitle.tsx": {
+    "ui-page-heading": 1
   },
   "packages/tickets/src/components/ticket/TicketStopwatchControls.tsx": {
     "ui-raw-button": 1

@@ -1812,7 +1812,8 @@
       "ended": "Zakończona"
     },
     "sections": {
-      "userRates": "Stawki użytkowników"
+      "userRates": "Stawki użytkowników",
+      "userRatesDescription": "Indywidualna stawka użytkownika jest używana zamiast stawki domyślnej tenanta."
     }
   },
   "priceChangeRollout": {

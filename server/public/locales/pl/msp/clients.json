@@ -1599,10 +1599,10 @@
   },
   "clientsGrid": {
     "itemLabel": "klienci",
-    "itemsPerPage18": "18 kart/stronę",
-    "itemsPerPage27": "27 kart/stronę",
+    "itemsPerPage12": "12 kart/stronę",
+    "itemsPerPage24": "24 karty/stronę",
     "itemsPerPage36": "36 kart/stronę",
-    "itemsPerPage9": "9 kart/stronę"
+    "itemsPerPage48": "48 kart/stronę"
   },
   "status": {
     "error": "Błąd",

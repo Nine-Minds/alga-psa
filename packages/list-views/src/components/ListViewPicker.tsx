@@ -210,7 +210,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
               value={query}
               placeholder={t('listViews.searchPlaceholder', 'Search views')}
               onChange={(event) => setQuery(event.target.value)}
-              className="h-8 text-sm"
+              className="text-sm"
             />
           </div>
         )}
@@ -235,7 +235,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
             id={`${id}-trigger`}
             type="button"
             variant="outline"
-            className={`relative flex h-[38px] max-w-[16rem] shrink-0 items-center gap-1.5 ${className ?? ''}`}
+            className={`relative flex max-w-[16rem] shrink-0 items-center gap-1.5 ${className ?? ''}`}
             title={isDirty ? t('listViews.unsavedChanges', 'This view has unsaved changes') : undefined}
           >
             <Bookmark className="h-4 w-4 shrink-0" />

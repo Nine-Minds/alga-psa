@@ -1810,7 +1810,8 @@
       "ended": "Ended"
     },
     "sections": {
-      "userRates": "User rates"
+      "userRates": "User rates",
+      "userRatesDescription": "A user's own rate is used instead of the tenant default."
     }
   },
   "priceChangeRollout": {

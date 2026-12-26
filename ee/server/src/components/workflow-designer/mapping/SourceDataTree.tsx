@@ -348,7 +348,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
-            className="h-8 text-sm w-full"
+            className="text-sm w-full"
             disabled={disabled}
           />
         </div>

@@ -281,7 +281,7 @@ describe('quote layout editor header row', () => {
     await waitFor(() => expect(byId('quote-template-editor-error-alert')).not.toBeNull());
     const alert = byId('quote-template-editor-error-alert');
     expect(alert.textContent).toContain('Template is gone');
-    expect(alert.closest('.p-6')!.contains(byId('quote-template-editor-back'))).toBe(true);
+    expect(alert.closest('.p-card-header')!.contains(byId('quote-template-editor-back'))).toBe(true);
   });
 
   it('pre-fills the name from a standard layout code', async () => {

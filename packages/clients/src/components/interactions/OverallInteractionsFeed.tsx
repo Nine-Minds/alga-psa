@@ -514,14 +514,14 @@ export default function OverallInteractionsFeed({
             className="h-[38px] w-full text-sm"
             containerClassName="min-w-[260px] max-w-[460px] flex-1"
           />
-          <Button id="overall-interactions-toggle-filters" variant={showFilters ? 'soft' : 'outline'} onClick={() => setShowFilters((visible) => !visible)} className="h-[38px] shrink-0 gap-1.5">
+          <Button id="overall-interactions-toggle-filters" variant={showFilters ? 'soft' : 'outline'} onClick={() => setShowFilters((visible) => !visible)} className="shrink-0 gap-1.5">
             <Filter className="h-4 w-4" />
             {t('interactions.feed.filter', { defaultValue: 'Filters' })}
             {activeFilterCount > 0 ? <span className="chip-primary ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">{activeFilterCount}</span> : null}
           </Button>
           <Button
             id="overall-interactions-add"
-            className="h-[38px] shrink-0 gap-1.5"
+            className="shrink-0 gap-1.5"
             onClick={() => setIsQuickAddInteractionOpen(true)}
           >
             <Plus className="h-4 w-4" />

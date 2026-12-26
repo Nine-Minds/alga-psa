@@ -1810,7 +1810,8 @@
       "ended": "Finalizada"
     },
     "sections": {
-      "userRates": "Tarifas por usuario"
+      "userRates": "Tarifas por usuario",
+      "userRatesDescription": "La tarifa propia de un usuario se usa en lugar de la predeterminada del tenant."
     }
   },
   "priceChangeRollout": {

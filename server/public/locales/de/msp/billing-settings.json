@@ -1810,7 +1810,8 @@
       "ended": "Beendet"
     },
     "sections": {
-      "userRates": "Benutzersätze"
+      "userRates": "Benutzersätze",
+      "userRatesDescription": "Der eigene Satz eines Benutzers wird anstelle des Mandantenstandards verwendet."
     }
   },
   "priceChangeRollout": {

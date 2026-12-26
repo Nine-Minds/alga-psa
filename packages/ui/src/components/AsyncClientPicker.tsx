@@ -9,7 +9,6 @@ import { AsyncSearchableSelect, type SelectOption } from './AsyncSearchableSelec
 import CustomSelect from './CustomSelect';
 import { Button, buttonVariants } from './Button';
 import ClientAvatar from './ClientAvatar';
-import type { EntityAvatarProps } from './EntityAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
 import { useClientTags } from '../context/ClientTagsContext';
@@ -76,8 +75,6 @@ interface AsyncClientPickerBaseProps {
   modal?: boolean;
   /** Trigger sizes itself to its content instead of filling the row. */
   fitContent?: boolean;
-  /** Avatar size on the trigger. */
-  size?: EntityAvatarProps['size'];
   triggerVariant?: ButtonVariant;
   triggerSize?: ButtonSize;
   triggerButtonClassName?: string;
@@ -262,7 +259,6 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   placeholder: placeholderProp,
   modal = true,
   fitContent = false,
-  size = 'sm',
   triggerVariant = 'outline',
   triggerSize,
   triggerButtonClassName = '',
@@ -402,7 +398,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
             clientId={selected.client_id}
             clientName={selected.client_name}
             logoUrl={selected.logoUrl ?? null}
-            size={size === 'xs' ? 'xs' : 'sm'}
+            size="xs"
           />
         ) : undefined
       }

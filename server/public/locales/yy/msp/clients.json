@@ -1580,10 +1580,10 @@
   },
   "clientsGrid": {
     "itemLabel": "〖ƈŀīḗƞŧş ···〗",
-    "itemsPerPage18": "〖18 ƈȧřḓş/ƥȧɠḗ ······〗",
-    "itemsPerPage27": "〖27 ƈȧřḓş/ƥȧɠḗ ······〗",
+    "itemsPerPage12": "〖12 ƈȧřḓş/ƥȧɠḗ ······〗",
+    "itemsPerPage24": "〖24 ƈȧřḓş/ƥȧɠḗ ······〗",
     "itemsPerPage36": "〖36 ƈȧřḓş/ƥȧɠḗ ······〗",
-    "itemsPerPage9": "〖9 ƈȧřḓş/ƥȧɠḗ ·····〗"
+    "itemsPerPage48": "〖48 ƈȧřḓş/ƥȧɠḗ ······〗"
   },
   "status": {
     "error": "〖Ḗřřȯř ··〗",

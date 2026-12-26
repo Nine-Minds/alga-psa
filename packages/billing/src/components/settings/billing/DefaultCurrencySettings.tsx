@@ -1,4 +1,5 @@
 import React from 'react';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import CurrencyPicker from "@alga-psa/ui/components/CurrencyPicker";
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -63,7 +64,13 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="space-y-2">
+    <SettingsField
+      helpId="default-currency-propagation-note"
+      help={t('general.currency.propagationNote', {
+        defaultValue:
+          'Changing this updates clients currently using the previous default currency. Clients with a different currency are preserved, and existing documents and templates do not change.',
+      })}
+    >
       <CurrencyPicker
         id="default-currency-code"
         value={settings.defaultCurrencyCode || 'USD'}
@@ -71,14 +78,9 @@ const DefaultCurrencySettings = (): React.JSX.Element => {
         placeholder={t('general.currency.fields.currency.placeholder', { defaultValue: 'Select currency' })}
         label={t('general.currency.fields.currency.label', { defaultValue: 'Currency' })}
         className="!w-fit"
+        containerClassName="mb-0"
       />
-      <p className="max-w-prose text-xs text-muted-foreground" id="default-currency-propagation-note">
-        {t('general.currency.propagationNote', {
-          defaultValue:
-            'Changing this updates clients currently using the previous default currency. Clients with a different currency are preserved, and existing documents and templates do not change.',
-        })}
-      </p>
-    </div>
+    </SettingsField>
   );
 };
 

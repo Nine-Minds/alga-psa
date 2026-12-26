@@ -3667,7 +3667,7 @@ export default function ProjectDetail({
                   placeholder={t('projectDetail.searchTasksPlaceholder', 'Search tasks...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-8 py-1.5 text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                  className="pl-8 pr-8 h-control text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                 />
                 {searchQuery && (
                   <Button
@@ -3975,7 +3975,7 @@ export default function ProjectDetail({
                   placeholder={t('projectDetail.searchTasksPlaceholder', 'Search tasks...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-8 py-1.5 text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                  className="pl-8 pr-8 h-control text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                 />
                 {searchQuery && (
                   <Button
@@ -4549,7 +4549,7 @@ export default function ProjectDetail({
                             disabled={isAddingTask || !selectedPhase}
                             tooltipText={t('common:actions.add', 'Add')}
                             tooltip={true}
-                            className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
+                            className="!w-5 !h-5 !min-h-0 !p-0 !min-w-0 flex-shrink-0"
                           >
                             <Plus className="w-3 h-3 text-white" />
                           </Button>

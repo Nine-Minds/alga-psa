@@ -275,7 +275,7 @@ export function XeroCsvClientSyncPanel() {
                       matchBy: e.target.value as 'name' | 'email' | 'xero_id'
                     }))
                   }
-                  className="w-full max-w-xs rounded-md border px-3 py-2 text-sm"
+                  className="w-full max-w-xs rounded-md border px-3 h-control text-sm"
                 >
                   <option value="name">{t('integrations.xero.csv.clientSync.matchBy.contactName', { defaultValue: 'Contact name' })}</option>
                   <option value="email">{t('integrations.xero.csv.clientSync.matchBy.emailAddress', { defaultValue: 'Email address' })}</option>

@@ -1735,7 +1735,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 onBack={onCancel}
                 backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
               />
-              <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div className="flex min-h-control min-w-0 flex-1 flex-wrap items-center gap-2">
                 <h2 className="min-w-0 text-xl font-semibold text-foreground">{headerTitle}</h2>
                 {isEditMode && quote && !isTemplate && (
                   <>
@@ -1800,7 +1800,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                     <Button
                       id="quote-form-overflow"
                       variant="outline"
-                      className="h-9 w-9 p-0"
+                      className="h-control w-control p-0"
                       aria-label={t('quoteForm.actions.moreActions', { defaultValue: 'More actions' })}
                     >
                       <MoreVertical className="h-4 w-4" />

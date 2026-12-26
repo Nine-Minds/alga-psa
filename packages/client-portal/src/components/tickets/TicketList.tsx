@@ -773,7 +773,7 @@ export function TicketList() {
 
             <Button
               id="create-ticket-button"
-              className="ml-auto bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] px-4 py-2 shrink-0"
+              className="ml-auto bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] px-4 shrink-0"
               onClick={() => setIsAddTicketOpen(true)}
             >
               {t('createButton')}

@@ -284,7 +284,7 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
               </label>
               <select
                 id="email-logs-filter-status"
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-400))] bg-white px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-400))] bg-white px-3 text-sm"
                 value={status}
                 onChange={(e) => {
                   setStatus(e.target.value);

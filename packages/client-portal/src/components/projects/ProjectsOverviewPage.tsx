@@ -160,7 +160,7 @@ export default function ProjectsOverviewPage() {
 
           <select
             id="project-status-filter"
-            className="border border-gray-300 rounded-md px-3 py-2 text-sm shrink-0"
+            className="border border-gray-300 rounded-md px-3 h-control text-sm shrink-0"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >

@@ -547,7 +547,7 @@ export function RequestAppointmentModal({
                   placeholder={t('step1.searchTickets', { defaultValue: 'Search tickets...' })}
                   value={ticketSearchQuery}
                   onChange={(e) => setTicketSearchQuery(e.target.value)}
-                  className="w-full px-3 py-2 mb-2 border border-[rgb(var(--color-border-300))] rounded-md text-sm bg-[rgb(var(--color-card))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                  className="w-full px-3 h-control mb-2 border border-[rgb(var(--color-border-300))] rounded-md text-sm bg-[rgb(var(--color-card))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 />
               )}
 

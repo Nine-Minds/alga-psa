@@ -356,7 +356,6 @@ export default function AdminSessionManagement() {
                   variant="ghost"
                   size="sm"
                   onClick={clearFilters}
-                  className="h-10"
                 >
                   <XCircle className="h-4 w-4 mr-2" />
                   {t('security.sessions.filters.reset')}

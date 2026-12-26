@@ -596,7 +596,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                                                 setCustomRates((prev) => ({ ...prev, [service.service_id!]: sanitized }));
                                               }
                                             }}
-                                            className="pl-6 h-8 text-sm"
+                                            className="pl-6 text-sm"
                                           />
                                         </div>
                                       </div>

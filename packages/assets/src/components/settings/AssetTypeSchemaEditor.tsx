@@ -201,7 +201,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                   onValueChange={(value) => updateField(index, { kind: value as AssetTypeFieldKind })}
                 />
               </div>
-              <div className="flex items-center gap-2 pb-1">
+              <div className="flex h-control items-center gap-2">
                 <Switch
                   id={`asset-type-field-${index}-required`}
                   checked={field.required}
@@ -210,11 +210,11 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 />
               </div>
               <div className="flex-1" />
-              <div className="flex items-center gap-1 pb-1">
+              <div className="flex items-center gap-1">
                 <Button
                   id={`asset-type-field-${index}-move-up`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={() => moveField(index, -1)}
                   disabled={index === 0}
                   type="button"
@@ -225,7 +225,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-move-down`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={() => moveField(index, 1)}
                   disabled={index === fields.length - 1}
                   type="button"
@@ -236,7 +236,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-remove`}
                   variant="ghost"
-                  className="h-8 w-8 p-0 text-destructive"
+                  className="h-control w-control p-0 text-destructive"
                   onClick={() => removeField(index)}
                   type="button"
                   aria-label={t('settings.assetTypes.editor.removeField', { defaultValue: 'Remove field' })}

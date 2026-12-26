@@ -1810,7 +1810,8 @@
       "ended": "Encerrada"
     },
     "sections": {
-      "userRates": "Taxas por usuário"
+      "userRates": "Taxas por usuário",
+      "userRatesDescription": "A taxa própria de um usuário é usada no lugar do padrão do locatário."
     }
   },
   "priceChangeRollout": {
