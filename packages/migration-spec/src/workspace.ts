@@ -25,10 +25,42 @@ export const AMP_WORKSPACE_FIELDS = {
     email: { kind: 'text' },
     phone: { kind: 'text' },
     timezone: { kind: 'text' },
+    manager_package_record_id: { kind: 'reference', target: 'people', deferred: true },
+    phone_extension: { kind: 'text' },
+    date_of_birth: { kind: 'timestamp' },
+    rate: { kind: 'integer' },
   },
   work_boards: {
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
+    default: { kind: 'flag' },
+    inactive: { kind: 'flag' },
+    position: { kind: 'integer' },
+    default_assignee_package_record_id: { kind: 'reference', target: 'people' },
+    default_team_package_record_id: { kind: 'reference', target: 'teams' },
+    default_priority_package_record_id: { kind: 'reference', target: 'work_priorities' },
+    manager_package_record_id: { kind: 'reference', target: 'people' },
+    policy_package_record_id: { kind: 'reference', target: 'service_policies' },
+    priority_model: { kind: 'text' },
+    category_model: { kind: 'text' },
+    client_visible: { kind: 'flag' },
+    pinned: { kind: 'flag' },
+    list_view: { kind: 'json' },
+    live_timer: { kind: 'flag' },
+    reply_reopens: { kind: 'flag' },
+    reply_reopen_hours: { kind: 'integer' },
+    reply_reopen_state_package_record_id: { kind: 'reference', target: 'work_statuses', deferred: true },
+    reply_acknowledgements_ignored: { kind: 'flag' },
+    shows_contact: { kind: 'flag' },
+    shows_priority: { kind: 'flag' },
+    shows_severity: { kind: 'flag' },
+    shows_urgency: { kind: 'flag' },
+    shows_impact: { kind: 'flag' },
+    shows_category: { kind: 'flag' },
+    shows_subcategory: { kind: 'flag' },
+    shows_assignee: { kind: 'flag' },
+    shows_state: { kind: 'flag' },
+    shows_due_date: { kind: 'flag' },
   },
   work_statuses: {
     name: { kind: 'text', required: true },
@@ -37,12 +69,18 @@ export const AMP_WORKSPACE_FIELDS = {
     position: { kind: 'integer' },
     closed: { kind: 'flag' },
     board_package_record_id: { kind: 'reference', target: 'work_boards' },
+    icon: { kind: 'text' },
+    color: { kind: 'text' },
+    default: { kind: 'flag' },
+    client_selectable: { kind: 'flag' },
   },
   work_priorities: {
     name: { kind: 'text', required: true },
     position: { kind: 'integer' },
     color: { kind: 'text' },
     item_kind: { kind: 'text' },
+    itil_level: { kind: 'integer' },
+    itil_standard: { kind: 'flag' },
   },
   projects: {
     name: { kind: 'text', required: true },
@@ -55,6 +93,10 @@ export const AMP_WORKSPACE_FIELDS = {
     budget_hours: { kind: 'number' },
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', deferred: true },
     service_package_record_id: { kind: 'reference', target: 'services', deferred: true },
+    number: { kind: 'text' },
+    contact_package_record_id: { kind: 'reference', target: 'contacts' },
+    inactive: { kind: 'flag' },
+    client_view: { kind: 'json' },
   },
   project_phases: {
     project_package_record_id: { kind: 'reference', target: 'projects', required: true },
@@ -66,6 +108,7 @@ export const AMP_WORKSPACE_FIELDS = {
     position: { kind: 'integer' },
     sort_key: { kind: 'text' },
     service_package_record_id: { kind: 'reference', target: 'services', deferred: true },
+    completed_at: { kind: 'timestamp' },
   },
   project_states: {
     project_package_record_id: { kind: 'reference', target: 'projects', required: true },
@@ -88,6 +131,10 @@ export const AMP_WORKSPACE_FIELDS = {
     priority_package_record_id: { kind: 'reference', target: 'work_priorities' },
     sort_key: { kind: 'text' },
     service_package_record_id: { kind: 'reference', target: 'services', deferred: true },
+    starts_at: { kind: 'timestamp' },
+    team_package_record_id: { kind: 'reference', target: 'teams' },
+    kind: { kind: 'text' },
+    rich_description: { kind: 'text' },
   },
   work_dependencies: {
     predecessor_package_record_id: { kind: 'reference', target: 'work_items', required: true },
@@ -130,6 +177,7 @@ export const AMP_WORKSPACE_FIELDS = {
     notes: { kind: 'text' },
     submitted_at: { kind: 'timestamp' },
     approved_at: { kind: 'timestamp' },
+    approver_package_record_id: { kind: 'reference', target: 'people' },
   },
   time_records: {
     billing_mode: { kind: 'text' },
@@ -185,6 +233,7 @@ export const AMP_WORKSPACE_FIELDS = {
     private: { kind: 'flag' },
     ticket_package_record_id: { kind: 'reference', target: 'tickets' },
     work_item_package_record_id: { kind: 'reference', target: 'work_items' },
+    all_day: { kind: 'flag' },
   },
   interactions: {
     title: { kind: 'text', required: true },
@@ -200,6 +249,9 @@ export const AMP_WORKSPACE_FIELDS = {
     category: { kind: 'text' },
     visibility: { kind: 'text' },
     kind_package_record_id: { kind: 'reference', target: 'interaction_kinds', required: true },
+    duration_minutes: { kind: 'integer' },
+    state_package_record_id: { kind: 'reference', target: 'work_statuses' },
+    labels: { kind: 'json' },
   },
   appointments: {
     organization_package_record_id: { kind: 'reference', target: 'organizations' },
@@ -215,6 +267,12 @@ export const AMP_WORKSPACE_FIELDS = {
     requester_email: { kind: 'text' },
     timezone: { kind: 'text' },
     service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    approver_package_record_id: { kind: 'reference', target: 'people' },
+    approved_at: { kind: 'timestamp' },
+    decline_reason: { kind: 'text' },
+    requester_phone: { kind: 'text' },
+    preferred_person_package_record_id: { kind: 'reference', target: 'people' },
+    company_name: { kind: 'text' },
   },
   meetings: {
     title: { kind: 'text', required: true },
@@ -239,6 +297,7 @@ export const AMP_WORKSPACE_FIELDS = {
     folder: { kind: 'text' },
     client_visible: { kind: 'flag' },
     file_package_record_id: { kind: 'reference', target: 'files' },
+    locale: { kind: 'text' },
   },
   document_revisions: {
     document_package_record_id: { kind: 'reference', target: 'documents', required: true },
@@ -266,6 +325,13 @@ export const AMP_WORKSPACE_FIELDS = {
     review_days: { kind: 'integer' },
     client_scope: { kind: 'text' },
     published_at: { kind: 'timestamp' },
+    category_package_record_id: { kind: 'reference', target: 'work_categories' },
+    reviewer_package_record_id: { kind: 'reference', target: 'people' },
+    reviewed_at: { kind: 'timestamp' },
+    publisher_package_record_id: { kind: 'reference', target: 'people' },
+    helpful_count: { kind: 'integer' },
+    not_helpful_count: { kind: 'integer' },
+    view_count: { kind: 'integer' },
   },
   knowledge_article_clients: {
     article_package_record_id: { kind: 'reference', target: 'knowledge_articles', required: true },
@@ -284,6 +350,11 @@ export const AMP_WORKSPACE_FIELDS = {
     revision: { kind: 'integer' },
     state: { kind: 'text' },
     schema_ref: { kind: 'text' },
+    concurrency_limit: { kind: 'integer' },
+    pauses_on_failure: { kind: 'flag' },
+    failure_rate_threshold: { kind: 'number' },
+    failure_rate_minimum_runs: { kind: 'integer' },
+    retention: { kind: 'json' },
   },
   workflow_versions: {
     workflow_package_record_id: { kind: 'reference', target: 'workflow_definitions', required: true },
@@ -310,6 +381,8 @@ export const AMP_WORKSPACE_FIELDS = {
     description: { kind: 'text' },
     form_package_record_id: { kind: 'reference', target: 'workflow_forms' },
     kind: { kind: 'text' },
+    default_priority: { kind: 'text' },
+    default_due_days: { kind: 'integer' },
   },
   workflow_tasks: {
     title: { kind: 'text', required: true },
@@ -334,6 +407,7 @@ export const AMP_WORKSPACE_FIELDS = {
   teams: {
     name: { kind: 'text', required: true },
     manager_package_record_id: { kind: 'reference', target: 'people' },
+    description: { kind: 'text' },
   },
   roles: {
     name: { kind: 'text', required: true },
@@ -355,6 +429,11 @@ export const AMP_WORKSPACE_FIELDS = {
     assignee_package_record_id: { kind: 'reference', target: 'people' },
     completed: { kind: 'flag' },
     position: { kind: 'integer' },
+    completed_at: { kind: 'timestamp' },
+    completed_by_package_record_id: { kind: 'reference', target: 'people' },
+    required: { kind: 'flag' },
+    template_package_record_id: { kind: 'reference', target: 'checklist_templates' },
+    origin: { kind: 'text' },
   },
   ticket_reactions: {
     message_package_record_id: { kind: 'reference', target: 'ticket_comments', required: true },
@@ -385,6 +464,7 @@ export const AMP_WORKSPACE_FIELDS = {
     description: { kind: 'text' },
     calendar_package_record_id: { kind: 'reference', target: 'business_calendars' },
     default: { kind: 'flag' },
+    itil_standard: { kind: 'flag' },
   },
   service_targets: {
     policy_package_record_id: { kind: 'reference', target: 'service_policies', required: true },
@@ -392,6 +472,9 @@ export const AMP_WORKSPACE_FIELDS = {
     response_minutes: { kind: 'integer' },
     resolution_minutes: { kind: 'integer' },
     always_open: { kind: 'flag' },
+    escalation_1_percent: { kind: 'integer' },
+    escalation_2_percent: { kind: 'integer' },
+    escalation_3_percent: { kind: 'integer' },
   },
   time_change_requests: {
     sheet_package_record_id: { kind: 'reference', target: 'time_sheets', required: true },
@@ -399,6 +482,7 @@ export const AMP_WORKSPACE_FIELDS = {
     author_package_record_id: { kind: 'reference', target: 'people' },
     body: { kind: 'text' },
     handled_at: { kind: 'timestamp' },
+    handler_package_record_id: { kind: 'reference', target: 'people' },
   },
   availability: {
     kind: { kind: 'text', required: true },
@@ -409,6 +493,12 @@ export const AMP_WORKSPACE_FIELDS = {
     available: { kind: 'flag' },
     buffer_before: { kind: 'integer' },
     buffer_after: { kind: 'integer' },
+    service_package_record_id: { kind: 'reference', target: 'services' },
+    open_without_contract: { kind: 'flag' },
+    daily_limit: { kind: 'integer' },
+    advance_days: { kind: 'integer' },
+    notice_hours: { kind: 'integer' },
+    configuration: { kind: 'json' },
   },
   availability_exceptions: {
     person_package_record_id: { kind: 'reference', target: 'people', required: true },
@@ -432,6 +522,7 @@ export const AMP_WORKSPACE_FIELDS = {
     notes: { kind: 'text' },
     assigned_at: { kind: 'timestamp' },
     reviewed_at: { kind: 'timestamp' },
+    assigner_package_record_id: { kind: 'reference', target: 'people' },
   },
   knowledge_templates: {
     name: { kind: 'text', required: true },
@@ -456,15 +547,21 @@ export const AMP_WORKSPACE_FIELDS = {
     document_package_record_id: { kind: 'reference', target: 'documents', required: true },
     target_type: { kind: 'text', required: true },
     target_id: { kind: 'text', required: true },
+    entity_logo: { kind: 'flag' },
+    entity_logo_variant: { kind: 'text' },
   },
   interaction_kinds: {
     name: { kind: 'text', required: true },
     icon: { kind: 'text' },
+    color: { kind: 'text' },
+    position: { kind: 'integer' },
+    request: { kind: 'flag' },
   },
   service_types: {
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
     active: { kind: 'flag' },
+    position: { kind: 'integer' },
   },
   /**
    * A price book is a label and lifecycle for a group of effective-dated
@@ -567,12 +664,16 @@ export const AMP_WORKSPACE_FIELDS = {
     email: { kind: 'text' },
     phone: { kind: 'text' },
     industry: { kind: 'text' },
+    settings: { kind: 'json' },
+    ticket_display: { kind: 'json' },
   },
   work_categories: {
     name: { kind: 'text', required: true },
     parent_package_record_id: { kind: 'reference', target: 'work_categories' },
     board_package_record_id: { kind: 'reference', target: 'work_boards' },
     position: { kind: 'integer' },
+    itil_standard: { kind: 'flag' },
+    standard_name: { kind: 'text' },
   },
   ticket_assignments: {
     ticket_package_record_id: { kind: 'reference', target: 'tickets', required: true },
@@ -592,6 +693,7 @@ export const AMP_WORKSPACE_FIELDS = {
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
     active: { kind: 'flag' },
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
   },
   checklist_template_items: {
     template_package_record_id: { kind: 'reference', target: 'checklist_templates', required: true },
@@ -606,6 +708,15 @@ export const AMP_WORKSPACE_FIELDS = {
     category_package_record_id: { kind: 'reference', target: 'work_categories' },
     priority_package_record_id: { kind: 'reference', target: 'work_priorities' },
     enabled: { kind: 'flag' },
+    organizations: { kind: 'json' },
+    subcategory_package_record_id: { kind: 'reference', target: 'work_categories' },
+    applies_when: { kind: 'json' },
+    applies_when_version: { kind: 'integer' },
+    ticket_origins: { kind: 'json' },
+    keywords: { kind: 'json' },
+    keyword_target: { kind: 'text' },
+    keyword_mode: { kind: 'text' },
+    from_service_request: { kind: 'flag' },
   },
   time_rules: {
     start_day: { kind: 'integer' },
@@ -615,6 +726,10 @@ export const AMP_WORKSPACE_FIELDS = {
     effective_on: { kind: 'date' },
     expires_on: { kind: 'date' },
     end_day: { kind: 'integer' },
+    start_month: { kind: 'integer' },
+    start_day_of_month: { kind: 'integer' },
+    end_month: { kind: 'integer' },
+    end_day_of_month: { kind: 'integer' },
   },
   asset_kinds: {
     slug: { kind: 'text', required: true },
@@ -661,6 +776,7 @@ export const AMP_WORKSPACE_FIELDS = {
     poe: { kind: 'flag' },
     vlans: { kind: 'json' },
     port_config: { kind: 'json' },
+    power_draw_watts: { kind: 'number' },
   },
   asset_printers: {
     asset_package_record_id: { kind: 'reference', target: 'assets', required: true },
@@ -671,6 +787,8 @@ export const AMP_WORKSPACE_FIELDS = {
     duplex: { kind: 'flag' },
     paper_size: { kind: 'text' },
     supplies: { kind: 'json' },
+    paper_types: { kind: 'json' },
+    monthly_duty_cycle: { kind: 'integer' },
   },
   asset_mobile_devices: {
     asset_package_record_id: { kind: 'reference', target: 'assets', required: true },
@@ -749,6 +867,7 @@ export const AMP_WORKSPACE_FIELDS = {
     next_at: { kind: 'timestamp' },
     active: { kind: 'flag' },
     creator_package_record_id: { kind: 'reference', target: 'people', required: true },
+    archived_at: { kind: 'timestamp' },
   },
   asset_maintenance_records: {
     rule_package_record_id: { kind: 'reference', target: 'asset_maintenance_rules', required: true },
@@ -768,6 +887,7 @@ export const AMP_WORKSPACE_FIELDS = {
     history_package_record_id: { kind: 'reference', target: 'asset_maintenance_records' },
     skip_reason: { kind: 'text' },
     closed_at: { kind: 'timestamp' },
+    closer_package_record_id: { kind: 'reference', target: 'people' },
   },
   asset_documents: {
     asset_package_record_id: { kind: 'reference', target: 'assets', required: true },
@@ -1274,6 +1394,7 @@ export const AMP_WORKSPACE_FIELDS = {
     /** The layout this profile's invoices use; see `quotes.standard_layout_code`. */
     layout_package_record_id: { kind: 'reference', target: 'invoice_layouts' },
     standard_layout_code: { kind: 'text' },
+    no_invoice_copies: { kind: 'flag' },
   },
   invoice_payments: {
     invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
@@ -2305,11 +2426,135 @@ export const AMP_WORKSPACE_FIELDS = {
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', required: true },
     creator_package_record_id: { kind: 'reference', target: 'people' },
   },
+  /** A tag, for one kind of record: the same word on clients and on tickets is two tags. */
+  tags: {
+    name: { kind: 'text', required: true },
+    kind: { kind: 'text', required: true },
+    background_color: { kind: 'text' },
+    text_color: { kind: 'text' },
+    board_package_record_id: { kind: 'reference', target: 'work_boards' },
+  },
+  /** A record a tag is on. */
+  tag_links: {
+    tag_package_record_id: { kind: 'reference', target: 'tags', required: true },
+    target_type: { kind: 'text', required: true },
+    target_id: { kind: 'text', required: true },
+    person_package_record_id: { kind: 'reference', target: 'people' },
+  },
+  /** Which tags of a client or contact are shown on its tickets, to whom and in which order. */
+  tag_display_rules: {
+    kind: { kind: 'text', required: true },
+    audience: { kind: 'text', required: true },
+    tag_package_record_id: { kind: 'reference', target: 'tags', required: true },
+    position: { kind: 'integer' },
+    person_package_record_id: { kind: 'reference', target: 'people' },
+  },
+  /** A setting that names a tag, which keeps the tag from being cleaned up while it is on no record. */
+  tag_references: {
+    tag_package_record_id: { kind: 'reference', target: 'tags', required: true },
+    target_type: { kind: 'text', required: true },
+    target_id: { kind: 'text', required: true },
+  },
+  /** A field an administrator added to invoices. */
+  invoice_custom_fields: {
+    name: { kind: 'text', required: true },
+    kind: { kind: 'text', required: true },
+    default_value: { kind: 'json' },
+  },
+  /** A named attribute and its type. Its name is its identity. */
+  attribute_definitions: {
+    name: { kind: 'text', required: true },
+    description: { kind: 'text' },
+    kind: { kind: 'text', required: true },
+  },
 } as const satisfies Record<string, Record<string, WorkspaceField>>;
 export type AmpWorkspaceEntity = keyof typeof AMP_WORKSPACE_FIELDS;
 export const AMP_WORKSPACE_TABLES = Object.keys(AMP_WORKSPACE_FIELDS) as AmpWorkspaceEntity[];
+/** Fields added to the core records by 2.10. They are declared here, like any other field; the older ones are listed in `tables.ts`. */
+export const AMP_CORE_DETAIL_FIELDS = {
+  organizations: {
+    notes: { kind: 'text' },
+    notes_document_package_record_id: { kind: 'reference', target: 'documents', deferred: true },
+    account_manager_package_record_id: { kind: 'reference', target: 'people', deferred: true },
+    kind: { kind: 'text' },
+    lifecycle: { kind: 'text' },
+    client_since: { kind: 'date' },
+    timezone: { kind: 'text' },
+    asset_prefix: { kind: 'text' },
+    policy_package_record_id: { kind: 'reference', target: 'service_policies', deferred: true },
+    merged_into_package_record_id: { kind: 'reference', target: 'organizations', deferred: true },
+    merged_at: { kind: 'timestamp' },
+  },
+  locations: {
+    notes: { kind: 'text' },
+    address_line3: { kind: 'text' },
+    fax: { kind: 'text' },
+    fax_extension: { kind: 'text' },
+    phone_extension: { kind: 'text' },
+    shipping: { kind: 'flag' },
+  },
+  contacts: {
+    notes: { kind: 'text' },
+    notes_document_package_record_id: { kind: 'reference', target: 'documents', deferred: true },
+    manager_package_record_id: { kind: 'reference', target: 'contacts', deferred: true },
+    approver: { kind: 'flag' },
+    work_arrangement: { kind: 'text' },
+    kind: { kind: 'text' },
+    client_admin: { kind: 'flag' },
+    email_kind: { kind: 'text' },
+    email_label_package_record_id: { kind: 'reference', target: 'contact_email_labels', deferred: true },
+  },
+  tickets: {
+    due_at: { kind: 'timestamp' },
+    team_package_record_id: { kind: 'reference', target: 'teams' },
+    opener_package_record_id: { kind: 'reference', target: 'people' },
+    closer_package_record_id: { kind: 'reference', target: 'people' },
+    subcategory_package_record_id: { kind: 'reference', target: 'work_categories' },
+    severity_package_record_id: { kind: 'reference', target: 'work_severities' },
+    urgency_package_record_id: { kind: 'reference', target: 'work_urgencies' },
+    impact_package_record_id: { kind: 'reference', target: 'work_impacts' },
+    itil_impact: { kind: 'integer' },
+    itil_urgency: { kind: 'integer' },
+    itil_priority_level: { kind: 'integer' },
+    escalated: { kind: 'flag' },
+    escalated_at: { kind: 'timestamp' },
+    escalator_package_record_id: { kind: 'reference', target: 'people' },
+    escalation_level: { kind: 'integer' },
+    response_state: { kind: 'text' },
+    state_changed_at: { kind: 'timestamp' },
+    url: { kind: 'text' },
+    source: { kind: 'text' },
+    origin: { kind: 'text' },
+    policy_package_record_id: { kind: 'reference', target: 'service_policies' },
+    sla_started_at: { kind: 'timestamp' },
+    sla_response_due_at: { kind: 'timestamp' },
+    sla_response_at: { kind: 'timestamp' },
+    sla_response_met: { kind: 'flag' },
+    sla_resolution_due_at: { kind: 'timestamp' },
+    sla_resolution_at: { kind: 'timestamp' },
+    sla_resolution_met: { kind: 'flag' },
+    sla_paused_at: { kind: 'timestamp' },
+    sla_total_pause_minutes: { kind: 'integer' },
+  },
+  ticket_comments: {
+    resolution: { kind: 'flag' },
+    automatic: { kind: 'flag' },
+  },
+  assets: {
+    purchase_cost_minor: { kind: 'money' },
+    purchase_cost_currency: { kind: 'currency' },
+    order_number: { kind: 'text' },
+    ownership: { kind: 'text' },
+    last_audited_at: { kind: 'timestamp' },
+    audit_result: { kind: 'text' },
+    requestable: { kind: 'flag' },
+    location_text: { kind: 'text' },
+  },
+} as const satisfies Record<string, Record<string, WorkspaceField>>;
+export type AmpCoreDetailEntity = keyof typeof AMP_CORE_DETAIL_FIELDS;
+/** Every declared field of an entity. */
 export function workspaceFields(entity: string): Record<string, WorkspaceField> {
-  return AMP_WORKSPACE_FIELDS[entity as AmpWorkspaceEntity] ?? {};
+  return AMP_WORKSPACE_FIELDS[entity as AmpWorkspaceEntity] ?? AMP_CORE_DETAIL_FIELDS[entity as AmpCoreDetailEntity] ?? {};
 }
 
 /**
@@ -2367,6 +2612,7 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   unit_adjustments: { own: 'currency_code' },
   unit_adjustment_segments: { own: 'currency_code' },
   external_tax_imports: { through: 'invoice_package_record_id' },
+  assets: { own: 'purchase_cost_currency' },
 });
 
 /**
@@ -2502,12 +2748,28 @@ export const AMP_29_TABLES: readonly AmpWorkspaceEntity[] = [
   'portal_billing_profile_access',
 ];
 
+/** Tags, invoice custom fields and named attributes, whole in 2.10. */
+export const AMP_210_TABLES: readonly AmpWorkspaceEntity[] = [
+  'tags',
+  'tag_links',
+  'tag_display_rules',
+  'tag_references',
+  'invoice_custom_fields',
+  'attribute_definitions',
+];
+
 /**
  * Every table of the tenant's own commercial records, whichever minor brought it.
  * A co-managed customer-admin export carries none of it: those records belong to the MSP's commercial relationship, not to
  * the customer workspace. A tenant exporting its own data carries all of it.
  */
 export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_27_TABLES, ...AMP_28_TABLES, ...AMP_29_TABLES];
+
+/**
+ * Tables only a tenant's own export carries although they hold no money: the co-managed
+ * package keeps the content it always had.
+ */
+export const AMP_TENANT_OWNER_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_210_TABLES];
 
 /** Entity columns holding integer minor units, keyed by entity. */
 export function moneyFields(entity: string): string[] {

@@ -581,6 +581,13 @@ export async function slaTicketWorkflow(
         state[actionPhase === 'response' ? 'responseDeadline' : phase.deadlineKey] = wakeTimeIso;
       }
 
+      if (recovery?.handledUntil && wakeTimeIso <= recovery.handledUntil) {
+        state.notifiedThresholds[actionPhase].push(threshold);
+        (state.evaluatedEscalationThresholds ??= { response: [], resolution: [] })[actionPhase].push(threshold);
+        thresholdIndex += 1;
+        continue;
+      }
+
       const sleepMs = new Date(wakeTimeIso).getTime() - Date.now();
       if (sleepMs > 0) {
         await Promise.race([

@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.9.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.10.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.9 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.10 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -157,7 +157,12 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8 and 2.9 added.
+document, product detail and everything AMP 2.8, 2.9 and 2.10 added.
+
+**Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
+boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
+definitions. The named values of a ticket (`attributes`) and of a client (`properties`) travel as `custom_field_values`.
+Only the tenant-owner profile writes any of this. A tag on a record that is deleted or not carried is left out.
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
 artifacts always agree:
@@ -433,7 +438,7 @@ one the operator command takes) right before the first write. AlgaDesk tenants a
 
 **What does not travel never blocks it.** The review lists every omission the package declares, billing
 first and unreadable files by name. Where the records of a type arrive and only details of them stay behind,
-such as a ticket's due date, it says so and names the details. The admin accepts the list
+such as the calendar of a calendar entry, it says so and names the details. The admin accepts the list
 before starting. Who accepted it, when, and the list itself are stored in the admission
 (`migration_jobs.target_policies`) and repeated in the `transfer` report. Such an import is always called
 partial, also after it is confirmed. The same list says what arrives, but not as it was (`changedOnArrival` in
@@ -442,12 +447,23 @@ restorable in part, for the same reason:
 
 | Records | After the import |
 | --- | --- |
+| Tickets with an unfinished SLA clock | The clock is paused, from the time of the import. A ticket that was paused at the source keeps its own pause time. Finished clocks are copied as they were. |
 | Calendar entries | Cancelled, and no longer recurring |
 | Appointments | Cancelled |
 | Meetings | Ended, without a link to join |
 | Checklist rules, asset maintenance rules, time period rules | Switched off |
 | Workflow tasks and their history | Kept in the audit log only |
 | Ticket comments scheduled for later | Cancelled (listed as a detail of the comments) |
+
+Nothing resumes the SLA clocks in bulk. One runs again when its ticket is moved to a status that does not pause the
+SLA, or when the ticket stops waiting for the client, as long as nothing else keeps it paused. In Enterprise this
+starts a new workflow for a ticket that has none (`TemporalSlaBackend.ts`). The result gives the number of paused
+tickets under what to do next.
+
+Due dates travel, and a daily scan (`dateTriggerScanHandler`) starts workflows from the dates of open tickets and
+other records. Imported workflows arrive paused, so none of them starts. A workflow that was active in the new
+tenant before the import is not paused: the review names each one that starts from a date (`review.reminders`), so
+that the admin can pause it before confirming.
 
 All time periods and time sheets travel, also those without a time entry. A calendar entry keeps its link to a
 ticket or project task; a link to an interaction, appointment request or opportunity step stays behind and is
@@ -464,12 +480,17 @@ command keeps its stricter rule, below.
 | Roles | Matched by name and side (staff or client portal). A matched role takes the packaged permissions; the staff Admin role and the roles of the importing admin only gain. |
 | Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. So are versions of a workflow that is already here, and labor cost rates of a person who has their own. |
 | Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. Case does not matter, unless the package has the exact spelling too: of "High" and "high", the one spelled as it is here is matched and the other is created. The same holds for roles. A new status takes the next free position on its board. |
+| What a matched board, status, priority, category, service type or interaction type is set to | Becomes the source's, because restored records rely on it. The position, the default board and the default status of each board stay as they are here; the source's default is used where there is none. |
+| Tags | Matched by text and record type, and take the source's colors. Display rules are matched by tag, record type and audience. |
+| Invoice custom fields, attribute definitions | Matched by name, and take the source's settings. |
 | What a matched tax rate was set up with: parts, holidays, thresholds and the parts of a combined rate | The rate that is here receives the source's. One that is the same is not added twice; one the admin added stays. |
 | Discounts | Kept beside the ones that are here. The review lists equal names as possible duplicates. |
 | Rate tiers of a matched product | Replaced by the source's, like its prices. |
 | Billing defaults, tax source, number sequences | Replaced by the source's. |
 | Time periods, time sheets | A period is matched by its dates, a sheet by person and period. A matched sheet keeps its status; when the package has another one, the result says so. |
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
+| Projects | The same as tickets. |
+| Asset prefix of a client | Left off when a client here uses it already. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
 | Vendors, stock locations | Matched by name, with the admin's consent (below). The row takes the packaged values, because restored orders and stock hang on it. |
 | Products | Matched by SKU or barcode, of which a tenant has one each, with the admin's consent (below). Of two products here that share a code with the packaged one, the one of the same name is matched, then the one with the SKU. The row takes the packaged values, also the empty ones. Its prices, default rates, vendor prices, stock settings, kit components and empty stock levels are replaced by the source's: a price typed during setup is dated that day and would otherwise be the one that is billed. The other product here keeps everything but the code it shares. |
@@ -490,9 +511,8 @@ is imported, and the review is shown again with the new list. The appliers write
 One that is made or renamed into the way while the import runs makes its packaged record fail as a duplicate; the
 import stops, and goes on once the record is renamed.
 
-Renumbered tickets (old and new number), folders left out, renamed clients, dropped contact emails and time
-sheets that kept another status are
-listed in the result under **Changed to fit this workspace**. Clients, locations, contacts, assets and
+Renumbered tickets and projects (old and new number), folders left out, renamed clients, dropped contact emails and
+asset prefixes, and time sheets that kept another status are listed in the result under **Changed to fit this workspace**. Clients, locations, contacts, assets and
 comments keep the date they were created.
 
 A record is matched only to a row that was there when the import started (`transfer_baseline` report),
@@ -581,6 +601,9 @@ entries every night once the tenant is active (`reconcile-bucket-usage`), so its
 Packages before 2.9 do not say which purchase brought the prepaid hours of a contract, and the database takes no such
 block without one. The import keeps the balance and adds a finished purchase with the block's own numbers.
 
+Packages before 2.10 have no record details and no tags. Such fields keep the default of this installation, and the
+review lists what the export left out. Export again with a current version to bring them.
+
 There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
 
 The package is treated as hostile input: `tenantImport.db.test.ts` covers a package that names another
@@ -646,9 +669,9 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.9 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.10 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-A 2.7 or 2.8 package is checked against the tables and columns of its own version.
+A package older than 2.10 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
@@ -671,7 +694,7 @@ block transfer. Besides nonstandard recurring schedules, the writer declares eac
   quantity bindings, quantity applications and reconciliation issues that depend on them
 - contract templates and contract line presets
 
-The last two have a planned minor in `uncarriedRecords.ts`. A 2.7 package can also declare the
+The last two are planned for later minors (`uncarriedRecords.ts`). A 2.7 package can also declare the
 product catalog, documents linked to a product, materials, sales orders, layouts, purchasing and stock, and a 2.7 or 2.8
 package contract buckets, prepaid block schedules, usage totals, discounts, special tax rules, external tax and portal
 access to billing profiles: export again with a current version instead.
@@ -686,14 +709,26 @@ release that supports it.
 For missing references or file bytes, repair the source and export again.
 
 **Data that stays at the source.** Some business records outside billing have no
-AMP entity: tags, opportunities, project and ticket templates, recurring tickets,
-watchers, surveys, service requests, canned responses, custom field definitions,
+AMP entity: opportunities, project and ticket templates, recurring tickets,
+watchers, surveys, service requests, canned responses,
 asset assignments and check-outs, software licenses, marketplace
 renewal window rules, scheduled reports and others. Ticket comments and time
 entries are restored, but not which time was logged with which comment. Some
-fields of restored records have none either, such as a ticket's due date, a
-client's notes, account manager and automatic invoicing, or a project's number.
+fields of restored records have none either, such as a client's automatic
+invoicing, the holder of an asset, or the ticket another one was merged into.
 A quote linked to an opportunity travels without that link.
+
+Most of these areas are planned (`ee/plans/2026-12-22-full-tenant-import/plan.md`). Five stay at the source for good
+and are listed with their reason (`STAY_BEHIND_REASONS`):
+
+| Area | Why |
+| --- | --- |
+| Webhooks | They hold signing secrets, which never leave a workspace. |
+| Installed extensions and their data | An extension is installed in each workspace separately, and its data belongs to that installation. |
+| Monitoring alerts, alert rules and maintenance windows | Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts. |
+| Email sender addresses and their routing | An address is verified for one workspace, and the routing depends on the verified addresses. |
+| Log of past report runs | It only records past runs. |
+
 Each area or field that holds data is listed on the finished export, in
 `exclusions.csv`, and in the report's `notCarried` list. These do not block. The
 transfer stops with `TRANSFER_NOT_CARRIED`, before a destination exists, until the

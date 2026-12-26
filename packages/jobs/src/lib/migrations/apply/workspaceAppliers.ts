@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
-import { AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
@@ -14,10 +14,11 @@ import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPoli
 import { pricingRows } from '../workspacePricing';
 import { isParentScoped } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import { folderRuleEntityType } from './documentTargetTypes';
+import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, folderRuleEntityType, nativeTagOwner } from './documentTargetTypes';
+import { carriedSourceNumber, restoredProjectNumber } from './carriedHistory';
 import { nativeOwnerType, settleFolder } from './documentFolders';
-import { matchSeededRow } from './seededRowMatching';
-import type { ApplierContext } from './context';
+import { freePosition, matchSeededRow } from './seededRowMatching';
+import { NATURAL_KEYS, type ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
 
 /** A JSON value as its native column takes it: the driver binds an array itself, and an array column refuses a JSON string. */
@@ -39,6 +40,19 @@ export function unnamedPurchase(block: Record<string, any>): Record<string, unkn
     block_minutes: block.total_minutes, block_price: block.purchase_amount, currency_code: block.currency_code };
 }
 
+/**
+ * A record has one logo of each kind. A packaged one takes the place of the logo this tenant or client had;
+ * an account that was here keeps its own picture.
+ */
+async function settleLogo(own: ReturnType<typeof tenantDb>, native: Record<string, unknown>, intoOwnTenant: boolean): Promise<void> {
+  if (!intoOwnTenant) return;
+  const current = () => own.table('document_associations').where({ entity_id: native.entity_id, entity_type: native.entity_type, is_entity_logo: true })
+    .where(query => { if (native.entity_logo_variant == null) query.whereNull('entity_logo_variant'); else query.where({ entity_logo_variant: native.entity_logo_variant }); });
+  if (!await current().first('association_id')) return;
+  if (native.entity_type === 'user') native.is_entity_logo = false;
+  else await current().update({ is_entity_logo: false });
+}
+
 /** Rows whose `revision_id` may be a revision of either kind, or of none any more. */
 export const NAMES_A_REVISION: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(['unit_pricing_revision_history', 'unit_adjustments', 'unit_adjustment_segments']);
 
@@ -53,7 +67,9 @@ class WorkspaceApplier implements EntityApplier {
     const transfer = context.targetPolicies?.transfer;
     const billing = AMP_BILLING_TABLES.includes(this.entityType);
     if (!transfer && billing) throw new Error('Billing requires a fresh transfer destination');
-    const info = await trx(mapping.table).columnInfo();
+    const info = await context.columns(trx, mapping.table);
+    const added = (AMP_210_TABLES as readonly string[]).includes(this.entityType);
+    const warnings: string[] = [];
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     const documents = jsonReferenceDocuments(this.entityType);
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
@@ -66,8 +82,10 @@ class WorkspaceApplier implements EntityApplier {
         continue;
       }
       // A historical null must not become today's default on a transfer. Several typed references can share one column.
+      // A field that a package of its minor could not have yet keeps the default of the database.
       if (value == null) {
-        if (transfer && billing) native[nativeColumn] ??= null;
+        const later = added || AMP_210_COLUMNS[this.entityType]?.includes(column);
+        if (transfer && (later ? column in payload && info[nativeColumn]?.nullable : billing)) native[nativeColumn] ??= null;
         continue;
       }
       if (field.kind === 'reference') {
@@ -142,9 +160,17 @@ class WorkspaceApplier implements EntityApplier {
       native.is_inactive = true;
       native.user_type = transfer ? payload.principal_type : 'internal';
     }
-    if (this.entityType === 'work_boards') native.is_default = false;
+    if (this.entityType === 'work_boards' || this.entityType === 'work_statuses') native.is_default = false; // `restoreDefaults` decides once all of them are here
+    if (this.entityType === 'work_categories' && payload.standard_name != null) {
+      native.standard_category_id = (await own.unscoped('standard_categories', 'The global category this one is a copy of')
+        .where({ category_name: payload.standard_name, is_itil_standard: true }).first('id'))?.id ?? null;
+    }
     if (this.entityType === 'work_statuses') { native.status_type ??= 'ticket'; native.item_type ??= native.status_type; native.order_number ??= 0; }
-    if (this.entityType === 'projects') { native.wbs_code = id; native.project_number = `AMP-${id}`; }
+    if (this.entityType === 'projects') {
+      native.wbs_code = id;
+      const numbered = transfer ? await restoredProjectNumber(trx, context, carriedSourceNumber(payload.number)) : { number: `AMP-${id}`, warnings: [] };
+      native.project_number = numbered.number; warnings.push(...numbered.warnings);
+    }
     if (this.entityType === 'project_phases') { native.wbs_code = id; native.status ??= 'pending'; native.order_number ??= 0; }
     if (this.entityType === 'project_states') { native.display_order ??= 0; native.is_standard = false; }
     if (this.entityType === 'work_items') native.wbs_code = id;
@@ -172,6 +198,13 @@ class WorkspaceApplier implements EntityApplier {
       const nativeType = await nativeOwnerType(trx, context, targetType, String(payload.target_id));
       if (!target || !nativeType) throw new Error('Document association has no supported applied owner');
       native.entity_id = target; native.entity_type = nativeType;
+      if (native.is_entity_logo) await settleLogo(own, native, context.admittedBy !== undefined);
+    }
+    if (this.entityType === 'tag_links' || this.entityType === 'tag_references') {
+      const link = this.entityType === 'tag_links' ? { types: TAG_TARGET_TYPES, type: 'tagged_type', id: 'tagged_id' } : { types: TAG_REFERRER_TYPES, type: 'referrer_type', id: 'referrer_id' };
+      native[link.type] = nativeTagOwner(link.types, payload.target_type);
+      native[link.id] = await context.resolveReference(trx, String(payload.target_type) as AmpEntityType, String(payload.target_id));
+      if (!native[link.type] || !native[link.id]) throw new Error('A tag names a record that has not been applied');
     }
     if (this.entityType === 'time_records' || this.entityType === 'calendar_entries') {
       // The discriminator follows whichever typed edge the package carried. A
@@ -247,13 +280,15 @@ class WorkspaceApplier implements EntityApplier {
       const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload);
       if (settled) return settled;
     }
+    if (this.entityType === 'interaction_kinds') await freePosition(own, mapping.table, 'display_order', native);
+    if (this.entityType === 'service_types') await freePosition(own, mapping.table, 'order_number', native);
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
     // business columns are inserted; schema metadata is used solely for optional timestamp support.
     if (!info.created_at) delete native.created_at;
     if (!info.updated_at) delete native.updated_at;
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
     // A record that carries its own author and has none stays without one.
-    if (info.created_by && native.created_by == null && !(billing && 'created_by' in native)) native.created_by = context.actorUserId;
+    if (info.created_by && native.created_by == null && !((billing || added) && 'created_by' in native)) native.created_by = context.actorUserId;
     if (isParentScoped(mapping.table)) {
       delete native.tenant;
       await own.insertParentScoped(mapping.table, native);
@@ -270,8 +305,7 @@ class WorkspaceApplier implements EntityApplier {
         if (rows.length) await own.table(table).insert(rows.map(row => ({ ...row, tenant: context.tenant, config_id: id })));
       }
     }
-    // Region codes are natural keys. Use a surrogate in the UUID-only ledger.
-    return { targetEntityType: this.targetEntityType, targetEntityId: this.entityType === 'tax_regions' ? id : String(native[mapping.key] ?? id) };
+    return { targetEntityType: this.targetEntityType, targetEntityId: NATURAL_KEYS[this.entityType] ? id : String(native[mapping.key] ?? id), ...(warnings.length ? { warnings } : {}) };
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, MONEY_AREAS, RECORD_AREAS, RETIRED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import { ACCEPTABLE_EXCLUSIONS, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { MAX_UNKNOWN_STATEMENTS, TransferGaps, exportRestoreVerdict, readStatement, statedId, unreadableFileDetail } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { MAX_UNKNOWN_STATEMENTS, TransferGaps, UNFINISHED_CLOCKS, changedOnArrival, exportRestoreVerdict, hasUnfinishedClock, readStatement, statedId, unreadableFileDetail } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 
 const row = (package_record_id: string, detail = 'x', reason = 'deferred') => ({ package_record_id, reason, detail });
 const gapsOf = (...rows: ReturnType<typeof row>[]) => { const gaps = new TransferGaps(); rows.forEach(item => gaps.add(item)); return gaps.list(); };
@@ -90,5 +90,20 @@ describe('what a package says it left out', () => {
 
   it('does not let a package say what an import changes', () => {
     expect(gapsOf(row('stated:ARRIVES_OFF:time_rules:4:#1', 'My own words'))).toEqual([{ category: 'unknown', reason: 'deferred', detail: 'My own words' }]);
+  });
+
+  it('says how many tickets arrive with their clock paused, and counts no other', () => {
+    expect(hasUnfinishedClock({ policy_package_record_id: 'service_policies:a', sla_resolution_at: null })).toBe(true);
+    expect(hasUnfinishedClock({ policy_package_record_id: 'service_policies:a', sla_resolution_at: '2026-11-03T10:00:00.000Z' })).toBe(false);
+    // No policy, or a package from before 2.10.
+    for (const ticket of [{ policy_package_record_id: null }, { title: 'Printer' }]) expect(hasUnfinishedClock(ticket)).toBe(false);
+    expect(changedOnArrival({ tickets: 40, [UNFINISHED_CLOCKS]: 3 })).toEqual([{ category: 'changed', reason: 'deferred', detail: 'tickets: ARRIVES_PAUSED', code: 'ARRIVES_PAUSED', entity: 'tickets', count: 3 }]);
+    expect(changedOnArrival({ tickets: 40, [UNFINISHED_CLOCKS]: 0 })).toEqual([]);
+  });
+
+  it('still reads what an older export left out of the records and areas this build carries', () => {
+    for (const area of ['tags', 'custom_fields']) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
+    for (const entity of ['people', 'work_boards', 'projects', 'locations']) expect(ACCEPTABLE_EXCLUSIONS.has(`not-carried:details:${entity}`), entity).toBe(true);
+    expect(readStatement(row('not-carried:details:tickets', `tickets: the records travel without ${UNCARRIED_DETAIL_LABELS.due_date}.`))).toEqual({ code: 'DETAILS_NOT_CARRIED', entity: 'tickets', fields: 'due_date' });
   });
 });

@@ -11,7 +11,7 @@ import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransacti
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { tenantExportArtifactMetadata } from '@alga-psa/storage/productArtifacts';
 import { AmpExportService } from '../migrations/AmpExportService';
-import { UNREADABLE_FILE_DETAIL, exclusionCode } from '../migrations/transferBlockers';
+import { UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
 import { isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import { writeCsvBundle } from '../migrations/csvBundle';
 import { WorkspaceExportTooLargeError, estimateExportMemory, reserveExportMemory } from '../migrations/exportMemory';
@@ -328,6 +328,8 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
     const rowCounts = Object.fromEntries(
       Object.entries(snapshot.rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
     );
+    const unfinished = snapshot.rows.tickets?.filter(ticket => hasUnfinishedClock({ ...ticket })).length;
+    if (unfinished) rowCounts[UNFINISHED_CLOCKS] = unfinished;
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
     // storeTenantExportArtifact commits the job inventory and releases durable

@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_29_COLUMNS, AMP_29_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
@@ -98,8 +98,8 @@ function asOlder(path: string, name: string): string {
   try {
     const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
     for (const table of AMP_ALLOWLISTED_TABLES) {
-      if (table === 'amp_manifest' || (AMP_29_TABLES as readonly string[]).includes(table)) continue;
-      rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !AMP_29_COLUMNS[table]?.includes(column))));
+      if (table === 'amp_manifest' || ([...AMP_29_TABLES, ...AMP_210_TABLES] as string[]).includes(table)) continue;
+      rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !AMP_29_COLUMNS[table]?.includes(column) && !AMP_210_COLUMNS[table]?.includes(column))));
     }
     new AmpPackageBuilder(older).write({ ...manifest, format_version: '2.8.0' }, rows);
   } finally { reader.close(); }

@@ -3,7 +3,7 @@ import { workspaceFields } from './workspace';
 
 /** Semantic URL-bearing content only. Code, prose UUIDs and arbitrary workflow JSON are not links. */
 export const AMP_CONTENT_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  tickets: ['description'], ticket_comments: ['body'], work_items: ['description'], work_messages: ['body', 'markdown'],
+  tickets: ['description'], ticket_comments: ['body'], work_items: ['description', 'rich_description'], work_messages: ['body', 'markdown'],
   documents: ['body'], document_text: ['body'], document_blocks: ['blocks'], knowledge_templates: ['body'],
   invoice_layouts: ['layout'], quote_layouts: ['layout'],
 };

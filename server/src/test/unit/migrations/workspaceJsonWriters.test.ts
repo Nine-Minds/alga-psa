@@ -94,3 +94,26 @@ describe('identities inside billing documents', () => {
     expect(unknown).toBe(1);
   });
 });
+
+describe('identities inside settings', () => {
+  const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b', gone = '00000000-0000-0000-0000-000000000000';
+  const map = (column: string, document: unknown) => mapJsonReferences(column, document, (entity, value) => entity === 'teams' ? null : `${entity}:${value}`);
+
+  it('names the records of a setting, and leaves its words alone', () => {
+    expect(map('ticket_display', { defaultFilters: { boardId: id, statusId: 'open', assignedToIds: ['me', id], assignedTeamIds: [id] }, dateTimeFormat: 'yyyy' }))
+      .toEqual({ defaultFilters: { boardId: `work_boards:${id}`, statusId: 'open', assignedToIds: ['me', `people:${id}`], assignedTeamIds: [] }, dateTimeFormat: 'yyyy' });
+    expect(map('settings', { branding: { logoUrl: `/api/documents/view/${id}?v=2` } })).toEqual({ branding: { logoUrl: `/api/documents/view/files:${id}?v=2` } });
+  });
+
+  it('never widens a condition whose record is gone', () => {
+    const condition = (path: string, value: unknown) => ({ join: 'and', clauses: [{ path, operator: 'in', value }] });
+    expect(map('applies_when', condition('board_id', [id]))).toEqual(condition('board_id', [`work_boards:${id}`]));
+    expect(map('applies_when', condition('assigned_team_id', [id]))).toEqual(condition('assigned_team_id', [gone]));
+    expect(map('applies_when', condition('title', id))).toEqual(condition('title', id));
+    expect(map('organizations', [id])).toEqual([`organizations:${id}`]);
+  });
+
+  it('keeps an identity nobody named in a custom field', () => {
+    expect(map('properties', { Region: 'North', serial: id, parent_client_id: id })).toEqual({ Region: 'North', serial: id, parent_client_id: `organizations:${id}` });
+  });
+});

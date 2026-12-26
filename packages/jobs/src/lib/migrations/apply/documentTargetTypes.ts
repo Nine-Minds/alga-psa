@@ -68,3 +68,13 @@ export function linkedEntityType(entity: string, record?: Record<string, unknown
 export const UNCARRIED_DOCUMENT_OWNERS: Readonly<Record<string, string>> = {
   opportunity: 'opportunities',
 };
+
+/** The records a tag can be on, and the settings that name one, by the product's own word for them. */
+export const TAG_TARGET_TYPES: Readonly<Record<string, AmpEntityType>> = {
+  client: 'organizations', contact: 'contacts', ticket: 'tickets', project: 'projects', project_task: 'work_items',
+  workflow_form: 'workflow_forms', document: 'documents', knowledge_base_article: 'knowledge_articles',
+};
+export const TAG_REFERRER_TYPES: Readonly<Record<string, AmpEntityType>> = { tag_display_rule: 'tag_display_rules', checklist_template_apply_rule: 'checklist_rules' };
+/** The same for settings of an area that is not carried; `opportunity` is in `UNCARRIED_DOCUMENT_OWNERS`. */
+export const UNCARRIED_TAG_REFERRERS: ReadonlySet<string> = new Set(['service_request_audience']);
+export const nativeTagOwner = (types: Readonly<Record<string, AmpEntityType>>, entity: unknown): string | undefined => Object.keys(types).find(type => types[type] === entity);

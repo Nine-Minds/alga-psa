@@ -2816,6 +2816,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommer in som avbokade.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kommer in som avslutade och det går inte att delta.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): kommer in avstängda.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): deras SLA-klocka kommer in pausad.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): sparas bara i granskningsloggen och visas inte som uppgifter.",
         "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med, men inte alla deras faktureringsuppgifter. De uppgifterna finns kvar i den exporterade arbetsytan.",
@@ -2858,7 +2859,9 @@
         "assistant_chats": "Konversationer med AI-assistenten",
         "saved_views": "Anpassade rapporter och sparade vyer",
         "report_schedules": "Schemalagda rapporter",
+        "report_runs": "Logg över tidigare rapportkörningar",
         "email_setup": "E-postmallar och regler för inkommande e-post",
+        "email_senders": "Avsändaradresser för e-post och deras dirigering",
         "notification_settings": "Aviseringsinställningar",
         "document_templates": "Dokumentmallar",
         "access_policies": "Åtkomstpolicyer och godkännandenivåer",
@@ -2871,6 +2874,13 @@
         "marketplace_renewals": "Regler för förnyelsefrister i marketplace",
         "webhooks": "Webhookar",
         "price_list_drafts": "Priser som väntar i oavslutade prisboksimporter"
+      },
+      "stayBehindReasons": {
+        "webhooks": "De innehåller signeringshemligheter, som aldrig lämnar en arbetsyta.",
+        "extensions": "Ett tillägg installeras separat i varje arbetsyta, och dess data hör till den installationen.",
+        "monitoring_alerts": "Varningar och deras regler hör till en övervakningsanslutning, som skapas på nytt i varje arbetsyta. Underhållsfönster tystar bara dessa varningar.",
+        "email_senders": "En adress verifieras för en enda arbetsyta, och dirigeringen beror på de verifierade adresserna.",
+        "report_runs": "Den innehåller bara tidigare körningar."
       },
       "uncarriedDetails": {
         "notes": "anteckningar",
@@ -2909,7 +2919,12 @@
         "catalog_information": "uppgifter om tillverkare, leverantör, streckkod och licens",
         "record_links": "vissa länkar till andra poster",
         "work_link": "koppling till den interaktion, mötesförfrågan eller det affärsmöjlighetssteg de hör till",
-        "check_out": "koppling till utlåningen eller förvaringen av tillgången"
+        "check_out": "koppling till utlåningen eller förvaringen av tillgången",
+        "asset_holder": "vem som har dem",
+        "inbound_defaults": "standardvärden för inkommande ärenden",
+        "calendar": "kalender de finns i",
+        "document_template": "dokumentmall de skapades från",
+        "service_request": "villkor för tjänstebegäran"
       },
       "limits": {
         "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
@@ -3824,7 +3839,13 @@
         "tax_composites": "Delar av sammansatta skattesatser",
         "external_tax_imports": "Importerade externa skatteposter",
         "billing_profile_contacts": "Kontakter för faktureringsprofiler",
-        "portal_billing_profile_access": "Portalåtkomst till faktureringsprofiler"
+        "portal_billing_profile_access": "Portalåtkomst till faktureringsprofiler",
+        "tags": "Taggar",
+        "tag_links": "Poster med taggar",
+        "tag_display_rules": "Visningsregler för taggar",
+        "tag_references": "Inställningar som använder en tagg",
+        "invoice_custom_fields": "Anpassade fakturafält",
+        "attribute_definitions": "Attributdefinitioner"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3887,6 +3908,7 @@
         "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
         "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
         "AMP_29_REQUIRED": "Den här tabellen kräver AMP 2.9.0 eller senare.",
+        "AMP_210_REQUIRED": "Den här tabellen kräver AMP 2.10.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -3898,7 +3920,8 @@
         "AMP_UNKNOWN_TABLE": "AMP känner inte igen tabellen ”{{table}}”.",
         "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
         "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
-        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Poster med uppgifter som bara en fullständig import av arbetsytan tar med ({{entity}}): {{count}}. Posterna importeras utan dem, till exempel utan förfallodatum, anteckningar eller SLA-tider."
       },
       "failures": {
         "memoryLimit": "Den här importen behövde mer minne än en konvertering får använda. Dela upp exporten i mindre filer och försök igen.",
@@ -4223,6 +4246,7 @@
         "noUndo": "En import kan inte ångras. Om den stannar återupptar du den och inget importeras två gånger.",
         "hold": "Från starten tills du bekräftar resultatet skickar arbetsytan inga e-postmeddelanden och kör inga schemalagda jobb, API-nycklar eller webhooks. Alla som är inloggade ser ett meddelande.",
         "ownCompany": "Företaget som äger den exporterade arbetsytan kommer in som en vanlig kund. Posten för ditt eget företag finns kvar.",
+        "reminders": "När du bekräftar importen kan dessa aktiva arbetsflöden i arbetsytan reagera på importerade poster, till exempel den dag ett ärende förfaller: {{names}}. Pausa dem först om du inte vill det.",
         "accept": "Jag har läst vad som inte följer med oförändrat och godtar det. Importen förblir märkt som delvis."
       },
       "running": "Posterna importeras. Du kan lämna sidan; importen fortsätter. Skapa eller ändra inga poster förrän den är bekräftad.",
@@ -4269,7 +4293,7 @@
       },
       "gaps": {
         "money": "Fakturering och pengar: kontrollera detta innan du skickar nästa faktura",
-        "changed": "Kommer in avbokat eller avstängt: ställ in detta igen innan någon förlitar sig på det",
+        "changed": "Kommer in avbokat, pausat eller avstängt: ställ in detta igen innan någon förlitar sig på det",
         "files": "Filer",
         "records": "Andra poster och uppgifter",
         "unknown": "Anges också av paketet, med dess egna ord"
@@ -4315,6 +4339,8 @@
         "emails": "E-postadresser som en annan kontakt redan använder här utelämnades från den importerade kontakten: {{names}}.",
         "access": "Behörigheter och rolltilldelningar som inte gäller här, eller som skulle ha ändrat ett befintligt konto, togs inte över: {{number}}.",
         "tickets": "Ärenden vars nummer är upptaget här fick ett ledigt nummer: {{names}}.",
+        "projects": "Projekt vars nummer är upptaget här fick ett ledigt nummer: {{names}}.",
+        "assetPrefixes": "Tillgångsprefix som en annan kund redan använder här utelämnades från den importerade kunden: {{names}}.",
         "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}.",
         "workflowVersions": "Versioner av arbetsflöden som redan finns här utelämnades, eftersom arbetsflödena här behåller sina egna: {{number}}.",
         "costRates": "Arbetskostnadssatser för personer som redan har egna här utelämnades: {{number}}.",
@@ -4329,7 +4355,8 @@
         "workflows": "Granska de importerade arbetsflödena och återuppta dem du behöver",
         "billing": "Kontrollera faktureringen och slå sedan på automatisk fakturering igen för varje kund",
         "schedule": "Planera kommande kalenderposter, bokningar och möten igen",
-        "rules": "Slå på de regler för checklistor, underhåll av tillgångar och tidsperioder som du behöver"
+        "rules": "Slå på de regler för checklistor, underhåll av tillgångar och tidsperioder som du behöver",
+        "clocks": "Kontrollera ärendena vars SLA-klocka kom in pausad ({{number}}). En klocka går igen när ärendet får en status som inte pausar SLA, eller när ärendet inte längre väntar på kunden, så länge inget annat håller den pausad"
       },
       "banner": {
         "message": "Data från en annan arbetsyta importeras hit. Skapa eller ändra inga poster förrän en administratör har bekräftat importen. E-post, schemalagda jobb, API-nycklar och webhooks är avstängda.",

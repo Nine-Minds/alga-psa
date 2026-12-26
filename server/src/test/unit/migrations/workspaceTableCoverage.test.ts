@@ -6,7 +6,7 @@ import { tenantTableMetadata } from '../../../../../packages/db/src/lib/tenantTa
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { pricingTables } from '@alga-psa/jobs/lib/migrations/workspacePricing';
 import { REMAINDERS, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import reviewed from './fixtures/tablesNotDeclaredByTransfer.json';
 
 // Read, not imported: server must not depend on the Temporal worker, which depends on it.
@@ -35,8 +35,8 @@ describe('a tenant transfer accounts for every tenant table', () => {
   it('says why each area of money is not carried yet', () => {
     expect(Object.fromEntries(Object.entries(BLOCKING_AREAS).map(([area, { reason }]) => [area, reason]))).toEqual({
       price_list_drafts: 'stays behind; apply or discard the price book at the source, or import its file again here',
-      contract_templates: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy',
-      marketplace_pricing: 'planned for AMP 2.11; needs a way to bind the connections made at the destination',
+      contract_templates: 'planned for a later minor, after the buckets, blocks and discounts they copy',
+      marketplace_pricing: 'planned for a later minor; needs a way to bind the connections made at the destination',
     });
   });
 
@@ -62,5 +62,11 @@ describe('a tenant transfer accounts for every tenant table', () => {
       expect(Object.values(details).flat().filter(column => mapped.has(column) && !REMAINDERS[`${table}.${column}`]), entity).toEqual([]);
       expect(Object.keys(details).filter(detail => !Object.hasOwn(UNCARRIED_DETAIL_LABELS, detail)), entity).toEqual([]);
     }
+  });
+
+  it('gives each area that stays behind for good a reason of its own', () => {
+    expect(Object.keys(STAY_BEHIND_REASONS).sort()).toEqual(['email_senders', 'extensions', 'monitoring_alerts', 'report_runs', 'webhooks']);
+    expect(Object.keys(STAY_BEHIND_REASONS).filter(area => !Object.hasOwn(ACCEPTABLE_AREAS, area))).toEqual([]);
+    expect(new Set(Object.values(STAY_BEHIND_REASONS)).size).toBe(5);
   });
 });
