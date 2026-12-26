@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { BaseEmailAdapter } from '@alga-psa/shared/services/email/providers/base/BaseEmailAdapter';
+import { describeProviderConfigForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { EmailMessageDetails, EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 import * as google from 'googleapis/build/src/apis/gmail/index.js';
@@ -204,7 +205,7 @@ export class GmailAdapter extends BaseEmailAdapter {
         throw new Error('Google Cloud project ID not configured');
       }
 
-      console.log('📦 vendorConfig', vendorConfig);
+      this.log('info', 'Registering Gmail watch', describeProviderConfigForLog(vendorConfig));
 
       // Check if user has completed OAuth authorization
       if (!vendorConfig.access_token || !vendorConfig.refresh_token) {
@@ -275,7 +276,6 @@ This indicates a problem with the OAuth token saving process.`;
         requestBody: watchBody
       });
 
-      console.log('✅ Gmail watch response:', response.data);
       this.log('info', 'Gmail watch configured', { labelFilters: uniqueFilters, effectiveLabelIds });
 
       // Store the history ID for tracking changes in provider config
