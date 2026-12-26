@@ -100,6 +100,13 @@ vi.mock('@alga-psa/notifications/actions', () => ({
 const getConnectionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 
+// Ticket access is not the subject here (see ticketNotificationRecipientAuthz): every candidate may
+// read the ticket.
+vi.mock('server/src/lib/notifications/boardNotificationAudience', () => ({
+  filterUserIdsWhoCanReadTicket: async (_db: any, _tenant: string, _ticketId: string, userIds: string[]) => userIds,
+  filterRecipientsWhoCanReadTicket: async (_db: any, _tenant: string, _ticketId: string, recipients: any[]) => recipients,
+}));
+
 vi.mock('../../../lib/db/db', () => ({
   getConnection: getConnectionMock
 }));

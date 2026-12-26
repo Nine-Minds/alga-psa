@@ -48,11 +48,12 @@ import { getCheckoutNotificationContext } from '@alga-psa/shared/models/assetChe
 import { evaluateFeatureFlag } from '@alga-psa/core/features';
 import { ASSET_CHECKOUT_FEATURE_FLAG } from '../../feature-flags/rootFeatureFlagBootstrap';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
-import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
+import { filterRecipientsWhoCanReadTicket, filterUserIdsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { deliverCoManagedSeatSharedNoteNotifications } from '../../notifications/coManagedSeatNotifications';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 import { filterRecipientsWhoCanReadProject } from '../../notifications/projectNotificationAudience';
 import { lazyAudience, readTicketCommentAudience } from '@alga-psa/shared/lib/notificationAudience';
+import type { CommentAudience } from '@alga-psa/shared/lib/commentAudience';
 
 /** Consumers of the inbound outbox events use this stable ledger consumer id. */
 const INBOUND_OUTBOX_NOTIFICATION_CONSUMER = 'internal-notification';
@@ -415,6 +416,36 @@ async function scheduleBoardChatChannelDeliveries(
 }
 
 /**
+ * The assignees, agents and team members who may be told about the ticket. Being on the ticket
+ * only nominates them (time entry adds `ticket_resources` rows with no access check). An
+ * out-of-scope seat technician stays an external party (F083).
+ */
+function filterTicketParticipants(db: Knex, tenantId: string, ticketId: string, userIds: readonly string[]): Promise<string[]> {
+  return filterUserIdsWhoCanReadTicket(db, tenantId, ticketId, userIds, { outOfScopeSeats: 'external' });
+}
+
+/**
+ * The mentioned users who may be told of this comment. Two separate questions: a client user is
+ * told only when the STORED comment is requester-visible, and anyone only about a ticket they can
+ * read. A mention is not a subscription, so an out-of-scope seat technician is refused.
+ */
+async function filterTicketCommentMentions<T extends { user_id: string; user_type?: string | null }>(
+  db: Knex,
+  tenantId: string,
+  ticketId: string,
+  mentionedUsers: T[],
+  commentAudience: () => Promise<CommentAudience>,
+): Promise<T[]> {
+  const hideFromClients = mentionedUsers.some((user) => user.user_type === 'client')
+    && (await commentAudience()) !== 'requester';
+  const candidates = hideFromClients ? mentionedUsers.filter((user) => user.user_type !== 'client') : mentionedUsers;
+  const readers = new Set(await filterUserIdsWhoCanReadTicket(
+    db, tenantId, ticketId, candidates.map((user) => user.user_id), { outOfScopeSeats: 'refuse' },
+  ));
+  return candidates.filter((user) => readers.has(user.user_id));
+}
+
+/**
  * Handle ticket created events
  */
 async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
@@ -523,13 +554,16 @@ async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNot
       });
     } else if (ticket.assigned_to) {
       // Primary assignee — single, direct notification.
-      await notifyMspUser(ticket.assigned_to);
+      const [assigneeId] = await filterTicketParticipants(db, tenantId, ticketId, [ticket.assigned_to]);
+      if (assigneeId) {
+        await notifyMspUser(assigneeId);
 
-      logger.info('[InternalNotificationSubscriber] Created notification for ticket created (MSP assignee)', {
-        ticketId,
-        userId: ticket.assigned_to,
-        tenantId
-      });
+        logger.info('[InternalNotificationSubscriber] Created notification for ticket created (MSP assignee)', {
+          ticketId,
+          userId: assigneeId,
+          tenantId
+        });
+      }
     } else {
       // Unassigned at creation time: notify the dispatch team so someone picks
       // it up. Without this, tickets arriving from inbound email to a board
@@ -543,17 +577,18 @@ async function handleTicketCreated(event: TicketCreatedEvent, opts?: InternalNot
           .select('team_members.user_id as user_id')
           .where({ 'team_members.team_id': teamId, 'users.is_inactive': false });
 
-        await Promise.all(
-          teamMembers
-            .map((row: { user_id: string }) => row.user_id)
-            .filter(Boolean)
-            .map(notifyMspUser)
+        const memberIds = await filterTicketParticipants(
+          db,
+          tenantId,
+          ticketId,
+          teamMembers.map((row: { user_id: string }) => row.user_id).filter(Boolean),
         );
+        await Promise.all(memberIds.map(notifyMspUser));
 
         logger.info('[InternalNotificationSubscriber] Notified team for unassigned ticket', {
           ticketId,
           teamId,
-          memberCount: teamMembers.length,
+          memberCount: memberIds.length,
           tenantId
         });
       } else {
@@ -868,7 +903,7 @@ async function handleTicketAssigned(event: TicketAssignedEvent, opts?: InternalN
         ticketId,
         tenantId
       });
-    } else {
+    } else if ((await filterTicketParticipants(db, tenantId, ticketId, [userId])).length > 0) {
       await createNotificationFromTemplateInternal(db, {
         tenant: tenantId,
         user_id: userId,
@@ -884,6 +919,12 @@ async function handleTicketAssigned(event: TicketAssignedEvent, opts?: InternalN
           priority: ticket.priority,
           performedByName
         }
+      });
+
+      logger.info('[InternalNotificationSubscriber] Created notification for ticket assigned', {
+        ticketId,
+        userId,
+        tenantId
       });
     }
 
@@ -944,12 +985,6 @@ async function handleTicketAssigned(event: TicketAssignedEvent, opts?: InternalN
       }
     }
 
-    logger.info('[InternalNotificationSubscriber] Created notification for ticket assigned', {
-      ticketId,
-      userId,
-      tenantId
-    });
-
     // If this is a team assignment, notify team members (excluding primary assignee)
     const assignedTeamId = readAssignedTeamId(event.payload);
     if (assignedTeamId && shouldCreateStaffTicketNotification(suppression)) {
@@ -966,9 +1001,14 @@ async function handleTicketAssigned(event: TicketAssignedEvent, opts?: InternalN
           .andWhere('users.is_inactive', false)
           .select('team_members.user_id');
 
-        const memberIds = teamMembers
-          .map((m: { user_id: string }) => m.user_id)
-          .filter((id: string) => id !== userId); // Exclude primary assignee who already got notified
+        const memberIds = await filterTicketParticipants(
+          db,
+          tenantId,
+          ticketId,
+          teamMembers
+            .map((m: { user_id: string }) => m.user_id)
+            .filter((id: string) => id !== userId), // The primary assignee is handled above
+        );
 
         for (const memberId of memberIds) {
           await createNotificationFromTemplateInternal(db, {
@@ -1064,32 +1104,39 @@ async function handleTicketAdditionalAgentAssigned(
       ticketNumber: ticket.ticket_number
     });
 
-    // 1. Notify the additional agent being added
-    await createNotificationFromTemplateInternal(db, {
-      tenant: tenantId,
-      user_id: additionalAgentId,
-      template_name: 'ticket-additional-agent-assigned',
-      ticketAudience: { ticketId, audience: 'requester' },
-      type: 'info',
-      category: 'tickets',
-      link: internalUrl,
-      data: {
-        ticketId: ticket.ticket_number,
-        ticketNumber: ticket.ticket_number,
-        ticketTitle: ticket.title,
-        priority: ticket.priority,
-        assignedByName: assignerName
-      }
-    });
+    // The two agents are independent recipients: one being refused does not affect the other.
+    const agentsWithAccess = new Set(await filterTicketParticipants(
+      db, tenantId, ticketId, [additionalAgentId, primaryAgentId].filter((id): id is string => !!id),
+    ));
 
-    logger.info('[InternalNotificationSubscriber] Notified additional agent', {
-      ticketId,
-      additionalAgentId,
-      tenantId
-    });
+    // 1. Notify the additional agent being added
+    if (agentsWithAccess.has(additionalAgentId)) {
+      await createNotificationFromTemplateInternal(db, {
+        tenant: tenantId,
+        user_id: additionalAgentId,
+        template_name: 'ticket-additional-agent-assigned',
+        ticketAudience: { ticketId, audience: 'requester' },
+        type: 'info',
+        category: 'tickets',
+        link: internalUrl,
+        data: {
+          ticketId: ticket.ticket_number,
+          ticketNumber: ticket.ticket_number,
+          ticketTitle: ticket.title,
+          priority: ticket.priority,
+          assignedByName: assignerName
+        }
+      });
+
+      logger.info('[InternalNotificationSubscriber] Notified additional agent', {
+        ticketId,
+        additionalAgentId,
+        tenantId
+      });
+    }
 
     // 2. Notify the primary agent (if they exist and didn't perform the action)
-    if (primaryAgentId && primaryAgentId !== assignedByUserId) {
+    if (primaryAgentId && primaryAgentId !== assignedByUserId && agentsWithAccess.has(primaryAgentId)) {
       const additionalAgent = await tenantScopedTable(db, 'users', tenantId)
         .select('first_name', 'last_name')
         .where({ user_id: additionalAgentId })
@@ -1125,7 +1172,9 @@ async function handleTicketAdditionalAgentAssigned(
         ticketId,
         primaryAgentId,
         assignedByUserId,
-        reason: !primaryAgentId ? 'No primary agent' : 'Primary agent performed the action'
+        reason: !primaryAgentId ? 'No primary agent'
+          : primaryAgentId === assignedByUserId ? 'Primary agent performed the action'
+          : 'Primary agent cannot read the ticket'
       });
     }
 
@@ -1423,31 +1472,28 @@ async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNot
         tenantId,
       });
     } else {
-      // Notify all assigned agents
+      // Notify all assigned agents, except the person who made the change
       const allAssignees = await getAllTicketAssignees(db, tenantId, ticketId);
-      const notifiedUserIds = new Set<string>(userId ? [userId] : []); // Don't notify the person who made the change
+      const recipientIds = await filterTicketParticipants(db, tenantId, ticketId, allAssignees.filter((id) => id !== userId));
 
-      for (const assigneeId of allAssignees) {
-        if (!notifiedUserIds.has(assigneeId)) {
-          await createNotificationFromTemplateInternal(db, {
-            tenant: tenantId,
-            user_id: assigneeId,
-            template_name: templateName,
-            ticketAudience: { ticketId, audience: 'requester' },
-            type: 'info',
-            category: 'tickets',
-            link: internalUrl,
-            data: metadata
-          });
-          notifiedUserIds.add(assigneeId);
+      for (const assigneeId of recipientIds) {
+        await createNotificationFromTemplateInternal(db, {
+          tenant: tenantId,
+          user_id: assigneeId,
+          template_name: templateName,
+          ticketAudience: { ticketId, audience: 'requester' },
+          type: 'info',
+          category: 'tickets',
+          link: internalUrl,
+          data: metadata
+        });
 
-          logger.info('[InternalNotificationSubscriber] Created notification for ticket updated (MSP user)', {
-            ticketId,
-            userId: assigneeId,
-            tenantId,
-            changes: metadata.changes
-          });
-        }
+        logger.info('[InternalNotificationSubscriber] Created notification for ticket updated (MSP user)', {
+          ticketId,
+          userId: assigneeId,
+          tenantId,
+          changes: metadata.changes
+        });
       }
     }
 
@@ -1541,33 +1587,30 @@ async function handleTicketClosed(event: TicketClosedEvent, opts?: InternalNotif
     } else {
       // Notify all assigned agents
       const allAssignees = await getAllTicketAssignees(db, tenantId, ticketId);
-      const notifiedUserIds = new Set<string>(userId ? [userId] : []);
+      const recipientIds = await filterTicketParticipants(db, tenantId, ticketId, allAssignees.filter((id) => id !== userId));
 
-      for (const assigneeId of allAssignees) {
-        if (!notifiedUserIds.has(assigneeId)) {
-          await createNotificationFromTemplateInternal(db, {
-            tenant: tenantId,
-            user_id: assigneeId,
-            template_name: 'ticket-closed',
-            ticketAudience: { ticketId, audience: 'requester' },
-            type: 'success',
-            category: 'tickets',
-            link: internalUrl,
-            data: {
-              ticketId: ticket.ticket_number || 'New Ticket',
-              ticketTitle: ticket.title,
-              closedByName: performedByName,
-              ...(actor.actorReference ? { closedByActorReference: actor.actorReference } : {})
-            }
-          });
-          notifiedUserIds.add(assigneeId);
+      for (const assigneeId of recipientIds) {
+        await createNotificationFromTemplateInternal(db, {
+          tenant: tenantId,
+          user_id: assigneeId,
+          template_name: 'ticket-closed',
+          ticketAudience: { ticketId, audience: 'requester' },
+          type: 'success',
+          category: 'tickets',
+          link: internalUrl,
+          data: {
+            ticketId: ticket.ticket_number || 'New Ticket',
+            ticketTitle: ticket.title,
+            closedByName: performedByName,
+            ...(actor.actorReference ? { closedByActorReference: actor.actorReference } : {})
+          }
+        });
 
-          logger.info('[InternalNotificationSubscriber] Created notification for ticket closed (MSP user)', {
-            ticketId,
-            userId: assigneeId,
-            tenantId
-          });
-        }
+        logger.info('[InternalNotificationSubscriber] Created notification for ticket closed (MSP user)', {
+          ticketId,
+          userId: assigneeId,
+          tenantId
+        });
       }
     }
 
@@ -2190,7 +2233,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
           )
           .whereIn('user_id', resolvedMentionedUserIds);
         // Non-interactive (service) users have no UI inbox, so a mention never notifies them.
-        const mentionedUsersToNotify = mentionedUsers
+        const eligibleMentionedUsers = mentionedUsers
           .filter((mentionedUser) => isInteractiveUserType(mentionedUser.user_type) || !mentionedUser.user_type)
           // An internal note must never reach (or be previewed to) a client/portal user.
           .filter((mentionedUser) => !comment?.isInternal || mentionedUser.user_type === 'internal')
@@ -2199,6 +2242,8 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
             suppression,
             mentionedUser.user_type === 'client' ? 'contact' : 'internal',
           ));
+        const mentionedUsersToNotify = await filterTicketCommentMentions(
+          db, tenantId, ticketId, eligibleMentionedUsers, commentAudience);
 
         if (mentionedUsersToNotify.length > 0) {
           const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
@@ -2260,7 +2305,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
     // served decision is made once; an unserved tenant gets null at zero SQL and runs the native steps.
     const coManagedStep = await resolveCoManagedCommentStep(tenantId, ticketId, comment?.id);
     if (coManagedStep) {
-      const assigneeIds = await getAllTicketAssignees(db, tenantId, ticketId);
+      // Sponsor recipients belong to another tenant and keep the co-managed plan's own authority.
+      const assigneeIds = await filterTicketParticipants(
+        db, tenantId, ticketId, await getAllTicketAssignees(db, tenantId, ticketId));
       const customerUsers = assigneeIds.map((id) => ({ kind: 'customer_user' as const, principalId: id }));
       let requester: { kind: 'requester_contact'; principalId: string } | null = null;
       let requesterUserId: string | null = null;
@@ -2324,45 +2371,45 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
       shouldCreateTicketCommentNotification(suppression, 'internal')
     ) {
       const allAssignees = await getAllTicketAssignees(db, tenantId, ticketId);
+      const recipientIds = await filterTicketParticipants(
+        db, tenantId, ticketId, allAssignees.filter((id) => id !== userId && !notifiedUserIds.has(id)));
 
-      for (const assigneeId of allAssignees) {
-        if (assigneeId !== userId && !notifiedUserIds.has(assigneeId)) {
-          const authorType = await resolveCommentAuthorType();
-          await createNotificationFromTemplateInternal(db, {
-            tenant: tenantId,
-            user_id: assigneeId,
-            template_name: 'ticket-comment-added',
-            ticketAudience: { ticketId, audience: commentAudience },
-            type: 'info',
-            category: 'tickets',
-            link: ticketUrl,
-            data: {
-              authorName,
-              ticketId: ticket.ticket_number || 'New Ticket',
-              commentPreview
-            },
-            metadata: {
-              ticketId: ticket.ticket_id,
-              ticketNumber: ticket.ticket_number || 'New Ticket',
-              authorType,
-              comment: {
-                id: comment?.id,
-                text: commentPreview,
-                author: authorName,
-                ...(userId ? { authorId: userId } : {}),
-                ...(actor.actorReference ? { actorReference: actor.actorReference } : {}),
-                isInternal: false
-              }
+      for (const assigneeId of recipientIds) {
+        const authorType = await resolveCommentAuthorType();
+        await createNotificationFromTemplateInternal(db, {
+          tenant: tenantId,
+          user_id: assigneeId,
+          template_name: 'ticket-comment-added',
+          ticketAudience: { ticketId, audience: commentAudience },
+          type: 'info',
+          category: 'tickets',
+          link: ticketUrl,
+          data: {
+            authorName,
+            ticketId: ticket.ticket_number || 'New Ticket',
+            commentPreview
+          },
+          metadata: {
+            ticketId: ticket.ticket_id,
+            ticketNumber: ticket.ticket_number || 'New Ticket',
+            authorType,
+            comment: {
+              id: comment?.id,
+              text: commentPreview,
+              author: authorName,
+              ...(userId ? { authorId: userId } : {}),
+              ...(actor.actorReference ? { actorReference: actor.actorReference } : {}),
+              isInternal: false
             }
-          });
-          notifiedUserIds.add(assigneeId);
+          }
+        });
+        notifiedUserIds.add(assigneeId);
 
-          logger.info('[InternalNotificationSubscriber] Created notification for ticket comment (MSP user)', {
-            ticketId,
-            userId: assigneeId,
-            tenantId
-          });
-        }
+        logger.info('[InternalNotificationSubscriber] Created notification for ticket comment (MSP user)', {
+          ticketId,
+          userId: assigneeId,
+          tenantId
+        });
       }
     }
 
@@ -2781,7 +2828,11 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
           .whereIn('user_id', resolvedNewlyMentionedUserIds);
         // An internal note must never reach (or be previewed to) a client/portal user.
         if (newComment?.isInternal) newlyMentionedUsersQuery = newlyMentionedUsersQuery.where('user_type', 'internal');
-        const newlyMentionedUsers = await newlyMentionedUsersQuery;
+        // Non-interactive (service) users have no UI inbox, so a mention never notifies them.
+        const eligibleUsers = (await newlyMentionedUsersQuery)
+          .filter((mentionedUser) => isInteractiveUserType(mentionedUser.user_type) || !mentionedUser.user_type);
+        const newlyMentionedUsers = await filterTicketCommentMentions(
+          db, tenantId, ticketId, eligibleUsers, commentAudience);
 
         if (newlyMentionedUsers.length > 0) {
           const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
@@ -4233,6 +4284,7 @@ export const internalNotificationSubscriberTestHarness = {
   handleTicketCreated,
   handleTicketStatusChanged,
   handleTicketAssigned,
+  handleTicketAdditionalAgentAssigned,
   handleTicketUpdated,
   handleTicketClosed,
   handleTicketCommentAdded,

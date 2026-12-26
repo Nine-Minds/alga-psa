@@ -126,6 +126,12 @@ vi.mock('@alga-psa/event-bus/publishers', async importOriginal => ({
   publishBuiltWorkflowPayload: async (event: any) => publish(event),
 }));
 vi.mock('@alga-psa/notifications/actions', () => ({ createNotificationFromTemplateInternal: state.notify }));
+// Ticket access is not the subject here (see ticketNotificationRecipientAuthz): every candidate may
+// read the ticket.
+vi.mock('../../../lib/notifications/boardNotificationAudience', () => ({
+  filterUserIdsWhoCanReadTicket: async (_db: any, _tenant: string, _ticketId: string, userIds: string[]) => userIds,
+  filterRecipientsWhoCanReadTicket: async (_db: any, _tenant: string, _ticketId: string, recipients: any[]) => recipients,
+}));
 vi.mock('../../../lib/utils/notificationLinkResolver', () => ({ resolveNotificationLinks: async () => ({ internalUrl: '/ticket', portalUrl: '/portal/ticket' }) }));
 
 import { TicketService } from '../../../lib/api/services/TicketService';
