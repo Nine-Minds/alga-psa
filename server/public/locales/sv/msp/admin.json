@@ -648,6 +648,7 @@
         "unsupportedAction": "Simulatorn stöder kontroller för Läs, Skapa, Uppdatera, Ta bort och Godkänn. Välj en av dessa åtgärder och försök igen.",
         "unsupportedResource": "Den här posttypen är ännu inte tillgänglig i simulatorn. Välj en posttyp som stöds och försök igen.",
         "clientTicketNotSupported": "Ärendekontroller för kundanvändare är ännu inte tillgängliga i simulatorn eftersom ärendetavlornas synlighet inte ingår. Prova med en intern användare eller kontrollera kundens ärendeåtkomst i appen.",
+        "serviceRequestNotSupported": "Kontroller av tjänsteförfrågningar är ännu inte tillgängliga i simulatorn eftersom kontaktgrupper och rapporteringsvägar inte ingår. Kontrollera åtkomsten i kundportalen.",
         "syntheticRecordRequired": "Den här posttypen har inga lagrade poster att välja. Använd ett syntetiskt postscenario och försök igen."
       },
       "saveBaseline": "Det gick inte att ändra om paketet är stängt."

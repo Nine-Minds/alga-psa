@@ -119,6 +119,8 @@ A security policy (Settings > Security > Policies) can narrow this further, neve
 - a manager sees the requests of a report only if they share a group;
 - a contact who is in a group sees their own requests, and one in no group does not.
 
+Such a policy covers the client portal and search. The staff screens under Service Requests follow the service catalog permissions and ignore it. The policy simulator cannot check service requests yet, so verify the result in the client portal.
+
 ## What does not change
 
 - Hiding a board from the portal and the per-board toggle above still win over every group.

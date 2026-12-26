@@ -648,6 +648,7 @@
         "unsupportedAction": "De simulator ondersteunt controles voor Lezen, Aanmaken, Bijwerken, Verwijderen en Goedkeuren. Kies een van die acties en probeer het opnieuw.",
         "unsupportedResource": "Dit recordtype is nog niet beschikbaar in de simulator. Kies een ondersteund recordtype en probeer het opnieuw.",
         "clientTicketNotSupported": "Ticketcontroles voor klantgebruikers zijn nog niet beschikbaar in de simulator, omdat de zichtbaarheid van ticketborden ontbreekt. Probeer een interne gebruiker of controleer de tickettoegang voor klanten in de app.",
+        "serviceRequestNotSupported": "Controles voor serviceaanvragen zijn nog niet beschikbaar in de simulator, omdat contactgroepen en rapportagelijnen niet worden meegenomen. Controleer de toegang in het klantenportaal.",
         "syntheticRecordRequired": "Dit recordtype heeft geen opgeslagen records om te kiezen. Gebruik een synthetisch recordscenario en probeer het opnieuw."
       },
       "saveBaseline": "Kan niet wijzigen of de bundel gesloten is."
