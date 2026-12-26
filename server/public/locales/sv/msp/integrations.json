@@ -2920,7 +2920,12 @@
           "sourceTypes": "Källtyper",
           "titleTemplate": "Mall för ärendetitel",
           "titleTemplatePlaceholder": "t.ex. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Ej tilldelad"
+          "unassigned": "Ej tilldelad",
+          "patternSkipped": {
+            "invalid": "Regeln hoppas över: ogiltigt meddelandemönster",
+            "unsupported": "Regeln hoppas över: meddelandemönstret stöds inte",
+            "too_complex": "Regeln hoppas över: meddelandemönstret är för komplext"
+          }
         },
         "schedule": {
           "crossesMidnight": "Sluttiden är före starttiden – tidsfönstret sträcker sig över midnatt.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "Starttiden måste vara före sluttiden.",
         "timesMustDiffer": "Start- och sluttid måste vara olika. Använd flera dagar för ett tidsfönster som omfattar en hel dag.",
         "unknownTimezone": "Okänd tidszon: {{timezone}}.",
-        "messagePatternInvalid": "Meddelandemönstret är inte ett giltigt reguljärt uttryck."
+        "messagePatternInvalid": "Meddelandemönstret är inte ett giltigt reguljärt uttryck.",
+        "messagePatternUnsupported": "Meddelandemönstret använder syntax som inte stöds, till exempel lookarounds eller bakåtreferenser. Ta bort det och använd ”innehåller”-villkor i stället.",
+        "messagePatternTooComplex": "Meddelandemönstret är för långt eller för komplext. Ta bort det och använd ”innehåller”-villkor i stället."
       }
     },
     "mappings": {

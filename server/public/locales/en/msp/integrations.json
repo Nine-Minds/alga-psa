@@ -2920,7 +2920,12 @@
           "sourceTypes": "Source types",
           "titleTemplate": "Ticket title template",
           "titleTemplatePlaceholder": "e.g. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Unassigned"
+          "unassigned": "Unassigned",
+          "patternSkipped": {
+            "invalid": "Rule skipped: invalid message pattern",
+            "unsupported": "Rule skipped: unsupported message pattern",
+            "too_complex": "Rule skipped: message pattern too complex"
+          }
         },
         "schedule": {
           "crossesMidnight": "End time is before start time — window crosses midnight.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "The start time must be before the end time.",
         "timesMustDiffer": "The start and end times must differ. Use multiple days for a window that spans a full day.",
         "unknownTimezone": "Unknown time zone: {{timezone}}.",
-        "messagePatternInvalid": "The message pattern is not a valid regular expression."
+        "messagePatternInvalid": "The message pattern is not a valid regular expression.",
+        "messagePatternUnsupported": "The message pattern uses syntax that is not supported, such as lookarounds or backreferences. Remove it and use \"contains\" conditions instead.",
+        "messagePatternTooComplex": "The message pattern is too long or too complex. Remove it and use \"contains\" conditions instead."
       }
     },
     "mappings": {

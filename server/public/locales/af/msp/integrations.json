@@ -2920,7 +2920,12 @@
           "sourceTypes": "Brontipes",
           "titleTemplate": "Sjabloon vir ondersteuningskaartjietitels",
           "titleTemplatePlaceholder": "bv. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Nie toegewys nie"
+          "unassigned": "Nie toegewys nie",
+          "patternSkipped": {
+            "invalid": "Reël oorgeslaan: ongeldige boodskappatroon",
+            "unsupported": "Reël oorgeslaan: boodskappatroon word nie ondersteun nie",
+            "too_complex": "Reël oorgeslaan: boodskappatroon te ingewikkeld"
+          }
         },
         "schedule": {
           "crossesMidnight": "Die eindtyd is voor die begintyd. Die venster strek dus oor middernag.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "Die begintyd moet voor die eindtyd wees.",
         "timesMustDiffer": "Die begin- en eindtyd moet verskil. Gebruik meer as een dag vir ’n venster wat ’n volle dag dek.",
         "unknownTimezone": "Onbekende tydsone: {{timezone}}.",
-        "messagePatternInvalid": "Die boodskappatroon is nie ’n geldige regulêre uitdrukking nie."
+        "messagePatternInvalid": "Die boodskappatroon is nie ’n geldige regulêre uitdrukking nie.",
+        "messagePatternUnsupported": "Die boodskappatroon gebruik sintaksis wat nie ondersteun word nie, soos vooruit- of terugkykbewerings of terugverwysings. Verwyder dit en gebruik eerder \"bevat\"-voorwaardes.",
+        "messagePatternTooComplex": "Die boodskappatroon is te lank of te ingewikkeld. Verwyder dit en gebruik eerder \"bevat\"-voorwaardes."
       }
     },
     "mappings": {

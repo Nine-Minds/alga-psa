@@ -2920,7 +2920,12 @@
           "sourceTypes": "Tipos de origem",
           "titleTemplate": "Modelo de título do ticket",
           "titleTemplatePlaceholder": "por exemplo, [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Não atribuído"
+          "unassigned": "Não atribuído",
+          "patternSkipped": {
+            "invalid": "Regra ignorada: padrão de mensagem inválido",
+            "unsupported": "Regra ignorada: padrão de mensagem não suportado",
+            "too_complex": "Regra ignorada: padrão de mensagem muito complexo"
+          }
         },
         "schedule": {
           "crossesMidnight": "O horário de término é anterior ao de início — a janela atravessa a meia-noite.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "O horário de início deve ser anterior ao horário de término.",
         "timesMustDiffer": "Os horários de início e término devem ser diferentes. Use vários dias para uma janela que abranja um dia inteiro.",
         "unknownTimezone": "Fuso horário desconhecido: {{timezone}}.",
-        "messagePatternInvalid": "O padrão da mensagem não é uma expressão regular válida."
+        "messagePatternInvalid": "O padrão da mensagem não é uma expressão regular válida.",
+        "messagePatternUnsupported": "O padrão de mensagem usa uma sintaxe não suportada, como lookarounds ou retrorreferências. Remova-o e use condições \"contém\".",
+        "messagePatternTooComplex": "O padrão de mensagem é muito longo ou muito complexo. Remova-o e use condições \"contém\"."
       }
     },
     "mappings": {

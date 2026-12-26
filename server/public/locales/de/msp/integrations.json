@@ -2897,7 +2897,12 @@
           "sourceTypes": "Quelltypen",
           "titleTemplate": "Vorlage für den Tickettitel",
           "titleTemplatePlaceholder": "z. B. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Nicht zugewiesen"
+          "unassigned": "Nicht zugewiesen",
+          "patternSkipped": {
+            "invalid": "Regel übersprungen: ungültiges Nachrichtenmuster",
+            "unsupported": "Regel übersprungen: nicht unterstütztes Nachrichtenmuster",
+            "too_complex": "Regel übersprungen: Nachrichtenmuster zu komplex"
+          }
         },
         "schedule": {
           "crossesMidnight": "Die Endzeit liegt vor der Startzeit — das Fenster reicht über Mitternacht.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "Die Startzeit muss vor der Endzeit liegen.",
         "timesMustDiffer": "Start- und Endzeit müssen unterschiedlich sein. Verwenden Sie mehrere Tage für ein Zeitfenster, das einen ganzen Tag umfasst.",
         "unknownTimezone": "Unbekannte Zeitzone: {{timezone}}.",
-        "messagePatternInvalid": "Das Nachrichtenmuster ist kein gültiger regulärer Ausdruck."
+        "messagePatternInvalid": "Das Nachrichtenmuster ist kein gültiger regulärer Ausdruck.",
+        "messagePatternUnsupported": "Das Nachrichtenmuster verwendet nicht unterstützte Syntax, z. B. Lookarounds oder Rückverweise. Entfernen Sie es und verwenden Sie stattdessen „enthält“-Bedingungen.",
+        "messagePatternTooComplex": "Das Nachrichtenmuster ist zu lang oder zu komplex. Entfernen Sie es und verwenden Sie stattdessen „enthält“-Bedingungen."
       }
     },
     "mappings": {

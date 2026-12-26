@@ -2897,7 +2897,12 @@
           "sourceTypes": "Brontypen",
           "titleTemplate": "Sjabloon voor tickettitel",
           "titleTemplatePlaceholder": "bijv. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Niet toegewezen"
+          "unassigned": "Niet toegewezen",
+          "patternSkipped": {
+            "invalid": "Regel overgeslagen: ongeldig berichtpatroon",
+            "unsupported": "Regel overgeslagen: niet-ondersteund berichtpatroon",
+            "too_complex": "Regel overgeslagen: berichtpatroon te complex"
+          }
         },
         "schedule": {
           "crossesMidnight": "De eindtijd ligt vóór de starttijd — het venster loopt door na middernacht.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "De begintijd moet vóór de eindtijd liggen.",
         "timesMustDiffer": "De begin- en eindtijd moeten verschillen. Gebruik meerdere dagen voor een venster dat een volledige dag beslaat.",
         "unknownTimezone": "Onbekende tijdzone: {{timezone}}.",
-        "messagePatternInvalid": "Het berichtpatroon is geen geldige reguliere expressie."
+        "messagePatternInvalid": "Het berichtpatroon is geen geldige reguliere expressie.",
+        "messagePatternUnsupported": "Het berichtpatroon gebruikt niet-ondersteunde syntaxis, zoals lookarounds of terugverwijzingen. Verwijder het en gebruik in plaats daarvan \"bevat\"-voorwaarden.",
+        "messagePatternTooComplex": "Het berichtpatroon is te lang of te complex. Verwijder het en gebruik in plaats daarvan \"bevat\"-voorwaarden."
       }
     },
     "mappings": {

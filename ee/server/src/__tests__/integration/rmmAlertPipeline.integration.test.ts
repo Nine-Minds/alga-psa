@@ -814,6 +814,36 @@ describe('processRmmAlertEvent (DB integration)', { shuffle: false }, () => {
     await tenantTable('rmm_alert_rules').where({ tenant: tenantId, rule_id: inactiveRuleId }).del();
   });
 
+  it('processes an alert past stored hostile and unsupported message patterns', async () => {
+    const hostileRuleId = uuidv4();
+    const unsupportedRuleId = uuidv4();
+    const stored = (rule_id: string, priority_order: number, legacyMessagePattern: string) => ({
+      tenant: tenantId, rule_id, integration_id: integrationId, name: legacyMessagePattern,
+      is_active: true, priority_order,
+      conditions: JSON.stringify({ join: 'and', clauses: [], legacyMessagePattern }),
+      actions: JSON.stringify({ createTicket: false }),
+    });
+    await tenantTable('rmm_alert_rules').insert([
+      stored(hostileRuleId, -2, '^(a+)+$'),
+      stored(unsupportedRuleId, -1, '(?=a)'),
+    ]);
+    try {
+      const started = performance.now();
+      const result = await processRmmAlertEvent({ knex: db }, event({
+        externalAlertId: 'hostile-pattern', externalDeviceId: 'dev-hostile',
+        message: `${'a'.repeat(26)}!`,
+      }));
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(result).toMatchObject({ outcome: 'ticket_created', matchedRuleId: ruleId });
+      expect(result.warnings).toEqual([expect.stringContaining(unsupportedRuleId)]);
+      expect(await tenantTable('rmm_alert_rules').where({ tenant: tenantId }).whereIn('rule_id', [hostileRuleId, unsupportedRuleId]))
+        .toHaveLength(2);
+    } finally {
+      await tenantTable('rmm_alert_rules').where({ tenant: tenantId }).whereIn('rule_id', [hostileRuleId, unsupportedRuleId]).del();
+    }
+  });
+
   it('maps severity to a tenant priority by name when the rule has no override', async () => {
     const fallbackRuleId = uuidv4();
     await tenantTable('rmm_alert_rules').insert({

@@ -100,7 +100,7 @@ export const rmmMaintenanceWindowRecurrenceSchema = z
 
 export type RmmMaintenanceWindowRecurrence = z.infer<typeof rmmMaintenanceWindowRecurrenceSchema>;
 
-const legacyRmmAlertConditionsSchema = z
+export const legacyRmmAlertConditionsSchema = z
   .object({
     severities: z.array(z.enum(NORMALIZED_RMM_ALERT_SEVERITIES)).optional(),
     activityTypes: z.array(z.string().min(1)).optional(),
@@ -108,25 +108,8 @@ const legacyRmmAlertConditionsSchema = z
     sourceTypes: z.array(z.string().min(1)).optional(),
     /** External organization IDs (provider-side). */
     organizationIds: z.array(z.string().min(1)).optional(),
-    /** Regex tested against the alert message. Validated at save time. */
-    messagePattern: z
-      .string()
-      .min(1)
-      .optional()
-      .superRefine((pattern, ctx) => {
-        if (pattern === undefined) return;
-        try {
-          new RegExp(pattern);
-        } catch {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'messagePattern is not a valid regular expression',
-            params: {
-              messageKey: 'msp/integrations:errors.rmm.validation.messagePatternInvalid',
-            },
-          });
-        }
-      }),
+    /** Regex tested against the alert message. Checked at save time by conditionsInput.ts. */
+    messagePattern: z.string().min(1).optional(),
     /** Case-insensitive substrings matched against the alert message. */
     keywords: z.array(z.string().min(1)).optional(),
   })
@@ -152,41 +135,11 @@ export type RmmAlertRuleConditions = PredicateGroup & { legacyMessagePattern?: s
 
 // Keep structural validation ahead of schema-aware validation: the latter assumes
 // a well-formed tree and must never receive arbitrary action input.
-const storedRmmAlertConditionsSchema = z.object({
+export const storedRmmAlertConditionsSchema = z.object({
   join: z.enum(['and', 'or']),
   clauses: z.array(z.union([predicateClauseSchema, predicateGroupSchema])),
-  legacyMessagePattern: z.string().min(1).superRefine((pattern, ctx) => {
-    if (!isValidRegex(pattern)) addInvalidRegexIssue(ctx);
-  }).optional(),
+  legacyMessagePattern: z.string().min(1).optional(),
 }).strict();
-
-export const rmmAlertRuleConditionsSchema = z.preprocess((value, ctx) => {
-  if (typeof value === 'string') {
-    try { value = JSON.parse(value); } catch { return value; }
-  }
-  const parsed = storedRmmAlertConditionsSchema.safeParse(value);
-  if (parsed.success) return parsed.data;
-
-  const legacy = legacyRmmAlertConditionsSchema.safeParse(value);
-  if (legacy.success) return normalizeRmmAlertConditions(value);
-
-  // Preserve the existing localized save error for legacy regex conditions.
-  const pattern = (value as { messagePattern?: unknown } | null)?.messagePattern;
-  if (typeof pattern === 'string' && !isValidRegex(pattern)) {
-    addInvalidRegexIssue(ctx);
-    return z.NEVER;
-  }
-  return value;
-}, storedRmmAlertConditionsSchema).superRefine((group, ctx) => {
-  for (const issue of validatePredicate(rmmAlertQuerySchema, group)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [issue.path], message: issue.message });
-  }
-});
-
-function isValidRegex(pattern: string): boolean { try { new RegExp(pattern); return true; } catch { return false; } }
-function addInvalidRegexIssue(ctx: z.RefinementCtx) {
-  ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'messagePattern is not a valid regular expression', params: { messageKey: 'msp/integrations:errors.rmm.validation.messagePatternInvalid' } });
-}
 
 function containsLegacyRegexPath(group: PredicateGroup): boolean {
   return group.clauses.some(clause => 'clauses' in clause ? containsLegacyRegexPath(clause) : clause.path === '__legacyMessagePattern');
@@ -249,6 +202,9 @@ export const rmmAlertRuleActionsSchema = z
 
 export type RmmAlertRuleActions = z.infer<typeof rmmAlertRuleActionsSchema>;
 
+/** Why a stored message pattern will not run. Its rule is skipped. */
+export type RmmAlertPatternIssue = 'invalid' | 'unsupported' | 'too_complex';
+
 /** rmm_alert_rules row as read from the DB (conditions/actions already JSON). */
 export interface RmmAlertRuleRow {
   tenant: string;
@@ -260,6 +216,8 @@ export interface RmmAlertRuleRow {
   priority_order: number;
   conditions: RmmAlertRuleConditions;
   actions: RmmAlertRuleActions;
+  /** Computed by listRmmAlertRules; not a column. */
+  patternIssue?: RmmAlertPatternIssue;
 }
 
 /** rmm_maintenance_windows row as read from the DB. */
