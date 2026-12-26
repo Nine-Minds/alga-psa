@@ -1,7 +1,7 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { submitPortalServiceRequest } from '../../lib/service-requests/submissionService';
 import {
@@ -13,6 +13,43 @@ import {
   resetServiceRequestProviderRegistry,
 } from '../../lib/service-requests/providers/registry';
 import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
+
+// The workflow engine (Temporal) is not reachable from the test harness. Mock only the
+// engine hand-off; launchPublishedWorkflowRun and the run rows are real.
+const engine = vi.hoisted(() => ({
+  starts: [] as string[],
+  failWith: null as Error | null,
+  // Runs inside the engine hand-off, where the real Temporal worker would read.
+  onStart: null as null | ((runId: string) => Promise<void>),
+}));
+vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/workflows/lib/workflowRuntimeV2Temporal')>();
+  return {
+    ...actual,
+    startWorkflowRuntimeV2TemporalRun: vi.fn(async (params: { runId: string }) => {
+      if (engine.onStart) await engine.onStart(params.runId);
+      if (engine.failWith) throw engine.failWith;
+      engine.starts.push(params.runId);
+      return {
+        workflowId: `workflow-runtime-v2:run:${params.runId}`,
+        firstExecutionRunId: `temporal-exec-${params.runId}`,
+      };
+    }),
+  };
+});
+
+// Stripe is not reachable from the test harness either: the license-order provider is real,
+// only the Checkout Session it creates is stubbed.
+const checkout = vi.hoisted(() => ({ calls: [] as Array<{ submissionId: string }> }));
+vi.mock('../../../../ee/server/src/lib/actions/applianceLicenseActions', () => ({
+  createApplianceLicenseCheckout: vi.fn(async (input: { submissionId: string }) => {
+    checkout.calls.push({ submissionId: input.submissionId });
+    return {
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_review',
+      checkoutSessionId: 'cs_test_review',
+    };
+  }),
+}));
 
 type ColumnInfoMap = Record<string, unknown>;
 
@@ -53,6 +90,9 @@ function schemaTable(table: string) {
 }
 
 async function cleanupTenant(tenant: string): Promise<void> {
+  await tenantTable(tenant, 'workflow_runs').del();
+  await tenantTable(tenant, 'workflow_definition_versions').del();
+  await tenantTable(tenant, 'workflow_definitions').del();
   await tenantTable(tenant, 'service_request_submission_attachments').del();
   await tenantTable(tenant, 'service_request_submissions').del();
   await tenantTable(tenant, 'service_request_definition_versions').del();
@@ -157,11 +197,62 @@ async function createWorkflowFixture(): Promise<WorkflowFixture> {
   return { tenant, requesterUserId, clientId, boardId, statusId, priorityId };
 }
 
+async function createPublishedWorkflow(
+  tenant: string,
+  actorId: string,
+  options: { isPaused?: boolean } = {}
+): Promise<string> {
+  const workflowId = uuidv4();
+  const now = new Date().toISOString();
+  const definition = {
+    id: workflowId,
+    version: 1,
+    name: 'Service request workflow',
+    description: 'Test workflow',
+    trigger: { type: 'event', eventName: 'SERVICE_REQUEST_SUBMITTED' },
+    steps: [],
+  };
+  await tenantTable(tenant, 'workflow_definitions').insert({
+    workflow_id: workflowId,
+    tenant,
+    name: `Service request workflow ${workflowId.slice(0, 8)}`,
+    description: 'Test workflow',
+    // Not in the schema registry, so the launcher skips payload validation.
+    payload_schema_ref: 'payload.ServiceRequestTest.v1',
+    trigger: JSON.stringify(definition.trigger),
+    draft_definition: JSON.stringify(definition),
+    draft_version: 1,
+    status: 'published',
+    is_paused: options.isPaused ?? false,
+    created_by: actorId,
+    updated_by: actorId,
+    created_at: now,
+    updated_at: now,
+  });
+  await tenantTable(tenant, 'workflow_definition_versions').insert({
+    version_id: uuidv4(),
+    workflow_id: workflowId,
+    tenant,
+    version: 1,
+    definition_json: JSON.stringify(definition),
+    payload_schema_json: JSON.stringify({}),
+    published_by: actorId,
+    published_at: now,
+    created_at: now,
+    updated_at: now,
+  });
+  return workflowId;
+}
+
+async function getRun(tenant: string, runId: string) {
+  return tenantTable(tenant, 'workflow_runs').where({ run_id: runId }).first();
+}
+
 async function createPublishedDefinition(args: {
   tenant: string;
   definitionId: string;
   versionId: string;
-  executionProvider: 'workflow-only' | 'ticket-plus-workflow';
+  executionProvider: 'workflow-only' | 'ticket-plus-workflow' | 'license-order-stripe';
   executionConfig: Record<string, unknown>;
 }) {
   await tenantTable(args.tenant, 'service_request_definitions').insert({
@@ -227,10 +318,17 @@ describe('service request workflow execution providers', () => {
     }
   });
 
+  beforeEach(() => {
+    engine.starts.length = 0;
+    engine.failWith = null;
+    engine.onStart = null;
+  });
+
   it('T032: workflow-only execution starts configured workflow and stores workflow execution reference on submission', async () => {
     const fixture = await createWorkflowFixture();
     const definitionId = uuidv4();
     const versionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
 
     await createPublishedDefinition({
       tenant: fixture.tenant,
@@ -238,7 +336,7 @@ describe('service request workflow execution providers', () => {
       versionId,
       executionProvider: 'workflow-only',
       executionConfig: {
-        workflowId: 'wf-onboarding',
+        workflowId,
         inputMapping: {
           title: 'payload.request_title',
           client: 'literal:managed-client',
@@ -260,7 +358,13 @@ describe('service request workflow execution providers', () => {
 
     expect(result.executionStatus).toBe('succeeded');
     expect(result.createdTicketId).toBeUndefined();
-    expect(result.workflowExecutionId).toBe(`wf_wf-onboarding_${result.submissionId}`);
+    expect(result.workflowExecutionId).not.toMatch(/^wf_/);
+
+    const run = await getRun(fixture.tenant, result.workflowExecutionId!);
+    expect(run).toBeTruthy();
+    expect(run.workflow_id).toBe(workflowId);
+    expect(run.input_json).toEqual({ title: 'Enable Starter Access', client: 'managed-client' });
+    expect(engine.starts).toEqual([run.run_id]);
 
     const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
       .where({ submission_id: result.submissionId })
@@ -268,7 +372,7 @@ describe('service request workflow execution providers', () => {
 
     expect(submission).toMatchObject({
       execution_status: 'succeeded',
-      workflow_execution_id: result.workflowExecutionId,
+      workflow_execution_id: run.run_id,
       created_ticket_id: null,
     });
   });
@@ -277,6 +381,7 @@ describe('service request workflow execution providers', () => {
     const fixture = await createWorkflowFixture();
     const definitionId = uuidv4();
     const versionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
 
     await createPublishedDefinition({
       tenant: fixture.tenant,
@@ -284,7 +389,7 @@ describe('service request workflow execution providers', () => {
       versionId,
       executionProvider: 'ticket-plus-workflow',
       executionConfig: {
-        workflowId: 'wf-access-request',
+        workflowId,
         boardId: fixture.boardId,
         statusId: fixture.statusId,
         priorityId: fixture.priorityId,
@@ -309,7 +414,13 @@ describe('service request workflow execution providers', () => {
 
     expect(result.executionStatus).toBe('succeeded');
     expect(result.createdTicketId).toBeTruthy();
-    expect(result.workflowExecutionId).toBe(`wf_wf-access-request_${result.createdTicketId}`);
+
+    const run = await getRun(fixture.tenant, result.workflowExecutionId!);
+    expect(run).toBeTruthy();
+    expect(run.input_json).toEqual({
+      ticketReference: result.createdTicketId,
+      requestTitle: 'Provision VPN Access',
+    });
 
     const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
       .where({ submission_id: result.submissionId })
@@ -318,8 +429,171 @@ describe('service request workflow execution providers', () => {
     expect(submission).toMatchObject({
       execution_status: 'succeeded',
       created_ticket_id: result.createdTicketId,
-      workflow_execution_id: result.workflowExecutionId,
+      workflow_execution_id: run.run_id,
     });
+  });
+
+  it('marks the submission failed with an error summary when the workflow is paused', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId, { isPaused: true });
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'workflow-only',
+      executionConfig: { workflowId },
+    });
+
+    const result = await submitPortalServiceRequest({
+      knex: db,
+      tenant: fixture.tenant,
+      definitionId,
+      requesterUserId: fixture.requesterUserId,
+      clientId: fixture.clientId,
+      payload: { request_title: 'Paused' },
+    });
+
+    expect(result.executionStatus).toBe('failed');
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: result.submissionId })
+      .first();
+    expect(submission.execution_status).toBe('failed');
+    expect(submission.execution_error_summary).toContain('paused');
+    expect(submission.workflow_execution_id).toBeNull();
+    expect(engine.starts).toHaveLength(0);
+  });
+
+  it('marks the submission failed when the configured workflow does not exist', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'workflow-only',
+      executionConfig: { workflowId: uuidv4() },
+    });
+
+    const result = await submitPortalServiceRequest({
+      knex: db,
+      tenant: fixture.tenant,
+      definitionId,
+      requesterUserId: fixture.requesterUserId,
+      clientId: fixture.clientId,
+      payload: { request_title: 'Missing' },
+    });
+
+    expect(result.executionStatus).toBe('failed');
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: result.submissionId })
+      .first();
+    expect(submission.execution_status).toBe('failed');
+    expect(submission.execution_error_summary).toBeTruthy();
+  });
+
+  it('keeps the ticket and the FAILED run id when ticket-plus-workflow fails to launch', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'ticket-plus-workflow',
+      executionConfig: {
+        workflowId,
+        boardId: fixture.boardId,
+        statusId: fixture.statusId,
+        priorityId: fixture.priorityId,
+        titleFieldKey: 'request_title',
+        inputMapping: { ticketReference: 'ticketId' },
+      },
+    });
+    engine.failWith = new Error('connect ECONNREFUSED 127.0.0.1:7233');
+
+    const result = await submitPortalServiceRequest({
+      knex: db,
+      tenant: fixture.tenant,
+      definitionId,
+      requesterUserId: fixture.requesterUserId,
+      clientId: fixture.clientId,
+      payload: { request_title: 'Partial failure' },
+    });
+
+    expect(result.executionStatus).toBe('failed');
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: result.submissionId })
+      .first();
+    expect(submission.execution_status).toBe('failed');
+    expect(submission.execution_error_summary).toBeTruthy();
+    expect(submission.execution_error_summary).not.toContain('ECONNREFUSED');
+    expect(submission.created_ticket_id).toBeTruthy();
+    expect(submission.created_ticket_id).toBe(result.createdTicketId);
+    const run = await getRun(fixture.tenant, submission.workflow_execution_id);
+    expect(run).toMatchObject({ status: 'FAILED' });
+  });
+
+  it('does not start a second run when the same submission is launched twice', async () => {
+    const fixture = await createWorkflowFixture();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    const provider = (await getServiceRequestEnterpriseProviderRegistrations()).executionProviders!.find(
+      (candidate) => candidate.key === 'workflow-only'
+    )!;
+    const context = {
+      knex: db,
+      tenant: fixture.tenant,
+      definitionId: uuidv4(),
+      definitionVersionId: uuidv4(),
+      submissionId: uuidv4(),
+      requesterUserId: fixture.requesterUserId,
+      clientId: fixture.clientId,
+      payload: { request_title: 'Twice' },
+      formSchema: { fields: [] },
+      config: { workflowId },
+    };
+
+    const first = await provider.execute(context);
+    const second = await provider.execute(context);
+
+    expect(first.status).toBe('succeeded');
+    expect(second.workflowExecutionId).toBe(first.workflowExecutionId);
+    expect(engine.starts).toHaveLength(1);
+    const runs = await tenantTable(fixture.tenant, 'workflow_runs').where({ workflow_id: workflowId });
+    expect(runs).toHaveLength(1);
+  });
+
+  it('does not fail the submission when an optional non-ticket field maps to null', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'ticket-plus-workflow',
+      executionConfig: {
+        workflowId,
+        boardId: fixture.boardId,
+        statusId: fixture.statusId,
+        priorityId: fixture.priorityId,
+        titleFieldKey: 'request_title',
+        inputMapping: { ticketReference: 'ticketId', note: 'payload.missing_field' },
+      },
+    });
+
+    const result = await submitPortalServiceRequest({
+      knex: db,
+      tenant: fixture.tenant,
+      definitionId,
+      requesterUserId: fixture.requesterUserId,
+      clientId: fixture.clientId,
+      payload: { request_title: 'Optional null' },
+    });
+
+    expect(result.executionStatus).toBe('succeeded');
+    const run = await getRun(fixture.tenant, result.workflowExecutionId!);
+    expect(run.input_json).toMatchObject({ ticketReference: result.createdTicketId });
   });
 
   it('T034: workflow execution failure keeps durable submission and marks execution status failed', async () => {
@@ -365,6 +639,7 @@ describe('service request workflow execution providers', () => {
     const fixture = await createWorkflowFixture();
     const definitionId = uuidv4();
     const versionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
 
     await createPublishedDefinition({
       tenant: fixture.tenant,
@@ -372,7 +647,7 @@ describe('service request workflow execution providers', () => {
       versionId,
       executionProvider: 'workflow-only',
       executionConfig: {
-        workflowId: 'wf-history-reference',
+        workflowId,
       },
     });
 
@@ -407,5 +682,184 @@ describe('service request workflow execution providers', () => {
       result.submissionId
     );
     expect(adminDetail?.workflow_execution_id).toBe(result.workflowExecutionId);
+  });
+
+  /**
+   * What the real callers (client-portal action, MSP on-behalf action, API controller) do:
+   * record the submission inside a transaction, then execute on the plain connection once
+   * that transaction has committed.
+   */
+  async function submitLikeCaller(
+    fixture: WorkflowFixture,
+    definitionId: string,
+    payload: Record<string, unknown>
+  ) {
+    const recorded = await withTransaction(db, (trx) =>
+      submitPortalServiceRequest({
+        knex: trx,
+        tenant: fixture.tenant,
+        definitionId,
+        requesterUserId: fixture.requesterUserId,
+        clientId: fixture.clientId,
+        payload,
+        deferExecution: true,
+      })
+    );
+    return { recorded, settle: () => recorded.runDeferredExecution!(db) };
+  }
+
+  /** Reads through a separate connection, as the Temporal worker's admin connection does. */
+  function observeFromEngine(tenant: string, submissionIdRef: { id?: string }) {
+    const observed: Array<{ runVisible: boolean; submissionVisible: boolean; ticketCount: number }> = [];
+    engine.onStart = async (runId) => {
+      const other = await createTestDbConnection({ runSeeds: false, recreate: false });
+      try {
+        const runRow = await tenantDb(other, tenant).table('workflow_runs').where({ run_id: runId }).first();
+        const submissionRow = submissionIdRef.id
+          ? await tenantDb(other, tenant).table('service_request_submissions')
+              .where({ submission_id: submissionIdRef.id }).first()
+          : undefined;
+        const tickets = await tenantDb(other, tenant).table('tickets').select('ticket_id');
+        observed.push({
+          runVisible: Boolean(runRow),
+          submissionVisible: Boolean(submissionRow),
+          ticketCount: tickets.length,
+        });
+      } finally {
+        await other.destroy();
+      }
+    };
+    return observed;
+  }
+
+  it('workflow-only: the run and submission are committed before the engine is started', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'workflow-only',
+      executionConfig: { workflowId },
+    });
+    const ref: { id?: string } = {};
+    const observed = observeFromEngine(fixture.tenant, ref);
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Visible' });
+    ref.id = recorded.submissionId;
+    expect(recorded.executionStatus).toBe('pending');
+    expect(engine.starts).toHaveLength(0);
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('succeeded');
+    expect(observed).toEqual([{ runVisible: true, submissionVisible: true, ticketCount: 0 }]);
+  });
+
+  it('ticket-plus-workflow: the ticket, run and submission are committed before the engine is started', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'ticket-plus-workflow',
+      executionConfig: {
+        workflowId,
+        boardId: fixture.boardId,
+        statusId: fixture.statusId,
+        priorityId: fixture.priorityId,
+        titleFieldKey: 'request_title',
+        inputMapping: { ticketReference: 'ticketId' },
+      },
+    });
+    const ref: { id?: string } = {};
+    const observed = observeFromEngine(fixture.tenant, ref);
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Visible ticket' });
+    ref.id = recorded.submissionId;
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('succeeded');
+    expect(result.createdTicketId).toBeTruthy();
+    expect(observed).toEqual([{ runVisible: true, submissionVisible: true, ticketCount: 1 }]);
+  });
+
+  it('license-order: the deferred execution still returns the checkout redirect and stores the session', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'license-order-stripe',
+      executionConfig: {},
+    });
+    checkout.calls.length = 0;
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, {
+      request_title: 'Pro licence',
+      tier: 'pro',
+      seats: '5',
+      transport: 'online',
+    });
+    expect(recorded.executionStatus).toBe('pending');
+    expect(recorded.redirectUrl).toBeUndefined();
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('succeeded');
+    expect(result.redirectUrl).toBe('https://checkout.stripe.com/c/pay/cs_test_review');
+    expect(checkout.calls).toEqual([{ submissionId: recorded.submissionId }]);
+    expect(engine.starts).toHaveLength(0);
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: recorded.submissionId })
+      .first();
+    expect(submission).toMatchObject({
+      execution_status: 'succeeded',
+      workflow_execution_id: 'stripe_session_cs_test_review',
+    });
+  });
+
+  it('marks the submission failed when a duplicate launch finds a FAILED run', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'workflow-only',
+      executionConfig: { workflowId },
+    });
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Dup' });
+    // A run for this submission already exists from an earlier attempt and ended FAILED.
+    const failedRunId = uuidv4();
+    const now = new Date().toISOString();
+    await tenantTable(fixture.tenant, 'workflow_runs').insert({
+      run_id: failedRunId,
+      workflow_id: workflowId,
+      workflow_version: 1,
+      tenant: fixture.tenant,
+      status: 'FAILED',
+      input_json: {},
+      trigger_fire_key: `service-request:${recorded.submissionId}`,
+      error_json: { message: 'engine rejected the run', stage: 'launch' },
+      started_at: now,
+      completed_at: now,
+    });
+
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('failed');
+    expect(result.workflowExecutionId).toBe(failedRunId);
+    expect(engine.starts).toHaveLength(0);
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: recorded.submissionId })
+      .first();
+    expect(submission.execution_status).toBe('failed');
+    expect(submission.workflow_execution_id).toBe(failedRunId);
+    expect(submission.execution_error_summary).toContain('FAILED');
   });
 });

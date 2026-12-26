@@ -330,6 +330,9 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
         payload,
         attachments,
         clientSubmissionKey,
+        // Execution may hand work to other connections (workflow launch), so it runs after
+        // this transaction commits, on the plain tenant connection.
+        deferExecution: true,
       });
 
       // A replayed retry returns the original submission; the files uploaded
@@ -343,10 +346,8 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
       }
 
       return {
-        status: 'success' as const,
-        submissionId: result.submissionId,
-        createdTicketId: result.createdTicketId ?? null,
-        redirectUrl: result.redirectUrl ?? null,
+        status: 'recorded' as const,
+        recorded: result,
       };
     } catch (error) {
       await Promise.allSettled(
@@ -374,18 +375,40 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
         error: outcome.message,
       })
     );
+    return;
   }
+
+  // The submission (and its uploaded files) is committed. Execute it on the plain connection so
+  // the workflow engine can see the rows. A failed execution is stored on the submission and the
+  // requester still lands on the catalog as before; only an unexpected throw is reported as an
+  // error, and the uploaded files stay because the committed submission references them.
+  let settled = outcome.recorded;
+  if (settled.runDeferredExecution) {
+    try {
+      settled = await settled.runDeferredExecution(knex);
+    } catch (error) {
+      redirect(
+        buildRequestServiceDefinitionRedirectUrl(definitionId, {
+          error: requestServiceSubmitErrorMessage(error),
+        })
+      );
+    }
+  }
+  const submitted = {
+    submissionId: settled.submissionId,
+    redirectUrl: settled.redirectUrl ?? null,
+  };
 
   // Execution providers that need a post-submit redirect (e.g. license-order
   // → Stripe Checkout) surface an absolute URL; send the customer straight
   // there. Next's redirect() supports absolute/external URLs.
-  if (outcome.redirectUrl) {
-    redirect(outcome.redirectUrl);
+  if (submitted.redirectUrl) {
+    redirect(submitted.redirectUrl);
   }
 
   redirect(
     buildRequestServiceCatalogRedirectUrl({
-      submitted: outcome.submissionId,
+      submitted: submitted.submissionId,
     })
   );
 });

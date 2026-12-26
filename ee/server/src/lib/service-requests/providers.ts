@@ -15,6 +15,13 @@ import {
   type VisibilityRule,
 } from 'server/src/lib/service-requests/formVisibility';
 import { ticketOnlyExecutionProvider } from 'server/src/lib/service-requests/providers/builtins/ticketOnlyExecutionProvider';
+import type { Knex } from 'knex';
+import {
+  INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
+  isWorkflowRunLaunchError,
+  launchPublishedWorkflowRun,
+} from '@alga-psa/workflows/lib/workflowRunLauncher';
+import { WorkflowRunModelV2 } from '@alga-psa/workflows/persistence';
 import {
   createApplianceLicenseCheckout,
   type ApplianceLicenseTier,
@@ -98,18 +105,30 @@ function validateWorkflowConfig(config: WorkflowExecutionConfig): { isValid: boo
   return { isValid: true };
 }
 
-function buildWorkflowReference(
-  workflowId: string,
-  submissionId: string,
-  createdTicketId?: string
-): string {
-  if (createdTicketId) {
-    return `wf_${workflowId}_${createdTicketId}`;
+function workflowLaunchErrorSummary(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'Workflow not found') return 'The configured workflow could not be found.';
+  if (message === 'Workflow is paused') return 'The configured workflow is paused.';
+  if (message === 'Workflow concurrency limit reached') {
+    return 'The configured workflow has reached its concurrency limit. Try again later.';
   }
-  return `wf_${workflowId}_${submissionId}`;
+  if (message === 'Workflow has no published versions') {
+    return 'The configured workflow has no published version.';
+  }
+  if (message === 'Workflow payload failed validation') {
+    return 'The request answers did not match the workflow input.';
+  }
+  if (isWorkflowRunLaunchError(error)) {
+    return error.reason === 'runtime_unavailable'
+      ? 'The workflow engine is unavailable. Try again later.'
+      : 'The workflow could not be started.';
+  }
+  return 'The workflow could not be started.';
 }
 
 async function executeWorkflowSubmission(input: {
+  knex: Knex;
+  tenant: string;
   config: WorkflowExecutionConfig;
   submissionId: string;
   payload: Record<string, unknown>;
@@ -119,6 +138,7 @@ async function executeWorkflowSubmission(input: {
     return {
       status: 'failed',
       errorSummary: 'workflowId is required',
+      createdTicketId: input.createdTicketId,
     };
   }
 
@@ -133,9 +153,13 @@ async function executeWorkflowSubmission(input: {
   const workflowInputs = buildWorkflowInputs(input.payload, input.config, {
     createdTicketId: input.createdTicketId,
   });
-  const hasMissingTicketMapping = Object.values(workflowInputs).some(
-    (value) => value === null && input.createdTicketId
-  );
+  // Only a ticket-linked mapping that came out empty is fatal; an optional form
+  // field that is null is a legitimate answer.
+  const hasMissingTicketMapping =
+    input.createdTicketId !== undefined &&
+    Object.entries(input.config.inputMapping ?? {}).some(
+      ([targetKey, source]) => source === 'ticketId' && workflowInputs[targetKey] == null
+    );
   if (hasMissingTicketMapping) {
     return {
       status: 'failed',
@@ -144,15 +168,48 @@ async function executeWorkflowSubmission(input: {
     };
   }
 
-  return {
-    status: 'succeeded',
-    createdTicketId: input.createdTicketId,
-    workflowExecutionId: buildWorkflowReference(
-      input.config.workflowId,
-      input.submissionId,
-      input.createdTicketId
-    ),
-  };
+  try {
+    const launch = await launchPublishedWorkflowRun(input.knex, {
+      workflowId: input.config.workflowId,
+      tenantId: input.tenant,
+      payload: workflowInputs,
+      // Fire key makes a repeat launch for this submission return the existing run;
+      // the execution key keeps the engine-side workflow id stable too.
+      triggerFireKey: `service-request:${input.submissionId}`,
+      executionKey: `service-request:${input.submissionId}`,
+      // The requester is waiting on this call.
+      engineConnectTimeoutMs: INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
+    });
+    if (!launch.created) {
+      // The fire key matched a run from an earlier attempt for this submission. It is not proof
+      // of success: a launch that failed left a FAILED run behind.
+      const existingRun = await WorkflowRunModelV2.getById(input.knex, launch.runId, input.tenant);
+      if (existingRun && (existingRun.status === 'FAILED' || existingRun.status === 'CANCELED')) {
+        const reason = (existingRun.error_json as { message?: unknown } | null | undefined)?.message;
+        return {
+          status: 'failed',
+          errorSummary:
+            typeof reason === 'string' && reason.length > 0
+              ? `The workflow run for this request already ended as ${existingRun.status}: ${reason}`
+              : `The workflow run for this request already ended as ${existingRun.status}.`,
+          createdTicketId: input.createdTicketId,
+          workflowExecutionId: launch.runId,
+        };
+      }
+    }
+    return {
+      status: 'succeeded',
+      createdTicketId: input.createdTicketId,
+      workflowExecutionId: launch.runId,
+    };
+  } catch (error) {
+    return {
+      status: 'failed',
+      errorSummary: workflowLaunchErrorSummary(error),
+      createdTicketId: input.createdTicketId,
+      ...(isWorkflowRunLaunchError(error) ? { workflowExecutionId: error.runId } : {}),
+    };
+  }
 }
 
 const workflowOnlyExecutionProvider: ServiceRequestExecutionProvider = {
@@ -163,6 +220,8 @@ const workflowOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   async execute(context) {
     const workflowConfig = getWorkflowConfig(context.config);
     return executeWorkflowSubmission({
+      knex: context.knex,
+      tenant: context.tenant,
       config: workflowConfig,
       submissionId: context.submissionId,
       payload: context.payload,
@@ -187,6 +246,8 @@ const ticketPlusWorkflowExecutionProvider: ServiceRequestExecutionProvider = {
 
     const workflowConfig = getWorkflowConfig(context.config);
     return executeWorkflowSubmission({
+      knex: context.knex,
+      tenant: context.tenant,
       config: workflowConfig,
       submissionId: context.submissionId,
       payload: context.payload,

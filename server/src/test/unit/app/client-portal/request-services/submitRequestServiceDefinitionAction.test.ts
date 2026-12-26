@@ -165,6 +165,48 @@ describe('submitRequestServiceDefinitionAction', () => {
     ]);
   });
 
+  it('sends a license order to the checkout URL its deferred execution returns, after the commit', async () => {
+    const sequence: string[] = [];
+    withTransactionMock.mockImplementation(async (_knex: unknown, callback: (trx: unknown) => Promise<unknown>) => {
+      const result = await callback({ trx: true });
+      sequence.push('transaction:done');
+      return result;
+    });
+    submitPortalServiceRequestMock.mockResolvedValue({
+      submissionId: 'submission-1',
+      executionStatus: 'pending',
+      runDeferredExecution: vi.fn(async () => {
+        sequence.push('execution:run');
+        return {
+          submissionId: 'submission-1',
+          executionStatus: 'succeeded',
+          workflowExecutionId: 'stripe_session_cs_test_1',
+          redirectUrl: 'https://checkout.stripe.com/c/pay/cs_test_1',
+        };
+      }),
+    });
+    // Next's redirect() throws to end the action; mirror that so only the first redirect counts.
+    redirectMock.mockImplementationOnce((url: string) => {
+      sequence.push(`redirect:${url}`);
+      throw new Error('NEXT_REDIRECT');
+    });
+
+    const formData = new FormData();
+    formData.set('employee_name', 'Casey Parker');
+    formData.set('start_date', '2026-04-20');
+
+    await expect(submitRequestServiceDefinitionAction('definition-1', formData)).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(submitPortalServiceRequestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ deferExecution: true })
+    );
+    expect(sequence).toEqual([
+      'transaction:done',
+      'execution:run',
+      'redirect:https://checkout.stripe.com/c/pay/cs_test_1',
+    ]);
+  });
+
   it('builds a payload from a sectioned form: display blocks carry nothing, a multi-select carries a list', async () => {
     withTransactionMock.mockImplementation(async (_knex: unknown, callback: (trx: unknown) => Promise<unknown>) =>
       callback({ trx: true })

@@ -14,6 +14,7 @@ import {
   type LookupOption,
   type ServiceRequestPortalCatalogItem,
   type ServiceRequestSubmissionAttachmentInput,
+  type SubmitPortalServiceRequestResult,
   type ServiceRequestPortalFormView,
 } from '../../../lib/service-requests';
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
@@ -129,7 +130,10 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
     return await outcomeForError(error);
   }
 
-  return withTransaction(knex, async (trx): Promise<OnBehalfSubmitOutcome> => {
+  const recordedOutcome = await withTransaction(knex, async (trx): Promise<
+    | { status: 'recorded'; recorded: SubmitPortalServiceRequestResult }
+    | OnBehalfSubmitOutcome
+  > => {
     const uploadedFileIds: string[] = [];
     try {
       await requireContactInReadScope(trx, tenant, user, contactId);
@@ -215,20 +219,39 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
         payload,
         attachments,
         clientSubmissionKey,
+        // Execution may hand work to other connections (workflow launch), so it runs after
+        // this transaction commits, on the plain tenant connection.
+        deferExecution: true,
       });
 
       if (result.replayed && uploadedFileIds.length > 0) {
         await Promise.allSettled(uploadedFileIds.map((fileId) => StorageService.deleteFile(fileId, user.user_id)));
       }
-      return {
-        status: 'success',
-        submissionId: result.submissionId,
-        ticketId: result.createdTicketId ?? null,
-        replayed: result.replayed === true,
-      };
+      return { status: 'recorded', recorded: result };
     } catch (error) {
       await Promise.allSettled(uploadedFileIds.map((fileId) => StorageService.deleteFile(fileId, user.user_id)));
       return await outcomeForError(error);
     }
   });
+
+  if (recordedOutcome.status !== 'recorded') return recordedOutcome;
+
+  // The submission (and its uploaded files) is committed. Execute it on the plain connection so
+  // the workflow engine can see the rows. A failed execution is stored on the submission and the
+  // outcome stays a success, as before; an unexpected throw is reported as an error and the
+  // uploaded files stay because the committed submission references them.
+  let settled = recordedOutcome.recorded;
+  if (settled.runDeferredExecution) {
+    try {
+      settled = await settled.runDeferredExecution(knex);
+    } catch (error) {
+      return await outcomeForError(error);
+    }
+  }
+  return {
+    status: 'success',
+    submissionId: settled.submissionId,
+    ticketId: settled.createdTicketId ?? null,
+    replayed: settled.replayed === true,
+  };
 });

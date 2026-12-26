@@ -86,6 +86,8 @@ export interface SubmitOnBehalfOfMspInput {
   payload: Record<string, unknown>;
   attachments?: ServiceRequestSubmissionAttachmentInput[];
   clientSubmissionKey?: string | null;
+  /** See SubmitPortalServiceRequestInput.deferExecution. */
+  deferExecution?: boolean;
 }
 
 export async function submitOnBehalfOfMsp(
@@ -127,5 +129,6 @@ export async function submitOnBehalfOfMsp(
     payload: input.payload,
     attachments: input.attachments,
     clientSubmissionKey: input.clientSubmissionKey ?? null,
+    deferExecution: input.deferExecution,
   });
 }
