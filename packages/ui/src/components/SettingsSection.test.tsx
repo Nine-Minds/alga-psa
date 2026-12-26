@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
-import { SettingsFact, SettingsFacts, SettingsRow, SettingsSection } from './SettingsSection';
+import { SettingsFact, SettingsFacts, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
 
 afterEach(cleanup);
 
@@ -73,6 +73,13 @@ describe('SettingsRow', () => {
     const row = screen.getByRole('button').parentElement!;
     expect(row).toHaveClass('flex', 'flex-wrap', 'items-end', 'gap-toolbar');
     expect(row).toHaveAttribute('data-settings-row');
+  });
+});
+
+describe('SettingsSwitchField', () => {
+  it('names the switch by its label and keeps its automation id', () => {
+    render(<SettingsSwitchField id="dark" data-automation-id="dark-toggle" checked={false} onCheckedChange={vi.fn()} label="Dark mode" />);
+    expect(screen.getByRole('switch', { name: 'Dark mode' })).toHaveAttribute('data-automation-id', 'dark-toggle');
   });
 });
 

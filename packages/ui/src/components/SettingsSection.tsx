@@ -114,15 +114,16 @@ interface SettingsSwitchFieldProps {
   label: React.ReactNode;
   help?: React.ReactNode;
   disabled?: boolean;
+  'data-automation-id'?: string;
 }
 
 /** A switch with its label and help text beside it. */
-export function SettingsSwitchField({ id, checked, onCheckedChange, label, help, disabled }: SettingsSwitchFieldProps) {
+export function SettingsSwitchField({ label, help, ...control }: SettingsSwitchFieldProps) {
   return (
     <div className="flex items-center gap-2">
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+      <Switch {...control} />
       <div className="min-w-0">
-        <Label htmlFor={id} className="block !leading-5">{label}</Label>
+        <Label htmlFor={control.id} className="block !leading-5">{label}</Label>
         {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
       </div>
     </div>
