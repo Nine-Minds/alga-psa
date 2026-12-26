@@ -173,6 +173,189 @@
           "taxCodes": "Codici fiscali",
           "paymentTerms": "Termini di pagamento",
           "discounts": "Sconti"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Aggiungi mappatura cliente",
+            "externalColumn": "Cliente QuickBooks",
+            "addTitle": "Aggiungi mappatura cliente QuickBooks",
+            "editTitle": "Modifica mappatura cliente QuickBooks",
+            "deleteTitle": "Elimina mappatura cliente"
+          },
+          "itemsServices": {
+            "addButton": "Aggiungi mappatura articolo",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura articolo QuickBooks",
+            "editTitle": "Modifica mappatura articolo QuickBooks",
+            "deleteTitle": "Elimina mappatura articolo"
+          },
+          "discounts": {
+            "description": "Scegli l'articolo QuickBooks su cui registrare gli sconti automatici dei contratti. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura sconti QuickBooks",
+            "editTitle": "Modifica mappatura sconti QuickBooks",
+            "externalField": "Nome articolo QuickBooks",
+            "helpText": "Inserisci il nome dell'articolo QuickBooks da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti"
+          },
+          "taxCodes": {
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Codice d'imposta QuickBooks",
+            "addTitle": "Aggiungi mappatura codice d'imposta QuickBooks",
+            "editTitle": "Modifica mappatura codice d'imposta QuickBooks",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          },
+          "paymentTerms": {
+            "addButton": "Aggiungi mappatura termine di pagamento",
+            "externalColumn": "Termine di pagamento QuickBooks",
+            "addTitle": "Aggiungi mappatura termine di pagamento QuickBooks",
+            "editTitle": "Modifica mappatura termine di pagamento QuickBooks",
+            "deleteTitle": "Elimina mappatura termine di pagamento"
+          }
+        },
+        "alga": {
+          "client": "Cliente Alga",
+          "service": "Servizio Alga",
+          "discount": "Sconto Alga",
+          "taxRegion": "Regione fiscale Alga",
+          "paymentTerm": "Termine di pagamento Alga",
+          "automaticDiscounts": "Sconti automatici dei contratti",
+          "product": "[Prodotto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Associa i clienti Alga ai nomi dei contatti Xero. Il nome del contatto compare nella colonna \"ContactName\" dell'esportazione CSV.",
+            "addButton": "Aggiungi mappatura cliente",
+            "externalColumn": "Contatto Xero",
+            "addTitle": "Aggiungi mappatura contatto Xero",
+            "editTitle": "Modifica mappatura contatto Xero",
+            "externalField": "Nome contatto Xero",
+            "helpText": "Inserisci il nome esatto del contatto così come appare in Xero.",
+            "deleteTitle": "Elimina mappatura cliente"
+          },
+          "itemsServices": {
+            "description": "Associa i servizi Alga ai codici degli articoli di magazzino Xero. Il codice articolo compare nella colonna \"InventoryItemCode\" dell'esportazione CSV.",
+            "addButton": "Aggiungi mappatura articolo",
+            "externalColumn": "Articolo Xero",
+            "addTitle": "Aggiungi mappatura articolo Xero",
+            "editTitle": "Modifica mappatura articolo Xero",
+            "externalField": "Codice articolo Xero",
+            "helpText": "Inserisci il codice articolo di Xero (disponibile in Products and Services).",
+            "deleteTitle": "Elimina mappatura articolo"
+          },
+          "discounts": {
+            "description": "Scegli il codice articolo Xero su cui registrare gli sconti automatici dei contratti. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Articolo Xero",
+            "addTitle": "Aggiungi mappatura sconti Xero",
+            "editTitle": "Modifica mappatura sconti Xero",
+            "externalField": "Codice articolo Xero",
+            "helpText": "Inserisci il codice articolo di Xero da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti"
+          },
+          "taxCodes": {
+            "description": "Associa le regioni fiscali Alga ai tipi di imposta Xero. Il tipo di imposta compare nella colonna \"TaxType\" dell'esportazione CSV. In Xero, i tipi di imposta si trovano in Settings → Tax Rates.",
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Tipo di imposta Xero",
+            "addTitle": "Aggiungi mappatura tipo di imposta Xero",
+            "editTitle": "Modifica mappatura tipo di imposta Xero",
+            "helpText": "Inserisci il codice del tipo di imposta di Xero (ad es. OUTPUT2, ZERORATEDINPUT, TAX001). In Xero, questi codici si trovano in Settings → Tax Rates.",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Associa i servizi Alga agli articoli QuickBooks. Gli articoli vengono caricati in tempo reale dall'azienda QuickBooks connessa.",
+            "addButton": "Aggiungi mappatura articolo",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura articolo QuickBooks live",
+            "editTitle": "Modifica mappatura articolo QuickBooks live",
+            "helpText": "Scegli l'articolo QuickBooks da usare per esportare questo servizio.",
+            "deleteTitle": "Elimina mappatura articolo"
+          },
+          "taxCodes": {
+            "description": "Associa le regioni fiscali Alga ai codici d'imposta dell'azienda QuickBooks connessa.",
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Codice d'imposta QuickBooks",
+            "addTitle": "Aggiungi mappatura imposte QuickBooks live",
+            "editTitle": "Modifica mappatura imposte QuickBooks live",
+            "helpText": "Seleziona il codice d'imposta QuickBooks da esportare per questa regione fiscale Alga.",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          },
+          "paymentTerms": {
+            "description": "Associa i termini di pagamento Alga ai termini di pagamento dell'azienda QuickBooks connessa.",
+            "addButton": "Aggiungi mappatura termine di pagamento",
+            "externalColumn": "Termine di pagamento QuickBooks",
+            "addTitle": "Aggiungi mappatura termine di pagamento QuickBooks live",
+            "editTitle": "Modifica mappatura termine di pagamento QuickBooks live",
+            "helpText": "Seleziona il termine di pagamento QuickBooks corrispondente a questo termine di pagamento Alga.",
+            "deleteTitle": "Elimina mappatura termine di pagamento"
+          },
+          "discounts": {
+            "description": "Scegli l'articolo QuickBooks su cui registrare gli sconti automatici dei contratti. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura sconti QuickBooks live",
+            "editTitle": "Modifica mappatura sconti QuickBooks live",
+            "helpText": "Seleziona l'articolo QuickBooks da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Associa ogni servizio Alga a una destinazione Xero. \"Articolo Xero\" invia il codice articolo (ItemCode) dal tuo catalogo Products and Services. \"Conto di ricavo Xero\" è pensato per le organizzazioni che fatturano senza articoli: le righe vengono inviate solo con il codice conto (AccountCode). I codici articolo e i codici conto sono concetti diversi in Xero: un valore come 200 può esistere in entrambi i cataloghi, quindi scegli esplicitamente il tipo di destinazione. Le categorie di tracciamento possono essere indicate nel JSON dei metadati come `tracking`.",
+            "addButton": "Aggiungi mappatura servizio",
+            "externalColumn": "Destinazione Xero",
+            "addTitle": "Aggiungi mappatura servizio Xero live",
+            "editTitle": "Modifica mappatura servizio Xero live",
+            "externalField": "Articolo o conto Xero",
+            "helpText": "Il codice articolo e il codice conto sono concetti diversi in Xero: un articolo proviene da Products and Services, mentre un conto di ricavo proviene dal piano dei conti. Scegli prima il tipo di destinazione, poi seleziona il record. Il JSON facoltativo dei metadati può includere {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; le mappature degli articoli possono anche impostare {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Elimina mappatura servizio",
+            "invalidNotice": "Questa mappatura non corrisponde più a un record utilizzabile nell'organizzazione Xero connessa. Scegli un articolo Xero valido oppure passa esplicitamente a un conto di ricavo Xero: la conversione non avviene automaticamente."
+          },
+          "discounts": {
+            "description": "Scegli dove registrare gli sconti automatici dei contratti in Xero. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo o un conto di ricavo Xero dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Destinazione Xero",
+            "addTitle": "Aggiungi mappatura sconti Xero live",
+            "editTitle": "Modifica mappatura sconti Xero live",
+            "helpText": "Scegli l'articolo o il conto di ricavo Xero da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti",
+            "invalidNotice": "Questa mappatura non corrisponde più a un record utilizzabile nell'organizzazione Xero connessa. Scegli un articolo o un conto di ricavo Xero valido."
+          },
+          "taxCodes": {
+            "description": "Associa le regioni fiscali Alga ai tipi di imposta dell'organizzazione Xero connessa predefinita.",
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Tipo di imposta Xero",
+            "addTitle": "Aggiungi mappatura imposte Xero live",
+            "editTitle": "Modifica mappatura imposte Xero live",
+            "helpText": "Seleziona il tipo di imposta Xero da esportare per questa regione fiscale Alga.",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          },
+          "target": {
+            "label": "Associa a",
+            "item": "Articolo Xero",
+            "account": "Conto di ricavo Xero",
+            "itemOption": "Articolo · {{name}}",
+            "accountOption": "Conto di ricavo · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Vuoi eliminare la mappatura per {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Vuoi eliminare la mappatura per {{algaName}}?",
+          "externalOnly": "Vuoi eliminare la mappatura ↔ {{externalName}}?",
+          "unnamed": "Vuoi eliminare la mappatura?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Vuoi eliminare la mappatura per {{algaName}} ↔ {{externalName}}? Questa azione non può essere annullata.",
+          "algaOnly": "Vuoi eliminare la mappatura per {{algaName}}? Questa azione non può essere annullata.",
+          "externalOnly": "Vuoi eliminare la mappatura ↔ {{externalName}}? Questa azione non può essere annullata.",
+          "unnamed": "Vuoi eliminare la mappatura? Questa azione non può essere annullata."
+        },
+        "deleteDiscountMessage": {
+          "named": "Vuoi eliminare la mappatura degli sconti ↔ {{externalName}}? Le fatture con sconti automatici non verranno esportate finché non aggiungi una nuova mappatura.",
+          "unnamed": "Vuoi eliminare la mappatura degli sconti? Le fatture con sconti automatici non verranno esportate finché non aggiungi una nuova mappatura."
         }
       },
       "adjustmentMappings": {
@@ -787,7 +970,9 @@
         "pendingCreate": "I nuovi clienti approvati ({{count}}) verranno creati da questa sincronizzazione esplicita. Le sincronizzazioni pianificate non possono crearli.",
         "previewPrompt": "Visualizza in anteprima le modifiche per questo cliente prima di scrivere qualsiasi cosa.",
         "remainingStarted": "Sincronizzazione avviata per i restanti {{count}} client.",
-        "started": "Sincronizzazione avviata per {{client}}."
+        "started": "Sincronizzazione avviata per {{client}}.",
+        "unnamedClient": "Cliente mappato",
+        "sharedDirectoryContext": "Directory condivisa · {{count}} clienti"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +1005,134 @@
         "showNames": "Mostra i nomi",
         "summary": "{{count}} identità controllate alle {{time}}. Non è stato modificato nulla.",
         "summaryNoTime": "{{count}} identità controllate. Non è stato modificato nulla.",
-        "title": "Cosa farebbe questa sincronizzazione"
+        "title": "Cosa farebbe questa sincronizzazione",
+        "unnamedPerson": "Utente directory",
+        "unnamedClient": "Cliente mappato",
+        "sharedDirectoryBadge": "Directory condivisa · {{count}} clienti",
+        "clientIdentityCount": "{{count}} identità",
+        "showDetails": "Mostra dettagli",
+        "hideDetails": "Nascondi dettagli",
+        "incompleteSnapshotNotice": "La lettura della directory è stata incompleta. Le decisioni di assegnazione interessate sono state rinviate e nessun contatto verrà disattivato per dati mancanti.",
+        "reasons": {
+          "noMatchingRule": "Non corrisponde alle regole del cliente",
+          "guestUser": "Account ospite",
+          "unlicensed": "Nessuna licenza Microsoft",
+          "excludedGroup": "Nel gruppo escluso",
+          "notInIncludeGroup": "Non nel gruppo richiesto",
+          "excludedPattern": "Corrisponde al modello di esclusione",
+          "accountDisabled": "Disabilitato in Entra",
+          "accountDeleted": "Eliminato in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Tutti gli utenti idonei",
+          "group": "Gruppo: {{value}}",
+          "unnamedGroupOne": "Gruppo directory configurato",
+          "unnamedGroupMany": "{{count}} gruppi directory configurati",
+          "emailDomain": "Dominio e-mail: {{value}}",
+          "upnSuffix": "Suffisso UPN: {{value}}",
+          "department": "Reparto: {{value}}",
+          "companyName": "Azienda: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Accesso al portale di origine revocato",
+          "sourcePortalInviteRevokedOne": "1 invito al portale in sospeso revocato",
+          "sourcePortalInviteRevokedMany": "{{count}} inviti al portale in sospeso revocati",
+          "destPortalEnable": "Accesso al portale di destinazione abilitato",
+          "destPortalEnableWithRole": "Accesso al portale di destinazione abilitato ({{role}})",
+          "destPortalDeny": "Accesso al portale di destinazione negato",
+          "destPortalDenyMissingGroup": "Accesso al portale di destinazione negato (non in {{group}})",
+          "destPortalWorkflow": "Portale di destinazione gestito tramite flusso di lavoro",
+          "destPortalDisabled": "Provisioning del portale di destinazione disabilitato",
+          "destPortalUnknown": "Accesso al portale di destinazione valutato alla sincronizzazione",
+          "withdrawCoManagedInvitation": "Invito co-gestito in sospeso ritirato",
+          "revokeCoManagedSeat": "Postazione co-gestita attiva revocata",
+          "legacySeatReviewOne": "1 postazione co-gestita legacy non collegata segnalata per revisione manuale (invariata)",
+          "legacySeatReviewMany": "{{count}} postazioni co-gestite legacy non collegate segnalate per revisione manuale (invariate)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Ingressi e rientri",
+            "description": "Nuovi contatti creati, contatti esistenti collegati o contatti inattivi riattivati in questo cliente.",
+            "createdCount": "{{count}} nuovi",
+            "linkedCount": "{{count}} collegati",
+            "returnedCount": "{{count}} rientri",
+            "actionCreate": "Nuovo contatto",
+            "actionLink": "Collega esistente",
+            "actionReturn": "Contatto di rientro"
+          },
+          "updates": {
+            "label": "Aggiornamenti",
+            "description": "Già collegati a questo cliente con campi sincronizzati da aggiornare."
+          },
+          "transfers": {
+            "label": "Trasferimenti",
+            "description": "Utenti di directory che cambiano cliente. Di seguito sono mostrati entrambi i lati dello spostamento e le conseguenze su portale, inviti e postazioni co-gestite.",
+            "incomingCount": "{{count}} in entrata",
+            "outgoingCount": "{{count}} in uscita"
+          },
+          "exclusions": {
+            "label": "Esclusioni",
+            "description": "Contatti collegati in precedenza che non corrispondono più a questo cliente o sono esclusi dai filtri.",
+            "deactivatedCount": "{{count}} disattivati",
+            "retainedCount": "{{count}} mantenuti attivi"
+          },
+          "departures": {
+            "label": "Uscite",
+            "description": "Contatti collegati i cui account Microsoft sono disabilitati o eliminati."
+          },
+          "unchanged": {
+            "label": "Invariati",
+            "description": "Già collegati a questo cliente senza modifiche sincronizzate."
+          },
+          "ambiguous": {
+            "label": "Decisione richiesta",
+            "description": "Identità trattenute per revisione a causa di più contatti corrispondenti o regole cliente sovrapposte."
+          },
+          "ownershipConflictBadge": "Conflitto di proprietà",
+          "localAmbiguousBadge": "Più contatti corrispondenti",
+          "priorOwnerHeld": "La proprietà attuale per {{client}} rimane invariata."
+        },
+        "transfers": {
+          "sourceDeactivate": "Origine ({{client}}): il contatto verrà contrassegnato come inattivo.",
+          "sourceRetain": "Origine ({{client}}): il contatto rimarrà attivo secondo la politica del cliente.",
+          "destCreate": "Destinazione ({{client}}): verrà creato un nuovo contatto.",
+          "destLink": "Destinazione ({{client}}): verrà collegato un contatto esistente.",
+          "destAmbiguous": "Destinazione ({{client}}): trovati più contatti corrispondenti; trasferimento in attesa di decisione.",
+          "destBlocked": "Destinazione ({{client}}): trasferimento bloccato."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Disattivato per politica",
+          "retainedBadge": "Mantenuto attivo per revisione"
+        },
+        "departures": {
+          "disabledBadge": "Disabilitato in Entra",
+          "deletedBadge": "Eliminato in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Conflitti di proprietà ({{count}})",
+          "conflictsDescription": "Questi utenti corrispondono alle regole di più clienti. Nessun cambio di proprietà o nuovo accesso verrà applicato finché le regole non saranno univoche.",
+          "unassignedTitle": "Utenti non assegnati ({{count}})",
+          "deferredTitle": "Rinviati per dati di directory incompleti ({{count}})",
+          "deferredDescription": "Dati richiesti non disponibili durante la lettura. Gli utenti interessati sono rinviati senza dedurre uscite."
+        },
+        "accessConsequences": {
+          "title": "Conseguenze su postazioni e inviti co-gestiti",
+          "withdrawInvitations": "Inviti co-gestiti in sospeso da ritirare: {{count}}",
+          "revokeSeats": "Postazioni co-gestite attive da revocare: {{count}}",
+          "legacyReviews": "Postazioni co-gestite legacy non collegate segnalate per revisione manuale (invariate): {{count}}",
+          "stateInvited": "Invito in sospeso",
+          "stateActive": "Postazione attiva"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Appartenenza ai gruppi non disponibile",
+          "incomplete_directory_read": "Lettura incompleta della directory",
+          "incomplete_delta": "Sincronizzazione incrementale incompleta",
+          "incomplete_user_facts": "Dettagli utente incompleti",
+          "unavailable_attribute": "Attributo utente non disponibile",
+          "unknown_eligibility_group": "Gruppo di idoneità non disponibile",
+          "fresh_read_required": "Richiesta nuova lettura della directory",
+          "fallback": "Dati della directory incompleti"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +1162,97 @@
         "success": {
           "dismissed": "{{identity}} ignorato. Non tornerà alla prossima sincronizzazione.",
           "resolvedExisting": "Elemento della coda {{queueItemId}} risolto sul contatto esistente {{contactNameId}}.",
-          "resolvedNew": "Elemento della coda {{queueItemId}} risolto creando il contatto {{contactNameId}}."
+          "resolvedNew": "Elemento della coda {{queueItemId}} risolto creando il contatto {{contactNameId}}.",
+          "resolvedExistingNamed": "{{identity}} collegato a {{contact}}.",
+          "resolvedNewNamed": "Creato un nuovo contatto per {{identity}}."
         },
-        "title": "Coda di corrispondenze ambigue"
+        "title": "Coda di corrispondenze ambigue",
+        "unnamedPerson": "Utente directory",
+        "unnamedClient": "Cliente mappato",
+        "selectedContactFallback": "contatto selezionato",
+        "scopedToNamedClient": "Le opzioni di contatto esistente sono limitate a {{client}}.",
+        "filters": {
+          "all": "Tutti ({{count}})",
+          "conflicts": "Conflitti di proprietà ({{count}})",
+          "access": "Accessi irrisolti ({{count}})",
+          "incomplete": "Riconciliazioni incomplete ({{count}})",
+          "matches": "Corrispondenze contatti ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Conflitti di proprietà ({{count}})",
+            "description": "Questi utenti corrispondono alle regole di più clienti. La proprietà esistente rimane invariata finché non vengono aggiornate regole o appartenenze."
+          },
+          "unresolvedAccess": {
+            "title": "Elementi di accesso irrisolti ({{count}})"
+          },
+          "incomplete": {
+            "title": "Riconciliazioni incomplete ({{count}})",
+            "description": "Azioni su portale e postazioni co-gestite ancora in sospeso o che richiedono attenzione."
+          },
+          "ambiguousMatches": {
+            "title": "Corrispondenze contatti ambigue ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Conflitto di proprietà",
+          "priorOwnerHeld": "La proprietà esistente per {{client}} rimane invariata.",
+          "competingClients": "Clienti in conflitto e regole corrispondenti",
+          "correction": "Modifica le regole di partizione sovrapposte o aggiorna i gruppi/attributi dell'utente, quindi esegui nuovamente anteprima e sincronizzazione. Questo elemento si risolverà automaticamente quando la proprietà sarà univoca."
+        },
+        "legacySeats": {
+          "badge": "Postazione co-gestita legacy",
+          "stateActive": "Postazione attiva",
+          "stateInvited": "Invito in sospeso",
+          "untouchedReason": "Lasciata invariata perché questa postazione legacy non ha un collegamento contatto verificato. La sincronizzazione Entra non revoca mai postazioni tramite e-mail.",
+          "correction": "Verifica questo utente nelle impostazioni IT co-gestito e collega la postazione a un contatto oppure revoca manualmente l'accesso."
+        },
+        "portalConflicts": {
+          "badge": "Conflitto identità portale",
+          "sources": {
+            "entraSync": "Sincronizzazione Entra",
+            "microsoftSignIn": "Accesso Microsoft"
+          },
+          "reasons": {
+            "emailConflict": "L'indirizzo e-mail è già utilizzato da un altro account.",
+            "oauthLinkConflict": "L'identità di accesso Microsoft è già collegata a un altro account.",
+            "contactConflict": "Più account portale sono collegati a questo contatto.",
+            "roleConflict": "Impossibile risolvere il ruolo predefinito del portale clienti.",
+            "signInConflict": "I dettagli di accesso Microsoft non corrispondono al contatto cliente collegato."
+          },
+          "correction": "Verifica l'account utente esistente e le impostazioni del portale clienti per risolvere il conflitto, poi sincronizza di nuovo o riprova l'accesso."
+        },
+        "retainedExclusion": {
+          "badge": "Contatto escluso mantenuto attivo",
+          "explanation": "Questo contatto non rientra più nell'ambito Entra del cliente, ma è rimasto attivo secondo la politica di esclusione.",
+          "correction": "Disattiva manualmente il contatto se non deve restare attivo, aggiorna le regole del cliente oppure ignora l'avviso."
+        },
+        "triggers": {
+          "transfer": "Trasferimento",
+          "departure": "Uscita",
+          "exclusion": "Esclusione",
+          "overlap": "Conflitto di proprietà",
+          "join": "Ingresso",
+          "return": "Rientro",
+          "sameOwner": "Aggiornamento"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Revisione manuale richiesta",
+          "statusInProgress": "In corso",
+          "statusRetrying": "Nuovo tentativo",
+          "statusPending": "In sospeso",
+          "phaseBlock": "Blocca vecchio accesso",
+          "phaseEnable": "Abilita nuovo accesso",
+          "attempts": "Tentativo {{count}} di {{max}}",
+          "waitingOnBlockPhase": "In attesa del completamento della revoca dell'accesso di origine prima di abilitare quello di destinazione.",
+          "nextActionManual": "Tentativi automatici esauriti. Esamina l'errore, risolvi il problema sottostante e avvia di nuovo la sincronizzazione.",
+          "nextActionAutomatic": "La riconciliazione verrà ritentata automaticamente al prossimo ciclo di sincronizzazione.",
+          "effects": {
+            "portalAccess": "Riconciliazione accesso portale clienti",
+            "coManagedSeat": "Riconciliazione postazione co-gestita",
+            "pendingLinkPromotion": "Promozione in sospeso del collegamento contatto"
+          }
+        }
       },
       "settings": {
         "actions": {

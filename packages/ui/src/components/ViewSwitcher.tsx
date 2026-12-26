@@ -33,7 +33,7 @@ const ViewSwitcher = <T extends string>({
     <div
       className={cn(
         'flex items-center border border-[rgb(var(--color-border-200))] rounded-md overflow-hidden',
-        isCompact ? 'h-7' : 'h-9',
+        isCompact ? 'h-control-xs' : 'h-control',
         className
       )}
       role="group"

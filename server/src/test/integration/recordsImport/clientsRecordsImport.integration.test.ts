@@ -195,6 +195,18 @@ describe('clients CSV import', () => {
     expect(await location('Bogota Support')).toEqual([expect.objectContaining({ phone: '+573007001234', country_code: 'CO', country_name: 'Colombia' })]);
   });
 
+  it('reads the country of a German file, by its name or its code', async () => {
+    const result = await run([
+      { client_name: 'Müller GmbH', address_line1: 'Hauptstr. 1', postal_code: '50667', city: 'Köln', country: 'Deutschland', phone_number: '0221 4710999' },
+      { client_name: 'Huber KG', city: 'Wien', country: 'Österreich' },
+      { client_name: 'Meier AG', city: 'Bern', country: 'CH' },
+    ]);
+    expect(outcomes(result)).toEqual(['created', 'created', 'created']);
+    expect(await location('Müller GmbH')).toEqual([expect.objectContaining({ country_code: 'DE', country_name: 'Germany', phone: '+492214710999' })]);
+    expect(await location('Huber KG')).toEqual([expect.objectContaining({ country_code: 'AT', country_name: 'Austria' })]);
+    expect(await location('Meier AG')).toEqual([expect.objectContaining({ country_code: 'CH', country_name: 'Switzerland' })]);
+  });
+
   it("gives a row without a country the tenant's own one, and US while that is still the placeholder", async () => {
     await run([{ client_name: 'The MSP itself', city: 'London' }]);
     const own = await client('The MSP itself');

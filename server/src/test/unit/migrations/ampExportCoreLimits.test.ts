@@ -11,6 +11,7 @@ vi.mock('@alga-psa/jobs/lib/migrations/workspaceExport', async importOriginal =>
   ...await importOriginal<object>(), exportWorkspaceRecords: vi.fn(),
 }));
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
+import { CORE_DETAIL_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { exportWorkspaceRecords, WorkspaceExportCancelledError, WorkspaceExportLimitError } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 
 const sources = [
@@ -28,8 +29,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   fixture = itilSqliteKnex();
   service = new AmpExportService(fixture.db, 'tenant-a');
-  for (const [, , table, key, columns] of sources) {
-    fixture.sqlite.exec(`CREATE TABLE ${table} (tenant text, ${key} text, ${columns.split(' ').map(column => `${column} text`).join(', ')})`);
+  for (const [, entity, table, key, columns] of sources) {
+    fixture.sqlite.exec(`CREATE TABLE ${table} (tenant text, ${key} text, ${[...new Set([...columns.split(' '), ...Object.values(CORE_DETAIL_MAPPING[entity].columns)])].map(column => `${column} text`).join(', ')})`);
   }
   fixture.sqlite.exec('CREATE TABLE statuses (tenant text, status_id text, name text); CREATE TABLE priorities (tenant text, priority_id text, priority_name text); CREATE TABLE categories (tenant text, category_id text, category_name text)');
   queries = [];

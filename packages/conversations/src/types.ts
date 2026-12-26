@@ -1,0 +1,72 @@
+// Client-safe: types and constants only. No knex, node or next imports.
+
+/** Named conversations never use `requester`: that audience is the ticket's main stream. */
+export const CONVERSATION_AUDIENCES = ['organization_private', 'shared_it'] as const;
+export type ConversationAudience = (typeof CONVERSATION_AUDIENCES)[number];
+
+export type ConversationStatus = 'open' | 'done';
+
+/** How a message leaves a conversation of this kind.
+ *   post          written directly by the Community writer; emails nobody outside.
+ *   reviewed_send only through the kind's own review-and-send path. */
+export type ConversationPublishMode = 'post' | 'reviewed_send';
+
+export interface ConversationKindDefinition {
+  kind: string;
+  /** Audiences a conversation of this kind may be created with. */
+  audiences: readonly ConversationAudience[];
+  publish: ConversationPublishMode;
+  /** Id of the composer the UI mounts for this kind. */
+  composer: string;
+}
+
+/** The record that owns conversations. `tenant` is the tenant that stores it and scopes every statement. */
+export interface ConversationOwnerRef {
+  tenant: string;
+  ownerType: string;
+  ownerId: string;
+}
+
+/** Who is asking. Take both ids from the authenticated session or API key, never from input. */
+export interface ConversationActor {
+  tenant: string;
+  userId: string;
+  /** Set for API-key requests so that key's authorization narrowing applies. */
+  apiKeyId?: string | null;
+}
+
+export interface Conversation {
+  conversationId: string;
+  tenant: string;
+  ownerType: string;
+  ownerId: string;
+  name: string;
+  /** May name a kind this process has not registered. See `kindRegistered`. */
+  kind: string;
+  audience: ConversationAudience;
+  status: ConversationStatus;
+  revision: number;
+  attentionVersion: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  /** False when no edition registered this kind here: the conversation reads as text and is read-only. */
+  kindRegistered: boolean;
+  /** `kindRegistered`, and the asking actor may write to the owning record. */
+  canPost: boolean;
+}
+
+export interface CreateConversationInput {
+  name: string;
+  kind: string;
+  audience: ConversationAudience;
+  /** Caller-supplied idempotency key, unique per tenant. */
+  creationOperationId: string;
+}
+
+export const CONVERSATION_ERROR_CODES = [
+  'CONVERSATION_UNAVAILABLE', 'INVALID_CONVERSATION', 'CONVERSATION_NOT_FOUND', 'CONVERSATION_FORBIDDEN',
+  'CONVERSATION_NOT_SUPPORTED', 'CONVERSATION_KIND_UNAVAILABLE', 'CONVERSATION_AUDIENCE_NOT_ALLOWED',
+  'CONVERSATION_OPERATION_CONFLICT',
+] as const;
+export type ConversationErrorCode = (typeof CONVERSATION_ERROR_CODES)[number];

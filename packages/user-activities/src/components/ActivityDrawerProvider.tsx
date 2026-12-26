@@ -4,7 +4,7 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { Activity, ActivityType } from "@alga-psa/types";
+import { Activity, ActivityType, ScheduleActivity } from "@alga-psa/types";
 import { useDrawer } from "@alga-psa/ui";
 import { useActivitiesCache } from "../hooks/useActivitiesCache";
 import { ActivitiesCacheProvider, useActivitiesInvalidationSignal } from "../hooks/ActivitiesCacheProvider";
@@ -97,6 +97,12 @@ function ActivityDrawerProviderInner({ children }: { children: ReactNode }) {
       <ActivityDetailViewerDrawer
         activityType={activity.type}
         activityId={activity.id}
+        scheduleEntryId={activity.type === ActivityType.SCHEDULE
+          ? (activity as ScheduleActivity).originalEntryId
+          : undefined}
+        occurrenceStart={activity.type === ActivityType.SCHEDULE
+          ? (activity as ScheduleActivity).occurrenceStart
+          : undefined}
         workItemType={(activity as any).workItemType}
         relatedOpportunityId={relatedOpportunityId}
         onClose={handleClose}

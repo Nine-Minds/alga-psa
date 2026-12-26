@@ -200,7 +200,7 @@ export default function SsoBulkAssignment() {
               })}
             </p>
             <input
-              className="h-9 w-48 rounded-md border border-input bg-background px-3 text-sm"
+              className="h-control w-48 rounded-md border border-input bg-background px-3 text-sm"
               defaultValue={clientPortalDefaultRoleName}
               disabled={prefPending}
               aria-label={t("ssoBulk.clientPortalProvisioning.defaultRoleLabel", {
@@ -245,7 +245,7 @@ export default function SsoBulkAssignment() {
               })}
             </p>
             <select
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              className="h-control rounded-md border border-input bg-background px-3 text-sm"
               value={clientPortalEntraProvisioningMode}
               disabled={prefPending}
               onChange={(event) =>

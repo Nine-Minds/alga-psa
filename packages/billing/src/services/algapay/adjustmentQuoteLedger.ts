@@ -1,0 +1,226 @@
+import type { Knex } from 'knex';
+import {
+  algapayAdjustmentTables, tenantDb,
+  type AlgapayAdjustmentComponentRow, type AlgapayAdjustmentEffectRow,
+} from '@alga-psa/db';
+import type { PriorAdjustmentLine } from '../../lib/invoiceAdjustmentAllocation';
+import {
+  minor, requireEvidence, sumMinor, type SettlementCommitment, type SettlementSource,
+} from './adjustmentQuoteCalculation';
+
+export interface PostedReversal {
+  source: SettlementSource;
+  paymentId: string;
+  transactionId: string;
+  allocationId: string;
+  amount: number;
+  kind: string;
+}
+
+export interface RefundCommandEntitlement {
+  source: SettlementSource;
+  amount: number;
+  canAwaitIngestion: boolean;
+  legId: string;
+  postedReversal?: PostedReversal;
+}
+
+function readComponentMoney(component: Pick<AlgapayAdjustmentComponentRow,
+  'gross_minor' | 'discounted_base_minor' | 'discount_minor' | 'tax_minor' | 'tax_components'>) {
+  const taxes = component.tax_components.map(tax => {
+    requireEvidence(tax && typeof tax === 'object', 'Resolve malformed tax on a prior correction.');
+    const taxId = tax.taxId ?? tax.tax_id ?? tax.code;
+    requireEvidence(typeof taxId === 'string' && taxId.trim(), 'Resolve unidentified tax on a prior correction.');
+    return { taxId, amount: minor(tax.amount ?? tax.amount_minor, 'prior tax') };
+  });
+  requireEvidence(new Set(taxes.map(tax => tax.taxId)).size === taxes.length
+    && sumMinor(taxes.map(tax => tax.amount)) === minor(component.tax_minor, 'prior tax'),
+  'Reconcile the tax components of a prior adjustment.');
+  return {
+    gross: minor(component.gross_minor, 'prior line gross', 1),
+    revenue: minor(component.discounted_base_minor, 'prior line base'),
+    discount: minor(component.discount_minor, 'prior discount'),
+    taxes,
+  };
+}
+
+export async function readAdjustmentCommitments(
+  trx: Knex.Transaction, tenant: string, invoiceId: string, clientId: string, profileId: string,
+  currency: string, sources: readonly SettlementSource[], reversals: ReadonlyMap<string, PostedReversal>,
+) {
+  const ledger = algapayAdjustmentTables(trx, tenant);
+  const db = tenantDb(trx, tenant);
+  const commitments: SettlementCommitment[] = [];
+  const corrections: PriorAdjustmentLine[] = [];
+  const commands = new Map<string, RefundCommandEntitlement>();
+  const linkedReversals = new Set<string>();
+  const cashTransactions = new Map<string, PostedReversal>();
+  let availableFutureCredit = 0;
+  let consumedCredit = 0;
+  const adjustments = await ledger.adjustments().findMany({ source_invoice_id: invoiceId }, { column: 'adjustment_id' });
+  for (const adjustment of adjustments) {
+    const { adjustment_id, mode } = adjustment;
+    const source = sources.find(row => row.connectionId === adjustment.connection_id
+      && row.transactionId === adjustment.source_transaction_id && row.paymentId === adjustment.source_payment_id
+      && row.allocationId === adjustment.source_allocation_id);
+    requireEvidence(source && adjustment.client_id === clientId && adjustment.billing_profile_id === profileId
+      && adjustment.currency_code === currency, 'Reconcile an adjustment with inconsistent source ownership.');
+
+    const [legs, effects, attempts, components, allocations] = await Promise.all([
+      ledger.legs().findMany({ adjustment_id }), ledger.effects().findMany({ adjustment_id }),
+      ledger.attempts().findMany({ adjustment_id }), ledger.components().findMany({ adjustment_id }),
+      ledger.componentAllocations().findMany({ adjustment_id }),
+    ]);
+    const amountOf = (effect: AlgapayAdjustmentEffectRow) => minor(effect.amount_minor, 'financial effect', 1);
+    const gross = minor(adjustment.gross_minor, 'adjustment gross', 1);
+    const roots = legs.filter(leg => !leg.replaces_leg_id);
+    for (const [kind, amount] of [['cash', adjustment.cash_minor], ['credit', adjustment.credit_minor]] as const) {
+      const reserved = sumMinor(roots.filter(leg => leg.kind === kind).map(leg => minor(leg.reserved_minor, 'reservation', 1)));
+      requireEvidence(reserved === minor(amount, 'original entitlement'), 'Reconcile missing or inconsistent original reservations.');
+    }
+
+    const visited = new Set<string>();
+    for (const root of roots) {
+      const amount = minor(root.reserved_minor, 'reservation', 1);
+      let leg = root;
+      while (true) {
+        requireEvidence(!visited.has(leg.leg_id), 'Reconcile cyclic adjustment replacements.');
+        visited.add(leg.leg_id);
+        const replacement = legs.find(row => row.replaces_leg_id === leg.leg_id);
+        if (!replacement) break;
+        requireEvidence(leg.state === 'replaced' && !effects.some(row => row.leg_id === leg.leg_id)
+          && minor(replacement.reserved_minor, 'replacement reservation', 1) === amount
+          && (mode !== 'repayment' || replacement.kind === 'cash'),
+        'Reconcile conflicting financial evidence on a replaced leg.');
+        leg = replacement;
+      }
+      requireEvidence(leg.state !== 'replaced', 'Reconcile a reservation whose replacement is missing.');
+      const legEffects = effects.filter(row => row.leg_id === leg.leg_id);
+      const cash = legEffects.find(row => row.effect_kind === 'cash_reversal');
+      const offset = legEffects.find(row => row.effect_kind === 'consumed_adjustment');
+      const issuance = legEffects.find(row => row.effect_kind === 'credit_issuance');
+      const success = cash ?? issuance;
+      requireEvidence(!legEffects.some(row => row.effect_kind === 'credit_application') || issuance,
+        'Reconcile a credit application without its original issuance.');
+      requireEvidence(!(cash && issuance) && (!offset || cash)
+        && (!success || (leg.state !== 'failed' && amountOf(success) === amount))
+        && (leg.state !== 'succeeded' || success)
+        && (!cash || leg.kind === 'cash') && (!issuance || leg.kind === 'credit'),
+      'Reconcile a leg with incomplete or inconsistent financial effects.');
+
+      if (cash) {
+        const reversal = reversals.get(cash.reversal_payment_id ?? '');
+        requireEvidence(reversal && reversal.source === source && reversal.amount === amount && reversal.kind === 'refund'
+          && !linkedReversals.has(reversal.paymentId),
+        'Reconcile a posted cash effect with its original settlement and reversal.');
+        requireEvidence(cash.transaction_id && !cashTransactions.has(cash.transaction_id),
+          'Reconcile the billing transaction linked to the cash effect.');
+        linkedReversals.add(reversal.paymentId);
+        cashTransactions.set(cash.transaction_id, reversal);
+
+        requireEvidence(mode === 'repayment' ? !offset : offset && amountOf(offset) === amount,
+          'Reconcile a cash reversal with its immediate price correction.');
+        if (offset) {
+          const [applied, transaction] = await Promise.all([
+            db.table('credit_allocations').where({
+              allocation_id: offset.credit_allocation_id, transaction_id: offset.transaction_id, invoice_id: invoiceId,
+            }).first(),
+            db.table('transactions').where({ transaction_id: offset.transaction_id }).first(),
+          ]);
+          requireEvidence(applied && applied.billing_profile_id === profileId
+            && minor(applied.amount, 'consumed correction', 1) === amount
+            && transaction?.invoice_id === invoiceId && transaction.client_id === clientId
+            && transaction.currency_code === currency && transaction.status === 'completed'
+            && minor(transaction.amount, 'consumed correction transaction', -amount) === -amount,
+          'Reconcile the consumed price correction with its invoice allocation.');
+          consumedCredit = sumMinor([consumedCredit, amount]);
+        }
+      }
+      if (issuance) {
+        const [tracking, note, transaction] = await Promise.all([
+          db.table('credit_tracking').where({ credit_id: issuance.credit_tracking_id }).first(),
+          db.table('invoices').where({ invoice_id: issuance.credit_note_invoice_id }).first(),
+          db.table('transactions').where({ transaction_id: issuance.transaction_id }).first(),
+        ]);
+        requireEvidence(tracking?.transaction_id === issuance.transaction_id && tracking.client_id === clientId
+          && tracking.billing_profile_id === profileId && tracking.currency_code === currency
+          && tracking.refund_origin_leg_id === leg.leg_id && minor(tracking.amount, 'issued credit', 1) === amount
+          && note?.client_id === clientId && note.billing_profile_id === profileId && note.currency_code === currency
+          && note.refund_origin_leg_id === leg.leg_id && note.invoice_type === 'credit_note' && note.finalized_at
+          && note.status !== 'void' && note.status !== 'cancelled'
+          && minor(note.total_amount, 'credit note', -amount) === -amount
+          && transaction?.invoice_id === note.invoice_id && transaction.client_id === clientId
+          && transaction.currency_code === currency && transaction.billing_profile_id === profileId
+          && transaction.refund_origin_leg_id === leg.leg_id && transaction.status === 'completed'
+          && minor(transaction.amount, 'credit transaction', 1) === amount,
+        'Reconcile the issued credit with its original note and tracking balance.');
+        const remaining = minor(tracking.remaining_amount, 'available credit');
+        requireEvidence(remaining <= amount && !tracking.is_expired, 'Reconcile the remaining refund-derived credit.');
+        availableFutureCredit = sumMinor([availableFutureCredit, remaining]);
+      }
+      for (const attempt of attempts.filter(row => row.leg_id === leg.leg_id)) {
+        if (!attempt.command_id) continue;
+        requireEvidence(leg.kind === 'cash', 'Reconcile a refund command attached to a credit leg.');
+        commands.set(attempt.command_id, {
+          source, amount, legId: leg.leg_id, canAwaitIngestion: !success,
+          postedReversal: cash?.attempt_id === attempt.attempt_id
+            ? reversals.get(cash.reversal_payment_id ?? '') : undefined,
+        });
+      }
+      // A failed attempt alone never releases its entitlement. A replacement
+      // inherits the same reservation and original components exactly once.
+      commitments.push({
+        id: success?.effect_id ?? leg.leg_id, source, amount, restoresReceivable: mode === 'repayment',
+        kind: cash ? 'reversal' : issuance ? 'issued_credit' : 'reservation',
+      });
+    }
+    requireEvidence(visited.size === legs.length, 'Reconcile orphaned adjustment reservations.');
+    for (const attempt of attempts) {
+      if (attempt.command_id && !commands.has(attempt.command_id)) {
+        const original = legs.find(leg => leg.leg_id === attempt.leg_id);
+        requireEvidence(original?.state === 'replaced', 'Reconcile an unowned refund attempt.');
+        commands.set(attempt.command_id, {
+          source, amount: minor(original.reserved_minor, 'replaced reservation', 1),
+          legId: original.leg_id, canAwaitIngestion: false,
+        });
+      }
+    }
+
+    const rootIds = new Set(roots.map(root => root.leg_id));
+    const prior: PriorAdjustmentLine[] = components.map(component => {
+      const money = readComponentMoney(component);
+      const parts = allocations.filter(row => row.component_id === component.component_id && rootIds.has(row.leg_id))
+        .map(readComponentMoney);
+      requireEvidence(sumMinor(parts.map(row => row.gross)) === money.gross
+        && sumMinor(parts.map(row => row.revenue)) === money.revenue
+        && sumMinor(parts.map(row => row.discount)) === money.discount,
+      'Reconcile prior per-leg amounts with their original adjustment component.');
+      const partTaxes = parts.flatMap(row => row.taxes);
+      requireEvidence(partTaxes.every(tax => money.taxes.some(componentTax => componentTax.taxId === tax.taxId))
+        && money.taxes.every(tax => sumMinor(partTaxes.filter(part => part.taxId === tax.taxId)
+          .map(part => part.amount)) === tax.amount),
+      'Reconcile prior per-leg tax with its original adjustment component.');
+      return { lineId: component.source_item_id, currency, quantity: String(component.quantity), ...money };
+    });
+    requireEvidence(sumMinor(prior.map(line => line.gross)) === (mode === 'repayment' ? 0 : gross)
+      && sumMinor(prior.map(line => line.revenue)) === minor(adjustment.discounted_base_minor, 'prior base')
+      && sumMinor(prior.map(line => line.discount)) === minor(adjustment.discount_minor, 'prior discount')
+      && sumMinor(prior.flatMap(line => line.taxes.map(tax => tax.amount))) === minor(adjustment.tax_minor, 'prior tax'),
+    'Resolve missing or inconsistent original line components on a prior adjustment.');
+    requireEvidence(mode === 'repayment' ? !allocations.length : roots.every(root =>
+      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross', 1)))
+        === minor(root.reserved_minor, 'reservation', 1)),
+    'Reconcile incomplete original component allocations.');
+    corrections.push(...prior);
+  }
+  for (const reversal of reversals.values()) {
+    if (!linkedReversals.has(reversal.paymentId)) {
+      // An unlinked refund stays a price correction against the invoice.
+      commitments.push({
+        id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal',
+        restoresReceivable: reversal.kind === 'payment_return' || reversal.kind === 'dispute_lost',
+      });
+    }
+  }
+  return { commitments, corrections, commands, linkedReversals, cashTransactions, consumedCredit, availableFutureCredit };
+}

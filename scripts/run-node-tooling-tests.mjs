@@ -6,7 +6,7 @@ runNodeSuite({
   suite: 'node-tooling',
   isCandidate: isNodeToolingTest,
   exclusionFile: 'scripts/node-test-exclusions.json',
-  prepare: ['@alga-psa/emulator-host', '@alga-psa/emulator-stripe'].map(workspace => ({
+  prepare: ['@alga-psa/core', '@alga-psa/emulator-host', '@alga-psa/emulator-stripe', '@alga-psa/shared'].map(workspace => ({
     command: 'npm', args: ['run', 'build', `--workspace=${workspace}`],
   })),
 });

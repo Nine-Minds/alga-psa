@@ -4,6 +4,7 @@ import { LifeBuoy } from 'lucide-react';
 import { useBranding } from '@alga-psa/tenancy/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { buildTelHref } from '@alga-psa/ui/components/CallLink';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
 
 /**
@@ -59,8 +60,7 @@ export function ClientPortalSupportContact({ sidebarOpen }: { sidebarOpen: boole
 
   if (sidebarOpen) {
     return (
-      <div id="client-portal-support-contact" className="px-4 py-3">
-        <div className="h-px bg-sidebar-text/20 mb-3" aria-hidden />
+      <div id="client-portal-support-contact" className={`${sideMenu.footerText} ${sideMenu.footer}`}>
         <p className="text-xs uppercase tracking-wide text-sidebar-text/60 mb-2">{title}</p>
         {lines(
           'client-portal-support',
@@ -73,15 +73,14 @@ export function ClientPortalSupportContact({ sidebarOpen }: { sidebarOpen: boole
 
   // The rail (collapsed, or any phone-sized viewport) has room for one icon.
   return (
-    <div id="client-portal-support-contact" className="py-3">
-      <div className="h-px bg-sidebar-text/20 mb-2 mx-2" aria-hidden />
+    <div id="client-portal-support-contact" className={sideMenu.footer}>
       <Popover>
         <PopoverTrigger asChild>
           <button
             type="button"
             id="client-portal-support-help-button"
             aria-label={t('sidebar.needHelp.trigger', 'Show support contact')}
-            className="flex items-center px-2 py-2 mx-2 rounded hover:bg-sidebar-hover"
+            className={sideMenu.entry(false)}
           >
             <LifeBuoy className="h-5 w-5 flex-shrink-0" />
           </button>

@@ -267,7 +267,7 @@ export function CustodyAccessoriesEditor({
               id={`${idPrefix}-accessory-${index}-remove`}
               type="button"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={() => onChange(value.filter((_, i) => i !== index))}
             >
               <span className="sr-only">{t('custody.fields.removeAccessory', { defaultValue: 'Remove accessory' })}</span>

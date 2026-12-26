@@ -9,8 +9,8 @@ import { updateDefaultBillingSettings } from '../../../actions/billingSettingsAc
 import type { BillingSettings } from '../../../actions/billingSettingsActions';
 import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 import type { IStatus } from '@alga-psa/types';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -243,11 +243,14 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
   const isCreateTicketPolicy = settings.renewalDueDateActionPolicy !== 'queue_only';
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="renewal-due-date-action-policy">
-          {t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due date action' })}
-        </Label>
+    <div className="space-y-field">
+      <SettingsField
+        label={t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due date action' })}
+        htmlFor="renewal-due-date-action-policy"
+        help={t('general.renewal.fields.dueDateAction.help', {
+          defaultValue: 'Choose whether renewal due dates should create tickets or stay queue-only by default.'
+        })}
+      >
         <CustomSelect
           id="renewal-due-date-action-policy"
           options={policyOptions}
@@ -261,19 +264,14 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
           className="!w-fit"
           disabled={loading || saving}
         />
-        <p className="text-sm text-muted-foreground">
-          {t('general.renewal.fields.dueDateAction.help', {
-            defaultValue: 'Choose whether renewal due dates should create tickets or stay queue-only by default.'
-          })}
-        </p>
-      </div>
+      </SettingsField>
 
       {isCreateTicketPolicy && (
         <>
-          <div className="space-y-2">
-            <Label htmlFor="renewal-ticket-board">
-              {t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal ticket board' })}
-            </Label>
+          <SettingsField
+            label={t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal ticket board' })}
+            htmlFor="renewal-ticket-board"
+          >
             <CustomSelect
               id="renewal-ticket-board"
               options={boardOptions}
@@ -291,12 +289,15 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
               className="!w-fit"
               disabled={loading || saving}
             />
-          </div>
+          </SettingsField>
 
-          <div className="space-y-2">
-            <Label htmlFor="renewal-ticket-status">
-              {t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal ticket status' })}
-            </Label>
+          <SettingsField
+            label={t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal ticket status' })}
+            htmlFor="renewal-ticket-status"
+            help={t('general.renewal.fields.ticketStatus.help', {
+              defaultValue: 'Renewal ticket statuses are scoped to the selected board.'
+            })}
+          >
             <CustomSelect
               id="renewal-ticket-status"
               options={statusOptions}
@@ -319,12 +320,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
               className="!w-fit"
               disabled={loading || saving || loadingStatuses || !settings.renewalTicketBoardId}
             />
-            <p className="text-sm text-muted-foreground">
-              {t('general.renewal.fields.ticketStatus.help', {
-                defaultValue: 'Renewal ticket statuses are scoped to the selected board.'
-              })}
-            </p>
-          </div>
+          </SettingsField>
         </>
       )}
 

@@ -2603,6 +2603,39 @@
       "message": "Komunikat"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Kodowanie tekstu",
+      "delimiter": "Separator kolumn",
+      "decimalMark": "Separator dziesiętny",
+      "comma": "Przecinek (,)",
+      "semicolon": "Średnik (;)",
+      "tab": "Tabulator",
+      "pipe": "Kreska pionowa (|)",
+      "decimalPoint": "Kropka (12.50)",
+      "decimalComma": "Przecinek (12,50)",
+      "detected": "{{name}} – wykryto",
+      "help": "Zmień te ustawienia, jeśli litery wyglądają nieprawidłowo lub kolumny się nie zgadzają.",
+      "sample": "Przykładowy wiersz:"
+    },
+    "unevenRows": {
+      "heading": "Wiersze z nieprawidłową liczbą kolumn, które zostaną pominięte: {{rows}}",
+      "none": "Żaden wiersz nie ma tylu kolumn co wiersz nagłówka, więc niczego nie można zaimportować. Sprawdź separator kolumn lub popraw plik.",
+      "more": "…i jeszcze {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: „{{value}}” może oznaczać liczbę dziesiętną lub tysiące, dlatego ta wartość nie zostanie zaimportowana. Zmień separator dziesiętny lub popraw plik.",
+      "unusableAmount": "{{column}}: „{{value}}” nie jest kwotą, której można użyć, dlatego ta wartość nie zostanie zaimportowana. Sprawdź separator dziesiętny lub popraw plik.",
+      "ambiguousDate": "{{column}}: z „{{value}}” nie wynika, która liczba to dzień, a która miesiąc, dlatego ta wartość nie zostanie zaimportowana. Zapisz ją jako 2026-12-24 lub 24.12.2026."
+    },
+    "errors": {
+      "empty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+      "noHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+      "columnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+      "unclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+      "encoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie."
+    }
+  },
   "backTo": {
     "previous": "Wstecz",
     "tickets": "Wróć do zgłoszeń",

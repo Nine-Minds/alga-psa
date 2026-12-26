@@ -307,9 +307,12 @@ export function EntraConsole({
       if ('error' in queueResult) {
         failures.push(queueResult.error);
       } else {
-        const queued = (queueResult.data?.items || []).length;
-        setReviewQueueCount(queued);
-        setReviewQueueAtLimit(queued >= REVIEW_QUEUE_PAGE_SIZE);
+        const queuedItems = (queueResult.data?.items || []).length;
+        const incompleteItems = (queueResult.data?.incompleteReconciliations || []).length;
+        setReviewQueueCount(queuedItems + incompleteItems);
+        setReviewQueueAtLimit(
+          queuedItems >= REVIEW_QUEUE_PAGE_SIZE || incompleteItems >= REVIEW_QUEUE_PAGE_SIZE
+        );
       }
 
       if ('error' in runsResult) {
