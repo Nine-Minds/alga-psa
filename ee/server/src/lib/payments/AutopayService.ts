@@ -183,6 +183,25 @@ export class AutopayService {
       return;
     }
     if (event.eventType === 'payment_intent.payment_failed') {
+      const reservation = attempt.submission_reservation as AutopaySubmissionReservation | null;
+      if (reservation) {
+        const intent = (event.payload as Stripe.PaymentIntentPaymentFailedEvent | undefined)?.data?.object;
+        if (event.provider !== 'stripe' || !event.paymentIntentId || intent?.id !== event.paymentIntentId ||
+            event.invoiceId !== attempt.invoice_id || event.amount !== intent.amount ||
+            event.currency?.toUpperCase() !== attempt.currency.toUpperCase() ||
+            !await this.matchesRecoveredIntent(attempt, intent, reservation)) return;
+
+        // A failed delivery describes that point in time. The same intent
+        // can still be charging. Reconcile against current Stripe evidence.
+        const outcome = await this.reconcileAttempt(attempt.attempt_id);
+        if (outcome.status === 'failed' || outcome.status === 'succeeded') {
+          await signalInvoiceAutopay(this.tenantId, attempt.invoice_id, 'paymentIntentSettled', {
+            attemptId: attempt.attempt_id, status: outcome.status === 'failed' ? 'payment_failed' : 'succeeded',
+          });
+        }
+        return;
+      }
+      if (attempt.submission_pending === true) return;
       const raw = event.payload as any;
       const intent = raw?.data?.object ?? {};
       const error = intent.last_payment_error ?? {};
@@ -795,16 +814,16 @@ export class AutopayService {
         STRIPE_OBSERVATION_BEFORE_PROVIDER, STRIPE_OBSERVATION_REPEATABLE_READ,
       ]),
     );
-    // PaymentService stores the signed success before posting or notifying
-    // autopay. Preserve that reference even if posting or completion fails.
-    const successes: { event_id: string; intent_id: string | null }[] = await this.table('payment_webhook_events')
-      .where({ provider_type: 'stripe', event_type: 'payment_intent.succeeded' })
+    // PaymentService stores signed deliveries before notifying autopay.
+    // A failure event establishes the reference, not its current outcome.
+    const deliveries: { event_id: string; event_type: string; intent_id: string | null }[] = await this.table('payment_webhook_events')
+      .where({ provider_type: 'stripe' }).whereIn('event_type', ['payment_intent.succeeded', 'payment_intent.payment_failed'])
       .whereRaw("event_data #>> '{data,object,metadata,autopay_attempt_id}' = ?", [attempt.attempt_id])
-      .select('event_id', this.knex.raw("event_data #>> '{data,object,id}' as intent_id"));
-    return receipts.concat(successes.map(({ event_id, intent_id }) => ({
+      .select('event_id', 'event_type', this.knex.raw("event_data #>> '{data,object,id}' as intent_id"));
+    return receipts.concat(deliveries.map(({ event_id, event_type, intent_id }) => ({
       event_id, processed: true, processing_status: 'completed', same_reservation: true, repeatable: false,
       event_data: typeof intent_id === 'string' && /^pi_.+/.test(intent_id)
-        ? { payment_intent_ids: [intent_id], succeeded_intent_id: intent_id }
+        ? { payment_intent_ids: [intent_id], ...(event_type === 'payment_intent.succeeded' && { succeeded_intent_id: intent_id }) }
         : { payment_intent_ids: [], unidentified_evidence: true },
     })));
   }
@@ -1019,7 +1038,26 @@ export class AutopayService {
   }
 
   private async checkoutEvidenceStillResolved(invoiceId: string, intents: AutopayCheckoutEvidence[]) {
+    const terminal = new Map<string, AutopayCheckoutEvidence>();
     for (const intent of intents) {
+      if (intent.status !== 'succeeded' && intent.status !== 'canceled') continue;
+      const prior = terminal.get(intent.id);
+      if (prior && (prior.status !== intent.status || prior.amount_received !== intent.amount_received ||
+          prior.currency.toUpperCase() !== intent.currency.toUpperCase() ||
+          (prior.amount !== undefined && intent.amount !== undefined && prior.amount !== intent.amount))) return false;
+      if (!prior || intent.amount !== undefined) terminal.set(intent.id, intent);
+    }
+
+    // A later terminal observation can settle a pending Checkout only by
+    // exact reference, currency and requested amount. Never discard a
+    // conflicting terminal observation or an already received amount.
+    for (const intent of intents) {
+      const resolved = terminal.get(intent.id);
+      if (!resolved || resolved.currency.toUpperCase() !== intent.currency.toUpperCase() ||
+          (intent.amount !== undefined && intent.amount !== resolved.amount) ||
+          intent.amount_received > resolved.amount_received) return false;
+    }
+    for (const intent of terminal.values()) {
       if (intent.status === 'canceled') {
         if (!await this.isVerifiedCancelledCheckout(invoiceId, intent)) return false;
         continue;
@@ -1248,6 +1286,7 @@ export class AutopayService {
     const status = failure.status === 'requires_action' ? 'requires_action' : 'failed';
     const markFailed = (service: AutopayService) => {
       const query = service.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id, status: 'processing' });
+      if (!attempt.submission_reservation) query.where({ submission_reservation: null });
       if (attempt.submission_pending != null) {
         query.where((intent) => intent.whereNull('payment_intent_id').orWhere({ payment_intent_id: failure.paymentIntentId || null }));
       }
@@ -1261,7 +1300,8 @@ export class AutopayService {
       const claim = attempt.submission_reservation
         ? guarded.reservedSubmission(attempt, attempt.submission_reservation, failure.paymentIntentId)
         : guarded.table('invoice_autopay_attempts')
-          .where({ attempt_id: attempt.attempt_id, invoice_id: attempt.invoice_id, status: 'processing' });
+          .where({ attempt_id: attempt.attempt_id, invoice_id: attempt.invoice_id, status: 'processing' })
+          .whereNull('submission_reservation');
       const current = await claim.forUpdate().first();
       if (!current) return 0;
       if (current.submission_reservation && (!failure.paymentIntentId ||

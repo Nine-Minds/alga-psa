@@ -133,7 +133,10 @@ export type AutopaySubmissionReservation = {
   existingPaymentIds?: string[];
 };
 
-export type AutopayCheckoutEvidence = Pick<Stripe.PaymentIntent, 'id' | 'status' | 'currency' | 'amount_received'>;
+export type AutopayCheckoutEvidence = Pick<Stripe.PaymentIntent, 'id' | 'status' | 'currency' | 'amount_received'> & {
+  // Receipts written before nonterminal Checkout recovery have no amount.
+  amount?: number;
+};
 
 // Leave an hour of margin before Stripe can prune a v1 idempotency key.
 export const AUTOPAY_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
@@ -330,9 +333,9 @@ export class StripePaymentProvider implements PaymentProvider {
       intent.metadata.invoice_id === invoiceId && !intent.metadata.autopay_attempt_id &&
       (intent.metadata.tenant_id === undefined || intent.metadata.tenant_id === this.tenantId) &&
       intent.currency.toUpperCase() === currency.toUpperCase() &&
-      (intent.status === 'canceled' ? intent.amount_received === 0 :
-        intent.status === 'succeeded' && Number.isSafeInteger(intent.amount_received) &&
-        intent.amount_received > 0 && intent.amount_received <= intent.amount);
+      Number.isSafeInteger(intent.amount_received) && intent.amount_received >= 0 && intent.amount_received <= intent.amount &&
+      (intent.status !== 'succeeded' || intent.amount_received > 0) &&
+      (intent.status !== 'canceled' || intent.amount_received === 0);
     if (intentId) {
       const intent = await stripe.paymentIntents.retrieve(intentId);
       return validEntry(intent) ? intent : undefined;
@@ -350,8 +353,8 @@ export class StripePaymentProvider implements PaymentProvider {
       const invalidPage = !Array.isArray(page?.data) || typeof page.has_more !== 'boolean' ||
         (page.has_more && (!last || !usableId(last) || seen.has(last.id)));
       const candidates = entries.filter(identifiesAttempt);
-      const checkout = entries.filter(attributableCheckout).map(({ id, status, currency, amount_received }) =>
-        ({ id, status, currency, amount_received }));
+      const checkout = entries.filter(attributableCheckout).map(({ id, status, currency, amount, amount_received }) =>
+        ({ id, status, currency, amount, amount_received }));
       const unidentifiedEvidence = invalidPage || candidates.some((intent) => !usableId(intent)) ||
         entries.some((intent) => !identifiesAttempt(intent) && !validEntry(intent));
       // Journal the entire page's attributable identities, including conflicting

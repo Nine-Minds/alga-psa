@@ -43,6 +43,7 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent', attemptStatus 
   const attempt = {
     attempt_id: 'attempt-1', invoice_id: 'invoice-1', billing_profile_id: 'profile-1',
     payment_method_id: 'pm-old', attempt_number: 1, status: attemptStatus, amount: 5000, currency: 'USD', payment_intent_id: null, submission_pending: null,
+    submission_reservation: null,
     provider_type: 'stripe', idempotency_key: 'autopay:tenant-1:invoice-1:attempt-1', created_at: new Date(), updated_at: updatedAt,
   };
   const rows: Record<string, any> = {
