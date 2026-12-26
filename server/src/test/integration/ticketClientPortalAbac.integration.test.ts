@@ -1174,7 +1174,7 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
       const scope = await context();
       const rows = await tenantRows('tickets', fixture.tenantId);
       expect(rows.filter((row) => ticketMatchesVisibility(
-        { clientId: row.client_id, boardId: row.board_id, contactId: row.contact_name_id }, scope
+        { clientId: row.client_id, boardId: row.board_id, contactId: row.contact_name_id, contactGroupId: row.contact_group_id }, scope
       )).map((row) => row.ticket_id).sort()).toEqual(listed);
       for (const row of rows) expect(Boolean(await service.getById(row.ticket_id, ctx))).toBe(listed.includes(row.ticket_id));
       return listed;
@@ -1201,7 +1201,7 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     });
 
     afterAll(async () => {
-      await tenantRows('tickets', fixture.tenantId).whereIn('ticket_id', extraTickets).del();
+      for (const table of ['ticket_audit_logs', 'comments', 'comment_threads', 'tickets']) await tenantRows(table, fixture.tenantId).whereIn('ticket_id', extraTickets).del();
       await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: siblingId }).del();
     });
 
@@ -1252,6 +1252,214 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
       } finally {
         await contact.clone().update({ is_client_admin: false });
       }
+    });
+
+    describe('on a ticket shared with a contact group', () => {
+      const DENIED = { actionError: 'Ticket not found or access denied' };
+      const share = (groupId: string | null, ...ticketIds: string[]) =>
+        tenantRows('tickets', fixture.tenantId).whereIn('ticket_id', ticketIds).update({ contact_group_id: groupId });
+
+      /** Every ticket surface a portal session has answers the same for every ticket of the tenant. */
+      const readable = async () => {
+        optimizedPathMocks.hasPermission.mockResolvedValue(true);
+        optimizedPathMocks.tenant = fixture.tenantId;
+        optimizedPathMocks.user = { ...clientA(), tenant: fixture.tenantId };
+        const portal = await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+        const dashboard = await import('@alga-psa/client-portal/actions/client-portal-actions/dashboard');
+        const optimized = await import('@alga-psa/tickets/actions/optimizedTicketActions');
+        const bundles = await import('@alga-psa/authorization/bundles/service');
+        const { canReadTicket, canWriteTicket } = await import('@alga-psa/authorization/portal/ticketAccess.server');
+        const { assertAuthorizedAssociationTarget } = await import('@shared/lib/documentAssociationTargetAuthorization');
+        const { default: User } = await import('@alga-psa/db/models/user');
+        const expected = await visibleTickets();
+        await runWithTenant(fixture.tenantId, async () => {
+          const listed = await portal.getClientTickets('__status_filter__:all') as any[];
+          expect(listed.map((ticket) => ticket.ticket_id).sort()).toEqual(expected);
+          expect(await dashboard.getDashboardMetrics()).toMatchObject({ openTickets: expected.length });
+          for (const { ticket_id } of await tenantRows('tickets', fixture.tenantId).select('ticket_id')) {
+            const allowed = expected.includes(ticket_id);
+            const details = await portal.getClientTicketDetails(ticket_id);
+            expect(details).toMatchObject(allowed ? { ticket_id, can_interact: true } : DENIED);
+            const documents = await portal.getClientTicketDocuments(ticket_id);
+            if (allowed) expect(Array.isArray(documents)).toBe(true);
+            else expect(documents).toMatchObject(DENIED);
+            expect(await canReadTicket(db, fixture.tenantId, fixture.clientUserAId, ticket_id)).toBe(allowed);
+            expect(await canWriteTicket(db, fixture.tenantId, fixture.clientUserAId, ticket_id)).toBe(allowed);
+            // This path asks RBAC for the user's own roles, which the fixture does not create.
+            const roles = vi.spyOn(User, 'getUserRolesWithPermissions').mockResolvedValue([{
+              role_id: uuidv4(), role_name: 'Portal user', msp: false, client: true,
+              permissions: ['read', 'update'].map((action) => ({ permission_id: uuidv4(), resource: 'ticket', action, msp: false, client: true })),
+            }]);
+            try {
+              for (const action of ['read', 'update'] as const) {
+                expect(Boolean(await db.transaction((trx) => assertAuthorizedAssociationTarget(
+                  trx, fixture.tenantId, optimizedPathMocks.user, 'ticket', ticket_id, action,
+                )))).toBe(allowed);
+              }
+            } finally {
+              roles.mockRestore();
+            }
+          }
+          const filters = { boardFilterState: 'all', statusId: '__status_filter__:all' } as any;
+          const matching = async () => [...await optimized.getAllMatchingTicketIds(filters) as string[]].sort();
+          expect(await matching()).toEqual(expected);
+          // A redaction rule has no SQL form: the same rows must come out of the per-record path.
+          const rules = vi.spyOn(bundles, 'resolveBundleNarrowingRulesForEvaluation').mockResolvedValue([
+            { id: 'redact', resource: 'ticket', action: 'read', constraintKey: 'hide_sensitive_fields', redactedFields: [] },
+          ]);
+          try {
+            expect(await matching()).toEqual(expected);
+          } finally {
+            rules.mockRestore();
+          }
+        });
+        return expected;
+      };
+
+      afterEach(async () => {
+        await share(null, fixture.ticketVisibleId, fixture.ticketHiddenBoardId, fixture.ticketClientBId, ...extraTickets);
+      });
+
+      it('a contact-scoped member reads, answers and closes it, and is told which group it is shared with', async () => {
+        const [group] = await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' });
+        expect(await readable()).toEqual([fixture.ticketVisibleId]);
+        await share(group, siblingTickets.visible);
+        expect(await readable()).toEqual([fixture.ticketVisibleId, siblingTickets.visible].sort());
+
+        const portal = await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+        const note = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'From a member', styles: {} }] }]);
+        const closedId = uuidv4();
+        await db('statuses').insert({
+          tenant: fixture.tenantId, status_id: closedId, board_id: fixture.boardVisibleId, name: 'Done', status_type: 'ticket',
+          is_closed: true, is_default: false, created_by: fixture.internalUserId, order_number: 90,
+        });
+        try {
+          await runWithTenant(fixture.tenantId, async () => {
+            const name = `Group ${group}`;
+            const listed = await portal.getClientTickets('__status_filter__:all') as any[];
+            expect(listed.find((ticket) => ticket.ticket_id === siblingTickets.visible)).toMatchObject({ contact_group_name: name, shared_with_my_groups: true });
+            expect(listed.find((ticket) => ticket.ticket_id === fixture.ticketVisibleId)).toMatchObject({ contact_group_name: null, shared_with_my_groups: false });
+            expect(await portal.isInClientContactGroup()).toBe(true);
+
+            expect(await portal.addClientTicketComment(siblingTickets.visible, note)).toBe(true);
+            const details = await portal.getClientTicketDetails(siblingTickets.visible) as any;
+            expect(details).toMatchObject({ contact_group_name: name, shared_with_my_groups: true });
+            expect(details).not.toHaveProperty('contact_group_id');
+            const [reply] = details.conversations.filter((comment: any) => comment.note?.includes('From a member'));
+            expect(reply).toMatchObject({ portal_can_edit: true, portal_can_delete: true });
+
+            expect(await portal.updateTicketStatus(siblingTickets.visible, closedId)).toBeUndefined();
+          });
+          expect(await tenantRows('tickets', fixture.tenantId).where({ ticket_id: siblingTickets.visible }).first())
+            .toMatchObject({ is_closed: true, contact_name_id: siblingId, contact_group_id: group });
+        } finally {
+          await tenantRows('tickets', fixture.tenantId).where({ ticket_id: siblingTickets.visible })
+            .update({ status_id: fixture.statusId, is_closed: false, closed_at: null, closed_by: null });
+          await tenantRows('statuses', fixture.tenantId).where({ status_id: closedId }).del();
+        }
+      });
+
+      it('sharing never overrides the board limits of the member or of the portal', async () => {
+        const [, open] = await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' }, { limits_portal_visibility: false });
+        await share(open, siblingTickets.visible, siblingTickets.hidden);
+        expect(await readable()).toEqual([fixture.ticketVisibleId, siblingTickets.visible].sort());
+
+        const portal = await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+        await runWithTenant(fixture.tenantId, async () => {
+          expect(await portal.addClientTicketComment(siblingTickets.hidden, 'denied')).toMatchObject(DENIED);
+          expect(await portal.updateTicketStatus(siblingTickets.hidden, fixture.statusHiddenId)).toMatchObject(DENIED);
+        });
+
+        const board = tenantRows('boards', fixture.tenantId).where({ board_id: fixture.boardVisibleId });
+        await board.clone().update({ client_portal_visible: false });
+        try {
+          expect(await readable()).toEqual([]);
+        } finally {
+          await board.clone().update({ client_portal_visible: true });
+        }
+      });
+
+      it('gives nothing to a contact outside the group, nor to the manager of a member', async () => {
+        await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' });
+        const group = await createGroup({ limits_portal_visibility: false });
+        const reportId = uuidv4();
+        await db('contacts').insert({
+          tenant: fixture.tenantId, contact_name_id: reportId, client_id: fixture.clientAId, full_name: 'Report',
+          email: 'group-report@example.com', manager_contact_id: fixture.contactAId,
+        });
+        try {
+          await setContactGroups(db, fixture.tenantId, reportId, group);
+          await share(group, siblingTickets.visible);
+          expect(await readable()).toEqual([fixture.ticketVisibleId]);
+          // The requester sees that the ticket is shared although the group is not theirs.
+          await share(group, fixture.ticketVisibleId);
+          const portal = await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+          await runWithTenant(fixture.tenantId, async () => {
+            expect(await portal.getClientTicketDetails(fixture.ticketVisibleId))
+              .toMatchObject({ contact_group_name: `Group ${group}`, shared_with_my_groups: false });
+          });
+        } finally {
+          await setContactGroups(db, fixture.tenantId, reportId);
+          await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: reportId }).del();
+        }
+      });
+
+      it('ends on the next request when the membership or the group on the ticket goes', async () => {
+        const [limiting, open] = await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' }, { limits_portal_visibility: false });
+        const both = [fixture.ticketVisibleId, siblingTickets.visible].sort();
+        await share(open, siblingTickets.visible);
+        expect(await readable()).toEqual(both);
+        await setContactGroups(db, fixture.tenantId, fixture.contactAId, limiting);
+        expect(await readable()).toEqual([fixture.ticketVisibleId]);
+        await setContactGroups(db, fixture.tenantId, fixture.contactAId, limiting, open);
+        expect(await readable()).toEqual(both);
+        await share(null, siblingTickets.visible);
+        expect(await readable()).toEqual([fixture.ticketVisibleId]);
+      });
+
+      it('a membership row in a group of another client opens nothing, before or after a move', async () => {
+        const [, foreign] = await setGroups(
+          { boards: [fixture.boardVisibleId], ticket_scope: 'contact' },
+          { clientId: fixture.clientBId, limits_portal_visibility: false },
+        );
+        await share(foreign, siblingTickets.visible, fixture.ticketClientBId);
+        expect(await readable()).toEqual([fixture.ticketVisibleId]);
+
+        // A row the move left behind: the old client's group no longer counts at the new client.
+        const [old] = await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' });
+        await share(old, siblingTickets.visible);
+        await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: fixture.contactAId }).update({ client_id: fixture.clientBId });
+        try {
+          const { canReadTicket } = await import('@alga-psa/authorization/portal/ticketAccess.server');
+          const portal = await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+          await runWithTenant(fixture.tenantId, async () => {
+            expect((await portal.getClientTickets('__status_filter__:all') as any[]).map((ticket) => ticket.ticket_id)).toEqual([fixture.ticketClientBId]);
+            expect(await portal.getClientTicketDetails(siblingTickets.visible)).toMatchObject(DENIED);
+            expect(await portal.isInClientContactGroup()).toBe(false);
+          });
+          expect(await canReadTicket(db, fixture.tenantId, fixture.clientUserAId, siblingTickets.visible)).toBe(false);
+        } finally {
+          await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: fixture.contactAId }).update({ client_id: fixture.clientAId });
+        }
+      });
+
+      it('client scope and client admins see the same tickets shared or not', async () => {
+        const other = await createGroup({ limits_portal_visibility: false });
+        const contact = tenantRows('contacts', fixture.tenantId).where({ contact_name_id: fixture.contactAId });
+        for (const [admin, ticket_scope] of [[false, 'client'], [true, 'contact']] as const) {
+          await setGroups({ boards: [fixture.boardVisibleId], ticket_scope });
+          await contact.clone().update({ is_client_admin: admin });
+          try {
+            const before = await readable();
+            expect(before).toEqual([fixture.ticketVisibleId, siblingTickets.visible].sort());
+            await share(other, siblingTickets.visible, siblingTickets.hidden);
+            expect(await readable()).toEqual(before);
+          } finally {
+            await share(null, siblingTickets.visible, siblingTickets.hidden);
+            await contact.clone().update({ is_client_admin: false });
+          }
+        }
+      });
     });
   });
 

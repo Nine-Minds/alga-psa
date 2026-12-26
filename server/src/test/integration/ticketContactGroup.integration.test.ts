@@ -45,6 +45,7 @@ vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared',
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 import { tenantDb } from '@alga-psa/db';
+import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { addTicket, getTicketById, updateTicket } from '@alga-psa/tickets/actions/ticketActions';
 import { fetchBundleChildrenForMaster, getConsolidatedTicketData, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
@@ -267,6 +268,27 @@ describe('ticket contact group (migrated database)', () => {
       await table('users').where({ user_id: portalUser }).update({ is_inactive: true });
       expect(await blockedInApprovers()).toBe(0);
       await setContactGroups(db, ref.tenant, fx.ann, fx.approvers);
+    });
+
+    it('sharing opens the ticket to a member who only sees its own tickets, and unsharing closes it at once', async () => {
+      const own = await insertGroup(fx.acme, 'Own tickets');
+      await table('client_portal_visibility_groups').where({ group_id: own }).update({ limits_portal_visibility: true, ticket_scope: 'contact' });
+      await table('client_portal_visibility_group_boards').insert({ tenant: ref.tenant, group_id: own, board_id: fx.board });
+      const portalUser = await createUser(db, ref.tenant, { user_type: 'client', first_name: 'Bob', last_name: 'Portal' });
+      await table('users').where({ user_id: portalUser }).update({ contact_id: fx.bob });
+      await setContactGroups(db, ref.tenant, fx.bob, own, fx.approvers);
+      const ticketId = (await addTicket(ticketForm({})) as any).ticket_id;
+      const reads = () => canReadTicket(db, ref.tenant, portalUser, ticketId);
+      try {
+        expect(await reads()).toBe(false);
+        for (const [contact_group_id, allowed] of [[fx.approvers, true], [fx.empty, false], [fx.approvers, true], [null, false]] as const) {
+          expect(await updateTicketWithCache(ticketId, { contact_group_id })).toBe('success');
+          expect(await reads()).toBe(allowed);
+        }
+      } finally {
+        await setContactGroups(db, ref.tenant, fx.bob, fx.approvers);
+        for (const name of ['client_portal_visibility_group_boards', 'client_portal_visibility_groups']) await table(name).where({ group_id: own }).delete();
+      }
     });
   });
 

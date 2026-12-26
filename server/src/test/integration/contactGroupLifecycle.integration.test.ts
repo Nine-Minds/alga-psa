@@ -35,6 +35,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { ContactModel, clearContactGroupForClientChange, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
+import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
 import * as groups from '../../../../packages/clients/src/actions/contactGroupActions';
 import * as portalGroups from '../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
@@ -497,6 +498,39 @@ describe('contact group lifecycle (migrated database)', () => {
       })).rejects.toThrow('later step failed');
       expect(await groupsOf(contact)).toEqual(held);
       expect(await auditOf(contact)).toEqual([]);
+    });
+  });
+
+  describe('portal access to a ticket shared with the group', () => {
+    /** A contact that only reads its own tickets, and a ticket of nobody that is shared with its group. */
+    const sharedTicket = async () => {
+      const client = await insertClient();
+      const board = await insertBoard();
+      const own = await insertGroup(client, [board], { ticket_scope: 'contact' });
+      const group = await insertGroup(client, [], { limits_portal_visibility: false });
+      const contact = await insertContact(client, own);
+      const user = await createUser(db, state.tenant, { user_type: 'client', first_name: 'Dorothy', last_name: 'Gale' });
+      await table('users').where({ user_id: user }).update({ contact_id: contact });
+      const ticket = await insertTicket(client, group);
+      await table('tickets').where({ ticket_id: ticket }).update({ board_id: board });
+      const reads = () => canReadTicket(db, state.tenant, user, ticket);
+      expect(await reads()).toBe(false);
+      expect(await groups.addContactToGroup(group, contact)).toEqual({ ok: true });
+      expect(await reads()).toBe(true);
+      return { group, contact, reads };
+    };
+
+    it.each<[string, (ids: { group: string; contact: string }) => Promise<unknown>]>([
+      ['the contact leaves the group', ({ group, contact }) => groups.removeContactFromGroup(group, contact)],
+      ['the group is deleted', ({ group }) => groups.deleteClientContactGroup(group, { confirmed: true })],
+      ['the contact moves to another client', async ({ contact }) => {
+        const client_id = await insertClient('To');
+        await withTransaction(db, (trx) => ContactModel.updateContact(contact, { client_id }, state.tenant, trx));
+      }],
+    ])('ends when %s', async (_label, end) => {
+      const { reads, ...ids } = await sharedTicket();
+      await end(ids);
+      expect(await reads()).toBe(false);
     });
   });
 

@@ -1546,6 +1546,47 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect(await canAccessAttachmentTicket(trx,tenant,ownUser,ownTicket)).toBe(true);
     });
 
+    it('a contact-scoped member of the group on a ticket reads and adds files there, on its own boards only', async () => {
+      const { assertDocumentUploadAllowed } = await import('@alga-psa/documents/lib/documentUploadAuthorization');
+      const approvers = randomUUID(), other = randomUUID(), hidden = randomUUID();
+      await table('client_portal_visibility_groups').insert({tenant,group_id:approvers,client_id:client,name:'Approvers',limits_portal_visibility:false});
+      await table('boards').insert([{tenant,board_id:other,board_name:'Not on the group'},{tenant,board_id:hidden,board_name:'Hidden',client_portal_visible:false}]);
+      await table('client_portal_visibility_group_boards').insert({tenant,group_id:group,board_id:hidden});
+      const user = { ...await asClient(ownUser), tenant };
+      const check = async (ticketId: string, allowed: boolean) => {
+        const { document, file } = await publicAttachment(ticketId);
+        expect(await canReadCommentAttachment(trx,tenant,ownUser,document)).toBe(allowed);
+        expect(Boolean(await getAuthorizedDocumentById(trx,tenant,user,document))).toBe(allowed);
+        expect(Boolean(await getAuthorizedDocumentByFileId(trx,tenant,user,file))).toBe(allowed);
+
+        const upload = assertDocumentUploadAllowed(user,tenant,trx,{ticketId,commentAttachmentDraft:true} as any);
+        if (allowed) expect(await upload).toBeNull();
+        else await expect(upload).rejects.toThrow('Cannot attach files to this ticket');
+        const draft = randomUUID(), draftFile = randomUUID(), cid = randomUUID(), thread = randomUUID();
+        await table('external_files').insert({tenant,file_id:draftFile,file_name:'m.pdf',original_name:'m.pdf',mime_type:'application/pdf',file_size:1,storage_path:`/test/${draftFile}`,uploaded_by_id:ownUser});
+        await table('documents').insert({tenant,document_id:draft,file_id:draftFile,document_name:'m.pdf',mime_type:'application/pdf',file_size:1,user_id:ownUser,created_by:ownUser,is_client_visible:true});
+        await table('ticket_comment_attachments').insert({tenant,document_id:draft,ticket_id:ticketId,created_by:ownUser,expires_at:new Date(Date.now()+86400000)});
+        await table('comment_threads').insert({tenant,thread_id:thread,ticket_id:ticketId,root_comment_id:cid,is_internal:false,created_by:ownUser});
+        await table('comments').insert({tenant,comment_id:cid,thread_id:thread,ticket_id:ticketId,user_id:ownUser,author_type:'client',note:note(draftFile),is_internal:false,is_resolution:false});
+        const claim = reconcileCommentAttachments(trx,tenant,cid,ownUser);
+        if (allowed) await claim;
+        else await expect(claim).rejects.toThrow('Attachment ticket access denied');
+      };
+      const shared = { contact_group_id: approvers };
+      const onBoard = await mkTicket(siblingContact, shared);
+      const connection = vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: trx, tenant } as any);
+      try {
+        await check(onBoard, false);
+        await setContactGroups(trx, tenant, ownContact, group, approvers);
+        await check(onBoard, true);
+        await check(siblingTicket, false);
+        await check(await mkTicket(siblingContact, { ...shared, board_id: other }), false);
+        await check(await mkTicket(siblingContact, { ...shared, board_id: hidden }), false);
+        await table('tickets').where({ticket_id:onBoard}).update({contact_group_id:null});
+        await check(onBoard, false);
+      } finally { connection.mockRestore(); }
+    });
+
     it('a group that does not limit the portal gates neither the portal listing nor emailed files', async () => {
       const other = randomUUID(), guest = randomUUID();
       await table('boards').insert({tenant,board_id:other,board_name:'Not on the group'});
