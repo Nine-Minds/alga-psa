@@ -5,14 +5,20 @@
  * (from `tickets.attributes.description`, not in the search index), the
  * ticket's current facts (status, closed flag, priority, board, assignee, team,
  * dates) as named text, and comments from `app_search_index` rows of type
- * `ticket_comment`, already flattened to plain text and carrying the same
- * visibility columns keyword search filters on, so a client-portal user's
- * smart search never sees an internal note.
+ * `ticket_comment`, already flattened to plain text.
+ *
+ * Comment text goes to an external scorer, so a row is read only when both the
+ * visibility columns cached in the index and the live comment admit this reader
+ * (`prepareTicketCommentAdmission`). Reindexing is asynchronous and can be lost,
+ * so the cached columns alone do not keep a comment since made private, deleted,
+ * unpublished or moved out. The text itself is still the indexed copy: an edit
+ * to a comment the reader can still see shows up only after reindex.
  */
 
 import type { Knex } from 'knex';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { tenantDb } from '@alga-psa/db';
-import { aclPredicateSql, type SearchAclPrincipal } from '@alga-psa/search/acl';
+import { aclPredicateSql, prepareTicketCommentAdmission, type SearchAclPrincipal, type SqlFragment } from '@alga-psa/search/acl';
 import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
 import { getAllMatchingTicketIds, getTicketReadTargetsByIds, loadTicketListItemsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { ticketReadFieldHidden, ticketReadMask, ticketRedactionKey } from '@alga-psa/tickets/lib';
@@ -177,6 +183,7 @@ async function loadVisibleCommentRows(
   trx: Knex.Transaction,
   tenant: string,
   principal: SearchAclPrincipal,
+  admission: SqlFragment,
   ticketIds: string[]
 ): Promise<CommentIndexRow[]> {
   const acl = aclPredicateSql(principal);
@@ -189,6 +196,8 @@ async function loadVisibleCommentRows(
     .where('s.object_type', 'ticket_comment')
     .whereIn('s.parent_id', ticketIds)
     .whereRaw(acl.sql, acl.bindings)
+    // Inside the ranked set: a hidden row is never selected and never takes a place under the cap.
+    .whereRaw(admission.sql, admission.bindings)
     .select(
       's.parent_id',
       's.body',
@@ -227,13 +236,15 @@ export async function loadTicketCandidates(
   const ticketRows: TicketTextRow[] = [];
   const commentsByTicket = new Map<string, TicketComment[]>();
   const principal = await resolveSearchPrincipal(trx, tenant, user);
+  const requestCache = new RequestLocalAuthorizationCache();
   for (const group of groups.values()) {
     const mask = ticketReadMask(group.redactedFields);
     if (mask.dropResource) continue;
     ticketRows.push(...await loadTicketTextRows(trx, tenant, group.ids, group.redactedFields));
     // Comments have no independent field projection. Do not query their bodies for any redacted ticket.
     if (group.redactedFields.length > 0) continue;
-    const commentRows = await loadVisibleCommentRows(trx, tenant, principal, group.ids);
+    const admission = await prepareTicketCommentAdmission(trx, principal, user, group.ids, requestCache);
+    const commentRows = await loadVisibleCommentRows(trx, tenant, principal, admission, group.ids);
     for (const row of commentRows) {
       const text = normalizeRichText(row.body);
       if (!text) continue;
