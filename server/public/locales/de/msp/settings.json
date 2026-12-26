@@ -2816,6 +2816,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommen abgesagt an.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kommen als beendet an; eine Teilnahme ist nicht mehr möglich.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): kommen ausgeschaltet an.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): Die SLA-Uhr kommt pausiert an.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): werden nur im Prüfprotokoll aufbewahrt und erscheinen nicht als Aufgaben.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
@@ -2858,7 +2859,9 @@
         "assistant_chats": "Unterhaltungen mit dem KI-Assistenten",
         "saved_views": "Benutzerdefinierte Berichte und gespeicherte Ansichten",
         "report_schedules": "Geplante Berichte",
+        "report_runs": "Protokoll vergangener Berichtsausführungen",
         "email_setup": "E-Mail-Vorlagen und Regeln für eingehende E-Mails",
+        "email_senders": "E-Mail-Absenderadressen und ihre Weiterleitung",
         "notification_settings": "Benachrichtigungseinstellungen",
         "document_templates": "Dokumentvorlagen",
         "access_policies": "Zugriffsrichtlinien und Genehmigungsstufen",
@@ -2871,6 +2874,13 @@
         "marketplace_renewals": "Regeln für Marketplace-Verlängerungsfristen",
         "webhooks": "Webhooks",
         "price_list_drafts": "Preise aus nicht abgeschlossenen Preisbuchimporten"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Sie enthalten Signaturgeheimnisse, die einen Arbeitsbereich nie verlassen.",
+        "extensions": "Eine Erweiterung wird in jedem Arbeitsbereich einzeln installiert, und ihre Daten gehören zu dieser Installation.",
+        "monitoring_alerts": "Warnungen und ihre Regeln gehören zu einer Überwachungsverbindung, die in jedem Arbeitsbereich neu eingerichtet wird. Wartungsfenster schalten nur diese Warnungen stumm.",
+        "email_senders": "Eine Adresse wird für einen Arbeitsbereich verifiziert, und die Weiterleitung hängt von den verifizierten Adressen ab.",
+        "report_runs": "Es zeichnet nur vergangene Ausführungen auf."
       },
       "uncarriedDetails": {
         "notes": "Notizen",
@@ -2909,7 +2919,12 @@
         "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
         "record_links": "einige Verknüpfungen mit anderen Datensätzen",
         "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt",
-        "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets"
+        "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets",
+        "asset_holder": "wer sie hat",
+        "inbound_defaults": "Standardwerte für eingehende Tickets",
+        "calendar": "Kalender, in dem sie stehen",
+        "document_template": "Dokumentvorlage, aus der sie erstellt wurden",
+        "service_request": "Bedingung zur Serviceanfrage"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -3057,7 +3072,13 @@
         "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token.",
         "recordTypeInvalid": "Wählen Sie Datensatztypen aus, die für diese Quelle verfügbar sind.",
         "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden.",
-        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn unter Einstellungen > Import/Export > Importe, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import."
+        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn unter Einstellungen > Import/Export > Importe, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import.",
+        "csvEmpty": "Diese Datei ist leer oder enthält keine Zeilen unter der Kopfzeile.",
+        "csvNoHeader": "Diese Datei hat keine Kopfzeile. Die erste Zeile muss die Spaltennamen enthalten.",
+        "csvColumnCount": "Zeile {{row}} hat eine falsche Spaltenanzahl: {{found}} statt {{expected}}.",
+        "csvUnclosedQuote": "Ein Anführungszeichen in Zeile {{row}} ist nicht richtig geschlossen.",
+        "csvEncoding": "Die Textkodierung dieser Datei konnte nicht gelesen werden. Speichern Sie sie als „CSV UTF-8“ und versuchen Sie es erneut.",
+        "spreadsheetMappingInvalid": "Die Spalten konnten den Feldern nicht zugeordnet werden. Prüfen Sie, ob jedes Pflichtfeld eine Spalte hat, und laden Sie die Datei erneut hoch."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -3293,7 +3314,88 @@
           "ticketComments": "Ticket-Kommentare"
         },
         "productsHint": "Preise und Kosten werden als Dezimalbeträge gelesen (z. B. 1.299,50 bzw. 1,299.50), mit der Währungsspalte, falls vorhanden, sonst mit der Mandantenwährung. Negative, nicht numerische oder zu genaue Beträge werden verworfen und gemeldet; die Zeile wird trotzdem importiert. Produkte werden über die SKU mit vorhandenen Produkten abgeglichen; Lieferantenpreislisten verweisen per SKU auf ein Produkt und legen den Lieferanten per Name an oder ordnen ihn zu.",
-        "headersHint": "Standardisierte Spaltenüberschriften werden automatisch erkannt. Andere Spalten können bei der Konfiguration benutzerdefinierten Feldern des Asset-Typs zugeordnet werden. Für Kontakte werden gängige Schreibweisen wie Name, First Name, Last Name, Email, Phone, Title und Client akzeptiert; bisherige Asset-Spaltennamen wie Asset Name, Asset Type und Serial Number bleiben im AMP-Ablauf erhalten."
+        "headersHint": "Gängige englische und deutsche Spaltennamen werden automatisch erkannt. Im nächsten Schritt prüfen Sie, welchem Feld jede Spalte zugeordnet ist. Spalten ohne Feld bleiben als Zusatzfelder erhalten; bei Assets können Sie sie bei der Konfiguration benutzerdefinierten Feldern des Asset-Typs zuordnen.",
+        "mapping": {
+          "title": "Spalten den Feldern zuordnen",
+          "help": "Prüfen Sie, welchem Feld jede Spalte zugeordnet ist. Spalten ohne Feld bleiben als Zusatzfelder erhalten.",
+          "required": "Wählen Sie vor dem Hochladen für jedes Pflichtfeld eine Spalte. Es fehlen noch: {{fields}}.",
+          "oneOf": "eines von diesen: {{fields}}",
+          "sourceColumn": "Spalte in der Datei",
+          "sampleValues": "Beispielwerte",
+          "mapsTo": "Zuordnung zu",
+          "extraField": "Als Zusatzfeld behalten",
+          "links": "Eine Tabelle enthält nur eine Art von Datensätzen, daher können diese Verknüpfungen nicht gefunden werden: {{fields}}. Ein Import mit Werten in einer solchen Spalte wird abgelehnt.",
+          "shared": "Mehrere Spalten sind demselben Feld zugeordnet: {{fields}}. Jeder Datensatz behält nur einen ihrer Werte.",
+          "amounts": "So werden die ersten Beträge gelesen:",
+          "amountAmbiguous": "wird nicht importiert, weil es eine Dezimalzahl oder Tausender bedeuten kann",
+          "amountNoCurrency": "wird nicht importiert, weil die Währung fehlt oder unbekannt ist",
+          "amountUnusable": "wird nicht importiert, weil es kein verwendbarer Betrag ist",
+          "minorUnits": "Beträge werden als Dezimalbeträge gelesen, nicht als Cent, auch in diesen Spalten: {{columns}}.",
+          "priceZero": "Ein neues Produkt, dessen Preis nicht gelesen werden kann, wird mit dem Preis 0 gespeichert.",
+          "tooLarge": "Die Spalten von Dateien über {{megabytes}} MB können hier nicht geprüft werden. Spalten mit bekannten Namen werden automatisch zugeordnet, die übrigen bleiben als Zusatzfelder erhalten.",
+          "reading": "Spalten werden gelesen…"
+        },
+        "fields": {
+          "source_record_id": "ID im Quellsystem",
+          "created_at": "Erstellt am",
+          "updated_at": "Zuletzt geändert am",
+          "closed_at": "Geschlossen am",
+          "name": "Name",
+          "website": "Website",
+          "phone": "Telefon",
+          "address_line1": "Adresszeile 1",
+          "address_line2": "Adresszeile 2",
+          "city": "Ort",
+          "region": "Bundesland / Region",
+          "postal_code": "Postleitzahl",
+          "country_code": "Ländercode",
+          "full_name": "Vollständiger Name",
+          "client_name": "Kundenname",
+          "first_name": "Vorname",
+          "last_name": "Nachname",
+          "email": "E-Mail",
+          "job_title": "Position",
+          "title": "Titel",
+          "description": "Beschreibung",
+          "status_name": "Status",
+          "priority_name": "Priorität",
+          "category_name": "Kategorie",
+          "source_ticket_number": "Ticketnummer im Quellsystem",
+          "body": "Kommentartext",
+          "author_name": "Name des Verfassers",
+          "author_organization": "Organisation des Verfassers",
+          "is_internal": "Interner Kommentar (yes/no)",
+          "publication_state": "Veröffentlichungsstatus (draft, scheduled, published, cancelled)",
+          "scheduled_at": "Geplant für",
+          "published_at": "Veröffentlicht am",
+          "asset_type_name": "Asset-Typ",
+          "asset_tag": "Asset-Tag",
+          "tag": "Asset-Tag (älteres Format)",
+          "status": "Status",
+          "serial_number": "Seriennummer",
+          "manufacturer": "Hersteller",
+          "model": "Modell",
+          "purchase_date": "Kaufdatum",
+          "warranty_ends_on": "Garantieende",
+          "assignee_external_identifier": "Zugewiesene Person (Quell-ID)",
+          "sku": "SKU",
+          "unit_of_measure": "Maßeinheit",
+          "price_minor": "Preis (Betrag)",
+          "price_currency": "Preiswährung",
+          "cost_minor": "Kosten (Betrag)",
+          "cost_currency": "Kostenwährung",
+          "is_active": "Aktiv (yes/no)",
+          "vendor_name": "Lieferantenname",
+          "product_sku": "Produkt-SKU",
+          "vendor_sku": "Lieferanten-SKU",
+          "unit_cost_minor": "Stückkosten (Betrag)",
+          "lead_time_days": "Lieferzeit (Tage)",
+          "is_preferred": "Bevorzugter Lieferant (yes/no)",
+          "organization_link": "Kunde (Quell-ID)",
+          "ticket_link": "Ticket (Quell-ID)",
+          "parent_link": "Antwort auf Kommentar (Quell-ID)",
+          "other_link": "Verknüpfung mit einem anderen Datensatz: {{column}}"
+        }
       },
       "configure": {
         "products": {
@@ -3504,7 +3606,10 @@
         "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
         "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen.",
-        "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}."
+        "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}.",
+        "ambiguousValue": "Der Wert in {{column}} kann eine Dezimalzahl oder Tausender bedeuten. Er wurde ausgelassen.",
+        "fileFormat": "So wurde die CSV-Datei gelesen: Textkodierung {{encoding}}, Spaltentrennzeichen {{delimiter}}, Dezimaltrennzeichen {{decimalMark}}",
+        "tab": "Tabulator"
       },
       "entities": {
         "organizations": "Organisationen",
@@ -3734,7 +3839,13 @@
         "tax_composites": "Bestandteile zusammengesetzter Steuersätze",
         "external_tax_imports": "Importierte externe Steuerdatensätze",
         "billing_profile_contacts": "Kontakte von Abrechnungsprofilen",
-        "portal_billing_profile_access": "Portalzugriff auf Abrechnungsprofile"
+        "portal_billing_profile_access": "Portalzugriff auf Abrechnungsprofile",
+        "tags": "Tags",
+        "tag_links": "Getaggte Datensätze",
+        "tag_display_rules": "Anzeigeregeln für Tags",
+        "tag_references": "Einstellungen, die ein Tag verwenden",
+        "invoice_custom_fields": "Benutzerdefinierte Rechnungsfelder",
+        "attribute_definitions": "Attributdefinitionen"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3797,6 +3908,7 @@
         "AMP_27_REQUIRED": "Diese Tabelle erfordert AMP 2.7.0 oder höher.",
         "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
         "AMP_29_REQUIRED": "Diese Tabelle erfordert AMP 2.9.0 oder höher.",
+        "AMP_210_REQUIRED": "Diese Tabelle erfordert AMP 2.10.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -3808,7 +3920,8 @@
         "AMP_UNKNOWN_TABLE": "AMP erkennt die Tabelle „{{table}}“ nicht.",
         "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
         "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
-        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten."
+        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Datensätze mit Angaben, die nur ein vollständiger Import des Arbeitsbereichs übernimmt ({{entity}}): {{count}}. Die Datensätze werden ohne sie importiert, zum Beispiel ohne Fälligkeitsdaten, Notizen oder SLA-Zeiten."
       },
       "failures": {
         "memoryLimit": "Dieser Import benötigte mehr Speicher, als eine Konvertierung verwenden darf. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",
@@ -3839,7 +3952,12 @@
         "sourcePullFailed": "Der Abruf konnte nicht abgeschlossen werden. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
         "sourcePullIncomplete": "Ein Teil der kopierten Daten war nicht mehr vorhanden und wurde daher nicht importiert. Versuchen Sie es erneut, um alles von Anfang an zu kopieren.",
         "pullProxyUnavailable": "Diese Installation leitet Migrationsverkehr über einen Proxy, der nicht erreichbar war. Bitten Sie Ihre Administration, ihn zu prüfen; das Quellsystem ist nicht die Ursache.",
-        "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
+        "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt.",
+        "csvEmpty": "Diese Datei ist leer oder enthält keine Zeilen unter der Kopfzeile.",
+        "csvNoHeader": "Diese Datei hat keine Kopfzeile. Die erste Zeile muss die Spaltennamen enthalten.",
+        "csvColumnCount": "Zeile {{row}} hat eine falsche Spaltenanzahl: {{found}} statt {{expected}}.",
+        "csvUnclosedQuote": "Ein Anführungszeichen in Zeile {{row}} ist nicht richtig geschlossen.",
+        "csvEncoding": "Die Textkodierung dieser Datei konnte nicht gelesen werden. Speichern Sie sie als „CSV UTF-8“ und versuchen Sie es erneut."
       },
       "pull": {
         "dialogTitle": "Migration starten",
@@ -4128,6 +4246,7 @@
         "noUndo": "Ein Import kann nicht rückgängig gemacht werden. Wenn er anhält, setzen Sie ihn fort; nichts wird doppelt importiert.",
         "hold": "Vom Start bis zu Ihrer Bestätigung des Ergebnisses sendet dieser Arbeitsbereich keine E-Mails, und geplante Aufträge, API-Schlüssel und Webhooks sind außer Betrieb. Alle angemeldeten Personen sehen einen Hinweis.",
         "ownCompany": "Das Unternehmen, dem der exportierte Arbeitsbereich gehört, kommt als gewöhnlicher Kunde an. Ihr eigener Unternehmensdatensatz bleibt.",
+        "reminders": "Sobald Sie den Import bestätigen, können diese aktiven Workflows dieses Arbeitsbereichs auf importierte Datensätze reagieren, zum Beispiel am Fälligkeitstag eines Tickets: {{names}}. Pausieren Sie sie vorher, wenn Sie das nicht möchten.",
         "accept": "Ich habe gelesen, was nicht unverändert übernommen wird, und akzeptiere es. Der Import bleibt als teilweise gekennzeichnet."
       },
       "running": "Die Datensätze werden importiert. Sie können diese Seite verlassen; der Import läuft weiter. Bitte erstellen oder ändern Sie keine Datensätze, bis er bestätigt ist.",
@@ -4174,7 +4293,7 @@
       },
       "gaps": {
         "money": "Abrechnung und Geld: Prüfen Sie dies vor der nächsten Rechnung",
-        "changed": "Kommt abgesagt oder ausgeschaltet an: Richten Sie dies wieder ein, bevor sich jemand darauf verlässt",
+        "changed": "Kommt abgesagt, pausiert oder ausgeschaltet an: Richten Sie dies wieder ein, bevor sich jemand darauf verlässt",
         "files": "Dateien",
         "records": "Weitere Datensätze und Angaben",
         "unknown": "Außerdem vom Paket angegeben, im Originalwortlaut"
@@ -4220,6 +4339,8 @@
         "emails": "E-Mail-Adressen, die hier bereits ein anderer Kontakt verwendet, wurden beim importierten Kontakt weggelassen: {{names}}.",
         "access": "Berechtigungen und Rollenzuweisungen, die hier nicht gelten oder ein bestehendes Konto geändert hätten, wurden nicht übernommen: {{number}}.",
         "tickets": "Tickets, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
+        "projects": "Projekte, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
+        "assetPrefixes": "Asset-Präfixe, die hier bereits ein anderer Kunde verwendet, wurden beim importierten Kunden weggelassen: {{names}}.",
         "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}.",
         "workflowVersions": "Versionen von Workflows, die hier bereits vorhanden sind, wurden ausgelassen, weil die Workflows hier ihre eigenen behalten: {{number}}.",
         "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}.",
@@ -4234,7 +4355,8 @@
         "workflows": "Prüfen Sie die importierten Workflows und setzen Sie die benötigten fort",
         "billing": "Prüfen Sie die Abrechnung und schalten Sie dann die automatische Rechnungsstellung für jeden Kunden wieder ein",
         "schedule": "Planen Sie anstehende Kalendereinträge, Termine und Besprechungen neu",
-        "rules": "Schalten Sie die benötigten Checklisten-, Asset-Wartungs- und Zeitraumregeln ein"
+        "rules": "Schalten Sie die benötigten Checklisten-, Asset-Wartungs- und Zeitraumregeln ein",
+        "clocks": "Prüfen Sie die Tickets, deren SLA-Uhr pausiert angekommen ist ({{number}}). Eine Uhr läuft wieder, wenn das Ticket in einen Status wechselt, der die SLA nicht pausiert, oder wenn das Ticket nicht mehr auf den Kunden wartet, solange nichts anderes sie anhält"
       },
       "banner": {
         "message": "Hier werden Daten aus einem anderen Arbeitsbereich importiert. Bitte erstellen oder ändern Sie keine Datensätze, bis ein Administrator den Import bestätigt hat. E-Mails, geplante Aufträge, API-Schlüssel und Webhooks sind ausgeschaltet.",

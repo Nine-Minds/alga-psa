@@ -7,7 +7,7 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { readPricing } from '../workspacePricing';
 import { LAYOUT_CHOICES, builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
@@ -19,9 +19,12 @@ import { reconcileCommerce } from './reconcileCommerce';
 import { reconcileContractUsage } from './reconcileContractUsage';
 import { NAMES_A_REVISION, unnamedPurchase } from './workspaceAppliers';
 import { ownRows } from '../ownRows';
-import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './workspaceMapping';
+import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, nativeTagOwner } from './documentTargetTypes';
+import { clockUnfinished } from './quietCoreApplier';
+import { assertTenantSettings } from '../workspaceSettings';
 import { stagedRecordBatches } from './stagedRecordBatches';
-import { IMPORT_NOTE, MAY_BE_SET_ASIDE, SET_ASIDE, isAligned } from './seededRowMatching';
+import { IMPORT_NOTE, MAY_BE_SET_ASIDE, SETTLED_COLUMNS, SET_ASIDE, isAligned } from './seededRowMatching';
 import { keptFromBefore, loadBaseline, madeDuringImport } from '../tenantImportFreshness';
 import { tenantImportScope, type TenantImportReport, type TenantImportScope } from '../types';
 import type { ApplierContext } from './context';
@@ -126,7 +129,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         const projection = core[entity] ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity];
         const key: Record<string, string> = { [projection.key]: id };
         // A record matched to a row that was already here: the row keeps its own values, unless they were replaced.
-        if (tenantImport && !('identity' in projection) && !isAligned(entity) && await context.wasThereBefore(trx, projection.table, id)) {
+        if (tenantImport && !('identity' in projection) && !isAligned(entity, payload) && await context.wasThereBefore(trx, projection.table, id)) {
           if (!await ownRows(own, projection.table).where(key).first(projection.key)) throw new Error(`Matched ${entity} record is gone`);
           continue;
         }
@@ -149,6 +152,11 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           for (const [column, target] of Object.entries(projection.columns)) {
             if ((projection.identity as readonly string[]).includes(target)) key[target] ??= payload[column];
           }
+        }
+        if (entity === 'tag_links' || entity === 'tag_references') {
+          const link = entity === 'tag_links' ? { types: TAG_TARGET_TYPES, type: 'tagged_type', id: 'tagged_id' } : { types: TAG_REFERRER_TYPES, type: 'referrer_type', id: 'referrer_id' };
+          key[link.type] = nativeTagOwner(link.types, payload.target_type) ?? '';
+          key[link.id] = await context.resolveReference(trx, payload.target_type, payload.target_id) ?? id;
         }
         const native = await ownRows(own, projection.table).where(key).first();
         if (!native) throw new Error(`Transfer relationship mismatch for ${entity} ${record.package_record_id}`);
@@ -189,6 +197,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (restored !== (profile ? await context.resolveReference(trx, 'billing_profiles', profile) : null)) throw new Error(`Billing profile mismatch for ${entity}`);
         }
         if (entity === 'workspaces') {
+          await assertTenantSettings(trx, context, payload);
           const policy = workspaceBillingPolicy(payload.extension_json);
           const settings = await own.table('default_billing_settings').first();
           // A source that never saved billing settings leaves the destination's as they are.
@@ -242,12 +251,13 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           for await (const chunk of await provider.getReadStream(native.storage_path)) hash.update(chunk);
           if (hash.digest('hex') !== payload.attachment.sha256) throw new Error('Restored file hash mismatch');
         }
+        const declared = (warning: string) => own.table('migration_record_outcomes')
+          .where({ ...job, migration_staged_record_id: record.migration_staged_record_id })
+          .whereRaw('warnings::text like ?', [`%${warning}%`]).first('attempt');
+        await assertDetails(trx, context, entity, payload, native, record.custom_field_values, declared);
         // A restored ticket keeps the day it was raised and the number the
         // source showed a human, or says on its outcome why it could not.
         if (entity === 'tickets') {
-          const declared = (warning: string) => own.table('migration_record_outcomes')
-            .where({ ...job, migration_staged_record_id: record.migration_staged_record_id })
-            .whereRaw('warnings::text like ?', [`%${warning}%`]).first('attempt');
           const dates = carriedTicketDates(payload);
           if (dates && comparable(native.entered_at, 'timestamp') !== comparable(dates.entered_at, 'timestamp')
             && !await declared('TICKET_SOURCE_DATES_UNUSABLE')) throw new Error('Transfer ticket opening date mismatch');
@@ -281,7 +291,8 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (payload[column] == null) {
             // What `workspaceAppliers` fills in because the database takes no such row without it.
             const filledIn = (NAMES_A_REVISION.has(entity) && native[target] === id) || (column === 'issuance_package_record_id' && unnamedPurchase({ ...native, issuance_id: null }));
-            if (financial && native[target] != null && !carried.has(target) && !filledIn) throw new Error(`Unexpected value for ${entity}.${column}`);
+            const later = AMP_210_COLUMNS[entity]?.includes(column); // an older package does not have it, and the database has a default
+            if (financial && !later && native[target] != null && !carried.has(target) && !filledIn) throw new Error(`Unexpected value for ${entity}.${column}`);
             continue;
           }
           if (kind === 'reference') continue;
@@ -332,6 +343,37 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
   await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
   await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
   return summary;
+}
+
+/** The fields 2.10 added to records outside billing: a package that has one says what is here, also when it says nothing. */
+async function assertDetails(trx: Knex.Transaction, context: ApplierContext, entity: string, payload: Record<string, any>, native: Record<string, any>,
+  named: Record<string, unknown> | null, declared: (warning: string) => PromiseLike<unknown>): Promise<void> {
+  const core = CORE_DETAIL_MAPPING[entity as AmpCoreDetailEntity];
+  const whole = (AMP_210_TABLES as readonly string[]).includes(entity);
+  const { table, columns } = (core ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity]) as { table: string; columns: Readonly<Record<string, string>> };
+  if ((AMP_BILLING_TABLES as readonly string[]).includes(entity) || !(core || whole || AMP_210_COLUMNS[entity])) return;
+  const info = await context.columns(trx, table);
+  for (const [column, target] of Object.entries(columns)) {
+    if (!(column in payload) || !(core || whole || AMP_210_COLUMNS[entity].includes(column)) || SETTLED_COLUMNS[entity]?.includes(target)) continue;
+    if (column === 'target_type' || column === 'target_id') continue; // the row was found by them
+    const { kind, target: referenced } = workspaceFields(entity)[column];
+    const packaged = payload[column], actual = native[target] ?? null;
+    if (packaged == null) {
+      if (column === 'sla_paused_at' && clockUnfinished(native) ? !actual : actual !== null && info[target]?.nullable) throw new Error(`Unexpected value for ${entity}.${column}`);
+      continue;
+    }
+    const expected = kind === 'reference' ? await context.resolveReference(trx, referenced as AmpEntityType, packaged)
+      : kind === 'json' ? jsonReferenceDocuments(entity).includes(column) ? await nativeJsonDocument(trx, context, column, packaged) : JSON.parse(packaged)
+        : comparable(AMP_CONTENT_COLUMNS[entity]?.includes(column) ? await nativeContent(trx, context, packaged) : packaged, kind);
+    if (isDeepStrictEqual(expected, kind === 'reference' || kind === 'json' ? actual : comparable(actual, kind))) continue;
+    if (column === 'asset_prefix' && await declared('ASSET_PREFIX_TAKEN')) continue;
+    throw new Error(`Transfer reconciliation failed for ${entity}.${column}`);
+  }
+  if (entity !== 'organizations' && entity !== 'tickets') return;
+  const kept = entity === 'tickets' ? native.attributes : native.properties;
+  for (const [name, value] of Object.entries(await nativeJsonDocument(trx, context, 'properties', JSON.stringify(named ?? {})) as Record<string, unknown>)) {
+    if (!isDeepStrictEqual(kept?.[name], value) && !['phone', 'description', 'source_category'].includes(name)) throw new Error(`Named value mismatch for ${entity}`);
+  }
 }
 
 /** What changed on the way, or was left out, so that the records fit here. */

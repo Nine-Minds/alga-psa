@@ -20,13 +20,13 @@ export const BLOCKING_AREAS = {
   price_list_drafts: { label: 'Prices waiting in unfinished price book imports', reason: 'stays behind; apply or discard the price book at the source, or import its file again here', tables: [
     'catalog_price_book_staged_prices'] },
   // The feeds behind these are reconnected at the destination; the prices, quantities and billing holds decided from them are not.
-  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', reason: 'planned for AMP 2.11; needs a way to bind the connections made at the destination', tables: [
+  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', reason: 'planned for a later minor; needs a way to bind the connections made at the destination', tables: [
     'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
     'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
     'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
     'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
     'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
-  contract_templates: { label: 'Contract templates and presets', reason: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy', tables: [
+  contract_templates: { label: 'Contract templates and presets', reason: 'planned for a later minor, after the buckets, blocks and discounts they copy', tables: [
     'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
     'contract_template_line_service_configuration', 'contract_template_line_service_fixed_config',
     'contract_template_line_service_hourly_config', 'contract_template_line_service_usage_config',
@@ -39,7 +39,6 @@ export const BLOCKING_AREAS = {
 
 /** Business records outside billing. Each is declared, and a transfer goes ahead only once the operator accepts doing without it. */
 export const ACCEPTABLE_AREAS = {
-  tags: { label: 'Tags', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
   opportunities: { label: 'Opportunities', tables: [
     'opportunities', 'opportunity_commitments', 'opportunity_evidence', 'opportunity_evidence_citations', 'opportunity_meeting_reviews',
     'opportunity_meeting_sessions', 'opportunity_qbr_triggers', 'opportunity_settings', 'opportunity_step_templates',
@@ -75,7 +74,6 @@ export const ACCEPTABLE_AREAS = {
     'asset_group_contacts', 'asset_audits', 'asset_audit_items', 'asset_checkout_settings', 'asset_statuses',
     'acceptance_requests', 'acceptance_decisions'] },
   software_licenses: { label: 'Software licenses', tables: ['software_licenses'] },
-  custom_fields: { label: 'Custom field definitions', tables: ['custom_fields', 'attribute_definitions'] },
   marketing: { label: 'Marketing campaigns and social posts', tables: [
     'marketing_campaigns', 'marketing_capture_forms', 'marketing_channels', 'marketing_contact_state', 'marketing_content',
     'marketing_engagements', 'marketing_sequences', 'marketing_sequence_steps', 'marketing_sequence_enrollments',
@@ -83,9 +81,11 @@ export const ACCEPTABLE_AREAS = {
   call_records: { label: 'Phone call and chat records', tables: ['telephony_call_records', 'telephony_call_artifacts', 'telephony_chat_records'] },
   assistant_chats: { label: 'AI Assistant conversations', tables: ['chats', 'messages'] },
   saved_views: { label: 'Custom reports and saved views', tables: ['custom_reports', 'list_views'] },
-  report_schedules: { label: 'Scheduled reports', tables: ['report_schedules', 'report_schedule_runs'] },
+  report_schedules: { label: 'Scheduled reports', tables: ['report_schedules'] },
+  report_runs: { label: 'Log of past report runs', tables: ['report_schedule_runs'] },
   email_setup: { label: 'Email templates and inbound email rules', tables: [
-    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults', 'email_sender_routes', 'email_sender_addresses'] },
+    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults'] },
+  email_senders: { label: 'Email sender addresses and their routing', tables: ['email_sender_addresses', 'email_sender_routes'] },
   notification_settings: { label: 'Notification settings', tables: [
     'notification_settings', 'tenant_notification_category_settings', 'tenant_notification_subtype_settings',
     'tenant_internal_notification_category_settings', 'tenant_internal_notification_subtype_settings'] },
@@ -103,6 +103,15 @@ export const ACCEPTABLE_AREAS = {
   marketplace_renewals: { label: 'Marketplace renewal window rules', tables: ['marketplace_renewal_window_rules'] },
   webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
 } as const satisfies Record<string, UncarriedArea>;
+
+/** Areas that stay at the source for good, and why. Any other one is not carried yet. */
+export const STAY_BEHIND_REASONS = {
+  webhooks: 'They hold signing secrets, which never leave a workspace.',
+  extensions: 'An extension is installed in each workspace separately, and its data belongs to that installation.',
+  monitoring_alerts: 'Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.',
+  email_senders: 'An address is verified for one workspace, and the routing depends on the verified addresses.',
+  report_runs: 'It only records past runs.',
+} as const satisfies Partial<Record<keyof typeof ACCEPTABLE_AREAS, string>>;
 
 /** Areas an older export declares and this build carries. Such an export still says what it left out, by area or by table. */
 export const RETIRED_AREAS = {
@@ -127,6 +136,8 @@ export const RETIRED_AREAS = {
   external_tax: { label: 'Imported external tax records', money: true, carriedSince: '2.9', tables: ['external_tax_imports'] },
   billing_access: { label: 'Portal access to billing profiles', money: true, carriedSince: '2.9', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
   suppliers: { label: 'Vendors and stock locations', money: false, carriedSince: '2.8', tables: ['vendors', 'stock_locations', 'product_inventory_settings'] },
+  tags: { label: 'Tags', money: false, carriedSince: '2.10', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
+  custom_fields: { label: 'Custom field definitions', money: false, carriedSince: '2.10', tables: ['custom_fields', 'attribute_definitions'] },
 } as const satisfies Record<string, UncarriedArea & { money: boolean; carriedSince: string }>;
 const retired = (money: boolean) => Object.entries(RETIRED_AREAS).filter(([, area]) => area.money === money).map(([key]) => key);
 /** Every area a package may declare as missing money, and every one it may declare as other records. */
@@ -187,6 +198,11 @@ export const UNCARRIED_DETAIL_LABELS = {
   opportunity: 'linked opportunity',
   work_link: 'link to the interaction, appointment request or opportunity step they belong to',
   check_out: 'link to the asset check-out or custody record',
+  asset_holder: 'who holds them',
+  inbound_defaults: 'inbound ticket defaults',
+  calendar: 'calendar they are on',
+  document_template: 'document template they were made from',
+  service_request: 'service request condition',
   additional_fields: 'additional fields',
 } as const;
 export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

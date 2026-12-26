@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { CURRENCY_OPTIONS } from '@alga-psa/core/constants/currency';
-import { cn } from '../lib/utils';
 import { SearchableSelect, SelectOption } from './SearchableSelect';
 
 export type CurrencyPickerOption = SelectOption;
@@ -20,6 +19,7 @@ interface CurrencyPickerProps {
   disabled?: boolean;
   required?: boolean;
   className?: string;
+  containerClassName?: string;
   size?: CurrencyPickerSize;
   dropdownMode?: 'inline' | 'overlay';
 }
@@ -34,6 +34,7 @@ export function CurrencyPicker({
   disabled = false,
   required = false,
   className,
+  containerClassName,
   size = 'md',
   dropdownMode = 'overlay',
 }: CurrencyPickerProps): React.JSX.Element {
@@ -47,8 +48,8 @@ export function CurrencyPicker({
       placeholder={placeholder}
       disabled={disabled}
       required={required}
-      // md keeps CustomSelect's trigger height so rows stay aligned with neighbouring fields
-      className={cn(size === 'md' && 'h-9', className)}
+      className={className}
+      containerClassName={containerClassName}
       size={size}
       dropdownMode={dropdownMode}
     />

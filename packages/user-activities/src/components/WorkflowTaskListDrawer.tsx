@@ -193,7 +193,7 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
             <div className="relative">
               <select
                 id="sort-field"
-                className="w-[180px] rounded-md border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm"
+                className="w-[180px] rounded-md border border-gray-300 bg-white h-control pl-3 pr-10 text-sm"
                 value={sortField}
                 onChange={(e) => handleSortFieldChange(e.target.value)}
               >

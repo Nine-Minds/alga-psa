@@ -977,7 +977,7 @@ const ContractTemplateDetail: React.FC = () => {
                     setIsEditingBasics(true);
                   }
                 }}
-                className="h-8 px-2 text-xs gap-1.5"
+                className="px-2 text-xs gap-1.5"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 {isEditingBasics
@@ -989,7 +989,7 @@ const ContractTemplateDetail: React.FC = () => {
                 size="sm"
                 variant={showSimulator ? "default" : "outline"}
                 onClick={() => setShowSimulator((value) => !value)}
-                className="h-8 gap-1.5 px-2 text-xs"
+                className="gap-1.5 px-2 text-xs"
               >
                 <Play className="h-3.5 w-3.5" />
                 {showSimulator
@@ -1474,7 +1474,7 @@ const ContractTemplateDetail: React.FC = () => {
                     setIsEditingGuidance(true);
                   }
                 }}
-                className="h-8 px-2 text-xs gap-1.5"
+                className="px-2 text-xs gap-1.5"
               >
                 <StickyNote className="h-3.5 w-3.5" />
                 {isEditingGuidance
@@ -1788,7 +1788,7 @@ const ContractTemplateDetail: React.FC = () => {
             size="sm"
             variant={showServicesEditor ? "default" : "ghost"}
             onClick={() => setShowServicesEditor((prev) => !prev)}
-            className="h-8 px-2 text-xs gap-1.5"
+            className="px-2 text-xs gap-1.5"
           >
             <Layers3 className="h-3.5 w-3.5" />
             {showServicesEditor

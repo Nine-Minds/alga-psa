@@ -210,7 +210,7 @@ export function TelephonyIntegrationSettings() {
               className="relative overflow-hidden transition-shadow hover:shadow-md"
               id={`telephony-provider-card-${provider.provider}`}
             >
-              <CardHeader className="space-y-3 p-4 pb-3">
+              <CardHeader className="p-4 pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <ProviderMark />
                   <TelephonyStatusBadge status={provider.status} />

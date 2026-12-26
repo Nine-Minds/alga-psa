@@ -294,7 +294,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.9.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.10.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
@@ -526,13 +526,14 @@ describe('AMP workspace replacement', () => {
         arrays.push(`${mapping.table}.${column}`);
         expect(workspaceFields(entity as AmpWorkspaceEntity)[field].kind, `${entity}.${field}`).toBe('json');
         const { rows: [{ type }] } = await db.raw(`SELECT format_type(atttypid, atttypmod) AS type FROM pg_attribute WHERE attrelid = ?::regclass AND attname = ?`, [mapping.table, column]);
-        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : ['in_app', 'email'];
+        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : type.startsWith('uuid') ? [randomUUID(), randomUUID()] : ['in_app', 'email'];
         // What the applier binds, against the column's own type.
         const { rows: [stored] } = await db.raw(`SELECT ?::${type} AS value`, [nativeJson(JSON.stringify(values), columns[column].type)]);
         expect(stored.value, `${mapping.table}.${column}`).toEqual(values);
       }
     }
-    expect(arrays.sort()).toEqual(['client_billing_settings.credit_expiration_notification_days', 'sla_notification_thresholds.channels']);
+    expect(arrays.sort()).toEqual(['checklist_template_apply_rules.client_ids', 'checklist_template_apply_rules.keywords', 'checklist_template_apply_rules.ticket_origins',
+      'client_billing_settings.credit_expiration_notification_days', 'interactions.tags', 'sla_notification_thresholds.channels']);
     expect(nativeJson('["a"]', 'jsonb')).toBe('["a"]');
     expect(() => nativeJson('{"a":1}', 'ARRAY')).toThrow();
   });

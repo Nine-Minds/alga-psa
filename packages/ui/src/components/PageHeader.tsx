@@ -43,7 +43,7 @@ export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, a
         <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
           {back}
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex min-h-control flex-wrap items-center gap-x-3 gap-y-1">
               <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold text-[rgb(var(--color-text-900))]">
                 {title}
               </h1>

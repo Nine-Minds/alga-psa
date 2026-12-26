@@ -1580,10 +1580,10 @@
   },
   "clientsGrid": {
     "itemLabel": "Kunden",
-    "itemsPerPage18": "18 Karten/Seite",
-    "itemsPerPage27": "27 Karten/Seite",
+    "itemsPerPage12": "12 Karten/Seite",
+    "itemsPerPage24": "24 Karten/Seite",
     "itemsPerPage36": "36 Karten/Seite",
-    "itemsPerPage9": "9 Karten/Seite"
+    "itemsPerPage48": "48 Karten/Seite"
   },
   "status": {
     "error": "Fehler",

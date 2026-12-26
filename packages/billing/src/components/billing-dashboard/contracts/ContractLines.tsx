@@ -1751,7 +1751,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           e.stopPropagation();
                           handleEditContractLine(line);
                         }}
-                        className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                        className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                         disabled={isReadOnly}
                       >
                         <Edit className="h-4 w-4 mr-1" />
@@ -1767,7 +1767,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             e.stopPropagation();
                             void openResetConfirmation(line);
                           }}
-                          className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                          className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                           disabled={isReadOnly || isPreparingReset || isResettingLine}
                         >
                           <RotateCcw className="h-4 w-4 mr-1" />
@@ -1787,7 +1787,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           if (!confirmed) return;
                           handleRemoveContractLine(line.contract_line_id);
                         }}
-                        className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         disabled={isReadOnly}
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
