@@ -62,6 +62,8 @@ function isProtectedLegacyAttempt(attempt: any, ownership: Awaited<ReturnType<ty
 }
 
 const UNRECORDED_STRIPE_OBSERVATION = 'stripe_observation_unrecorded';
+const LEGACY_FAILURE_DURING_CREDIT_HOLD = 'legacy_payment_failed_during_credit_hold';
+const HELD_LEGACY_FAILURE_OUTCOME = { status: 'failed', retryAt: null, hard: false } as const;
 
 export class AutopayService {
 
@@ -183,6 +185,8 @@ export class AutopayService {
   async reconcileLegacyProviderEvent(event: PaymentWebhookEvent): Promise<boolean> {
     if (!event.autopayAttemptId || event.provider !== 'stripe') return false;
     const attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: event.autopayAttemptId }).first();
+    if (attempt?.failure_code === LEGACY_FAILURE_DURING_CREDIT_HOLD &&
+        event.eventType === 'payment_intent.payment_failed') return true;
     if (attempt?.status !== 'processing' || attempt.submission_pending != null || attempt.submission_reservation != null) return false;
     const ownership = await this.readAutopayOwnership(attempt.invoice_id);
     if (!isProtectedLegacyAttempt(attempt, ownership)) return false;
@@ -681,6 +685,9 @@ export class AutopayService {
   private async createRetryUnderInvoiceLock(previousAttemptId: string, retryAtIso: string) {
     const previous = await this.table('invoice_autopay_attempts').where({ attempt_id: previousAttemptId }).forUpdate().first();
     if (!previous) throw new Error(`Auto-pay attempt ${previousAttemptId} does not exist`);
+    if (previous.failure_code === LEGACY_FAILURE_DURING_CREDIT_HOLD) {
+      throw new Error('Cannot retry a legacy payment that failed during initial credit recovery');
+    }
     if (previous.status === 'processing' && (previous.submission_pending != null ||
         isProtectedLegacyAttempt(previous, await this.readAutopayOwnership(previous.invoice_id)))) {
       throw new Error('Cannot retry while the recovered Stripe autopay outcome is unresolved');
@@ -707,6 +714,9 @@ export class AutopayService {
       '*', this.knex.raw('created_at::text as created_at_exact, updated_at::text as updated_at_exact'),
     );
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
+    if (attempt.status === 'failed' && attempt.failure_code === LEGACY_FAILURE_DURING_CREDIT_HOLD) {
+      return HELD_LEGACY_FAILURE_OUTCOME;
+    }
     if (attempt.status === 'failed' || attempt.status === 'requires_action') {
       const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
       const retryDays: number[] = Array.isArray(config?.settings?.autopayRetryDays) ? config.settings.autopayRetryDays : [3, 5, 7];
@@ -756,7 +766,10 @@ export class AutopayService {
       return unresolved;
     }
     if (intent === undefined || (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id)) return unresolved;
-    if (creditHeld && intent?.status !== 'succeeded') return unresolved;
+    const terminalFailure = intent?.status === 'requires_payment_method' || intent?.status === 'canceled';
+    const heldLegacyFailure = creditHeld && terminalFailure && intent.amount_received === 0 &&
+      attempt.payment_intent_id === intent.id;
+    if (creditHeld && intent?.status !== 'succeeded' && !heldLegacyFailure) return unresolved;
     if (!intent && reservation) {
       const age = Date.now() - Date.parse(reservation.reservedAt);
       if (age >= 0 && age < AUTOPAY_REPLAY_WINDOW_MS) {
@@ -788,8 +801,8 @@ export class AutopayService {
       const result = await this.completeAttempt(attempt, intent.id, Number(intent.amount_received || intent.amount), await PaymentService.create(this.tenantId), scope);
       return result.status === 'processing' ? unresolved : result;
     }
-    if (intent.status === 'requires_payment_method' || intent.status === 'canceled') {
-      const result = await this.failAttempt(attempt, { status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message }, scope);
+    if (terminalFailure) {
+      const result = await this.failAttempt(attempt, { status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message }, scope, heldLegacyFailure);
       return result.status === 'processing' ? unresolved : result;
     }
     if (reservation) await this.bindObservedIntent(attempt, reservation, intent.id, false);
@@ -1260,7 +1273,7 @@ export class AutopayService {
       const current = await attempt().first();
       const processing = current?.status === 'processing';
       if (processing && (ownership.initialCreditResolved || current.submission_pending != null)) return;
-      if (current?.status === 'succeeded' ||
+      if (current?.status === 'succeeded' || current?.failure_code === LEGACY_FAILURE_DURING_CREDIT_HOLD ||
           (current?.status === 'cancelled' && current.failure_code === 'no_intent_found' &&
             current.submission_pending == null && current.submission_reservation == null)) return;
       if (current?.status === 'scheduled' || processing) {
@@ -1414,7 +1427,7 @@ export class AutopayService {
     return permitted.filter((item) => item !== null);
   }
 
-  private async failAttempt(attempt: any, failure: any, scope = attempt.submission_reservation as AutopayHistoryScope | null) {
+  private async failAttempt(attempt: any, failure: any, scope = attempt.submission_reservation as AutopayHistoryScope | null, heldLegacyFailure = false) {
     const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
     const settings = (config?.settings ?? {}) as Record<string, any>;
     const retryDays: number[] = Array.isArray(settings.autopayRetryDays) ? settings.autopayRetryDays : [3, 5, 7];
@@ -1430,7 +1443,7 @@ export class AutopayService {
         query.where((intent) => intent.whereNull('payment_intent_id').orWhere({ payment_intent_id: failure.paymentIntentId || null }));
       }
       return query.update({ status, payment_intent_id: failure.paymentIntentId || null,
-        failure_code: failure.failureCode ?? null, failure_message: failure.message ?? null, decline_code: failure.declineCode ?? null,
+        failure_code: heldLegacyFailure ? LEGACY_FAILURE_DURING_CREDIT_HOLD : failure.failureCode ?? null, failure_message: failure.message ?? null, decline_code: failure.declineCode ?? null,
         processed_at: service.knex.fn.now(), updated_at: service.knex.fn.now() });
     };
     const updated = !scope && attempt.submission_pending == null ? await markFailed(this) : await this.knex.transaction(async (trx) => {
@@ -1441,9 +1454,12 @@ export class AutopayService {
         : guarded.table('invoice_autopay_attempts')
           .where({ attempt_id: attempt.attempt_id, invoice_id: attempt.invoice_id, status: 'processing' })
           .whereNull('submission_reservation');
+      // Lock and compare the exact bound intent again before allowing failure
+      // during the hold. A cleared or replaced binding requires fresh evidence.
+      if (heldLegacyFailure) claim.where({ payment_intent_id: failure.paymentIntentId });
       const current = await claim.clone().forUpdate().first();
       if (!invoice || !current) return 0;
-      if (scope && (!failure.paymentIntentId || !await guarded.observationScopeStillValid(attempt, scope, invoice) ||
+      if (scope && (!failure.paymentIntentId || !await guarded.observationScopeStillValid(attempt, scope, invoice, heldLegacyFailure) ||
           !await guarded.canResolveObservedIntent(trx, current, scope, failure.paymentIntentId, false))) return 0;
       if (failure.paymentIntentId && await guarded.table('invoice_payments')
         .where({ invoice_id: attempt.invoice_id, reference_number: failure.paymentIntentId }).where('amount', '>', 0).first('payment_id')) {
@@ -1453,6 +1469,9 @@ export class AutopayService {
     });
     if (updated !== 1) return this.outcomeForExistingAttempt(attempt.attempt_id,
       await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id }).first());
+    // The credit worker owns the next transition. The original gross attempt
+    // is terminal and cannot schedule a retry or trigger a payment request.
+    if (heldLegacyFailure) return HELD_LEGACY_FAILURE_OUTCOME;
     if (shouldParkPaymentMethod(failure.failureCode, failure.declineCode, hard, failure.status === 'requires_action')) await this.table('payment_methods').where({ payment_method_id: attempt.payment_method_id }).update({ status: 'requires_update', updated_at: this.knex.fn.now() });
     const invoice = await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
     const failureAt = new Date().toISOString();
