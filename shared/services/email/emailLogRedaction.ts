@@ -87,7 +87,8 @@ function readHeader(headers: unknown, name: string): string | undefined {
 /**
  * `message` and `stack` are free text and are kept because support needs them.
  * `config`, `request`, `cause` and response bodies are never read, apart from the
- * OAuth `error` code.
+ * OAuth `error` code. That free text makes this unsafe for errors from queries that
+ * bind secrets.
  */
 export function describeErrorForLog(error: unknown): ErrorLogSummary {
   if (error === null || typeof error !== 'object') {
