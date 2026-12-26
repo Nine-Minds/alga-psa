@@ -8,6 +8,11 @@ vi.mock('@alga-psa/notifications/actions', () => ({
 vi.mock('../../../utils/notificationLinkResolver', () => ({
   resolveNotificationLinks: vi.fn(async () => ({ internalUrl: '/msp/tickets/x', portalUrl: null })),
 }));
+// Ticket access is not the subject here: every candidate may read the ticket.
+vi.mock('../../../notifications/boardNotificationAudience', () => ({
+  filterUserIdsWhoCanReadTicket: async (_db: any, _tenant: string, _ticketId: string, userIds: string[]) => userIds,
+  filterRecipientsWhoCanReadTicket: async (_db: any, _tenant: string, _ticketId: string, recipients: any[]) => recipients,
+}));
 vi.mock('@alga-psa/db', async () => {
   const actual: any = await vi.importActual('@alga-psa/db').catch(() => ({}));
   return {

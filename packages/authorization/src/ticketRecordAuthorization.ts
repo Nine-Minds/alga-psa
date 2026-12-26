@@ -177,7 +177,8 @@ export interface TicketRecordRow {
   attributes?: Record<string, unknown> | null;
 }
 
-async function resolveTicketRecord(
+/** The authorization columns of one ticket, for callers that pass `ticketRow` to evaluate many users. */
+export async function loadTicketRecordRow(
   trx: Conn,
   tenant: string,
   ticketId: string,
@@ -253,7 +254,7 @@ export async function authorizeTicketRecordAccess(input: {
   proposed?: TicketProposedPlacement;
 }): Promise<TicketRecordRow> {
   const ticket =
-    input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
+    input.ticketRow ?? (await loadTicketRecordRow(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
     throw new Error('Ticket not found');
   }
