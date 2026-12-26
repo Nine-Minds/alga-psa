@@ -7,13 +7,16 @@ const mocks = vi.hoisted(() => ({
   getTenantSecret: vi.fn(),
   getMicrosoftEmailSetupMetadataInternal: vi.fn(),
   storeMicrosoftEmailOAuthNonce: vi.fn(),
+  storeOAuthNonce: vi.fn(),
+  user: {} as { user_id: string; user_type?: string },
+  provider: {} as { id: string; provider_type: string } | undefined,
 }));
 
 vi.mock("@alga-psa/auth", () => ({
   withAuth:
     (fn: any) =>
     async (...args: any[]) =>
-      fn({ user_id: "user-1" }, { tenant: "tenant-1" }, ...args),
+      fn(mocks.user, { tenant: "tenant-1" }, ...args),
 }));
 
 vi.mock("@alga-psa/auth/rbac", () => ({
@@ -31,7 +34,7 @@ vi.mock("@alga-psa/db", () => ({
   createTenantKnex: async () => ({ knex: {} }),
   tenantDb: () => ({
     table: () => ({
-      where: () => ({ first: async () => ({ id: "provider-1" }) }),
+      where: () => ({ first: async () => mocks.provider }),
     }),
   }),
 }));
@@ -61,6 +64,16 @@ vi.mock("../../lib/microsoftEmailIssuerSelection", () => ({
     REPLAYED_STATE: "ms_email_replayed_state",
     CALLBACK_PERSISTENCE_FAILED: "ms_email_callback_persistence_failed",
   },
+}));
+
+vi.mock("../../utils/oauth/oauthNonceStore", () => ({
+  getOAuthStateSigningSecret: async () => process.env.NEXTAUTH_SECRET || null,
+  storeOAuthNonce: mocks.storeOAuthNonce,
+  consumeOAuthNonce: async () => true,
+}));
+
+vi.mock("@alga-psa/shared/services/email/providers/googleMailboxOAuthClient", () => ({
+  resolveGoogleMailboxOAuthClient: async () => ({ clientId: "google-client", clientSecret: "google-secret" }),
 }));
 
 vi.mock("../../utils/email/microsoftEmailOAuthStateStore", () => ({
@@ -101,6 +114,8 @@ const profileResolution = {
 describe("initiateEmailOAuth Microsoft explicit issuer selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.user = { user_id: "user-1", user_type: "internal" };
+    mocks.provider = { id: "provider-1", provider_type: "microsoft" };
     mocks.hasPermission.mockResolvedValue(true);
     mocks.getAppSecret.mockResolvedValue(null);
     mocks.getTenantSecret.mockResolvedValue(null);
@@ -232,5 +247,73 @@ describe("initiateEmailOAuth Microsoft explicit issuer selection", () => {
     if (result.success) return;
     expect(result.errorCode).toBe("ms_email_missing_email_capability");
     expect(result.error).toContain("not enabled for Outlook email");
+  });
+});
+
+describe("initiateEmailOAuth Google", () => {
+  const redirectUri = "https://psa.example.com/api/auth/google/callback";
+  const initiate = (params: Record<string, unknown> = {}) =>
+    initiateEmailOAuth({ provider: "google", providerId: "provider-1", redirectUri, ...params });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.user = { user_id: "user-1", user_type: "internal" };
+    mocks.provider = { id: "provider-1", provider_type: "google" };
+    mocks.hasPermission.mockImplementation(
+      async (_user: unknown, resource: string, action: string) =>
+        resource === "ticket_settings" && action === "update",
+    );
+    mocks.getAppSecret.mockResolvedValue(null);
+    process.env.NEXT_PUBLIC_BASE_URL = "https://psa.example.com";
+    process.env.NEXTAUTH_SECRET = "test-state-signing-secret";
+  });
+
+  async function expectRefused(params: Record<string, unknown> = {}) {
+    const result = await initiate(params);
+    expect(result.success).toBe(false);
+    expect(mocks.storeOAuthNonce).not.toHaveBeenCalled();
+  }
+
+  it("issues signed state to an internal user with only ticket_settings:update", async () => {
+    const result = await initiate();
+
+    expect(result).toMatchObject({ success: true });
+    if (!result.success) return;
+    expect(result.state.split(".")).toHaveLength(2);
+    expect(new URL(result.authUrl).searchParams.get("state")).toBe(result.state);
+    expect(mocks.storeOAuthNonce).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["client"], [undefined]])("refuses a user whose type is %s", async (userType) => {
+    mocks.user = { user_id: "user-1", user_type: userType };
+    await expectRefused();
+  });
+
+  it("refuses a user without ticket_settings:update", async () => {
+    mocks.hasPermission.mockResolvedValue(false);
+    await expectRefused();
+  });
+
+  it("requires a provider ID", async () => {
+    await expectRefused({ providerId: undefined });
+  });
+
+  it("refuses a Microsoft provider ID", async () => {
+    mocks.provider = { id: "provider-1", provider_type: "microsoft" };
+    await expectRefused();
+  });
+
+  it("refuses a provider ID the tenant does not have", async () => {
+    mocks.provider = undefined;
+    await expectRefused();
+  });
+
+  it("refuses a foreign redirect URI", async () => {
+    await expectRefused({ redirectUri: "https://evil.example/api/auth/google/callback" });
+  });
+
+  it("fails instead of issuing unsigned state when there is no signing secret", async () => {
+    delete process.env.NEXTAUTH_SECRET;
+    await expectRefused();
   });
 });

@@ -50,7 +50,7 @@ export function GmailProviderForm({
   const [error, setError] = useState<string | null>(null);
   const [setupWarnings, setSetupWarnings] = useState<string[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const { oauthStatus, oauthData, autoSubmitCountdown, openOAuthPopup, cancelAutoSubmit, setOauthStatus } = useOAuthPopup<any>({ provider: 'google', countdownSeconds: 0 });
+  const { oauthStatus, autoSubmitCountdown, openOAuthPopup, cancelAutoSubmit, setOauthStatus } = useOAuthPopup<any>({ provider: 'google', countdownSeconds: 0 });
   const [defaultsOptions, setDefaultsOptions] = useState<{ value: string; label: string }[]>([]);
   const [googleConfigReady, setGoogleConfigReady] = useState(false);
 
@@ -119,7 +119,7 @@ export function GmailProviderForm({
     return () => window.removeEventListener('inbound-defaults-updated', onUpdate as any);
   }, []);
 
-  const onSubmit = async (data: GmailProviderFormData, providedOauthData?: any) => {
+  const onSubmit = async (data: GmailProviderFormData) => {
     setHasAttemptedSubmit(true);
     
     // Check if form is valid
@@ -131,18 +131,6 @@ export function GmailProviderForm({
     try {
       setLoading(true);
       setError(null);
-
-      // Use provided OAuth data if available, otherwise fall back to state
-      const activeOauthData = providedOauthData || oauthData;
-
-      // Debug OAuth data
-      console.log('🔧 Submitting Gmail provider with OAuth data:', {
-        hasProvidedOauthData: !!providedOauthData,
-        hasStateOauthData: !!oauthData,
-        hasActiveOauthData: !!activeOauthData,
-        activeOauthDataKeys: activeOauthData ? Object.keys(activeOauthData) : 'N/A',
-        activeOauthData: activeOauthData
-      });
 
       const payload = {
         tenant,
@@ -158,18 +146,11 @@ export function GmailProviderForm({
           client_secret: null,
           auto_process_emails: data.autoProcessEmails,
           label_filters: data.labelFilters ? data.labelFilters.split(',').map(l => l.trim()) : ['INBOX'],
-          max_emails_per_sync: data.maxEmailsPerSync,
-          // Include OAuth tokens if available from authorization
-          ...(activeOauthData && {
-            access_token: activeOauthData.accessToken,
-            refresh_token: activeOauthData.refreshToken,
-            token_expires_at: activeOauthData.expiresAt
-          })
+          max_emails_per_sync: data.maxEmailsPerSync ?? 50,
+          // The OAuth callback stores the tokens; they never pass through the browser.
         }
 
       }
-
-      console.log('📤 Final payload being sent:', JSON.stringify(payload, null, 2));
 
       // After OAuth, run automation once to set up Pub/Sub + watch
       const result = isEditing
@@ -270,15 +251,18 @@ export function GmailProviderForm({
       });
 
       if (!oauthResult.success) {
-        throw new Error((oauthResult as { success: false; error: string }).error || t('forms.gmail.validation.oauthInitiateFailed', { defaultValue: 'Failed to initiate OAuth' }));
+        // Show the server's reason (e.g. the application is open at another address).
+        setOauthStatus('error');
+        setError((oauthResult as { success: false; error: string }).error || t('forms.gmail.validation.oauthInitiateFailed', { defaultValue: 'Failed to initiate OAuth' }));
+        return;
       }
       const { authUrl } = oauthResult;
 
       // Open popup and handle callback + auto-submit
       openOAuthPopup(authUrl, {
         onAfterSuccess: () => {},
-        onAutoSubmit: (oauthDataForSubmit) => {
-          form.handleSubmit((data) => onSubmit(data, oauthDataForSubmit))();
+        onAutoSubmit: () => {
+          form.handleSubmit((data) => onSubmit(data))();
         },
         onError: (message) => setError(message),
       });

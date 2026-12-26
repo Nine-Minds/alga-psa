@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import {
   generateGoogleAuthUrl,
   generateNonce,
   OAuthState
 } from '@/utils/email/oauthHelpers';
+import { issueGoogleEmailOAuthState } from '@alga-psa/integrations/utils/email/googleEmailOAuthState';
+import { resolveGoogleEmailRedirectUri } from '@alga-psa/integrations/utils/email/googleEmailRedirectUri';
+import { tenantDb } from '@alga-psa/db';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
 import { createTenantKnex } from '@/lib/db';
 import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
@@ -49,28 +51,28 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Get OAuth credentials - use hosted credentials for EE or tenant-specific secrets for CE
-    const secretProvider = await getSecretProviderInstance();
-    let clientId: string | null = null;
-    let effectiveRedirectUri = redirectUri;
+    // Only Google flows from here. The provider record must exist first so the
+    // callback has somewhere to store the tokens.
+    const providerId = typeof body.providerId === 'string' ? body.providerId : '';
+    if (!providerId) {
+      return NextResponse.json({ error: 'providerId is required for Google' }, { status: 400 });
+    }
+    const providerRow = await tenantDb(knex, tenant).table('email_providers').where({ id: providerId }).first();
+    if (!providerRow || providerRow.provider_type !== 'google') {
+      return NextResponse.json({ error: 'Invalid providerId for tenant' }, { status: 400 });
+    }
 
-    // Microsoft was rejected above: only Google flows through this unsigned
-    // HTTP initiate, and Google is always tenant-owned (CE and EE) — no
-    // fallback to app-level secrets.
+    const redirect = await resolveGoogleEmailRedirectUri(redirectUri);
+    if (redirect.refusal) {
+      return NextResponse.json({ error: redirect.refusal }, { status: 400 });
+    }
+
+    // Google is always tenant-owned (CE and EE): no fallback to app-level secrets.
+    let clientId: string | null = null;
     try {
       clientId = (await resolveGoogleMailboxOAuthClient({ tenant: user.tenant })).clientId;
     } catch {
       clientId = null;
-    }
-
-    if (!effectiveRedirectUri) {
-      const base =
-        process.env.NEXT_PUBLIC_BASE_URL ||
-        (await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')) ||
-        process.env.NEXTAUTH_URL ||
-        (await secretProvider.getAppSecret('NEXTAUTH_URL')) ||
-        'http://localhost:3000';
-      effectiveRedirectUri = `${base}/api/auth/${provider}/callback`;
     }
 
     if (!clientId) {
@@ -83,25 +85,29 @@ export async function POST(request: NextRequest) {
     const state: OAuthState = {
       tenant: user.tenant,
       userId: user.user_id,
-      providerId: body.providerId,
-      redirectUri: effectiveRedirectUri || `${await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')}/api/auth/${provider}/callback`,
+      providerId,
+      redirectUri: redirect.redirectUri,
       timestamp: Date.now(),
       nonce: generateNonce(),
       hosted: false
     };
 
-    // Generate authorization URL
-    const authUrl = generateGoogleAuthUrl(
+    // Signed, expiring, single-use state bound to the initiating user, provider
+    // record, OAuth client and redirect URI (verified by the Google callback).
+    const signedState = await issueGoogleEmailOAuthState({
+      tenant: user.tenant,
+      userId: user.user_id,
+      providerId,
       clientId,
-      state.redirectUri,
-      state
-    );
+      redirectUri: state.redirectUri,
+    });
+    const authUrl = generateGoogleAuthUrl(clientId, state.redirectUri, state, undefined, signedState);
 
     return NextResponse.json({
       success: true,
       authUrl,
       provider,
-      state: Buffer.from(JSON.stringify(state)).toString('base64')
+      state: signedState
     });
 
   } catch (error: any) {
