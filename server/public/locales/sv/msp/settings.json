@@ -69,7 +69,8 @@
     "description": "Hantera organisationsnamnet och välj vilken kundpost som representerar ditt eget företag. Kundens uppgifter visas på fakturor, offerter och i kommunikation med kunder.",
     "fields": {
       "organizationName": {
-        "label": "Organisationsnamn"
+        "label": "Organisationsnamn",
+        "help": "Organisationens namn i AlgaPSA: ditt team ser det vid inloggning och dina kunder ser det i e-postmeddelanden, till exempel enkätförfrågningar."
       },
       "defaultTimezone": {
         "label": "Standardtidszon",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Bokningar är nu tillgängliga i kundportalen",
       "appointmentsDisabled": "Bokningar är nu dolda i kundportalen",
       "updateFailed": "Det gick inte att uppdatera kundportalens funktioner",
-      "invitationValidityLabel": "Inbjudans giltighet",
       "invitationValidityHelp": "Hur länge en inbjudningslänk till kundportalen går att använda. Gäller inbjudningar som skickas från och med nu; redan skickade inbjudningar behåller den period de skickades med. När en inbjudan skickas igen får den hela perioden på nytt.",
-      "invitationValidityOption_one": "{{count}} dag",
-      "invitationValidityOption_other": "{{count}} dagar",
-      "invitationValidityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
-      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar",
       "reportsLabel": "Rapporter",
       "reportsHelp": "Visar kunderna ett avsnitt Rapporter med de rapporter du väljer.",
       "reportsPermissionHint": "En portalroll behöver även behörigheten för varje rapport (Säkerhet → Behörigheter, vyn Kundportal). Timmar och förbetalt saldo kräver även faktureringsåtkomst.",

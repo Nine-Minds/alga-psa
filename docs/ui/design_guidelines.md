@@ -51,6 +51,8 @@ controls is square: `h-control w-control p-0`. A loading placeholder of a contro
 same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
+A row of tabs (`CustomTabs`) and the options of a `ViewSwitcher` go to a second line in a
+narrow window.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
 
@@ -144,9 +146,19 @@ subject inside a section, under a line.
 - **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
   filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
   controls side by side without it.
+- **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  a control no width class. A dropdown is wider only when its chosen text is longer, so that no
+  language is cut. In a `SettingsRow` the dropdowns share the line, each up to that width. Free text
+  (a name, an address, a domain, a key) fills the column, and so does the time zone picker: its
+  value names the zone and its current time, and its list opens in place. A text field for a short
+  value, such as "30, 7, 1", takes `w-short-control`.
 - **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
   `className="justify-start"`, or a `SettingsRow` when the button has its own label.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
+- **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
+  every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
+  longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
 - **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
 - **`tone="danger"`** marks a group that deletes or disconnects something.
 

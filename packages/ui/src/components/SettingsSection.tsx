@@ -6,6 +6,7 @@ import { cn } from '../lib/utils';
 import { Card, CardDescription, CardTitle } from './Card';
 import { Label } from './Label';
 import { Switch } from './Switch';
+import '../styles/settings-section.css';
 
 /** The sections of a settings page, one block apart. */
 export function SettingsSections({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -80,7 +81,8 @@ export function SettingsSection({
             <div className="flex flex-wrap items-center gap-toolbar">{actions}</div>
           </div>
         ) : heading}
-        {open ? <div className="min-w-0 space-y-field">{children}</div> : null}
+        {/* `data-settings-group` gives the dropdowns, dates and number fields their one width. */}
+        {open ? <div className="min-w-0 space-y-field" data-settings-group>{children}</div> : null}
       </div>
     </Card>
   );
@@ -147,6 +149,7 @@ export function SettingsPart({ title, help, children }: { title: React.ReactNode
  * Controls in one row: a field and its button, filters, the buttons of a group. A labelled
  * control and a bare button end on the same line, and a narrow row wraps. Two controls that
  * stand beside each other always stand in this row, so nothing else sets their distance.
+ * In a group its dropdowns share the line, each up to the one width of a short control.
  */
 export function SettingsRow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (

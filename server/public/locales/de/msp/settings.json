@@ -69,7 +69,8 @@
     "description": "Verwalten Sie Ihren Organisationsnamen und legen Sie fest, welcher Kundendatensatz Ihr eigenes Unternehmen darstellt. Die Daten dieses Kunden erscheinen auf Rechnungen, Angeboten und in der Kundenkommunikation.",
     "fields": {
       "organizationName": {
-        "label": "Organisationsname"
+        "label": "Organisationsname",
+        "help": "Der Name Ihrer Organisation in AlgaPSA: Ihr Team sieht ihn bei der Anmeldung, Ihre Kunden sehen ihn in E-Mails wie Umfrageeinladungen."
       },
       "defaultTimezone": {
         "label": "Standardzeitzone",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Termine sind jetzt im Kundenportal verfügbar",
       "appointmentsDisabled": "Termine sind jetzt im Kundenportal ausgeblendet",
       "updateFailed": "Die Funktionen des Kundenportals konnten nicht aktualisiert werden",
-      "invitationValidityLabel": "Gültigkeit der Einladung",
       "invitationValidityHelp": "Wie lange ein Einladungslink für das Kundenportal nutzbar bleibt. Gilt für ab jetzt versendete Einladungen; bereits versendete Einladungen behalten ihren bisherigen Zeitraum. Beim erneuten Senden erhält eine Einladung wieder den vollen Zeitraum.",
-      "invitationValidityOption_one": "{{count}} Tag",
-      "invitationValidityOption_other": "{{count}} Tage",
-      "invitationValidityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
-      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig",
       "reportsLabel": "Berichte",
       "reportsHelp": "Zeigt Kunden einen Berichtsbereich mit den ausgewählten Berichten.",
       "reportsPermissionHint": "Eine Portalrolle benötigt außerdem die Berechtigung für jeden Bericht (Sicherheit → Berechtigungen, Ansicht Kundenportal). Für Stunden und Guthaben ist zusätzlich Abrechnungszugriff nötig.",

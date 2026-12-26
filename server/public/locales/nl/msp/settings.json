@@ -69,7 +69,8 @@
     "description": "Beheer uw organisatienaam en kies welke klantregistratie uw eigen bedrijf vertegenwoordigt. De gegevens van die klant verschijnen op facturen, offertes en communicatie naar klanten.",
     "fields": {
       "organizationName": {
-        "label": "Organisatienaam"
+        "label": "Organisatienaam",
+        "help": "De naam van uw organisatie in AlgaPSA: uw team ziet deze bij het inloggen en uw klanten zien deze in e-mails, zoals enquêteverzoeken."
       },
       "defaultTimezone": {
         "label": "Standaard tijdzone",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Afspraken zijn nu beschikbaar in het klantenportaal",
       "appointmentsDisabled": "Afspraken zijn nu verborgen in het klantenportaal",
       "updateFailed": "De functies van het klantenportaal konden niet worden bijgewerkt",
-      "invitationValidityLabel": "Geldigheid van de uitnodiging",
       "invitationValidityHelp": "Hoe lang een uitnodigingslink voor het klantenportaal bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode.",
-      "invitationValidityOption_one": "{{count}} dag",
-      "invitationValidityOption_other": "{{count}} dagen",
-      "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
-      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
       "reportsLabel": "Rapporten",
       "reportsHelp": "Toont klanten een sectie Rapporten met de geselecteerde rapporten.",
       "reportsPermissionHint": "Een portaalrol heeft daarnaast de permissie voor elk rapport nodig (Beveiliging → Permissies, weergave Klantportaal). Voor uren en vooruitbetaald saldo is ook facturatietoegang nodig.",

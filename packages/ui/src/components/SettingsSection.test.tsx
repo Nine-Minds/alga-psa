@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
+import postcss, { type Rule } from 'postcss';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import CustomSelect from './CustomSelect';
+import { Input } from './Input';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
 import { SettingsFact, SettingsFacts, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
@@ -73,6 +78,56 @@ describe('SettingsRow', () => {
     const row = screen.getByRole('button').parentElement!;
     expect(row).toHaveClass('flex', 'flex-wrap', 'items-end', 'gap-toolbar');
     expect(row).toHaveAttribute('data-settings-row');
+  });
+});
+
+describe('the width of a short control', () => {
+  const css = postcss.parse(readFileSync(resolve(__dirname, '../styles/settings-section.css'), 'utf8'));
+  const styleOf = (element: Element) => {
+    const style: Record<string, string> = {};
+    css.walkRules((rule: Rule) => {
+      if (element.matches(rule.selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
+    });
+    return style;
+  };
+  const dropdown = (id: string) => <CustomSelect id={id} value="7" options={[{ value: '7', label: '7 days' }]} onValueChange={vi.fn()} />;
+
+  it('is one for dropdowns and numbers in a group, and leaves text fields the full column', () => {
+    render(
+      <>
+        <SettingsSection title="Invitations">
+          {dropdown('validity')}
+          <Input id="days" type="number" />
+          <Input id="name" />
+        </SettingsSection>
+        {dropdown('outside')}
+      </>,
+    );
+    const style = (id: string) => styleOf(document.getElementById(id)!);
+    expect(style('validity')).toEqual({
+      width: 'fit-content',
+      'min-width': 'min(100%, var(--ui-short-control-width))',
+      'max-width': '100%',
+    });
+    expect(style('days')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
+    expect(style('name')).toEqual({});
+    expect(style('outside')).toEqual({});
+  });
+
+  it('lets the dropdowns of a row share the line up to that width', () => {
+    render(<SettingsSection title="Queue"><SettingsRow>{dropdown('status')}<button>Refresh</button></SettingsRow></SettingsSection>);
+    expect(styleOf(document.getElementById('status-container')!)).toEqual({
+      flex: '1 1 10rem',
+      'min-width': '0',
+      'max-width': 'var(--ui-short-control-width)',
+    });
+    expect(styleOf(screen.getByRole('button', { name: 'Refresh' }))).toEqual({});
+  });
+
+  it('leaves the toolbar of a list alone', () => {
+    render(<SettingsRow>{dropdown('status')}</SettingsRow>);
+    expect(styleOf(document.getElementById('status')!)).toEqual({});
+    expect(styleOf(document.getElementById('status-container')!)).toEqual({});
   });
 });
 

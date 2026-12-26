@@ -221,7 +221,10 @@ const GeneralSettings = () => {
   return (
     <>
       <SettingsSections>
-        <SettingsSection title={t('general.fields.organizationName.label')}>
+        <SettingsSection
+          title={t('general.fields.organizationName.label')}
+          description={t('general.fields.organizationName.help')}
+        >
           <Input
             id="tenantName"
             aria-label={t('general.fields.organizationName.label')}
@@ -285,52 +288,54 @@ const GeneralSettings = () => {
               ) : t('dashboardWelcome.noCompany')}
             />
           )}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('general.clients.table.name')}</TableHead>
-                <TableHead>{t('general.clients.table.default')}</TableHead>
-                <TableHead>{t('general.clients.table.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell>
-                    <label htmlFor={`default-client-radio-${client.id}`} className="cursor-pointer inline-flex items-center gap-2">
-                      {client.name}
-                      {client.isDefault && (
-                        <Badge variant="success" size="sm">{t('general.clients.yourCompanyBadge')}</Badge>
-                      )}
-                    </label>
-                  </TableCell>
-                  <TableCell>
-                    <input
-                      type="radio"
-                      name="default-client"
-                      id={`default-client-radio-${client.id}`}
-                      checked={client.isDefault}
-                      onChange={() => setPendingDefaultClient({ id: client.id, name: client.name })}
-                      className="h-4 w-4 border-gray-300 text-primary-500 focus:ring-2 focus:ring-primary-500 focus:ring-offset-0 focus-visible:outline-none focus:outline-none cursor-pointer"
-                      style={{
-                        accentColor: 'rgb(var(--color-primary-500))',
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      id={`remove-client-button-${client.id}`}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleRemoveClient(client.id)}
-                    >
-                      <Trash className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('general.clients.table.name')}</TableHead>
+                  <TableHead>{t('general.clients.table.default')}</TableHead>
+                  <TableHead>{t('general.clients.table.actions')}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {clients.map((client) => (
+                  <TableRow key={client.id}>
+                    <TableCell>
+                      <label htmlFor={`default-client-radio-${client.id}`} className="cursor-pointer inline-flex items-center gap-2">
+                        {client.name}
+                        {client.isDefault && (
+                          <Badge variant="success" size="sm">{t('general.clients.yourCompanyBadge')}</Badge>
+                        )}
+                      </label>
+                    </TableCell>
+                    <TableCell>
+                      <input
+                        type="radio"
+                        name="default-client"
+                        id={`default-client-radio-${client.id}`}
+                        checked={client.isDefault}
+                        onChange={() => setPendingDefaultClient({ id: client.id, name: client.name })}
+                        className="h-4 w-4 border-gray-300 text-primary-500 focus:ring-2 focus:ring-primary-500 focus:ring-offset-0 focus-visible:outline-none focus:outline-none cursor-pointer"
+                        style={{
+                          accentColor: 'rgb(var(--color-primary-500))',
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        id={`remove-client-button-${client.id}`}
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveClient(client.id)}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <SettingsRow>
             <ClientPicker
               id="tenant-client-picker"
@@ -343,7 +348,6 @@ const GeneralSettings = () => {
               clientTypeFilter={clientTypeFilter}
               onClientTypeFilterChange={setClientTypeFilter}
               placeholder={t('general.clients.placeholder')}
-              fitContent={true}
             />
             <Button
               onClick={handleAddClient}

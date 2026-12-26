@@ -69,7 +69,8 @@
     "description": "Administre el nombre de su organización y elija qué registro de cliente representa a su propia empresa. Los datos de ese cliente aparecen en facturas, cotizaciones y comunicaciones dirigidas a los clientes.",
     "fields": {
       "organizationName": {
-        "label": "Nombre de la organización"
+        "label": "Nombre de la organización",
+        "help": "El nombre de su organización en AlgaPSA: su equipo lo ve al iniciar sesión y sus clientes lo ven en correos electrónicos como las solicitudes de encuesta."
       },
       "defaultTimezone": {
         "label": "Zona horaria predeterminada",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Las citas ya están disponibles en el portal del cliente",
       "appointmentsDisabled": "Las citas ahora están ocultas en el portal del cliente",
       "updateFailed": "No se pudieron actualizar las funciones del portal del cliente",
-      "invitationValidityLabel": "Validez de la invitación",
       "invitationValidityHelp": "Cuánto tiempo sigue siendo utilizable un enlace de invitación al portal del cliente. Se aplica a las invitaciones enviadas de ahora en adelante; las invitaciones ya enviadas conservan el período con el que se enviaron. Al reenviar una invitación, esta recibe de nuevo el período completo.",
-      "invitationValidityOption_one": "{{count}} día",
-      "invitationValidityOption_other": "{{count}} días",
-      "invitationValidityUpdated_one": "Las nuevas invitaciones serán válidas durante {{count}} día",
-      "invitationValidityUpdated_other": "Las nuevas invitaciones serán válidas durante {{count}} días",
       "reportsLabel": "Informes",
       "reportsHelp": "Muestra a los clientes una sección de Informes con los informes que seleccione.",
       "reportsPermissionHint": "Un rol del portal también necesita el permiso de cada informe (Seguridad → Permisos, vista Portal de clientes). Las horas y la bolsa de horas requieren además acceso a facturación.",

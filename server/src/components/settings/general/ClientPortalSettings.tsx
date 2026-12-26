@@ -58,6 +58,7 @@ import { customThemePresetFor, type CustomThemeTokens } from '@alga-psa/tenancy/
 import { useBranding } from '@alga-psa/tenancy/components/providers/BrandingProvider';
 import ClientPortalDomainSettings from './ClientPortalDomainSettings';
 import { CopyClientPortalLinkButton } from './CopyClientPortalLinkButton';
+import { InvitationValiditySelect, useInvitationValidity } from './InvitationValidity';
 import SignInPagePreview from './SignInPagePreview';
 import { getPortalDomainStatusAction } from '@alga-psa/tenancy/actions/tenant-actions/portalDomainActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -71,7 +72,6 @@ import {
   DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS,
   type ClientPortalFeatureSettings,
 } from '@alga-psa/client-portal/lib/clientPortalFeatureSettings';
-import { DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS } from '@alga-psa/portal-shared/lib/portalInvitationValidity';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES, TIER_LABELS } from '@alga-psa/types';
 import { useTier } from '@/context/TierContext';
 
@@ -212,11 +212,12 @@ const ClientPortalSettings = () => {
   const [portalReports, setPortalReports] = useState<PortalReportSettings>(
     () => pickPortalReportSettings(DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS),
   );
-  const [invitationValidityDays, setInvitationValidityDays] = useState(
-    DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS,
-  );
+  const invitationValidity = useInvitationValidity('portal');
+  const { setDays: setInvitationValidityDays } = invitationValidity;
   const [portalFeaturesLoading, setPortalFeaturesLoading] = useState(true);
-  const [portalFeaturesSaving, setPortalFeaturesSaving] = useState(false);
+  const [portalSwitchSaving, setPortalSwitchSaving] = useState(false);
+  // One stored record holds the switches and the validity, so one save at a time.
+  const portalFeaturesSaving = portalSwitchSaving || invitationValidity.saving;
   const reportChoicesDisabled = portalFeaturesLoading || portalFeaturesSaving || !portalReports.reportsEnabled;
   const serviceSummarySectionsDisabled =
     reportChoicesDisabled || !portalReports.serviceSummaryEnabled || !serviceSummaryTierAllowed;
@@ -266,22 +267,6 @@ const ClientPortalSettings = () => {
       })),
     ];
   }, [visibleLocales, orgDefaultLocale, t]);
-
-  // A curated set inside the allowed 1–30 days; a validity stored outside it
-  // (an older or hand-edited setting) is offered too rather than silently
-  // reading as something else.
-  const invitationValidityOptions = useMemo<SelectOption[]>(() => {
-    const days = [...new Set([1, 2, 3, 5, 7, 14, 21, 30, invitationValidityDays])]
-      .sort((left, right) => left - right);
-    return days.map((count) => ({
-      value: String(count),
-      label: t('clientPortal.features.invitationValidityOption', {
-        count,
-        defaultValue_one: '{{count}} day',
-        defaultValue_other: '{{count}} days',
-      }),
-    }));
-  }, [invitationValidityDays, t]);
 
   // What the portal's "Need help?" panel prints, resolved the same way the
   // server does: the ticked lines only, what is typed here winning over the
@@ -430,7 +415,7 @@ const ClientPortalSettings = () => {
   const handleAppointmentsEnabledChange = async (enabled: boolean) => {
     const previous = appointmentsEnabled;
     setAppointmentsEnabled(enabled);
-    setPortalFeaturesSaving(true);
+    setPortalSwitchSaving(true);
 
     try {
       const result = await updateClientPortalFeatureSettings({
@@ -461,7 +446,7 @@ const ClientPortalSettings = () => {
         }),
       );
     } finally {
-      setPortalFeaturesSaving(false);
+      setPortalSwitchSaving(false);
     }
   };
 
@@ -469,7 +454,7 @@ const ClientPortalSettings = () => {
   const handlePortalReportChange = async (key: keyof PortalReportSettings, enabled: boolean) => {
     const previous = portalReports;
     setPortalReports({ ...previous, [key]: enabled });
-    setPortalFeaturesSaving(true);
+    setPortalSwitchSaving(true);
 
     try {
       const result = await updateClientPortalFeatureSettings({ [key]: enabled });
@@ -494,44 +479,7 @@ const ClientPortalSettings = () => {
         }),
       );
     } finally {
-      setPortalFeaturesSaving(false);
-    }
-  };
-
-  const handleInvitationValidityDaysChange = async (next: string) => {
-    const days = Number(next);
-    if (!Number.isFinite(days) || days === invitationValidityDays) return;
-
-    const previous = invitationValidityDays;
-    setInvitationValidityDays(days);
-    setPortalFeaturesSaving(true);
-
-    try {
-      const result = await updateClientPortalFeatureSettings({ invitationValidityDays: days });
-      if (isActionPermissionError(result)) {
-        setInvitationValidityDays(previous);
-        handleError(result);
-        return;
-      }
-
-      setInvitationValidityDays(result.invitationValidityDays);
-      toast.success(
-        t('clientPortal.features.invitationValidityUpdated', {
-          count: result.invitationValidityDays,
-          defaultValue_one: 'New invitations will stay valid for {{count}} day',
-          defaultValue_other: 'New invitations will stay valid for {{count}} days',
-        }),
-      );
-    } catch (error) {
-      setInvitationValidityDays(previous);
-      handleError(
-        error,
-        t('clientPortal.features.updateFailed', {
-          defaultValue: 'Failed to update client portal features',
-        }),
-      );
-    } finally {
-      setPortalFeaturesSaving(false);
+      setPortalSwitchSaving(false);
     }
   };
 
@@ -792,20 +740,17 @@ const ClientPortalSettings = () => {
           </p>
         </div>
         <SettingsField
-          label={t('clientPortal.features.invitationValidityLabel', { defaultValue: 'Invitation validity' })}
+          label={t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
           htmlFor="client-portal-invitation-validity-days"
           help={t('clientPortal.features.invitationValidityHelp', {
             defaultValue:
               'How long a client portal invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.',
           })}
         >
-          <CustomSelect
-            id="client-portal-invitation-validity-days"
-            value={String(invitationValidityDays)}
-            options={invitationValidityOptions}
-            onValueChange={handleInvitationValidityDaysChange}
+          <InvitationValiditySelect
+            kind="portal"
+            validity={invitationValidity}
             disabled={portalFeaturesLoading || portalFeaturesSaving}
-            data-automation-id="client-portal-invitation-validity-days-select"
           />
         </SettingsField>
       </SettingsSection>
@@ -1174,7 +1119,6 @@ const ClientPortalSettings = () => {
               ]}
               value={portalHeroGradient}
               onValueChange={(value) => setPortalHeroGradient(value as PortalHeroGradient)}
-              className="!w-fit"
               containerClassName="mb-0"
               disabled={brandingLoading || brandingSaving}
               data-automation-id="client-portal-hero-gradient-select"
@@ -1215,7 +1159,6 @@ const ClientPortalSettings = () => {
               ]}
               value={portalSidebarStyle}
               onValueChange={(value) => setPortalSidebarStyle(value as PortalSidebarStyle)}
-              className="!w-fit"
               containerClassName="mb-0"
               disabled={brandingLoading || brandingSaving}
               data-automation-id="client-portal-sidebar-style-select"

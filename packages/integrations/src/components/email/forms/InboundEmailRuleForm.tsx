@@ -459,7 +459,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
           {conditions.map((condition, index) => (
             <SettingsRow key={index}>
               <CustomSelect
-                containerClassName="w-44 max-w-full"
                 id={`rule-condition-field-${index}`}
                 options={fieldOptionsList}
                 value={condition.field}
@@ -470,7 +469,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                 }
               />
               <CustomSelect
-                containerClassName="w-40 max-w-full"
                 id={`rule-condition-operator-${index}`}
                 options={operatorOptionsList}
                 value={condition.operator}
@@ -530,7 +528,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
       >
         <CustomSelect
           id="rule-action-type"
-          containerClassName="mb-0 w-80 max-w-full"
+          containerClassName="mb-0"
           label={t('inboundRules.form.action', { defaultValue: 'Action' })}
           options={actionOptionsList}
           value={actionType}
@@ -542,7 +540,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
         <div className="space-y-field rounded-md border border-border p-tile">
           <SettingsRow>
             <CustomSelect
-              containerClassName="w-44 max-w-full"
               id="rule-extraction-source"
               label={t('inboundRules.form.extractFrom', { defaultValue: 'Extract from' })}
               options={[
@@ -553,7 +550,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
               onValueChange={(value) => setExtractionSource(value as 'subject' | 'body_text')}
             />
             <CustomSelect
-              containerClassName="w-64 max-w-full"
               id="rule-extraction-type"
               label={t('inboundRules.form.extractionTemplate', { defaultValue: 'Extraction' })}
               options={extractionTypeOptions}
@@ -562,7 +558,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             />
             {extractionType !== 'regex' && (
               <CustomSelect
-                containerClassName="w-40 max-w-full"
                 id="rule-extraction-occurrence"
                 label={t('inboundRules.form.occurrence', { defaultValue: 'Occurrence' })}
                 options={[
@@ -576,9 +571,8 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
           </SettingsRow>
 
           {extractionType === 'between' && (
-            <SettingsRow>
+            <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
               <SettingsField
-                className="w-40 max-w-full"
                 label={t('inboundRules.form.startDelimiter', { defaultValue: 'Start delimiter' })}
                 htmlFor="rule-extraction-start"
               >
@@ -590,7 +584,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                 />
               </SettingsField>
               <SettingsField
-                className="w-40 max-w-full"
                 label={t('inboundRules.form.endDelimiter', { defaultValue: 'End delimiter' })}
                 htmlFor="rule-extraction-end"
               >
@@ -601,11 +594,10 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                   required
                 />
               </SettingsField>
-            </SettingsRow>
+            </div>
           )}
           {(extractionType === 'after' || extractionType === 'before') && (
             <SettingsField
-              className="w-80 max-w-full"
               label={t('inboundRules.form.marker', { defaultValue: 'Marker text' })}
               htmlFor="rule-extraction-marker"
             >
@@ -660,7 +652,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
       {actionType === 'set_destination' && (
         <CustomSelect
           id="rule-destination"
-          containerClassName="mb-0 w-80 max-w-full"
+          containerClassName="mb-0"
           label={t('inboundRules.form.destination', { defaultValue: 'Destination (ticket defaults)' })}
           options={defaultsSelectOptions}
           value={destinationDefaultsId || null}
@@ -710,9 +702,9 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
 
       {/* Non-match behavior */}
       {showNoMatchControls && (
-        <SettingsRow>
+        <>
           <CustomSelect
-            containerClassName="w-80 max-w-full"
+            containerClassName="mb-0"
             id="rule-on-no-match"
             label={t('inboundRules.form.onNoMatch', { defaultValue: 'If no client matches' })}
             options={[
@@ -738,7 +730,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
           />
           {onNoMatch === 'fallback_destination' && (
             <CustomSelect
-              containerClassName="w-80 max-w-full"
+              containerClassName="mb-0"
               id="rule-fallback-destination"
               label={t('inboundRules.form.fallbackDestination', { defaultValue: 'Fallback destination' })}
               options={defaultsSelectOptions}
@@ -750,7 +742,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
               required
             />
           )}
-        </SettingsRow>
+        </>
       )}
 
       {/* Live tester */}
@@ -871,7 +863,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             {showAliasQuickAdd && (
               <SettingsRow className="rounded-md border border-border p-tile">
                 <SettingsField
-                  className="w-72 max-w-full"
                   label={t('inboundRules.tester.aliasLabel', {
                     defaultValue: 'Add "{{value}}" as an alias of',
                     value: testTrace.extractedValue,

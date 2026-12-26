@@ -545,7 +545,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={activeUsers}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectTeamLead')}
             unassignedLabel={t('teams.details.placeholders.noTeamLead')}
@@ -559,7 +559,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={availableUsersForAdd}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectUserToAdd')}
           />

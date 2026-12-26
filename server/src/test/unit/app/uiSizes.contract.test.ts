@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES, UI_SPACING } from '@alga-psa/ui/lib/uiSizes';
+import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES, UI_SPACING, UI_WIDTHS } from '@alga-psa/ui/lib/uiSizes';
 import tailwindConfig from '../../../../tailwind.config';
 
 const read = (path: string) => readFileSync(resolve(__dirname, '../../../', path), 'utf8');
@@ -23,7 +23,7 @@ const touch = sizes(touchBlock);
 describe('size variables', () => {
   it('defines every shared name once', () => {
     const names = [
-      ...Object.values(UI_HEIGHTS).map((value) => value.slice(4, -1)),
+      ...Object.values({ ...UI_HEIGHTS, ...UI_WIDTHS }).map((value) => value.slice(4, -1)),
       ...UI_SPACES.map((name) => `--ui-space-${name}`),
     ];
     expect(Object.keys(base).sort()).toEqual([...names].sort());
@@ -58,6 +58,7 @@ describe('size variables', () => {
     expect(extend.spacing).toMatchObject(UI_SPACING);
     expect(extend.padding).toMatchObject(UI_PADDINGS);
     for (const key of ['height', 'minHeight', 'width', 'minWidth']) expect(extend[key]).toMatchObject(UI_HEIGHTS);
+    expect(extend.width).toMatchObject(UI_WIDTHS);
   });
 });
 

@@ -69,7 +69,8 @@
     "description": "Bestuur u organisasie se naam en kies watter kliëntrekord u eie maatskappy verteenwoordig. Dié kliënt se besonderhede verskyn op fakture en kwotasies en in kommunikasie met kliënte.",
     "fields": {
       "organizationName": {
-        "label": "Organisasienaam"
+        "label": "Organisasienaam",
+        "help": "U organisasie se naam in AlgaPSA: u span sien dit wanneer hulle aanmeld, en u kliënte sien dit in e-posse soos opnameversoeke."
       },
       "defaultTimezone": {
         "label": "Verstektydsone",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Afsprake is nou in die kliënteportaal beskikbaar.",
       "appointmentsDisabled": "Afsprake is nou in die kliënteportaal versteek.",
       "updateFailed": "Kliënteportaalfunksies kon nie bygewerk word nie.",
-      "invitationValidityLabel": "Geldigheid van uitnodigings",
       "invitationValidityHelp": "Hoe lank ’n uitnodigingskakel vir die kliënteportaal bruikbaar bly. Dit geld vir uitnodigings wat van nou af gestuur word. Uitnodigings wat reeds gestuur is, behou hul oorspronklike geldigheidstydperk. As u ’n uitnodiging weer stuur, begin die volle tydperk van voor af.",
-      "invitationValidityOption_one": "{{count}} dag",
-      "invitationValidityOption_other": "{{count}} dae",
-      "invitationValidityUpdated_one": "Nuwe uitnodigings bly {{count}} dag geldig.",
-      "invitationValidityUpdated_other": "Nuwe uitnodigings bly {{count}} dae geldig.",
       "reportsLabel": "Verslae",
       "reportsHelp": "Wys kliënte ’n Verslae-afdeling met die verslae wat u kies.",
       "reportsPermissionHint": "’n Portaalrol benodig ook die toestemming vir elke verslag (Sekuriteit → Toestemmings, Kliëntportaal-aansig). Ure en vooruitbetaalde saldo benodig ook faktureringstoegang.",

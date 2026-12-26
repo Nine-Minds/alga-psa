@@ -834,6 +834,9 @@ data on a screen. The rules and values are in
 - Settings sections put the title and description at the left and the controls at the
   right, tables included. The heading stands above only when a table hides a column at the
   right in a 1440 px window, or for two panes side by side.
+- Dropdowns, pickers, dates and number fields have one width in every settings group,
+  `--ui-short-control-width` (operator, 2026-12-26). `SettingsSection` sets it. Cards A, B and C
+  delete the width classes on such controls when they move a screen.
 - A settings page has no card around all its groups. The title and the sentence of that card
   are the page title and subtitle (operator, 2026-12-26).
 - The ticket title that appears on scroll stands in the top row, not on a line of its own. It

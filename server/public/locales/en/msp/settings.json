@@ -69,7 +69,8 @@
     "description": "Manage your organization name and choose which client record represents your own company. That client's details appear on invoices, quotes, and client-facing communications.",
     "fields": {
       "organizationName": {
-        "label": "Organization name"
+        "label": "Organization name",
+        "help": "Your organization's name in AlgaPSA: your team sees it when signing in, and your clients see it in emails such as survey requests."
       },
       "defaultTimezone": {
         "label": "Default time zone",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Appointments are now available in the client portal",
       "appointmentsDisabled": "Appointments are now hidden from the client portal",
       "updateFailed": "Failed to update client portal features",
-      "invitationValidityLabel": "Invitation validity",
       "invitationValidityHelp": "How long a client portal invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.",
-      "invitationValidityOption_one": "{{count}} day",
-      "invitationValidityOption_other": "{{count}} days",
-      "invitationValidityUpdated_one": "New invitations will stay valid for {{count}} day",
-      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days",
       "reportsLabel": "Reports",
       "reportsHelp": "Show clients a Reports section with the reports you select.",
       "reportsPermissionHint": "A portal role also needs the permission for each report (Security → Permissions, Client portal view). Hours and prepaid balance also need billing access.",

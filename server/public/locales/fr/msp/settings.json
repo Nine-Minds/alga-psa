@@ -69,7 +69,8 @@
     "description": "Gérez le nom de votre organisation et choisissez quelle fiche client représente votre propre entreprise. Les informations de ce client apparaissent sur les factures, les devis et les communications adressées aux clients.",
     "fields": {
       "organizationName": {
-        "label": "Nom de l'organisation"
+        "label": "Nom de l'organisation",
+        "help": "Le nom de votre organisation dans AlgaPSA : votre équipe le voit lors de la connexion et vos clients le voient dans les e-mails, comme les demandes d'enquête."
       },
       "defaultTimezone": {
         "label": "Fuseau horaire par défaut",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Les rendez-vous sont désormais disponibles dans le portail client",
       "appointmentsDisabled": "Les rendez-vous sont désormais masqués dans le portail client",
       "updateFailed": "Impossible de mettre à jour les fonctionnalités du portail client",
-      "invitationValidityLabel": "Validité de l’invitation",
       "invitationValidityHelp": "Durée pendant laquelle un lien d’invitation au portail client reste utilisable. S’applique aux invitations envoyées à partir de maintenant ; les invitations déjà envoyées conservent la durée avec laquelle elles ont été envoyées. Un renvoi redonne à l’invitation la durée complète.",
-      "invitationValidityOption_one": "{{count}} jour",
-      "invitationValidityOption_other": "{{count}} jours",
-      "invitationValidityUpdated_one": "Les nouvelles invitations resteront valides pendant {{count}} jour",
-      "invitationValidityUpdated_other": "Les nouvelles invitations resteront valides pendant {{count}} jours",
       "reportsLabel": "Rapports",
       "reportsHelp": "Affiche aux clients une section Rapports avec les rapports que vous sélectionnez.",
       "reportsPermissionHint": "Un rôle du portail doit également disposer de l’autorisation de chaque rapport (Sécurité → Autorisations, vue Portail client). Les heures et le solde prépayé nécessitent aussi l’accès à la facturation.",

@@ -69,7 +69,8 @@
     "description": "Zarządzaj nazwą organizacji i wybierz rekord klienta, który reprezentuje twoją firmę. Dane tego klienta pojawiają się na fakturach, ofertach oraz w komunikacji z klientami.",
     "fields": {
       "organizationName": {
-        "label": "Nazwa organizacji"
+        "label": "Nazwa organizacji",
+        "help": "Nazwa twojej organizacji w AlgaPSA: zespół widzi ją podczas logowania, a klienci widzą ją w wiadomościach e-mail, takich jak prośby o wypełnienie ankiety."
       },
       "defaultTimezone": {
         "label": "Domyślna strefa czasowa",
@@ -1589,16 +1590,7 @@
       "appointmentsEnabled": "Spotkania są teraz dostępne w portalu klienta",
       "appointmentsDisabled": "Spotkania są teraz ukryte w portalu klienta",
       "updateFailed": "Nie udało się zaktualizować funkcji portalu klienta",
-      "invitationValidityLabel": "Okres ważności zaproszenia",
       "invitationValidityHelp": "Jak długo link z zaproszeniem do portalu klienta pozostaje użyteczny. Dotyczy zaproszeń wysyłanych od teraz; już wysłane zaproszenia zachowują okres, z którym zostały wysłane. Ponowne wysłanie zaproszenia przywraca mu pełny okres.",
-      "invitationValidityOption_one": "{{count}} dzień",
-      "invitationValidityOption_few": "{{count}} dni",
-      "invitationValidityOption_many": "{{count}} dni",
-      "invitationValidityOption_other": "{{count}} dnia",
-      "invitationValidityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
-      "invitationValidityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia",
       "reportsLabel": "Raporty",
       "reportsHelp": "Pokazuje klientom sekcję Raporty z wybranymi raportami.",
       "reportsPermissionHint": "Rola w portalu musi też mieć uprawnienie do każdego raportu (Bezpieczeństwo → Uprawnienia, widok Portal klienta). Godziny i saldo przedpłat wymagają również dostępu do rozliczeń.",

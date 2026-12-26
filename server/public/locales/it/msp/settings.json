@@ -69,7 +69,8 @@
     "description": "Gestisci il nome dell'organizzazione e scegli quale scheda cliente rappresenta la tua azienda. I dati di quel cliente compaiono su fatture, preventivi e comunicazioni ai clienti.",
     "fields": {
       "organizationName": {
-        "label": "Nome dell'organizzazione"
+        "label": "Nome dell'organizzazione",
+        "help": "Il nome della tua organizzazione in AlgaPSA: il tuo team lo vede all'accesso e i tuoi clienti lo vedono nelle e-mail, come le richieste di sondaggio."
       },
       "defaultTimezone": {
         "label": "Fuso orario predefinito",
@@ -1583,12 +1584,7 @@
       "appointmentsEnabled": "Gli appuntamenti sono ora disponibili nel portale clienti",
       "appointmentsDisabled": "Gli appuntamenti sono ora nascosti nel portale clienti",
       "updateFailed": "Impossibile aggiornare le funzionalità del portale clienti",
-      "invitationValidityLabel": "Validità dell’invito",
       "invitationValidityHelp": "Per quanto tempo un link di invito al portale clienti rimane utilizzabile. Si applica agli inviti inviati da ora in poi; gli inviti già inviati mantengono il periodo con cui sono stati inviati. Il reinvio restituisce all’invito il periodo completo.",
-      "invitationValidityOption_one": "{{count}} giorno",
-      "invitationValidityOption_other": "{{count}} giorni",
-      "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
-      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni",
       "reportsLabel": "Report",
       "reportsHelp": "Mostra ai clienti una sezione Report con i report selezionati.",
       "reportsPermissionHint": "Un ruolo del portale deve anche avere l’autorizzazione per ciascun report (Sicurezza → Autorizzazioni, vista Portale clienti). Per ore e saldo prepagato serve anche l’accesso alla fatturazione.",
