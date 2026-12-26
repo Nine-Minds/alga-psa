@@ -1539,7 +1539,8 @@
           "modeDisabled": "Disabled",
           "modeInherit": "Inherit MSP workspace default",
           "modeWorkflowManaged": "Workflow-managed",
-          "noGroupSelected": "No group selected"
+          "noGroupSelected": "No group selected",
+          "selectedGroupUnresolved": "Saved security group"
         },
         "reasons": {
           "exactDomain": "Exact domain",
@@ -1553,7 +1554,8 @@
           "skipped": "Skipped",
           "unmatched": "Unmatched"
         },
-        "title": "Tenant mapping preview"
+        "title": "Tenant mapping preview",
+        "unnamedDirectory": "Unnamed directory"
       },
       "userImportFilter": {
         "title": "Import filter",
@@ -1599,7 +1601,133 @@
         "description": "Microsoft Entra integration is available in AlgaPSA Pro.",
         "notice": "Microsoft Entra identity integration is a Pro feature."
       },
-      "loading": "Loading Microsoft Entra integration…"
+      "loading": "Loading Microsoft Entra integration…",
+      "sharedDirectory": {
+        "editorTitle": "Manage clients for {{directory}}",
+        "clientCountBadge": "{{count}} clients",
+        "clientRowHeading": "Client {{number}}",
+        "multiClientRuleHint": "When more than one client shares this directory, every client row must define at least one positive selector (security or Microsoft 365 group, email domain, or UPN suffix). Company names and departments optionally narrow those matches.",
+        "previewStaleNotice": "Rules changed since the last preview. Run preview again to inspect updated results.",
+        "unnamedDirectory": "Unnamed directory",
+        "unnamedContact": "Unnamed contact",
+        "unnamedGroup": "Unnamed group",
+        "inactiveLabel": "inactive",
+        "pendingBadge": "Pending reconciliation",
+        "moreContacts": "+{{count}} more contacts",
+        "badges": {
+          "saved": "Saved",
+          "draft": "Draft",
+          "selectorRequired": "Positive selector required"
+        },
+        "actions": {
+          "manageClients": "Manage clients",
+          "manageClientsCount": "Manage clients ({{count}})",
+          "addClient": "Add client",
+          "add": "Add",
+          "removeDraft": "Remove",
+          "unmapClient": "Unmap",
+          "removeValue": "Remove {{value}}",
+          "previewChanges": "Preview changes",
+          "previewing": "Previewing...",
+          "saveDirectoryMappings": "Save directory mappings",
+          "reloadLatest": "Reload latest",
+          "remap": "Remap"
+        },
+        "sections": {
+          "positiveSelectors": "Positive selectors (match any)",
+          "narrowingSelectors": "Optional narrowing (must also match)",
+          "portalPolicy": "Client portal policy"
+        },
+        "fields": {
+          "groupsLabel": "Security & Microsoft 365 groups",
+          "groupsPlaceholder": "Add a directory group...",
+          "emailDomainsLabel": "Email domains",
+          "emailDomainsHint": "Matches the domain part of mail or proxy addresses (whole domain, e.g. contoso.com).",
+          "upnSuffixesLabel": "UPN suffixes",
+          "upnSuffixesHint": "Matches the domain part of the userPrincipalName (kept distinct from email domains).",
+          "companyNamesLabel": "Company names (optional narrowing)",
+          "departmentsLabel": "Departments (optional narrowing)",
+          "companyNamesPlaceholder": "e.g. Contoso",
+          "departmentsPlaceholder": "e.g. Finance"
+        },
+        "groupKinds": {
+          "security": "Security",
+          "microsoft365": "Microsoft 365",
+          "securityMicrosoft365": "Security & Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Excluded contacts",
+          "inherit": "Inherit directory default",
+          "deactivate": "Deactivate excluded contacts",
+          "keepActive": "Keep excluded contacts active"
+        },
+        "portal": {
+          "membershipModeLabel": "Group membership scope",
+          "membershipTransitive": "Transitive (include nested groups)",
+          "membershipDirect": "Direct members only",
+          "workflowTargetLabel": "Workflow target",
+          "workflowTargetPlaceholder": "Workflow identifier or target key"
+        },
+        "ruleSummary": {
+          "groupOne": "1 group",
+          "groupMany": "{{count}} groups",
+          "emailDomains": "Email: {{values}}",
+          "upnSuffixes": "UPN: {{values}}",
+          "companyNames": "Company: {{values}}",
+          "departments": "Dept: {{values}}"
+        },
+        "feedback": {
+          "saved": "Shared directory client mappings saved.",
+          "unmapped": "Client mapping unmapped.",
+          "remapped": "Remapped {{client}}."
+        },
+        "errors": {
+          "atLeastOneClient": "Add at least one client before continuing.",
+          "missingClient": "Select a client for every row before continuing.",
+          "duplicateClient": "{{client}} is already mapped in another row of this directory.",
+          "missingPositiveSelector": "{{client}} requires at least one security/Microsoft 365 group, email domain, or UPN suffix.",
+          "pendingReconciliation": "One or more linked contacts are still completing reconciliation. Wait for reconciliation to finish and try again."
+        },
+        "reconciliation": {
+          "transferTitle": "Transfer links to target client",
+          "transferDescription": "Move Entra links and re-evaluate contacts and client portal access under the target client.",
+          "deactivateTitle": "Deactivate links and contacts",
+          "deactivateDescription": "Deactivate affected Entra links and contacts, revoking client portal sessions and co-managed seats.",
+          "retainTitle": "Retain contacts and release links",
+          "retainDescription": "Keep existing contacts active as unmanaged records and release their Entra links."
+        },
+        "unmap": {
+          "title": "Unmap {{client}}",
+          "inspecting": "Checking linked contacts...",
+          "inspectFailed": "Failed to inspect affected contacts for this mapping.",
+          "noAffectedLinks": "No active Entra-linked contacts are attached to this client mapping.",
+          "affectedCount": "{{count}} Entra-linked contacts will be affected.",
+          "chooseStrategy": "Choose how to handle linked contacts",
+          "siblingNotice": "Sibling client mappings in this directory and their partition rules remain untouched, and no upstream directory departure is inferred.",
+          "confirm": "Unmap client",
+          "confirming": "Unmapping..."
+        },
+        "remap": {
+          "title": "Remap {{client}}",
+          "inspecting": "Checking linked contacts...",
+          "inspectFailed": "Failed to inspect affected contacts for this mapping.",
+          "targetClientLabel": "Target client",
+          "noAffectedLinks": "No active Entra-linked contacts need reconciliation for this remap.",
+          "affectedCount": "{{count}} Entra-linked contacts will be affected.",
+          "chooseStrategy": "Choose how to reconcile linked contacts",
+          "siblingNotice": "Sibling client mappings in this directory and their partition rules remain untouched.",
+          "confirm": "Remap client",
+          "confirming": "Remapping...",
+          "failed": "Failed to remap client mapping.",
+          "ambiguousTitle": "Transfer blocked by {{count}} ambiguous target contacts",
+          "ambiguousHint": "Resolve the duplicate target contacts, or choose deactivate or retain instead.",
+          "ambiguousCandidates": "Matching target contacts: {{candidates}}",
+          "errors": {
+            "sameClient": "Choose a different target client.",
+            "alreadyMappedSibling": "This client is already mapped to this directory."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

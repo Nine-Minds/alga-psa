@@ -1547,7 +1547,8 @@
           "modeDisabled": "Wyłączony",
           "modeInherit": "Dziedzicz ustawienie domyślne obszaru roboczego MSP",
           "modeWorkflowManaged": "Zarządzany przez workflow",
-          "noGroupSelected": "Nie wybrano grupy"
+          "noGroupSelected": "Nie wybrano grupy",
+          "selectedGroupUnresolved": "Zapisana grupa zabezpieczeń"
         },
         "reasons": {
           "exactDomain": "Dokładna domena",
@@ -1561,7 +1562,8 @@
           "skipped": "Pominięte",
           "unmatched": "Niedopasowane"
         },
-        "title": "Podgląd mapowania tenantów"
+        "title": "Podgląd mapowania tenantów",
+        "unnamedDirectory": "Katalog bez nazwy"
       },
       "userImportFilter": {
         "title": "Filtr importu",
@@ -1607,7 +1609,133 @@
         "description": "Integracja z Microsoft Entra jest dostępna w AlgaPSA Pro.",
         "notice": "Integracja tożsamości Microsoft Entra jest funkcją Pro."
       },
-      "loading": "Ładowanie integracji z Microsoft Entra…"
+      "loading": "Ładowanie integracji z Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Zarządzaj klientami dla {{directory}}",
+        "clientCountBadge": "{{count}} klientów",
+        "clientRowHeading": "Klient {{number}}",
+        "multiClientRuleHint": "Gdy więcej niż jeden klient współdzieli ten katalog, każdy wiersz klienta musi określać co najmniej jeden selektor pozytywny (grupę zabezpieczeń lub Microsoft 365, domenę e-mail albo sufiks UPN). Nazwy firm i działy opcjonalnie zawężają dopasowania.",
+        "previewStaleNotice": "Reguły zmieniły się od ostatniego podglądu. Uruchom podgląd ponownie, aby sprawdzić zaktualizowane wyniki.",
+        "unnamedDirectory": "Katalog bez nazwy",
+        "unnamedContact": "Kontakt bez nazwy",
+        "unnamedGroup": "Grupa bez nazwy",
+        "inactiveLabel": "nieaktywny",
+        "pendingBadge": "Oczekujące uzgodnienie",
+        "moreContacts": "+{{count}} kolejnych kontaktów",
+        "badges": {
+          "saved": "Zapisano",
+          "draft": "Szkic",
+          "selectorRequired": "Wymagany selektor pozytywny"
+        },
+        "actions": {
+          "manageClients": "Zarządzaj klientami",
+          "manageClientsCount": "Zarządzaj klientami ({{count}})",
+          "addClient": "Dodaj klienta",
+          "add": "Dodaj",
+          "removeDraft": "Usuń",
+          "unmapClient": "Odłącz",
+          "removeValue": "Usuń {{value}}",
+          "previewChanges": "Podgląd zmian",
+          "previewing": "Tworzenie podglądu...",
+          "saveDirectoryMappings": "Zapisz mapowania katalogu",
+          "reloadLatest": "Załaduj ponownie",
+          "remap": "Przepisz mapowanie"
+        },
+        "sections": {
+          "positiveSelectors": "Selektory pozytywne (dowolne dopasowanie)",
+          "narrowingSelectors": "Opcjonalne zawężenie (musi również pasować)",
+          "portalPolicy": "Polityka portalu klienta"
+        },
+        "fields": {
+          "groupsLabel": "Grupy zabezpieczeń i Microsoft 365",
+          "groupsPlaceholder": "Dodaj grupę katalogu...",
+          "emailDomainsLabel": "Domeny e-mail",
+          "emailDomainsHint": "Dopasowuje część domenową adresów e-mail lub proxy (pełna domena, np. contoso.com).",
+          "upnSuffixesLabel": "Sufiksy UPN",
+          "upnSuffixesHint": "Dopasowuje część domenową userPrincipalName (oddzielnie od domen e-mail).",
+          "companyNamesLabel": "Nazwy firm (opcjonalne zawężenie)",
+          "departmentsLabel": "Działy (opcjonalne zawężenie)",
+          "companyNamesPlaceholder": "np. Contoso",
+          "departmentsPlaceholder": "np. Finanse"
+        },
+        "groupKinds": {
+          "security": "Zabezpieczenia",
+          "microsoft365": "Grupa Microsoft 365",
+          "securityMicrosoft365": "Zabezpieczenia i Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Wykluczone kontakty",
+          "inherit": "Dziedzicz ustawienie domyślne katalogu",
+          "deactivate": "Dezaktywuj wykluczone kontakty",
+          "keepActive": "Pozostaw wykluczone kontakty aktywne"
+        },
+        "portal": {
+          "membershipModeLabel": "Zakres członkostwa w grupie",
+          "membershipTransitive": "Przechodnie (uwzględnij grupy zagnieżdżone)",
+          "membershipDirect": "Tylko bezpośredni członkowie",
+          "workflowTargetLabel": "Cel workflow",
+          "workflowTargetPlaceholder": "Identyfikator lub klucz docelowy workflow"
+        },
+        "ruleSummary": {
+          "groupOne": "1 grupa",
+          "groupMany": "{{count}} grup",
+          "emailDomains": "E-mail: {{values}}",
+          "upnSuffixes": "Sufiks UPN: {{values}}",
+          "companyNames": "Firma: {{values}}",
+          "departments": "Dział: {{values}}"
+        },
+        "feedback": {
+          "saved": "Zapisano mapowania klientów dla współdzielonego katalogu.",
+          "unmapped": "Odłączono mapowanie klienta.",
+          "remapped": "Przepisano mapowanie dla {{client}}."
+        },
+        "errors": {
+          "atLeastOneClient": "Dodaj co najmniej jednego klienta przed kontynuowaniem.",
+          "missingClient": "Wybierz klienta w każdym wierszu przed kontynuowaniem.",
+          "duplicateClient": "Klient {{client}} jest już zmapowany w innym wierszu tego katalogu.",
+          "missingPositiveSelector": "{{client}} wymaga co najmniej jednej grupy zabezpieczeń/Microsoft 365, domeny e-mail lub sufiksu UPN.",
+          "pendingReconciliation": "Co najmniej jeden powiązany kontakt jest nadal uzgadniany. Poczekaj na zakończenie i spróbuj ponownie."
+        },
+        "reconciliation": {
+          "transferTitle": "Przenieś powiązania do klienta docelowego",
+          "transferDescription": "Przenieś powiązania Entra oraz ponownie oceń kontakty i dostęp do portalu u klienta docelowego.",
+          "deactivateTitle": "Dezaktywuj powiązania i kontakty",
+          "deactivateDescription": "Dezaktywuj powiązania i kontakty Entra, unieważniając sesje portalu klienta oraz współzarządzane licencje.",
+          "retainTitle": "Zachowaj kontakty i zwolnij powiązania",
+          "retainDescription": "Pozostaw istniejące kontakty aktywne jako niezarządzane rekordy i zwolnij ich powiązania Entra."
+        },
+        "unmap": {
+          "title": "Odłącz {{client}}",
+          "inspecting": "Sprawdzanie powiązanych kontaktów...",
+          "inspectFailed": "Nie udało się sprawdzić kontaktów objętych tym mapowaniem.",
+          "noAffectedLinks": "Do tego mapowania klienta nie są przypisane żadne aktywne kontakty Entra.",
+          "affectedCount": "Zmiana obejmie {{count}} kontaktów powiązanych z Entra.",
+          "chooseStrategy": "Wybierz sposób postępowania z powiązanymi kontaktami",
+          "siblingNotice": "Pozostałe mapowania klientów w tym katalogu i ich reguły partycji pozostają bez zmian, a odejście z katalogu źródłowego nie jest zakładane.",
+          "confirm": "Odłącz klienta",
+          "confirming": "Odłączanie..."
+        },
+        "remap": {
+          "title": "Przepisz mapowanie dla {{client}}",
+          "inspecting": "Sprawdzanie powiązanych kontaktów...",
+          "inspectFailed": "Nie udało się sprawdzić kontaktów objętych tym mapowaniem.",
+          "targetClientLabel": "Klient docelowy",
+          "noAffectedLinks": "Żadne aktywne kontakty Entra nie wymagają uzgodnienia dla tej zmiany.",
+          "affectedCount": "Zmiana obejmie {{count}} kontaktów powiązanych z Entra.",
+          "chooseStrategy": "Wybierz sposób uzgodnienia powiązanych kontaktów",
+          "siblingNotice": "Pozostałe mapowania klientów w tym katalogu i ich reguły partycji pozostają bez zmian.",
+          "confirm": "Przepisz mapowanie",
+          "confirming": "Przepisywanie...",
+          "failed": "Nie udało się przepisać mapowania klienta.",
+          "ambiguousTitle": "Przeniesienie zablokowane przez {{count}} niejednoznacznych kontaktów docelowych",
+          "ambiguousHint": "Usuń zduplikowane kontakty docelowe albo wybierz dezaktywuj lub zachowaj.",
+          "ambiguousCandidates": "Pasujące kontakty docelowe: {{candidates}}",
+          "errors": {
+            "sameClient": "Wybierz innego klienta docelowego.",
+            "alreadyMappedSibling": "Ten klient jest już zmapowany do tego katalogu."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

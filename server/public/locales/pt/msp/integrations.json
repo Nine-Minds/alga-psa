@@ -1539,7 +1539,8 @@
           "modeDisabled": "Desativado",
           "modeInherit": "Herdar padrão do espaço de trabalho do MSP",
           "modeWorkflowManaged": "Gerenciado por fluxo de trabalho",
-          "noGroupSelected": "Nenhum grupo selecionado"
+          "noGroupSelected": "Nenhum grupo selecionado",
+          "selectedGroupUnresolved": "Grupo de segurança salvo"
         },
         "reasons": {
           "exactDomain": "Domínio exato",
@@ -1553,7 +1554,8 @@
           "skipped": "Ignorado",
           "unmatched": "Incomparável"
         },
-        "title": "Visualização do mapeamento de locatário"
+        "title": "Visualização do mapeamento de locatário",
+        "unnamedDirectory": "Diretório sem nome"
       },
       "userImportFilter": {
         "title": "Filtro de importação",
@@ -1599,7 +1601,133 @@
         "description": "A integração com o Microsoft Entra está disponível no AlgaPSA Pro.",
         "notice": "A integração de identidade do Microsoft Entra é um recurso do Pro."
       },
-      "loading": "Carregando a integração com o Microsoft Entra…"
+      "loading": "Carregando a integração com o Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Gerenciar clientes para {{directory}}",
+        "clientCountBadge": "{{count}} clientes",
+        "clientRowHeading": "Cliente {{number}}",
+        "multiClientRuleHint": "Quando mais de um cliente compartilha este diretório, cada linha de cliente deve definir ao menos um seletor positivo (grupo de segurança ou Microsoft 365, domínio de e-mail ou sufixo UPN). Nomes de empresa e departamentos refinam opcionalmente essas correspondências.",
+        "previewStaleNotice": "As regras mudaram desde a última pré-visualização. Execute a pré-visualização novamente para revisar os resultados atualizados.",
+        "unnamedDirectory": "Diretório sem nome",
+        "unnamedContact": "Contato sem nome",
+        "unnamedGroup": "Grupo sem nome",
+        "inactiveLabel": "inativo",
+        "pendingBadge": "Reconciliação pendente",
+        "moreContacts": "+{{count}} outros contatos",
+        "badges": {
+          "saved": "Salvo",
+          "draft": "Rascunho",
+          "selectorRequired": "Seletor positivo obrigatório"
+        },
+        "actions": {
+          "manageClients": "Gerenciar clientes",
+          "manageClientsCount": "Gerenciar clientes ({{count}})",
+          "addClient": "Adicionar cliente",
+          "add": "Adicionar",
+          "removeDraft": "Remover",
+          "unmapClient": "Desvincular",
+          "removeValue": "Remover {{value}}",
+          "previewChanges": "Pré-visualizar alterações",
+          "previewing": "Pré-visualizando...",
+          "saveDirectoryMappings": "Salvar mapeamentos do diretório",
+          "reloadLatest": "Recarregar dados atuais",
+          "remap": "Remapear"
+        },
+        "sections": {
+          "positiveSelectors": "Seletores positivos (qualquer correspondência)",
+          "narrowingSelectors": "Refinamento opcional (também deve corresponder)",
+          "portalPolicy": "Política do portal do cliente"
+        },
+        "fields": {
+          "groupsLabel": "Grupos de segurança e Microsoft 365",
+          "groupsPlaceholder": "Adicionar um grupo do diretório...",
+          "emailDomainsLabel": "Domínios de e-mail",
+          "emailDomainsHint": "Corresponde à parte de domínio de endereços de e-mail ou proxy (domínio completo, ex. contoso.com).",
+          "upnSuffixesLabel": "Sufixos UPN",
+          "upnSuffixesHint": "Corresponde à parte de domínio de userPrincipalName (mantido separado dos domínios de e-mail).",
+          "companyNamesLabel": "Nomes de empresa (refinamento opcional)",
+          "departmentsLabel": "Departamentos (refinamento opcional)",
+          "companyNamesPlaceholder": "ex. Contoso",
+          "departmentsPlaceholder": "ex. Financeiro"
+        },
+        "groupKinds": {
+          "security": "Segurança",
+          "microsoft365": "Grupo do Microsoft 365",
+          "securityMicrosoft365": "Segurança e Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Contatos excluídos",
+          "inherit": "Herdar padrão do diretório",
+          "deactivate": "Desativar contatos excluídos",
+          "keepActive": "Manter contatos excluídos ativos"
+        },
+        "portal": {
+          "membershipModeLabel": "Escopo de associação ao grupo",
+          "membershipTransitive": "Transitivo (incluir grupos aninhados)",
+          "membershipDirect": "Somente membros diretos",
+          "workflowTargetLabel": "Destino do fluxo de trabalho",
+          "workflowTargetPlaceholder": "Identificador ou chave de destino do fluxo"
+        },
+        "ruleSummary": {
+          "groupOne": "1 grupo",
+          "groupMany": "{{count}} grupos",
+          "emailDomains": "E-mail: {{values}}",
+          "upnSuffixes": "Sufixo UPN: {{values}}",
+          "companyNames": "Empresa: {{values}}",
+          "departments": "Depto.: {{values}}"
+        },
+        "feedback": {
+          "saved": "Mapeamentos de clientes do diretório compartilhado salvos.",
+          "unmapped": "Mapeamento do cliente desvinculado.",
+          "remapped": "{{client}} remapeado."
+        },
+        "errors": {
+          "atLeastOneClient": "Adicione pelo menos um cliente antes de continuar.",
+          "missingClient": "Selecione um cliente para cada linha antes de continuar.",
+          "duplicateClient": "{{client}} já está mapeado em outra linha deste diretório.",
+          "missingPositiveSelector": "{{client}} exige ao menos um grupo de segurança/Microsoft 365, domínio de e-mail ou sufixo UPN.",
+          "pendingReconciliation": "Um ou mais contatos vinculados ainda estão concluindo a reconciliação. Aguarde a conclusão e tente novamente."
+        },
+        "reconciliation": {
+          "transferTitle": "Transferir vínculos para o cliente de destino",
+          "transferDescription": "Mover os vínculos do Entra e reavaliar contatos e acesso ao portal no cliente de destino.",
+          "deactivateTitle": "Desativar vínculos e contatos",
+          "deactivateDescription": "Desativar vínculos e contatos afetados do Entra, revogando sessões do portal e licenças cogerenciadas.",
+          "retainTitle": "Manter contatos e liberar vínculos",
+          "retainDescription": "Manter os contatos existentes ativos como registros não gerenciados e liberar seus vínculos do Entra."
+        },
+        "unmap": {
+          "title": "Desvincular {{client}}",
+          "inspecting": "Verificando contatos vinculados...",
+          "inspectFailed": "Falha ao inspecionar contatos afetados para este mapeamento.",
+          "noAffectedLinks": "Nenhum contato ativo vinculado ao Entra está associado a este mapeamento de cliente.",
+          "affectedCount": "{{count}} contatos vinculados ao Entra serão afetados.",
+          "chooseStrategy": "Escolha como lidar com os contatos vinculados",
+          "siblingNotice": "Os demais mapeamentos de clientes neste diretório e suas regras de partição permanecem inalterados, sem inferir saída do diretório de origem.",
+          "confirm": "Desvincular cliente",
+          "confirming": "Desvinculando..."
+        },
+        "remap": {
+          "title": "Remapear {{client}}",
+          "inspecting": "Verificando contatos vinculados...",
+          "inspectFailed": "Falha ao inspecionar contatos afetados para este mapeamento.",
+          "targetClientLabel": "Cliente de destino",
+          "noAffectedLinks": "Nenhum contato ativo vinculado ao Entra precisa de reconciliação para este remapeamento.",
+          "affectedCount": "{{count}} contatos vinculados ao Entra serão afetados.",
+          "chooseStrategy": "Escolha como reconciliar os contatos vinculados",
+          "siblingNotice": "Os demais mapeamentos de clientes neste diretório e suas regras de partição permanecem inalterados.",
+          "confirm": "Remapear cliente",
+          "confirming": "Remapeando...",
+          "failed": "Falha ao remapear o cliente.",
+          "ambiguousTitle": "Transferência bloqueada por {{count}} contatos de destino ambíguos",
+          "ambiguousHint": "Resolva os contatos duplicados no destino ou escolha desativar ou manter.",
+          "ambiguousCandidates": "Contatos de destino correspondentes: {{candidates}}",
+          "errors": {
+            "sameClient": "Escolha um cliente de destino diferente.",
+            "alreadyMappedSibling": "Este cliente já está mapeado neste diretório."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

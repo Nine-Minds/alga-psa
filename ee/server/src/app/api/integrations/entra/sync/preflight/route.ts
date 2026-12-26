@@ -1,10 +1,79 @@
-import { badRequest, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
+import { badRequest, conflict, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { runEntraPreflight } from '@ee/lib/integrations/entra/sync/preflightService';
+import {
+  runEntraPreflight,
+  type EntraProposedPreflightMappingInput,
+} from '@ee/lib/integrations/entra/sync/preflightService';
+import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
+import { isEntraMappingValidationError } from '@ee/lib/integrations/entra/mapping/validation';
 import { entraRouteErrorMessage } from '../../_errors';
-import { parseEntraUserFilterConfig, validateEntraUserFilterConfig } from '@ee/lib/integrations/entra/sync/userFilterConfig';
+import {
+  parseEntraUserFilterConfig,
+  validateEntraUserFilterConfig,
+} from '@ee/lib/integrations/entra/sync/userFilterConfig';
 
 export { dynamic, runtime };
+
+function normalizeProposedMappings(
+  raw: unknown
+): EntraProposedPreflightMappingInput[] | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  return raw.map((item) => {
+    const row = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    return {
+      mappingId:
+        typeof row.mappingId === 'string'
+          ? row.mappingId
+          : row.mappingId === null
+            ? null
+            : undefined,
+      clientId: String(row.clientId || row.client_id || ''),
+      partitionCriteria:
+        row.partitionCriteria === undefined
+          ? undefined
+          : (row.partitionCriteria as EntraProposedPreflightMappingInput['partitionCriteria']),
+      deactivateExcludedContacts:
+        row.deactivateExcludedContacts === undefined
+          ? undefined
+          : (row.deactivateExcludedContacts as boolean | null),
+      clientPortalEntraProvisioningMode:
+        row.clientPortalEntraProvisioningMode === undefined
+          ? undefined
+          : (row.clientPortalEntraProvisioningMode as EntraProposedPreflightMappingInput['clientPortalEntraProvisioningMode']),
+      clientPortalEntitlementGroupId:
+        row.clientPortalEntitlementGroupId === undefined
+          ? undefined
+          : row.clientPortalEntitlementGroupId === null
+            ? null
+            : String(row.clientPortalEntitlementGroupId),
+      clientPortalEntitlementMembershipMode:
+        row.clientPortalEntitlementMembershipMode === undefined
+          ? undefined
+          : (row.clientPortalEntitlementMembershipMode as EntraProposedPreflightMappingInput['clientPortalEntitlementMembershipMode']),
+      clientPortalDefaultRoleName:
+        row.clientPortalDefaultRoleName === undefined
+          ? undefined
+          : row.clientPortalDefaultRoleName === null
+            ? null
+            : String(row.clientPortalDefaultRoleName),
+      clientPortalWorkflowTarget:
+        row.clientPortalWorkflowTarget === undefined
+          ? undefined
+          : row.clientPortalWorkflowTarget === null
+            ? null
+            : String(row.clientPortalWorkflowTarget),
+      clientPortalWorkflowConfig:
+        row.clientPortalWorkflowConfig === undefined
+          ? undefined
+          : (row.clientPortalWorkflowConfig as Record<string, unknown> | null),
+    };
+  });
+}
 
 export async function POST(request: Request): Promise<Response> {
   // A preflight reads the directory and writes only its own audit row, but it
@@ -18,6 +87,12 @@ export async function POST(request: Request): Promise<Response> {
   const body = await parseJsonBody(request);
   const managedTenantId = typeof body.managedTenantId === 'string' ? body.managedTenantId.trim() : '';
   const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
+
+  if (body.proposedMappings !== undefined && body.proposedMappings !== null && !Array.isArray(body.proposedMappings)) {
+    return badRequest('proposedMappings must be an array.');
+  }
+
+  const proposedMappings = normalizeProposedMappings(body.proposedMappings);
 
   if (!managedTenantId && !clientId) {
     return badRequest('preflight requires managedTenantId or clientId');
@@ -46,10 +121,19 @@ export async function POST(request: Request): Promise<Response> {
       sampleLimit,
       fieldSyncConfigOverride,
       userFilterConfigOverride: userFilterConfigOverride ? parseEntraUserFilterConfig(userFilterConfigOverride) : null,
+      proposedMappings,
+      allowSharedDirectoryWrites: isEntraSharedDirectoryWritesEnabled(),
     });
 
     return ok(result);
   } catch (error: unknown) {
+    if (isEntraMappingValidationError(error)) {
+      if (error.code === 'SHARED_DIRECTORY_WRITES_DISABLED') {
+        return conflict(error.message, error.code);
+      }
+      return badRequest(error.message);
+    }
+
     const rawMessage = error instanceof Error ? error.message : '';
     if (rawMessage === 'No confirmed mapping matches the requested preflight scope.') {
       return badRequest(rawMessage);

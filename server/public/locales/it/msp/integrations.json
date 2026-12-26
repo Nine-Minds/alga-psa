@@ -1539,7 +1539,8 @@
           "modeDisabled": "Disabilitata",
           "modeInherit": "Eredita l'impostazione predefinita dell'ambiente di lavoro MSP",
           "modeWorkflowManaged": "Gestita da workflow",
-          "noGroupSelected": "Nessun gruppo selezionato"
+          "noGroupSelected": "Nessun gruppo selezionato",
+          "selectedGroupUnresolved": "Gruppo di sicurezza salvato"
         },
         "reasons": {
           "exactDomain": "Dominio esatto",
@@ -1553,7 +1554,8 @@
           "skipped": "Saltato",
           "unmatched": "Non abbinato"
         },
-        "title": "Anteprima di mappatura dei tenant"
+        "title": "Anteprima di mappatura dei tenant",
+        "unnamedDirectory": "Directory senza nome"
       },
       "userImportFilter": {
         "title": "Filtro di importazione",
@@ -1599,7 +1601,133 @@
         "description": "L’integrazione con Microsoft Entra è disponibile in AlgaPSA Pro.",
         "notice": "L’integrazione delle identità di Microsoft Entra è una funzionalità Pro."
       },
-      "loading": "Caricamento dell’integrazione con Microsoft Entra…"
+      "loading": "Caricamento dell’integrazione con Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Gestisci clienti per {{directory}}",
+        "clientCountBadge": "{{count}} clienti",
+        "clientRowHeading": "Cliente {{number}}",
+        "multiClientRuleHint": "Quando più clienti condividono questa directory, ogni riga cliente deve definire almeno un selettore positivo (gruppo di sicurezza o Microsoft 365, dominio email o suffisso UPN). Nomi azienda e reparti restringono facoltativamente tali corrispondenze.",
+        "previewStaleNotice": "Le regole sono cambiate dall’ultima anteprima. Esegui nuovamente l’anteprima per verificare i risultati aggiornati.",
+        "unnamedDirectory": "Directory senza nome",
+        "unnamedContact": "Contatto senza nome",
+        "unnamedGroup": "Gruppo senza nome",
+        "inactiveLabel": "inattivo",
+        "pendingBadge": "Riconciliazione in sospeso",
+        "moreContacts": "+{{count}} altri contatti",
+        "badges": {
+          "saved": "Salvato",
+          "draft": "Bozza",
+          "selectorRequired": "Selettore positivo obbligatorio"
+        },
+        "actions": {
+          "manageClients": "Gestisci clienti",
+          "manageClientsCount": "Gestisci clienti ({{count}})",
+          "addClient": "Aggiungi cliente",
+          "add": "Aggiungi",
+          "removeDraft": "Rimuovi",
+          "unmapClient": "Scollega",
+          "removeValue": "Rimuovi {{value}}",
+          "previewChanges": "Anteprima modifiche",
+          "previewing": "Anteprima in corso...",
+          "saveDirectoryMappings": "Salva mappature directory",
+          "reloadLatest": "Ricarica dati recenti",
+          "remap": "Rimappa"
+        },
+        "sections": {
+          "positiveSelectors": "Selettori positivi (corrispondenza qualsiasi)",
+          "narrowingSelectors": "Filtro facoltativo (deve anche corrispondere)",
+          "portalPolicy": "Criterio portale clienti"
+        },
+        "fields": {
+          "groupsLabel": "Gruppi di sicurezza e Microsoft 365",
+          "groupsPlaceholder": "Aggiungi un gruppo directory...",
+          "emailDomainsLabel": "Domini email",
+          "emailDomainsHint": "Corrisponde alla parte dominio degli indirizzi email o proxy (dominio intero, es. contoso.com).",
+          "upnSuffixesLabel": "Suffissi UPN",
+          "upnSuffixesHint": "Corrisponde alla parte dominio di userPrincipalName (distinto dai domini email).",
+          "companyNamesLabel": "Nomi azienda (filtro facoltativo)",
+          "departmentsLabel": "Reparti (filtro facoltativo)",
+          "companyNamesPlaceholder": "es. Contoso",
+          "departmentsPlaceholder": "es. Finanza"
+        },
+        "groupKinds": {
+          "security": "Sicurezza",
+          "microsoft365": "Gruppo Microsoft 365",
+          "securityMicrosoft365": "Sicurezza e Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Contatti esclusi",
+          "inherit": "Eredita impostazione predefinita directory",
+          "deactivate": "Disattiva contatti esclusi",
+          "keepActive": "Mantieni attivi i contatti esclusi"
+        },
+        "portal": {
+          "membershipModeLabel": "Ambito appartenenza gruppo",
+          "membershipTransitive": "Transitivo (includi gruppi annidati)",
+          "membershipDirect": "Solo membri diretti",
+          "workflowTargetLabel": "Destinazione workflow",
+          "workflowTargetPlaceholder": "Identificatore o chiave destinazione workflow"
+        },
+        "ruleSummary": {
+          "groupOne": "1 gruppo",
+          "groupMany": "{{count}} gruppi",
+          "emailDomains": "Indirizzo email: {{values}}",
+          "upnSuffixes": "Suffisso UPN: {{values}}",
+          "companyNames": "Azienda: {{values}}",
+          "departments": "Reparto: {{values}}"
+        },
+        "feedback": {
+          "saved": "Mappature clienti della directory condivisa salvate.",
+          "unmapped": "Mappatura cliente scollegata.",
+          "remapped": "{{client}} rimappato."
+        },
+        "errors": {
+          "atLeastOneClient": "Aggiungi almeno un cliente prima di continuare.",
+          "missingClient": "Seleziona un cliente per ogni riga prima di continuare.",
+          "duplicateClient": "{{client}} è già mappato in un’altra riga di questa directory.",
+          "missingPositiveSelector": "{{client}} richiede almeno un gruppo di sicurezza/Microsoft 365, un dominio email o un suffisso UPN.",
+          "pendingReconciliation": "Uno o più contatti collegati stanno ancora completando la riconciliazione. Attendi il completamento e riprova."
+        },
+        "reconciliation": {
+          "transferTitle": "Trasferisci collegamenti al cliente di destinazione",
+          "transferDescription": "Sposta i collegamenti Entra e rivaluta contatti e accesso al portale clienti sul cliente di destinazione.",
+          "deactivateTitle": "Disattiva collegamenti e contatti",
+          "deactivateDescription": "Disattiva i collegamenti e contatti Entra interessati, revocando sessioni del portale e licenze co-gestite.",
+          "retainTitle": "Mantieni contatti e rilascia collegamenti",
+          "retainDescription": "Mantieni attivi i contatti esistenti come record non gestiti e rilascia i relativi collegamenti Entra."
+        },
+        "unmap": {
+          "title": "Scollega {{client}}",
+          "inspecting": "Verifica dei contatti collegati in corso...",
+          "inspectFailed": "Impossibile ispezionare i contatti interessati da questa mappatura.",
+          "noAffectedLinks": "Nessun contatto attivo collegato a Entra è associato a questa mappatura cliente.",
+          "affectedCount": "{{count}} contatti collegati a Entra saranno interessati.",
+          "chooseStrategy": "Scegli come gestire i contatti collegati",
+          "siblingNotice": "Le altre mappature clienti di questa directory e le relative regole di partizione restano invariate e non viene dedotta alcuna uscita dalla directory sorgente.",
+          "confirm": "Scollega cliente",
+          "confirming": "Scollegamento..."
+        },
+        "remap": {
+          "title": "Rimappa {{client}}",
+          "inspecting": "Verifica dei contatti collegati in corso...",
+          "inspectFailed": "Impossibile ispezionare i contatti interessati da questa mappatura.",
+          "targetClientLabel": "Cliente di destinazione",
+          "noAffectedLinks": "Nessun contatto attivo collegato a Entra richiede riconciliazione per questa rimappatura.",
+          "affectedCount": "{{count}} contatti collegati a Entra saranno interessati.",
+          "chooseStrategy": "Scegli come riconciliare i contatti collegati",
+          "siblingNotice": "Le altre mappature clienti di questa directory e le relative regole di partizione restano invariate.",
+          "confirm": "Rimappa cliente",
+          "confirming": "Rimappatura...",
+          "failed": "Impossibile rimappare il cliente.",
+          "ambiguousTitle": "Trasferimento bloccato da {{count}} contatti di destinazione ambigui",
+          "ambiguousHint": "Risolvi i contatti duplicati nella destinazione oppure scegli disattiva o mantieni.",
+          "ambiguousCandidates": "Contatti di destinazione corrispondenti: {{candidates}}",
+          "errors": {
+            "sameClient": "Scegli un cliente di destinazione diverso.",
+            "alreadyMappedSibling": "Questo cliente è già mappato a questa directory."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

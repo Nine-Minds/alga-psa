@@ -1539,7 +1539,8 @@
           "modeDisabled": "Désactivé",
           "modeInherit": "Hériter de la valeur par défaut de l'espace de travail MSP",
           "modeWorkflowManaged": "Géré par workflow",
-          "noGroupSelected": "Aucun groupe sélectionné"
+          "noGroupSelected": "Aucun groupe sélectionné",
+          "selectedGroupUnresolved": "Groupe de sécurité enregistré"
         },
         "reasons": {
           "exactDomain": "Domaine exact",
@@ -1553,7 +1554,8 @@
           "skipped": "Ignoré",
           "unmatched": "Non apparié"
         },
-        "title": "Aperçu du mappage des tenants"
+        "title": "Aperçu du mappage des tenants",
+        "unnamedDirectory": "Annuaire sans nom"
       },
       "userImportFilter": {
         "title": "Filtre d’importation",
@@ -1599,7 +1601,133 @@
         "description": "L’intégration Microsoft Entra est disponible dans AlgaPSA Pro.",
         "notice": "L’intégration des identités Microsoft Entra est une fonctionnalité Pro."
       },
-      "loading": "Chargement de l’intégration Microsoft Entra…"
+      "loading": "Chargement de l’intégration Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Gérer les clients pour {{directory}}",
+        "clientCountBadge": "{{count}} clients mappés",
+        "clientRowHeading": "Client n° {{number}}",
+        "multiClientRuleHint": "Lorsque plusieurs clients partagent cet annuaire, chaque ligne client doit définir au moins un sélecteur positif (groupe de sécurité ou Microsoft 365, domaine de messagerie ou suffixe UPN). Les noms de société et services affinent ces correspondances en option.",
+        "previewStaleNotice": "Les règles ont changé depuis le dernier aperçu. Relancez l’aperçu pour consulter les résultats mis à jour.",
+        "unnamedDirectory": "Annuaire sans nom",
+        "unnamedContact": "Contact sans nom",
+        "unnamedGroup": "Groupe sans nom",
+        "inactiveLabel": "inactif",
+        "pendingBadge": "Réconciliation en attente",
+        "moreContacts": "+{{count}} autres contacts",
+        "badges": {
+          "saved": "Enregistré",
+          "draft": "Brouillon",
+          "selectorRequired": "Sélecteur positif requis"
+        },
+        "actions": {
+          "manageClients": "Gérer les clients",
+          "manageClientsCount": "Gérer les clients ({{count}})",
+          "addClient": "Ajouter un client",
+          "add": "Ajouter",
+          "removeDraft": "Retirer",
+          "unmapClient": "Dissocier",
+          "removeValue": "Retirer {{value}}",
+          "previewChanges": "Prévisualiser les modifications",
+          "previewing": "Prévisualisation...",
+          "saveDirectoryMappings": "Enregistrer les mappages de l’annuaire",
+          "reloadLatest": "Recharger les dernières données",
+          "remap": "Réaffecter"
+        },
+        "sections": {
+          "positiveSelectors": "Sélecteurs positifs (au moins un requis)",
+          "narrowingSelectors": "Affinage facultatif (doit aussi correspondre)",
+          "portalPolicy": "Stratégie du portail client"
+        },
+        "fields": {
+          "groupsLabel": "Groupes de sécurité et Microsoft 365",
+          "groupsPlaceholder": "Ajouter un groupe d’annuaire...",
+          "emailDomainsLabel": "Domaines de messagerie",
+          "emailDomainsHint": "Correspond à la partie domaine des adresses de messagerie ou proxy (domaine complet, ex. contoso.com).",
+          "upnSuffixesLabel": "Suffixes UPN",
+          "upnSuffixesHint": "Correspond à la partie domaine de userPrincipalName (distinct des domaines de messagerie).",
+          "companyNamesLabel": "Noms de société (affinage facultatif)",
+          "departmentsLabel": "Services (affinage facultatif)",
+          "companyNamesPlaceholder": "ex. Contoso",
+          "departmentsPlaceholder": "ex. Comptabilité"
+        },
+        "groupKinds": {
+          "security": "Sécurité",
+          "microsoft365": "Groupe Microsoft 365",
+          "securityMicrosoft365": "Sécurité et Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Contacts exclus",
+          "inherit": "Hériter du paramètre par défaut de l’annuaire",
+          "deactivate": "Désactiver les contacts exclus",
+          "keepActive": "Garder les contacts exclus actifs"
+        },
+        "portal": {
+          "membershipModeLabel": "Portée d’appartenance au groupe",
+          "membershipTransitive": "Transitive (inclure les groupes imbriqués)",
+          "membershipDirect": "Membres directs uniquement",
+          "workflowTargetLabel": "Cible du workflow",
+          "workflowTargetPlaceholder": "Identifiant ou clé cible du workflow"
+        },
+        "ruleSummary": {
+          "groupOne": "1 groupe",
+          "groupMany": "{{count}} groupes",
+          "emailDomains": "Messagerie : {{values}}",
+          "upnSuffixes": "Suffixe UPN : {{values}}",
+          "companyNames": "Société : {{values}}",
+          "departments": "Service : {{values}}"
+        },
+        "feedback": {
+          "saved": "Mappages clients de l’annuaire partagé enregistrés.",
+          "unmapped": "Mappage client dissocié.",
+          "remapped": "{{client}} réaffecté."
+        },
+        "errors": {
+          "atLeastOneClient": "Ajoutez au moins un client avant de continuer.",
+          "missingClient": "Sélectionnez un client pour chaque ligne avant de continuer.",
+          "duplicateClient": "{{client}} est déjà mappé dans une autre ligne de cet annuaire.",
+          "missingPositiveSelector": "{{client}} nécessite au moins un groupe de sécurité/Microsoft 365, un domaine de messagerie ou un suffixe UPN.",
+          "pendingReconciliation": "Un ou plusieurs contacts liés terminent encore leur réconciliation. Patientez puis réessayez."
+        },
+        "reconciliation": {
+          "transferTitle": "Transférer les liens vers le client cible",
+          "transferDescription": "Déplacer les liens Entra et réévaluer les contacts ainsi que l’accès au portail client sous le client cible.",
+          "deactivateTitle": "Désactiver les liens et les contacts",
+          "deactivateDescription": "Désactiver les liens et contacts Entra concernés, en révoquant les sessions du portail client et les licences cogérées.",
+          "retainTitle": "Conserver les contacts et libérer les liens",
+          "retainDescription": "Maintenir les contacts existants actifs en tant qu’enregistrements non gérés et libérer leurs liens Entra."
+        },
+        "unmap": {
+          "title": "Dissocier {{client}}",
+          "inspecting": "Vérification des contacts liés...",
+          "inspectFailed": "Impossible d’inspecter les contacts affectés par ce mappage.",
+          "noAffectedLinks": "Aucun contact actif lié à Entra n’est rattaché à ce mappage client.",
+          "affectedCount": "{{count}} contacts liés à Entra seront affectés.",
+          "chooseStrategy": "Choisissez comment traiter les contacts liés",
+          "siblingNotice": "Les autres mappages clients de cet annuaire et leurs règles de partition restent inchangés, et aucun départ de l’annuaire source n’est déduit.",
+          "confirm": "Dissocier le client",
+          "confirming": "Dissociation..."
+        },
+        "remap": {
+          "title": "Réaffecter {{client}}",
+          "inspecting": "Vérification des contacts liés...",
+          "inspectFailed": "Impossible d’inspecter les contacts affectés par ce mappage.",
+          "targetClientLabel": "Client cible",
+          "noAffectedLinks": "Aucun contact actif lié à Entra ne nécessite de réconciliation pour cette réaffectation.",
+          "affectedCount": "{{count}} contacts liés à Entra seront affectés.",
+          "chooseStrategy": "Choisissez comment réconcilier les contacts liés",
+          "siblingNotice": "Les autres mappages clients de cet annuaire et leurs règles de partition restent inchangés.",
+          "confirm": "Réaffecter le client",
+          "confirming": "Réaffectation...",
+          "failed": "Échec de la réaffectation du mappage client.",
+          "ambiguousTitle": "Transfert bloqué par {{count}} contacts cibles ambigus",
+          "ambiguousHint": "Résolvez les contacts cibles en double ou choisissez désactiver ou conserver.",
+          "ambiguousCandidates": "Contacts cibles correspondants : {{candidates}}",
+          "errors": {
+            "sameClient": "Choisissez un client cible différent.",
+            "alreadyMappedSibling": "Ce client est déjà mappé sur cet annuaire."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

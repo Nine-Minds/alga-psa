@@ -1539,7 +1539,8 @@
           "modeDisabled": "Uitgeschakeld",
           "modeInherit": "Standaardwaarde van MSP-werkruimte overnemen",
           "modeWorkflowManaged": "Door workflow beheerd",
-          "noGroupSelected": "Geen groep geselecteerd"
+          "noGroupSelected": "Geen groep geselecteerd",
+          "selectedGroupUnresolved": "Opgeslagen beveiligingsgroep"
         },
         "reasons": {
           "exactDomain": "Exact domein",
@@ -1553,7 +1554,8 @@
           "skipped": "Overgeslagen",
           "unmatched": "Niet gekoppeld"
         },
-        "title": "Tenant-toewijzingsvoorbeeld"
+        "title": "Tenant-toewijzingsvoorbeeld",
+        "unnamedDirectory": "Naamloze directory"
       },
       "userImportFilter": {
         "title": "Importfilter",
@@ -1599,7 +1601,133 @@
         "description": "De Microsoft Entra-integratie is beschikbaar in AlgaPSA Pro.",
         "notice": "De identiteitsintegratie met Microsoft Entra is een Pro-functie."
       },
-      "loading": "Microsoft Entra-integratie laden…"
+      "loading": "Microsoft Entra-integratie laden…",
+      "sharedDirectory": {
+        "editorTitle": "Klanten beheren voor {{directory}}",
+        "clientCountBadge": "{{count}} klanten",
+        "clientRowHeading": "Klant {{number}}",
+        "multiClientRuleHint": "Wanneer meerdere klanten deze directory delen, moet elke klantrij ten minste één positieve selector bevatten (beveiligings- of Microsoft 365-groep, e-maildomein of UPN-achtervoegsel). Bedrijfsnamen en afdelingen verfijnen deze resultaten optioneel.",
+        "previewStaleNotice": "Regels zijn gewijzigd sinds het vorige voorbeeld. Voer het voorbeeld opnieuw uit om bijgewerkte resultaten te bekijken.",
+        "unnamedDirectory": "Naamloze directory",
+        "unnamedContact": "Naamloos contactpersoon",
+        "unnamedGroup": "Naamloze groep",
+        "inactiveLabel": "inactief",
+        "pendingBadge": "Afstemming in behandeling",
+        "moreContacts": "+{{count}} meer contactpersonen",
+        "badges": {
+          "saved": "Opgeslagen",
+          "draft": "Concept",
+          "selectorRequired": "Positieve selector vereist"
+        },
+        "actions": {
+          "manageClients": "Klanten beheren",
+          "manageClientsCount": "Klanten beheren ({{count}})",
+          "addClient": "Klant toevoegen",
+          "add": "Toevoegen",
+          "removeDraft": "Verwijderen",
+          "unmapClient": "Ontkoppelen",
+          "removeValue": "{{value}} verwijderen",
+          "previewChanges": "Wijzigingen bekijken",
+          "previewing": "Voorbeeld laden...",
+          "saveDirectoryMappings": "Directorykoppelingen opslaan",
+          "reloadLatest": "Laatste gegevens laden",
+          "remap": "Opnieuw koppelen"
+        },
+        "sections": {
+          "positiveSelectors": "Positieve selectoren (één overeenkomst voldoende)",
+          "narrowingSelectors": "Optionele verfijning (moet ook overeenkomen)",
+          "portalPolicy": "Klantportaalbeleid"
+        },
+        "fields": {
+          "groupsLabel": "Beveiligings- en Microsoft 365-groepen",
+          "groupsPlaceholder": "Directorygroep toevoegen...",
+          "emailDomainsLabel": "E-maildomeinen",
+          "emailDomainsHint": "Komt overeen met het domeindeel van e-mail- of proxyadressen (volledig domein, bijv. contoso.com).",
+          "upnSuffixesLabel": "UPN-achtervoegsels",
+          "upnSuffixesHint": "Komt overeen met het domeindeel van userPrincipalName (gescheiden van e-maildomeinen).",
+          "companyNamesLabel": "Bedrijfsnamen (optionele verfijning)",
+          "departmentsLabel": "Afdelingen (optionele verfijning)",
+          "companyNamesPlaceholder": "bijv. Contoso",
+          "departmentsPlaceholder": "bijv. Financiën"
+        },
+        "groupKinds": {
+          "security": "Beveiliging",
+          "microsoft365": "Microsoft 365-groep",
+          "securityMicrosoft365": "Beveiliging en Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Uitgesloten contactpersonen",
+          "inherit": "Standaardwaarde van directory overnemen",
+          "deactivate": "Uitgesloten contactpersonen deactiveren",
+          "keepActive": "Uitgesloten contactpersonen actief houden"
+        },
+        "portal": {
+          "membershipModeLabel": "Bereik van groepslidmaatschap",
+          "membershipTransitive": "Transitief (inclusief geneste groepen)",
+          "membershipDirect": "Alleen directe leden",
+          "workflowTargetLabel": "Workflowdoel",
+          "workflowTargetPlaceholder": "Workflow-id of doelsleutel"
+        },
+        "ruleSummary": {
+          "groupOne": "1 groep",
+          "groupMany": "{{count}} groepen",
+          "emailDomains": "E-mail: {{values}}",
+          "upnSuffixes": "UPN-achtervoegsel: {{values}}",
+          "companyNames": "Bedrijf: {{values}}",
+          "departments": "Afdeling: {{values}}"
+        },
+        "feedback": {
+          "saved": "Klantkoppelingen voor gedeelde directory opgeslagen.",
+          "unmapped": "Klantkoppeling ontkoppeld.",
+          "remapped": "{{client}} opnieuw gekoppeld."
+        },
+        "errors": {
+          "atLeastOneClient": "Voeg ten minste één klant toe voordat u doorgaat.",
+          "missingClient": "Selecteer voor elke rij een klant voordat u doorgaat.",
+          "duplicateClient": "{{client}} is al gekoppeld in een andere rij van deze directory.",
+          "missingPositiveSelector": "{{client}} vereist ten minste één beveiligings-/Microsoft 365-groep, e-maildomein of UPN-achtervoegsel.",
+          "pendingReconciliation": "Een of meer gekoppelde contactpersonen worden nog afgestemd. Wacht tot de afstemming klaar is en probeer opnieuw."
+        },
+        "reconciliation": {
+          "transferTitle": "Koppelingen overdragen aan doelklant",
+          "transferDescription": "Entra-koppelingen verplaatsen en contactpersonen en klantportaaltoegang onder de doelklant opnieuw beoordelen.",
+          "deactivateTitle": "Koppelingen en contactpersonen deactiveren",
+          "deactivateDescription": "Betrokken Entra-koppelingen en contactpersonen deactiveren en klantportaalsessies en co-managed licenties intrekken.",
+          "retainTitle": "Contactpersonen behouden en koppelingen vrijgeven",
+          "retainDescription": "Bestaande contactpersonen actief houden als onbeheerde records en hun Entra-koppelingen vrijgeven."
+        },
+        "unmap": {
+          "title": "{{client}} ontkoppelen",
+          "inspecting": "Gekoppelde contactpersonen controleren...",
+          "inspectFailed": "Kan getroffen contactpersonen voor deze koppeling niet controleren.",
+          "noAffectedLinks": "Er zijn geen actieve aan Entra gekoppelde contactpersonen verbonden aan deze klantkoppeling.",
+          "affectedCount": "{{count}} aan Entra gekoppelde contactpersonen worden beïnvloed.",
+          "chooseStrategy": "Kies hoe gekoppelde contactpersonen moeten worden afgehandeld",
+          "siblingNotice": "Overige klantkoppelingen in deze directory en hun partitieregels blijven ongewijzigd en er wordt geen vertrek uit de brondirectory afgeleid.",
+          "confirm": "Klant ontkoppelen",
+          "confirming": "Ontkoppelen..."
+        },
+        "remap": {
+          "title": "{{client}} opnieuw koppelen",
+          "inspecting": "Gekoppelde contactpersonen controleren...",
+          "inspectFailed": "Kan getroffen contactpersonen voor deze koppeling niet controleren.",
+          "targetClientLabel": "Doelklant",
+          "noAffectedLinks": "Er zijn geen actieve aan Entra gekoppelde contactpersonen die afstemming vereisen.",
+          "affectedCount": "{{count}} aan Entra gekoppelde contactpersonen worden beïnvloed.",
+          "chooseStrategy": "Kies hoe gekoppelde contactpersonen moeten worden afgestemd",
+          "siblingNotice": "Overige klantkoppelingen in deze directory en hun partitieregels blijven ongewijzigd.",
+          "confirm": "Klant opnieuw koppelen",
+          "confirming": "Opnieuw koppelen...",
+          "failed": "Kan klantkoppeling niet wijzigen.",
+          "ambiguousTitle": "Overdracht geblokkeerd door {{count}} dubbelzinnige doelcontactpersonen",
+          "ambiguousHint": "Los de dubbele doelcontactpersonen op of kies in plaats daarvan voor deactiveren of behouden.",
+          "ambiguousCandidates": "Overeenkomende doelcontactpersonen: {{candidates}}",
+          "errors": {
+            "sameClient": "Kies een andere doelklant.",
+            "alreadyMappedSibling": "Deze klant is al gekoppeld aan deze directory."
+          }
+        }
+      }
     },
     "google": {
       "settings": {
