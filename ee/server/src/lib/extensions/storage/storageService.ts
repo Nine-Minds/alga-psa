@@ -3,9 +3,9 @@
  * 
  * Provides extension data storage with tenant isolation
  */
-import { tenantDb } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { getRedisClient } from '@/config/redisConfig';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
 import { 
   ExtensionStorageService as IExtensionStorageService,
   StorageOptions
@@ -19,7 +19,6 @@ import {
  * Redis cache adapter for extension storage
  */
 class RedisCacheAdapter {
-  private redis: any;
   private prefix: string;
   private circuitBreaker: {
     failures: number;
@@ -30,8 +29,8 @@ class RedisCacheAdapter {
   private readonly RESET_TIMEOUT_MS = 30000; // 30 seconds
   
   constructor(extensionId: string, tenantId: string, namespace: string = '') {
-    this.redis = null; // Will be initialized async
-    this.prefix = `tenant:${tenantId}:ext:${extensionId}:${namespace ? namespace + ':' : ''}`;
+    // v2: entries written before TTLs were honoured never expire, so never read them.
+    this.prefix = `v2:tenant:${tenantId}:ext:${extensionId}:${namespace ? namespace + ':' : ''}`;
     
     // Initialize circuit breaker
     this.circuitBreaker = {
@@ -39,29 +38,6 @@ class RedisCacheAdapter {
       lastFailure: 0,
       status: 'CLOSED'
     };
-    
-    // Initialize Redis connection asynchronously
-    this.initializeRedis();
-  }
-  
-  /**
-   * Initialize Redis connection
-   */
-  private async initializeRedis(): Promise<void> {
-    try {
-      this.redis = await getRedisClient();
-      logger.debug('Redis connection initialized for extension storage', { 
-        prefix: this.prefix 
-      });
-    } catch (error) {
-      logger.error('Failed to initialize Redis connection for extension storage', { 
-        prefix: this.prefix,
-        error 
-      });
-      this.circuitBreaker.status = 'OPEN';
-      this.circuitBreaker.failures = this.FAILURE_THRESHOLD;
-      this.circuitBreaker.lastFailure = Date.now();
-    }
   }
 
   /**
@@ -93,10 +69,7 @@ class RedisCacheAdapter {
     // Check Redis connection by pinging
     if (this.circuitBreaker.status === 'HALF_OPEN') {
       try {
-        if (!this.redis) {
-          throw new Error('Redis client not initialized');
-        }
-        await this.redis.ping();
+        await (await getSharedRedisClient()).ping();
         // Success! Close the circuit
         this.circuitBreaker.status = 'CLOSED';
         this.circuitBreaker.failures = 0;
@@ -148,10 +121,8 @@ class RedisCacheAdapter {
     
     const redisKey = this.getRedisKey(key);
     try {
-      if (!this.redis) {
-        throw new Error('Redis client not initialized');
-      }
-      const value = await this.redis.get(redisKey);
+      const redis = await getSharedRedisClient();
+      const value = await redis.get(redisKey);
       if (!value) return null;
       
       // Reset failure count on success
@@ -179,13 +150,14 @@ class RedisCacheAdapter {
     const serializedValue = JSON.stringify(value);
     
     try {
-      if (!this.redis) {
-        throw new Error('Redis client not initialized');
-      }
-      if (ttlSeconds) {
-        await this.redis.set(redisKey, serializedValue, 'EX', ttlSeconds);
+      const redis = await getSharedRedisClient();
+      if (ttlSeconds === undefined) {
+        await redis.set(redisKey, serializedValue);
+      } else if (ttlSeconds >= 1) {
+        await redis.set(redisKey, serializedValue, { EX: Math.floor(ttlSeconds) });
       } else {
-        await this.redis.set(redisKey, serializedValue);
+        // Redis cannot express a sub-second EX; drop any older value instead.
+        await redis.del(redisKey);
       }
       
       // Reset failure count on success
@@ -202,17 +174,11 @@ class RedisCacheAdapter {
    * Delete a value from the cache
    */
   async delete(key: string): Promise<void> {
-    // Skip operation if circuit breaker is open
-    if (!(await this.checkCircuitBreaker())) {
-      return;
-    }
-    
+    // Never skipped by the circuit breaker: a missed invalidation leaves stale data.
     const redisKey = this.getRedisKey(key);
     try {
-      if (!this.redis) {
-        throw new Error('Redis client not initialized');
-      }
-      await this.redis.del(redisKey);
+      const redis = await getSharedRedisClient();
+      await redis.del(redisKey);
       
       // Reset failure count on success
       if (this.circuitBreaker.failures > 0) {
@@ -225,21 +191,25 @@ class RedisCacheAdapter {
   }
   
   /**
-   * Clear all values with a specific pattern
+   * Clear every value under this adapter's prefix
    */
-  async clear(pattern: string = '*'): Promise<void> {
-    // Skip operation if circuit breaker is open
-    if (!(await this.checkCircuitBreaker())) {
-      return;
-    }
-    
+  async clear(): Promise<void> {
+    // Never skipped by the circuit breaker, for the same reason as delete().
     try {
-      // Find all matching keys
-      const keys = await this.redis.keys(`${this.prefix}${pattern}`);
-      
-      if (keys.length > 0) {
-        // Delete them all at once
-        await this.redis.del(...keys);
+      const redis = await getSharedRedisClient();
+      // SCAN, not KEYS: this client is shared with every other caller.
+      const match = `${this.prefix.replace(/[*?[\]\\]/g, '\\$&')}*`;
+      let batch: string[] = [];
+      let keysRemoved = 0;
+      for await (const key of redis.scanIterator({ MATCH: match, COUNT: 100 })) {
+        batch.push(key);
+        if (batch.length >= 100) {
+          keysRemoved += await redis.del(batch);
+          batch = [];
+        }
+      }
+      if (batch.length > 0) {
+        keysRemoved += await redis.del(batch);
       }
       
       // Reset failure count on success
@@ -247,7 +217,7 @@ class RedisCacheAdapter {
         this.circuitBreaker.failures = 0;
       }
       
-      logger.debug('Cache cleared', { pattern, keysRemoved: keys.length });
+      logger.debug('Cache cleared', { prefix: this.prefix, keysRemoved });
     } catch (error) {
       this.handleFailure(error, 'clear');
       // Non-critical operation, can continue
@@ -265,8 +235,9 @@ class RedisCacheAdapter {
     try {
       // Only attempt if circuit is not open
       if (this.circuitBreaker.status !== 'OPEN') {
-        const info = await this.redis.info();
-        const keyCount = await this.redis.dbsize();
+        const redis = await getSharedRedisClient();
+        const info = await redis.info();
+        const keyCount = await redis.dbSize();
         const memory = info.split('\n').find((line: string) => line.startsWith('used_memory_human:'))?.split(':')[1]?.trim() || 'unknown';
         
         return {
@@ -336,6 +307,19 @@ export class ExtensionStorageService implements IExtensionStorageService {
   private storageTable(conn: any = this.knex) {
     return tenantDb(conn, this.tenantId).table('extension_storage');
   }
+
+  /**
+   * Inside a transaction the cache is neither read nor filled: it would miss this
+   * transaction's writes, or publish data that may still roll back.
+   */
+  private inTransaction(): boolean {
+    return Boolean(this.knex?.isTransaction);
+  }
+
+  /** Invalidate once the transaction commits; a rollback leaves the cache alone. */
+  private invalidateAfterCommit(invalidate: () => Promise<void>): void {
+    registerAfterCommit(this.knex, invalidate, `extension storage cache ${this.extensionId}`);
+  }
   
   /**
    * Get a value from storage
@@ -343,7 +327,7 @@ export class ExtensionStorageService implements IExtensionStorageService {
   async get<T>(key: string): Promise<T | null> {
     try {
       // Try Redis cache first for performance
-      const cachedValue = await this.redisCache.get<T>(key);
+      const cachedValue = this.inTransaction() ? null : await this.redisCache.get<T>(key);
       
       if (cachedValue !== null) {
         // Cache hit - record metric and return value
@@ -404,17 +388,21 @@ export class ExtensionStorageService implements IExtensionStorageService {
         }
       }
       
-      // Cache the result in Redis for future queries (don't await - fire and forget)
-      this.redisCache.set(key, result.value, ttlSeconds)
-        .catch(error => {
-          // Just log and continue - cache errors shouldn't impact the main flow
-          logger.warn('Failed to set Redis cache', { 
-            key, 
-            error,
-            extension: this.extensionId,
-            tenant: this.tenantId
+      // Cache the result in Redis for future queries (don't await - fire and forget).
+      // An entry with less than a second left is not worth caching.
+      const expired = Boolean(result.expires_at) && !ttlSeconds;
+      if (!this.inTransaction() && !expired) {
+        this.redisCache.set(key, result.value, ttlSeconds)
+          .catch(error => {
+            // Just log and continue - cache errors shouldn't impact the main flow
+            logger.warn('Failed to set Redis cache', { 
+              key, 
+              error,
+              extension: this.extensionId,
+              tenant: this.tenantId
+            });
           });
-        });
+      }
       
       return result.value as T;
     } catch (error) {
@@ -464,17 +452,21 @@ export class ExtensionStorageService implements IExtensionStorageService {
           updated_at: new Date()
         });
       
-      // Update Redis cache with the same TTL (fire and forget)
-      this.redisCache.set(key, value, options.expiresIn)
-        .catch(error => {
-          // Just log and continue - cache errors shouldn't impact the main flow
-          logger.warn('Failed to set Redis cache', { 
-            key, 
-            error,
-            extension: this.extensionId,
-            tenant: this.tenantId
+      if (this.inTransaction()) {
+        this.invalidateAfterCommit(() => this.redisCache.delete(key));
+      } else {
+        // Update Redis cache with the same TTL (fire and forget)
+        this.redisCache.set(key, value, options.expiresIn || undefined)
+          .catch(error => {
+            // Just log and continue - cache errors shouldn't impact the main flow
+            logger.warn('Failed to set Redis cache', { 
+              key, 
+              error,
+              extension: this.extensionId,
+              tenant: this.tenantId
+            });
           });
-        });
+      }
       
     } catch (error) {
       if (error instanceof ExtensionStorageQuotaError) {
@@ -512,15 +504,19 @@ export class ExtensionStorageService implements IExtensionStorageService {
       const deleted = result > 0;
       
       // Delete from Redis cache regardless of database result (fire and forget)
-      this.redisCache.delete(key)
-        .catch(error => {
-          logger.warn('Failed to delete from Redis cache', { 
-            key, 
-            error,
-            extension: this.extensionId,
-            tenant: this.tenantId
+      if (this.inTransaction()) {
+        this.invalidateAfterCommit(() => this.redisCache.delete(key));
+      } else {
+        this.redisCache.delete(key)
+          .catch(error => {
+            logger.warn('Failed to delete from Redis cache', { 
+              key, 
+              error,
+              extension: this.extensionId,
+              tenant: this.tenantId
+            });
           });
-        });
+      }
       
       return deleted;
     } catch (error) {
@@ -540,7 +536,7 @@ export class ExtensionStorageService implements IExtensionStorageService {
   async has(key: string): Promise<boolean> {
     try {
       // Try Redis cache first for performance
-      const cachedValue = await this.redisCache.get(key);
+      const cachedValue = this.inTransaction() ? null : await this.redisCache.get(key);
       if (cachedValue !== null) {
         // Cache hit
         this.metrics.cacheHits++;
@@ -673,7 +669,11 @@ export class ExtensionStorageService implements IExtensionStorageService {
       
       // Update Redis cache with all values (fire and forget)
       for (const key of keysToStore) {
-        this.redisCache.set(key, entries[key], options.expiresIn)
+        if (this.inTransaction()) {
+          this.invalidateAfterCommit(() => this.redisCache.delete(key));
+          continue;
+        }
+        this.redisCache.set(key, entries[key], options.expiresIn || undefined)
           .catch(error => {
             logger.warn('Failed to update Redis cache in batch', { 
               key, 
@@ -779,17 +779,21 @@ export class ExtensionStorageService implements IExtensionStorageService {
       
       await query.delete();
       
-      // Clear from Redis cache (fire and forget)
-      const pattern = this.namespace ? `${this.namespace}:*` : '*';
-      this.redisCache.clear(pattern)
-        .catch(error => {
-          logger.warn('Failed to clear Redis cache', { 
-            namespace: this.namespace, 
-            error,
-            extension: this.extensionId,
-            tenant: this.tenantId
+      // Clear from Redis cache (fire and forget). The cache prefix already
+      // carries the namespace.
+      if (this.inTransaction()) {
+        this.invalidateAfterCommit(() => this.redisCache.clear());
+      } else {
+        this.redisCache.clear()
+          .catch(error => {
+            logger.warn('Failed to clear Redis cache', { 
+              namespace: this.namespace, 
+              error,
+              extension: this.extensionId,
+              tenant: this.tenantId
+            });
           });
-        });
+      }
     } catch (error) {
       logger.error('Failed to clear storage', { 
         namespace: this.namespace, 
@@ -812,6 +816,7 @@ export class ExtensionStorageService implements IExtensionStorageService {
     return new ExtensionStorageService(
       this.extensionId, 
       this.tenantId, 
+      this.knex,
       this.namespace ? `${this.namespace}:${namespace}` : namespace
     );
   }
