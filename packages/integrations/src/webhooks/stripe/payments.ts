@@ -257,7 +257,11 @@ export async function handlePaymentsWebhookDelivery(
       eventId, eventType, tenantId: dispatchTenantId, error: processed.error, processingTimeMs,
     });
     logDelivery({ route, tenantId: dispatchTenantId, secretSource, outcome: 'dispatch_failed', eventId, eventType }, 'error');
-    // 200 so Stripe does not retry immediately; the failure is logged.
+    // Ask Stripe to redeliver evidence needed to resolve a collection hold.
+    if (processed.retryable || eventType === 'checkout.session.async_payment_failed') {
+      return NextResponse.json({ received: true, processed: false }, { status: 503 });
+    }
+    // Preserve acknowledgement for the other failure paths.
     return NextResponse.json({ received: true, processed: false, error: 'Processing failed (logged)' });
   } catch (error) {
     logger.error('[Stripe Payment Webhook] Unexpected error:', {

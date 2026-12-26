@@ -35,6 +35,7 @@ export type InvoicePaymentLinkRefusalReason =
   | 'algapay-authority-expired'
   | 'algapay-withdrawal-pending'
   | 'algapay-reconciliation-required'
+  | 'algapay-balance-refresh-pending'
   | 'no-public-origin'
   | 'link-unavailable';
 
@@ -56,6 +57,7 @@ const REFUSAL_MESSAGES: Record<InvoicePaymentLinkRefusalReason, string> = {
   'algapay-authority-expired': 'AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.',
   'algapay-withdrawal-pending': 'AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.',
   'algapay-reconciliation-required': 'This AlgaPay invoice requires balance reconciliation before a payment link can be shared.',
+  'algapay-balance-refresh-pending': 'The amount due changed and the AlgaPay payment link is being refreshed. Please retry in a moment.',
   'link-unavailable': 'The payment link could not be created right now. Please try again.',
   'no-public-origin': 'No public web address is configured for the client portal, so a payment link cannot be built.',
 };
@@ -107,19 +109,21 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     return refuse('nothing-due');
   }
   try {
+    const algaPayEnabled = await isAlgaPayFlagEnabled({
+      tenantId: tenant,
+      userId: user.user_id,
+    });
     const resolution = await resolveInvoiceCollectionOwner({
       tenantId: tenant,
       invoiceId: invoice.invoice_id,
       invoice: eligibilityFields,
       knex,
       deps: { getPaymentService },
+      failClosedOnDirectLookupError: algaPayEnabled,
+      verifyDelegatedCheckout: true,
     });
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
     if (resolution.owner === 'algapay') {
-      const algaPayEnabled = await isAlgaPayFlagEnabled({
-        tenantId: tenant,
-        userId: user.user_id,
-      });
       if (!algaPayEnabled) {
         return refuse('online-payments-off');
       }
@@ -135,11 +139,14 @@ export const getInvoicePaymentLinkAction = withAuth(async (
         if (lookup.reason === 'authority_expired') return refuse('algapay-authority-expired');
         if (lookup.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
         if (lookup.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
+        if (lookup.reason === 'balance_refresh_pending') return refuse('algapay-balance-refresh-pending');
+        if (lookup.reason === 'nothing_due') return refuse('nothing-due');
       }
       return refuse('link-unavailable');
     }
     // An initialisation/probe failure surfaces as link-unavailable, as before.
     if (resolution.providerError) throw resolution.providerError;
+    if (resolution.reason === 'algapay-collection-conflict') return refuse('link-unavailable');
     const paymentService = resolution.paymentService;
     if (resolution.owner !== 'direct' || !paymentService) {
       return refuse('online-payments-off');
@@ -208,8 +215,12 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       invoice: eligibilityFields,
       knex,
       skipProviderProbe: true,
+      failClosedOnDirectLookupError: true,
     });
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
+    if (resolution.reason === 'provider-error' || resolution.reason === 'algapay-collection-conflict') {
+      return refuse('link-unavailable');
+    }
     if (resolution.owner !== 'algapay') return refuse('online-payments-off');
 
     const initial = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);
@@ -221,6 +232,8 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       if (initial.reason === 'authority_expired') return refuse('algapay-authority-expired');
       if (initial.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
       if (initial.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
+      if (initial.reason === 'balance_refresh_pending') return refuse('algapay-balance-refresh-pending');
+      if (initial.reason === 'nothing_due') return refuse('nothing-due');
     }
     if (initial.status !== 'pending') {
       return refuse('link-unavailable');
@@ -247,6 +260,14 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       });
     }
 
+    const currentOwner = await resolveInvoiceCollectionOwner({
+      tenantId: tenant,
+      invoiceId: invoice.invoice_id,
+      knex,
+      skipProviderProbe: true,
+      failClosedOnDirectLookupError: true,
+    });
+    if (currentOwner.owner !== 'algapay') return refuse('link-unavailable');
     const refreshed = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);
     if (refreshed.status === 'ready') {
       return { url: refreshed.url };

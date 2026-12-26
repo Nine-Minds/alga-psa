@@ -32,4 +32,38 @@ describe('deriveInvoiceStatus', () => {
     expect(deriveInvoiceStatus({ ...base, totalAmount: 0 })).toBe('sent');
     expect(deriveInvoiceStatus({ ...base, totalAmount: 5000, creditApplied: 5000 })).toBe('sent');
   });
+  it('T023: settles a fully credited positive invoice as paid only when AlgaPay credit settlement is enabled', () => {
+    expect(
+      deriveInvoiceStatus({
+        ...base,
+        totalAmount: 5000,
+        creditApplied: 5000,
+        settleFullyCredited: true,
+      }),
+    ).toBe('paid');
+    expect(
+      deriveInvoiceStatus({
+        ...base,
+        totalAmount: 5000,
+        creditApplied: 3000,
+        settleFullyCredited: true,
+      }),
+    ).toBe('sent');
+    expect(
+      deriveInvoiceStatus({
+        ...base,
+        totalAmount: 0,
+        creditApplied: 0,
+        settleFullyCredited: true,
+      }),
+    ).toBe('sent');
+    expect(
+      deriveInvoiceStatus({
+        ...base,
+        totalAmount: -5000,
+        creditApplied: 5000,
+        settleFullyCredited: true,
+      }),
+    ).toBe('sent');
+  });
 });

@@ -72,15 +72,13 @@ function hostedBaseFromRequest(req: Request, core: StripeEmulatorCore): string {
   return `${protocol}://${host}`;
 }
 
-function expandIncludes(expand: unknown, name: string): boolean {
-  // Express 5's default "simple" query parser leaves `expand[]=` as the literal
-  // key `expand[]`; normalize both forms.
-  const raw = Array.isArray(expand) ? expand : expand ? [expand] : [];
-  return raw.map(String).includes(name);
-}
-
-function sessionResponse(core: StripeEmulatorCore, session: StripeCheckoutSession, expand: unknown): StripeCheckoutSession {
-  if (expandIncludes(expand, 'payment_intent') && session.payment_intent) {
+function sessionResponse(core: StripeEmulatorCore, session: StripeCheckoutSession, query: Request['query']): StripeCheckoutSession {
+  // Express's simple parser keeps bracketed query keys as written. Stripe's
+  // SDK uses expand[0], while direct callers may use expand[] or expand.
+  const expansions = Object.entries(query)
+    .filter(([key]) => key === 'expand' || /^expand\[\d*\]$/.test(key))
+    .flatMap(([, value]) => value);
+  if (expansions.includes('payment_intent') && session.payment_intent) {
     const intent = core.paymentIntents.get(session.payment_intent);
     return { ...session, payment_intent: intent ?? session.payment_intent } as StripeCheckoutSession;
   }
@@ -373,7 +371,7 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
   v1.get('/checkout/sessions/:id', route((req, res) => {
     checkFault(core, 'checkout.sessions.retrieve');
     const session = core.getCheckoutSession(String(req.params.id));
-    res.json(sessionResponse(core, session, req.query.expand ?? (req.query as Record<string, unknown>)['expand[]']));
+    res.json(sessionResponse(core, session, req.query));
   }));
 
   v1.get('/checkout/sessions', route((req, res) => {

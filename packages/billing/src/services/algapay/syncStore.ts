@@ -113,6 +113,7 @@ export interface AlgaPayLiveInvoiceState {
   status: string | null;
   finalized_at: Date | string | null;
   invoice_type: string | null;
+  payment_method?: string | null;
   currency_code: string | null;
   total_amount: number;
   credit_applied: number;
@@ -561,6 +562,7 @@ function syncReadsFor(
           'status',
           'finalized_at',
           'invoice_type',
+          'payment_method',
           'currency_code',
           'total_amount',
           'credit_applied',
@@ -574,6 +576,7 @@ function syncReadsFor(
             status: string | null;
             finalized_at: Date | string | null;
             invoice_type: string | null;
+            payment_method: string | null;
             currency_code: string | null;
             total_amount: string | number | null;
             credit_applied: string | number | null;
@@ -596,9 +599,11 @@ function syncReadsFor(
         .sum('amount as total')
         .first()) as { total?: string | number | null } | undefined;
 
-      const totalAmount = Math.round(Number(invoice.total_amount ?? 0));
-      const creditApplied = Math.round(Number(invoice.credit_applied ?? 0));
-      const totalPaid = Math.round(Number(paymentSumRow?.total ?? 0));
+      const totalAmount = Number(invoice.total_amount);
+      const creditApplied = Number(invoice.credit_applied ?? 0);
+      const totalPaid = Number(paymentSumRow?.total);
+      if (invoice.total_amount == null || !paymentSumRow ||
+          ![totalAmount, creditApplied, totalPaid].every(Number.isSafeInteger)) return null;
       const balanceDue = computeBalanceDue({
         totalAmount,
         creditApplied,
@@ -613,6 +618,7 @@ function syncReadsFor(
         status: invoice.status ?? null,
         finalized_at: invoice.finalized_at ?? null,
         invoice_type: invoice.invoice_type ?? null,
+        payment_method: invoice.payment_method ?? null,
         currency_code: invoice.currency_code ?? null,
         total_amount: totalAmount,
         credit_applied: creditApplied,
@@ -1293,6 +1299,30 @@ export function createKnexAlgaPaySyncTx(
       return row as never;
     },
     async updateDelegationReconciliation(t, cid, did, patch) {
+      const delegationQuery = () => algapayTables(trx, t).invoiceDelegations()
+        .where({ connection_id: cid, delegation_id: did });
+      const current = await delegationQuery().forUpdate().first();
+      if (!current) throw new Error('AlgaPay delegation disappeared during reconciliation.');
+      if (patch.revision != null && patch.revision < current.revision) return current;
+      const incomingVersion = Number(patch.coordination_state?.pending_local_change_version ?? 0);
+      const currentVersion = Number(current.coordination_state?.pending_local_change_version ?? 0);
+      if (patch.coordination_state && incomingVersion < currentVersion) {
+        const terminalConflict = ['withdrawn', 'paid'].includes(patch.state ?? '') &&
+          Number(current.pending_amount_minor) > 0;
+        patch = {
+          ...patch,
+          hosted_url: null,
+          pending_amount_minor: current.pending_amount_minor,
+          coordination_state: {
+            ...current.coordination_state,
+            ...(terminalConflict ? {
+              pending_action: 'reconciliation_required',
+              reconciliation_required: true,
+              blocked_reason: 'terminal_request_with_local_balance',
+            } : {}),
+          },
+        };
+      }
       const safePatch: Record<string, unknown> = { updated_at: now() };
       if ('remote_request_id' in patch) safePatch.remote_request_id = patch.remote_request_id;
       if ('hosted_url' in patch) safePatch.hosted_url = patch.hosted_url;
@@ -1306,10 +1336,7 @@ export function createKnexAlgaPaySyncTx(
         safePatch.coordination_state =
           patch.coordination_state == null ? null : JSON.stringify(patch.coordination_state);
       }
-      const [row] = await algapayTables(trx, t)
-        .invoiceDelegations()
-        .where({ connection_id: cid, delegation_id: did })
-        .update(safePatch as never)
+      const [row] = await delegationQuery().update(safePatch as never)
         .returning('*');
       return row as never;
     },

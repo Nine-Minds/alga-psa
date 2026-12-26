@@ -68,6 +68,8 @@ export interface CreatePaymentLinkRequest {
   successUrl: string;
   /** URL to redirect to if payment is cancelled */
   cancelUrl?: string;
+  /** Claim the local Checkout slot immediately before sending the provider request. */
+  reserveCheckout?: () => Promise<string>;
 }
 
 /**
@@ -95,7 +97,7 @@ export interface PaymentLinkResult {
  * It transitions to `expired` only after the provider confirms the session is
  * closed.
  */
-export type PaymentLinkStatus = 'active' | 'expire_pending' | 'expired' | 'completed' | 'cancelled';
+export type PaymentLinkStatus = 'active' | 'creating' | 'checkout_creating' | 'expire_pending' | 'expired' | 'completed' | 'cancelled';
 
 // =============================================================================
 // Payment Details & Status
@@ -127,6 +129,15 @@ export interface PaymentDetails {
   receiptUrl?: string;
   /** Provider-specific metadata */
   metadata?: Record<string, unknown>;
+  /** Provider evidence about the exact Checkout session and its associated intent. */
+  checkout?: {
+    sessionId: string;
+    status: 'open' | 'complete' | 'expired' | null;
+    paymentStatus: 'paid' | 'unpaid' | 'no_payment_required';
+    metadata?: Record<string, unknown>;
+    intentStatus?: string;
+    intentHasFailure?: boolean;
+  };
 }
 
 /**
@@ -189,6 +200,8 @@ export interface PaymentWebhookEvent {
 export interface WebhookProcessingResult {
   /** Whether the event was processed successfully */
   success: boolean;
+  /** Whether the provider should redeliver the same event */
+  retryable?: boolean;
   /** Error message if processing failed */
   error?: string;
   /** Whether a payment was recorded */
@@ -405,7 +418,7 @@ export interface IPaymentWebhookEvent extends TenantEntity {
   invoice_id?: string;
   processed: boolean;
   processing_status: 'pending' | 'processing' | 'completed' | 'failed';
-  processing_error?: string;
+  processing_error?: string | null;
   processed_at?: ISO8601String;
   created_at: ISO8601String;
 }

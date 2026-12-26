@@ -91,7 +91,7 @@ export type RecordAlgaPayFinalizationIntentResult =
     }
   | {
       delegated: false;
-      reason: AlgaPayInvoicePublishExclusionReason | AlgaPayConnectionErrorCode | 'not_configured';
+      reason: AlgaPayInvoicePublishExclusionReason | AlgaPayConnectionErrorCode | 'not_configured' | 'fully_credited';
     };
 
 export interface RecordAlgaPayFinalizationIntentInput {
@@ -100,6 +100,8 @@ export interface RecordAlgaPayFinalizationIntentInput {
   invoice: AlgaPayFinalizationInvoiceRecord;
   /** Net payments recorded in `invoice_payments` (integer minor units). */
   totalPaid: number;
+  /** Evaluate publication eligibility for zero-cash credit settlement without creating a request. */
+  checkFullyCredited?: boolean;
   /** Optional explicit server config override (defaults to `loadAlgaPayServerConfig()`). */
   config?: AlgaPayServerConfig;
   /** Optional clock override for deterministic `authority_until` calculation in tests. */
@@ -321,7 +323,7 @@ export async function recordAlgaPayFinalizationIntentInTx(
       finalized_at: invoice.finalized_at,
       invoice_type: invoice.invoice_type,
       total_amount: Number(invoice.total_amount),
-      credit_applied: Number(invoice.credit_applied ?? 0),
+      credit_applied: input.checkFullyCredited ? 0 : Number(invoice.credit_applied ?? 0),
       total_paid: totalPaid,
       currency_code: invoice.currency_code,
       payment_method: invoice.payment_method,
@@ -357,7 +359,7 @@ export async function recordAlgaPayFinalizationIntentInTx(
       finalized_at: invoice.finalized_at,
       invoice_type: invoice.invoice_type,
       total_amount: Number(invoice.total_amount),
-      credit_applied: Number(invoice.credit_applied ?? 0),
+      credit_applied: input.checkFullyCredited ? 0 : Number(invoice.credit_applied ?? 0),
       total_paid: totalPaid,
       currency_code: invoice.currency_code,
       payment_method: invoice.payment_method,
@@ -369,6 +371,8 @@ export async function recordAlgaPayFinalizationIntentInTx(
   if ('reason' in decision) {
     return { delegated: false, reason: decision.reason };
   }
+
+  if (input.checkFullyCredited) return { delegated: false, reason: 'fully_credited' };
 
   // Pin exactly one delegation row for (tenant, invoice_id) on `trx`.
   const pinned = await pinInvoiceDelegationInTx(syncTx, config, {

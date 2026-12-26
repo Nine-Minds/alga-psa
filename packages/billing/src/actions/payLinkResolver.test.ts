@@ -5,11 +5,58 @@ vi.mock('./paymentActions', () => ({
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainForTenant: vi.fn() }));
-const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown> }));
+const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
+const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false, hasActiveLink: false }));
 vi.mock('@alga-psa/db', () => ({
-  getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => undefined }) }) })),
-  algapayTables: vi.fn(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => delegation.row }) }) })),
+  getConnection: vi.fn(async () => ({ isTransaction: true })),
+  tenantDb: vi.fn(() => ({
+    table: (name: string) => ({
+      where: (filter: { status?: string }) => {
+        let statuses = filter.status ? [filter.status] : [];
+        const query = {
+          whereIn: (_column: string, values: string[]) => {
+            statuses = values;
+            return query;
+          },
+          where: (group: (this: object) => void) => {
+            group.call(query);
+            return query;
+          },
+          // This fixture has no completed or replaced links.
+          orWhere: () => query,
+          forUpdate: () => query,
+          sum: () => query,
+          first: async () => {
+            if (name === 'invoices') return payable;
+            if (name === 'invoice_payments') return { total: directCollection.totalPaid };
+            if (name === 'invoice_payment_links' && statuses.includes('active') && directCollection.hasActiveLink) {
+              return { link_id: 'link-1' };
+            }
+            if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing) {
+              return { attempt_id: 'processing-attempt' };
+            }
+            return undefined;
+          },
+        };
+        return query;
+      },
+    }),
+  })),
+  algapayTables: vi.fn(() => {
+    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
+    const readDelegation = {
+      forUpdate: () => readDelegation,
+      first: async () => {
+        if (delegation.fail) throw new Error('Initial delegation lookup failed');
+        return delegation.row;
+      },
+    };
+    return {
+      invoiceDelegations: () => ({ where: () => readDelegation }),
+      attemptReservations: () => empty,
+      commandOutbox: () => empty,
+    };
+  }),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -43,9 +90,16 @@ function deps(overrides: Partial<PayLinkDeps> = {}): PayLinkDeps {
 }
 const token = (hours = 168) => issuePaymentLinkToken({ tenantId: TENANT, invoiceId: INVOICE, lifetimeHours: hours }, NOW).token;
 
-describe('resolvePayLink', () => {
-  beforeEach(() => { process.env.NEXTAUTH_SECRET = 'unit-test-secret'; delegation.row = null; });
+beforeEach(() => {
+  process.env.NEXTAUTH_SECRET = 'unit-test-secret';
+  delegation.row = null;
+  delegation.fail = false;
+  directCollection.totalPaid = 0;
+  directCollection.processing = false;
+  directCollection.hasActiveLink = false;
+});
 
+describe('resolvePayLink', () => {
   it('redirects to the provider session for an eligible invoice, scoped to the token tenant', async () => {
     const d = deps();
     expect(await resolvePayLink(token(), d)).toEqual({ kind: 'redirect', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
@@ -53,10 +107,40 @@ describe('resolvePayLink', () => {
     expect(d.getCheckoutUrl).toHaveBeenCalledWith(TENANT, INVOICE);
   });
 
+  it.each([true, false])('blocks an unreadable delegation with alga-pay enabled=%s', async (enabled) => {
+    const d = deps({
+      isAlgaPayEnabled: vi.fn(async () => enabled),
+      getAlgaPayHostedUrl: vi.fn(async () => 'https://sandbox.pay.algapay.example/checkout'),
+    });
+    delegation.fail = true;
+    expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'unavailable', portalUrl: PORTAL });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+    expect(d.getAlgaPayHostedUrl).not.toHaveBeenCalled();
+
+    delegation.fail = false;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'redirect' });
+    expect(d.getCheckoutUrl).toHaveBeenCalledOnce();
+  });
+
   it.each(['paid', 'cancelled', 'draft'])('falls back to the portal for a %s invoice without creating a session', async (status) => {
     const d = deps({ loadInvoice: vi.fn(async () => ({ ...payable, status })) });
     expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });
     expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+  });
+
+  it('withholds a direct checkout for a processing debit or a balance already covered by cash', async () => {
+    const d = deps({ isAlgaPayEnabled: vi.fn(async () => true) });
+    directCollection.processing = true;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+
+    directCollection.processing = false;
+    directCollection.totalPaid = payable.total_amount;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'not_payable' });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+
+    directCollection.totalPaid -= 5_000;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'redirect' });
+    expect(d.getCheckoutUrl).toHaveBeenCalledOnce();
   });
 
   it('falls back for offline-payment invoices, missing invoices, and fully credited invoices', async () => {
@@ -120,11 +204,19 @@ describe('isSafeCheckoutRedirect', () => {
     expect(d.getCheckoutUrl).not.toHaveBeenCalled();
   });
 
-  it('an outstanding direct session still wins over a delegation row (stays direct)', async () => {
-    delegation.row = { delegation_id: 'del-1' };
-    const { tenantDb } = await import('@alga-psa/db');
-    (tenantDb as any).mockReturnValueOnce({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => ({ attempt_id: 'a1' }) }), first: async () => ({ link_id: 'l1' }) }) }) });
-    const d = deps();
+  it.each([true, false])('verifies an aligned direct link before redirect with alga-pay enabled=%s', async (enabled) => {
+    delegation.row = {
+      invoice_id: INVOICE, delegation_id: 'del-1', connection_id: 'conn-1', state: 'open',
+      effective_amount_minor: payable.total_amount, revision: 1, remote_request_id: 'request-1',
+      authority_expires_at: new Date('2099-01-01'),
+    };
+    directCollection.hasActiveLink = true;
+    const d = deps({ isAlgaPayEnabled: async () => enabled });
     expect(await resolvePayLink(token(), d)).toEqual({ kind: 'redirect', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+    expect(d.getCheckoutUrl).toHaveBeenCalledWith(TENANT, INVOICE, { verifyCollection: true });
+
+    directCollection.totalPaid = 5_000;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+    expect(d.getCheckoutUrl).toHaveBeenCalledOnce();
   });
 });

@@ -171,6 +171,7 @@ function createFakeTrx(state: FakeDbState): Knex.Transaction {
     const filters: Array<(row: Record<string, any>) => boolean> = [];
     let pendingInsert: Record<string, any> | null = null;
     let conflictCols: string[] | null = null;
+    let sumAmounts = false;
 
     const matchRows = () => getTable(tableName).filter((row) => filters.every((fn) => fn(row)));
 
@@ -222,7 +223,12 @@ function createFakeTrx(state: FakeDbState): Knex.Transaction {
       select() {
         return builder;
       },
+      sum() {
+        sumAmounts = true;
+        return builder;
+      },
       async first() {
+        if (sumAmounts) return { total: matchRows().reduce((total, row) => total + Number(row.amount), 0) };
         return matchRows()[0];
       },
       update(patch: Record<string, any>) {
@@ -731,6 +737,114 @@ describe('guardAlgaPayDelegatedInvoiceMutationInTx decision matrix', () => {
     });
     expect(s5.outbox[0].status).toBe('in_flight');
     expect(s5.outbox[1].operation).toBe(ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW);
+  });
+
+  it('T023: refreshes delegated amount/version and invalidates hosted_url after credit, reversal, void and refund mutations', async () => {
+    const scenarios: Array<{
+      label: string;
+      mutationKind: 'credit_apply' | 'payment_reversal' | 'refund' | 'void';
+      state: FakeDbState;
+      run: (state: FakeDbState) => Promise<any>;
+      expectedPending: number;
+      expectedAction: string;
+    }> = [];
+
+    const makeState = () => ({
+      delegations: [
+        makeDelegation({
+          effective_amount_minor: 10000,
+          pending_amount_minor: null,
+          coordination_state: { pending_local_change_version: 4 },
+        }),
+      ],
+      reservations: [],
+      outbox: [],
+      connections: [makeConnection()],
+    });
+
+    for (const mutationKind of ['credit_apply', 'payment_reversal', 'refund'] as const) {
+      const state = makeState();
+      scenarios.push({
+        label: mutationKind,
+        mutationKind,
+        state,
+        run: () =>
+          guardAlgaPayDelegatedInvoiceMutationInTx({
+            trx: createFakeTrx(state),
+            tenant: TENANT,
+            invoiceId: INVOICE_ID,
+            mutationKind,
+            totalAmount: 10000,
+            creditApplied: mutationKind === 'credit_apply' ? 3000 : 0,
+            totalPaid: mutationKind === 'payment_reversal' || mutationKind === 'refund' ? 3000 : 0,
+            now: NOW,
+          }),
+        expectedPending: 7000,
+        expectedAction: 'enqueued_amend',
+      });
+    }
+
+    const voidState = makeState();
+    scenarios.push({
+      label: 'void',
+      mutationKind: 'void',
+      state: voidState,
+      run: () =>
+        guardAlgaPayDelegatedInvoiceMutationInTx({
+          trx: createFakeTrx(voidState),
+          tenant: TENANT,
+          invoiceId: INVOICE_ID,
+          mutationKind: 'void',
+          reason: 'Customer cancelled',
+          now: NOW,
+        }),
+      expectedPending: 0,
+      expectedAction: 'enqueued_withdraw',
+    });
+
+    for (const scenario of scenarios) {
+      const res = await scenario.run(scenario.state);
+      expect(res, scenario.label).toMatchObject({
+        allowed: true,
+        action: scenario.expectedAction,
+        pendingAmountMinor: scenario.expectedPending,
+      });
+      const delegation = scenario.state.delegations[0];
+      expect(Number(delegation.pending_amount_minor), scenario.label).toBe(scenario.expectedPending);
+      expect(delegation.hosted_url, scenario.label).toBeNull();
+      expect(delegation.coordination_state?.pending_local_change_version, scenario.label).toBe(5);
+      expect(delegation.coordination_state?.last_local_mutation_kind, scenario.label).toBe(
+        scenario.mutationKind,
+      );
+    }
+  });
+
+  it('T023: suppresses hosted_url restoration while a pending local balance amendment remains, then restores when aligned', () => {
+    const existing = makeDelegation({
+      effective_amount_minor: 10000,
+      pending_amount_minor: 7000,
+      coordination_state: { pending_action: 'amend_pending', pending_local_change_version: 1 },
+      hosted_url: null,
+    });
+
+    const staleRemotePatch = buildDelegationPatchFromRemoteRequest(
+      existing,
+      makeRemoteRequest({ amount: 10000, amount_remaining: 10000, revision: 4 }),
+      NOW.toISOString(),
+    );
+    expect(staleRemotePatch.hosted_url).toBeUndefined();
+    expect(staleRemotePatch.pending_amount_minor).toBe(7000);
+    expect(staleRemotePatch.coordination_state?.pending_action).toBe('amend_pending');
+
+    const alignedPatch = buildDelegationPatchFromRemoteRequest(
+      existing,
+      makeRemoteRequest({ amount: 7000, amount_remaining: 7000, revision: 5 }),
+      NOW.toISOString(),
+      { clearAmendPending: true },
+    );
+    expect(alignedPatch.hosted_url).toBe('https://sandbox.pay.algapay.com/r/prtok_100');
+    expect(alignedPatch.pending_amount_minor).toBeNull();
+    expect(alignedPatch.coordination_state?.pending_action).toBeNull();
   });
 
   it('queues pending revocation on unfinalize of an active delegation and allows unfinalize once withdrawn', async () => {
