@@ -363,6 +363,10 @@ spec:
           - name: EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST
             value: {{ . | quote }}
           {{- end }}
+          {{- with .Values.oidc.privateTargetAllowlist }}
+          - name: OIDC_PRIVATE_TARGET_ALLOWLIST
+            value: {{ . | quote }}
+          {{- end }}
 
           # ----------- REDIS ----------------
           {{- if .Values.redis.enabled }}

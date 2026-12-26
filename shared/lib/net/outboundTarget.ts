@@ -90,6 +90,20 @@ function normalizeAllowlist(allowlist: readonly string[]): Set<string> {
   return new Set(allowlist.map(normalizeHostname).filter(Boolean));
 }
 
+/**
+ * True when `hostname` is listed exactly and `address` is in a range the
+ * allowlist may open (RFC 1918 or IPv6 unique-local). For callers that apply a
+ * stricter address check on top of this policy and need the same exemption.
+ */
+export function isAllowlistedPrivateAddress(
+  hostname: string,
+  address: string,
+  allowlist: readonly string[],
+): boolean {
+  return normalizeAllowlist(allowlist).has(normalizeHostname(hostname)) &&
+    isPrivateRangeEligibleForAllowlist(address);
+}
+
 /** Parse, validate scheme/host, resolve every answer, and reject unsafe answers. */
 export async function assertSafeOutboundTarget(
   targetUrl: string,
@@ -164,7 +178,10 @@ export function createPinnedOutboundLookup(pin: { address: string; family: numbe
 }
 
 /** Exact hostname/IP allowlist parser used by deployment-owned policy. */
-export function parseOutboundTargetAllowlist(value: string | undefined): string[] {
+export function parseOutboundTargetAllowlist(
+  value: string | undefined,
+  variableName = 'EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST',
+): string[] {
   if (!value?.trim()) return [];
   const entries = value.split(',').map((entry) => entry.trim()).filter(Boolean);
   const normalized = entries.map(normalizeHostname);
@@ -181,7 +198,7 @@ export function parseOutboundTargetAllowlist(value: string | undefined): string[
     );
   });
   if (invalid) {
-    throw new Error('EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST contains an invalid hostname');
+    throw new Error(`${variableName} contains an invalid hostname`);
   }
   return normalized;
 }
