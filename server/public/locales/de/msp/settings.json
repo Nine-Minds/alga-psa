@@ -24,8 +24,10 @@
     "noBoards": "Keine Boards gefunden. Erstellen Sie zuerst ein Board, um Eskalationsmanager zu konfigurieren.",
     "refresh": "Aktualisieren"
   },
-  "page": {
-    "title": "Admin-Einstellungen"
+  "headings": {
+    "appearance": "Darstellungseinstellungen",
+    "clientPortal": "Kundenportaleinstellungen",
+    "language": "Spracheinstellungen"
   },
   "tabs": {
     "general": "Allgemein",

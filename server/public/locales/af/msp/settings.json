@@ -24,8 +24,10 @@
     "noBoards": "Geen borde gevind nie. Skep eers ’n bord om eskalasiebestuurders op te stel.",
     "refresh": "Verfris"
   },
-  "page": {
-    "title": "Administrateurinstellings"
+  "headings": {
+    "appearance": "Voorkomsinstellings",
+    "clientPortal": "Instellings vir die kliënteportaal",
+    "language": "Taalinstellings"
   },
   "tabs": {
     "general": "Algemeen",

@@ -24,8 +24,10 @@
     "noBoards": "Aucun tableau trouvé. Créez d’abord un tableau pour configurer les responsables d’escalade.",
     "refresh": "Actualiser"
   },
-  "page": {
-    "title": "Paramètres d'administration"
+  "headings": {
+    "appearance": "Paramètres d'apparence",
+    "clientPortal": "Paramètres du portail client",
+    "language": "Paramètres de langue"
   },
   "tabs": {
     "general": "Général",

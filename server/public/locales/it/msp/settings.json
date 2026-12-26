@@ -24,8 +24,10 @@
     "noBoards": "Nessuna bacheca trovata. Crea prima una bacheca per configurare i responsabili escalation.",
     "refresh": "Aggiorna"
   },
-  "page": {
-    "title": "Impostazioni di amministrazione"
+  "headings": {
+    "appearance": "Impostazioni aspetto",
+    "clientPortal": "Impostazioni del portale clienti",
+    "language": "Impostazioni lingua"
   },
   "tabs": {
     "general": "Generale",

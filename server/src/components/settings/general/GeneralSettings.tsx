@@ -3,14 +3,12 @@
 /* global process */
 
 import React from 'react';
-import { Card, CardContent } from "@alga-psa/ui/components/Card";
 import { Input } from "@alga-psa/ui/components/Input";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Label } from "@alga-psa/ui/components/Label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@alga-psa/ui/components/Table";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
-import { Switch } from "@alga-psa/ui/components/Switch";
+import { SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from "@alga-psa/ui/components/SettingsSection";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Plus, Trash } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -221,36 +219,34 @@ const GeneralSettings = () => {
     : null;
 
   return (
-    <Card>
-      <CardContent className="space-y-6">
-        <div className="space-y-4">
-            <div>
-              <Label htmlFor="tenantName">{t('general.fields.organizationName.label')}</Label>
-              <Input
-                id="tenantName"
-                value={tenantName ?? ''}
-                onChange={(e) => setTenantName(e.target.value)}
-              />
-            </div>
+    <>
+      <SettingsSections>
+        <SettingsSection title={t('general.fields.organizationName.label')}>
+          <Input
+            id="tenantName"
+            aria-label={t('general.fields.organizationName.label')}
+            value={tenantName ?? ''}
+            onChange={(e) => setTenantName(e.target.value)}
+          />
+          <SettingsRow>
             <Button
               id="save-tenant-name-button"
               onClick={handleSaveTenantName}
             >
               {t('general.actions.saveOrganizationName')}
             </Button>
-          </div>
+          </SettingsRow>
+        </SettingsSection>
 
-        <div className="space-y-4">
-            <div>
-              <Label htmlFor="tenantTimezone">{t('general.fields.defaultTimezone.label')}</Label>
-              <p className="text-sm text-muted-foreground mb-2">
-                {t('general.fields.defaultTimezone.help')}
-              </p>
-              <TimezonePicker
-                value={tenantTimezone}
-                onValueChange={setTenantTimezoneState}
-              />
-            </div>
+        <SettingsSection
+          title={t('general.fields.defaultTimezone.label')}
+          description={t('general.fields.defaultTimezone.help')}
+        >
+          <TimezonePicker
+            value={tenantTimezone}
+            onValueChange={setTenantTimezoneState}
+          />
+          <SettingsRow>
             <Button
               id="save-timezone-button"
               onClick={handleSaveTimezone}
@@ -258,44 +254,36 @@ const GeneralSettings = () => {
             >
               {t('general.actions.saveDefaultTimezone')}
             </Button>
-          </div>
+          </SettingsRow>
+        </SettingsSection>
 
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <h3 className="text-lg font-semibold">{t('general.clients.title')}</h3>
-            <p className="text-sm text-muted-foreground">{t('general.clients.help')}</p>
-          </div>
+        <SettingsSection title={t('general.clients.title')} description={t('general.clients.help')}>
           {defaultClient && (
             <p className="text-sm">
               {t('general.clients.currentDefault', { name: defaultClient.name })}
             </p>
           )}
           {isEEAvailable && (
-            <div className="flex items-center justify-between gap-4 rounded-md border border-[rgb(var(--color-border-200))] p-4">
-              <div>
-                <p className="text-sm font-medium">{t('dashboardWelcome.label')}</p>
-                <p className="text-sm text-muted-foreground">
-                  {defaultClient ? t('dashboardWelcome.help') : t('dashboardWelcome.noCompany')}
-                </p>
-                {defaultClient && (
-                  <p className="mt-1 text-sm">
+            <SettingsSwitchField
+              id="dashboard-welcome-company-name-toggle"
+              checked={welcomeUsesCompanyName}
+              disabled={welcomeSaving || !defaultClient}
+              onCheckedChange={handleToggleWelcomeCompanyName}
+              label={t('dashboardWelcome.label')}
+              help={defaultClient ? (
+                <>
+                  {t('dashboardWelcome.help')}
+                  <span className="mt-help block text-foreground">
                     {t('dashboardWelcome.previewLabel')}{' '}
                     <span className="font-medium">
                       {welcomeUsesCompanyName
                         ? t('dashboardWelcome.preview', { companyName: defaultClient.name })
                         : t('dashboardWelcome.previewDefault')}
                     </span>
-                  </p>
-                )}
-              </div>
-              <Switch
-                id="dashboard-welcome-company-name-toggle"
-                checked={welcomeUsesCompanyName}
-                disabled={welcomeSaving || !defaultClient}
-                onCheckedChange={handleToggleWelcomeCompanyName}
-                aria-label={t('dashboardWelcome.label')}
-              />
-            </div>
+                  </span>
+                </>
+              ) : t('dashboardWelcome.noCompany')}
+            />
           )}
           <Table>
             <TableHeader>
@@ -343,6 +331,29 @@ const GeneralSettings = () => {
               ))}
             </TableBody>
           </Table>
+          <SettingsRow>
+            <ClientPicker
+              id="tenant-client-picker"
+              searchClients={searchClientsForPicker}
+              excludeIds={tenantClientIds}
+              onSelect={setSelectedClientId}
+              selectedClientId={selectedClientId}
+              filterState={filterState}
+              onFilterStateChange={setFilterState}
+              clientTypeFilter={clientTypeFilter}
+              onClientTypeFilterChange={setClientTypeFilter}
+              placeholder={t('general.clients.placeholder')}
+              fitContent={true}
+            />
+            <Button
+              onClick={handleAddClient}
+              id="add-client-button"
+              disabled={!selectedClientId}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              {t('general.clients.addClient')}
+            </Button>
+          </SettingsRow>
 
           {defaultClient && currentDefaults && (
             <Alert variant="info" id="tenant-company-defaults-alert" data-automation-id="tenant-company-defaults-alert">
@@ -366,73 +377,49 @@ const GeneralSettings = () => {
               </AlertDescription>
             </Alert>
           )}
+        </SettingsSection>
+      </SettingsSections>
 
-          <div className="space-y-4">
-            <ClientPicker
-              id="tenant-client-picker"
-              searchClients={searchClientsForPicker}
-              excludeIds={tenantClientIds}
-              onSelect={setSelectedClientId}
-              selectedClientId={selectedClientId}
-              filterState={filterState}
-              onFilterStateChange={setFilterState}
-              clientTypeFilter={clientTypeFilter}
-              onClientTypeFilterChange={setClientTypeFilter}
-              placeholder={t('general.clients.placeholder')}
-              fitContent={true}
-            />
-            <Button
-              onClick={handleAddClient}
-              id="add-client-button"
-              disabled={!selectedClientId}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('general.clients.addClient')}
-            </Button>
+      <ConfirmationDialog
+        id="change-default-client-dialog"
+        isOpen={pendingDefaultClient !== null}
+        onClose={() => setPendingDefaultClient(null)}
+        onConfirm={async () => {
+          if (!pendingDefaultClient) return;
+          await handleSetDefaultClient(pendingDefaultClient.id);
+          setPendingDefaultClient(null);
+        }}
+        title={t('general.clients.confirmDialog.title')}
+        message={
+          <div className="space-y-3">
+            <p>
+              {defaultClient
+                ? t('general.clients.confirmDialog.message', {
+                    current: defaultClient.name,
+                    next: pendingDefaultClient?.name ?? ''
+                  })
+                : t('general.clients.confirmDialog.messageInitial', {
+                    next: pendingDefaultClient?.name ?? ''
+                  })}
+            </p>
+            {pendingDefaults && pendingDefaultClient && (
+              <div>
+                <p className="font-medium">
+                  {t('general.clients.defaults.changeIntro', { name: pendingDefaultClient.name })}
+                </p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  <li>{pendingDefaults.country}</li>
+                  <li>{pendingDefaults.phoneCode}</li>
+                  <li>{pendingDefaults.dateFormat}</li>
+                </ul>
+              </div>
+            )}
           </div>
-        </div>
-
-        <ConfirmationDialog
-          id="change-default-client-dialog"
-          isOpen={pendingDefaultClient !== null}
-          onClose={() => setPendingDefaultClient(null)}
-          onConfirm={async () => {
-            if (!pendingDefaultClient) return;
-            await handleSetDefaultClient(pendingDefaultClient.id);
-            setPendingDefaultClient(null);
-          }}
-          title={t('general.clients.confirmDialog.title')}
-          message={
-            <div className="space-y-3">
-              <p>
-                {defaultClient
-                  ? t('general.clients.confirmDialog.message', {
-                      current: defaultClient.name,
-                      next: pendingDefaultClient?.name ?? ''
-                    })
-                  : t('general.clients.confirmDialog.messageInitial', {
-                      next: pendingDefaultClient?.name ?? ''
-                    })}
-              </p>
-              {pendingDefaults && pendingDefaultClient && (
-                <div>
-                  <p className="font-medium">
-                    {t('general.clients.defaults.changeIntro', { name: pendingDefaultClient.name })}
-                  </p>
-                  <ul className="mt-1 list-disc space-y-1 pl-5">
-                    <li>{pendingDefaults.country}</li>
-                    <li>{pendingDefaults.phoneCode}</li>
-                    <li>{pendingDefaults.dateFormat}</li>
-                  </ul>
-                </div>
-              )}
-            </div>
-          }
-          confirmLabel={t('general.clients.confirmDialog.confirm')}
-          cancelLabel={t('general.clients.confirmDialog.cancel')}
-        />
-      </CardContent>
-    </Card>
+        }
+        confirmLabel={t('general.clients.confirmDialog.confirm')}
+        cancelLabel={t('general.clients.confirmDialog.cancel')}
+      />
+    </>
   );
 };
 

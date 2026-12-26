@@ -24,8 +24,10 @@
     "noBoards": "Nie znaleziono tablic. Najpierw utwórz tablicę, aby skonfigurować menedżerów eskalacji.",
     "refresh": "Odśwież"
   },
-  "page": {
-    "title": "Ustawienia administratora"
+  "headings": {
+    "appearance": "Ustawienia wyglądu",
+    "clientPortal": "Ustawienia portalu klienta",
+    "language": "Ustawienia języka"
   },
   "tabs": {
     "general": "Ogólne",

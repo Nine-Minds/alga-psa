@@ -24,8 +24,10 @@
     "noBoards": "Inga tavlor hittades. Skapa först en tavla för att ange eskaleringsansvariga.",
     "refresh": "Uppdatera"
   },
-  "page": {
-    "title": "Administrationsinställningar"
+  "headings": {
+    "appearance": "Utseendeinställningar",
+    "clientPortal": "Inställningar för kundportalen",
+    "language": "Språkinställningar"
   },
   "tabs": {
     "general": "Allmänt",

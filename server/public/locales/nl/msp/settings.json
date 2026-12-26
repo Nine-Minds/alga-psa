@@ -24,8 +24,10 @@
     "noBoards": "Geen borden gevonden. Maak eerst een bord om escalatiebeheerders in te stellen.",
     "refresh": "Vernieuwen"
   },
-  "page": {
-    "title": "Beheerdersinstellingen"
+  "headings": {
+    "appearance": "Weergave-instellingen",
+    "clientPortal": "Instellingen voor het klantenportaal",
+    "language": "Taalinstellingen"
   },
   "tabs": {
     "general": "Algemeen",

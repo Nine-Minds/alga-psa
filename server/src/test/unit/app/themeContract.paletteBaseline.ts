@@ -747,7 +747,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/components/settings/general/ClientPortalDomainSettings.tsx', 19],
   ['server/src/components/settings/general/ClientPortalSettings.tsx', 48],
   ['server/src/components/settings/general/CollapsiblePasswordChangeForm.tsx', 9],
-  ['server/src/components/settings/general/ExperimentalFeaturesSettings.tsx', 3],
   ['server/src/components/settings/general/GeneralSettings.tsx', 1],
   ['server/src/components/settings/general/InteractionSettings.tsx', 1],
   ['server/src/components/settings/general/InteractionStatusSettings.tsx', 5],

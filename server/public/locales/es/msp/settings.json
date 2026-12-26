@@ -24,8 +24,10 @@
     "noBoards": "No se encontraron tableros. Cree primero un tablero para configurar los administradores de escalamiento.",
     "refresh": "Actualizar"
   },
-  "page": {
-    "title": "Configuración de administración"
+  "headings": {
+    "appearance": "Configuración de apariencia",
+    "clientPortal": "Configuración del portal de clientes",
+    "language": "Configuración de idioma"
   },
   "tabs": {
     "general": "General",

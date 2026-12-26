@@ -24,8 +24,10 @@
     "noBoards": "Nenhum quadro encontrado. Crie primeiro um quadro para configurar os gerentes de escalonamento.",
     "refresh": "Atualizar"
   },
-  "page": {
-    "title": "Configurações de administrador"
+  "headings": {
+    "appearance": "Configurações de aparência",
+    "clientPortal": "Configurações do portal do cliente",
+    "language": "Configurações de idioma"
   },
   "tabs": {
     "general": "Em geral",

@@ -24,8 +24,10 @@
     "noBoards": "No boards found. Create a board first to configure escalation managers.",
     "refresh": "Refresh"
   },
-  "page": {
-    "title": "Admin settings"
+  "headings": {
+    "appearance": "Appearance settings",
+    "clientPortal": "Client portal settings",
+    "language": "Language settings"
   },
   "tabs": {
     "general": "General",
