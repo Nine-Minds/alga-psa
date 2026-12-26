@@ -702,7 +702,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} het ’n sinchronisasiefout aangemeld. Toestel- en waarskuwingsdata is moontlik verouderd.",
-        "reconnectRequired": "Koppel {{providerName}} weer. Die aanmeldbesonderhede kan nie meer verfris word nie."
+        "reconnectRequired": "Koppel {{providerName}} weer. Die aanmeldbesonderhede kan nie meer verfris word nie.",
+        "webhookSetupRequired": "{{providerName}} se webhook-opstelling is onvolledig, dus word intydse toestel- en waarskuwingsopdaterings nie ontvang nie. Koppel weer om dit reg te stel."
       },
       "accounting": {
         "reconnectRequired": "Koppel {{providerName}} weer om sinchronisasie van rekeningkundige data te hervat.",

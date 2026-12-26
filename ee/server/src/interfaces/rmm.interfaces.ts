@@ -356,6 +356,11 @@ export interface RmmConnectionStatus {
    * prompt a reconnect instead of showing a misleading "Connected" badge.
    */
   reconnect_required?: boolean;
+  /**
+   * NinjaOne only: the integration is active but has no webhook secret or was
+   * never registered, so reconnecting is needed to receive webhooks.
+   */
+  webhook_setup_required?: boolean;
   instance_url?: string;
   connected_at?: string;
   last_sync_at?: string;

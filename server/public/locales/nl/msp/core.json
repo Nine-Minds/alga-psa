@@ -351,7 +351,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} heeft een synchronisatiefout gemeld, dus apparaat- en meldingsgegevens zijn mogelijk verouderd.",
-        "reconnectRequired": "{{providerName}} moet opnieuw worden verbonden: de inloggegevens kunnen niet meer worden vernieuwd."
+        "reconnectRequired": "{{providerName}} moet opnieuw worden verbonden: de inloggegevens kunnen niet meer worden vernieuwd.",
+        "webhookSetupRequired": "De webhookconfiguratie van {{providerName}} is onvolledig, waardoor realtime updates over apparaten en meldingen niet worden ontvangen. Maak opnieuw verbinding om dit te herstellen."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} moet opnieuw worden verbonden voordat de boekhoudsynchronisatie weer kan lopen.",

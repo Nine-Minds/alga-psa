@@ -3226,7 +3226,8 @@
           "organizations": "Organisasies: {{count}}",
           "devices": "Toestelle: {{count}}",
           "activeAlerts": "Aktiewe waarskuwings: {{count}}",
-          "lastSynced": "Laas gesinchroniseer: {{time}}"
+          "lastSynced": "Laas gesinchroniseer: {{time}}",
+          "webhookSetupRequired": "Die webhook-opstelling is onvolledig, dus word intydse opdaterings van NinjaOne nie ontvang nie. Koppel weer om dit reg te stel. U gestoorde API-aanmeldbewyse en organisasiekarterings bly behoue."
         },
         "setup": {
           "title": "Opstellingsinstruksies",
@@ -3270,7 +3271,8 @@
           "syncDevices": "Sinchroniseer toestelle",
           "disconnecting": "Ontkoppel tans...",
           "disconnect": "Ontkoppel",
-          "connect": "Koppel aan NinjaOne"
+          "connect": "Koppel aan NinjaOne",
+          "reconnect": "Koppel weer"
         },
         "disconnectModal": {
           "title": "Ontkoppel NinjaOne",
@@ -3294,7 +3296,10 @@
           "disconnect": "Kon nie NinjaOne ontkoppel nie.",
           "disconnectUnexpected": "’n Onverwagte fout het tydens ontkoppeling voorgekom.",
           "orgSyncFailed": "Organisasiesinchronisasie het misluk.",
-          "deviceSyncFailed": "Toestelsinchronisasie het misluk."
+          "deviceSyncFailed": "Toestelsinchronisasie het misluk.",
+          "reconnectUnknownRegion": "Die gestoorde NinjaOne-instansie-URL stem nie met ’n bekende streek ooreen nie, dus kan herkoppeling nie begin nie. Ontkoppel en koppel dan weer.",
+          "webhookNotSystemAdministrator": "NinjaOne is gekoppel, maar die opstelling van die webhook het misluk omdat slegs ’n NinjaOne-stelseladministrateur webhooks kan konfigureer. ’n NinjaOne-stelseladministrateur moet weer koppel.",
+          "webhookRegistration": "NinjaOne is gekoppel, maar die opstelling van die webhook het misluk. Koppel weer om dit nog ’n keer te probeer."
         },
         "compliance": {
           "actions": {

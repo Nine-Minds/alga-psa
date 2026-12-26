@@ -702,7 +702,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} reported a sync error, so device and alert data may be out of date.",
-        "reconnectRequired": "{{providerName}} needs to be reconnected — its credentials can no longer be refreshed."
+        "reconnectRequired": "{{providerName}} needs to be reconnected — its credentials can no longer be refreshed.",
+        "webhookSetupRequired": "{{providerName}} webhook setup is incomplete, so real-time device and alert updates are not being received. Reconnect to repair it."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} needs to be reconnected before accounting sync can run again.",

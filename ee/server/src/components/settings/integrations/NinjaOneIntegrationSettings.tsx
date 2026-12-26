@@ -45,7 +45,12 @@ import { getRmmIntegrationIdByProvider } from '@alga-psa/integrations/actions';
 import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
 import { RmmConnectionStatus } from '../../../interfaces/rmm.interfaces';
-import { NinjaOneRegion, NINJAONE_REGIONS } from '../../../interfaces/ninjaone.interfaces';
+import {
+  NinjaOneRegion,
+  NinjaOneWebhookFailureReason,
+  NINJAONE_REGIONS,
+  NINJAONE_WEBHOOK_ERROR_PARAM,
+} from '../../../interfaces/ninjaone.interfaces';
 
 const NinjaOneIntegrationSettings: React.FC = () => {
   const { t } = useTranslation('msp/integrations');
@@ -53,6 +58,8 @@ const NinjaOneIntegrationSettings: React.FC = () => {
   const [selectedRegion, setSelectedRegion] = useState<NinjaOneRegion>('US');
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Separate from `error`, which a successful status refresh clears.
+  const [webhookFailure, setWebhookFailure] = useState<NinjaOneWebhookFailureReason | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, startRefresh] = useTransition();
   const [isDisconnecting, startDisconnectTransition] = useTransition();
@@ -144,8 +151,12 @@ const NinjaOneIntegrationSettings: React.FC = () => {
       const ninjaStatus = params.get('ninjaone_status');
       const ninjaError = params.get('error');
       const ninjaMessage = params.get('message');
+      const webhookError = params.get(NINJAONE_WEBHOOK_ERROR_PARAM);
 
-      if (ninjaStatus === 'success') {
+      if (ninjaStatus === 'success' && webhookError) {
+        setWebhookFailure(webhookError === 'not_system_administrator' ? webhookError : 'registration_failed');
+        setError(null);
+      } else if (ninjaStatus === 'success') {
         setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.connectSuccess', { defaultValue: 'Successfully connected to NinjaOne.' }));
         setError(null);
       } else if (ninjaStatus === 'failure' || ninjaError) {
@@ -163,6 +174,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
         params.delete('ninjaone_status');
         params.delete('error');
         params.delete('message');
+        params.delete(NINJAONE_WEBHOOK_ERROR_PARAM);
         const remaining = params.toString();
         const cleanUrl =
           window.location.pathname +
@@ -180,11 +192,11 @@ const NinjaOneIntegrationSettings: React.FC = () => {
     loadCredentialsStatus();
   }, [loadCredentialsStatus]);
 
-  const handleConnect = async () => {
+  const startAuthorization = async (region: NinjaOneRegion) => {
     setSuccessMessage(null);
     setError(null);
     try {
-      const connectUrl = await getNinjaOneConnectUrl(selectedRegion);
+      const connectUrl = await getNinjaOneConnectUrl(region);
       if (!connectUrl.success || !connectUrl.url) {
         setError(connectUrl.error ?? t('integrations.rmm.ninjaOne.errors.connect', { defaultValue: 'Failed to initiate NinjaOne connection.' }));
         return;
@@ -199,6 +211,22 @@ const NinjaOneIntegrationSettings: React.FC = () => {
     }
   };
 
+  const handleConnect = () => startAuthorization(selectedRegion);
+
+  // Re-runs OAuth, which registers the webhook again, without disconnecting.
+  // The region comes from the integration's own instance URL: the selector is
+  // hidden while connected, and `settings.region` can outlive a region change.
+  const handleReconnect = () => {
+    const region = (Object.keys(NINJAONE_REGIONS) as NinjaOneRegion[])
+      .find((key) => NINJAONE_REGIONS[key] === status?.instance_url);
+    if (!region) {
+      setSuccessMessage(null);
+      setError(t('integrations.rmm.ninjaOne.errors.reconnectUnknownRegion', { defaultValue: 'The saved NinjaOne instance URL does not match a known region, so reconnecting cannot start. Disconnect, then connect again.' }));
+      return;
+    }
+    return startAuthorization(region);
+  };
+
   const handleDisconnect = () => {
     setShowDisconnectConfirm(false);
     startDisconnectTransition(async () => {
@@ -207,6 +235,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
       try {
         const result = await disconnectNinjaOneIntegration();
         if (result.success) {
+          setWebhookFailure(null);
           setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.disconnectSuccess', { defaultValue: 'NinjaOne connection successfully disconnected.' }));
         } else {
           console.error('NinjaOne disconnect failed:', result.error);
@@ -281,6 +310,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
   const isConnected = status?.is_connected;
   const isActive = status?.is_active;
   const reconnectRequired = status?.reconnect_required;
+  const webhookSetupRequired = isConnected && status?.webhook_setup_required;
 
   const renderStatusPanel = () => {
     if (isLoading || isRefreshing) {
@@ -395,6 +425,24 @@ const NinjaOneIntegrationSettings: React.FC = () => {
           {error && (
             <Alert variant="destructive" id="ninjaone-error-alert">
               <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {webhookFailure && (
+            <Alert variant="destructive" id="ninjaone-webhook-failure-alert">
+              <AlertDescription>
+                {webhookFailure === 'not_system_administrator'
+                  ? t('integrations.rmm.ninjaOne.errors.webhookNotSystemAdministrator', { defaultValue: 'NinjaOne is connected, but webhook setup failed because only a NinjaOne system administrator can configure webhooks. A NinjaOne system administrator must reconnect.' })
+                  : t('integrations.rmm.ninjaOne.errors.webhookRegistration', { defaultValue: 'NinjaOne is connected, but webhook setup failed. Reconnect to try again.' })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {webhookSetupRequired && (
+            <Alert variant="warning" id="ninjaone-webhook-setup-alert">
+              <AlertDescription>
+                {t('integrations.rmm.ninjaOne.status.webhookSetupRequired', { defaultValue: 'Webhook setup is incomplete, so real-time updates from NinjaOne are not being received. Reconnect to repair it. Your saved API credentials and organization mappings are kept.' })}
+              </AlertDescription>
             </Alert>
           )}
 
@@ -570,6 +618,13 @@ const NinjaOneIntegrationSettings: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             {isConnected ? (
               <>
+                {/* A failed re-registration keeps the earlier one, so the setup flag alone can miss it. */}
+                {(webhookSetupRequired || webhookFailure) && (
+                  <Button id="ninjaone-reconnect-button" onClick={handleReconnect}>
+                    <Link className="mr-2 h-4 w-4" />
+                    {t('integrations.rmm.ninjaOne.actions.reconnect', { defaultValue: 'Reconnect' })}
+                  </Button>
+                )}
                 <Button
                   id="ninjaone-refresh-status"
                   variant="outline"

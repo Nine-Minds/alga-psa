@@ -3215,7 +3215,8 @@
           "organizations": "Organizacje: {{count}}",
           "devices": "Urządzenia: {{count}}",
           "activeAlerts": "Aktywne alerty: {{count}}",
-          "lastSynced": "Ostatnia synchronizacja: {{time}}"
+          "lastSynced": "Ostatnia synchronizacja: {{time}}",
+          "webhookSetupRequired": "Konfiguracja webhooka jest niekompletna, więc aktualizacje z NinjaOne w czasie rzeczywistym nie są odbierane. Połącz ponownie, aby to naprawić. Zapisane poświadczenia API i mapowania organizacji zostaną zachowane."
         },
         "setup": {
           "title": "Instrukcje konfiguracji",
@@ -3259,7 +3260,8 @@
           "syncDevices": "Synchronizuj urządzenia",
           "disconnecting": "Odłączanie...",
           "disconnect": "Odłącz",
-          "connect": "Połącz z NinjaOne"
+          "connect": "Połącz z NinjaOne",
+          "reconnect": "Połącz ponownie"
         },
         "disconnectModal": {
           "title": "Odłącz NinjaOne",
@@ -3283,7 +3285,10 @@
           "disconnect": "Nie udało się odłączyć NinjaOne.",
           "disconnectUnexpected": "Podczas odłączania wystąpił nieoczekiwany błąd.",
           "orgSyncFailed": "Synchronizacja organizacji nie powiodła się.",
-          "deviceSyncFailed": "Synchronizacja urządzeń nie powiodła się."
+          "deviceSyncFailed": "Synchronizacja urządzeń nie powiodła się.",
+          "reconnectUnknownRegion": "Zapisany adres URL instancji NinjaOne nie pasuje do żadnego znanego regionu, więc nie można rozpocząć ponownego łączenia. Rozłącz, a następnie połącz ponownie.",
+          "webhookNotSystemAdministrator": "NinjaOne jest połączone, ale konfiguracja webhooka nie powiodła się, ponieważ tylko administrator systemu NinjaOne może konfigurować webhooki. Administrator systemu NinjaOne musi połączyć ponownie.",
+          "webhookRegistration": "NinjaOne jest połączone, ale konfiguracja webhooka nie powiodła się. Połącz ponownie, aby spróbować jeszcze raz."
         },
         "compliance": {
           "actions": {

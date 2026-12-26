@@ -3226,7 +3226,8 @@
           "organizations": "Organisationer: {{count}}",
           "devices": "Enheter: {{count}}",
           "activeAlerts": "Aktiva larm: {{count}}",
-          "lastSynced": "Senast synkroniserad: {{time}}"
+          "lastSynced": "Senast synkroniserad: {{time}}",
+          "webhookSetupRequired": "Webhook-konfigurationen är ofullständig, så realtidsuppdateringar från NinjaOne tas inte emot. Anslut igen för att åtgärda det. Dina sparade API-uppgifter och organisationskopplingar behålls."
         },
         "setup": {
           "title": "Konfigurationsanvisningar",
@@ -3270,7 +3271,8 @@
           "syncDevices": "Synkronisera enheter",
           "disconnecting": "Kopplar från…",
           "disconnect": "Koppla från",
-          "connect": "Anslut till NinjaOne"
+          "connect": "Anslut till NinjaOne",
+          "reconnect": "Anslut igen"
         },
         "disconnectModal": {
           "title": "Koppla från NinjaOne",
@@ -3294,7 +3296,10 @@
           "disconnect": "Det gick inte att koppla från NinjaOne.",
           "disconnectUnexpected": "Ett oväntat fel uppstod vid frånkopplingen.",
           "orgSyncFailed": "Organisationssynkroniseringen misslyckades.",
-          "deviceSyncFailed": "Enhetssynkroniseringen misslyckades."
+          "deviceSyncFailed": "Enhetssynkroniseringen misslyckades.",
+          "reconnectUnknownRegion": "Den sparade URL:en till NinjaOne-instansen matchar ingen känd region, så återanslutningen kan inte starta. Koppla från och anslut sedan igen.",
+          "webhookNotSystemAdministrator": "NinjaOne är anslutet, men konfigurationen av webhooken misslyckades eftersom endast en NinjaOne-systemadministratör kan konfigurera webhooks. En NinjaOne-systemadministratör måste återansluta.",
+          "webhookRegistration": "NinjaOne är anslutet, men konfigurationen av webhooken misslyckades. Återanslut för att försöka igen."
         },
         "compliance": {
           "actions": {

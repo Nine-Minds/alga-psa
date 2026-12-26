@@ -351,7 +351,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} hat einen Synchronisierungsfehler gemeldet, daher sind Geräte- und Alarmdaten möglicherweise veraltet.",
-        "reconnectRequired": "{{providerName}} muss neu verbunden werden — die Anmeldedaten lassen sich nicht mehr erneuern."
+        "reconnectRequired": "{{providerName}} muss neu verbunden werden — die Anmeldedaten lassen sich nicht mehr erneuern.",
+        "webhookSetupRequired": "Die Webhook-Einrichtung für {{providerName}} ist unvollständig, daher werden keine Echtzeit-Updates zu Geräten und Warnmeldungen empfangen. Verbinden Sie erneut, um das Problem zu beheben."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} muss neu verbunden werden, bevor die Buchhaltungssynchronisierung wieder laufen kann.",

@@ -19,6 +19,7 @@ import {
 import { NinjaOneSyncEngine } from '../sync/syncEngine';
 import { processRmmAlertEvent } from '@alga-psa/shared/rmm/alerts';
 import { buildRmmAlertPipelineDeps } from '@alga-psa/integrations/lib/rmm/alerts/pipelineDeps';
+import { safeParseSettings } from '@alga-psa/integrations/lib/rmm/rmmIntegrationStatus';
 import { mapNinjaOneWebhookToAlertEvent } from '../alerts/normalizer';
 import { enrichMissingDeviceDetails } from '../alerts/deviceDetailsEnrichment';
 import {
@@ -110,6 +111,14 @@ export function verifyWebhookSignature(
   }
 }
 
+export interface NinjaOneWebhookIntegration {
+  tenantId: string;
+  integration: RmmIntegration;
+  /** Undefined when nothing usable is stored; such requests must be rejected. */
+  webhookSecret?: string;
+}
+
+/** An authenticated webhook's integration and organization mapping. */
 export interface NinjaOneWebhookContext {
   integration: RmmIntegration;
   tenantId: string;
@@ -118,134 +127,102 @@ export interface NinjaOneWebhookContext {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function isWebhookTenantId(value: string | null | undefined): value is string {
+  return !!value && UUID_PATTERN.test(value);
+}
+
 /**
- * Find the integration and mapping for a NinjaOne organisation.
+ * Load a tenant's active NinjaOne integration and its webhook secret.
  *
- * `tenantHint` is the `?tenant=` the registered webhook URL carries
- * (buildWebhookUrl). With it the lookup is tenant-scoped and stays on one
- * shard; only a request without it has to ask every tenant. The hint is not
- * trusted: the caller still verifies the webhook secret of the integration
- * found here.
+ * `tenantId` is the `?tenant=` the registered webhook URL carries
+ * (buildWebhookUrl). It is not trusted: the caller must verify the request
+ * against the returned secret before doing anything on the tenant's behalf.
  */
-export async function findIntegrationForWebhook(
-  organizationId: number,
-  tenantHint?: string | null,
-): Promise<NinjaOneWebhookContext | null> {
+export async function findNinjaOneWebhookIntegration(
+  tenantId: string,
+): Promise<NinjaOneWebhookIntegration | null> {
   const { knex } = await createTenantKnex();
-  const hintedTenant = tenantHint && UUID_PATTERN.test(tenantHint) ? tenantHint : null;
-  const db = tenantDb(knex, hintedTenant ?? 'pre-tenant-discovery');
+  const row = await tenantDb(knex, tenantId)
+    .table('rmm_integrations')
+    .where({ provider: 'ninjaone', is_active: true })
+    .first('integration_id', 'instance_url', 'settings', 'created_at', 'updated_at');
 
-  const lookupQuery = hintedTenant
-    ? db.table('rmm_organization_mappings as rom')
-    : db.unscoped(
-      'rmm_organization_mappings as rom',
-      'NinjaOne webhook without a tenant in its URL derives the tenant from the organization mapping'
-    );
-  db.tenantJoin(lookupQuery, 'rmm_integrations as ri', 'rom.integration_id', 'ri.integration_id');
-
-  const result = await lookupQuery
-    .where('rom.external_organization_id', String(organizationId))
-    .where('ri.provider', 'ninjaone')
-    .where('ri.is_active', true)
-    .first<{
-      tenant: string;
-      integration_id: string;
-      provider: string;
-      is_active: boolean;
-      instance_url: string | null;
-      settings: string | null;
-      mapping_id: string;
-      external_organization_id: string;
-      external_organization_name: string | null;
-      client_id: string | null;
-      auto_sync_assets: boolean;
-    }>(
-      'rom.tenant',
-      'ri.integration_id',
-      'ri.provider',
-      'ri.is_active',
-      'ri.instance_url',
-      'ri.settings',
-      'rom.mapping_id',
-      'rom.external_organization_id',
-      'rom.external_organization_name',
-      'rom.client_id',
-      'rom.auto_sync_assets'
-    );
-
-  if (!result) {
+  if (!row) {
     return null;
   }
 
-  // Parse settings to extract webhook secret
-  let parsedSettings: Record<string, unknown> = {};
-  if (result.settings) {
-    try {
-      parsedSettings = JSON.parse(result.settings);
-    } catch {
-      parsedSettings = {};
-    }
-  }
-
-  // Get webhook secret from settings
-  const webhookSecret = (parsedSettings.webhookSecret as string) || undefined;
-
-  // Merge webhook secret into settings for consistent access
-  const settings = {
-    ...parsedSettings,
-    webhook_secret: webhookSecret,
-  } as RmmIntegrationSettings;
+  // `settings` is jsonb, so the driver normally hands back an object.
+  const settings = ((typeof row.settings === 'string' ? safeParseSettings(row.settings) : row.settings)
+    ?? {}) as RmmIntegrationSettings;
+  const storedSecret = settings.webhookSecret;
 
   return {
-    tenantId: result.tenant,
+    tenantId,
     integration: {
-      tenant: result.tenant,
-      integration_id: result.integration_id,
+      tenant: tenantId,
+      integration_id: row.integration_id,
       provider: 'ninjaone',
-      is_active: result.is_active,
-      instance_url: result.instance_url || undefined,
+      is_active: true,
+      instance_url: row.instance_url || undefined,
       settings,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    } as RmmIntegration,
-    mapping: {
-      tenant: result.tenant,
-      mapping_id: result.mapping_id,
-      integration_id: result.integration_id,
-      external_organization_id: result.external_organization_id,
-      external_organization_name: result.external_organization_name || undefined,
-      client_id: result.client_id || undefined,
-      auto_sync_assets: result.auto_sync_assets,
-    } as RmmOrganizationMapping,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    },
+    webhookSecret: typeof storedSecret === 'string' && storedSecret ? storedSecret : undefined,
   };
 }
 
 /**
- * Main webhook handler
+ * Find the integration's mapping for a NinjaOne organization.
+ */
+export async function findNinjaOneOrganizationMapping(
+  tenantId: string,
+  integrationId: string,
+  organizationId: number,
+): Promise<RmmOrganizationMapping | null> {
+  const { knex } = await createTenantKnex();
+  const row = await tenantDb(knex, tenantId)
+    .table('rmm_organization_mappings')
+    .where({
+      integration_id: integrationId,
+      external_organization_id: String(organizationId),
+    })
+    .first(
+      'mapping_id',
+      'external_organization_id',
+      'external_organization_name',
+      'client_id',
+      'auto_sync_assets',
+    );
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    tenant: tenantId,
+    mapping_id: row.mapping_id,
+    integration_id: integrationId,
+    external_organization_id: row.external_organization_id,
+    external_organization_name: row.external_organization_name || undefined,
+    client_id: row.client_id || undefined,
+    auto_sync_assets: row.auto_sync_assets,
+  };
+}
+
+/**
+ * Main webhook handler. `context` must come from a request whose credentials
+ * were verified against the tenant's webhook secret.
  */
 export async function handleNinjaOneWebhook(
   payload: NinjaOneWebhookPayload,
-  resolved?: NinjaOneWebhookContext,
+  context: NinjaOneWebhookContext,
 ): Promise<WebhookProcessingResult> {
   logger.debug('Processing NinjaOne webhook', {
     activityType: payload.activityType,
     deviceId: payload.deviceId,
     organizationId: payload.organizationId,
   });
-
-  // The route has already resolved it to verify the webhook secret.
-  const context = resolved ?? await findIntegrationForWebhook(payload.organizationId);
-
-  if (!context) {
-    logger.warn('No integration found for webhook', {
-      organizationId: payload.organizationId,
-    });
-    return {
-      success: false,
-      processed: false,
-      error: 'No integration found for organization',
-    };
-  }
 
   const { tenantId, integration, mapping } = context;
 

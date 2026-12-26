@@ -351,7 +351,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} informó un error de sincronización, por lo que los datos de dispositivos y alertas pueden estar desactualizados.",
-        "reconnectRequired": "Debe volver a conectar {{providerName}}: sus credenciales ya no se pueden renovar."
+        "reconnectRequired": "Debe volver a conectar {{providerName}}: sus credenciales ya no se pueden renovar.",
+        "webhookSetupRequired": "La configuración del webhook de {{providerName}} está incompleta, por lo que no se reciben actualizaciones en tiempo real de dispositivos y alertas. Vuelva a conectar para repararlo."
       },
       "accounting": {
         "reconnectRequired": "Debe volver a conectar {{providerName}} antes de que la sincronización contable pueda ejecutarse de nuevo.",

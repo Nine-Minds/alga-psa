@@ -3226,7 +3226,8 @@
           "organizations": "Organizações {{count}}",
           "devices": "Dispositivos {{count}}",
           "activeAlerts": "Alertas ativos {{count}}",
-          "lastSynced": "Última sincronização: {{time}}"
+          "lastSynced": "Última sincronização: {{time}}",
+          "webhookSetupRequired": "A configuração do webhook está incompleta, por isso as atualizações em tempo real do NinjaOne não estão sendo recebidas. Reconecte para corrigir. Suas credenciais de API salvas e os mapeamentos de organizações são mantidos."
         },
         "setup": {
           "title": "Instruções de configuração",
@@ -3270,7 +3271,8 @@
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
-          "connect": "Conecte-se ao NinjaOne"
+          "connect": "Conecte-se ao NinjaOne",
+          "reconnect": "Reconectar"
         },
         "disconnectModal": {
           "title": "Desconecte NinjaOne",
@@ -3294,7 +3296,10 @@
           "disconnect": "Falha ao desconectar NinjaOne.",
           "disconnectUnexpected": "Ocorreu um erro inesperado ao desconectar.",
           "orgSyncFailed": "Falha na sincronização da organização.",
-          "deviceSyncFailed": "Falha na sincronização do dispositivo."
+          "deviceSyncFailed": "Falha na sincronização do dispositivo.",
+          "reconnectUnknownRegion": "A URL da instância NinjaOne salva não corresponde a nenhuma região conhecida, por isso não é possível iniciar a reconexão. Desconecte e conecte novamente.",
+          "webhookNotSystemAdministrator": "O NinjaOne está ligado, mas a configuração do webhook falhou porque apenas um administrador de sistema do NinjaOne pode configurar webhooks. Um administrador de sistema do NinjaOne tem de voltar a ligar.",
+          "webhookRegistration": "O NinjaOne está ligado, mas a configuração do webhook falhou. Volte a ligar para tentar novamente."
         },
         "compliance": {
           "actions": {

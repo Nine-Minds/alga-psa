@@ -3203,7 +3203,8 @@
           "organizations": "{{count}} organizaciones",
           "devices": "{{count}} dispositivos",
           "activeAlerts": "{{count}} alertas activas",
-          "lastSynced": "Última sincronización: {{time}}"
+          "lastSynced": "Última sincronización: {{time}}",
+          "webhookSetupRequired": "La configuración del webhook está incompleta, por lo que no se reciben actualizaciones en tiempo real de NinjaOne. Vuelva a conectar para repararlo. Se conservan las credenciales de API guardadas y las asignaciones de organizaciones."
         },
         "setup": {
           "title": "Instrucciones de configuración",
@@ -3247,7 +3248,8 @@
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
-          "connect": "Conectar con NinjaOne"
+          "connect": "Conectar con NinjaOne",
+          "reconnect": "Volver a conectar"
         },
         "disconnectModal": {
           "title": "Desconectar NinjaOne",
@@ -3271,7 +3273,10 @@
           "disconnect": "No se pudo desconectar NinjaOne.",
           "disconnectUnexpected": "Se produjo un error inesperado al desconectar.",
           "orgSyncFailed": "No se pudo sincronizar la organización.",
-          "deviceSyncFailed": "No se pudo sincronizar el dispositivo."
+          "deviceSyncFailed": "No se pudo sincronizar el dispositivo.",
+          "reconnectUnknownRegion": "La URL de instancia de NinjaOne guardada no corresponde a ninguna región conocida, por lo que no se puede iniciar la reconexión. Desconecte y vuelva a conectar.",
+          "webhookNotSystemAdministrator": "NinjaOne está conectado, pero la configuración del webhook falló porque solo un administrador del sistema de NinjaOne puede configurar webhooks. Un administrador del sistema de NinjaOne debe volver a conectar.",
+          "webhookRegistration": "NinjaOne está conectado, pero la configuración del webhook falló. Vuelva a conectar para intentarlo de nuevo."
         },
         "compliance": {
           "actions": {

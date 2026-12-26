@@ -19,6 +19,8 @@ import {
   NinjaOneRegion,
   NinjaOneOAuthTokenResponse,
   NinjaOneOAuthCredentials,
+  NinjaOneWebhookFailureReason,
+  NINJAONE_WEBHOOK_ERROR_PARAM,
 } from '../../../../../interfaces/ninjaone.interfaces';
 import { NinjaOneClient } from '../../../../../lib/integrations/ninjaone/ninjaOneClient';
 import {
@@ -88,9 +90,10 @@ const getRedirectUri = () => {
   return `${APP_BASE_URL}/api/integrations/ninjaone/callback`;
 };
 
-// UI redirect URLs - include category=rmm to keep user on RMM tab
-const SUCCESS_REDIRECT_URL = '/msp/settings?tab=integrations&category=rmm&ninjaone_status=success';
-const FAILURE_REDIRECT_URL = '/msp/settings?tab=integrations&category=rmm&ninjaone_status=failure&error=';
+// UI redirect URLs - category=rmm keeps the user on the RMM tab, rmmProvider opens
+// the NinjaOne card, which is what reads the status
+const SUCCESS_REDIRECT_URL = '/msp/settings?tab=integrations&category=rmm&rmmProvider=ninjaone&ninjaone_status=success';
+const FAILURE_REDIRECT_URL = '/msp/settings?tab=integrations&category=rmm&rmmProvider=ninjaone&ninjaone_status=failure&error=';
 
 // State timeout (10 minutes)
 const STATE_TIMEOUT_MS = 10 * 60 * 1000;
@@ -130,8 +133,12 @@ export async function GET(request: NextRequest) {
   };
 
   // Helper function to create success redirect
-  const successRedirect = () => {
+  const successRedirect = (webhookFailure: NinjaOneWebhookFailureReason | null) => {
     const url = new URL(SUCCESS_REDIRECT_URL, APP_BASE_URL);
+    if (webhookFailure) {
+      // A code only: NinjaOne's own error text never goes into the URL.
+      url.searchParams.set(NINJAONE_WEBHOOK_ERROR_PARAM, webhookFailure);
+    }
     console.log(`[NinjaOne Callback] Redirecting to success URL: ${url.toString()}`);
     return NextResponse.redirect(url);
   };
@@ -401,7 +408,9 @@ export async function GET(request: NextRequest) {
     }
 
     // 8. Register webhook with NinjaOne
-    // This is done after storing credentials so the client can authenticate
+    // This is done after storing credentials so the client can authenticate.
+    // A failure keeps the connection and is reported on the redirect.
+    let webhookFailure: NinjaOneWebhookFailureReason | null = null;
     try {
       const client = new NinjaOneClient({ tenantId, instanceUrl });
       const webhookResult = await registerNinjaOneWebhook(client, tenantId, webhookSecret);
@@ -445,16 +454,17 @@ export async function GET(request: NextRequest) {
         });
       } else {
         // Log warning but don't fail the connection
-        // Webhook can be registered later manually
+        webhookFailure = webhookResult.reason ?? 'registration_failed';
         console.warn(`[NinjaOne Callback] Failed to register webhook for tenant ${tenantId}: ${webhookResult.error}`);
       }
     } catch (webhookError) {
       // Log error but don't fail the connection
+      webhookFailure = 'registration_failed';
       console.error(`[NinjaOne Callback] Error registering webhook for tenant ${tenantId}:`, webhookError);
     }
 
     // 9. Redirect to success page
-    return successRedirect();
+    return successRedirect(webhookFailure);
 
   } catch (error: unknown) {
     console.error(`[NinjaOne Callback] Error during processing for tenant ${tenantId || 'UNKNOWN'}:`, error);
