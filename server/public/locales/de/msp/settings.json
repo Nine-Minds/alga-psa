@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Konfigurieren Sie die Projektnummerierung, Projekt- und Aufgabenstatus sowie Aufgabenprioritäten",
-    "assets": "Konfigurieren Sie Asset-Typen, Status, Nummerierung, Ausleihe und Fernzugriffslinks",
+    "assets": "Konfigurieren Sie Asset-Typen, Status, Nummerierung und Fernzugriffslinks",
     "opportunities": "Konfigurieren Sie Phasen und Schritte, Erinnerungen zum Nachfassen, Vorschläge und Nummerierung für Verkaufschancen"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Asset-Nummerierung",
       "description": "Eine mandantenweite Nummernfolge wird mit dem Präfix des jeweiligen Kunden formatiert. Vorschau und Druck vergeben keine Nummern. Nicht verwendete vergebene Nummern hinterlassen Lücken und werden nie erneut verwendet.",
       "clientPrefixes": "Kundenpräfixe",
-      "clientPrefixesHelp": "Das Präfix am Anfang neuer Asset-Nummern eines Kunden. Kunden ohne Präfix erhalten Nummern ohne Präfix.",
+      "clientPrefixesHelp": "Das Präfix am Anfang neuer Asset-Nummern eines Kunden. Kunden ohne Präfix erhalten Nummern ohne Kundenpräfix.",
       "prefixSaved": "Kundenpräfix gespeichert",
       "uniquenessEnabled": "Eindeutige Asset-Tags sind aktiviert",
       "legacyAudit": "Prüfung bestehender Tags",

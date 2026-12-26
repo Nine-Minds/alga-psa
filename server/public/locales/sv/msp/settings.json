@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Konfigurera projektnumrering, projekt- och uppgiftsstatusar samt uppgiftsprioriteter",
-    "assets": "Konfigurera tillgångstyper, statusar, numrering, utlåning och länkar för fjärråtkomst",
+    "assets": "Konfigurera tillgångstyper, statusar, numrering och länkar för fjärråtkomst",
     "opportunities": "Konfigurera stadier och steg, uppföljningspåminnelser, förslag och numrering för affärsmöjligheter"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Tillgångsnumrering",
       "description": "En gemensam nummerserie för klientorganisationen formateras med varje kunds prefix. Förhandsgranskning och utskrift tilldelar inga nummer. Utfärdade nummer som överges lämnar luckor och återanvänds aldrig.",
       "clientPrefixes": "Kundprefix",
-      "clientPrefixesHelp": "Prefixet i början av en kunds nya tillgångsnummer. Kunder utan prefix får nummer utan prefix.",
+      "clientPrefixesHelp": "Prefixet i början av en kunds nya tillgångsnummer. Kunder utan prefix får nummer utan kundprefix.",
       "prefixSaved": "Kundprefix sparat",
       "uniquenessEnabled": "Unika inventarienummer är aktiverade",
       "legacyAudit": "Granskning av befintliga inventarienummer",

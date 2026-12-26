@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Configura la numerazione dei progetti, gli stati di progetti e attività e le priorità delle attività",
-    "assets": "Configura i tipi, gli stati, la numerazione e l’assegnazione degli asset e i collegamenti di accesso remoto",
+    "assets": "Configura i tipi, gli stati e la numerazione degli asset e i collegamenti di accesso remoto",
     "opportunities": "Configura fasi e passaggi, promemoria di follow-up, suggerimenti e numerazione delle opportunità"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Numerazione degli asset",
       "description": "Un’unica sequenza per il tenant viene formattata con il prefisso di ciascun cliente. L’anteprima e la stampa non assegnano numeri. I numeri emessi e abbandonati lasciano intervalli e non vengono mai riutilizzati.",
       "clientPrefixes": "Prefissi dei clienti",
-      "clientPrefixesHelp": "Il prefisso all’inizio dei nuovi numeri degli asset di un cliente. I clienti senza prefisso ricevono numeri senza prefisso.",
+      "clientPrefixesHelp": "Il prefisso all’inizio dei nuovi numeri degli asset di un cliente. I clienti senza prefisso ricevono numeri senza prefisso del cliente.",
       "prefixSaved": "Prefisso del cliente salvato",
       "uniquenessEnabled": "L’unicità dei tag asset è attiva",
       "legacyAudit": "Verifica dei tag esistenti",

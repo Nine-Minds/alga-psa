@@ -156,7 +156,7 @@ export default function AssetNumberingSettings() {
 
     <SettingsSection
       title={t('assets.numbering.clientPrefixes', { defaultValue: 'Client prefixes' })}
-      description={t('assets.numbering.clientPrefixesHelp', { defaultValue: 'The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a prefix.' })}
+      description={t('assets.numbering.clientPrefixesHelp', { defaultValue: 'The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a client prefix.' })}
     >
       {clients.length === 0
         ? <p className="text-sm text-[rgb(var(--color-text-500))]">{t('assets.numbering.noPrefixes', { defaultValue: 'No client prefixes yet.' })}</p>

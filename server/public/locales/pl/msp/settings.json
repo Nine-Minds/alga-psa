@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Konfiguracja numeracji projektów, statusów projektów i zadań oraz priorytetów zadań",
-    "assets": "Konfiguracja typów, statusów, numeracji i wydawania zasobów oraz łączy dostępu zdalnego",
+    "assets": "Konfiguracja typów, statusów i numeracji zasobów oraz łączy dostępu zdalnego",
     "opportunities": "Konfiguracja etapów i kroków, przypomnień o kontakcie, sugestii oraz numeracji szans sprzedaży"
   },
   "tabs": {
@@ -6422,7 +6422,7 @@
       "title": "Numeracja zasobów",
       "description": "Jedna sekwencja dla całej organizacji jest formatowana z prefiksem każdego klienta. Podgląd i drukowanie nie przydzielają numerów. Porzucone wydane numery pozostawiają luki i nigdy nie są ponownie używane.",
       "clientPrefixes": "Prefiksy klientów",
-      "clientPrefixesHelp": "Prefiks na początku nowych numerów zasobów klienta. Klienci bez prefiksu otrzymują numery bez prefiksu.",
+      "clientPrefixesHelp": "Prefiks na początku nowych numerów zasobów klienta. Klienci bez prefiksu otrzymują numery bez prefiksu klienta.",
       "prefixSaved": "Zapisano prefiks klienta",
       "uniquenessEnabled": "Unikalność etykiet zasobów jest aktywna",
       "legacyAudit": "Audyt istniejących etykiet",

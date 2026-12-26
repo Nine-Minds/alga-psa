@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Configure la numeración de proyectos, los estados de proyectos y tareas, y las prioridades de las tareas",
-    "assets": "Configure los tipos, los estados, la numeración y los préstamos de activos, y los enlaces de acceso remoto",
+    "assets": "Configure los tipos, los estados y la numeración de activos, y los enlaces de acceso remoto",
     "opportunities": "Configure las etapas y pasos, los recordatorios de seguimiento, las sugerencias y la numeración de las oportunidades"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Numeración de activos",
       "description": "Una única secuencia para todo el inquilino se formatea con el prefijo de cada cliente. La vista previa y la impresión no asignan números. Los números emitidos que se abandonan dejan huecos y nunca se reutilizan.",
       "clientPrefixes": "Prefijos de clientes",
-      "clientPrefixesHelp": "El prefijo al inicio de los nuevos números de activo de un cliente. Los clientes sin prefijo reciben números sin prefijo.",
+      "clientPrefixesHelp": "El prefijo al inicio de los nuevos números de activo de un cliente. Los clientes sin prefijo reciben números sin prefijo de cliente.",
       "prefixSaved": "Prefijo de cliente guardado",
       "uniquenessEnabled": "La unicidad de las etiquetas de activos está activa",
       "legacyAudit": "Auditoría de etiquetas existentes",

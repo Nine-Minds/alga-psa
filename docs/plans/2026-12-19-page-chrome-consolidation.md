@@ -909,7 +909,7 @@ What each of the 24 became:
 
 | Screen or tab | Groups | Table |
 |---|---|---|
-| Ticketing: Display | Ticket preferences, response tracking, list columns and tags; one Save | |
+| Ticketing: Display | Default reply visibility, response state tracking, ticket display preferences (with list columns and tags); one Save | |
 | Ticketing: Ticket numbering | Number format | |
 | Ticketing: Boards | Boards | 7 columns, heading above |
 | Ticketing: Priorities | Priorities | At the right |

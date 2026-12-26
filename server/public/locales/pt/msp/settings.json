@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Configure a numeração de projetos, os status de projetos e tarefas e as prioridades das tarefas",
-    "assets": "Configure os tipos, os status, a numeração e o empréstimo de ativos, além dos links de acesso remoto",
+    "assets": "Configure os tipos, os status e a numeração de ativos, além dos links de acesso remoto",
     "opportunities": "Configure os estágios e etapas, os lembretes de acompanhamento, as sugestões e a numeração das oportunidades"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Numeração de ativos",
       "description": "Uma sequência única para todo o locatário é formatada com o prefixo de cada cliente. A prévia e a impressão não atribuem números. Números emitidos e abandonados deixam lacunas e nunca são reutilizados.",
       "clientPrefixes": "Prefixos dos clientes",
-      "clientPrefixesHelp": "O prefixo no início dos novos números de ativos de um cliente. Clientes sem prefixo recebem números sem prefixo.",
+      "clientPrefixesHelp": "O prefixo no início dos novos números de ativos de um cliente. Clientes sem prefixo recebem números sem prefixo de cliente.",
       "prefixSaved": "Prefixo do cliente salvo",
       "uniquenessEnabled": "A exclusividade das etiquetas de ativos está ativa",
       "legacyAudit": "Auditoria de etiquetas existentes",

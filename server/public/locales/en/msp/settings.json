@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Configure project numbering, project and task statuses, and task priorities",
-    "assets": "Configure asset types, statuses, numbering, checkout, and remote access links",
+    "assets": "Configure asset types, statuses, numbering, and remote access links",
     "opportunities": "Configure opportunity stages and steps, follow-up reminders, suggestions, and numbering"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Asset numbering",
       "description": "One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.",
       "clientPrefixes": "Client prefixes",
-      "clientPrefixesHelp": "The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a prefix.",
+      "clientPrefixesHelp": "The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a client prefix.",
       "prefixSaved": "Client prefix saved",
       "uniquenessEnabled": "Asset tag uniqueness is active",
       "legacyAudit": "Legacy tag audit",

@@ -35,7 +35,7 @@
   },
   "headingDescriptions": {
     "projects": "Configurez la numérotation des projets, les statuts des projets et des tâches, et les priorités des tâches",
-    "assets": "Configurez les types, les statuts, la numérotation et l’attribution des actifs, ainsi que les liens d’accès à distance",
+    "assets": "Configurez les types, les statuts et la numérotation des actifs, ainsi que les liens d’accès à distance",
     "opportunities": "Configurez les phases et étapes, les rappels de relance, les suggestions et la numérotation des opportunités"
   },
   "tabs": {
@@ -6392,7 +6392,7 @@
       "title": "Numérotation des actifs",
       "description": "Une séquence unique pour le locataire est formatée avec le préfixe de chaque client. L’aperçu et l’impression n’attribuent aucun numéro. Les numéros attribués puis abandonnés laissent des trous et ne sont jamais réutilisés.",
       "clientPrefixes": "Préfixes des clients",
-      "clientPrefixesHelp": "Le préfixe placé au début des nouveaux numéros d’actifs d’un client. Les clients sans préfixe reçoivent des numéros sans préfixe.",
+      "clientPrefixesHelp": "Le préfixe placé au début des nouveaux numéros d’actifs d’un client. Les clients sans préfixe reçoivent des numéros sans préfixe de client.",
       "prefixSaved": "Préfixe du client enregistré",
       "uniquenessEnabled": "L’unicité des étiquettes d’actifs est activée",
       "legacyAudit": "Audit des étiquettes existantes",
