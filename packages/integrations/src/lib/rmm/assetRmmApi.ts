@@ -43,9 +43,30 @@ export type ManagedAssetRow = {
 };
 
 /**
+ * The record-level decision behind every RMM action on an asset. False means the user may not read it, which
+ * callers answer exactly as for a missing asset so ids cannot be probed; a readable asset that `update` is
+ * narrowed away from is refused out loud. Coarse RBAC is the caller's to check first.
+ */
+export async function isRmmAssetAccessible(
+  user: AssetAuthUser,
+  tenant: string,
+  asset: { asset_id: string; client_id: string | null },
+  action: 'read' | 'update'
+): Promise<boolean> {
+  const { knex } = await createTenantKnex();
+  // Bundles assigned to an API key take part in the decision: the request-scoped identity carries the key id.
+  const apiKeyId = (getApiKeyUserOverride() as AssetAuthUser | undefined)?.apiKeyId ?? user.apiKeyId;
+  const context = await createAssetReadContext(knex, tenant, { ...user, apiKeyId });
+  if (!(await isAssetActionAllowed(knex, tenant, context, asset, 'read'))) return false;
+  if (action === 'update' && !(await isAssetActionAllowed(knex, tenant, context, asset, 'update'))) {
+    throw new Error('Permission denied: Cannot update assets');
+  }
+  return true;
+}
+
+/**
  * The only way this module reads an asset: the row comes back only after the record-level decision, so no
- * caller can reach a provider adapter without it. A missing and an unreadable asset are both null, which
- * keeps ids from being probed; a readable asset that `update` is narrowed away from is refused out loud.
+ * caller can reach a provider adapter without it.
  */
 async function loadAuthorizedManagedAsset(
   user: AssetAuthUser,
@@ -59,16 +80,8 @@ async function loadAuthorizedManagedAsset(
     .where({ asset_id: assetId })
     .first(['client_id', 'asset_type', 'name', 'rmm_provider', 'rmm_device_id', 'agent_status', 'last_seen_at', 'last_rmm_sync_at']);
   if (!row) return null;
-
-  // Bundles assigned to an API key take part in the decision: the request-scoped identity carries the key id.
-  const apiKeyId = (getApiKeyUserOverride() as AssetAuthUser | undefined)?.apiKeyId ?? user.apiKeyId;
-  const context = await createAssetReadContext(knex, tenant, { ...user, apiKeyId });
   const record = { asset_id: assetId, client_id: (row as { client_id: string | null }).client_id };
-  if (!(await isAssetActionAllowed(knex, tenant, context, record, 'read'))) return null;
-  if (action === 'update' && !(await isAssetActionAllowed(knex, tenant, context, record, 'update'))) {
-    throw new Error('Permission denied: Cannot update assets');
-  }
-  return row as ManagedAssetRow;
+  return (await isRmmAssetAccessible(user, tenant, record, action)) ? (row as ManagedAssetRow) : null;
 }
 
 /**
