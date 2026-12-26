@@ -9,17 +9,30 @@
  */
 
 import { createTenantKnex } from '@/lib/db';
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, hasPermission } from '@alga-psa/auth';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
-import Stripe from 'stripe';
-import { STRIPE_WEBHOOK_EVENTS, reconcileStripeWebhookEvents, stripeWebhookUrls, getStripeBaseUrl } from '../payments/stripeWebhookEvents';
+import { createStripeClient } from '../payments/stripeClient';
+import {
+  STRIPE_WEBHOOK_EVENTS, StripeWebhookEndpointCreationError, bindLegacyStripeWebhookConfig,
+  deleteStripeWebhookEndpoint, getStripeBaseUrl, listTenantStripeWebhookEndpointIds,
+  reconcileStripeWebhookEvents, stageStripeWebhook, stripeConfigQuery, stripeWebhookUrls,
+  verifyStripeWebhookConfig,
+} from '../payments/stripeWebhookEvents';
+import {
+  STRIPE_ACCOUNT_MISMATCH_MESSAGE, StripeAccountRefusalError, StripeTenantAccountMismatchError,
+  stripeCredentialFingerprint, verifyNonPlatformStripeAccount, verifyStripeTenantConfiguration,
+} from '../payments/stripeTenantAccount';
+import { randomUUID } from 'crypto';
+import type { Knex } from 'knex';
+import { stripeTenantSecretName } from '../payments/stripeTenantConfig';
 import {
   IPaymentProviderConfig,
   PaymentSettings,
   mergePaymentSettings,
   validatePaymentSettingsInput,
+  stripeWebhookSecretName,
 } from '@alga-psa/types';
 
 /**
@@ -29,6 +42,7 @@ interface PaymentActionResult<T = void> {
   success: boolean;
   data?: T;
   error?: string;
+  code?: string;
 }
 
 /**
@@ -84,13 +98,14 @@ export const getPaymentConfigAction = withAuth(async (user, { tenant }): Promise
     let webhookStatus: 'enabled' | 'disabled' | 'not_configured' = 'not_configured';
     let hasWebhookSecret = false;
 
-    if (configuration?.webhook_endpoint_id && config.webhook_secret_vault_path) {
+    const signingSecretName = stripeWebhookSecretName(config);
+    if (signingSecretName) {
       // Verify the secret actually exists (path in DB doesn't mean secret exists)
       try {
         const secretProvider = await getSecretProviderInstance();
         const actualSecret = await secretProvider.getTenantSecret(
           tenant,
-          'stripe_payment_webhook_secret'
+          signingSecretName
         );
         if (actualSecret) {
           webhookStatus = 'enabled';
@@ -133,295 +148,155 @@ export const getPaymentConfigAction = withAuth(async (user, { tenant }): Promise
   }
 });
 
-/**
- * Connects a Stripe account to the tenant.
- * Validates the credentials, creates webhook endpoint automatically, and stores configuration.
- */
+function stripeConnectionVersion(config: IPaymentProviderConfig | undefined): string {
+  return JSON.stringify([
+    config?.config_id, config?.is_enabled, config?.credentials_vault_path, config?.webhook_secret_vault_path,
+    config?.configuration?.stripe_account_id, config?.configuration?.stripe_credential_fingerprint,
+    stripeTenantSecretName(config?.configuration), config?.configuration?.webhook_endpoint_id,
+  ]);
+}
+
+// A commit may succeed even if the connection drops before acknowledgement.
+async function isStageUnpublished(
+  knex: Knex, tenant: string, path: string, column: 'credentials_vault_path' | 'webhook_secret_vault_path',
+): Promise<boolean> {
+  try {
+    const current = await stripeConfigQuery(knex, tenant).first();
+    return current?.[column] !== path;
+  } catch {
+    return false;
+  }
+}
+
+/** Connects and publishes a tenant credential and its webhook as one configuration. */
 export const connectStripeAction = withAuth(async (
   user,
   { tenant },
   credentials: StripeCredentials
 ): Promise<PaymentActionResult<{ publishableKey: string; webhookConfigured: boolean }>> => {
   try {
-    // Validate credentials by making a test API call
-    const stripe = new Stripe(credentials.secretKey, {
-      apiVersion: '2024-12-18.acacia' as any,
-    });
-
-    try {
-      // Test the API key by fetching account info
-      await stripe.accounts.retrieve();
-    } catch (stripeError: any) {
-      if (stripeError.type === 'StripeAuthenticationError') {
-        return { success: false, error: 'Invalid Stripe secret key' };
-      }
-      throw stripeError;
-    }
-
-    // Validate publishable key format
     if (!credentials.publishableKey.startsWith('pk_')) {
       return { success: false, error: 'Invalid publishable key format (should start with pk_)' };
     }
-
-    // Store credentials securely
-    const secretProvider = await getSecretProviderInstance();
-    await secretProvider.setTenantSecret(
-      tenant,
-      'stripe_payment_secret_key',
-      credentials.secretKey
-    );
-
-    // Get the webhook URL
-    const baseUrl = getStripeBaseUrl();
-    const { tenantUrl: webhookUrl, legacyUrl } = stripeWebhookUrls(baseUrl, tenant);
-
-    // Check for existing webhook endpoints to avoid duplicates
-    let webhookEndpointId: string | null = null;
-    let webhookSecret: string | null = null;
-    let webhookConfigured = false;
-
+    const stripe = createStripeClient(credentials.secretKey);
+    let accountId: string;
     try {
-      // List existing webhooks to check for duplicates
-      const existingWebhooks = await stripe.webhookEndpoints.list({ limit: 100 });
-      const existingEndpoint = existingWebhooks.data.find(
-        (endpoint) => endpoint.url === webhookUrl || endpoint.url === legacyUrl
-      );
+      accountId = await verifyNonPlatformStripeAccount(stripe);
+    } catch {
+      return {
+        success: false,
+        error: 'Unable to verify a non-platform Stripe account. Check the API key and contact your operator if the problem persists.',
+        code: 'stripe-payment/credential-verification-failed',
+      };
+    }
 
-      if (existingEndpoint) {
-        // Check if we already have the secret stored in the vault
-        const existingSecret = await secretProvider.getTenantSecret(
-          tenant,
-          'stripe_payment_webhook_secret'
-        );
+    const { knex } = await createTenantKnex();
+    const existing = await stripeConfigQuery(knex, tenant).first();
+    const existingAccountId = existing?.configuration?.stripe_account_id;
+    if (existingAccountId && existingAccountId !== accountId) {
+      return { success: false, error: 'Stripe credentials belong to a different account than the tenant’s existing binding', code: 'stripe-payment/account-binding-mismatch' };
+    }
 
-        if (existingSecret) {
-          // We have the secret - just update the webhook events
-          logger.info('[PaymentActions] Found existing webhook endpoint with stored secret, updating events', {
-            endpointId: existingEndpoint.id,
-            tenantId: tenant,
-          });
-
-          await stripe.webhookEndpoints.update(existingEndpoint.id, {
-            url: webhookUrl,
-            enabled_events: STRIPE_WEBHOOK_EVENTS,
-            description: `AlgaPSA payment webhook for tenant ${tenant}`,
-          });
-
-          webhookEndpointId = existingEndpoint.id;
-          webhookSecret = existingSecret;
-          webhookConfigured = true;
-        } else {
-          // No secret stored - delete and recreate to get a fresh secret
-          logger.info('[PaymentActions] Found existing webhook endpoint but no stored secret, recreating', {
-            endpointId: existingEndpoint.id,
-            tenantId: tenant,
-          });
-
-          await stripe.webhookEndpoints.del(existingEndpoint.id);
-
-          const webhookEndpoint = await stripe.webhookEndpoints.create({
-            url: webhookUrl,
-            enabled_events: STRIPE_WEBHOOK_EVENTS,
-            description: `AlgaPSA payment webhook for tenant ${tenant}`,
-            metadata: {
-              tenant_id: tenant,
-              created_by: 'alga-psa',
-            },
-          });
-
-          webhookEndpointId = webhookEndpoint.id;
-          webhookSecret = webhookEndpoint.secret || null;
-          webhookConfigured = true;
-
-          // Store the webhook secret
-          if (webhookSecret) {
-            await secretProvider.setTenantSecret(
-              tenant,
-              'stripe_payment_webhook_secret',
-              webhookSecret
-            );
-          }
-
-          logger.info('[PaymentActions] Webhook endpoint recreated successfully', {
-            endpointId: webhookEndpointId,
-            tenantId: tenant,
-          });
-        }
-      } else {
-        // Create new webhook endpoint
-        logger.info('[PaymentActions] Creating new Stripe webhook endpoint', {
-          webhookUrl,
-          tenantId: tenant,
-        });
-
-        const webhookEndpoint = await stripe.webhookEndpoints.create({
-          url: webhookUrl,
-          enabled_events: STRIPE_WEBHOOK_EVENTS,
-          description: `AlgaPSA payment webhook for tenant ${tenant}`,
-          metadata: {
-            tenant_id: tenant,
-            created_by: 'alga-psa',
-          },
-        });
-
-        webhookEndpointId = webhookEndpoint.id;
-        webhookSecret = webhookEndpoint.secret || null;
-        webhookConfigured = true;
-
-        // Store the webhook secret
-        if (webhookSecret) {
-          await secretProvider.setTenantSecret(
-            tenant,
-            'stripe_payment_webhook_secret',
-            webhookSecret
-          );
-        }
-
-        logger.info('[PaymentActions] Webhook endpoint created successfully', {
-          endpointId: webhookEndpointId,
-          tenantId: tenant,
+    const secrets = await getSecretProviderInstance();
+    const keyName = `stripe_payment_secret_key_${randomUUID()}`;
+    const keyPath = `tenant/${tenant}/${keyName}`;
+    let webhook: Awaited<ReturnType<typeof stageStripeWebhook>> | undefined;
+    let commitAttempted = false;
+    let superseded: string[] = [];
+    try {
+      await secrets.setTenantSecret(tenant, keyName, credentials.secretKey);
+      const baseUrl = getStripeBaseUrl();
+      superseded = await listTenantStripeWebhookEndpointIds(tenant, stripe, baseUrl);
+      try {
+        webhook = await stageStripeWebhook(tenant, stripe, stripeWebhookUrls(baseUrl, tenant).tenantUrl);
+      } catch (error) {
+        // A first connection may fall back to manual setup when Stripe will not create the
+        // endpoint. A published webhook stays intact, and a secret write failure always fails.
+        if (existing?.webhook_secret_vault_path || !(error instanceof StripeWebhookEndpointCreationError)) throw error;
+        logger.warn('[PaymentActions] Stripe webhook endpoint creation failed; manual setup required', {
+          tenantId: tenant, code: (error.cause as { code?: string } | undefined)?.code,
         });
       }
-    } catch (webhookError: any) {
-      // Log webhook creation failure but don't fail the connection
-      // User can still use Stripe, just without automatic webhook processing
-      logger.warn('[PaymentActions] Failed to create webhook endpoint', {
-        error: webhookError.message,
-        tenantId: tenant,
-        webhookUrl,
+
+      await knex.transaction(async (trx) => {
+        const current = await stripeConfigQuery(trx, tenant).forUpdate().first();
+        if (stripeConnectionVersion(current) !== stripeConnectionVersion(existing)) {
+          throw new Error('Stripe configuration changed during connection. Try again.');
+        }
+        const data = {
+          is_enabled: true,
+          is_default: true,
+          credentials_vault_path: keyPath,
+          webhook_secret_vault_path: webhook?.path ?? null,
+          configuration: {
+            ...current?.configuration,
+            publishable_key: credentials.publishableKey,
+            stripe_account_id: accountId,
+            stripe_credential_fingerprint: stripeCredentialFingerprint(credentials.secretKey),
+            stripe_secret_key_name: keyName,
+            webhook_endpoint_id: null,
+            webhook_events: [],
+            ...webhook?.configuration,
+          },
+          settings: mergePaymentSettings(current?.settings),
+          updated_at: trx.fn.now(),
+        };
+        if (current) {
+          const updated = await stripeConfigQuery(trx, tenant).where({ config_id: current.config_id }).update(data);
+          if (!updated) throw new Error('Could not publish Stripe connection');
+        } else {
+          await tenantDb(trx, tenant).table('payment_provider_configs').insert({ tenant, provider_type: 'stripe', ...data });
+        }
+        commitAttempted = true;
       });
-      // webhookConfigured remains false
+    } catch (error) {
+      if (!commitAttempted || await isStageUnpublished(knex, tenant, keyPath, 'credentials_vault_path')) {
+        await webhook?.discard();
+        await secrets.deleteTenantSecret(tenant, keyName).catch(() => undefined);
+      }
+      throw error;
     }
-
-    // Create or update provider config
-    const { knex } = await createTenantKnex();
-    const existingConfig = await tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
-      .where({
-        provider_type: 'stripe',
-      })
-      .first();
-
-    const configData = {
-      is_enabled: true,
-      is_default: true,
-      configuration: {
-        publishable_key: credentials.publishableKey,
-        webhook_endpoint_id: webhookEndpointId,
-      },
-      credentials_vault_path: `tenant/${tenant}/stripe_payment_secret_key`,
-      webhook_secret_vault_path: webhookSecret
-        ? `tenant/${tenant}/stripe_payment_webhook_secret`
-        : (existingConfig?.webhook_secret_vault_path || null),
-      // Preserve whatever the tenant already saved; defaults only fill gaps (first connect).
-      settings: mergePaymentSettings(existingConfig?.settings),
-      updated_at: knex.fn.now(),
-    };
-
-    if (existingConfig) {
-      await tenantDb(knex, tenant).table('payment_provider_configs')
-        .where({ config_id: existingConfig.config_id })
-        .update(configData);
-    } else {
-      await tenantDb(knex, tenant).table('payment_provider_configs').insert({
-        tenant,
-        provider_type: 'stripe',
-        ...configData,
-      });
+    const previousId = existingAccountId === accountId ? existing?.configuration?.webhook_endpoint_id : undefined;
+    for (const endpointId of new Set([previousId, ...(webhook ? superseded : [])])) {
+      await deleteStripeWebhookEndpoint(stripe, endpointId);
     }
-
-    logger.info('[PaymentActions] Stripe connected successfully', {
-      tenantId: tenant,
-      userId: user.user_id,
-      webhookConfigured,
-    });
-    if (webhookConfigured) await reconcileStripeWebhookEvents(tenant);
-
-    return {
-      success: true,
-      data: { publishableKey: credentials.publishableKey, webhookConfigured },
-    };
-  } catch (error) {
-    logger.error('[PaymentActions] Failed to connect Stripe', { error });
+    logger.info('[PaymentActions] Stripe connected successfully', { tenantId: tenant, userId: user.user_id });
+    return { success: true, data: { publishableKey: credentials.publishableKey, webhookConfigured: !!webhook } };
+  } catch {
+    logger.error('[PaymentActions] Failed to connect Stripe');
     return { success: false, error: 'Failed to connect Stripe account' };
   }
 });
 
-/**
- * Disconnects the Stripe account from the tenant.
- * Also deletes the webhook endpoint from Stripe.
- */
-export const disconnectStripeAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult> => {
+/** Disconnect locally even if the remote account or credentials no longer verify. */
+export const disconnectStripeAction = withAuth(async (_user, { tenant }): Promise<PaymentActionResult> => {
   try {
     const { knex } = await createTenantKnex();
-    const secretProvider = await getSecretProviderInstance();
-
-    // Get current config to find webhook endpoint ID
-    const config = await tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
-      .where({
-        provider_type: 'stripe',
-      })
-      .first();
-
-    // Try to delete the webhook endpoint from Stripe
-    if (config) {
-      const configuration = config.configuration as any;
-      const webhookEndpointId = configuration?.webhook_endpoint_id;
-
-      if (webhookEndpointId) {
+    await bindLegacyStripeWebhookConfig(knex, tenant).catch(() => undefined);
+    const cleanup = await knex.transaction(async (trx) => {
+      const config = await stripeConfigQuery(trx, tenant).forUpdate().first();
+      if (!config) return;
+      const endpointId = config.configuration?.webhook_endpoint_id;
+      let verified: Awaited<ReturnType<typeof verifyStripeWebhookConfig>> | undefined;
+      if (endpointId) {
         try {
-          const secretKey = await secretProvider.getTenantSecret(
-            tenant,
-            'stripe_payment_secret_key'
-          );
-
-          if (secretKey) {
-            const stripe = new Stripe(secretKey, {
-              apiVersion: '2024-12-18.acacia' as any,
-            });
-
-            await stripe.webhookEndpoints.del(webhookEndpointId);
-            logger.info('[PaymentActions] Deleted Stripe webhook endpoint', {
-              endpointId: webhookEndpointId,
-              tenantId: tenant,
-            });
-          }
-        } catch (webhookError: any) {
-          // Log but don't fail - webhook might already be deleted
-          logger.warn('[PaymentActions] Failed to delete webhook endpoint', {
-            error: webhookError.message,
-            endpointId: webhookEndpointId,
-            tenantId: tenant,
-          });
+          verified = await verifyStripeWebhookConfig(trx, tenant, config);
+        } catch {
+          logger.warn('[PaymentActions] Stripe webhook cleanup skipped because the connection could not be verified');
         }
       }
-    }
-
-    // Disable the provider config and clear webhook info
-    await tenantDb(knex, tenant).table('payment_provider_configs')
-      .where({
-        provider_type: 'stripe',
-      })
-      .update({
+      await stripeConfigQuery(trx, tenant).where({ config_id: config.config_id }).update({
         is_enabled: false,
-        configuration: knex.raw("configuration - 'webhook_endpoint_id'"),
+        configuration: trx.raw("configuration - 'webhook_endpoint_id' - 'webhook_events'"),
         webhook_secret_vault_path: null,
-        updated_at: knex.fn.now(),
+        updated_at: trx.fn.now(),
       });
-    // Delete the webhook secret from vault
-    try {
-      await secretProvider.deleteTenantSecret(tenant, 'stripe_payment_webhook_secret');
-    } catch {
-      // Ignore if secret doesn't exist
-    }
-
-    logger.info('[PaymentActions] Stripe disconnected', {
-      tenantId: tenant,
-      userId: user.user_id,
+      return verified && { stripe: verified.stripe, endpointId };
     });
-
+    if (cleanup) await deleteStripeWebhookEndpoint(cleanup.stripe, cleanup.endpointId);
     return { success: true };
-  } catch (error) {
-    logger.error('[PaymentActions] Failed to disconnect Stripe', { error });
+  } catch {
+    logger.error('[PaymentActions] Failed to disconnect Stripe');
     return { success: false, error: 'Failed to disconnect Stripe account' };
   }
 });
@@ -489,31 +364,26 @@ export const updatePaymentSettingsAction = withAuth(async (
  */
 export const testStripeConnectionAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ status: string }>> => {
   try {
-    const secretProvider = await getSecretProviderInstance();
-    const secretKey = await secretProvider.getTenantSecret(tenant, 'stripe_payment_secret_key');
-
-    if (!secretKey) {
-      return { success: false, error: 'Stripe not configured' };
+    const { knex } = await createTenantKnex();
+    // Verification can write the tenant's first account binding, so it needs the same permission as import.
+    if (!(await hasPermission(user, 'billing', 'update', knex))) {
+      return { success: false, error: 'Permission denied: Cannot test the Stripe connection', code: 'stripe-payment/permission-denied' };
     }
-
-    const stripe = new Stripe(secretKey, {
-      apiVersion: '2024-12-18.acacia' as any,
-    });
-
-    // Test by fetching account info
-    const account = await stripe.accounts.retrieve();
-
-    return {
-      success: true,
-      data: {
-        status: `Connected to Stripe account: ${account.id}`,
-      },
-    };
+    const config = await stripeConfigQuery(knex, tenant).where({ is_enabled: true }).first();
+    const { accountId } = await verifyStripeTenantConfiguration(knex, tenant, config);
+    return { success: true, data: { status: `Connected to Stripe account: ${accountId}` } };
   } catch (error: any) {
     logger.error('[PaymentActions] Stripe connection test failed', { error });
 
+    // Only our own refusals are explained. Stripe SDK errors carry a `code` too, and stay generic.
+    if (error instanceof StripeAccountRefusalError) {
+      return { success: false, error: error.message, code: error.code };
+    }
+    if (error instanceof StripeTenantAccountMismatchError) {
+      return { success: false, error: STRIPE_ACCOUNT_MISMATCH_MESSAGE, code: error.code };
+    }
     if (error.type === 'StripeAuthenticationError') {
-      return { success: false, error: 'Invalid API key - please reconnect' };
+      return { success: false, error: 'Invalid API key - please reconnect', code: 'stripe-payment/invalid-api-key' };
     }
 
     return { success: false, error: 'Connection test failed' };
@@ -556,36 +426,29 @@ export const saveStripeWebhookSecretAction = withAuth(async (
     const { knex } = await createTenantKnex();
     const secretProvider = await getSecretProviderInstance();
 
-    // Check if Stripe is configured
-    const config = await tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
-      .where({
-        provider_type: 'stripe',
-      })
-      .first();
-
-    if (!config) {
-      return { success: false, error: 'Stripe not configured. Please connect Stripe first.' };
-    }
-
-    // Store the webhook secret
-    await secretProvider.setTenantSecret(
-      tenant,
-      'stripe_payment_webhook_secret',
-      webhookSecret
-    );
-
-    // Update the config to point to the webhook secret
-    await tenantDb(knex, tenant).table('payment_provider_configs')
-      .where({ config_id: config.config_id })
-      .update({
-        webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
-        updated_at: knex.fn.now(),
+    const name = `stripe_payment_webhook_secret_${randomUUID()}`;
+    const path = `tenant/${tenant}/${name}`;
+    await bindLegacyStripeWebhookConfig(knex, tenant);
+    let commitAttempted = false;
+    try {
+      await knex.transaction(async (trx) => {
+        const config = await stripeConfigQuery(trx, tenant).forUpdate().first();
+        await verifyStripeWebhookConfig(trx, tenant, config);
+        if (!config || config.configuration?.webhook_endpoint_id) {
+          throw new Error('Manual setup requires a connection without an automatic endpoint');
+        }
+        await secretProvider.setTenantSecret(tenant, name, webhookSecret);
+        const updated = await stripeConfigQuery(trx, tenant).where({ config_id: config.config_id })
+          .update({ webhook_secret_vault_path: path, updated_at: trx.fn.now() });
+        if (!updated) throw new Error('Could not publish Stripe webhook secret');
+        commitAttempted = true;
       });
-
-    logger.info('[PaymentActions] Webhook secret saved manually', {
-      tenantId: tenant,
-      userId: user.user_id,
-    });
+    } catch (error) {
+      if (!commitAttempted || await isStageUnpublished(knex, tenant, path, 'webhook_secret_vault_path')) {
+        await secretProvider.deleteTenantSecret(tenant, name).catch(() => undefined);
+      }
+      throw error;
+    }
 
     return { success: true };
   } catch (error) {
@@ -601,109 +464,38 @@ export const saveStripeWebhookSecretAction = withAuth(async (
 export const retryStripeWebhookConfigurationAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ webhookConfigured: boolean }>> => {
   try {
     const { knex } = await createTenantKnex();
-    const secretProvider = await getSecretProviderInstance();
-
-    // Get existing config
-    const config = await tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
-      .where({
-        provider_type: 'stripe',
-      })
-      .first();
-
-    if (!config || !config.is_enabled) {
-      return { success: false, error: 'Stripe not configured. Please connect Stripe first.' };
-    }
-
-    // Get the secret key from vault
-    const secretKey = await secretProvider.getTenantSecret(tenant, 'stripe_payment_secret_key');
-    if (!secretKey) {
-      return { success: false, error: 'Stripe credentials not found. Please reconnect Stripe.' };
-    }
-
-    const stripe = new Stripe(secretKey, {
-      apiVersion: '2024-12-18.acacia' as any,
-    });
-
-    // Get the webhook URL
-    const baseUrl = getStripeBaseUrl();
-    const { tenantUrl: webhookUrl, legacyUrl } = stripeWebhookUrls(baseUrl, tenant);
-
-    let webhookEndpointId: string | null = null;
-    let webhookSecret: string | null = null;
-
-    // Check for existing webhook endpoints
-    const existingWebhooks = await stripe.webhookEndpoints.list({ limit: 100 });
-    const existingEndpoint = existingWebhooks.data.find(
-      (endpoint) => endpoint.url === webhookUrl || endpoint.url === legacyUrl
-    );
-
-    if (existingEndpoint) {
-      // Delete existing endpoint to get a fresh secret
-      logger.info('[PaymentActions] Deleting existing webhook endpoint for retry', {
-        endpointId: existingEndpoint.id,
-        tenantId: tenant,
+    await bindLegacyStripeWebhookConfig(knex, tenant);
+    let webhook: Awaited<ReturnType<typeof stageStripeWebhook>> | undefined;
+    let commitAttempted = false;
+    try {
+      const previous = await knex.transaction(async (trx) => {
+        const config = await stripeConfigQuery(trx, tenant).forUpdate().first();
+        const { stripe } = await verifyStripeWebhookConfig(trx, tenant, config);
+        if (!config) throw new Error('Stripe is not configured');
+        const baseUrl = getStripeBaseUrl();
+        const superseded = await listTenantStripeWebhookEndpointIds(tenant, stripe, baseUrl);
+        webhook = await stageStripeWebhook(tenant, stripe, stripeWebhookUrls(baseUrl, tenant).tenantUrl);
+        const updated = await stripeConfigQuery(trx, tenant).where({ config_id: config.config_id }).update({
+          configuration: { ...config.configuration, ...webhook.configuration },
+          webhook_secret_vault_path: webhook.path,
+          updated_at: trx.fn.now(),
+        });
+        if (!updated) throw new Error('Could not publish Stripe webhook');
+        commitAttempted = true;
+        return { stripe, endpointIds: new Set([config.configuration.webhook_endpoint_id, ...superseded]) };
       });
-      await stripe.webhookEndpoints.del(existingEndpoint.id);
+      for (const endpointId of previous.endpointIds) {
+        await deleteStripeWebhookEndpoint(previous.stripe, endpointId);
+      }
+    } catch (error) {
+      if (webhook && (!commitAttempted || await isStageUnpublished(knex, tenant, webhook.path, 'webhook_secret_vault_path'))) {
+        await webhook.discard();
+      }
+      throw error;
     }
-
-    // Create new webhook endpoint
-    logger.info('[PaymentActions] Creating Stripe webhook endpoint (retry)', {
-      webhookUrl,
-      tenantId: tenant,
-    });
-
-    const webhookEndpoint = await stripe.webhookEndpoints.create({
-      url: webhookUrl,
-      enabled_events: STRIPE_WEBHOOK_EVENTS,
-      description: `AlgaPSA payment webhook for tenant ${tenant}`,
-      metadata: {
-        tenant_id: tenant,
-        created_by: 'alga-psa',
-      },
-    });
-
-    webhookEndpointId = webhookEndpoint.id;
-    webhookSecret = webhookEndpoint.secret || null;
-
-    if (!webhookSecret) {
-      return { success: false, error: 'Failed to get webhook secret from Stripe' };
-    }
-
-    // Store the webhook secret
-    await secretProvider.setTenantSecret(
-      tenant,
-      'stripe_payment_webhook_secret',
-      webhookSecret
-    );
-
-    // Update the config with webhook info
-    const configuration = config.configuration as any;
-    await tenantDb(knex, tenant).table('payment_provider_configs')
-      .where({ config_id: config.config_id })
-      .update({
-        configuration: {
-          ...configuration,
-          webhook_endpoint_id: webhookEndpointId,
-        },
-        webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
-        updated_at: knex.fn.now(),
-      });
-
-    await reconcileStripeWebhookEvents(tenant);
-
-    logger.info('[PaymentActions] Webhook configuration retry successful', {
-      endpointId: webhookEndpointId,
-      tenantId: tenant,
-    });
-
     return { success: true, data: { webhookConfigured: true } };
-  } catch (error: any) {
-    logger.error('[PaymentActions] Failed to retry webhook configuration', { error });
-
-    if (error.type === 'StripeAuthenticationError') {
-      return { success: false, error: 'Invalid API key - please reconnect Stripe' };
-    }
-
+  } catch {
+    logger.error('[PaymentActions] Failed to retry webhook configuration');
     return {
       success: false,
       error: 'Unable to configure the Stripe webhook. Verify the Stripe account permissions and try again.',

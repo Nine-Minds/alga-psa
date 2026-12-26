@@ -1,15 +1,10 @@
+import process from "node:process";
 import { defineConfig, devices } from "@playwright/test";
+// Nx loads this config as native ESM, which requires the full module specifier.
+import { stripeEmulatorCredentials } from "./src/test/e2e/helpers/stripeEmulatorCredentials.mjs";
 
 const PORT = process.env.PORT || "3000";
 const paymentLinksEnabled = process.env.PLAYWRIGHT_PAYMENT_LINKS === "1";
-const stripeEnv = (key: string, fallback: string): string => {
-  // Emulator fixtures are wired only for the explicit invoice-payment-links
-  // configuration; otherwise the app keeps its production Stripe defaults.
-  // webServer.env must never carry `undefined` values (the nx/Playwright
-  // config loader rejects them), so use the empty string when unset.
-  if (!paymentLinksEnabled) return "";
-  return process.env[key] || fallback;
-};
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 const SERVER_READY_URL = process.env.PLAYWRIGHT_SERVER_READY_URL || BASE_URL;
 
@@ -96,16 +91,18 @@ export default defineConfig({
             // Feature-flag overrides for e2e, forwarded from the environment when set.
             NEXT_PUBLIC_FORCE_FEATURE_FLAGS:
               process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS || "",
-            STRIPE_API_BASE_URL: stripeEnv("STRIPE_API_BASE_URL", "http://127.0.0.1:4050"),
-            STRIPE_SECRET_KEY: stripeEnv("STRIPE_SECRET_KEY", "sk_test_algasim"),
-            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: stripeEnv(
-              "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
-              "pk_test_algasim",
-            ),
-            stripe_payment_webhook_secret: stripeEnv(
-              "STRIPE_PAYMENT_WEBHOOK_SECRET",
-              "whsec_algasim",
-            ),
+            STRIPE_API_BASE_URL: paymentLinksEnabled ? process.env.STRIPE_API_BASE_URL || "http://127.0.0.1:4050" : "",
+            STRIPE_SECRET_KEY: paymentLinksEnabled ? stripeEmulatorCredentials.secretKey : "",
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: paymentLinksEnabled ? stripeEmulatorCredentials.publishableKey : "",
+            stripe_payment_webhook_secret: paymentLinksEnabled ? stripeEmulatorCredentials.webhookSecret : "",
+            ...(paymentLinksEnabled ? {
+              STRIPE_PLATFORM_ACCOUNT_ID: process.env.STRIPE_PLATFORM_ACCOUNT_ID || "acct_algasim_platform",
+              STRIPE_WEBHOOK_BASE_URL: process.env.STRIPE_WEBHOOK_BASE_URL || process.env.ALGASIM_CALLBACK_BASE_URL || BASE_URL,
+              // Cover the environment secret provider's app-secret names too.
+              stripe_secret_key: stripeEmulatorCredentials.secretKey,
+              stripe_publishable_key: stripeEmulatorCredentials.publishableKey,
+              STRIPE_PAYMENT_WEBHOOK_SECRET: stripeEmulatorCredentials.webhookSecret,
+            } : {}),
           },
         },
 });

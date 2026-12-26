@@ -189,11 +189,15 @@ describe('cold-start terminal-status handler registration (draft-review regressi
     stripeBase = `http://127.0.0.1:${ports.stripe}`;
     process.env.STRIPE_API_BASE_URL = stripeBase;
     process.env.STRIPE_SECRET_KEY = 'sk_test_algasim';
+    // Tenant Stripe use is refused until the operator names the platform account,
+    // which must differ from the account the emulator reports for the tenant key.
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform_fixture');
     process.env.STRIPE_PAYMENT_WEBHOOK_SECRET = 'whsec_algasim';
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_algasim';
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await host?.stop();
     await db?.destroy();
   }, HOOK_TIMEOUT);

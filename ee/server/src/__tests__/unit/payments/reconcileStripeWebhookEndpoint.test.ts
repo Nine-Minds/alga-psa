@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const T = '0ad8e710-13bc-4e01-a6ca-3f8992978ae8';
@@ -5,27 +6,48 @@ const TENANT_URL = `https://app.example.com/api/webhooks/stripe/payments/${T}`;
 const LEGACY_URL = 'https://app.example.com/api/webhooks/stripe/payments';
 
 const stripeMock = {
+  accounts: { retrieve: vi.fn(async () => ({ id: 'acct_tenant' })) },
   webhookEndpoints: { retrieve: vi.fn(), update: vi.fn(), create: vi.fn(), del: vi.fn() },
 };
-const dbUpdate = vi.fn();
+const dbUpdate = vi.fn(async () => 1);
+const tenantSecrets = vi.hoisted(() => ({ get: vi.fn() }));
+process.env.STRIPE_PLATFORM_ACCOUNT_ID = 'acct_platform';
+const PUBLISHED_KEY_NAME = 'stripe_payment_secret_key_published';
+const row = () => ({
+  config_id: 'c1', is_enabled: true, credentials_vault_path: `tenant/t/${PUBLISHED_KEY_NAME}`,
+  configuration: {
+    publishable_key: 'pk_test', webhook_endpoint_id: 'we_1', stripe_secret_key_name: PUBLISHED_KEY_NAME,
+    stripe_account_id: 'acct_tenant',
+    stripe_credential_fingerprint: createHash('sha256').update('sk_test').digest('hex'),
+  },
+});
 
 vi.mock('stripe', () => ({ default: vi.fn().mockImplementation(function () { return stripeMock; }) }));
 const loggerMock = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 vi.mock('@alga-psa/core/logger', () => ({ default: loggerMock }));
 vi.mock('@alga-psa/core/secrets', () => ({
-  getSecretProviderInstance: vi.fn(async () => ({ getTenantSecret: vi.fn(async () => 'sk_test') })),
+  getSecretProviderInstance: vi.fn(async () => ({ getTenantSecret: tenantSecrets.get })),
 }));
-vi.mock('@alga-psa/db', () => ({
-  getConnection: vi.fn(async () => ({ fn: { now: () => 'NOW' } })),
-  tenantDb: vi.fn(() => ({
-    table: () => ({
-      where: () => ({
-        first: async () => ({ config_id: 'c1', configuration: { webhook_endpoint_id: 'we_1' } }),
+vi.mock('@alga-psa/db', () => {
+  const knex: any = { fn: { now: () => 'NOW' }, raw: (sql: string) => sql };
+  knex.transaction = async (work: any) => work(knex);
+  return {
+    getConnection: vi.fn(async () => knex),
+    tenantDb: vi.fn(() => ({
+      table: () => ({
+        where() { return this; },
+        forUpdate() { return this; },
+        first: async () => row(),
         update: dbUpdate,
       }),
-    }),
-  })),
-}));
+    })),
+  };
+});
+
+beforeEach(() => {
+  tenantSecrets.get.mockReset().mockImplementation(async (_t: string, name: string) => (name === PUBLISHED_KEY_NAME ? 'sk_test' : undefined));
+  stripeMock.accounts.retrieve.mockReset().mockResolvedValue({ id: 'acct_tenant' });
+});
 
 import {
   reconcileAllStripeWebhookEndpoints,
@@ -70,6 +92,26 @@ describe('reconcileStripeWebhookEvents URL migration', () => {
     stripeMock.webhookEndpoints.retrieve.mockRejectedValue(new Error('stripe down'));
     const r = await reconcileAllStripeWebhookEndpoints({ ...opts, tenants: [T] });
     expect(r).toEqual({ total: 1, reconciled: 0, skipped: 0, failed: [T] });
+  });
+});
+
+describe('verified tenant connection', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it.each(['another account', 'the platform account'])('makes no endpoint call when the key now resolves to %s', async (which) => {
+    stripeMock.accounts.retrieve.mockResolvedValue({ id: which === 'another account' ? 'acct_other' : 'acct_platform' });
+    await expect(reconcileStripeWebhookEvents(T, opts)).rejects.toThrow();
+    await migrateStripeWebhookEndpointOnDemand(T);
+    expect(stripeMock.webhookEndpoints.retrieve).not.toHaveBeenCalled();
+    expect(stripeMock.webhookEndpoints.update).not.toHaveBeenCalled();
+    resetOnDemandMigrationState();
+  });
+
+  it('skips a connection whose published credential is missing', async () => {
+    tenantSecrets.get.mockResolvedValue(undefined);
+    expect(await reconcileStripeWebhookEvents(T, opts)).toBe(false);
+    expect(stripeMock.accounts.retrieve).not.toHaveBeenCalled();
+    expect(stripeMock.webhookEndpoints.retrieve).not.toHaveBeenCalled();
   });
 });
 

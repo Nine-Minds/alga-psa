@@ -16,13 +16,13 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({
-    getAppSecret: async (name: string) => (name === 'stripe_webhook_secret' ? PLATFORM : undefined),
+    getAppSecret: async (name: string) => (name === 'stripe_payment_webhook_secret' ? PLATFORM : undefined),
     getTenantSecret: async () => undefined,
   })),
 }));
 vi.mock('../paymentsTenants', () => ({
-  listEnabledStripeTenants: async () => [],
-  isStripeTenantEnabled: async () => false,
+  listEnabledStripeConnections: async () => [],
+  findEnabledStripeConnection: async () => null,
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_knex: unknown, tenant: string) => ({

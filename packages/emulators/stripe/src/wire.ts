@@ -296,6 +296,52 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     res.json(core.getCustomer(String(req.params.id)));
   }));
 
+  v1.post('/customers/:id', route((req, res) => {
+    const body = (req.body ?? {}) as Record<string, any>;
+    res.json(core.updateCustomer(String(req.params.id), {
+      metadata: body.metadata && typeof body.metadata === 'object' ? body.metadata : undefined,
+      invoice_settings: body.invoice_settings && typeof body.invoice_settings === 'object' ? body.invoice_settings : undefined,
+    }));
+  }));
+
+  v1.get('/customers/:id/payment_methods', route((req, res) => {
+    const result = core.listCustomerPaymentMethods(String(req.params.id));
+    res.json(result);
+  }));
+
+  v1.get('/payment_methods/:id', route((req, res) => { res.json(core.getPaymentMethod(String(req.params.id))); }));
+  v1.post('/payment_methods/:id', route((req, res) => {
+    const body = (req.body ?? {}) as Record<string, any>;
+    res.json(core.updatePaymentMethod(String(req.params.id), body.metadata ?? {}));
+  }));
+
+  v1.get('/setup_intents', route((req, res) => {
+    const customer = typeof req.query.customer === 'string' ? req.query.customer : undefined;
+    res.json(core.listSetupIntents(customer));
+  }));
+
+  v1.get('/payment_intents', route((req, res) => {
+    const customer = typeof req.query.customer === 'string' ? req.query.customer : undefined;
+    res.json(core.listPaymentIntents(customer));
+  }));
+
+  v1.post('/payment_intents', route((req, res) => {
+    checkFault(core, 'payment_intents.create');
+    const body = (req.body ?? {}) as Record<string, any>;
+    const header = req.headers['idempotency-key'];
+    res.json(core.createPaymentIntent({
+      amount: Number(body.amount),
+      currency: String(body.currency ?? ''),
+      customer: String(body.customer ?? ''),
+      payment_method: String(body.payment_method ?? ''),
+      confirm: body.confirm === true || body.confirm === 'true',
+      off_session: body.off_session === true || body.off_session === 'true',
+      metadata: (body.metadata ?? {}) as Record<string, string>,
+      description: typeof body.description === 'string' ? body.description : undefined,
+      idempotencyKey: typeof header === 'string' && header ? header : undefined,
+    }));
+  }));
+
   v1.post('/checkout/sessions', route((req, res) => {
     checkFault(core, 'checkout.sessions.create');
     const body = (req.body ?? {}) as Record<string, any>;

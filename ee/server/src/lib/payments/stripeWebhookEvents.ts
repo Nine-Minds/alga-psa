@@ -1,11 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import * as fs from 'fs';
-import Stripe from 'stripe';
-import { tenantDb } from '@alga-psa/db';
+import type Stripe from 'stripe';
+import type { Knex } from 'knex';
+import { getConnection, tenantDb } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getConnection } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { stripeApiOverride } from '../stripe/stripeApiOverride';
+import { mergeStripeConfiguration, stripeTenantSecretName } from './stripeTenantConfig';
 import type { IPaymentProviderConfig } from 'server/src/interfaces/payment.interfaces';
+import { verifyStripeTenantConfiguration } from './stripeTenantAccount';
 
 /**
  * Events we subscribe to for invoice payment processing and saved-card auto-pay.
@@ -23,6 +25,34 @@ export const STRIPE_WEBHOOK_EVENTS: Stripe.WebhookEndpointCreateParams.EnabledEv
   'payment_method.updated',
   'payment_method.automatically_updated',
 ];
+
+export function stripeConfigQuery(knex: Knex, tenant: string) {
+  return tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
+    .where({ provider_type: 'stripe' });
+}
+
+export async function bindLegacyStripeWebhookConfig(knex: Knex, tenant: string): Promise<void> {
+  const config = await stripeConfigQuery(knex, tenant).where({ is_enabled: true }).first();
+  if (config && (!config.configuration?.stripe_account_id || !config.configuration?.stripe_credential_fingerprint)) {
+    await verifyStripeTenantConfiguration(knex, tenant, config);
+  }
+}
+
+export async function verifyStripeWebhookConfig(knex: Knex, tenant: string, config: IPaymentProviderConfig | undefined) {
+  if (!config?.configuration?.stripe_account_id || !config.configuration.stripe_credential_fingerprint) {
+    throw new Error('Stripe webhook management requires a verified account binding');
+  }
+  return verifyStripeTenantConfiguration(knex, tenant, config);
+}
+
+export async function deleteStripeWebhookEndpoint(stripe: Stripe, endpointId: unknown): Promise<void> {
+  if (typeof endpointId !== 'string' || !endpointId) return;
+  try {
+    await stripe.webhookEndpoints.del(endpointId);
+  } catch {
+    logger.warn('[StripeWebhook] Could not remove an obsolete webhook endpoint');
+  }
+}
 
 /** Legacy shared URL and the per-tenant URL (tenant identity comes from the route). */
 export function stripeWebhookUrls(baseUrl: string, tenant: string): { legacyUrl: string; tenantUrl: string } {
@@ -69,9 +99,75 @@ export const getStripeBaseUrl = (): string => {
   return process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || process.env.APP_BASE_URL || 'http://localhost:3000';
 };
 
+/** Stripe refused or failed the endpoint-creation call, so nothing was staged. */
+export class StripeWebhookEndpointCreationError extends Error {
+  constructor(readonly cause: unknown) {
+    super('Stripe could not create the webhook endpoint');
+    this.name = 'StripeWebhookEndpointCreationError';
+  }
+}
+
+/**
+ * Stage a new endpoint and secret. The caller publishes both together on its locked config row.
+ * Throws StripeWebhookEndpointCreationError when no endpoint was created; any other error means
+ * the signing secret could not be stored and the endpoint was discarded.
+ */
+export async function stageStripeWebhook(tenant: string, stripe: Stripe, url: string) {
+  const secrets = await getSecretProviderInstance();
+  const name = `stripe_payment_webhook_secret_${randomUUID()}`;
+  let endpoint: Stripe.WebhookEndpoint;
+  try {
+    endpoint = await stripe.webhookEndpoints.create({
+      url,
+      enabled_events: STRIPE_WEBHOOK_EVENTS,
+      description: `AlgaPSA payment webhook for tenant ${tenant}`,
+      metadata: { tenant_id: tenant, created_by: 'alga-psa' },
+    });
+  } catch (error) {
+    throw new StripeWebhookEndpointCreationError(error);
+  }
+  const discard = async () => {
+    await deleteStripeWebhookEndpoint(stripe, endpoint.id);
+    await secrets.deleteTenantSecret(tenant, name).catch(() => undefined);
+  };
+  try {
+    if (!endpoint.secret) throw new Error('Stripe did not return a webhook signing secret');
+    await secrets.setTenantSecret(tenant, name, endpoint.secret);
+  } catch {
+    await discard();
+    throw new Error('Could not stage Stripe webhook signing secret');
+  }
+  return {
+    discard,
+    endpointId: endpoint.id,
+    path: `tenant/${tenant}/${name}`,
+    configuration: { webhook_endpoint_id: endpoint.id, webhook_events: STRIPE_WEBHOOK_EVENTS },
+  };
+}
+
+/**
+ * Endpoints in the tenant's account that a new connection will supersede: those at this
+ * tenant's URL, and those at the shared legacy URL that were created for this tenant.
+ * Snapshot before staging so a concurrently staged endpoint is never included.
+ * Best effort: a key that cannot list endpoints yields none.
+ */
+export async function listTenantStripeWebhookEndpointIds(
+  tenant: string, stripe: Stripe, baseUrl: string,
+): Promise<string[]> {
+  const { tenantUrl, legacyUrl } = stripeWebhookUrls(baseUrl, tenant);
+  try {
+    const { data } = await stripe.webhookEndpoints.list({ limit: 100 });
+    return data
+      .filter((e) => e.url === tenantUrl || (e.url === legacyUrl && e.metadata?.tenant_id === tenant))
+      .map((e) => e.id);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Brings an existing tenant's Stripe webhook endpoint up to date: the per-tenant
- * URL and STRIPE_WEBHOOK_EVENTS.
+ * URL and STRIPE_WEBHOOK_EVENTS, using only the verified tenant connection.
  *
  * `options.scope` (default 'full'):
  * - 'full': URL + events, and the stored `webhook_events` is refreshed.
@@ -81,8 +177,10 @@ export const getStripeBaseUrl = (): string => {
  *   tenant's endpoint subscribes to.
  *
  * Idempotent: when the URL and events already match, no Stripe update is made.
- * A missing/deleted endpoint is logged and skipped; endpoints are never created
- * and signing secrets are never rotated (update does not change the secret).
+ * A connection without an endpoint or credential, or a missing/deleted endpoint,
+ * is skipped; endpoints are never created and signing secrets are never rotated
+ * (update does not change the secret). A connection that fails account
+ * verification throws.
  *
  * Server-internal: takes a trusted tenantId and performs no authorization, so it
  * must not be exported from a 'use server' module.
@@ -93,50 +191,51 @@ export async function reconcileStripeWebhookEvents(
 ): Promise<boolean> {
   const urlOnly = options.scope === 'url';
   const knex = await getConnection(tenant);
-  const config = await tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
-    .where({ provider_type: 'stripe', is_enabled: true }).first();
-  const endpointId = (config?.configuration as any)?.webhook_endpoint_id;
-  if (!config || !endpointId) return false;
-  const secretProvider = await getSecretProviderInstance();
-  const secretKey = await secretProvider.getTenantSecret(tenant, 'stripe_payment_secret_key');
-  if (!secretKey) return false;
-  // LEVERAGE: pattern stripe-client — tenant Stripe clients are built ad hoc here, in payment-actions.ts and StripePaymentProvider (each with or without the emulator override); a shared tenant-client factory would end the drift.
-  const stripe = new Stripe(secretKey, { apiVersion: '2024-12-18.acacia' as any, ...stripeApiOverride(secretKey) });
+  const active = await stripeConfigQuery(knex, tenant).where({ is_enabled: true }).first();
+  if (!active?.configuration?.webhook_endpoint_id) return false;
+  const secrets = await getSecretProviderInstance();
+  if (!await secrets.getTenantSecret(tenant, stripeTenantSecretName(active.configuration))) return false;
+  await bindLegacyStripeWebhookConfig(knex, tenant);
   const { tenantUrl } = stripeWebhookUrls(options.baseUrl ?? getStripeBaseUrl(), tenant);
 
-  let current: Stripe.WebhookEndpoint | Stripe.DeletedWebhookEndpoint;
-  try {
-    current = await stripe.webhookEndpoints.retrieve(endpointId);
-  } catch (error: any) {
-    if (error?.code === 'resource_missing' || error?.statusCode === 404) {
-      logger.warn('[StripeWebhookReconcile] Webhook endpoint missing in Stripe; skipping', { tenantId: tenant, endpointId });
+  return knex.transaction(async (trx) => {
+    const config = await stripeConfigQuery(trx, tenant).where({ is_enabled: true }).forUpdate().first();
+    const endpointId = config?.configuration?.webhook_endpoint_id;
+    if (!config || typeof endpointId !== 'string' || !endpointId) return false;
+    const { stripe } = await verifyStripeWebhookConfig(trx, tenant, config);
+
+    let current: Stripe.WebhookEndpoint | Stripe.DeletedWebhookEndpoint;
+    try {
+      current = await stripe.webhookEndpoints.retrieve(endpointId);
+    } catch (error: any) {
+      if (error?.code === 'resource_missing' || error?.statusCode === 404) {
+        logger.warn('[StripeWebhookReconcile] Webhook endpoint missing in Stripe; skipping', { tenantId: tenant, endpointId });
+        return false;
+      }
+      throw error;
+    }
+    if ((current as any).deleted) {
+      logger.warn('[StripeWebhookReconcile] Webhook endpoint deleted in Stripe; skipping', { tenantId: tenant, endpointId });
       return false;
     }
-    throw error;
-  }
-  if ((current as any).deleted) {
-    logger.warn('[StripeWebhookReconcile] Webhook endpoint deleted in Stripe; skipping', { tenantId: tenant, endpointId });
-    return false;
-  }
-  const live = current as Stripe.WebhookEndpoint;
-  if (urlOnly) {
-    if (live.url === tenantUrl) return true;
-    await stripe.webhookEndpoints.update(endpointId, { url: tenantUrl });
-    logger.info('[StripeWebhookReconcile] Webhook endpoint URL moved to per-tenant route', { tenantId: tenant, endpointId });
-    return true;
-  }
-  const eventsMatch =
-    JSON.stringify([...live.enabled_events].sort()) === JSON.stringify([...STRIPE_WEBHOOK_EVENTS].sort());
-  if (live.url === tenantUrl && eventsMatch) return true;
+    const live = current as Stripe.WebhookEndpoint;
+    if (urlOnly) {
+      if (live.url === tenantUrl) return true;
+      await stripe.webhookEndpoints.update(endpointId, { url: tenantUrl });
+      logger.info('[StripeWebhookReconcile] Webhook endpoint URL moved to per-tenant route', { tenantId: tenant, endpointId });
+      return true;
+    }
+    const eventsMatch =
+      JSON.stringify([...live.enabled_events].sort()) === JSON.stringify([...STRIPE_WEBHOOK_EVENTS].sort());
+    if (live.url === tenantUrl && eventsMatch) return true;
 
-  const endpoint = await stripe.webhookEndpoints.update(endpointId, {
-    url: tenantUrl,
-    enabled_events: STRIPE_WEBHOOK_EVENTS,
+    const endpoint = await stripe.webhookEndpoints.update(endpointId, {
+      url: tenantUrl,
+      enabled_events: STRIPE_WEBHOOK_EVENTS,
+    });
+    await mergeStripeConfiguration(trx, tenant, config.config_id, { webhook_events: endpoint.enabled_events });
+    return true;
   });
-  await tenantDb(knex, tenant).table('payment_provider_configs').where({ config_id: config.config_id }).update({
-    configuration: { ...(config.configuration as any), webhook_events: endpoint.enabled_events }, updated_at: knex.fn.now(),
-  });
-  return true;
 }
 
 /**

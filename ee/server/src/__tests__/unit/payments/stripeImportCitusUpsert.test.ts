@@ -9,7 +9,8 @@ const CLIENT = '00000000-0000-4000-8000-000000000001';
 const PROFILE = '00000000-0000-4000-8000-000000000002';
 const CUSTOMER = 'cus_ManagedNerds';
 const PAYMENT_METHOD = 'pm_ManagedNerds';
-const STAMP = { tenant_id: TENANT, client_id: CLIENT, billing_profile_id: PROFILE, source: 'alga_import' };
+const ACCOUNT = 'acct_ManagedNerds';
+const STAMP = { tenant_id: TENANT, client_id: CLIENT, billing_profile_id: PROFILE, source: 'alga_import', stripe_account_id: ACCOUNT };
 
 const cardCustomer: StripeCustomerSnapshot = {
   id: CUSTOMER,
@@ -54,13 +55,13 @@ describe('Stripe customer card imports on Citus', () => {
       rows: [{ rowId: 'managed-nerds', clientId: CLIENT, billingProfileId: PROFILE, customerId: CUSTOMER }],
       customers: [cardCustomer],
       alga: {
-        tenantId: TENANT,
+        tenantId: TENANT, accountId: ACCOUNT,
         profiles: [{ clientId: CLIENT, billingProfileId: PROFILE, clientName: 'Managed Nerds', profileName: 'Default', isActive: true, currency: 'usd' }],
         mappings: [], paymentMethods: [], enrolledProfileIds: [], supportedCurrencies: ['USD'], now: new Date('2026-11-11T12:00:00.000Z'),
       },
     });
 
-    const results = await new StripeCustomerImportService(TENANT, db, gateway).execute(plan);
+    const results = await new StripeCustomerImportService(TENANT, db, gateway, ACCOUNT).execute(plan);
 
     expect(results).toMatchObject([{ status: 'imported', cardsImported: 1 }]);
     expect(gateway.updateCustomerMetadata).toHaveBeenCalledWith(CUSTOMER, STAMP, expect.any(String));

@@ -582,6 +582,7 @@ jobs:
             suites: microsoft
     env:
       COMPOSE_FILE: docker-compose.base.yaml:docker-compose.ce.yaml:docker-compose.prod.yaml:docker-compose.setup-ubuntu.override.yaml:docker-compose.imap-test.yaml:docker-compose.e2e-emulators.yaml${{ matrix.compose_suffix }}
+      ALGASIM_CALLBACK_BASE_URL: http://server:3000
       IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
       # Pulls are refused outside this namespace, whatever a build record says.
       E2E_REGISTRY_NAMESPACE: ${{ needs.changes.outputs.registry_namespace }}
@@ -1131,6 +1132,9 @@ jobs:
           docker-compose -p alga-e2e-test up -d \
             --no-build --no-recreate --no-deps \
             server email-service imap-test-server hocuspocus
+          # The Stripe SDK accepts only loopback test endpoints in production.
+          # Start its fixed-destination proxy in the server network namespace.
+          docker-compose -p alga-e2e-test up --no-build --no-deps --wait --wait-timeout 90 -d stripe-loopback
         shell: bash
 
       - name: Start and verify background workers
@@ -1333,7 +1337,6 @@ jobs:
           E2E_REDIS_PASSWORD: placeholder-password
           ALGASIM_CONTROL_URL: http://127.0.0.1:9500
           ALGASIM_PUBLIC_STRIPE_URL: http://localhost:4050
-          ALGASIM_CALLBACK_BASE_URL: http://server:3000
           E2E_DB_HOST: 127.0.0.1
           E2E_DB_PORT: '5432'
           E2E_DB_NAME: server
@@ -1501,6 +1504,7 @@ jobs:
           # for the later Teams phase and retain stopped-container diagnostics.
           docker-compose -p alga-e2e-test stop server email-service pgbouncer
           docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate -d server
+          docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate --wait --wait-timeout 90 -d stripe-loopback
           container=$(docker-compose -p alga-e2e-test ps -q server)
           test "$(docker inspect --format '{{.Image}}' "$container")" = "$expected_image"
           echo "UPGRADE_APPLICATION_REVISION=$GITHUB_SHA" >> "$GITHUB_ENV"
@@ -1617,6 +1621,7 @@ jobs:
           expected_image=$(docker image inspect --format '{{.Id}}' "$image")
           export COMPOSE_FILE="$COMPOSE_FILE:$RUNNER_TEMP/citus-upgrade-compose.json"
           docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate -d server
+          docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate --wait --wait-timeout 90 -d stripe-loopback
           container=$(docker-compose -p alga-e2e-test ps -q server)
           test "$(docker inspect --format '{{.Image}}' "$container")" = "$expected_image"
           echo "UPGRADE_APPLICATION_REVISION=$GITHUB_SHA" >> "$GITHUB_ENV"
@@ -1733,6 +1738,7 @@ jobs:
           if [[ -n "$server_pid" ]]; then wait "$server_pid" || stop_exit=$?; fi
           if (( stop_exit )); then exit "$stop_exit"; fi
           docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate -d server
+          docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate --wait --wait-timeout 90 -d stripe-loopback
           docker-compose -p alga-e2e-test exec -T server node -e 'const fs = require("node:fs"); const probe = "/app/server/node_modules/.cache/webpack/.write-probe"; fs.writeFileSync(probe, "cache-writable", { flag: "wx" }); fs.unlinkSync(probe);'
           ready=false
           mkdir -p "$RUNNER_TEMP/teams-development-probe"
