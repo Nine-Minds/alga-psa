@@ -360,6 +360,16 @@ describe('addClientTicketComment response source metadata', () => {
 
   it('T020: updateClientTicketComment only persists the note body, ignoring caller-supplied fields', async () => {
     const commentsUpdateMock = vi.fn().mockResolvedValue(1);
+    const commentId = '00000000-0000-4000-8000-000000000011';
+    const lockBuilder = (row: unknown) => {
+      const builder: any = {};
+      for (const method of ['where', 'whereNull', 'whereRaw', 'join', 'leftJoin', 'orderBy', 'forUpdate', 'forNoKeyUpdate', 'forKeyShare', 'noWait', 'modify']) {
+        builder[method] = () => builder;
+      }
+      builder.first = async () => row;
+      builder.select = async () => row;
+      return builder;
+    };
 
     withTransactionMock.mockImplementation(
       async (_db: any, callback: (trx: any) => Promise<any>) => {
@@ -402,26 +412,27 @@ describe('addClientTicketComment response source metadata', () => {
               return builder;
             }
 
+            // The comment gate: thread lookup, thread and comment locks, then the visibility decision.
+            if (table === 'tickets') {
+              return lockBuilder({ ticket_id: TICKET_1 });
+            }
+
+            if (table === 'comment_threads') {
+              return lockBuilder({ root_comment_id: 'comment-root' });
+            }
+
+            if (table === 'comments as c') {
+              return lockBuilder({ comment_id: commentId, ticket_id: TICKET_1, user_id: 'user-1' });
+            }
+
             if (table === 'comments') {
               return {
-                where: vi.fn((criteria: any) => {
-                  if (criteria && 'user_id' in criteria) {
-                    // Ownership lookup: comment_id + user_id + visibility guards
-                    const ownershipBuilder: any = {
-                      whereNull: vi.fn(() => ownershipBuilder),
-                      first: vi.fn().mockResolvedValue({
-                        comment_id: 'comment-1',
-                        ticket_id: TICKET_1,
-                        user_id: 'user-1',
-                      }),
-                    };
-                    return ownershipBuilder;
-                  }
-                  return {
-                    update: commentsUpdateMock,
-                    forUpdate: () => ({ first: async () => storedComment }),
-                  };
-                }),
+                whereIn: () => lockBuilder([]),
+                where: vi.fn(() => ({
+                  first: async () => ({ ticket_id: TICKET_1, thread_id: 'thread-1' }),
+                  update: commentsUpdateMock,
+                  forUpdate: () => ({ first: async () => storedComment }),
+                })),
               };
             }
 
@@ -434,6 +445,7 @@ describe('addClientTicketComment response source metadata', () => {
           {
             isTransaction: true,
             raw: vi.fn().mockResolvedValue({ rows: [] }),
+            transaction: async (run: (savepoint: any) => Promise<any>) => run(trx),
           }
         );
 
@@ -443,7 +455,7 @@ describe('addClientTicketComment response source metadata', () => {
 
     const { updateClientTicketComment } = await import('./client-tickets');
 
-    const result = await updateClientTicketComment('comment-1', {
+    const result = await updateClientTicketComment(commentId, {
       note: '[{"type":"paragraph","content":[{"type":"text","text":"Edited","styles":{}}]}]',
       ticket_id: 'ticket-evil',
       user_id: 'internal-user-1',

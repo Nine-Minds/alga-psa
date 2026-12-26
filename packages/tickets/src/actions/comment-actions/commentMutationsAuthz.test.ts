@@ -107,6 +107,12 @@ vi.mock('../../lib/ticketRecordAuthorization', async (importActual) => {
   const actual: any = await importActual();
   return { ...actual, authorizeTicketRecordAccessConcealed: vi.fn(actual.authorizeTicketRecordAccessConcealed) };
 });
+// These cases cover the rules that follow the client comment gate. The gate itself needs real row locks and is
+// covered in server/src/test/integration/portalCommentMutationGate.integration.test.ts; here the comment is visible.
+vi.mock('../../lib/portalCommentMutationGate', () => ({
+  lockPortalCommentForMutation: vi.fn(async () => ({})),
+  PortalCommentRefusedError: class extends Error {},
+}));
 vi.mock('../../lib/liveUpdates', () => ({ publishTicketUpdate: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: async () => ({
