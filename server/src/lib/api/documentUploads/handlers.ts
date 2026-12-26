@@ -17,6 +17,8 @@ import { recordsImportDefinition } from '@alga-psa/jobs/lib/migrations/recordsIm
 import { ApiKeyServiceForApi } from '@/lib/services/apiKeyServiceForApi';
 import { buildAuthenticatedApiContext, handleApiError, TooManyRequestsError, type AuthenticatedApiContext } from '@/lib/api/middleware/apiMiddleware';
 import { enforceApiRateLimit } from '@/lib/api/rateLimit/enforce';
+import { BadRequestError, PayloadTooLargeError } from '@/lib/api/middleware/apiErrors';
+import { readBoundedJson } from '@/lib/api/utils/boundedJson';
 import { coManagedWorkspaceDenial } from '@/lib/api/coManagedWorkspaceDenial';
 import {
   UploadSessionError,
@@ -28,6 +30,9 @@ import {
   receiveChunk,
   UPLOAD_SESSION_PURPOSES,
 } from '@alga-psa/documents/lib/documentUploadSessions';
+
+/** A create request is a few short metadata fields; the file itself arrives in chunks. */
+const CREATE_UPLOAD_MAX_BODY_BYTES = 16 * 1024;
 
 type Principal =
   | { kind: 'session'; tenant: string; user: IUser }
@@ -109,9 +114,13 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
   return authenticated(request, async ({ tenant, user, knex }) => {
     let body: Record<string, any>;
     try {
-      body = await request.json();
-    } catch {
-      return errorResponse(400, 'INVALID_REQUEST', 'Request body must be JSON');
+      body = await readBoundedJson(request, CREATE_UPLOAD_MAX_BODY_BYTES) as Record<string, any>;
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
+        return errorResponse(413, error.code, error.message, {}, error.details);
+      }
+      if (error instanceof BadRequestError) return errorResponse(400, 'INVALID_REQUEST', error.message);
+      throw error;
     }
     if (!body || typeof body !== 'object') return errorResponse(400, 'INVALID_REQUEST', 'Request body must be JSON');
     // The one field that decides which rule set applies is never guessed: a
