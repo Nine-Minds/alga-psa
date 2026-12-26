@@ -39,14 +39,14 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
-import { getPortalDomainStatusForTenant } from '../lib/portalDomainStatus';
+import { getPortalDomainForTenant, getPortalDomainStatusForTenant } from '../lib/portalDomainStatus';
 
 const ORIGINAL_NEXTAUTH_URL = process.env.NEXTAUTH_URL;
 
 beforeEach(() => {
   dbState.tenant = 'tenant-a';
   dbState.rows = [];
-  delete process.env.NEXTAUTH_URL;
+  process.env.NEXTAUTH_URL = 'https://psa.example.test';
 });
 
 afterEach(() => {
@@ -55,6 +55,23 @@ afterEach(() => {
   } else {
     process.env.NEXTAUTH_URL = ORIGINAL_NEXTAUTH_URL;
   }
+});
+
+describe('getPortalDomainForTenant', () => {
+  it('finds the custom domain in a service that has no web address of its own', async () => {
+    delete process.env.NEXTAUTH_URL;
+    vi.stubEnv('NODE_ENV', 'production');
+    dbState.rows = [{ id: 'pd-1', tenant: 'tenant-a', domain: 'portal.tenant-a.example', status: 'active' }];
+    try {
+      await expect(getPortalDomainForTenant('tenant-a')).resolves.toMatchObject({
+        domain: 'portal.tenant-a.example',
+        status: 'active',
+      });
+      await expect(getPortalDomainForTenant('tenant-b')).resolves.toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('getPortalDomainStatusForTenant', () => {
@@ -66,8 +83,8 @@ describe('getPortalDomainStatusForTenant', () => {
     expect(response.edition).toBe('ce');
     expect(response.mode).toBe('direct');
     expect(response.isEditable).toBe(false);
-    expect(response.canonicalHost).toBe('tenant-.portal.algapsa.com');
-    expect(response.verificationDetails).toEqual({ expected_cname: 'tenant-.portal.algapsa.com' });
+    expect(response.canonicalHost).toBe('tenant-.portal.psa.example.test');
+    expect(response.verificationDetails).toEqual({ expected_cname: 'tenant-.portal.psa.example.test' });
     expect(response.statusMessage).toBe('No custom domain registered yet.');
   });
 
@@ -77,12 +94,12 @@ describe('getPortalDomainStatusForTenant', () => {
         id: 'pd-1',
         tenant: 'tenant-a',
         domain: 'portal.tenant-a.example',
-        canonical_host: 'tenant-.portal.algapsa.com',
+        canonical_host: 'tenant-.portal.psa.example.test',
         status: 'active',
         status_message: 'live',
         last_checked_at: new Date('2026-02-03T04:05:06Z'),
         verification_method: 'cname',
-        verification_details: { expected_cname: 'tenant-.portal.algapsa.com' },
+        verification_details: { expected_cname: 'tenant-.portal.psa.example.test' },
         certificate_secret_name: 'cert-secret',
         last_synced_resource_version: '7',
         created_at: new Date('2026-01-01T00:00:00Z'),
@@ -123,7 +140,7 @@ describe('getPortalDomainStatusForTenant', () => {
         id: 'pd-1',
         tenant: 'tenant-a',
         domain: 'portal.tenant-a.example',
-        canonical_host: 'tenant-.portal.algapsa.com',
+        canonical_host: 'tenant-.portal.psa.example.test',
         status: 'pending_dns',
         status_message: null,
         last_checked_at: null,

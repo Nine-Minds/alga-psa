@@ -1126,6 +1126,9 @@ spec:
             value: "{{ .Values.secrets_provider.vault.tenantSecretPathTemplate }}"
           {{- end }}
           {{- end }}
+          {{- with .Values.extraEnv }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
           {{- if or (and .Values.server.persistence.enabled (not .Values.config.storage.providers.s3.enabled)) .Values.sharedTenantSecrets.enabled .Values.tenantSecrets.persistence.enabled }}
           volumeMounts:
             {{- if and .Values.server.persistence.enabled (not .Values.config.storage.providers.s3.enabled) }}

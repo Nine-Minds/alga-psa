@@ -89,7 +89,11 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
 
   return (
     <div className="flex-1 w-full flex flex-col min-h-0">
-      <ExtensionIframe domain={info.runner_domain} extensionId={id} />
+      <ExtensionIframe
+        domain={info.runner_domain}
+        domainRoot={process.env.EXT_DOMAIN_ROOT ?? ''}
+        extensionId={id}
+      />
     </div>
   );
 }

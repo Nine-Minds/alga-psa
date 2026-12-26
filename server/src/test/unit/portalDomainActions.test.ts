@@ -212,14 +212,4 @@ describe('portal domain canonical host with NEXTAUTH_URL', () => {
     expect(status.canonicalHost).toBe('tenant-.portal.app.algapsa.com');
     expect(status.verificationDetails.expected_cname).toBe('tenant-.portal.app.algapsa.com');
   });
-
-  it('falls back to default domain when NEXTAUTH_URL is not set', async () => {
-    delete process.env.NEXTAUTH_URL;
-    portalDomainStore = null;
-
-    const status = expectRegistered(await requestPortalDomainRegistrationAction({ domain: 'custom.example.com' }));
-
-    expect(status.canonicalHost).toBe('tenant-.portal.algapsa.com');
-    expect(status.verificationDetails.expected_cname).toBe('tenant-.portal.algapsa.com');
-  });
 });

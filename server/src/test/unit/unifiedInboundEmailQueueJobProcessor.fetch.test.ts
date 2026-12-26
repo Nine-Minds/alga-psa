@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { UnifiedInboundEmailQueueJob } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { createHash } from 'node:crypto';
 
@@ -324,6 +324,15 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
   });
 
   it('T012: Microsoft pointer fetch resolves full email payload before processing', async () => {
+    // email-service runs in production without any web address setting.
+    vi.stubEnv('NODE_ENV', 'production');
+    for (const name of ['PUBLIC_WEBHOOK_BASE_URL', 'APPLICATION_URL', 'NEXT_PUBLIC_BASE_URL', 'NEXTAUTH_URL']) {
+      vi.stubEnv(name, '');
+    }
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+
     const { db } = createDbMock({
       microsoftRow: {
         id: 'provider-ms-1',
