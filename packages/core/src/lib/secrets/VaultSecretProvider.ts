@@ -7,6 +7,7 @@ import './fixNode26FsStats';
 import vault from 'node-vault';
 import logger from '../logger';
 import type { ISecretProvider } from './ISecretProvider';
+import { resolveVaultToken, type VaultTokenReader } from '../vaultToken';
 
 type VaultClient = ReturnType<typeof vault>;
 type SecretDocument = Record<string, unknown>;
@@ -51,13 +52,14 @@ function isKvCasConflict(error: unknown): boolean {
  *
  * Configuration is driven by environment variables:
  * - VAULT_ADDR: The address of the Vault server (e.g., "http://127.0.0.1:8200"). Required.
- * - VAULT_TOKEN: The Vault token for authentication. Required. (Other auth methods could be added later).
+ * - VAULT_TOKEN_FILE or VAULT_TOKEN: The Vault token for authentication. One is required (see vaultToken.ts).
  * - VAULT_APP_SECRET_PATH: The path for application secrets. Defaults to "kv/data/app/secrets".
  * - VAULT_TENANT_SECRET_PATH_TEMPLATE: The template path for tenant secrets.
  *   Defaults to "kv/data/tenants/{tenantId}/secrets". The "{tenantId}" placeholder will be replaced.
  */
 export class VaultSecretProvider implements ISecretProvider {
   private client: VaultClient | undefined;
+  private readonly readToken: VaultTokenReader;
   private readonly appSecretPath: string;
   private readonly tenantSecretPathTemplate: string;
   private isInitialized = false;
@@ -65,13 +67,13 @@ export class VaultSecretProvider implements ISecretProvider {
 
   constructor() {
     const vaultAddr = process.env.VAULT_ADDR;
-    const vaultToken = process.env.VAULT_TOKEN;
+    const readToken = resolveVaultToken();
     const appSecretPath = process.env.VAULT_APP_SECRET_PATH;
     const tenantSecretPathTemplate = process.env.VAULT_TENANT_SECRET_PATH_TEMPLATE;
 
-    if (!vaultAddr || !vaultToken) {
-      logger.error('VaultSecretProvider: VAULT_ADDR and VAULT_TOKEN environment variables are required.');
-      throw new Error('VAULT_ADDR and VAULT_TOKEN are required for VaultSecretProvider');
+    if (!vaultAddr || !readToken) {
+      logger.error('VaultSecretProvider: VAULT_ADDR and VAULT_TOKEN_FILE or VAULT_TOKEN environment variables are required.');
+      throw new Error('VAULT_ADDR and VAULT_TOKEN_FILE or VAULT_TOKEN are required for VaultSecretProvider');
     }
     if (!appSecretPath) {
       logger.error('VaultSecretProvider: VAULT_APP_SECRET_PATH environment variable is required.');
@@ -82,6 +84,7 @@ export class VaultSecretProvider implements ISecretProvider {
       throw new Error('VAULT_TENANT_SECRET_PATH_TEMPLATE is required for VaultSecretProvider');
     }
 
+    this.readToken = readToken;
     this.appSecretPath = appSecretPath;
     this.tenantSecretPathTemplate = tenantSecretPathTemplate;
 
@@ -89,7 +92,6 @@ export class VaultSecretProvider implements ISecretProvider {
       this.client = vault({
         apiVersion: 'v1',
         endpoint: vaultAddr,
-        token: vaultToken,
       });
       this.isInitialized = true;
       logger.info(`VaultSecretProvider initialized. Address: ${vaultAddr}, App Path: ${this.appSecretPath}, Tenant Template: ${this.tenantSecretPathTemplate}`);
@@ -98,6 +100,12 @@ export class VaultSecretProvider implements ISecretProvider {
       logger.error(`VaultSecretProvider: Failed to initialize Vault client: ${err.message}`);
       this.client = undefined;
     }
+  }
+
+  /** The client, carrying the token as it is now. Every Vault request goes through here. */
+  private async authenticated(client: VaultClient): Promise<VaultClient> {
+    client.token = await this.readToken();
+    return client;
   }
 
   /**
@@ -111,7 +119,7 @@ export class VaultSecretProvider implements ISecretProvider {
     }
 
     try {
-      const response = await this.client.read(secretPath);
+      const response = await (await this.authenticated(this.client)).read(secretPath);
       return (response?.data?.data as SecretDocument | undefined) ?? {};
     } catch (error: unknown) {
       const vaultError = error as { response?: { statusCode?: number }; message?: string };
@@ -296,8 +304,11 @@ export class VaultSecretProvider implements ISecretProvider {
     for (let attempt = 0; attempt < MAX_KV_CAS_ATTEMPTS; attempt += 1) {
       let currentData: Record<string, unknown> = {};
       let version = 0;
+      // Authenticate outside the try blocks: an unreadable token file is neither a missing
+      // document nor a compare-and-set conflict.
+      const reader = await this.authenticated(this.client);
       try {
-        const response = await this.client.read(tenantPath);
+        const response = await reader.read(tenantPath);
         const document = response?.data as KvV2Document | undefined;
         currentData = document?.data ?? {};
         version = Number(document?.metadata?.version);
@@ -312,8 +323,9 @@ export class VaultSecretProvider implements ISecretProvider {
       const nextData = mutate(currentData);
       if (nextData === null) return;
 
+      const writer = await this.authenticated(this.client);
       try {
-        await this.client.write(tenantPath, {
+        await writer.write(tenantPath, {
           options: { cas: version },
           data: nextData,
         });

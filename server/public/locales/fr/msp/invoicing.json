@@ -2042,6 +2042,44 @@
           "running": "En cours",
           "success": "Succès",
           "error": "Erreur"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Services simples",
+            "description": "Petite facture de services avec des lignes simples de main-d’œuvre et de supervision."
+          },
+          "sample-mixed-recurring": {
+            "label": "Services récurrents et ponctuels",
+            "description": "Facture combinant des services récurrents et des frais ponctuels de projet."
+          },
+          "sample-discount-credit": {
+            "label": "Remise et crédit",
+            "description": "Facture avec une remise et des ajustements sous forme de crédits."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Détail du temps par ticket",
+            "description": "Temps facturé lié aux tickets, regroupé par ticket, avec un ticket à plusieurs tarifs et du temps consacré aux tâches de projet."
+          },
+          "sample-high-line-count": {
+            "label": "Nombre élevé de lignes",
+            "description": "Facture volumineuse pour valider l’affichage des tableaux denses et des totaux."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Forfaits de services gérés",
+            "description": "Forfaits fixes avec lignes de composants : nombre de postes utilisateur, variation +/- par rapport à la période précédente et forfait combinant postes utilisateur et montants alloués."
+          },
+          "sample-simple-quote": {
+            "label": "Devis simple",
+            "description": "Petit devis de services avec des lignes récurrentes simples."
+          },
+          "sample-phased-quote": {
+            "label": "Projet en plusieurs phases",
+            "description": "Devis de projet en plusieurs phases avec des compléments facultatifs et des remises."
+          },
+          "sample-large-quote": {
+            "label": "Grande entreprise",
+            "description": "Devis comportant de nombreuses lignes pour un déploiement dans une grande entreprise."
+          }
         }
       },
       "tabs": {

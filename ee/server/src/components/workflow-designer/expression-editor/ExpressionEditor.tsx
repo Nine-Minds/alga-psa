@@ -21,6 +21,7 @@ import { registerCompletionProvider, type ExpressionContext, type JsonSchema } f
 import { registerHoverProvider } from './hoverProvider';
 import { registerSignatureHelpProvider } from './signatureHelpProvider';
 import { createDiagnosticsProvider, validateExpression } from './diagnosticsProvider';
+import { setExpressionEditorTranslator } from './workflowMetaDescriptions';
 import { insertTextIntoMonacoEditor } from '@alga-psa/workflows/expression-authoring';
 import { getPathInsertionStart, normalizeInsertedText } from './insertionText';
 import { useCaretIntent } from '../caretIntent';
@@ -185,6 +186,10 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
     const [isFocused, setIsFocused] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const placeholderCollectionRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+
+    useEffect(() => {
+      setExpressionEditorTranslator(t);
+    }, [t]);
 
     // Keep context ref updated and sync to global registry
     useEffect(() => {

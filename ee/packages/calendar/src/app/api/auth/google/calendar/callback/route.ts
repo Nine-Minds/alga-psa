@@ -213,7 +213,6 @@ export async function GET(request: NextRequest) {
       tenant: stateData.tenant,
       provider: 'google',
       secretProvider,
-      hosted: false,
       requestedRedirectUri: stateData.redirectUri
     });
 

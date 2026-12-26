@@ -1,4 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VaultSecretProvider } from '../VaultSecretProvider';
 
@@ -15,6 +18,11 @@ let casConflicts: number;
 /** Paths whose latest version is soft-deleted, mapped to that version. */
 let softDeleted: Map<string, number>;
 let writtenCas: Array<number | undefined>;
+let acceptedToken: string;
+/** Every request the server saw, as `METHOD token`. */
+let requestLog: string[];
+/** Runs once, while the server is handling the next request with that method. */
+let onNextRequest: Partial<Record<'GET' | 'POST', () => void>>;
 
 function send(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'content-type': 'application/json' });
@@ -56,10 +64,15 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
   beforeAll(async () => {
     server = createServer(async (request, response) => {
       const path = new URL(request.url ?? '/', vaultAddress).pathname.replace(/^\/v1\//, '');
-      if (request.headers['x-vault-token'] !== 'test-token' || path !== secretPath) {
+      requestLog.push(`${request.method} ${request.headers['x-vault-token']}`);
+      if (request.headers['x-vault-token'] !== acceptedToken || path !== secretPath) {
         send(response, 403, { errors: ['permission denied'] });
         return;
       }
+      const method = request.method as 'GET' | 'POST';
+      const hook = onNextRequest[method];
+      delete onNextRequest[method];
+      hook?.();
 
       if (request.method === 'GET') {
         const current = documents.get(path);
@@ -129,6 +142,9 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
     casConflicts = 0;
     softDeleted = new Map();
     writtenCas = [];
+    acceptedToken = 'test-token';
+    requestLog = [];
+    onNextRequest = {};
   });
 
   afterAll(async () => {
@@ -197,5 +213,52 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
     await provider().setTenantSecret(tenantId, 'stripe_payment_secret_key_first', 'sk_test_first');
 
     expect(writtenCas).toEqual([0]);
+  });
+
+  it('sends every read and write of a mutation with the token currently in VAULT_TOKEN_FILE', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'vault-token-'));
+    const tokenFile = join(directory, 'token');
+    const renewToken = (token: string) => {
+      writeFileSync(tokenFile, `${token}\n`);
+      acceptedToken = token;
+    };
+    try {
+      renewToken('token-1');
+      vi.stubEnv('VAULT_TOKEN_FILE', tokenFile);
+      documents.set(secretPath, { version: 1, data: { webhook_secret: 'whsec_existing' } });
+      const secretProvider = provider();
+      // Leaves the first token on the client, so a request that skips renewal sends a stale one.
+      await secretProvider.getTenantSecret(tenantId, 'webhook_secret');
+      requestLog = [];
+
+      // While the first write is in flight another writer wins and the token is renewed. The token
+      // is renewed again during the retry's read, so the retry's write needs a newer one still.
+      onNextRequest.POST = () => {
+        documents.set(secretPath, { version: 2, data: { webhook_secret: 'whsec_existing', other: 'kept' } });
+        renewToken('token-2');
+        onNextRequest.GET = () => renewToken('token-3');
+      };
+      // The POST hook runs before the server's version check, so that attempt conflicts.
+      await secretProvider.setTenantSecret(tenantId, 'stripe_payment_secret_key_renewed', 'sk_test_renewed');
+
+      expect(casConflicts).toBe(1);
+      expect(requestLog).toEqual(['GET token-1', 'POST token-1', 'GET token-2', 'POST token-3']);
+      expect(documents.get(secretPath)?.data).toEqual({
+        webhook_secret: 'whsec_existing',
+        other: 'kept',
+        stripe_payment_secret_key_renewed: 'sk_test_renewed',
+      });
+
+      // An unreadable token file is its own error, not a missing document or a conflict.
+      rmSync(tokenFile);
+      requestLog = [];
+      await expect(secretProvider.setTenantSecret(tenantId, 'webhook_secret', 'whsec_new'))
+        .rejects.toThrow('Cannot read the Vault token');
+      await expect(secretProvider.deleteTenantSecret(tenantId, 'webhook_secret'))
+        .rejects.toThrow('Cannot read the Vault token');
+      expect(requestLog).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

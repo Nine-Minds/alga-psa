@@ -173,6 +173,189 @@
           "taxCodes": "Steuercodes",
           "paymentTerms": "Zahlungsbedingungen",
           "discounts": "Rabatte"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Kundenzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Kunde",
+            "addTitle": "QuickBooks-Kundenzuordnung hinzufügen",
+            "editTitle": "QuickBooks-Kundenzuordnung bearbeiten",
+            "deleteTitle": "Kundenzuordnung löschen"
+          },
+          "itemsServices": {
+            "addButton": "Artikelzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "QuickBooks-Artikelzuordnung hinzufügen",
+            "editTitle": "QuickBooks-Artikelzuordnung bearbeiten",
+            "deleteTitle": "Artikelzuordnung löschen"
+          },
+          "discounts": {
+            "description": "Wählen Sie den QuickBooks-Artikel, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "QuickBooks-Rabattzuordnung hinzufügen",
+            "editTitle": "QuickBooks-Rabattzuordnung bearbeiten",
+            "externalField": "QuickBooks-Artikelname",
+            "helpText": "Geben Sie den QuickBooks-Artikelnamen ein, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen"
+          },
+          "taxCodes": {
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Steuercode",
+            "addTitle": "QuickBooks-Steuercodezuordnung hinzufügen",
+            "editTitle": "QuickBooks-Steuercodezuordnung bearbeiten",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          },
+          "paymentTerms": {
+            "addButton": "Zahlungsbedingung zuordnen",
+            "externalColumn": "QuickBooks-Zahlungsbedingung",
+            "addTitle": "Zuordnung von QuickBooks-Zahlungsbedingungen hinzufügen",
+            "editTitle": "Zuordnung von QuickBooks-Zahlungsbedingungen bearbeiten",
+            "deleteTitle": "Zuordnung von Zahlungsbedingungen löschen"
+          }
+        },
+        "alga": {
+          "client": "Alga-Kunde",
+          "service": "Alga-Dienst",
+          "discount": "Alga-Rabatt",
+          "taxRegion": "Alga-Steuerregion",
+          "paymentTerm": "Alga-Zahlungsbedingung",
+          "automaticDiscounts": "Automatische Vertragsrabatte",
+          "product": "[Produkt] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Ordnen Sie Alga-Kunden den Kontaktnamen in Xero zu. Der Kontaktname erscheint in der Spalte „ContactName“ des CSV-Exports.",
+            "addButton": "Kundenzuordnung hinzufügen",
+            "externalColumn": "Xero-Kontakt",
+            "addTitle": "Xero-Kontaktzuordnung hinzufügen",
+            "editTitle": "Xero-Kontaktzuordnung bearbeiten",
+            "externalField": "Xero-Kontaktname",
+            "helpText": "Geben Sie den Kontaktnamen genau so ein, wie er in Xero angezeigt wird.",
+            "deleteTitle": "Kundenzuordnung löschen"
+          },
+          "itemsServices": {
+            "description": "Ordnen Sie Alga-Dienste den Bestandsartikelcodes in Xero zu. Der Artikelcode erscheint in der Spalte „InventoryItemCode“ des CSV-Exports.",
+            "addButton": "Artikelzuordnung hinzufügen",
+            "externalColumn": "Xero-Artikel",
+            "addTitle": "Xero-Artikelzuordnung hinzufügen",
+            "editTitle": "Xero-Artikelzuordnung bearbeiten",
+            "externalField": "Xero-Artikelcode",
+            "helpText": "Geben Sie den Artikelcode aus Xero ein (unter „Products and Services“).",
+            "deleteTitle": "Artikelzuordnung löschen"
+          },
+          "discounts": {
+            "description": "Wählen Sie den Xero-Artikelcode, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "Xero-Artikel",
+            "addTitle": "Xero-Rabattzuordnung hinzufügen",
+            "editTitle": "Xero-Rabattzuordnung bearbeiten",
+            "externalField": "Xero-Artikelcode",
+            "helpText": "Geben Sie den Artikelcode aus Xero ein, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen"
+          },
+          "taxCodes": {
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten in Xero zu. Die Steuerart erscheint in der Spalte „TaxType“ des CSV-Exports. Sie finden die Steuerarten in Xero unter „Settings → Tax Rates“.",
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "Xero-Steuerart",
+            "addTitle": "Xero-Steuerartzuordnung hinzufügen",
+            "editTitle": "Xero-Steuerartzuordnung bearbeiten",
+            "helpText": "Geben Sie den Steuerartcode aus Xero ein (z. B. OUTPUT2, ZERORATEDINPUT, TAX001). Sie finden diese Codes in Xero unter „Settings → Tax Rates“.",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Ordnen Sie Alga-Dienste den Artikeln in QuickBooks zu. Die Artikel werden direkt aus dem verbundenen QuickBooks-Unternehmen geladen.",
+            "addButton": "Artikelzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "Live-QuickBooks-Artikelzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Artikelzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Artikel, der beim Export dieses Dienstes verwendet werden soll.",
+            "deleteTitle": "Artikelzuordnung löschen"
+          },
+          "taxCodes": {
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuercodes aus dem verbundenen QuickBooks-Unternehmen zu.",
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Steuercode",
+            "addTitle": "Live-QuickBooks-Steuerzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Steuerzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Steuercode, der für diese Alga-Steuerregion exportiert werden soll.",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          },
+          "paymentTerms": {
+            "description": "Ordnen Sie Alga-Zahlungsbedingungen den Zahlungsbedingungen aus dem verbundenen QuickBooks-Unternehmen zu.",
+            "addButton": "Zahlungsbedingung zuordnen",
+            "externalColumn": "QuickBooks-Zahlungsbedingung",
+            "addTitle": "Live-Zuordnung von QuickBooks-Zahlungsbedingungen hinzufügen",
+            "editTitle": "Live-Zuordnung von QuickBooks-Zahlungsbedingungen bearbeiten",
+            "helpText": "Wählen Sie die QuickBooks-Zahlungsbedingung, die dieser Alga-Zahlungsbedingung entspricht.",
+            "deleteTitle": "Zuordnung von Zahlungsbedingungen löschen"
+          },
+          "discounts": {
+            "description": "Wählen Sie den QuickBooks-Artikel, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "Live-QuickBooks-Rabattzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Rabattzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Artikel, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Ordnen Sie jeden Alga-Dienst einem Xero-Ziel zu. „Xero-Artikel“ übermittelt den Artikelcode (ItemCode) aus Ihrem Katalog „Products and Services“. „Xero-Erlöskonto“ ist für Organisationen vorgesehen, die Rechnungen ohne Artikel erstellen: Positionen werden nur mit dem Kontocode (AccountCode) übermittelt. Artikelcodes und Kontocodes sind unterschiedliche Konzepte in Xero – ein Wert wie 200 kann in beiden Katalogen vorkommen. Wählen Sie daher den Zieltyp ausdrücklich aus. Tracking-Kategorien können im Metadaten-JSON als `tracking` referenziert werden.",
+            "addButton": "Dienstzuordnung hinzufügen",
+            "externalColumn": "Xero-Ziel",
+            "addTitle": "Live-Xero-Dienstzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Dienstzuordnung bearbeiten",
+            "externalField": "Xero-Artikel oder -Konto",
+            "helpText": "Xero-Artikelcodes und -Kontocodes sind unterschiedliche Konzepte: Ein Artikel stammt aus „Products and Services“, ein Erlöskonto hingegen aus dem Kontenplan. Wählen Sie zuerst den Zieltyp und dann den Datensatz. Das optionale Metadaten-JSON kann {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} enthalten; bei Artikelzuordnungen kann zusätzlich {\"accountCode\":\"200\"} festgelegt werden.",
+            "deleteTitle": "Dienstzuordnung löschen",
+            "invalidNotice": "Diese Zuordnung entspricht keinem verwendbaren Datensatz mehr in der verbundenen Xero-Organisation. Wählen Sie einen gültigen Xero-Artikel oder stellen Sie die Zuordnung ausdrücklich auf ein Xero-Erlöskonto um. Sie wird nicht automatisch umgewandelt."
+          },
+          "discounts": {
+            "description": "Wählen Sie, wohin automatische Vertragsrabatte in Xero gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Xero-Artikel oder ein eigenes Erlöskonto.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "Xero-Ziel",
+            "addTitle": "Live-Xero-Rabattzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Rabattzuordnung bearbeiten",
+            "helpText": "Wählen Sie den Xero-Artikel oder das Erlöskonto, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen",
+            "invalidNotice": "Diese Zuordnung entspricht keinem verwendbaren Datensatz mehr in der verbundenen Xero-Organisation. Wählen Sie einen gültigen Xero-Artikel oder ein gültiges Erlöskonto."
+          },
+          "taxCodes": {
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten aus der verbundenen Xero-Standardorganisation zu.",
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "Xero-Steuerart",
+            "addTitle": "Live-Xero-Steuerzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Steuerzuordnung bearbeiten",
+            "helpText": "Wählen Sie die Xero-Steuerart, die für diese Alga-Steuerregion exportiert werden soll.",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          },
+          "target": {
+            "label": "Zuordnen zu",
+            "item": "Xero-Artikel",
+            "account": "Xero-Erlöskonto",
+            "itemOption": "Artikel · {{name}}",
+            "accountOption": "Erlöskonto · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Zuordnung für {{algaName}} ↔ {{externalName}} löschen?",
+          "algaOnly": "Zuordnung für {{algaName}} löschen?",
+          "externalOnly": "Zuordnung ↔ {{externalName}} löschen?",
+          "unnamed": "Zuordnung löschen?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Zuordnung für {{algaName}} ↔ {{externalName}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "algaOnly": "Zuordnung für {{algaName}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "externalOnly": "Zuordnung ↔ {{externalName}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "unnamed": "Zuordnung löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+        },
+        "deleteDiscountMessage": {
+          "named": "Rabattzuordnung ↔ {{externalName}} löschen? Rechnungen mit automatischen Rabatten können erst wieder exportiert werden, wenn eine neue Zuordnung hinzugefügt wurde.",
+          "unnamed": "Rabattzuordnung löschen? Rechnungen mit automatischen Rabatten können erst wieder exportiert werden, wenn eine neue Zuordnung hinzugefügt wurde."
         }
       },
       "adjustmentMappings": {

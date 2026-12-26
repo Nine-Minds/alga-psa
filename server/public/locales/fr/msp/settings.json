@@ -3057,7 +3057,12 @@
         "snipeItPullFailed": "Impossible de récupérer les données depuis Snipe-IT. Vérifiez l'URL de base, la connectivité et le jeton API.",
         "recordTypeInvalid": "Sélectionnez les types d’enregistrements disponibles pour cette source.",
         "recordTypeRequired": "Un type d’enregistrement obligatoire ne peut pas être exclu.",
-        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la sous Paramètres > Importation/exportation > Importations pour la reprendre ou la confirmer, puis lancez une autre importation."
+        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la sous Paramètres > Importation/exportation > Importations pour la reprendre ou la confirmer, puis lancez une autre importation.",
+        "csvEmpty": "Ce fichier est vide ou n’a aucune ligne sous sa ligne d’en-tête.",
+        "csvNoHeader": "Ce fichier n’a pas de ligne d’en-tête. La première ligne doit contenir les noms des colonnes.",
+        "csvColumnCount": "La ligne {{row}} a un nombre de colonnes incorrect : {{found}} au lieu de {{expected}}.",
+        "csvUnclosedQuote": "Un guillemet de la ligne {{row}} n’est pas correctement fermé.",
+        "csvEncoding": "L’encodage du texte de ce fichier n’a pas pu être lu. Enregistrez-le au format « CSV UTF-8 » et réessayez."
       },
       "carried": {
         "title": "Historique conservé",
@@ -3504,7 +3509,10 @@
         "textTruncated": "Le texte de {{column}} dépassait la taille autorisée pour l’importation et a été raccourci.",
         "rowIds": "Les identifiants source manquaient pour {{count}} lignes. Les numéros de ligne ont été utilisés ; conservez l’export inchangé.",
         "tooLarge": "Une valeur dépassait la taille autorisée et a été omise.",
-        "excludedReference": "Les liens dans {{column}} ont été supprimés car le type cible a été exclu. Lignes concernées : {{count}}."
+        "excludedReference": "Les liens dans {{column}} ont été supprimés car le type cible a été exclu. Lignes concernées : {{count}}.",
+        "ambiguousValue": "La valeur dans {{column}} peut désigner un nombre décimal ou des milliers. Elle a été omise.",
+        "fileFormat": "Lecture du fichier CSV : encodage du texte {{encoding}}, séparateur de colonnes {{delimiter}}, séparateur décimal {{decimalMark}}",
+        "tab": "tabulation"
       },
       "entities": {
         "organizations": "Organisations",
@@ -3839,7 +3847,12 @@
         "sourcePullFailed": "La récupération n’a pas pu être terminée. Réessayez : elle reprend là où elle s’est arrêtée.",
         "sourcePullIncomplete": "Une partie des données copiées était introuvable et n’a donc pas été importée. Réessayez pour tout copier depuis le début.",
         "pullProxyUnavailable": "Cette installation fait passer le trafic de migration par un mandataire qui était inaccessible. Demandez à votre administration de le vérifier ; le système source n’est pas en cause.",
-        "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés."
+        "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés.",
+        "csvEmpty": "Ce fichier est vide ou n’a aucune ligne sous sa ligne d’en-tête.",
+        "csvNoHeader": "Ce fichier n’a pas de ligne d’en-tête. La première ligne doit contenir les noms des colonnes.",
+        "csvColumnCount": "La ligne {{row}} a un nombre de colonnes incorrect : {{found}} au lieu de {{expected}}.",
+        "csvUnclosedQuote": "Un guillemet de la ligne {{row}} n’est pas correctement fermé.",
+        "csvEncoding": "L’encodage du texte de ce fichier n’a pas pu être lu. Enregistrez-le au format « CSV UTF-8 » et réessayez."
       },
       "pull": {
         "dialogTitle": "Démarrer une migration",

@@ -3057,7 +3057,12 @@
         "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API.",
         "recordTypeInvalid": "Escolha os tipos de registro disponíveis para esta origem.",
         "recordTypeRequired": "Não é possível excluir um tipo de registro obrigatório.",
-        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída. Abra-a em Configurações > Importar/exportar > Importações para retomá-la ou confirmá-la e, depois, inicie outra importação."
+        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída. Abra-a em Configurações > Importar/exportar > Importações para retomá-la ou confirmá-la e, depois, inicie outra importação.",
+        "csvEmpty": "Este arquivo está vazio ou não tem linhas abaixo da linha de cabeçalho.",
+        "csvNoHeader": "Este arquivo não tem linha de cabeçalho. A primeira linha deve conter os nomes das colunas.",
+        "csvColumnCount": "A linha {{row}} tem um número incorreto de colunas: {{found}} em vez de {{expected}}.",
+        "csvUnclosedQuote": "As aspas na linha {{row}} não estão fechadas corretamente.",
+        "csvEncoding": "Não foi possível ler a codificação do texto deste arquivo. Salve-o como \"CSV UTF-8\" e tente novamente."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -3504,7 +3509,10 @@
         "textTruncated": "O texto em {{column}} excedia o tamanho permitido para a importação e foi encurtado.",
         "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
         "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido.",
-        "excludedReference": "Os vínculos em {{column}} foram removidos porque o tipo de destino foi excluído. Linhas afetadas: {{count}}."
+        "excludedReference": "Os vínculos em {{column}} foram removidos porque o tipo de destino foi excluído. Linhas afetadas: {{count}}.",
+        "ambiguousValue": "O valor em {{column}} pode significar um número decimal ou milhares. Ele foi omitido.",
+        "fileFormat": "Como o arquivo CSV foi lido: codificação do texto {{encoding}}, separador de colunas {{delimiter}}, separador decimal {{decimalMark}}",
+        "tab": "tabulação"
       },
       "entities": {
         "organizations": "Organizações",
@@ -3839,7 +3847,12 @@
         "sourcePullFailed": "Não foi possível concluir o download. Tente novamente: ele continua de onde parou.",
         "sourcePullIncomplete": "Parte dos dados copiados já não foi encontrada, por isso não foi importada. Tente novamente para copiar tudo desde o início.",
         "pullProxyUnavailable": "Esta instalação envia o tráfego de migração por um proxy que estava inacessível. Peça à sua administração para verificá-lo; o sistema de origem não é a causa.",
-        "pullProxyRefused": "O proxy de saída desta instalação recusou a conexão. Peça à sua administração para verificar as credenciais dele e os destinos permitidos; as credenciais da origem não foram recusadas."
+        "pullProxyRefused": "O proxy de saída desta instalação recusou a conexão. Peça à sua administração para verificar as credenciais dele e os destinos permitidos; as credenciais da origem não foram recusadas.",
+        "csvEmpty": "Este arquivo está vazio ou não tem linhas abaixo da linha de cabeçalho.",
+        "csvNoHeader": "Este arquivo não tem linha de cabeçalho. A primeira linha deve conter os nomes das colunas.",
+        "csvColumnCount": "A linha {{row}} tem um número incorreto de colunas: {{found}} em vez de {{expected}}.",
+        "csvUnclosedQuote": "As aspas na linha {{row}} não estão fechadas corretamente.",
+        "csvEncoding": "Não foi possível ler a codificação do texto deste arquivo. Salve-o como \"CSV UTF-8\" e tente novamente."
       },
       "pull": {
         "dialogTitle": "Iniciar uma migração",

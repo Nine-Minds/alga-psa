@@ -28,9 +28,26 @@ const keys: Record<string, string> = {
   CSV_INVALID_CURRENCY: 'invalidValue', CSV_INVALID_NUMBER: 'invalidValue',
   CSV_INVALID_MONEY: 'invalidValue', CSV_MONEY_DROPPED: 'invalidValue',
   CSV_INVALID_BILLING_FREQUENCY: 'unsupportedBillingFrequency',
+  CSV_AMBIGUOUS_VALUE: 'ambiguousValue', CSV_FILE_FORMAT: 'fileFormat',
   CSV_MISSING_CURRENCY: 'invalidValue', CSV_CUSTOM_FIELD_TOO_LARGE: 'tooLarge',
   CSV_EXTENSION_TOO_LARGE: 'tooLarge',
 };
+
+const encodings: Record<string, string> = {
+  'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16',
+};
+/** `decimalMark` arrives as a word and a tab cannot be seen, so both are shown as something to read. */
+function fileFormat(
+  params: Record<string, string | number>,
+  t: (key: string, options?: any) => string,
+): Record<string, string | number> {
+  return {
+    ...params,
+    encoding: encodings[params.encoding] ?? params.encoding,
+    delimiter: params.delimiter === '\t' ? t('importExport.migration.conversion.tab') : params.delimiter,
+    decimalMark: params.decimalMark === 'comma' ? ',' : '.',
+  };
+}
 
 export function exclusionMessage(
   type: string,
@@ -51,7 +68,7 @@ export function translateConversionDiagnostic(
     const count = diagnostic.params?.atSource;
     return exclusionMessage(String(diagnostic.params?.type), typeof count === 'number' ? count : null, t);
   }
-  const context = diagnostic.params ?? {};
+  const context = diagnostic.code === 'CSV_FILE_FORMAT' ? fileFormat(diagnostic.params ?? {}, t) : diagnostic.params ?? {};
   // Jobs converted before the source cadence was recorded keep the generic text.
   const key = diagnostic.code === 'CSV_INVALID_BILLING_FREQUENCY' && !context.value
     ? 'invalidValue' : keys[diagnostic.code];

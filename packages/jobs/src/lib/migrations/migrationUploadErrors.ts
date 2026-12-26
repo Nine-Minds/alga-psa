@@ -40,6 +40,12 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_LIMIT_EXCEEDED',
   'AMP_UPLOAD_SIZE_MISMATCH',
   'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS',
+  // What is wrong with a CSV file; the same five are failure codes of a job.
+  'AMP_CSV_EMPTY',
+  'AMP_CSV_NO_HEADER',
+  'AMP_CSV_COLUMN_COUNT',
+  'AMP_CSV_UNCLOSED_QUOTE',
+  'AMP_CSV_ENCODING',
   'AMP_PACKAGE_NO_IMPORTABLE_RECORDS',
   'AMP_PACKAGE_REJECTED',
   'AMP_STORAGE_REJECTED',
@@ -111,6 +117,15 @@ export function migrationUploadErrorCode(
     return 'AMP_STORAGE_REJECTED';
   }
   return genericCode;
+}
+
+/** The code, and the place in the file, for a CSV file that could not be read. Null for any other error. */
+export function csvReadFailure(
+  error: unknown,
+): { error: MigrationUploadErrorCode; row?: number; found?: number; expected?: number } | null {
+  const { code, detail } = (error ?? {}) as { code?: unknown; detail?: { row?: number; found?: number; expected?: number } };
+  const uploadCode = typeof code === 'string' && code.startsWith('csv_') ? `AMP_${code.toUpperCase()}` : '';
+  return isMigrationUploadErrorCode(uploadCode) ? { error: uploadCode, ...detail } : null;
 }
 
 /** Log an unrecognized (or storage-layer) throw with tenant and route context. */

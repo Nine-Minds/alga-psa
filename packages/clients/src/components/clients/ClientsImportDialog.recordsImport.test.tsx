@@ -25,7 +25,11 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant: _v, ...props }: any) => <button type="button" {...props}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input data-testid="csv-file" {...props} /> }));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
+// The format lists are the real ones: they do not report a pick of the value they already have.
+vi.mock('@alga-psa/ui/components/CustomSelect', async (importOriginal) => {
+  const { default: CustomSelect } = await importOriginal<typeof import('@alga-psa/ui/components/CustomSelect')>();
+  return { default: (props: any) => (props.id?.includes('-csv-') ? <CustomSelect {...props} /> : null) };
+});
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data, columns }: any) => (
     <table id={id}><tbody>{data.map((row: any, index: number) => (
@@ -48,6 +52,9 @@ const readFile = (file: File) => new Promise<string>((resolve) => {
   reader.onload = () => resolve(String(reader.result));
   reader.readAsText(file);
 });
+const bytesOf = (csv: string | Uint8Array) => (typeof csv === 'string' ? new TextEncoder().encode(csv) : csv);
+/** The text as Excel saves it in Western Europe. */
+const windows1252 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 const status = (overrides: object = {}) => ({
   migrationJobId: 'run-1', recordType: 'clients', fileName: 'clients.csv', state: 'running', existing: 'skip', total: 200, processed: 50, created: 50, updated: 0,
   skipped: 0, failed: 0, notProcessed: 0, cancelRequested: false, dismissed: false, resultsAvailable: true,
@@ -79,9 +86,9 @@ describe('ClientsImportDialog with a background import', () => {
   });
   afterEach(() => { vi.useRealTimers(); });
 
-  async function importCsv(csv: string) {
+  async function importCsv(csv: string | Uint8Array) {
     render(open());
-    await act(async () => { fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'clients.csv', text: async () => csv }] } }); });
+    await act(async () => { fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'clients.csv', arrayBuffer: async () => bytesOf(csv).buffer }] } }); });
     await waitFor(() => expect(document.getElementById('mapping-preview-btn')).toBeInTheDocument());
     await click('mapping-preview-btn');
     await waitFor(() => expect(document.getElementById('preview-import-btn')).toBeInTheDocument());
@@ -127,22 +134,73 @@ describe('ClientsImportDialog with a background import', () => {
     expect(onImportComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('tells a cell that a short row lacks from a blank one, so an update does not clear it', async () => {
-    await importCsv('client_name,website,client_since,client_type,is_inactive,notes\nAcme,acme.example,2015-03-01,company,true,n\nBeta\nGamma,,,,,\n');
+  it('sends what the row says: a blank cell of a mapped column, and nothing for an unmapped one', async () => {
+    await importCsv('client_name,website,client_since,is_inactive,other\nAcme,acme.example,2015-03-01,true,n\nGamma,,,,\n');
     expect(await uploaded()).toEqual([
-      '"client_name","website","client_type","client_since","is_inactive","notes","__row"',
-      '"Acme","acme.example","company","2015-03-01","true","n","2"',
-      '"Beta",,,,,,"3"',
-      '"Gamma","","","","false","","4"',
+      '"client_name","website","client_since","is_inactive","__row"',
+      '"Acme","acme.example","2015-03-01","true","2"',
+      '"Gamma","","","false","3"',
       '',
     ]);
+  });
+
+  it('reads a semicolon file from Excel, and leaves out a row with the wrong number of columns', async () => {
+    await importCsv(windows1252('client_name;client_since;notes\nMüller GmbH;24.12.2015;a\nKurz;x\nBjörk AB;;b, c\n'));
+    expect(screen.getByText(/Row 3 has the wrong number of columns: 2 instead of 3/)).toBeInTheDocument();
+    expect(client.upload).not.toHaveBeenCalled(); // an invalid row waits for the user's choice, as always
+    await act(async () => { fireEvent.click(screen.getAllByRole('checkbox')[1]); });
+    await click('preview-import-btn');
+    expect(await uploaded()).toEqual([
+      '"client_name","client_since","notes","__row"',
+      '"Müller GmbH","2015-12-24","a","2"',
+      '"Björk AB","","b, c","4"',
+      '',
+    ]);
+  });
+
+  it('drops the message of a failed format change when the user goes back to the format in use', async () => {
+    render(open());
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), {
+        target: { files: [{ name: 'c.csv', arrayBuffer: async () => windows1252('client_name;notes\nMüller GmbH;a\nKurz\n').buffer }] },
+      });
+    });
+    const pickEncoding = async (name: RegExp) => {
+      await act(async () => { fireEvent.keyDown(document.getElementById('clients-import-csv-encoding')!, { key: 'Enter' }); });
+      await act(async () => { fireEvent.keyDown(screen.getByRole('option', { name }), { key: 'Enter' }); });
+    };
+    await pickEncoding(/^UTF-8$/);
+    expect(screen.getByText(/text encoding of this file could not be read/)).toBeInTheDocument();
+    await pickEncoding(/^Windows-1252/);
+    expect(screen.queryByText(/text encoding of this file could not be read/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Row 3 has the wrong number of columns: 1 instead of 2/)).toBeInTheDocument();
+
+    await click('mapping-preview-btn');
+    await waitFor(() => expect(document.getElementById('preview-import-btn')).toBeInTheDocument());
+    expect(screen.getByText('Müller GmbH')).toBeInTheDocument();
+  });
+
+  it('says what is wrong with a file, and does not start without a usable row', async () => {
+    render(open());
+    const choose = (csv: string | Uint8Array) => act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'c.csv', arrayBuffer: async () => bytesOf(csv).buffer }] } });
+    });
+    await choose('');
+    expect(screen.getByText(/This file is empty/)).toBeInTheDocument();
+    await choose('client_name,notes\nAcme,"open\n');
+    expect(screen.getByText(/quotation mark in row 2 is not closed/)).toBeInTheDocument();
+    await choose(Uint8Array.of(0x61, 0x81, 0xff));
+    expect(screen.getByText(/text encoding of this file could not be read/)).toBeInTheDocument();
+    await choose('client_name,notes\nAcme\n');
+    expect(screen.getByText(/No row has as many columns as the header row/)).toBeInTheDocument();
+    expect(document.getElementById('mapping-preview-btn')).toBeDisabled();
   });
 
   it('marks a name that differs only in case as existing, and asks about large files in parts', async () => {
     actions.checkExistingClients.mockImplementation(async (names: string[]) => (names.includes('ACME 0') ? ['Acme 0'] : []));
     render(open());
     const csv = `client_name\n${Array.from({ length: 1200 }, (_, index) => `ACME ${index}`).join('\n')}\n`;
-    await act(async () => { fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'c.csv', text: async () => csv }] } }); });
+    await act(async () => { fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'c.csv', arrayBuffer: async () => bytesOf(csv).buffer }] } }); });
     await waitFor(() => expect(document.getElementById('mapping-preview-btn')).toBeInTheDocument());
     await click('mapping-preview-btn');
     await waitFor(() => expect(document.getElementById('preview-import-btn')).toBeInTheDocument());

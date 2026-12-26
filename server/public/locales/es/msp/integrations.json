@@ -173,6 +173,189 @@
           "taxCodes": "Códigos fiscales",
           "paymentTerms": "Condiciones de pago",
           "discounts": "Descuentos"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Agregar asignación de cliente",
+            "externalColumn": "Cliente de QuickBooks",
+            "addTitle": "Agregar asignación de cliente de QuickBooks",
+            "editTitle": "Editar asignación de cliente de QuickBooks",
+            "deleteTitle": "Eliminar asignación de cliente"
+          },
+          "itemsServices": {
+            "addButton": "Agregar asignación de artículo",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de artículo de QuickBooks",
+            "editTitle": "Editar asignación de artículo de QuickBooks",
+            "deleteTitle": "Eliminar asignación de artículo"
+          },
+          "discounts": {
+            "description": "Seleccione el artículo de QuickBooks en el que se registrarán los descuentos automáticos de contratos. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de descuento de QuickBooks",
+            "editTitle": "Editar asignación de descuento de QuickBooks",
+            "externalField": "Nombre del artículo de QuickBooks",
+            "helpText": "Ingrese el nombre del artículo de QuickBooks con el que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento"
+          },
+          "taxCodes": {
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Código fiscal de QuickBooks",
+            "addTitle": "Agregar asignación de código fiscal de QuickBooks",
+            "editTitle": "Editar asignación de código fiscal de QuickBooks",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          },
+          "paymentTerms": {
+            "addButton": "Agregar asignación de condiciones de pago",
+            "externalColumn": "Condiciones de pago de QuickBooks",
+            "addTitle": "Agregar asignación de condiciones de pago de QuickBooks",
+            "editTitle": "Editar asignación de condiciones de pago de QuickBooks",
+            "deleteTitle": "Eliminar asignación de condiciones de pago"
+          }
+        },
+        "alga": {
+          "client": "Cliente de Alga",
+          "service": "Servicio de Alga",
+          "discount": "Descuento de Alga",
+          "taxRegion": "Región fiscal de Alga",
+          "paymentTerm": "Condiciones de pago de Alga",
+          "automaticDiscounts": "Descuentos automáticos de contratos",
+          "product": "[Producto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Asigne los clientes de Alga a los nombres de contacto de Xero. El nombre del contacto aparece en la columna \"ContactName\" de la exportación CSV.",
+            "addButton": "Agregar asignación de cliente",
+            "externalColumn": "Contacto de Xero",
+            "addTitle": "Agregar asignación de contacto de Xero",
+            "editTitle": "Editar asignación de contacto de Xero",
+            "externalField": "Nombre del contacto de Xero",
+            "helpText": "Ingrese el nombre exacto del contacto tal como aparece en Xero.",
+            "deleteTitle": "Eliminar asignación de cliente"
+          },
+          "itemsServices": {
+            "description": "Asigne los servicios de Alga a los códigos de artículos de inventario de Xero. El código del artículo aparece en la columna \"InventoryItemCode\" de la exportación CSV.",
+            "addButton": "Agregar asignación de artículo",
+            "externalColumn": "Artículo de Xero",
+            "addTitle": "Agregar asignación de artículo de Xero",
+            "editTitle": "Editar asignación de artículo de Xero",
+            "externalField": "Código del artículo de Xero",
+            "helpText": "Ingrese el código del artículo de Xero (disponible en Products and Services).",
+            "deleteTitle": "Eliminar asignación de artículo"
+          },
+          "discounts": {
+            "description": "Seleccione el código del artículo de Xero en el que se registrarán los descuentos automáticos de contratos. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Artículo de Xero",
+            "addTitle": "Agregar asignación de descuento de Xero",
+            "editTitle": "Editar asignación de descuento de Xero",
+            "externalField": "Código del artículo de Xero",
+            "helpText": "Ingrese el código del artículo de Xero con el que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento"
+          },
+          "taxCodes": {
+            "description": "Asigne las regiones fiscales de Alga a los tipos de impuesto de Xero. El tipo de impuesto aparece en la columna \"TaxType\" de la exportación CSV. Busque los tipos de impuesto en Xero, en Settings → Tax Rates.",
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Tipo de impuesto de Xero",
+            "addTitle": "Agregar asignación de tipo de impuesto de Xero",
+            "editTitle": "Editar asignación de tipo de impuesto de Xero",
+            "helpText": "Ingrese el código del tipo de impuesto de Xero (p. ej., OUTPUT2, ZERORATEDINPUT, TAX001). Puede encontrar estos códigos en Settings → Tax Rates en Xero.",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Asigne los servicios de Alga a los artículos de QuickBooks. Los artículos se cargan en tiempo real desde la empresa de QuickBooks conectada.",
+            "addButton": "Agregar asignación de artículo",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de artículo de QuickBooks en vivo",
+            "editTitle": "Editar asignación de artículo de QuickBooks en vivo",
+            "helpText": "Seleccione el artículo de QuickBooks que se debe usar al exportar este servicio.",
+            "deleteTitle": "Eliminar asignación de artículo"
+          },
+          "taxCodes": {
+            "description": "Asigne las regiones fiscales de Alga a los códigos fiscales de la empresa de QuickBooks conectada.",
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Código fiscal de QuickBooks",
+            "addTitle": "Agregar asignación de impuesto de QuickBooks en vivo",
+            "editTitle": "Editar asignación de impuesto de QuickBooks en vivo",
+            "helpText": "Seleccione el código fiscal de QuickBooks que se debe exportar para esta región fiscal de Alga.",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          },
+          "paymentTerms": {
+            "description": "Asigne las condiciones de pago de Alga a las condiciones de pago de la empresa de QuickBooks conectada.",
+            "addButton": "Agregar asignación de condiciones de pago",
+            "externalColumn": "Condiciones de pago de QuickBooks",
+            "addTitle": "Agregar asignación de condiciones de pago de QuickBooks en vivo",
+            "editTitle": "Editar asignación de condiciones de pago de QuickBooks en vivo",
+            "helpText": "Seleccione las condiciones de pago de QuickBooks que correspondan a estas condiciones de pago de Alga.",
+            "deleteTitle": "Eliminar asignación de condiciones de pago"
+          },
+          "discounts": {
+            "description": "Seleccione el artículo de QuickBooks en el que se registrarán los descuentos automáticos de contratos. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de descuento de QuickBooks en vivo",
+            "editTitle": "Editar asignación de descuento de QuickBooks en vivo",
+            "helpText": "Seleccione el artículo de QuickBooks con el que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Asigne cada servicio de Alga a un destino de Xero. \"Artículo de Xero\" envía el código del artículo (ItemCode) de su catálogo de Products and Services. \"Cuenta de ingresos de Xero\" es para organizaciones que facturan sin artículos: las líneas se envían solo con el código de cuenta (AccountCode). Los códigos de artículo y los códigos de cuenta son conceptos distintos en Xero: un valor como 200 puede existir en ambos catálogos, por lo que debe seleccionar explícitamente el tipo de destino. Las categorías de seguimiento se pueden incluir en el JSON de metadatos como `tracking`.",
+            "addButton": "Agregar asignación de servicio",
+            "externalColumn": "Destino de Xero",
+            "addTitle": "Agregar asignación de servicio de Xero en vivo",
+            "editTitle": "Editar asignación de servicio de Xero en vivo",
+            "externalField": "Artículo o cuenta de Xero",
+            "helpText": "El código de artículo y el código de cuenta de Xero son conceptos distintos: un artículo proviene de Products and Services, mientras que una cuenta de ingresos proviene del plan de cuentas. Primero seleccione el tipo de destino y luego el registro. El JSON de metadatos opcional puede incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; las asignaciones de artículos también pueden establecer {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Eliminar asignación de servicio",
+            "invalidNotice": "Esta asignación ya no corresponde a un registro utilizable en la organización de Xero conectada. Seleccione un artículo válido de Xero o cambie explícitamente la asignación a una cuenta de ingresos de Xero; no se convertirá automáticamente."
+          },
+          "discounts": {
+            "description": "Seleccione dónde se registrarán los descuentos automáticos de contratos en Xero. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo o cuenta de ingresos de Xero.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Destino de Xero",
+            "addTitle": "Agregar asignación de descuento de Xero en vivo",
+            "editTitle": "Editar asignación de descuento de Xero en vivo",
+            "helpText": "Seleccione el artículo o la cuenta de ingresos de Xero con los que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento",
+            "invalidNotice": "Esta asignación ya no corresponde a un registro utilizable en la organización de Xero conectada. Seleccione un artículo o una cuenta de ingresos válidos de Xero."
+          },
+          "taxCodes": {
+            "description": "Asigne las regiones fiscales de Alga a los tipos de impuesto de la organización de Xero conectada predeterminada.",
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Tipo de impuesto de Xero",
+            "addTitle": "Agregar asignación de impuesto de Xero en vivo",
+            "editTitle": "Editar asignación de impuesto de Xero en vivo",
+            "helpText": "Seleccione el tipo de impuesto de Xero que se debe exportar para esta región fiscal de Alga.",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          },
+          "target": {
+            "label": "Asignar a",
+            "item": "Artículo de Xero",
+            "account": "Cuenta de ingresos de Xero",
+            "itemOption": "Artículo · {{name}}",
+            "accountOption": "Cuenta de ingresos · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "¿Eliminar la asignación de {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "¿Eliminar la asignación de {{algaName}}?",
+          "externalOnly": "¿Eliminar la asignación ↔ {{externalName}}?",
+          "unnamed": "¿Eliminar la asignación?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "¿Eliminar la asignación de {{algaName}} ↔ {{externalName}}? Esta acción no se puede deshacer.",
+          "algaOnly": "¿Eliminar la asignación de {{algaName}}? Esta acción no se puede deshacer.",
+          "externalOnly": "¿Eliminar la asignación ↔ {{externalName}}? Esta acción no se puede deshacer.",
+          "unnamed": "¿Eliminar la asignación? Esta acción no se puede deshacer."
+        },
+        "deleteDiscountMessage": {
+          "named": "¿Eliminar la asignación de descuento ↔ {{externalName}}? Las facturas con descuentos automáticos no se exportarán hasta que se agregue una nueva asignación.",
+          "unnamed": "¿Eliminar la asignación de descuento? Las facturas con descuentos automáticos no se exportarán hasta que se agregue una nueva asignación."
         }
       },
       "adjustmentMappings": {

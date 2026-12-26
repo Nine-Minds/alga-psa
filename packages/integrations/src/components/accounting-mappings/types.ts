@@ -7,6 +7,12 @@ export type AccountingMappingEntityOption = {
   id: string;
   name: string;
   /**
+   * Label saved with the mapping (`metadata.externalDisplayName`) when `name`
+   * is translated, so stored data does not depend on who saved it. Falls back
+   * to `name` when absent.
+   */
+  storedName?: string;
+  /**
    * Target-kind discriminator when the module offers more than one external
    * catalog (see AccountingMappingTargetConfig). Options without a kind are
    * shown regardless of the selected kind.

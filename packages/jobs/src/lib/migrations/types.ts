@@ -872,12 +872,16 @@ export const CATALOG_PRICE_OUTCOMES: readonly CatalogPriceOutcome[] = [
 /** One row of the price preview. Item ids never appear here; the UI shows names. */
 export interface CatalogPricePlanRow {
   packageRecordId: string;
-  /** 1-based data row of the upload. */
+  /** Row of the uploaded file, as a spreadsheet counts it: the header row is 1. */
   sourceRow: number;
   outcome: CatalogPriceOutcome;
   /** Block code when the row will not be imported (`CATALOG_PRICE_DUPLICATE_ROW`, ...). */
   code: string | null;
   message: string | null;
+  /** The price as typed when it can mean two amounts, so that the browser can say so in the user's language. */
+  ambiguousPrice?: string;
+  /** The cost as typed when it cannot be used: a new item is then created without a cost. */
+  refusedCost?: { text: string; reason: string };
   itemName: string | null;
   itemKind: 'product' | 'service' | null;
   currency: string | null;

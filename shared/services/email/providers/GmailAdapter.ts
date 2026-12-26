@@ -166,7 +166,11 @@ export class GmailAdapter extends BaseEmailAdapter {
         
         this.log('info', 'Successfully persisted refreshed OAuth tokens to database');
       } catch (dbError: any) {
-        this.log('error', `Failed to persist credentials to database: ${dbError.message}`, dbError);
+        // Query errors can embed the bound values in message and stack, so log only these fields.
+        this.log('error', 'Failed to persist credentials to database', {
+          name: dbError?.name,
+          code: dbError?.code,
+        });
         // Don't throw here - we still have the tokens in memory, so the current operation can continue
         // But log the error so we know there's a persistence issue
       }
@@ -264,7 +268,6 @@ This indicates a problem with the OAuth token saving process.`;
         requestBody: watchBody
       });
 
-      console.log('✅ Gmail watch response:', response.data);
       this.log('info', 'Gmail watch configured', { labelFilters: uniqueFilters, effectiveLabelIds });
 
       // Store the history ID for tracking changes in provider config

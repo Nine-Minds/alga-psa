@@ -17,11 +17,13 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '../actions/clientLookupActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Upload, AlertTriangle, Check, Download, ChevronDown } from 'lucide-react';
-import { parseCSV } from '@alga-psa/core';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
 import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
+import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
+import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
 import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
 import {
   generateTicketCSVTemplate,
@@ -39,7 +41,6 @@ import {
   TICKET_IMPORT_FIELDS,
   TICKET_FIELD_ALIASES,
   ICSVTicketColumnMapping,
-  ICSVTicketPreviewData,
   ITicketImportRow,
   ITicketImportValidationResult,
   ITicketImportReferenceData,
@@ -105,6 +106,40 @@ type ImportStep =
   | 'preview'
   | 'resolve_data';
 
+/** Maps columns by the alias table. */
+function autoMapColumns(headers: string[]): ICSVTicketColumnMapping[] {
+  const usedFields = new Set<MappableTicketField>();
+  return headers.map((header): ICSVTicketColumnMapping => {
+    const normalized = header.toLowerCase().replace(/[_\s\-.*]/g, '');
+    let ticketField: MappableTicketField | null = null;
+
+    // Look up in alias table (skip 'board' — all tickets go to the selected board)
+    const aliasMatch = TICKET_FIELD_ALIASES[normalized];
+    if (aliasMatch && aliasMatch !== 'board' && aliasMatch !== 'subcategory' && !usedFields.has(aliasMatch)) {
+      ticketField = aliasMatch;
+      usedFields.add(aliasMatch);
+    }
+
+    // Fallback: try matching against field keys directly
+    if (!ticketField) {
+      for (const [fieldKey] of Object.entries(TICKET_IMPORT_FIELDS)) {
+        if (fieldKey === 'board' || fieldKey === 'subcategory') continue;
+        const fieldNorm = fieldKey.toLowerCase().replace(/[_\s\-]/g, '');
+        if (!usedFields.has(fieldKey as MappableTicketField) && normalized === fieldNorm) {
+          ticketField = fieldKey as MappableTicketField;
+          usedFields.add(ticketField);
+          break;
+        }
+      }
+    }
+
+    return {
+      csvHeader: header,
+      ticketField,
+    };
+  });
+}
+
 const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   isOpen,
   onClose,
@@ -119,8 +154,8 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // Core state
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
-  const [previewData, setPreviewData] = useState<ICSVTicketPreviewData | null>(null);
-  const [fullCSVData, setFullCSVData] = useState<string[][] | null>(null);
+  const csv = useCsvFile();
+  const { contents, clear: clearCsv } = csv;
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [columnMappings, setColumnMappings] = useState<ICSVTicketColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ITicketImportValidationResult[]>([]);
@@ -184,8 +219,9 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Row truncation
-  const [rowsTruncated, setRowsTruncated] = useState<{ original: number; kept: number } | null>(null);
+  const rowsTruncated = contents && contents.rows.length > MAX_TICKET_IMPORT_ROWS
+    ? { original: contents.rows.length + contents.unevenRows.length, kept: MAX_TICKET_IMPORT_ROWS }
+    : null;
 
   // -------------------------------------------------------------------------
   // Step 1: Upload
@@ -201,71 +237,31 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
     setIsProcessing(true);
 
     try {
-      const text = await uploadedFile.text();
-      const rows = parseCSV(text) as string[][];
-
-      if (rows.length < 2) {
-        throw new Error('CSV file is empty or has no data rows');
-      }
-
-      const headers = rows[0];
-      let dataRows = rows.slice(1);
-
-      if (dataRows.length > MAX_TICKET_IMPORT_ROWS) {
-        setRowsTruncated({ original: dataRows.length, kept: MAX_TICKET_IMPORT_ROWS });
-        dataRows = dataRows.slice(0, MAX_TICKET_IMPORT_ROWS);
-      } else {
-        setRowsTruncated(null);
-      }
-
-      setFullCSVData(dataRows);
-      setPreviewData({
-        headers,
-        rows: dataRows.slice(0, 5),
-      });
-
-      // Auto-map columns using alias table
-      const usedFields = new Set<MappableTicketField>();
-      const autoMappings: ICSVTicketColumnMapping[] = headers.map((header): ICSVTicketColumnMapping => {
-        const normalized = header.toLowerCase().replace(/[_\s\-.*]/g, '');
-        let ticketField: MappableTicketField | null = null;
-
-        // Look up in alias table (skip 'board' — all tickets go to the selected board)
-        const aliasMatch = TICKET_FIELD_ALIASES[normalized];
-        if (aliasMatch && aliasMatch !== 'board' && aliasMatch !== 'subcategory' && !usedFields.has(aliasMatch)) {
-          ticketField = aliasMatch;
-          usedFields.add(aliasMatch);
-        }
-
-        // Fallback: try matching against field keys directly
-        if (!ticketField) {
-          for (const [fieldKey] of Object.entries(TICKET_IMPORT_FIELDS)) {
-            if (fieldKey === 'board' || fieldKey === 'subcategory') continue;
-            const fieldNorm = fieldKey.toLowerCase().replace(/[_\s\-]/g, '');
-            if (!usedFields.has(fieldKey as MappableTicketField) && normalized === fieldNorm) {
-              ticketField = fieldKey as MappableTicketField;
-              usedFields.add(ticketField);
-              break;
-            }
-          }
-        }
-
-        return {
-          csvHeader: header,
-          ticketField,
-        };
-      });
-
-      setColumnMappings(autoMappings);
+      const { headers } = await csv.open(uploadedFile);
+      setColumnMappings(autoMapColumns(headers));
 
       setStep('board_selection');
     } catch (error) {
       setFile(null);
-      setErrors([error instanceof Error ? error.message : t('importDialog.errors.readCsv', { defaultValue: 'Error reading CSV file' })]);
+      setErrors([csv.errorText(error) ?? (error instanceof Error ? error.message : t('importDialog.errors.readCsv', { defaultValue: 'Error reading CSV file' }))]);
     } finally {
       setIsProcessing(false);
     }
-  }, [t]);
+  }, [csv, t]);
+
+  const handleFormatChange = useCallback((change: Partial<CsvFormat>) => {
+    try {
+      const { headers } = csv.change(change);
+      setErrors([]);
+      // The user's own choices stay unless the columns changed.
+      setColumnMappings(prev => prev.length === headers.length && prev.every((mapping, index) => mapping.csvHeader === headers[index])
+        ? prev
+        : autoMapColumns(headers));
+      return null;
+    } catch (error) {
+      return csv.errorText(error) ?? t('importDialog.errors.readCsv', { defaultValue: 'Error reading CSV file' });
+    }
+  }, [csv, t]);
 
   // -------------------------------------------------------------------------
   // Step 2: Board Selection
@@ -307,14 +303,14 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       return;
     }
 
-    if (!fullCSVData) return;
+    if (!contents) return;
 
     setIsProcessing(true);
     setErrors([]);
 
     try {
       // Map CSV data to ITicketImportRow objects
-      const rows: ITicketImportRow[] = fullCSVData.map((row) => {
+      const rows: ITicketImportRow[] = contents.rows.slice(0, MAX_TICKET_IMPORT_ROWS).map((row) => {
         const mapped: ITicketImportRow = {};
         columnMappings.forEach((mapping, index) => {
           if (mapping.ticketField && mapping.ticketField !== 'board' && mapping.ticketField !== 'subcategory') {
@@ -336,7 +332,16 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         result.isValid = false;
         result.errors.push(t('importDialog.errors.rowTooLarge', { defaultValue: 'This row is too long to import. Shorten its description.' }));
       }
-      setValidationResults(validation.validationResults);
+      setValidationResults([
+        ...validation.validationResults.map((result) => ({ ...result, rowNumber: contents.rowNumbers[result.rowNumber - 2] })),
+        ...contents.unevenRows.map((row): ITicketImportValidationResult => ({
+          isValid: false,
+          errors: [csv.unevenRowText(row)],
+          warnings: [],
+          rowNumber: row.row,
+          data: {},
+        })),
+      ].sort((a, b) => a.rowNumber - b.rowNumber));
 
       setUnmatchedClients(validation.unmatchedClients);
       setUnmatchedAgents(validation.unmatchedAgents);
@@ -527,7 +532,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
     } finally {
       setIsProcessing(false);
     }
-  }, [fullCSVData, columnMappings, validateMappings, defaultBoardId, t]);
+  }, [contents, csv, columnMappings, validateMappings, defaultBoardId, t]);
 
   // -------------------------------------------------------------------------
   // Resolution handlers
@@ -580,8 +585,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   const resetSteps = useCallback(() => {
     setStep('upload');
     setFile(null);
-    setPreviewData(null);
-    setFullCSVData(null);
+    clearCsv();
     setColumnMappings([]);
     setValidationResults([]);
     setMappedRows([]);
@@ -598,12 +602,11 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
     setImportOptions({ skipInvalidRows: false });
     setImportConfirmed(false);
     setRepeatConfirmed(false);
-    setRowsTruncated(null);
     setCurrentPage(1);
-  }, []);
+  }, [clearCsv]);
 
   const handleImport = useCallback(async () => {
-    if (isProcessing || !file || !referenceData || mappedRows.length === 0) return;
+    if (isProcessing || !file || !contents || !referenceData || mappedRows.length === 0) return;
 
     setIsProcessing(true);
     setErrors([]);
@@ -624,18 +627,20 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         importOptions.skipInvalidRows
       );
       const invalidRows = new Set(validationResults.filter(r => !r.isValid).map(r => r.rowNumber));
+      // `mappedRows` holds only the usable rows, so its own numbering differs from the user's file.
+      const fileRow = (rowNumber: number) => contents.rowNumbers[rowNumber - 2];
       const { rows, rowNumbers, create } = buildTicketImportFile(
-        tickets.filter(ticket => !invalidRows.has(ticket.rowNumber)), mappedRows, clientResolutions
+        tickets.filter(ticket => !invalidRows.has(fileRow(ticket.rowNumber))), mappedRows, clientResolutions
       );
       const started = await run.start(
-        serializeRecordsImportFile(TICKET_RECORDS_IMPORT_FIELDS, rows, rowNumbers), file.name, 'skip', { boardId: defaultBoardId, create }
+        serializeRecordsImportFile(TICKET_RECORDS_IMPORT_FIELDS, rows, rowNumbers.map(fileRow)), file.name, 'skip', { boardId: defaultBoardId, create }
       );
       // The import has its file now; "Import another file" must not offer this one again.
       if (started) resetSteps();
     } finally {
       setIsProcessing(false);
     }
-  }, [isProcessing, file, referenceData, mappedRows, defaultBoardId, clientResolutions, agentResolutions, statusResolutions, priorityResolutions, categoryResolutions, contactResolutions, teamResolutions, dateFormatResolutions, importOptions.skipInvalidRows, validationResults, run, resetSteps]);
+  }, [isProcessing, file, contents, referenceData, mappedRows, defaultBoardId, clientResolutions, agentResolutions, statusResolutions, priorityResolutions, categoryResolutions, contactResolutions, teamResolutions, dateFormatResolutions, importOptions.skipInvalidRows, validationResults, run, resetSteps]);
 
   // -------------------------------------------------------------------------
   // Close
@@ -906,7 +911,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         </div>
       );
     }
-    if (step === 'mapping' && previewData) {
+    if (step === 'mapping' && contents) {
       return (
         <div className="flex justify-end space-x-2">
           <Button
@@ -917,7 +922,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
           >
             {t('importDialog.actions.back', { defaultValue: 'Back' })}
           </Button>
-          <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing}>
+          <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing || contents.rows.length === 0}>
             {isProcessing
               ? t('importDialog.actions.processing', { defaultValue: 'Processing...' })
               : t('importDialog.actions.preview', { defaultValue: 'Preview' })}
@@ -1067,7 +1072,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         {/* ============================================================= */}
         {/* Step 3: Column Mapping                                         */}
         {/* ============================================================= */}
-        {!run.shown && step === 'mapping' && previewData && (
+        {!run.shown && step === 'mapping' && contents && (
           <div>
             <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
               {t('importDialog.mapping.heading', { defaultValue: 'Map ticket fields to CSV columns' })}
@@ -1075,6 +1080,20 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-4">
               {t('importDialog.mapping.description', { defaultValue: 'Select which CSV column contains the data for each field. Fields marked with * are required.' })}
             </p>
+            <CsvFileFormatControls
+              id="tickets-import"
+              format={contents.format}
+              detected={contents.detected}
+              onChange={handleFormatChange}
+              sampleRows={contents.rows}
+              disabled={isProcessing}
+            />
+            <CsvUnevenRowsNotice
+              id="tickets-import"
+              rows={contents.unevenRows}
+              hasUsableRows={contents.rows.length > 0}
+              textOf={csv.unevenRowText}
+            />
             <div className="max-h-[60vh] overflow-y-auto pr-2">
               <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700 dark:text-[rgb(var(--color-text-200))]">
                 <span className="w-1/3">{t('importDialog.mapping.fieldColumn', { defaultValue: 'Field' })}</span>
@@ -1104,7 +1123,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       <CustomSelect
                         options={[
                           { value: 'unassigned', label: t('importDialog.mapping.notMapped', { defaultValue: 'Not mapped' }) },
-                          ...previewData.headers
+                          ...contents.headers
                             .filter(header => !mappedHeaders.includes(header))
                             .map(header => ({
                               value: header,

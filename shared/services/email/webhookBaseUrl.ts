@@ -1,3 +1,4 @@
+import { resolveWebhookBaseUrl } from '@alga-psa/core/webhookUrl';
 import { getMicrosoftGraphBaseUrl } from './microsoftGraphEndpoints';
 
 /**
@@ -5,31 +6,19 @@ import { getMicrosoftGraphBaseUrl } from './microsoftGraphEndpoints';
  *
  * Appliances supply a public callback origin separately from the worker's
  * internal APPLICATION_URL. Other deployments can use their application URL.
+ * Only call this where a webhook is registered: services that just read mail
+ * are not given a public address.
  */
 export function getEmailWebhookBaseUrl(): string {
-  const isDevelopment = process.env.NODE_ENV === 'development' || process.env.APP_ENV === 'development';
-  const envApplicationUrl = (isDevelopment ? process.env.NGROK_URL : undefined)
-    || process.env.PUBLIC_WEBHOOK_BASE_URL
-    || process.env.APPLICATION_URL
-    || process.env.NEXT_PUBLIC_BASE_URL
-    || process.env.NEXTAUTH_URL;
-
-  if (!envApplicationUrl) {
-    return 'https://algapsa.com';
-  }
-
-  const withScheme = /^https?:\/\//i.test(envApplicationUrl)
-    ? envApplicationUrl
-    : `https://${envApplicationUrl}`;
+  const baseUrl = resolveWebhookBaseUrl();
+  const withScheme = /^https?:\/\//i.test(baseUrl) ? baseUrl : `https://${baseUrl}`;
 
   // Graph does not follow redirects during the subscription validation
   // handshake, and www.algapsa.com 301s to the apex, so a www value fails
   // every registration with 400 ValidationError and degrades the provider to
   // polling. Only normalize the host we own — a self-hosted www. domain may
   // legitimately be canonical.
-  return withScheme
-    .replace(/\/+$/, '')
-    .replace(/^(https:\/\/)www\.algapsa\.com\b/i, '$1algapsa.com');
+  return withScheme.replace(/^(https:\/\/)www\.algapsa\.com\b/i, '$1algapsa.com');
 }
 
 const MICROSOFT_CLOUD_GRAPH_HOSTS = new Set([

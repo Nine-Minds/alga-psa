@@ -19,12 +19,12 @@ const existingId = (value: string | null): string | undefined =>
 
 export interface TicketImportFile {
   rows: TicketImportFileRow[];
-  /** Numbered as in the user's file, where row 1 holds the headers. */
+  /** Numbered as `sourceRows`, the first one being row 2. */
   rowNumbers: number[];
   create: Record<TicketImportCreateKind, string[]>;
 }
 
-/** The import file for the resolved tickets. `sourceRows` are the rows of the user's file, the first one being row 2. */
+/** The import file for the resolved tickets. `sourceRows` are the usable rows of the user's file, the first one being row 2. */
 export function buildTicketImportFile(
   tickets: readonly IProcessedTicketData[],
   sourceRows: readonly ITicketImportRow[],

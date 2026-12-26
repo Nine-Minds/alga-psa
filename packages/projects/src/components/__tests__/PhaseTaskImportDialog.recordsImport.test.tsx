@@ -41,7 +41,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant:
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({ Checkbox: ({ label, containerClassName: _c, ...props }: any) => <label><input type="checkbox" {...props} />{label}</label> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data }: any) => <pre>{data.map((row: any) => (row.errors ?? []).join()).join('\n')}</pre> }));
+vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data }: any) => <pre>{data.map((row: any) => [...(row.errors ?? []), ...(row.warnings ?? [])].join()).join('\n')}</pre> }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: ({ checked, onCheckedChange }: any) => <input type="checkbox" role="switch" checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} /> }));
 vi.mock('@alga-psa/ui/components/Progress', () => ({ Progress: () => null }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
@@ -69,6 +69,9 @@ const readFile = (file: File) => new Promise<string>((resolve) => {
   reader.onload = () => resolve(String(reader.result));
   reader.readAsText(file);
 });
+const bytesOf = (csv: string | Uint8Array) => (typeof csv === 'string' ? new TextEncoder().encode(csv) : csv);
+/** The text as Excel saves it in Western Europe. */
+const windows1252 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 const byId = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const click = (id: string) => act(async () => { fireEvent.click(byId(id)); });
 const notifyBox = () => document.getElementById('phase-task-import-notify-assignees') as HTMLInputElement | null;
@@ -92,14 +95,14 @@ describe('PhaseTaskImportDialog with a background import', () => {
       <PhaseTaskImportDialog isOpen={isOpen} onClose={onClose} projectId={PROJECT} onImportFinished={onImportFinished} />
     </RecordsImportClientProvider>
   );
-  async function choose(csv: string, name = 'tasks.csv') {
+  async function choose(csv: string | Uint8Array, name = 'tasks.csv') {
     await waitFor(() => expect(byId('phase-task-csv-upload')).toBeEnabled());
-    await act(async () => { fireEvent.change(byId('phase-task-csv-upload'), { target: { files: [{ name, text: async () => csv }] } }); });
+    await act(async () => { fireEvent.change(byId('phase-task-csv-upload'), { target: { files: [{ name, arrayBuffer: async () => bytesOf(csv).buffer }] } }); });
     await click('mapping-preview-btn');
     await waitFor(() => expect(byId('preview-import-btn')).toBeInTheDocument());
   }
   /** Chooses a file and stops at the preview. */
-  async function preview(csv: string, name?: string) {
+  async function preview(csv: string | Uint8Array, name?: string) {
     render(dialog());
     await choose(csv, name);
   }
@@ -147,6 +150,25 @@ describe('PhaseTaskImportDialog with a background import', () => {
     await act(async () => { fireEvent.click(screen.getByRole('switch')); });
     await click('preview-import-btn');
     expect((await uploaded()).slice(1)).toEqual(['"First","Unsorted Tasks","2"', '"Last","Unsorted Tasks","5"']);
+  });
+
+  it('reads a semicolon file with decimal commas, and flags what it cannot be sure of', async () => {
+    await preview(windows1252([
+      'task_name;estimated_hours;start_date;due_date',
+      'Prüfung;1,5;24.12.2026;31.12.2026',
+      'Kurz;2',
+      'Unklar;1.234;03/04/2026;24.12.2026',
+    ].join('\n')));
+    expect(screen.getByText(/Row 3 has the wrong number of columns: 2 instead of 4/)).toBeInTheDocument();
+    expect(screen.getByText(/"1\.234" can mean a decimal number or thousands/)).toBeInTheDocument();
+    expect(screen.getByText(/"03\/04\/2026" does not say which number is the day/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('switch')); });
+    await click('preview-import-btn');
+    expect(await uploaded()).toEqual([
+      '"task_name","phase","estimated_hours","start_date","due_date","__row"',
+      '"Prüfung","Unsorted Tasks","1.5","24.12.2026","31.12.2026","2"',
+      '"Unklar","Unsorted Tasks",,,"24.12.2026","4"',
+    ]);
   });
 
   it('refuses a file that would create too many phases', async () => {

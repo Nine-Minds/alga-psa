@@ -24,6 +24,12 @@ describe('CsvImporter', () => {
     expect(records[0].raw).toEqual({ name: 'Device', asset_type: 'workstation' });
   });
 
+  it('reads a semicolon file saved as Windows-1252', async () => {
+    const records = await new CsvImporter().parse(Buffer.from('name;location\nDrucker;Büro Köln\n', 'latin1'));
+
+    expect(records[0].raw).toEqual({ name: 'Drucker', location: 'Büro Köln' });
+  });
+
   it('parses XLSX workbook into records', async () => {
     const importer = new CsvImporter();
     const workbook = new ExcelJS.Workbook();

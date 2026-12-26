@@ -15,6 +15,8 @@ import { buildDocumentExpressionPathOptions, describeBindingOption } from './fie
 import { designerFieldTranslationKey, designerLabelFallback } from './fields/fieldTranslationKey';
 import { CONTAINER_LAYOUT_SUMMARY_FIELDS, SIZE_SUMMARY_FIELDS } from './inspector/NodeOverridesSummary';
 import { TOTALS_ROW_PRESET_DEFINITIONS } from './inspector/widgets/TotalsRowsEditorWidget';
+import { QUOTE_PREVIEW_SAMPLE_SCENARIOS } from './preview/quoteSampleScenarios';
+import { INVOICE_PREVIEW_SAMPLE_SCENARIOS } from './preview/sampleScenarios';
 import { DESIGNER_COMPONENT_SCHEMAS } from './schema/componentSchema';
 import { INSPECTOR_TAB_LABELS } from './schema/inspectorSchema';
 import type { DesignerDocumentKind } from './utils/documentKind';
@@ -85,6 +87,10 @@ for (const component of COMPONENT_CATALOG) {
 for (const preset of LAYOUT_PRESETS) {
   copyKeys.add(`designer.presets.${preset.id}.label`);
   copyKeys.add(`designer.presets.${preset.id}.description`);
+}
+for (const scenario of [...INVOICE_PREVIEW_SAMPLE_SCENARIOS, ...QUOTE_PREVIEW_SAMPLE_SCENARIOS]) {
+  controlKeys.set(`designer.workspace.preview.scenarios.${scenario.id}.label`, scenario.label);
+  controlKeys.set(`designer.workspace.preview.scenarios.${scenario.id}.description`, scenario.description);
 }
 for (const documentKind of DOCUMENT_KINDS) {
   for (const option of buildDocumentExpressionPathOptions({ mode: 'template', includeRootPaths: false, documentKind })) {

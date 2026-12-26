@@ -1,11 +1,27 @@
 import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { Readable } from 'node:stream';
+import {
+  CsvDecoder,
+  CsvEncodingSniffer,
+  CsvReadError,
+  defaultDecimalMark,
+  detectCsvDelimiter,
+  type CsvDelimiter,
+  type CsvEncoding,
+  type CsvFormat,
+  type CsvReadErrorCode,
+  type CsvReadErrorDetail,
+} from '@alga-psa/core/csvFile';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
+import { withFileRow } from './fileRows';
 
 /**
  * A parsed spreadsheet: the header row plus one string record per data row.
- * Data rows are 1-based for diagnostics — row 1 is the first row after the
- * header. Values are raw strings; normalization happens in the engine.
+ * `fileRowOf` says where in the file a record stood. Values are raw strings;
+ * normalization happens in the engine.
  */
 export interface ParsedSheet {
   headers: string[];
@@ -27,16 +43,74 @@ export interface StreamingSheet {
   headers: string[];
   /** Replayable: lookup feeds may need a second pass without retaining rows. */
   rows: AsyncIterable<Record<string, string>>;
+  /** How a CSV file was read. A workbook has none of this. */
+  format?: CsvFormat;
 }
 
-/** CSV stays on disk; XLSX keeps its existing workbook parsing behaviour. */
-export async function streamSpreadsheet(path: string): Promise<StreamingSheet> {
+const READ_FAILURE_CODES = {
+  empty: 'csv_empty',
+  no_header: 'csv_no_header',
+  column_count: 'csv_column_count',
+  unclosed_quote: 'csv_unclosed_quote',
+  encoding: 'csv_encoding',
+} as const satisfies Record<CsvReadErrorCode, string>;
+
+/** A CSV file that cannot be read. The code and the finding travel with the job, for a message the user can act on. */
+export class SpreadsheetReadError extends Error {
+  readonly code: (typeof READ_FAILURE_CODES)[CsvReadErrorCode];
+  readonly reason: CsvReadErrorCode;
+  readonly detail: CsvReadErrorDetail;
+  readonly diagnostics: Array<{ code: string; message: string; file: string } & CsvReadErrorDetail>;
+
+  constructor(reason: CsvReadErrorCode, path: string, message: string, detail: CsvReadErrorDetail = {}) {
+    super(message);
+    this.name = 'SpreadsheetReadError';
+    this.code = READ_FAILURE_CODES[reason];
+    this.reason = reason;
+    this.detail = detail;
+    this.diagnostics = [{ code: this.code, message, file: basename(path), ...detail }];
+  }
+}
+
+const DELIMITERS: readonly CsvDelimiter[] = [',', ';', '\t', '|'];
+
+/** Reads the whole file once: the first letter that is not ASCII can be far down. */
+async function sniffEncoding(path: string): Promise<CsvEncoding> {
+  const sniffer = new CsvEncodingSniffer();
+  try {
+    for await (const chunk of createReadStream(path)) sniffer.push(chunk as Buffer);
+    return sniffer.finish();
+  } catch (error) {
+    throw readError(path, error);
+  }
+}
+
+function readError(path: string, error: unknown): unknown {
+  return error instanceof CsvReadError
+    ? new SpreadsheetReadError(error.code, path, `CSV file ${path}: ${error.message}`, error.detail)
+    : error;
+}
+
+/** For a CSV file imported on its own. In an export of several files an empty one is normal. */
+export async function requireRows(sheet: StreamingSheet, path: string): Promise<void> {
+  if (!sheet.format) return;
+  for await (const _ of sheet.rows) return;
+  throw new SpreadsheetReadError('empty', path, `CSV file ${path} has no rows below its header row.`);
+}
+
+/**
+ * CSV stays on disk; XLSX keeps its existing workbook parsing behaviour. `chosen` is what the user says about a CSV file,
+ * the rest is detected.
+ */
+export async function streamSpreadsheet(path: string, chosen: Partial<CsvFormat> = {}): Promise<StreamingSheet> {
   if (path.toLowerCase().endsWith('.xlsx')) {
     const sheet = await parseXlsx(path);
     return { headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
   }
-  const first = csvCells(path);
-  const headerRow = (await first.next()).value as string[] | undefined;
+  const encoding = chosen.encoding ?? await sniffEncoding(path);
+  const source: CsvSource = { path, encoding, delimiter: chosen.delimiter };
+  const first = csvCells(source);
+  const headerRow = ((await first.next()).value as CsvRecord | undefined)?.cells;
   await first.return(undefined);
   const seenHeaders = new Set<string>();
   const headersByColumn = (headerRow ?? []).map(raw => {
@@ -48,18 +122,51 @@ export async function streamSpreadsheet(path: string): Promise<StreamingSheet> {
     return header;
   });
   const headers = headersByColumn.filter(Boolean);
-  if (!headers.length) throw new Error(`CSV file ${path} has no header row.`);
-  return { headers, rows: { async *[Symbol.asyncIterator]() {
-    let index = -1;
-    for await (const cells of csvCells(path)) {
-      index += 1;
-      if (index === 0) continue;
-      if (cells.length !== headersByColumn.length) throw new Error(`CSV file ${path}: row ${index + 1} has ${cells.length} columns; expected ${headersByColumn.length}. Check for missing or extra delimiters.`);
+  if (!headers.length) {
+    const blank = (await stat(path)).size > 3; // more than a byte order mark
+    throw new SpreadsheetReadError(blank ? 'no_header' : 'empty', path, `CSV file ${path} has no header row.`);
+  }
+  const delimiter = source.delimiter ?? ',';
+  const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
+  return { headers, format, rows: { async *[Symbol.asyncIterator]() {
+    let isHeader = true;
+    for await (const { cells, row } of csvCells(source)) {
+      if (isHeader) { isHeader = false; continue; }
+      if (cells.length !== headersByColumn.length) {
+        throw new SpreadsheetReadError(
+          'column_count', path,
+          `CSV file ${path}: row ${row} has ${cells.length} columns; expected ${headersByColumn.length}. Check for missing or extra delimiters.`,
+          { row, found: cells.length, expected: headersByColumn.length },
+        );
+      }
       const record: Record<string, string> = Object.create(null);
       headersByColumn.forEach((header, column) => { if (header) record[header] = String(cells[column] ?? ''); });
-      yield record;
+      yield withFileRow(record, row);
     }
   } } };
+}
+
+interface CsvSource {
+  path: string;
+  encoding: CsvEncoding;
+  /** Found in the first chunk when the user did not choose it. */
+  delimiter?: CsvDelimiter;
+}
+
+interface CsvRecord {
+  cells: string[];
+  /** Position in the file. The header row is 1, and blank rows count. */
+  row: number;
+}
+
+async function* decodedChunks({ path, encoding }: CsvSource): AsyncGenerator<string> {
+  const decoder = new CsvDecoder(encoding);
+  for await (const chunk of createReadStream(path, { highWaterMark: 64 * 1024 })) {
+    const text = decoder.decode(chunk as Buffer);
+    if (text) yield text;
+  }
+  const rest = decoder.decode();
+  if (rest) yield rest;
 }
 
 /**
@@ -69,9 +176,10 @@ export async function streamSpreadsheet(path: string): Promise<StreamingSheet> {
  * yields. If it starts awaiting I/O, also pause/resume the source stream here
  * and test slow-consumer memory before relying on this bound.
  */
-async function* csvCells(path: string): AsyncGenerator<string[]> {
-  const source = createReadStream(path, { encoding: 'utf8', highWaterMark: 64 * 1024 });
-  let parser: Papa.Parser | undefined, pending: string[][] | undefined, failure: Error | undefined;
+async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
+  const { path } = csv;
+  const source = Readable.from(decodedChunks(csv), { highWaterMark: 1 });
+  let parser: Papa.Parser | undefined, pending: CsvRecord[] | undefined, failure: unknown;
   let done = false;
   let parsedRows = 0;
   let wake: (() => void) | undefined;
@@ -80,27 +188,26 @@ async function* csvCells(path: string): AsyncGenerator<string[]> {
     // chunk row index, before its skipEmptyLines filtering.
     header: false, skipEmptyLines: false,
     delimiter(input) {
-      // Delimiter guessing must still ignore blanks, as the collecting parser
-      // did. Counting raw records below must not change that heuristic.
-      const guess = Papa.parse(input, { skipEmptyLines: 'greedy', preview: 10 });
-      const error = guess.errors.find(error => error.code === 'UndetectableDelimiter');
-      if (error) failure = new Error(`Could not parse CSV file ${path}: ${error.message}`);
-      return guess.meta.delimiter;
+      csv.delimiter ??= detectCsvDelimiter(input, DELIMITERS);
+      return csv.delimiter;
     },
     chunk(result, handle) {
       parser = handle;
       handle.pause();
       if (result.errors.length) {
         const first = result.errors[0];
-        const location = first.row === undefined ? '' : ` (data row ${parsedRows + first.row + 1})`;
-        failure = new Error(`Could not parse CSV file ${path}: ${first.message}${location}`);
+        const row = first.row === undefined ? undefined : parsedRows + first.row + 1;
+        const location = row === undefined ? '' : ` (data row ${row})`;
+        failure = new SpreadsheetReadError('unclosed_quote', path, `Could not parse CSV file ${path}: ${first.message}${location}`, { row });
       }
+      pending = result.data
+        .map((cells, index) => ({ cells, row: parsedRows + index + 1 }))
+        .filter(({ cells }) => cells.join('').trim().length > 0);
       parsedRows += result.data.length;
-      pending = result.data.filter(cells => cells.join('').trim().length > 0);
       wake?.();
     },
     complete() { done = true; wake?.(); },
-    error(error) { failure = error; done = true; wake?.(); },
+    error(error) { failure = readError(path, error); done = true; wake?.(); },
   });
   try {
     for (;;) {
@@ -177,7 +284,7 @@ function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
     for (const [column, header] of headersByColumn) {
       record[header] = cellString(row.getCell(column));
     }
-    rows.push(record);
+    rows.push(withFileRow(record, rowNumber));
   });
 
   return { headers: [...headersByColumn.values()], rows };

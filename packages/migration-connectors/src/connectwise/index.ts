@@ -1,15 +1,20 @@
 import { selectedExclusions, connectWiseRecordTypes } from '../recordTypeSelection';
-import { parseMoneyToMinorUnits } from '../csv/values';
+import { normalizeDuration, parseMoneyToMinorUnits } from '../csv/values';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
+  ambiguousValueNote,
+  fileFormatNotes,
+  fileRowOf,
   runConversion,
   streamSpreadsheet,
   normalizeDateOnly,
   normalizeTimestamp,
+  withFileRow,
+  type CsvConversionDiagnostic,
   type CsvValueTransform,
   type StreamingEntityRowsInput,
 } from '../csv/index';
@@ -172,7 +177,7 @@ function parseConnectWiseDate(value: string): string | undefined {
   return `${match[3]}-${pad2(match[1])}-${pad2(match[2])}`;
 }
 
-const transformConnectWiseValue: CsvValueTransform = (target, value, warn) => {
+const transformConnectWiseValue = (decimalMark: StreamingEntityRowsInput['decimalMark']): CsvValueTransform => (target, value, warn) => {
   if (TIMESTAMP_TARGETS.has(target)) {
     const normalized = normalizeTimestamp(value) ?? parseConnectWiseDateTime(value);
     if (normalized === undefined) {
@@ -184,7 +189,7 @@ const transformConnectWiseValue: CsvValueTransform = (target, value, warn) => {
     }
     return normalized;
   }
-  if (target === 'duration_minutes') return String(Math.round(Number(value) * 60));
+  if (target === 'duration_minutes') return normalizeDuration(value, 60, decimalMark, warn);
   if (target === 'purchase_date' || target === 'starts_on' || target === 'ends_on') {
     const normalized = normalizeDateOnly(value) ?? parseConnectWiseDate(value);
     if (normalized === undefined) {
@@ -254,26 +259,32 @@ export const connectwisePsaCsvConnector: AmpConnector = {
     }
 
     const inputs: StreamingEntityRowsInput[] = [];
+    const notes: CsvConversionDiagnostic[] = [];
     for (const file of selectedFiles) {
       const path = join(inputDir, file.fileName);
       if (file.optional && !existsSync(path)) continue;
       const sheet = await streamSpreadsheet(path);
+      notes.push(...fileFormatNotes(sheet, file.fileName, file.fileName));
+      const decimalMark = sheet.format?.decimalMark;
       if (file.optional) {
         const mapping = Object.fromEntries(Object.entries(file.mapping).filter(([key]) => sheet.headers.includes(key)));
         const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id');
         if (!sourceId) throw new Error(`${file.fileName} requires a source record ID column.`);
         const agreement = file.entityType === 'contracts';
         inputs.push({
-          label: file.fileName, entityType: file.entityType, mapping, defaultCurrency,
+          label: file.fileName, entityType: file.entityType, mapping, defaultCurrency, decimalMark,
           headers: agreement ? [...sheet.headers, 'rate_minor'] : sheet.headers,
           extensionColumns: agreement ? ['rate_minor', 'Rate', 'Dollar_Limit', 'Hour_Limit'] : ['Unit_Price'],
-          transformValue: transformConnectWiseValue,
+          transformValue: transformConnectWiseValue(decimalMark),
           rows: { async *[Symbol.asyncIterator]() {
             for await (const row of sheet.rows) {
               if (!row[sourceId]?.trim()) throw new Error(`${file.fileName} requires ${sourceId} for each record.`);
               const currency = row.Currency?.trim().toUpperCase() || defaultCurrency;
-              const rate = agreement && row.Rate && currency ? parseMoneyToMinorUnits(row.Rate, currency) : null;
-              yield rate?.ok ? { ...row, rate_minor: String(rate.minor) } : row;
+              const rate = agreement && row.Rate && currency ? parseMoneyToMinorUnits(row.Rate, currency, decimalMark) : null;
+              if (rate?.ok === false && rate.reason === 'ambiguous') {
+                notes.push(ambiguousValueNote(file.fileName, file.entityType, 'Rate', row.Rate, fileRowOf(row)));
+              }
+              yield rate?.ok ? withFileRow({ ...row, rate_minor: String(rate.minor) }, fileRowOf(row)) : row;
             }
           } },
         });
@@ -281,15 +292,15 @@ export const connectwisePsaCsvConnector: AmpConnector = {
           // Reopen the stream for the second projection so a large catalog stays bounded.
           const prices = await streamSpreadsheet(path);
           inputs.push({
-            label: file.fileName, entityType: 'catalog_prices', defaultCurrency,
+            label: file.fileName, entityType: 'catalog_prices', defaultCurrency, decimalMark,
             headers: ['id', 'product', 'kind', 'price', 'currency', 'name', 'sku'],
             mapping: { id: 'source_record_id', product: 'product_package_record_id', kind: 'item_kind',
               price: 'rate_minor', currency: 'currency', name: 'name', sku: 'sku' },
             rows: { async *[Symbol.asyncIterator]() {
               for await (const row of prices.rows) {
                 if (!row.Unit_Price?.trim()) continue;
-                yield { id: row.IV_Item_RecID, product: row.IV_Item_RecID, kind: 'product', price: row.Unit_Price,
-                  currency: row.Currency ?? '', name: row.Description ?? '', sku: row.Item_ID ?? '' };
+                yield withFileRow({ id: row.IV_Item_RecID, product: row.IV_Item_RecID, kind: 'product', price: row.Unit_Price,
+                  currency: row.Currency ?? '', name: row.Description ?? '', sku: row.Item_ID ?? '' }, fileRowOf(row));
               }
             } },
           });
@@ -299,7 +310,8 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       inputs.push({
         entityType: file.entityType,
         label: file.fileName,
-        transformValue: transformConnectWiseValue,
+        decimalMark,
+        transformValue: transformConnectWiseValue(decimalMark),
         ...withDuplicatedColumns(sheet, file),
       });
     }
@@ -319,6 +331,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       producerName: connectwisePsaCsvDescriptor.name,
       producerVersion: connectwisePsaCsvDescriptor.version,
       inputs,
+      extraDiagnostics: notes,
     });
 
     if (!result.valid) {
@@ -363,7 +376,7 @@ function withDuplicatedColumns(
     mapping[`__copy_${target}`] = target;
   }
   const rows = { async *[Symbol.asyncIterator]() { for await (const row of sheet.rows) {
-    const copy = { ...row };
+    const copy = withFileRow({ ...row }, fileRowOf(row));
     for (const [source, target] of duplicates) {
       copy[`__copy_${target}`] = row[source];
     }

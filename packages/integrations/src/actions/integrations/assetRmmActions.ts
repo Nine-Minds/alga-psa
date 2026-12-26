@@ -53,14 +53,14 @@ async function canExecuteCommands(user: unknown, provider: string | null | undef
 
 export const getAssetRmmData = withAuth(async (user, { tenant }, assetId: string): Promise<RmmCachedData | null> => {
   await requireAssetPermission(user, 'read');
-  return (await loadAssetRmmData(tenant, assetId))?.data ?? null;
+  return (await loadAssetRmmData(user, tenant, assetId))?.data ?? null;
 });
 
 /** Pulls the device from its provider, then returns the refreshed cached data. */
 export const refreshAssetRmmData = withAuth(async (user, { tenant }, assetId: string): Promise<RmmCachedData | null> => {
   await requireAssetPermission(user, 'update');
   if (await isOperationClosed(user, tenant, 'rmm_refresh')) throw new Error(OPERATION_CLOSED_MESSAGE);
-  const { ref, actions } = await resolveDevice(tenant, assetId);
+  const { ref, actions } = await resolveDevice(user, tenant, assetId);
   await actions.refresh(ref);
   return getAssetRmmData(assetId);
 });
@@ -68,7 +68,7 @@ export const refreshAssetRmmData = withAuth(async (user, { tenant }, assetId: st
 export const triggerRmmReboot = withAuth(async (user, { tenant }, assetId: string): Promise<RmmCommandResult> => {
   await requireAssetPermission(user, 'update');
   if (await isOperationClosed(user, tenant, 'rmm_command')) return { success: false, message: OPERATION_CLOSED_MESSAGE };
-  const { asset, ref, actions } = await resolveDevice(tenant, assetId);
+  const { asset, ref, actions } = await resolveDevice(user, tenant, assetId);
   if (!(await canExecuteCommands(user, asset.rmm_provider))) {
     return { success: false, message: EXECUTE_COMMAND_DENIED_MESSAGE };
   }
@@ -90,7 +90,7 @@ export const triggerRmmReboot = withAuth(async (user, { tenant }, assetId: strin
 export const triggerRmmScript = withAuth(async (user, { tenant }, assetId: string, scriptId: string): Promise<RmmCommandResult> => {
   await requireAssetPermission(user, 'update');
   if (await isOperationClosed(user, tenant, 'rmm_command')) return { success: false, message: OPERATION_CLOSED_MESSAGE };
-  const { asset, ref, actions } = await resolveDevice(tenant, assetId);
+  const { asset, ref, actions } = await resolveDevice(user, tenant, assetId);
   if (!(await canExecuteCommands(user, asset.rmm_provider))) {
     return { success: false, message: EXECUTE_COMMAND_DENIED_MESSAGE };
   }
@@ -119,7 +119,7 @@ export const getAssetRemoteControlTypes = withAuth(async (
   if (await isOperationClosed(user, tenant, 'remote_access')) return [];
   if (!await hasPermission(user as any, 'asset', 'update')) return [];
   try {
-    const { asset, ref, actions } = await resolveDevice(tenant, assetId);
+    const { asset, ref, actions } = await resolveDevice(user, tenant, assetId);
     // Listing is gated like opening, so the UI never offers a button that will be refused.
     if (!(await canExecuteCommands(user, asset.rmm_provider))) return [];
     if (!actions.remoteControlTypes) return [];
@@ -141,7 +141,7 @@ export const getAssetRemoteControlUrl = withAuth(async (
   // Server actions are a client boundary too: accept any provider id, but only a well-formed one.
   const type = parseRmmConnectionType(connectionType);
   if (!type) throw new Error('Invalid remote control type');
-  const { asset, ref, actions } = await resolveDevice(tenant, assetId);
+  const { asset, ref, actions } = await resolveDevice(user, tenant, assetId);
   // A Web Remote session is at least as powerful as a reboot.
   if (!(await canExecuteCommands(user, asset.rmm_provider))) throw new Error(EXECUTE_COMMAND_DENIED_MESSAGE);
   if (!actions.remoteControlUrl) return null;

@@ -1,8 +1,11 @@
+import type { CsvDecimalMark } from '@alga-psa/core/csvValues';
 import { AmpPackageBuilder } from '@alga-psa/migration-sdk';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
   AMP_ENTITY_REFERENCES,
   AMP_LIMITS,
   AMP_PRICE_ERROR_EXTENSION_KEY,
@@ -13,6 +16,7 @@ import {
   type AmpRecord,
   type AmpCustomFieldValueRecord,
 } from '@alga-psa/migration-spec';
+import { fileRowOf } from './fileRows';
 import {
   normalizeBooleanFlag,
   normalizeCurrencyCode,
@@ -25,9 +29,10 @@ import {
 } from './values';
 
 /**
- * A conversion diagnostic. `sourceRow` is the 1-based data row (the first
- * row after the header is row 1); the same numbering is used for derived
- * `row-<n>` source_record_ids.
+ * A conversion diagnostic. `sourceRow` is the row of the spreadsheet, whose
+ * header row is 1, so that the operator finds it. Records that do not come from
+ * a spreadsheet are counted from 1. Derived `row-<n>` source_record_ids count
+ * the data rows instead: they must stay the same when a file is imported again.
  */
 export interface CsvConversionDiagnostic {
   severity: 'info' | 'warning';
@@ -42,13 +47,24 @@ export interface CsvConversionDiagnostic {
 /**
  * Optional per-value hook applied to a mapped value before generic
  * normalization. Returning `undefined` drops the value; the hook is expected
- * to have emitted its own warning through `warn`.
+ * to have emitted its own warning through `warn`. `column` is the source header.
  */
 export type CsvValueTransform = (
   targetColumn: string,
   value: string,
-  warn: (code: string, message: string) => void
+  warn: (code: string, message: string) => void,
+  column: string
 ) => string | undefined;
+
+/** For a producer that reads a number itself and finds that it can mean two. */
+export function ambiguousValueNote(
+  label: string, entityType: AmpEntityType, column: string, value: string, sourceRow: number | undefined,
+): CsvConversionDiagnostic {
+  return {
+    severity: 'warning', code: 'CSV_AMBIGUOUS_VALUE', entityType, sourceRow, params: { feed: label, column },
+    message: `${label} row ${sourceRow}: "${value}" in column "${column}" can mean a decimal number or thousands; the value was dropped.`,
+  };
+}
 
 /** One parsed source file bound to an AMP entity table. */
 export interface EntityRowsInput {
@@ -64,11 +80,6 @@ export interface EntityRowsInput {
   /** Connector-selected source metadata stored as extensions instead of custom fields. */
   extensionColumns?: readonly string[];
   /**
-   * 1-based row in the source file, for a producer that yields only some of a
-   * file's rows. Without it diagnostics count the rows they were given.
-   */
-  sourceRowOf?: (row: Record<string, string>) => number | undefined;
-  /**
    * ISO 4217 code whose minor-unit exponent is used for a money cell whose
    * currency cell is blank (the tenant's currency, resolved by the caller).
    * The record's currency column stays null so the applier resolves the
@@ -76,6 +87,8 @@ export interface EntityRowsInput {
    * `extension_json` so the applier can refuse a mismatched tenant currency.
    */
   defaultCurrency?: string;
+  /** How the source writes decimals. A decimal point unless the file says otherwise. */
+  decimalMark?: CsvDecimalMark;
 }
 
 export interface BuiltEntityRows {
@@ -96,7 +109,9 @@ export const FULL_NAME_COLUMN = 'full_name';
 export const CLIENT_NAME_COLUMN = 'client_name';
 const SPECIAL_MAPPING_TARGETS: ReadonlySet<string> = new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]);
 /** Price book producers carry an unreadable price's text and reason into `extension_json` (catalog_prices only). */
-const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY]);
+const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([
+  AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY, AMP_COST_TEXT_EXTENSION_KEY, AMP_COST_ERROR_EXTENSION_KEY,
+]);
 
 /** Money column -> the currency column that supplies its minor-unit exponent. */
 export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {
@@ -121,6 +136,7 @@ const MONEY_FAILURE_MESSAGES: Record<MoneyParseFailure, string> = {
   precision: 'it has more decimal places than the currency allows',
   invalid: 'it is not a plain decimal amount (digits with an optional decimal point)',
   overflow: 'it is too large',
+  ambiguous: 'it can mean a decimal number or thousands',
 };
 
 const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at'];
@@ -484,9 +500,10 @@ function createRowConsumer(
 
     let derivedRowIds = 0;
 
-    let sourceRow = 0;
+    let recordNumber = 0;
     return { consume(row: Record<string, string>) {
-      sourceRow = input.sourceRowOf?.(row) ?? sourceRow + 1;
+      recordNumber += 1;
+      const sourceRow = fileRowOf(row) ?? recordNumber;
       let diagnosticColumn = '';
       const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
@@ -559,7 +576,7 @@ function createRowConsumer(
           continue;
         }
         const transformed = input.transformValue
-          ? input.transformValue(target, value, warn)
+          ? input.transformValue(target, value, warn, header)
           : value;
         if (transformed === undefined) {
           continue;
@@ -651,6 +668,7 @@ function createRowConsumer(
 
       let assumedCurrency: string | undefined;
       for (const [target, { header, value }] of pendingMoney) {
+        diagnosticColumn = header;
         const currencyColumn = MONEY_COLUMN_CURRENCY[target];
         // Retain the original decimal when a vendor export lacks a usable currency.
         if (entityType === 'catalog_prices' && target === 'rate_minor' && !record.currency && !input.defaultCurrency) {
@@ -670,10 +688,10 @@ function createRowConsumer(
           );
           continue;
         }
-        const parsed = parseMoneyToMinorUnits(value, currency);
+        const parsed = parseMoneyToMinorUnits(value, currency, input.decimalMark);
         if (parsed.ok === false) {
           warn(
-            'CSV_INVALID_MONEY',
+            parsed.reason === 'ambiguous' ? 'CSV_AMBIGUOUS_VALUE' : 'CSV_INVALID_MONEY',
             `"${value}" in column "${header}" is not a valid ${currency} amount: ${MONEY_FAILURE_MESSAGES[parsed.reason]}; the value was dropped.`
           );
           continue;
@@ -705,7 +723,7 @@ function createRowConsumer(
 
       let sourceRecordId = record.source_record_id;
       if (typeof sourceRecordId !== 'string' || sourceRecordId.length === 0) {
-        sourceRecordId = `row-${sourceRow}`;
+        sourceRecordId = `row-${recordNumber}`;
         record.source_record_id = sourceRecordId;
         derivedRowIds += 1;
       }

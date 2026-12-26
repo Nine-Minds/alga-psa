@@ -781,6 +781,52 @@ describeDb('Slice S17 — Marketplace Catalog, Spreadsheet Import, Client Alloca
     expect(pubs).toHaveLength(1);
   });
 
+  it('finds the offers of items without a Latin name again, and says which amounts it leaves out', async () => {
+    const tenantId = await createTenant(db, 'S17 Row Key MSP');
+    const actorUserId = randomUUID();
+    const { serviceTypeId } = await seedTenantEnvironment(db, tenantId, 'EUR');
+    const names = ['Лицензия', 'ライセンス'];
+    const serviceIds: string[] = [];
+    for (const service_name of names) {
+      serviceIds.push((await createProductCore(db as unknown as Knex.Transaction, tenantId, {
+        service_name, custom_service_type_id: serviceTypeId, unit_of_measure: 'unit', prices: [{ currency_code: 'EUR', rate: 100 }],
+      })).serviceId);
+    }
+    const mapping = { Name: 'name', Cost: 'wholesale_cost', MSRP: 'suggested_retail' };
+    const config = async (file: string, costs: [string, string][], effectiveDate: string) => {
+      const csvPath = path.join(tempCsvDir, file);
+      fs.writeFileSync(csvPath, `Name;Cost;MSRP\n${names.map((name, index) => `${name};${costs[index].join(';')}`).join('\n')}\n`);
+      const extracted = await extractMarketplaceRowsFromSpreadsheet(csvPath, mapping, { defaultCurrency: 'EUR', defaultEffectiveDate: effectiveDate });
+      return { sourceDigest: `sha256:${file}`, defaultEffectiveDate: effectiveDate, ...extracted };
+    };
+    const offers = () => tenantDb(db, tenantId).table('marketplace_supplier_offers').orderBy('offer_key').select('offer_key', 'service_id', 'supplier_offer_id');
+
+    // A job saved when `sourceRow` counted the rows with data.
+    const first = await config('offers-1.csv', [['1,50', '2'], ['3', '4']], '2026-07-01');
+    const saved = { ...first, rows: first.rows.map(({ dataRow, ...row }) => ({ ...row, sourceRow: dataRow })) };
+    await applyMarketplaceSpreadsheetImport(db, tenantId, actorUserId, saved);
+    const before = await offers();
+    expect(before.map(({ offer_key, service_id }) => [offer_key, service_id])).toEqual([
+      ['csv:default-vendor:row-1:standard', serviceIds[0]], ['csv:default-vendor:row-2:standard', serviceIds[1]],
+    ]);
+
+    const second = await config('offers-2.csv', [['1,75', '1.234'], ['3,25', '4']], '2026-08-01');
+    const preview = await previewMarketplaceSpreadsheetImport(db, tenantId, second);
+    expect(preview.rows.map(({ sourceRow, offerKey, existingOfferId, validationError }) => [sourceRow, offerKey, existingOfferId, validationError])).toEqual([
+      [2, 'csv:default-vendor:row-1:standard', before[0].supplier_offer_id, null],
+      [3, 'csv:default-vendor:row-2:standard', before[1].supplier_offer_id, null],
+    ]);
+    expect(preview.rows.map(({ refusedSuggestedRetail }) => refusedSuggestedRetail)).toEqual([{ text: '1.234', reason: 'ambiguous' }, undefined]);
+    await applyMarketplaceSpreadsheetImport(db, tenantId, actorUserId, second);
+    expect(await offers()).toEqual(before);
+    const costs = await listOfferCostEntries(db, tenantId, { supplierOfferId: before[0].supplier_offer_id });
+    expect(costs.map(({ unit_cost }) => unit_cost).sort()).toEqual(['1.500000', '1.750000']);
+
+    const unclear = await previewMarketplaceSpreadsheetImport(db, tenantId, await config('offers-3.csv', [['1.234', ''], ['3', '']], '2026-09-01'));
+    expect(unclear.rows.map(({ refusedWholesaleCost }) => refusedWholesaleCost)).toEqual([{ text: '1.234', reason: 'ambiguous' }, undefined]);
+    expect(unclear.summary.invalidRows).toBe(1);
+  });
+
   it('supports attributed manual dated costs, fixed-rate independence, and defaults marketplace-subscriptions flag off', async () => {
     const tenantId = await createTenant(db, 'S17 Manual Cost MSP');
     const actorUserId = randomUUID();

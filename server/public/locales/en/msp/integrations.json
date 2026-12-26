@@ -173,6 +173,189 @@
           "taxCodes": "Tax codes",
           "paymentTerms": "Payment terms",
           "discounts": "Discounts"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Add client mapping",
+            "externalColumn": "QuickBooks customer",
+            "addTitle": "Add QuickBooks customer mapping",
+            "editTitle": "Edit QuickBooks customer mapping",
+            "deleteTitle": "Delete client mapping"
+          },
+          "itemsServices": {
+            "addButton": "Add item mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add QuickBooks item mapping",
+            "editTitle": "Edit QuickBooks item mapping",
+            "deleteTitle": "Delete item mapping"
+          },
+          "discounts": {
+            "description": "Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add QuickBooks discount mapping",
+            "editTitle": "Edit QuickBooks discount mapping",
+            "externalField": "QuickBooks item name",
+            "helpText": "Enter the QuickBooks item name that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          },
+          "taxCodes": {
+            "addButton": "Add tax code mapping",
+            "externalColumn": "QuickBooks tax code",
+            "addTitle": "Add QuickBooks tax code mapping",
+            "editTitle": "Edit QuickBooks tax code mapping",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "paymentTerms": {
+            "addButton": "Add term mapping",
+            "externalColumn": "QuickBooks term",
+            "addTitle": "Add QuickBooks term mapping",
+            "editTitle": "Edit QuickBooks term mapping",
+            "deleteTitle": "Delete term mapping"
+          }
+        },
+        "alga": {
+          "client": "Alga client",
+          "service": "Alga service",
+          "discount": "Alga discount",
+          "taxRegion": "Alga tax region",
+          "paymentTerm": "Alga payment term",
+          "automaticDiscounts": "Automatic contract discounts",
+          "product": "[Product] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Map Alga clients to Xero contact names. The contact name appears in the \"ContactName\" column of the CSV export.",
+            "addButton": "Add client mapping",
+            "externalColumn": "Xero contact",
+            "addTitle": "Add Xero contact mapping",
+            "editTitle": "Edit Xero contact mapping",
+            "externalField": "Xero contact name",
+            "helpText": "Enter the exact contact name as it appears in Xero.",
+            "deleteTitle": "Delete client mapping"
+          },
+          "itemsServices": {
+            "description": "Map Alga services to Xero inventory item codes. The item code appears in the \"InventoryItemCode\" column of the CSV export.",
+            "addButton": "Add item mapping",
+            "externalColumn": "Xero item",
+            "addTitle": "Add Xero item mapping",
+            "editTitle": "Edit Xero item mapping",
+            "externalField": "Xero item code",
+            "helpText": "Enter the item code from Xero (found in Products and Services).",
+            "deleteTitle": "Delete item mapping"
+          },
+          "discounts": {
+            "description": "Choose the Xero item code that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "Xero item",
+            "addTitle": "Add Xero discount mapping",
+            "editTitle": "Edit Xero discount mapping",
+            "externalField": "Xero item code",
+            "helpText": "Enter the item code from Xero that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to Xero tax types. The tax type appears in the \"TaxType\" column of the CSV export. Find tax types in Xero under Settings → Tax Rates.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "Xero tax type",
+            "addTitle": "Add Xero tax type mapping",
+            "editTitle": "Edit Xero tax type mapping",
+            "helpText": "Enter the tax type code from Xero (e.g., OUTPUT2, ZERORATEDINPUT, TAX001). Find these under Settings → Tax Rates in Xero.",
+            "deleteTitle": "Delete tax code mapping"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Map Alga services to QuickBooks items. Items are loaded live from the connected QuickBooks company.",
+            "addButton": "Add item mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add live QuickBooks item mapping",
+            "editTitle": "Edit live QuickBooks item mapping",
+            "helpText": "Choose the QuickBooks item that should be used when exporting this service.",
+            "deleteTitle": "Delete item mapping"
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to QuickBooks tax codes from the connected QuickBooks company.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "QuickBooks tax code",
+            "addTitle": "Add live QuickBooks tax mapping",
+            "editTitle": "Edit live QuickBooks tax mapping",
+            "helpText": "Select the QuickBooks tax code that should be exported for this Alga tax region.",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "paymentTerms": {
+            "description": "Map Alga payment terms to QuickBooks terms from the connected QuickBooks company.",
+            "addButton": "Add payment term mapping",
+            "externalColumn": "QuickBooks term",
+            "addTitle": "Add live QuickBooks term mapping",
+            "editTitle": "Edit live QuickBooks term mapping",
+            "helpText": "Select the QuickBooks term that matches this Alga payment term.",
+            "deleteTitle": "Delete payment term mapping"
+          },
+          "discounts": {
+            "description": "Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add live QuickBooks discount mapping",
+            "editTitle": "Edit live QuickBooks discount mapping",
+            "helpText": "Select the QuickBooks item that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Map each Alga service to a Xero target. \"Xero item\" sends the item code (ItemCode) from your Products and Services catalog. \"Xero revenue account\" is for organisations that invoice without items: lines are sent with the account code (AccountCode) only. Item codes and account codes are different Xero concepts — a value like 200 can exist in both catalogs, so pick the target type explicitly. Tracking categories may be referenced in the metadata JSON as `tracking`.",
+            "addButton": "Add service mapping",
+            "externalColumn": "Xero target",
+            "addTitle": "Add live Xero service mapping",
+            "editTitle": "Edit live Xero service mapping",
+            "externalField": "Xero item or account",
+            "helpText": "Xero item code and account code are different concepts: an item comes from Products and Services, while a revenue account comes from the chart of accounts. Choose the target type first, then pick the record. Optional metadata JSON may include {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; item mappings may also set {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Delete service mapping",
+            "invalidNotice": "This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item, or explicitly switch it to a Xero revenue account — it will not convert automatically."
+          },
+          "discounts": {
+            "description": "Choose where automatic contract discounts post in Xero. Discount lines have no Alga service, so they need their own Xero item or revenue account.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "Xero target",
+            "addTitle": "Add live Xero discount mapping",
+            "editTitle": "Edit live Xero discount mapping",
+            "helpText": "Pick the Xero item or revenue account that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping",
+            "invalidNotice": "This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item or revenue account."
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to Xero tax types from the default connected Xero organisation.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "Xero tax type",
+            "addTitle": "Add live Xero tax mapping",
+            "editTitle": "Edit live Xero tax mapping",
+            "helpText": "Select the Xero tax type that should be exported for this Alga tax region.",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "target": {
+            "label": "Map to",
+            "item": "Xero item",
+            "account": "Xero revenue account",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Revenue account · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Delete mapping for {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Delete mapping for {{algaName}}?",
+          "externalOnly": "Delete mapping ↔ {{externalName}}?",
+          "unnamed": "Delete mapping?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Delete mapping for {{algaName}} ↔ {{externalName}}? This action cannot be undone.",
+          "algaOnly": "Delete mapping for {{algaName}}? This action cannot be undone.",
+          "externalOnly": "Delete mapping ↔ {{externalName}}? This action cannot be undone.",
+          "unnamed": "Delete mapping? This action cannot be undone."
+        },
+        "deleteDiscountMessage": {
+          "named": "Delete the discount mapping ↔ {{externalName}}? Invoices with automatic discounts will not export until a new one is added.",
+          "unnamed": "Delete the discount mapping? Invoices with automatic discounts will not export until a new one is added."
         }
       },
       "adjustmentMappings": {
