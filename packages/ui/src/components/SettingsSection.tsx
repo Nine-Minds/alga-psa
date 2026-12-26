@@ -20,6 +20,15 @@ interface SettingsSectionProps {
   children: React.ReactNode;
   /** Makes the heading a button that folds the fields away; `id` goes on that button. */
   collapse?: { id: string; collapsed: boolean; onToggle: () => void };
+  /**
+   * The heading stands above the content at every width. Only for content that does not fit
+   * at the right: a table that hides a column in a 1440 px window, two panes side by side.
+   */
+  wide?: boolean;
+  /** Controls for the group as a whole, beside its title. An "Add" button stands under the table instead. */
+  actions?: React.ReactNode;
+  /** `danger` marks a group that deletes or disconnects something. */
+  tone?: 'default' | 'danger';
   className?: string;
 }
 
@@ -30,29 +39,46 @@ const TWO_COLUMNS = '@[900px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] @[900px]
  * One setting group: what it is at the left, its fields at the right. In a card
  * under 900px wide the heading stands above the fields.
  */
-export function SettingsSection({ id, title, description, children, collapse, className }: SettingsSectionProps) {
-  const heading = (
+export function SettingsSection({
+  id,
+  title,
+  description,
+  children,
+  collapse,
+  wide = false,
+  actions,
+  tone = 'default',
+  className,
+}: SettingsSectionProps) {
+  const text = (
     <div className="min-w-0 space-y-title">
-      <CardTitle>{title}</CardTitle>
+      <CardTitle className={tone === 'danger' ? 'text-destructive' : undefined}>{title}</CardTitle>
       {description ? <CardDescription>{description}</CardDescription> : null}
     </div>
   );
   const open = !collapse?.collapsed;
+  const heading = collapse ? (
+    <button
+      id={collapse.id}
+      type="button"
+      onClick={collapse.onToggle}
+      aria-expanded={open}
+      className="flex w-full items-start gap-3 text-left"
+    >
+      <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', !open && '-rotate-90')} />
+      {text}
+    </button>
+  ) : text;
 
   return (
-    <Card id={id} className={cn('@container p-card', className)}>
-      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-y-card-head', open && TWO_COLUMNS)}>
-        {collapse ? (
-          <button
-            id={collapse.id}
-            type="button"
-            onClick={collapse.onToggle}
-            aria-expanded={open}
-            className="flex w-full items-start gap-3 text-left"
-          >
-            <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', !open && '-rotate-90')} />
-            {heading}
-          </button>
+    <Card id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
+      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-y-card-head', open && !wide && TWO_COLUMNS)}>
+        {actions ? (
+          <div className="flex flex-wrap items-start justify-between gap-toolbar">
+            {/* The basis keeps a long description from pushing the actions to the next line. */}
+            <div className="min-w-0 flex-[1_1_12rem]">{heading}</div>
+            <div className="flex flex-wrap items-center gap-toolbar">{actions}</div>
+          </div>
         ) : heading}
         {open ? <div className="min-w-0 space-y-field">{children}</div> : null}
       </div>
@@ -112,6 +138,35 @@ export function SettingsPart({ title, help, children }: { title: React.ReactNode
         {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
       </div>
       {children}
+    </div>
+  );
+}
+
+/**
+ * Controls in one row: a field and its button, filters, the buttons of a group. A labelled
+ * control and a bare button end on the same line, and a narrow row wraps. Two controls that
+ * stand beside each other always stand in this row, so nothing else sets their distance.
+ */
+export function SettingsRow({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    // A labelled select brings a bottom margin for a stack of fields, which would lift it out of the line.
+    <div className={cn('flex flex-wrap items-end gap-toolbar [&>*]:mb-0', className)} data-settings-row>
+      {children}
+    </div>
+  );
+}
+
+/** Read-only facts, one per line. */
+export function SettingsFacts({ children }: { children: React.ReactNode }) {
+  return <dl className="space-y-fact text-sm">{children}</dl>;
+}
+
+/** Something the group knows but nobody edits here: a status, a DNS value. */
+export function SettingsFact({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap gap-x-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
 }

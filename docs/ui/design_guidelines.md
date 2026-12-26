@@ -125,8 +125,30 @@ at the right, stacked when the card is under 900 px wide.
 ```
 
 `SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
-subject inside a section, under a line. A table stands at the right like any other
-control, with its "Add" button under it.
+subject inside a section, under a line.
+
+- **Frame.** `SettingsPageFrame` (`@alga-psa/ui/components/SettingsPageFrame`) holds the
+  scroll area with the page edge, the page title and the sentence under it. Tabs come next, then
+  the sections, directly on the page: never a card around them, and never a second title.
+  `SettingsTab` and `SettingsPage` render it with the `headingKey` and `descriptionKey` of the
+  tab in `settingsTabsRegistry.ts`. A screen whose header changes with its view (Users,
+  Notifications) renders the frame itself and passes `ownFrame`.
+- **Page title.** "Billing settings", "Team management", "Email configuration": what the screen
+  is, not the menu label. A new screen reads "\<Name\> settings". The menu, the breadcrumb and
+  the browser tab keep the menu label.
+- **Tables** stand at the right like any other control, with their "Add" button under them.
+  Give every column a `minWidth`, so that all of them show in a 1440 px window (the right column
+  is about 790 px there).
+- **`wide`** puts the title and description above the content, in the same card. Use it only
+  when a table still hides a column at 1440 px, or for two panes side by side.
+- **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
+  filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
+  controls side by side without it.
+- **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
+  `className="justify-start"`, or a `SettingsRow` when the button has its own label.
+- **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
+- **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
+- **`tone="danger"`** marks a group that deletes or disconnects something.
 
 **Cards of different heights** stand in `CardColumns` (`@alga-psa/ui/components/CardColumns`),
 not in a grid, so a short card leaves no hole under it. It gives 1 to 4 columns by window

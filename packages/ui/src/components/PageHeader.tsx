@@ -9,8 +9,9 @@ export interface PageHeaderProps {
   /**
    * The open record's name in the top bar's breadcrumb. A text title is handed over by itself; pass
    * this when the title is not plain text, is a sentence, or when the record opens on its list's URL.
+   * `false` keeps the title out of the breadcrumb, for a page the menu already names in other words.
    */
-  crumb?: string | null;
+  crumb?: string | null | false;
   /** The menu link of the list `crumb` belongs to, when the page's own address is not below it. */
   crumbUnder?: string;
   /** Status badge or record number beside the title, outside the `<h1>`. */
@@ -37,7 +38,11 @@ export interface PageHeaderProps {
 export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, actions, id, titleId, className }: PageHeaderProps) {
   return (
     <div id={id} className={cn(className)} data-page-header>
-      <PageHeaderCrumb record={crumb} under={crumbUnder} title={typeof title === 'string' ? title : null} />
+      <PageHeaderCrumb
+        record={crumb || null}
+        under={crumbUnder}
+        title={crumb !== false && typeof title === 'string' ? title : null}
+      />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         {/* The basis keeps a long title or subtitle from pushing the actions to the next line. */}
         <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
