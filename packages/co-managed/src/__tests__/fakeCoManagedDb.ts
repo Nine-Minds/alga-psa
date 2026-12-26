@@ -135,6 +135,7 @@ function makeBuilder(store: FakeStore, table: string, tenant: string | undefined
       store.tables[name] = store.rows(name).filter(row => !rows.includes(row));
       return rows.length;
     },
+    delete() { return builder.del(); },
     insert(input: Row | Row[]) {
       const list = Array.isArray(input) ? input : [input];
       let onConflict: string[] | undefined, wantRows = false, done: Promise<unknown> | undefined;

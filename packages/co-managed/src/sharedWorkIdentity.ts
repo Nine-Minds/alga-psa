@@ -1,8 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { createAuthorizationKernel, BuiltinAuthorizationKernelProvider, BundleAuthorizationKernelProvider,
-  resolveBundleNarrowingRulesForEvaluation, type AuthorizationRecord, type AuthorizationSubject, type ScopeConstraint } from '@alga-psa/authorization';
+import { createAuthorizationKernel, BuiltinAuthorizationKernelProvider, BundleAuthorizationKernelProvider, assembleAuthorizationSubject,
+  loadSubjectResolverFacts, resolveBundleNarrowingRulesForEvaluation, type AuthorizationRecord, type AuthorizationSubject,
+  type BundleNarrowingRule, type ScopeConstraint } from '@alga-psa/authorization';
 import { hasCoManagedLocalPermission } from './localPermission';
 
 /** The only identity shape policy code accepts: always the authenticated home tenant. */
@@ -67,9 +68,13 @@ async function lockCoManagedHomeIdentity(trx: Knex.Transaction, actor: CoManaged
   const memberships = await home.table('team_members').where('user_id', actor.userId).forShare().select('team_id');
   const roles = await home.table('user_roles').where('user_id', actor.userId).forShare().select('role_id');
   const managed = await home.table('users').where({ reports_to: actor.userId, user_type: 'internal', is_inactive: false }).forShare().select('user_id');
-// LEVERAGE: pattern authorization-subject-resolution — co-managed home identity hand-builds a subject under share locks; the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
-  return { tenant: actor.tenant, userId: actor.userId, userType: 'internal', roleIds: roles.map(row => row.role_id),
-    teamIds: memberships.map(row => row.team_id), managedUserIds: managed.map(row => row.user_id) };
+  const portfolio = await home.table('user_client_portfolios').where('user_id', actor.userId).forShare().orderBy('client_id').select('client_id');
+  // The same facts the shared subject resolver loads (roles, teams, managed users, client portfolio and built-in
+  // resolver facts), read here under share locks, and assembled by the shared definition of what a subject is.
+  const resolverFacts = await loadSubjectResolverFacts(trx, { tenant: actor.tenant, userId: actor.userId });
+  return assembleAuthorizationSubject({ tenant: actor.tenant, user: { user_id: actor.userId, user_type: 'internal' }, facts: {
+    roleIds: roles.map(row => row.role_id), teamIds: memberships.map(row => row.team_id), managedUserIds: managed.map(row => row.user_id),
+    storedPortfolioClientIds: portfolio.map(row => row.client_id), ...(resolverFacts ? { resolverFacts } : {}) } });
 }
 export async function lockCoManagedSessionIdentity(trx: Knex.Transaction, actor: CoManagedSessionActor): Promise<AuthorizationSubject> {
   const verified = snapshotCoManagedSessionActor(actor);
@@ -115,17 +120,45 @@ export async function authorizeCoManagedWorkRecord(trx: Knex.Transaction, actor:
   return authorizeCoManagedLocalRecord(trx, actor, subject, resourceType, action, record);
 }
 
+const coManagedRecordInput = (trx: Knex.Transaction, subject: AuthorizationSubject, resourceType: string, action: string, record: AuthorizationRecord) =>
+  ({ knex: trx, subject, resource: { type: resourceType, action, id: record.id }, record });
+const coManagedKernel = (resolveRules: (input: any) => Promise<BundleNarrowingRule[]>, rbacEvaluator: () => Promise<boolean>) => createAuthorizationKernel({
+  builtinProvider: new BuiltinAuthorizationKernelProvider(),
+  bundleProvider: new BundleAuthorizationKernelProvider({ resolveRules }),
+  rbacEvaluator,
+});
+
 /** Current local RBAC and bundle policy for a concrete tenant-owned record. */
 export async function authorizeCoManagedLocalRecord(trx: Knex.Transaction, actor: CoManagedHomeActor,
   subject: AuthorizationSubject, resourceType: string, action: string, record: AuthorizationRecord, mutationKind?: 'approve') {
-  const kernel = createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider(),
-    bundleProvider: new BundleAuthorizationKernelProvider({ resolveRules: input => resolveBundleNarrowingRulesForEvaluation(trx, input, { lock: true }) }),
-    rbacEvaluator: () => hasCoManagedLocalPermission(trx, actor, resourceType, action, true),
-  });
-  const input = { knex: trx, subject, resource: { type: resourceType, action, id: record.id }, record };
+  const kernel = coManagedKernel(input => resolveBundleNarrowingRulesForEvaluation(trx, input, { lock: true }),
+    () => hasCoManagedLocalPermission(trx, actor, resourceType, action, true));
+  const input = coManagedRecordInput(trx, subject, resourceType, action, record);
   const decision = await kernel.authorizeResource(input);
   if (!decision.allowed || !matchesCoManagedScopeConstraints(decision.scope.constraints, record)) throw new CoManagedSharedWorkError();
   if (mutationKind && !(await kernel.authorizeMutation({ ...input, mutation: { kind: mutationKind, record } })).allowed) throw new CoManagedSharedWorkError();
+  return decision;
+}
+
+/**
+ * One locked authority, loaded once and evaluated for any number of records: the actor's locked subject, the
+ * subject's full assigned bundle rule set (loaded under lock; it does not depend on the resource asked about) and
+ * the actor's current RBAC answers. The caller keeps the transaction that took those locks open while it uses it.
+ */
+export interface CoManagedLocalPolicySnapshot {
+  trx: Knex.Transaction;
+  subject: AuthorizationSubject;
+  rules: readonly BundleNarrowingRule[];
+  permits: (resourceType: string, action: string) => boolean;
+}
+
+/** `authorizeCoManagedLocalRecord` against a loaded snapshot: the same kernel, RBAC, built-in rules, bundle
+ * narrowing and scope constraints, without reloading or relocking the rule set per record. */
+export async function authorizeCoManagedSnapshotRecord(snapshot: CoManagedLocalPolicySnapshot, resourceType: string, action: string,
+  record: AuthorizationRecord) {
+  const rules = [...snapshot.rules];
+  const kernel = coManagedKernel(async () => rules, async () => snapshot.permits(resourceType, action));
+  const decision = await kernel.authorizeResource(coManagedRecordInput(snapshot.trx, snapshot.subject, resourceType, action, record));
+  if (!decision.allowed || !matchesCoManagedScopeConstraints(decision.scope.constraints, record)) throw new CoManagedSharedWorkError();
   return decision;
 }

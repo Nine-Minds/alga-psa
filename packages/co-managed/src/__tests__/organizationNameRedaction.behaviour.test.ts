@@ -29,7 +29,8 @@ vi.mock('../localAuthentication', () => ({
   lockCoManagedLocalAuthentication: async (_trx: any, actor: any) => ({ actor, subject: { tenant: actor.tenant, userId: actor.userId, teamIds: [], roleIds: [] }, assertCurrent: async () => undefined }),
 }));
 vi.mock('../localPermission', () => ({ hasCoManagedLocalPermission: async () => true }));
-vi.mock('@alga-psa/authorization', () => ({
+vi.mock('@alga-psa/authorization', async original => ({
+  ...(await original<typeof import('@alga-psa/authorization')>()),
   createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true, redactedFields: [...gate.homeRedacted], scope: { constraints: [] } }) }),
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {},
   resolveBundleNarrowingRulesForEvaluation: async () => [],
