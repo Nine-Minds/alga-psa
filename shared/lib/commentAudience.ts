@@ -471,7 +471,7 @@ export function commentAudienceSql(
  * Ticket conversations: `comment_threads.conversation_id` set means the thread belongs to a named
  * conversation; NULL means the ticket's main stream. Every reader that shows, counts, sorts by,
  * searches, emails or reasons over ticket comments keeps the main stream only, through these four
- * functions. `server/src/test/contract/mainStreamThreadReaders.contract.test.ts` fails on a reader
+ * functions. `server/src/test/unit/mainStreamThreadReaders.contract.test.ts` fails on a reader
  * that does not. The `Condition` forms are for SQL text built without a connection; `alias` is
  * always a constant written in code, never input.
  */
