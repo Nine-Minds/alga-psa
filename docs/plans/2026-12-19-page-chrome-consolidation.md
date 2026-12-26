@@ -815,7 +815,7 @@ data on a screen. The rules and values are in
 |---|---|---|
 | 1 | Named sizes and spacing steps for the whole product, shared controls and both shells read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
 | Settings layout | General, Users, Teams, Language, Appearance, Client portal, Price books, Pricing policies, Time entry, Notifications, Email, Experimental features, and the page frame of every settings tab | Implemented |
-| Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Planned |
+| Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Implemented |
 | Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Planned |
 | Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Planned |
 | Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
@@ -835,7 +835,7 @@ data on a screen. The rules and values are in
   right, tables included. The heading stands above only when a table hides a column at the
   right in a 1440 px window, or for two panes side by side.
 - Dropdowns, pickers, dates and number fields have one width in every settings group,
-  `--ui-short-control-width` (operator, 2026-12-26). `SettingsSection` sets it. Cards A, B and C
+  `--ui-short-control-width` (operator, 2026-12-26). `SettingsSection` sets it. Cards B and C
   delete the width classes on such controls when they move a screen.
 - A settings page has no card around all its groups. The title and the sentence of that card
   are the page title and subtitle (operator, 2026-12-26).
@@ -864,12 +864,12 @@ data on a screen. The rules and values are in
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
-| Old section layout | The settings screens of cards A, B and C, counted below. They already have the new page frame, except SLA, Security, License, the profile and account screens and the portal |
+| Old section layout | The settings screens of cards B and C, counted below. They already have the new page frame, except Security, License, the profile and account screens and the portal |
 | Own control sizes | Extension iframes |
 
 ### Settings screens and tabs
 
-91 screens and tabs, 29 moved. Security (10 tabs) and License are not in the 91 and
+91 screens and tabs, 53 moved. Security (10 tabs) and License are not in the 91 and
 belong to card C.
 
 | Area | Screens and tabs | Moved | Card |
@@ -882,13 +882,67 @@ belong to card C.
 | Notifications, second copy at `/msp/settings/notifications` | 5 | 5 | Settings layout |
 | Email: inbound, outbound, quarantine queue | 3 | 3 | Settings layout |
 | Experimental features | 1 | 1 | Settings layout |
-| Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 0 | A |
+| Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 24 | A |
 | Secrets 1, Imports and exports 2, Integrations 10, Entra 1, Extensions 5, MCP server 1 | 20 | 0 | B |
 | MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 0 | C |
 
 The heading stands above the content on Price books, Pricing policies, Email branding and
 the quarantine queue. The lists on Users and Teams stand on the page without a card, because
 the title of their card became the page title.
+
+#### Card A: work management
+
+Page titles. The menu, the breadcrumb and the browser tab keep their short names. A sentence
+under each title says what the page is for (operator, 2026-12-26).
+
+| Page | Title before | Title now | Sentence |
+|---|---|---|---|
+| Ticketing | Admin settings, with "Ticket settings" under it | Ticket settings | New |
+| Tags | Tags | Tag settings | Moved from the screen |
+| SLA | SLA settings | SLA settings | Unchanged |
+| Projects | Projects, with "Project settings" under it | Project settings | New |
+| Assets | Assets | Asset settings | New |
+| Interactions | Interactions, with "Interaction settings" under it | Interaction settings | New |
+| Opportunities | Opportunities | Opportunity settings | New |
+
+What each of the 24 became:
+
+| Screen or tab | Groups | Table |
+|---|---|---|
+| Ticketing: Display | Ticket preferences, response tracking, list columns and tags; one Save | |
+| Ticketing: Ticket numbering | Number format | |
+| Ticketing: Boards | Boards | 7 columns, heading above |
+| Ticketing: Priorities | Priorities | At the right |
+| Ticketing: Categories | Categories | At the right |
+| Ticketing: Checklist templates | Checklist templates | 6 columns, at the right |
+| Ticketing: External systems | Two groups | At the right |
+| Tags | Display on chips, with a part each for contacts and clients | |
+| SLA: Policies | SLA policies | At the right |
+| SLA: Business hours | Business hours | At the right |
+| SLA: Pause rules | Two groups | |
+| SLA: Escalation | Escalation managers | 4 columns, at the right |
+| SLA: Dashboard | Not a setting: tiles and charts on the shared gaps | |
+| Projects: Project numbering | Number format | |
+| Projects: Project statuses | Project statuses | At the right |
+| Projects: Task statuses | Task statuses | A list to drag, no table |
+| Projects: Task priorities | Priorities | At the right |
+| Assets | Types, statuses, numbering, client prefixes, tag audit, checkout, remote access links | 4 tables, at the right |
+| Interactions: Types | Interaction types | At the right |
+| Interactions: Statuses | Interaction statuses | 5 columns, at the right |
+| Opportunities: Stages and steps | Stages and steps, follow-up reminders | |
+| Opportunities: Suggestions | Suggestion sources | |
+| Opportunities: Numbering | Number format | |
+| Opportunities: Email drafting | Email drafting | |
+
+Boards is the only list with its heading above: at the right two of its seven columns hide.
+The counts come from `computeColumnFit` at 790 and 1124 px, with English and German titles,
+not from a browser. Columns that had no `minWidth` now have one.
+
+Left as they were: the inside of the board editor, the SLA policy form and the schedule
+details. They no longer stand in a card, or in a card inside a card.
+
+`NumberingSettings` draws its own group. A caller that is a group itself passes `fieldsOnly`:
+Billing numbering and the asset numbering group.
 
 Smaller follow-ups:
 
