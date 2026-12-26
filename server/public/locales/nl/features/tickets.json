@@ -3440,6 +3440,8 @@
       "subcategory": "subcategorie",
       "client": "klant",
       "contact": "contact",
+      "location": "locatie",
+      "billingProfile": "factureringsprofiel",
       "dueDate": "vervaldatum",
       "responseState": "antwoordstatus",
       "closedAt": "gesloten op",

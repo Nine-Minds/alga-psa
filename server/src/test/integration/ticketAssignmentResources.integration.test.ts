@@ -39,7 +39,8 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: hasPermissionMock }));
 vi.mock('@alga-psa/auth/actions', () => ({ getTicketAttributes: vi.fn(async () => ({})) }));
-vi.mock('../../../../packages/tickets/src/lib/ticketRecordAuthorization', () => ({
+vi.mock('../../../../packages/tickets/src/lib/ticketRecordAuthorization', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../../packages/tickets/src/lib/ticketRecordAuthorization')>(),
   authorizeTicketRecordAccess: authorizeTicketRecordAccessMock,
 }));
 

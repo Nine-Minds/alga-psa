@@ -3302,6 +3302,8 @@
       "subcategory": "underkategori",
       "client": "kund",
       "contact": "kontakt",
+      "location": "plats",
+      "billingProfile": "faktureringsprofil",
       "dueDate": "måldatum",
       "responseState": "svarsstatus",
       "closedAt": "stängningstid",

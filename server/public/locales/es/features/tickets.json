@@ -3440,6 +3440,8 @@
       "subcategory": "subcategoría",
       "client": "cliente",
       "contact": "contacto",
+      "location": "ubicación",
+      "billingProfile": "perfil de facturación",
       "dueDate": "fecha de vencimiento",
       "responseState": "estado de respuesta",
       "closedAt": "fecha de cierre",

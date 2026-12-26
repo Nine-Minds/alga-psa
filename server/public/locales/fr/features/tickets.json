@@ -3440,6 +3440,8 @@
       "subcategory": "sous-catégorie",
       "client": "client",
       "contact": "contact",
+      "location": "site",
+      "billingProfile": "profil de facturation",
       "dueDate": "date d’échéance",
       "responseState": "état de réponse",
       "closedAt": "date de fermeture",

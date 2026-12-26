@@ -123,6 +123,11 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, action: string) => `${resource}:${action}` !== state.deniedPermission }));
 vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn(), assertTicketUpdateAllowed: vi.fn() }));
+// The destination gate has its own suites; this fake database cannot answer its scope queries.
+vi.mock('../lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/ticketRecordAuthorization')>(),
+  assertTicketDestinationAllowed: async () => ({}),
+}));
 vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/ticketFieldReferences')>(),
   findPriorityBoardTypeProblem: async () => null, findTicketUpdatePriorityBoardTypeProblem: async () => null,

@@ -107,6 +107,7 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
 
 vi.mock('../lib/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: any[]) => authorizeTicketRecordAccessMock(...args),
+  assertTicketDestinationAllowed: async () => ({}),
 }));
 
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({

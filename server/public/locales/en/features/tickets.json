@@ -3440,6 +3440,8 @@
       "subcategory": "subcategory",
       "client": "client",
       "contact": "contact",
+      "location": "location",
+      "billingProfile": "billing profile",
       "dueDate": "due date",
       "responseState": "response state",
       "closedAt": "closed-at",

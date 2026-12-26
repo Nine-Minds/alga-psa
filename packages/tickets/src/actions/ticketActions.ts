@@ -97,6 +97,7 @@ import {
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
+  buildClientChangeDiff,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { TicketModelEventPublisher } from '@alga-psa/shared/services/tickets/ticketModelEventPublisher';
 import { createTicketWithSideEffects } from '@alga-psa/shared/services/tickets/createTicketWithSideEffects';
@@ -162,7 +163,7 @@ import {
   shouldApplyOpenOnlyStatusFilter,
 } from '../lib/ticketStatusFilter';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
-import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
+import { assertTicketDestinationAllowed, authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
 import { addTicketResourceCore, publishTicketResourceEvent } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import { assertBoardAcceptsTickets } from './ticketBoardGuards';
 import { getSlaCancellationHook, registerSlaCancellationHook } from '../lib/slaIntegrationHooks';
@@ -1601,37 +1602,11 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       // mismatch (D3).
       await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
 
-      // Validate location belongs to the client if provided
-      if ('location_id' in updateData && updateData.location_id) {
-        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
-        const location = await tenantScopedTable(trx, 'client_locations', tenant)
-          .where({
-            location_id: updateData.location_id,
-            client_id: clientId
-          })
-          .first();
-
-        if (!location) {
-          throw new Error('Invalid location: Location does not belong to the selected client');
-        }
-      }
-
-      // A billing profile decides which invoice this ticket's charges land on,
-      // so one belonging to another client is a billing error, not a UI slip
-      // (F051).
-      if ('billing_profile_id' in updateData && updateData.billing_profile_id) {
-        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
-        const profile = await tenantScopedTable(trx, 'client_billing_profiles', tenant)
-          .where({
-            billing_profile_id: updateData.billing_profile_id,
-            client_id: clientId
-          })
-          .first();
-
-        if (!profile) {
-          throw new Error('Invalid billing profile: Profile does not belong to the selected client');
-        }
-      }
+      // Destination scope and client ownership of the linked records; values the patch omits that belong to
+      // another client are cleared with the change.
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
 
       // Check if we're updating the assigned_to field. An explicit `undefined`
       // is knex's "leave this column alone", so it must not count as a change —
@@ -1904,6 +1879,9 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>
         value !== undefined && JSON.stringify(value) !== JSON.stringify(currentTicket[field])
       );
+      // A client change also records what it did to the linked placement. Activity row only: the event payloads
+      // keep their fields.
+      const placementChanges = await buildClientChangeDiff(trx, tenant, currentTicket, updateData);
       if (hasChangedTicketFields) {
         await writeTicketActivity(trx, {
           tenant,
@@ -1913,7 +1891,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
           source: TICKET_ACTIVITY_SOURCE.UI,
           occurredAt: occurredAt,
-          changes: structuredChanges,
+          changes: { ...structuredChanges, ...placementChanges },
         });
       }
 

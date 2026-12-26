@@ -3302,6 +3302,8 @@
       "subcategory": "Unterkategorie",
       "client": "Kunde",
       "contact": "Kontakt",
+      "location": "Standort",
+      "billingProfile": "Abrechnungsprofil",
       "dueDate": "Fälligkeitsdatum",
       "responseState": "Antwortstatus",
       "closedAt": "Geschlossen am",
