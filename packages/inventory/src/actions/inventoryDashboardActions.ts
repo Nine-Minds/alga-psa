@@ -457,7 +457,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     const effectiveTimeZone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
     const today = toCalendarDateStringInTimeZone(new Date(), effectiveTimeZone);
     const overdueVendorReturnRows = rmaReadScope.allowed
-      ? await queryOverdueAdvanceVendorReturns(trx, tenant, today)
+      ? await queryOverdueAdvanceVendorReturns(trx, tenant, scope, today)
       : [];
     const readableOverdueVendorReturns = await filterReadableRmaCases(trx, tenant, user, overdueVendorReturnRows, rmaReadScope);
     // Feeders, backorders and at-risk status all come from purchase orders.

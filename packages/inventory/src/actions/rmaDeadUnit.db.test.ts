@@ -45,8 +45,11 @@ import {
 import { openCustody } from '@alga-psa/assets/lib/custody/openCustody';
 import { recordCustodyEventInTransaction } from '@alga-psa/assets/lib/custody/service';
 import { queryOverdueAdvanceVendorReturns } from '../lib/dashboardQueries';
+import type { ReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
+
+const UNRESTRICTED = { narrowed: false, narrowAnchors: () => undefined } as unknown as ReportClientScope;
 
 let knex: Knex;
 let LOCATION: string;
@@ -579,14 +582,14 @@ describe('shared dead_unit_owed status: stock track vs warranty track', () => {
     await knex('rma_cases').where({ tenant: holder.tenant, rma_id: onTime.rmaId }).update({ return_by: tomorrow });
     await knex('rma_cases').where({ tenant: holder.tenant, rma_id: resolved.rmaId }).update({ return_by: yesterday, status: 'closed', closed_at: knex.fn.now() });
 
-    const rows = await queryOverdueAdvanceVendorReturns(knex, holder.tenant, localToday);
+    const rows = await queryOverdueAdvanceVendorReturns(knex, holder.tenant, UNRESTRICTED, localToday);
     const byId = new Map(rows.map((row) => [row.rma_id, row]));
     expect(byId.get(overdue.rmaId)).toMatchObject({ rma_number: expect.stringMatching(/^RMA-/), return_by: yesterday, overdue_days: 1 });
     expect(byId.get(dueToday.rmaId)).toMatchObject({ return_by: localToday, overdue_days: 0, days_until_due: 0 });
     expect(byId.get(approaching.rmaId)).toMatchObject({ return_by: inSevenDays, overdue_days: -7, days_until_due: 7 });
     expect(byId.has(outsideWindow.rmaId)).toBe(false);
     const otherTenant = await createInventoryTestTenant(knex);
-    expect(await queryOverdueAdvanceVendorReturns(knex, otherTenant, localToday)).toEqual([]);
+    expect(await queryOverdueAdvanceVendorReturns(knex, otherTenant, UNRESTRICTED, localToday)).toEqual([]);
     const otherClientId = randomUUID();
     await knex('clients').insert({ tenant: holder.tenant, client_id: otherClientId, client_name: 'Restricted customer', billing_cycle: 'monthly' });
     await knex('assets').where({ tenant: holder.tenant, asset_id: approaching.assetId }).update({ client_id: otherClientId });
@@ -594,7 +597,7 @@ describe('shared dead_unit_owed status: stock track vs warranty track', () => {
     holder.readScope = { user_type: 'client', clientId: CLIENT };
     const user = { user_id: holder.userId, ...holder.readScope };
     const scope = await resolveRmaReadScope(user);
-    const scopedRows = await queryOverdueAdvanceVendorReturns(knex, holder.tenant, localToday);
+    const scopedRows = await queryOverdueAdvanceVendorReturns(knex, holder.tenant, UNRESTRICTED, localToday);
     const visible = new Set((await filterReadableRmaCases(knex as any, holder.tenant, user, scopedRows, scope)).map((row) => row.rma_id));
     expect(visible.has(approaching.rmaId)).toBe(false);
     expect(visible.has(overdue.rmaId)).toBe(true);

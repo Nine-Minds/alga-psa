@@ -142,6 +142,8 @@ describe('inventory dashboard authorization (real DB)', () => {
   let getInventoryDashboardData: any;
   let viewer: any;
   let limitedToAlpha: any;
+  let limitedToAlphaByClientRule: any;
+  let limitedToAlphaByAssetRule: any;
   let limitedToNone: any;
 
   const alpha = { id: randomUUID(), name: 'Aurora Alpha Labs' };
@@ -223,15 +225,18 @@ describe('inventory dashboard authorization (real DB)', () => {
     await insert('rma_cases', { rma_id: rmaId, service_id: service.serial, opened_at: now(), ...row });
   }
 
-  async function restrictedUser(label: string, clientIds: string[]): Promise<any> {
+  /**
+   * `client` limits the dashboard's client scope; `asset` limits what the vendor-return rows' asset check lets
+   * through. A real bundle may carry either rule without the other.
+   */
+  async function restrictedUser(label: string, clientIds: string[], resourceTypes = ['client', 'asset']): Promise<any> {
     const userId = await createUser(db, tenant, {
       email: `dash-${label}-${randomUUID().slice(0, 8)}@example.com`, first_name: label, last_name: 'Restricted',
     });
     const bundle = await createAuthorizationBundle(db, {
       tenant, name: `dash-${label}-${randomUUID().slice(0, 6)}`, actorUserId: viewer.user_id,
     });
-    // `client` limits the report scope; `asset` is what the vendor-return rows are filtered by.
-    for (const resourceType of ['client', 'asset']) {
+    for (const resourceType of resourceTypes) {
       await upsertBundleRule(db, {
         tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType, action: 'read',
         templateKey: 'selected_clients', config: { selectedClientIds: clientIds }, actorUserId: viewer.user_id,
@@ -445,6 +450,8 @@ describe('inventory dashboard authorization (real DB)', () => {
     }
 
     limitedToAlpha = await restrictedUser('alpha', [alpha.id]);
+    limitedToAlphaByClientRule = await restrictedUser('alpha-client-rule', [alpha.id], ['client']);
+    limitedToAlphaByAssetRule = await restrictedUser('alpha-asset-rule', [alpha.id], ['asset']);
     limitedToNone = await restrictedUser('none', []);
   }
 
@@ -471,6 +478,8 @@ describe('inventory dashboard authorization (real DB)', () => {
   };
   const kinds = (result: any) => [...new Set(result.attention.map((item: any) => item.kind))].sort();
   const item = (result: any, kind: string) => result.attention.find((row: any) => row.kind === kind);
+  const vendorReturns = (result: any) =>
+    result.attention.filter((row: any) => row.kind === 'rma_vendor_return').map((row: any) => row.name).sort();
   const vanJobs = (result: any) => {
     const byLocation = (locationId: string) =>
       result.attention.find((row: any) => row.id === `van-${service.qty}-${locationId}`)?.params.jobs_today;
@@ -597,6 +606,7 @@ describe('inventory dashboard authorization (real DB)', () => {
     const result = await load(EVERY_PERMISSION, limitedToAlpha);
 
     expectNoBravo(result);
+    expect(vendorReturns(result)).toEqual(['ALF-ADV']);
     expect(result.unbilled).toMatchObject({
       total: 247_500,
       top_so: { so_number: 'ALF-SO-STOCK', amount: 111_100 },
@@ -627,6 +637,21 @@ describe('inventory dashboard authorization (real DB)', () => {
     });
     expect(item(result, 'dead_stock')).toBeUndefined();
     expect(item(result, 'stock_low')).toBeDefined();
+  });
+
+  it('5a. hides another client’s vendor return from a viewer restricted only by a client rule', async () => {
+    const result = await load(EVERY_PERMISSION, limitedToAlphaByClientRule);
+
+    expect(vendorReturns(result)).toEqual(['ALF-ADV']);
+    expectNoBravo(result);
+  });
+
+  it('5b. keeps the asset check on vendor returns for a viewer restricted only by an asset rule', async () => {
+    const result = await load(EVERY_PERMISSION, limitedToAlphaByAssetRule);
+
+    expect(vendorReturns(result)).toEqual(['ALF-ADV']);
+    // No client rule, so the client-scoped sections stay tenant-wide.
+    expect(result.rma_receivables.total).toBe(135_400);
   });
 
   it('6. finds a restricted viewer’s deployment behind three earlier ones for another client', async () => {

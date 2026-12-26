@@ -260,8 +260,6 @@ export async function queryDeployments(
 /* ------------------------------ D2 price creep ------------------------------ */
 
 export interface PriceCreep {
-  /** Σ at-risk across SOs and quotes. */
-  total_at_risk: number;
   so: Array<{ so_id: string; so_number: string; at_risk: number }>;
   quotes: { count: number; at_risk: number; numbers: string[] };
 }
@@ -1046,8 +1044,17 @@ export interface OverdueAdvanceVendorReturn {
   days_until_due: number;
 }
 
-/** Advance-track claims awaiting dead-unit shipment, overdue or due within the next seven calendar days. */
-export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, today: string): Promise<OverdueAdvanceVendorReturn[]> {
+/**
+ * Advance-track claims awaiting dead-unit shipment, overdue or due within the next seven calendar days.
+ * Every row is a claim on an asset, so one naming no client is not the MSP's own stock: it is hidden from a
+ * client-restricted viewer. Callers still apply the asset read check on top.
+ */
+export async function queryOverdueAdvanceVendorReturns(
+  db: Db,
+  tenant: string,
+  scope: ReportClientScope,
+  today: string,
+): Promise<OverdueAdvanceVendorReturn[]> {
   return db('rma_cases as r')
     .where({ 'r.tenant': tenant, 'r.rma_type': 'advance_replacement' })
     .whereIn('r.status', ['replaced', 'repaired'])
@@ -1057,6 +1064,7 @@ export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, t
     .whereNotNull('r.asset_id')
     .whereNotNull('r.return_by')
     .whereRaw("r.return_by <= ?::date + interval '7 days'", [today])
+    .modify((q) => limitToClients(q, scope, 'rma_cases', 'r'))
     .orderBy('r.return_by', 'asc')
     .select<OverdueAdvanceVendorReturn[]>(
       'r.rma_id as rma_id', 'r.rma_number as rma_number', 'r.rma_reference as rma_reference',
