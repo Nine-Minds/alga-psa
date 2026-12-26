@@ -404,7 +404,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Four ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -413,6 +413,7 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |

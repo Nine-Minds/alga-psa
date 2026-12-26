@@ -814,7 +814,11 @@ data on a screen. The rules and values are in
 | Card | Scope | Status |
 |---|---|---|
 | 1 | Named sizes and spacing steps for the whole product, shared controls and both shells read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
-| 2–5 | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
+| Settings layout | General, Users, Teams, Language, Appearance, Client portal, Price books, Pricing policies, Time entry, Notifications, Email, Experimental features, and the page frame of every settings tab | Implemented |
+| Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Planned |
+| Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Planned |
+| Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Planned |
+| Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
 ### Chosen values
 
@@ -828,7 +832,10 @@ data on a screen. The rules and values are in
 - When a screen's own size disagrees with the shared one, the shared one wins and the
   screen's override is deleted.
 - Settings sections put the title and description at the left and the controls at the
-  right, tables included.
+  right, tables included. The heading stands above only when a table hides a column at the
+  right in a 1440 px window, or for two panes side by side.
+- A settings page has no card around all its groups. The title and the sentence of that card
+  are the page title and subtitle (operator, 2026-12-26).
 - The ticket title that appears on scroll stands in the top row, not on a line of its own. It
   takes the width that is left, and a narrow row does not show it.
 - Client cards stand in `CardColumns`, 12, 24, 36 or 48 to a page. The other card grids take it
@@ -854,5 +861,36 @@ data on a screen. The rules and values are in
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
-| Old section layout | Price books and pricing policies tabs in billing settings |
+| Old section layout | The settings screens of cards A, B and C, counted below. They already have the new page frame, except SLA, Security, License, the profile and account screens and the portal |
 | Own control sizes | Extension iframes |
+
+### Settings screens and tabs
+
+91 screens and tabs, 29 moved. Security (10 tabs) and License are not in the 91 and
+belong to card C.
+
+| Area | Screens and tabs | Moved | Card |
+|---|---|---|---|
+| Billing: general, cost rates, numbering, payments | 4 | 4 | 1 |
+| Billing: price books, pricing policies | 2 | 2 | Settings layout |
+| General, Users, Teams, Language, Appearance, Client portal | 6 | 6 | Settings layout |
+| Time entry: time period settings, time periods | 2 | 2 | Settings layout |
+| Notifications: settings, email templates, email branding, email categories, telemetry, internal categories | 6 | 6 | Settings layout |
+| Notifications, second copy at `/msp/settings/notifications` | 5 | 5 | Settings layout |
+| Email: inbound, outbound, quarantine queue | 3 | 3 | Settings layout |
+| Experimental features | 1 | 1 | Settings layout |
+| Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 0 | A |
+| Secrets 1, Imports and exports 2, Integrations 10, Entra 1, Extensions 5, MCP server 1 | 20 | 0 | B |
+| MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 0 | C |
+
+The heading stands above the content on Price books, Pricing policies, Email branding and
+the quarantine queue. The lists on Users and Teams stand on the page without a card, because
+the title of their card became the page title.
+
+Smaller follow-ups:
+
+- Fold `/msp/settings/notifications` into the Notifications tab. They show the same components.
+- Use one way of saving per screen. Billing general and Client portal save some groups on
+  change and others with a button.
+- Derive the settings menu and the tab registry from one list
+  (`settings-tabs-twice` in the [ledger](leverage-ledger.md)).
