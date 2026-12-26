@@ -1373,5 +1373,15 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
     "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/EmailOAuthState",
+    "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/EmailOAuthState",
+    "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
   }
 ]
