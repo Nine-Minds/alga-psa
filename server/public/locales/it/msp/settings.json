@@ -2842,6 +2842,7 @@
         "recurring_tickets": "Ticket ricorrenti",
         "ticket_followers": "Osservatori, collegamenti e raggruppamenti dei ticket",
         "comment_time": "Collegamenti tra commenti dei ticket e inserimenti ore",
+        "ticket_conversations": "Conversazioni dei ticket con nome",
         "board_rules": "Regole di chiusura, notifica ed escalation dei ticket",
         "canned_responses": "Risposte predefinite",
         "surveys": "Sondaggi e risposte",

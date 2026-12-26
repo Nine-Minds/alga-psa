@@ -136,6 +136,7 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/notifications/boardUnassignedEscalationSweep.ts', DISPLAY_JOIN],
+  ['shared/lib/projects/projectTaskWriteCore.ts', `${DISPLAY_JOIN} (the priority name of a deleted project task)`],
 ]);
 
 /** Files that may write a ticket's board-owned fields directly. */

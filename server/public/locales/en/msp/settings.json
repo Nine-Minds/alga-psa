@@ -2842,6 +2842,7 @@
         "recurring_tickets": "Recurring tickets",
         "ticket_followers": "Ticket watchers, links and bundles",
         "comment_time": "Links between ticket comments and time entries",
+        "ticket_conversations": "Named ticket conversations",
         "board_rules": "Ticket closing, notification and escalation rules",
         "canned_responses": "Canned responses",
         "surveys": "Surveys and responses",

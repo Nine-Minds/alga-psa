@@ -137,9 +137,12 @@ use the same values in your application.
 | Products and prices | retrieve (create them with the `product` and `price` seeders) |
 | Subscriptions | list, retrieve, update, cancel (create them through Checkout or the `subscription` seeder) |
 | Invoices | proration preview |
-| Webhook endpoints | create, list, retrieve, update, delete |
+| Webhook endpoints | create, list, retrieve, update, delete (`connect` scoping supported) |
+| Connect accounts | create, list, retrieve (incl. `GET /v1/account` and `Stripe-Account`), update, delete, reject, login links |
+| Connect capabilities | list, retrieve, update (`capability.updated` + `account.updated` webhooks) |
+| AccountLinks | create (`account_onboarding` / `account_update`), single-use 5-minute hosted onboarding with `return_url` & `refresh_url` |
 
-Connect, refunds, disputes and payouts are not emulated. Calls outside this table
+Refunds, disputes and payouts are not emulated. Calls outside this table
 fail.
 
 ## Network access

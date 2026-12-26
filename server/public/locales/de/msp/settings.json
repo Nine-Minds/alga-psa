@@ -2842,6 +2842,7 @@
         "recurring_tickets": "Wiederkehrende Tickets",
         "ticket_followers": "Ticketbeobachter, Verknüpfungen und Bündel",
         "comment_time": "Verknüpfungen zwischen Ticket-Kommentaren und Zeiteinträgen",
+        "ticket_conversations": "Benannte Ticket-Unterhaltungen",
         "board_rules": "Regeln für Ticketabschluss, Benachrichtigung und Eskalation",
         "canned_responses": "Textbausteine",
         "surveys": "Umfragen und Antworten",

@@ -7,14 +7,18 @@ import {
   projectTaskDependencyBlockedEventPayloadSchema,
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
+  projectTaskUnassignedEventPayloadSchema,
+  EventSchemas,
 } from '@alga-psa/event-schemas';
 import {
   buildProjectTaskAssignedPayload,
   buildProjectTaskCompletedPayload,
   buildProjectTaskCreatedPayload,
+  buildProjectTaskDeletedPayload,
   buildProjectTaskDependencyBlockedPayload,
   buildProjectTaskDependencyUnblockedPayload,
   buildProjectTaskStatusChangedPayload,
+  buildProjectTaskUnassignedPayload,
 } from '../projectTaskEventBuilders';
 
 describe('projectTaskEventBuilders', () => {
@@ -136,5 +140,59 @@ describe('projectTaskEventBuilders', () => {
     );
 
     expect(projectTaskDependencyUnblockedEventPayloadSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it('builds PROJECT_TASK_UNASSIGNED payloads compatible with schema', () => {
+    const payload = buildWorkflowPayload(
+      buildProjectTaskUnassignedPayload({
+        projectId,
+        taskId,
+        previousAssignedToId: '3b99a3a6-85b7-4c8f-bd37-4b6b5c7d0d2d',
+        previousAssignedToType: 'user',
+        unassignedByUserId: actorUserId,
+        unassignedAt: new Date(occurredAt),
+      }),
+      ctx
+    );
+
+    expect(projectTaskUnassignedEventPayloadSchema.safeParse(payload).success).toBe(true);
+    expect(payload).toMatchObject({ unassignedAt: occurredAt, previousAssignedToType: 'user' });
+  });
+
+  it('builds PROJECT_TASK_DELETED payloads that carry the task as it was', () => {
+    const task = {
+      taskId,
+      taskName: 'Kickoff',
+      description: null,
+      wbsCode: '1.1.1',
+      projectId,
+      projectName: 'Rollout',
+      clientId: null,
+      clientName: null,
+      phaseId: '3b99a3a6-85b7-4c8f-bd37-4b6b5c7d0d2d',
+      phaseName: 'Phase 1',
+      statusId: null,
+      statusName: 'To Do',
+      isClosed: false,
+      assignedTo: null,
+      assignedToName: null,
+      assignedTeamId: null,
+      estimatedHours: 60,
+      actualHours: null,
+      startDate: null,
+      dueDate: occurredAt,
+      priorityId: null,
+      priorityName: null,
+    };
+    const payload = buildProjectTaskDeletedPayload({ tenantId, task, deletedByUserId: actorUserId, deletedAt: occurredAt });
+    const event = {
+      id: '0f3f8d0c-6f0e-4d52-a5b2-7f4f7b8f6d11',
+      eventType: 'PROJECT_TASK_DELETED',
+      timestamp: occurredAt,
+      payload,
+    };
+
+    expect(EventSchemas.PROJECT_TASK_DELETED.safeParse(event).error).toBeUndefined();
+    expect(payload).toMatchObject({ projectId, taskId, phaseId: task.phaseId, userId: actorUserId, task });
   });
 });

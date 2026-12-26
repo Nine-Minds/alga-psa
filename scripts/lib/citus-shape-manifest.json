@@ -255,6 +255,7 @@
     "contracts": "distributed",
     "conversation_file_publications": "distributed",
     "conversation_files": "distributed",
+    "conversations": "distributed",
     "count_lines": "distributed",
     "count_sessions": "distributed",
     "countries": "reference",

@@ -40,6 +40,7 @@ import {
   getPreviewSampleScenarioById,
   INVOICE_PREVIEW_SAMPLE_SCENARIOS,
 } from './preview/sampleScenarios';
+import { translateSampleScenario } from './preview/sampleScenarioText';
 import { overlayInvoiceSampleTenant } from './preview/tenantBrandingOverlay';
 import type { TenantParty } from '../../lib/adapters/tenantPartyAdapter';
 
@@ -407,7 +408,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                   id="invoice-designer-preview-sample-select"
                   options={INVOICE_PREVIEW_SAMPLE_SCENARIOS.map((scenario) => ({
                     value: scenario.id,
-                    label: scenario.label,
+                    label: translateSampleScenario(t, scenario).label,
                   }))}
                   value={activeSample?.id ?? ''}
                   onValueChange={(value: string) => dispatch({ type: 'set-sample', sampleId: value })}
@@ -416,7 +417,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
               </div>
               {activeSample && (
                 <p className="text-xs text-slate-500" data-automation-id="invoice-designer-preview-sample-description">
-                  {activeSample.description}
+                  {translateSampleScenario(t, activeSample).description}
                 </p>
               )}
             </div>

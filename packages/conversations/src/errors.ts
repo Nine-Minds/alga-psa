@@ -1,0 +1,21 @@
+import type { ConversationErrorCode } from './types';
+
+const MESSAGES: Record<ConversationErrorCode, string> = {
+  CONVERSATION_UNAVAILABLE: 'This feature is not available.',
+  INVALID_CONVERSATION: 'The conversation is not valid.',
+  CONVERSATION_NOT_FOUND: 'The conversation is not available.',
+  CONVERSATION_FORBIDDEN: 'You do not have permission to change this conversation.',
+  CONVERSATION_NOT_SUPPORTED: 'Conversations are not supported on this record yet.',
+  CONVERSATION_KIND_UNAVAILABLE: 'This kind of conversation is not available.',
+  CONVERSATION_AUDIENCE_NOT_ALLOWED: 'This audience is not allowed for this conversation.',
+  CONVERSATION_OPERATION_CONFLICT: 'This operation was already used for a different request.',
+};
+
+/** Messages are fixed: they never echo tenant, owner or conversation details. */
+export class ConversationError extends Error {
+  constructor(public readonly code: ConversationErrorCode) {
+    super(MESSAGES[code]);
+    this.name = 'ConversationError';
+  }
+}
+export const isConversationError = (error: unknown): error is ConversationError => error instanceof ConversationError;

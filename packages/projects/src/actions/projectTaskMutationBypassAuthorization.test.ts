@@ -77,6 +77,13 @@ vi.mock('@alga-psa/db', () => ({
     },
   }),
 }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  moveProjectTaskStatus: async (_trx: unknown, _tenant: string, _actor: unknown, move: { statusMappingId: string }) => {
+    state.writes.push('project_tasks:update');
+    Object.assign(state.task, { project_status_mapping_id: move.statusMappingId, order_key: 'a1' });
+    return { task: { ...state.task } };
+  },
+}));
 vi.mock('../models/projectTask', () => ({ default: {
   getTaskById: async () => ({ ...state.task, assigned_to: 'u1' }),
   getTaskResources: async () => [],
@@ -107,7 +114,6 @@ vi.mock('../models/projectTask', () => ({ default: {
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async () => ({ ...state.phase }),
-  generateNextWbsCode: async () => '1.2',
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>

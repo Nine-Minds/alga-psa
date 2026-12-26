@@ -7,11 +7,6 @@ const source = readFileSync(resolve(__dirname, 'projectTask.ts'), 'utf8');
 describe('project task model tenant-scoped query contract', () => {
   it('uses structural tenant scoping for task, checklist, resource, and ticket-link roots', () => {
     expect(source).toContain("tenantScopedTable(knexOrTrx, 'project_tasks', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_task_dependencies', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_task_comments', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_task_comment_reactions', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'task_resources', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'task_checklist_items', tenant)");
     expect(source).toContain("tenantScopedTable(knexOrTrx, 'task_checklist_items', tenant)");
     expect(source).toContain("tenantScopedTable(knexOrTrx, 'task_resources', tenant)");
     expect(source).toContain("tenantScopedTable(knexOrTrx, 'project_ticket_links', tenant)");

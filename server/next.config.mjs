@@ -589,24 +589,8 @@ const nextConfig = {
     // regressed cold builds by +21 s. transpilePackages stays as a hint
     // that turbopack actually uses for fast-path resolution.
   ],
-  // Rewrites required for PostHog
-  async rewrites() {
-    return [
-      {
-        source: '/ingest/static/:path*',
-        destination: 'https://us-assets.i.posthog.com/static/:path*',
-      },
-      {
-        source: '/ingest/:path*',
-        destination: 'https://us.i.posthog.com/:path*',
-      },
-      {
-        source: '/ingest/decide',
-        destination: 'https://us.i.posthog.com/decide',
-      },
-    ];
-  },
-  // This is required to support PostHog trailing slash API requests
+  // Added for a PostHog proxy that no longer exists. Kept because removing it
+  // would start redirecting every URL that ends in a slash.
   skipTrailingSlashRedirect: true,
   webpack: (config, { isServer, dev }) => {
     if (dev && isServer) {
