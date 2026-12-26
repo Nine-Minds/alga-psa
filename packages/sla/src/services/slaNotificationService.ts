@@ -463,6 +463,8 @@ async function getRecipients(
 
     const escalationManagers = await escalationManagersQuery
       .where('em.board_id', context.boardId)
+      // A client user saved as manager must not receive ticket details.
+      .where('u.user_type', 'internal')
       .select(
         'u.user_id',
         'u.email',

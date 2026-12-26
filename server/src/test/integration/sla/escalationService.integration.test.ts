@@ -470,6 +470,26 @@ describe('SLA Escalation Service Integration Tests', () => {
     expect(data.notifications.email).toBe('skipped');
     expect(sendNotification).not.toHaveBeenCalled();
   });
+
+  it('escalates without attaching or notifying a client user saved as manager', async () => {
+    const clientUserId = await createUser(db, tenantId, {
+      email: `client-manager-${uuidv4().slice(0, 8)}@example.com`,
+      user_type: 'client',
+    });
+    const board = await createBoard(db, tenantId, 'Board With Client Manager', assigneeUserId);
+    await createEscalationManager(db, tenantId, board, clientUserId, 1);
+    const ticketId = await newTicket(board);
+
+    const result = await runCommitted((trx) => escalateTicket(trx, tenantId, ticketId, 1));
+    expect(result.success).toBe(true);
+    expect(result.managerId).toBeNull();
+
+    const after = await tenantTable(db, tenantId, 'tickets').where({ ticket_id: ticketId }).first();
+    expect(after).toMatchObject({ escalated: true, escalation_level: 1 });
+    expect(await tenantTable(db, tenantId, 'ticket_resources').where({ ticket_id: ticketId })).toHaveLength(0);
+    expect(await tenantTable(db, tenantId, 'internal_notifications').where({ user_id: clientUserId })).toHaveLength(0);
+    expect(sendNotification).not.toHaveBeenCalled();
+  });
 });
 
 // ==========================================================================
