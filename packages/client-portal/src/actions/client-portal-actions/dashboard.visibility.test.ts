@@ -124,7 +124,7 @@ describe('client portal dashboard visibility enforcement', () => {
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsQuery,
       expect.objectContaining({ visibleBoardIds: ['board-1'] }),
-      { boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id', billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes' }
+      { boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id', billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes', contactGroupColumn: 'tickets.contact_group_id' }
     );
     expect(metrics.openTickets).toBe(4);
   });
@@ -321,7 +321,8 @@ it.each([false, true])('dashboard count and activity exclude sibling/NULL ticket
   hasBillingReadPermissionMock.mockImplementation(async () => true);
   const { applyTicketVisibilityFilter } = await import('../../../../tickets/src/lib/clientPortalVisibility');
   applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
-  getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-1'] });
+  // No group ids: the row stand-in below cannot evaluate the OR a contact group adds.
+  getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: [], visibleBoardIds: ['board-1'] });
   withTransactionMock.mockImplementation(async (_db, callback) => callback(Object.assign((table: string) => {
     if (table === 'contacts') return chain([{ client_id: 'client-1', contact_name_id: 'contact-1' }]);
     if (table === 'tickets') return chain([

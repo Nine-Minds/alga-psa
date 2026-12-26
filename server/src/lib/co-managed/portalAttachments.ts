@@ -31,7 +31,7 @@ async function withPortalComment<T>(db: Knex, inputActor: CoManagedSessionActor,
     if (!contact || contact.is_inactive === true) deny();
     const visibility = await getClientContactVisibilityContext(trx, actor.tenant, user.contact_id);
     if (!await owner.table('tickets as t').where({ 't.ticket_id': ticketId, 't.client_id': visibility.clientId })
-      .modify(query => applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id' }))
+      .modify(query => applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', contactGroupColumn: 't.contact_group_id' }))
       .forShare().first('t.ticket_id')) deny();
     const query = owner.table('comments as c').where({ 'c.ticket_id': ticketId, 'c.thread_id': threadId, 'c.comment_id': commentId });
     owner.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { on: join => join.andOn('t.ticket_id', '=', 'c.ticket_id') });

@@ -345,6 +345,7 @@ function toTicketAuthorizationRecord(
     // `undefined` (column not selected) can never satisfy a profile grant.
     billingProfileId: ticket.billing_profile_id,
     watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+    contactGroupId: ticket.contact_group_id ?? null,
     teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
   };
 }
@@ -542,7 +543,7 @@ async function decideTicketReadTargets(
   const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
   if (ids.length === 0) return [];
   const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereIn('t.ticket_id', ids)
-    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
+    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
   return decideTicketReadTargetsFromRows(trx, context, ids, rows);
 }
 
@@ -1319,6 +1320,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           't.assigned_to',
           't.board_id',
           't.assigned_team_id',
+          't.contact_group_id',
           't.billing_profile_id',
           't.attributes'
         );
@@ -1345,6 +1347,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
             'mt.assigned_to',
             'mt.board_id',
             'mt.assigned_team_id',
+            'mt.contact_group_id',
             'mt.billing_profile_id',
             'mt.attributes'
           );
@@ -1355,13 +1358,13 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         })()
         : null;
 
-      // `billing_profile_id` and `attributes` (the watch list) are selected only
-      // so the visibility predicate can see them; they are not part of the bundle
-      // payload and must not reach the client.
-      const withoutAuthorizationOnlyColumns = <T extends { attributes?: unknown; billing_profile_id?: unknown }>(
+      // `billing_profile_id`, `contact_group_id` and `attributes` (the watch list)
+      // are selected only so the visibility predicate can see them; they are not
+      // part of the bundle payload and must not reach the client.
+      const withoutAuthorizationOnlyColumns = <T extends { attributes?: unknown; billing_profile_id?: unknown; contact_group_id?: unknown }>(
         row: T
-      ): Omit<T, 'attributes' | 'billing_profile_id'> => {
-        const { attributes: _attributes, billing_profile_id: _billingProfileId, ...rest } = row;
+      ): Omit<T, 'attributes' | 'billing_profile_id' | 'contact_group_id'> => {
+        const { attributes: _attributes, billing_profile_id: _billingProfileId, contact_group_id: _contactGroupId, ...rest } = row;
         return rest;
       };
       const bundleChildren = bundleChildReads
@@ -1534,6 +1537,7 @@ export const getTicketPartyDisplayTags = withAuth(async (
           't.client_id',
           't.board_id',
           't.contact_name_id',
+          't.contact_group_id',
           't.billing_profile_id',
           't.attributes',
           't.assigned_team_id'
@@ -1698,7 +1702,7 @@ async function countReadableTickets(
     return Number((row as { count?: string | number } | undefined)?.count ?? 0);
   }
   const rows = await list.builder.clone().clearSelect().clearOrder()
-    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes');
+    .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes');
   return (await authorizeTicketReads(trx, list.authorizationContext, rows)).length;
 }
 
@@ -2444,7 +2448,7 @@ export const getTicketsForList = withAuth(async (
         .clearSelect()
         .select(
           't.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id',
-          't.board_id', 't.assigned_team_id', 't.billing_profile_id',
+          't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id',
           trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes")
         )
         .limit(normalizedPageSize)
@@ -2570,7 +2574,7 @@ export const getAllMatchingTicketIds = withAuth(async (
               .clone()
               .clearSelect()
               .clearOrder()
-              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
+              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
           );
 
       const ticketIds: Array<string | null | undefined> = rows.map((row: { ticket_id?: string | null }) => row.ticket_id);
@@ -2629,7 +2633,7 @@ export const getTicketChangeCounts = withAuth(async (
       const matchingRows = authorizedQuery.supported
         ? await scoped.builder.clone().clearSelect().clearOrder().select('t.ticket_id')
         : await filterAuthorizedTickets(trx, context, await baseQuery.clone().clearSelect().clearOrder()
-          .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes'));
+          .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes'));
       const matching = new Set<string>(matchingRows.map((row: { ticket_id?: string }) => row.ticket_id).filter((id: string | undefined): id is string => Boolean(id)));
       const loaded = new Set(loadedTicketIds.filter((id: string) => typeof id === 'string'));
       const asOf = Date.now();
@@ -2807,7 +2811,7 @@ export const getTicketBoardIds = withAuth(async (
             authorizationContext,
             await tenantScopedTable(trx, 'tickets as t', tenant)
               .whereIn('t.ticket_id', uniqueIds)
-              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
+              .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"))
           );
 
       return rows
@@ -4863,7 +4867,7 @@ export const getAdjacentTicketIds = withAuth(async (
     }
 
     const orderedRows = await applyTicketListSort(
-      baseQuery.clone().clearSelect().select('t.ticket_id', 't.ticket_number', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes'),
+      baseQuery.clone().clearSelect().select('t.ticket_id', 't.ticket_number', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes'),
       tenant,
       validatedFilters
     );
