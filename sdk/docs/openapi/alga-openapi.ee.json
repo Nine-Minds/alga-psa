@@ -154160,7 +154160,7 @@
       },
       "post": {
         "summary": "Upload a ticket document",
-        "description": "Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+        "description": "Uploads a file as a document attachment to a ticket. Requires the ticket update permission and a document create permission (`document:create`, or `ticket_attachment:create`); without one the request is refused with 403 before the file is read, and a request acting for a user needs both identities to qualify. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
         "tags": [
           "Work Management v1"
         ],
