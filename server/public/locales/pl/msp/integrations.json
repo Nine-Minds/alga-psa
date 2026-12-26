@@ -3103,7 +3103,9 @@
           "disconnectUnexpected": "Podczas odłączania wystąpił nieoczekiwany błąd.",
           "orgSyncFailed": "Synchronizacja organizacji nie powiodła się.",
           "deviceSyncFailed": "Synchronizacja urządzeń nie powiodła się.",
-          "reconnectUnknownRegion": "Zapisany adres URL instancji NinjaOne nie pasuje do żadnego znanego regionu, więc nie można rozpocząć ponownego łączenia. Rozłącz, a następnie połącz ponownie."
+          "reconnectUnknownRegion": "Zapisany adres URL instancji NinjaOne nie pasuje do żadnego znanego regionu, więc nie można rozpocząć ponownego łączenia. Rozłącz, a następnie połącz ponownie.",
+          "webhookNotSystemAdministrator": "NinjaOne jest połączone, ale konfiguracja webhooka nie powiodła się, ponieważ tylko administrator systemu NinjaOne może konfigurować webhooki. Administrator systemu NinjaOne musi połączyć ponownie.",
+          "webhookRegistration": "NinjaOne jest połączone, ale konfiguracja webhooka nie powiodła się. Połącz ponownie, aby spróbować jeszcze raz."
         },
         "compliance": {
           "actions": {

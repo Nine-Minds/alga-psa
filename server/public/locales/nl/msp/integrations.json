@@ -3091,7 +3091,9 @@
           "disconnectUnexpected": "Er is een onverwachte fout opgetreden tijdens het loskoppelen.",
           "orgSyncFailed": "Organisatiesynchronisatie mislukt.",
           "deviceSyncFailed": "Apparaatsynchronisatie mislukt.",
-          "reconnectUnknownRegion": "De opgeslagen NinjaOne-instantie-URL hoort bij geen bekende regio, waardoor opnieuw verbinden niet kan starten. Verbreek de verbinding en maak daarna opnieuw verbinding."
+          "reconnectUnknownRegion": "De opgeslagen NinjaOne-instantie-URL hoort bij geen bekende regio, waardoor opnieuw verbinden niet kan starten. Verbreek de verbinding en maak daarna opnieuw verbinding.",
+          "webhookNotSystemAdministrator": "NinjaOne is verbonden, maar het instellen van de webhook is mislukt omdat alleen een NinjaOne-systeembeheerder webhooks kan configureren. Een NinjaOne-systeembeheerder moet opnieuw verbinden.",
+          "webhookRegistration": "NinjaOne is verbonden, maar het instellen van de webhook is mislukt. Maak opnieuw verbinding om het nogmaals te proberen."
         },
         "compliance": {
           "actions": {

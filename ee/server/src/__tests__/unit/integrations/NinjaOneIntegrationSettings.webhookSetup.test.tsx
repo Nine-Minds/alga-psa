@@ -105,3 +105,53 @@ describe('NinjaOne settings: incomplete webhook setup', () => {
     expect(screen.getByText(/does not match a known region/)).toBeTruthy();
   });
 });
+
+describe('NinjaOne settings: webhook setup failed during authorization', () => {
+  beforeEach(() => {
+    (Object.values(actions) as Array<{ mockReset: () => void }>).forEach((fn) => fn.mockReset());
+    actions.getNinjaOneCredentialsStatus.mockResolvedValue({ hasCredentials: true, clientId: 'id' });
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState({}, '', '/');
+  });
+
+  const failureAlert = () => document.getElementById('ninjaone-webhook-failure-alert');
+
+  async function landWith(code: string, status: Record<string, unknown>) {
+    window.history.replaceState(
+      {}, '',
+      `/msp/settings?category=rmm&rmmProvider=ninjaone&ninjaone_status=success&webhook_error=${code}`,
+    );
+    await renderWithStatus(status);
+  }
+
+  it.each([
+    ['not_system_administrator', /A NinjaOne system administrator must reconnect/],
+    ['registration_failed', /webhook setup failed\. Reconnect to try again/],
+    ['anything else', /webhook setup failed\. Reconnect to try again/],
+  ])('says what happened for %s, and still says it after a refresh', async (code, message) => {
+    await landWith(code, { ...connected, webhook_setup_required: true });
+
+    expect(failureAlert()?.textContent).toMatch(message);
+    expect(failureAlert()?.textContent).toContain('NinjaOne is connected');
+    expect(document.getElementById('ninjaone-webhook-setup-alert')).not.toBeNull();
+    expect(document.getElementById('ninjaone-success-alert')).toBeNull();
+    expect(window.location.search).toBe('?category=rmm&rmmProvider=ninjaone');
+
+    const refresh = document.getElementById('ninjaone-refresh-status') as HTMLButtonElement;
+    await waitFor(() => expect(refresh.disabled).toBe(false));
+    fireEvent.click(refresh);
+    await waitFor(() => expect(actions.getNinjaOneConnectionStatus).toHaveBeenCalledTimes(2));
+    expect(failureAlert()?.textContent).toMatch(message);
+  });
+
+  it('offers Reconnect when an earlier registration still counts as set up', async () => {
+    await landWith('not_system_administrator', { ...connected, webhook_setup_required: false });
+
+    expect(failureAlert()).not.toBeNull();
+    expect(document.getElementById('ninjaone-webhook-setup-alert')).toBeNull();
+    expect(reconnectButton()).not.toBeNull();
+  });
+});

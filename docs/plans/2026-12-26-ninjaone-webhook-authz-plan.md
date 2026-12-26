@@ -6,6 +6,9 @@ Code read at `origin/main` `0e32eb5133`.
 
 This is the public copy. Passages marked as redacted are kept on the internal board.
 
+**Repair round.** NinjaOne refuses the header name this design first relied on. Section 2
+("Registration header and failures") describes what ships instead.
+
 ## 1. Defect: confirmed, and wider than reported
 
 The finding says legacy integrations without a secret accept unsigned webhooks.
@@ -60,6 +63,27 @@ calls `PUT /v2/webhook` with the URL `/api/webhooks/ninjaone?tenant=<uuid>` and 
 Registration failure is only logged. Disconnect removes both settings. The UI never shows the
 secret, so a manually configured webhook cannot have the right value.
 
+### Registration header and failures
+
+NinjaOne answers `PUT /v2/webhook` with 400 `invalid_header_name` for
+`X-Alga-Webhook-Secret`, so a registration that uses it never succeeds.
+
+- Alga now registers `Authorization: Bearer <secret>`. Registration and verification read one
+  shared definition. **Not yet tried against a real NinjaOne account:** its API description
+  gives `Authorization` as an example of a custom header but does not list the allowed names.
+- The route still accepts `X-Alga-Webhook-Secret` with the stored secret, for webhooks that
+  were registered with it, and the HMAC signature.
+- Nothing in front of the route rejects the header. The API-key middleware skips the route and
+  reads only `x-api-key`. The principal-key guard reads `Authorization: Bearer`, but acts only
+  on `pk.<kind>.<hex>` keys, which a webhook secret cannot match. Ingress configuration outside
+  this repository was not checked.
+- A failed registration keeps the connection. The callback adds `webhook_error` with a short
+  code to its redirect (`not_system_administrator` for 403, otherwise `registration_failed`),
+  and the settings card says that NinjaOne is connected but webhook setup failed. The redirect
+  now opens the NinjaOne card, and the message survives the status refresh.
+- A failed reconnect keeps an earlier registration and its secret, so the message does not
+  claim that updates have stopped.
+
 ### Request order after the change
 
 1. Read the raw body and the `tenant` query parameter.
@@ -89,16 +113,16 @@ verified context instead of doing its own lookup.
 
 | Installation | After the change |
 | --- | --- |
-| Secret stored, webhook registered | Works if NinjaOne sends the registered header |
-| Secret stored, registration failed | Rejected until reconnected |
-| No secret (connected before webhook secrets existed) | Rejected until reconnected |
+| Secret stored, webhook registered | Works if NinjaOne sends the registered header; both header forms are accepted |
+| Secret stored, registration failed | Rejected until a NinjaOne system administrator reconnects |
+| No secret (connected before webhook secrets existed) | Rejected until a NinjaOne system administrator reconnects |
 
-**Main rollout risk:** nothing has yet proved that NinjaOne sends the header or that stored
-secrets match. [Redacted: tracked internally.]
+**Main rollout risk:** nothing has yet proved that NinjaOne accepts an `Authorization` webhook
+header or sends it with deliveries. [Redacted: tracked internally.]
 Check one live tenant before release (section 6).
 
 [Redacted: tracked internally.] The production count of affected rows is
-unknown:
+tracked internally. The query:
 
 ```sql
 SELECT count(*) FILTER (WHERE coalesce(settings->>'webhookSecret','') = '') AS no_secret,
@@ -119,6 +143,7 @@ manual sync unless the tenant enabled it.
 - the NinjaOne settings card, with a Reconnect button
 
 Reconnecting reruns the callback, which already generates, registers and stores a secret.
+NinjaOne lets only a system administrator configure webhooks.
 Today the card offers Connect only when disconnected, so recovery means Disconnect, which
 deletes the saved client ID and secret. The new Reconnect button avoids that. It must use the
 integration's stored region, not the card's region selector, which is hidden while connected.
@@ -141,6 +166,8 @@ webhooks. Failing closed is safe without a backfill.
 | `ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx` | Warning and Reconnect button |
 | `packages/integrations/src/actions/integrationHealthActions.ts` | New health reason, NinjaOne only |
 | `packages/integrations/src/components/IntegrationHealthBanner.tsx` | Copy for the reason |
+| `ee/server/src/lib/integrations/ninjaone/webhooks/webhookRegistration.ts` | Register and verify `Authorization`; keep the older header; return why registration failed |
+| `ee/server/src/app/api/integrations/ninjaone/callback/route.ts` | Report a failed registration; open the NinjaOne card |
 | `server/public/locales/*/msp/{core,integrations}.json` | New strings in all locales |
 | Tests in section 5 | New and extended |
 
@@ -161,7 +188,7 @@ assert that the asset is unchanged and no event is published.
 | 2 | Secret empty or not a string | 401 | fails |
 | 3 | Secret stored, no credentials | 401 | fails |
 | 4 | Secret stored, wrong header, then wrong HMAC | 401 | fails |
-| 5 | Correct header, `NODE_DELETED` | 200, asset inactive | passes |
+| 5 | Older `X-Alga-Webhook-Secret` header, `NODE_DELETED` | 200, asset inactive | passes |
 | 6 | Correct HMAC over the raw body | 200 | passes |
 | 7 | Tenants A and B share an `organizationId`; A's secret with `?tenant=B` | 401, B unchanged | fails |
 | 8 | Same setup, A's secret with `?tenant=A` | only A changes | passes |
@@ -172,9 +199,14 @@ assert that the asset is unchanged and no event is published.
 Cases 5, 6 and 8 pass on main only because nothing is checked. They guard against a fix that
 rejects everyone.
 
+**Registration tests** (same file) run the OAuth callback with NinjaOne faked at the HTTP
+adapter. A delivery made with exactly the registered URL and headers is accepted; a missing,
+wrong or scheme-less `Authorization` is refused; a 400, a 403 or an exception keeps the
+connection, leaves `webhookRegisteredAt` unset and puts only a code in the redirect.
+
 **Unit tests:** the health reason appears for a missing secret or registration timestamp, not
 for a healthy or inactive integration or another provider. The settings card shows Reconnect
-in that state.
+in that state, and keeps the webhook failure message across a status refresh.
 
 **Runtime evidence:** repeat the section 1 requests on the rebuilt stack, plus one with the
 correct header, and capture the banner and settings card.
@@ -185,9 +217,9 @@ Decisions:
 
 1. **Recovery for affected tenants.** Recommended: banner plus Reconnect. Alternative: the
    automatic backfill suggested on the card, with the risks in section 3.
-2. **Live check before release.** Recommended: confirm on one real NinjaOne tenant that the
-   header arrives and matches. There is no NinjaOne emulator in the repo, so local tests
-   cannot establish this. Also check how NinjaOne reacts to repeated 401 responses.
+2. **Live check before release.** Required: confirm on one real NinjaOne tenant that the
+   `Authorization` header is accepted at registration, arrives and matches. There is no
+   NinjaOne emulator in the repo, so local tests cannot establish this. Also check how NinjaOne reacts to repeated 401 responses.
 3. **Severity and disclosure.** [Redacted: tracked internally.]
 
 Follow-ups, not in this change: [Redacted: tracked internally.]

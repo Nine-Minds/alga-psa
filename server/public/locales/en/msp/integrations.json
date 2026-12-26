@@ -3114,7 +3114,9 @@
           "disconnectUnexpected": "An unexpected error occurred while disconnecting.",
           "orgSyncFailed": "Organization sync failed.",
           "deviceSyncFailed": "Device sync failed.",
-          "reconnectUnknownRegion": "The saved NinjaOne instance URL does not match a known region, so reconnecting cannot start. Disconnect, then connect again."
+          "reconnectUnknownRegion": "The saved NinjaOne instance URL does not match a known region, so reconnecting cannot start. Disconnect, then connect again.",
+          "webhookNotSystemAdministrator": "NinjaOne is connected, but webhook setup failed because only a NinjaOne system administrator can configure webhooks. A NinjaOne system administrator must reconnect.",
+          "webhookRegistration": "NinjaOne is connected, but webhook setup failed. Reconnect to try again."
         },
         "compliance": {
           "actions": {

@@ -5,17 +5,29 @@
  * Webhooks are registered after OAuth authentication to enable real-time notifications.
  */
 
+import axios from 'axios';
 import crypto from 'crypto';
 import fs from 'fs';
 import { NinjaOneClient } from '../ninjaOneClient';
 import {
   WebhookConfiguration,
   NINJAONE_WEBHOOK_STATUS_CODES,
+  NinjaOneWebhookFailureReason,
 } from '../../../../interfaces/ninjaone.interfaces';
 import logger from '@alga-psa/core/logger';
 
-// Header name for webhook authentication
-const WEBHOOK_AUTH_HEADER = 'X-Alga-Webhook-Secret';
+// How a delivery carries the webhook secret. Registration and verification both
+// read these, so the two sides cannot drift.
+// NinjaOne refuses custom header names such as X-Alga-Webhook-Secret.
+const REGISTERED_CREDENTIAL = {
+  header: 'Authorization',
+  value: (secret: string) => `Bearer ${secret}`,
+};
+const WEBHOOK_CREDENTIALS = [
+  REGISTERED_CREDENTIAL,
+  // Still accepted for webhooks registered with this header. Never registered now.
+  { header: 'X-Alga-Webhook-Secret', value: (secret: string) => secret },
+];
 
 // Path to ngrok URL file (written by ngrok-sync container)
 const NGROK_URL_FILE = '/app/ngrok/url';
@@ -96,8 +108,8 @@ export function createWebhookConfig(
     // Add custom auth header for webhook verification
     headers: [
       {
-        name: WEBHOOK_AUTH_HEADER,
-        value: webhookSecret,
+        name: REGISTERED_CREDENTIAL.header,
+        value: REGISTERED_CREDENTIAL.value(webhookSecret),
       },
     ],
   };
@@ -113,7 +125,12 @@ export async function registerNinjaOneWebhook(
   client: NinjaOneClient,
   tenantId: string,
   webhookSecret?: string
-): Promise<{ success: boolean; webhookSecret: string; error?: string }> {
+): Promise<{
+  success: boolean;
+  webhookSecret: string;
+  error?: string;
+  reason?: NinjaOneWebhookFailureReason;
+}> {
   try {
     // Generate new secret if not provided
     const secret = webhookSecret || generateWebhookSecret();
@@ -150,6 +167,10 @@ export async function registerNinjaOneWebhook(
       success: false,
       webhookSecret: '',
       error: errorMessage,
+      // NinjaOne answers 403 when the authorizing user is not a system administrator.
+      reason: axios.isAxiosError(error) && error.response?.status === 403
+        ? 'not_system_administrator'
+        : 'registration_failed',
     };
   }
 }
@@ -188,40 +209,46 @@ export async function removeNinjaOneWebhook(
   }
 }
 
+function readHeader(
+  headers: Headers | Record<string, string | string[] | undefined>,
+  name: string
+): string | null {
+  if (headers instanceof Headers) {
+    return headers.get(name);
+  }
+  const value = headers[name] || headers[name.toLowerCase()];
+  return Array.isArray(value) ? value[0] : value || null;
+}
+
 /**
- * Verify a webhook request using the secret header
+ * Whether the request carries either credential header, right or wrong
+ */
+export function hasWebhookCredentialHeader(headers: Headers): boolean {
+  return WEBHOOK_CREDENTIALS.some(({ header }) => headers.has(header));
+}
+
+/**
+ * Verify a webhook request using its credential header
  */
 export function verifyWebhookRequest(
   headers: Headers | Record<string, string | string[] | undefined>,
   expectedSecret: string
 ): boolean {
-  let receivedSecret: string | null = null;
-
-  if (headers instanceof Headers) {
-    receivedSecret = headers.get(WEBHOOK_AUTH_HEADER);
-  } else {
-    const headerValue = headers[WEBHOOK_AUTH_HEADER] || headers[WEBHOOK_AUTH_HEADER.toLowerCase()];
-    receivedSecret = Array.isArray(headerValue) ? headerValue[0] : headerValue || null;
-  }
-
-  if (!receivedSecret || !expectedSecret) {
+  if (!expectedSecret) {
     return false;
   }
 
-  // Use timing-safe comparison to prevent timing attacks
-  try {
-    return crypto.timingSafeEqual(
-      Buffer.from(receivedSecret),
-      Buffer.from(expectedSecret)
-    );
-  } catch {
-    return false;
-  }
-}
+  return WEBHOOK_CREDENTIALS.some(({ header, value }) => {
+    const received = readHeader(headers, header);
+    if (!received) {
+      return false;
+    }
 
-/**
- * Get the webhook auth header name (for documentation/configuration)
- */
-export function getWebhookAuthHeaderName(): string {
-  return WEBHOOK_AUTH_HEADER;
+    // Use timing-safe comparison to prevent timing attacks
+    try {
+      return crypto.timingSafeEqual(Buffer.from(received), Buffer.from(value(expectedSecret)));
+    } catch {
+      return false;
+    }
+  });
 }

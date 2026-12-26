@@ -16,7 +16,7 @@ import {
   isWebhookTenantId,
   type NinjaOneWebhookIntegration,
 } from '../../../../lib/integrations/ninjaone/webhooks/webhookHandler';
-import { verifyWebhookRequest, getWebhookAuthHeaderName } from '../../../../lib/integrations/ninjaone/webhooks/webhookRegistration';
+import { verifyWebhookRequest, hasWebhookCredentialHeader } from '../../../../lib/integrations/ninjaone/webhooks/webhookRegistration';
 import { NinjaOneWebhookPayload } from '../../../../interfaces/ninjaone.interfaces';
 import { assertTenantTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 
@@ -26,7 +26,8 @@ export const runtime = 'nodejs';
 /**
  * Authenticate a webhook against the webhook secret of the tenant its URL
  * names. Two methods are accepted:
- * 1. Custom header (X-Alga-Webhook-Secret) - registered via NinjaOne webhook API
+ * 1. Credential header - `Authorization: Bearer <secret>`, as registered via the
+ *    NinjaOne webhook API, or the older X-Alga-Webhook-Secret
  * 2. HMAC signature (X-Ninja-Signature) - standard NinjaOne signature verification
  *
  * Returns null on any failure. The reason is logged here and never returned to
@@ -64,7 +65,7 @@ async function authenticateWebhook(
 
   if (!authenticated) {
     return reject(
-      signature || request.headers.get(getWebhookAuthHeaderName())
+      signature || hasWebhookCredentialHeader(request.headers)
         ? 'invalid_credentials'
         : 'missing_credentials'
     );

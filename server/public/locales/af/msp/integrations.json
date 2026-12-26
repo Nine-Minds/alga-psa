@@ -3114,7 +3114,9 @@
           "disconnectUnexpected": "’n Onverwagte fout het tydens ontkoppeling voorgekom.",
           "orgSyncFailed": "Organisasiesinchronisasie het misluk.",
           "deviceSyncFailed": "Toestelsinchronisasie het misluk.",
-          "reconnectUnknownRegion": "Die gestoorde NinjaOne-instansie-URL stem nie met ’n bekende streek ooreen nie, dus kan herkoppeling nie begin nie. Ontkoppel en koppel dan weer."
+          "reconnectUnknownRegion": "Die gestoorde NinjaOne-instansie-URL stem nie met ’n bekende streek ooreen nie, dus kan herkoppeling nie begin nie. Ontkoppel en koppel dan weer.",
+          "webhookNotSystemAdministrator": "NinjaOne is gekoppel, maar die opstelling van die webhook het misluk omdat slegs ’n NinjaOne-stelseladministrateur webhooks kan konfigureer. ’n NinjaOne-stelseladministrateur moet weer koppel.",
+          "webhookRegistration": "NinjaOne is gekoppel, maar die opstelling van die webhook het misluk. Koppel weer om dit nog ’n keer te probeer."
         },
         "compliance": {
           "actions": {

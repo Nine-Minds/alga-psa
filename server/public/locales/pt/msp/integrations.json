@@ -3114,7 +3114,9 @@
           "disconnectUnexpected": "Ocorreu um erro inesperado ao desconectar.",
           "orgSyncFailed": "Falha na sincronização da organização.",
           "deviceSyncFailed": "Falha na sincronização do dispositivo.",
-          "reconnectUnknownRegion": "A URL da instância NinjaOne salva não corresponde a nenhuma região conhecida, por isso não é possível iniciar a reconexão. Desconecte e conecte novamente."
+          "reconnectUnknownRegion": "A URL da instância NinjaOne salva não corresponde a nenhuma região conhecida, por isso não é possível iniciar a reconexão. Desconecte e conecte novamente.",
+          "webhookNotSystemAdministrator": "O NinjaOne está ligado, mas a configuração do webhook falhou porque apenas um administrador de sistema do NinjaOne pode configurar webhooks. Um administrador de sistema do NinjaOne tem de voltar a ligar.",
+          "webhookRegistration": "O NinjaOne está ligado, mas a configuração do webhook falhou. Volte a ligar para tentar novamente."
         },
         "compliance": {
           "actions": {
