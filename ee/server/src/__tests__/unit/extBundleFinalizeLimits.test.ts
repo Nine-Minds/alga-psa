@@ -42,9 +42,9 @@ import { POST } from '../../app/api/ext-bundles/finalize/route';
 const MiB = 1024 * 1024;
 const KEY = 'tenants/t1/_staging/upload-1/bundle.tar.zst';
 /**
- * Peak RSS allowed for one finalize in a fresh process. Measured locally on
- * Node 22.24: about 90-110 MB for the bounded reader, over 600 MB for reading
- * these fixtures into memory.
+ * Peak RSS allowed for one finalize in a fresh process. Measured locally on Node
+ * 22.24 and 26.15: 97-166 MB with the bounded reader, 907-1871 MB when these
+ * fixtures were read into memory.
  */
 const RSS_CEILING_MB = 300;
 const CHILD_TIMEOUT_MS = 60_000;
@@ -92,7 +92,8 @@ async function finalizeInChild(bytes: Buffer, params: Record<string, unknown> = 
   const { stdout } = await promisify(execFile)(
     process.execPath,
     ['--import', 'tsx', path.join(__dirname, 'helpers/finalizeChild.cjs'), file, JSON.stringify({ key: KEY, ...params })],
-    { timeout: CHILD_TIMEOUT_MS, killSignal: 'SIGKILL' },
+    // cwd is ee/server, where `tsx` and its tsconfig resolve from.
+    { cwd: path.resolve(__dirname, '../../..'), timeout: CHILD_TIMEOUT_MS, killSignal: 'SIGKILL' },
   );
   const result = JSON.parse(stdout) as { response: any; calls: string[]; peakRssMb: number };
   process.stdout.write(`finalize child: ${bytes.length} bytes in, peak RSS ${result.peakRssMb} MB\n`);
