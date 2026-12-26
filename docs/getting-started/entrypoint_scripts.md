@@ -52,6 +52,8 @@ Each script includes:
 - Checks all service dependencies
 - Handles development/production modes
 - Provides comprehensive logging
+- In production, forwards SIGTERM and SIGINT to the server, waits for its shutdown to finish and exits with its status
+- In production, ends the container whenever the server process ends. Set `DEBUG_HANG_ON_FAILURE=true` to keep the container up after a failure for debugging
 
 ## Usage
 
