@@ -8,6 +8,7 @@ import {
   runSearchPage,
   runSearchQuery,
   runSearchTypeaheadQuery,
+  countSearchMatches,
   countSearchMatchesByType,
   sanitizeHeadline,
   SearchQueryError,
@@ -48,6 +49,35 @@ describe('origin field restrictions precede indexed search', () => {
     expect(sql).toContain('FROM admitted_search WHERE tenant = ?');
     expect(sql).toContain('origin_masked');
     expect(bindings.filter((value: unknown) => value === 'tenant-1')).toHaveLength(1);
+  });
+});
+
+describe('a principal nobody prepared reads no ticket rows', () => {
+  const guard = "s.object_type NOT IN ('ticket', 'ticket_comment')";
+  const principal = { userId: 'viewer', tenant: 'tenant-1', permissions: ['ticket:read'], clientAccess: { mode: 'all' as const } };
+  const readers = [runSearchQuery, runSearchPage, runSearchTypeaheadQuery, countSearchMatches, countSearchMatchesByType];
+  const sqlFor = async (search: (typeof readers)[number], acl?: Parameters<typeof runSearchQuery>[0]['acl']) => {
+    const knex = createSearchKnex();
+    await search({ knex, tenant: 'tenant-1', query: 'acme', allowedTypes: ['ticket', 'ticket_comment'], acl });
+    const [sql, bindings] = knex.raw.mock.calls[0];
+    return { sql: sql as string, bindings: bindings as unknown[] };
+  };
+
+  it.each(readers)('excludes tickets and comments from the matched rows of %s', async search => {
+    expect((await sqlFor(search, principal)).sql).toContain(guard);
+  });
+
+  it.each(readers)('uses a prepared principal\'s own predicate and bindings in %s', async search => {
+    const prepared = await sqlFor(search, { ...principal, sourceVisibility: { sql: 's.object_id = ANY(?::text[])', bindings: [['readable-ticket']] } });
+    expect(prepared.sql).toContain('AND s.object_id = ANY(?::text[])');
+    expect(prepared.sql).not.toContain(guard);
+    expect(prepared.bindings).toContainEqual(['readable-ticket']);
+  });
+
+  it.each(readers)('leaves a trusted call without a principal unfiltered in %s', async search => {
+    const { sql } = await sqlFor(search);
+    expect(sql).not.toContain(guard);
+    expect(sql).toContain('AND TRUE');
   });
 });
 

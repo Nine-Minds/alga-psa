@@ -251,6 +251,93 @@ describe('production ticket search authorization on PostgreSQL', () => {
     });
   }, 60_000);
 
+  it.each([
+    ['own', ['enteredByMe']],
+    ['assigned', ['assignedToMe']],
+    ['managed', ['assignedToReport']],
+    ['own_or_assigned', ['enteredByMe', 'assignedToMe']],
+    ['own_or_managed', ['enteredByMe', 'assignedToReport']],
+    ['same_team', ['myTeam']],
+  ])('applies the %s relationship rule to app search and typeahead rows and counts', async (templateKey, readable) => {
+    await runWithTenant(ctx.tenantId, async () => {
+      const tenant = ctx.tenantId;
+      const userId = ctx.user.user_id;
+      const reportId = await createUser(db, tenant);
+      const strangerId = await createUser(db, tenant);
+      await tenantDb(db, tenant).table('users').where({ user_id: reportId }).update({ reports_to: userId });
+      const createTeam = async (memberId: string) => {
+        const teamId = randomUUID();
+        await tenantDb(db, tenant).table('teams').insert({ tenant, team_id: teamId, team_name: `Search team ${teamId}`, manager_id: memberId });
+        await tenantDb(db, tenant).table('team_members').insert({ tenant, team_id: teamId, user_id: memberId });
+        return teamId;
+      };
+      const overrides: Record<string, Record<string, unknown>> = {
+        enteredByMe: { entered_by: userId },
+        assignedToMe: { assigned_to: userId },
+        assignedToReport: { assigned_to: reportId },
+        unrelated: {},
+        unassigned: { assigned_to: null },
+        myTeam: { assigned_team_id: await createTeam(userId) },
+        otherTeam: { assigned_team_id: await createTeam(strangerId) },
+      };
+
+      await db(SEARCH_TABLE).delete();
+      const seeded: Record<string, string[]> = {};
+      for (const [key, override] of Object.entries(overrides)) {
+        const ticketId = await insertTicket(db, fixture, { entered_by: strangerId, assigned_to: strangerId, ...override });
+        const commentIds = [
+          await insertResolutionComment(db, fixture, ticketId, { is_internal: false, publish_state: 'published' }),
+          await insertResolutionComment(db, fixture, ticketId, { is_internal: true, publish_state: 'published' }),
+        ];
+        seeded[key] = [ticketId, ...commentIds];
+        await db(SEARCH_TABLE).insert(seeded[key].map((objectId) => ({
+          tenant,
+          object_type: objectId === ticketId ? 'ticket' : 'ticket_comment',
+          object_id: objectId,
+          required_permission: 'ticket:read',
+          client_scope_id: fixture.clientId,
+          title: `Needle marker${key.toLowerCase()}`,
+          url: `/search/${objectId}`,
+          source_updated_at: '2026-01-01T00:00:00.000Z',
+          body: 'needle source',
+          search_vector: db.raw("to_tsvector('english', 'needle source')"),
+        })));
+      }
+
+      await tenantDb(db, tenant).table('authorization_bundle_assignments').where({ target_id: userId }).delete();
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `Search ${templateKey} ${randomUUID()}`, actorUserId: userId });
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+        resourceType: 'ticket', action: 'read', templateKey: templateKey as any, actorUserId: userId,
+      });
+      await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: userId });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: userId });
+
+      const expectedIds = readable.flatMap((key) => seeded[key]).sort();
+      const input = { query: 'needle', types: ['ticket', 'ticket_comment'] as any };
+      const readers = [
+        (cursor?: string) => runAppSearch(db, tenant, ctx.user, { ...input, limit: 25, cursor }, SEARCH_INDEX),
+        (cursor?: string) => runAppTypeahead(db, tenant, ctx.user, { ...input, cursor }, SEARCH_INDEX),
+      ];
+      for (const read of readers) {
+        const ids: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await read(cursor);
+          expect(page.totalCount).toBe(expectedIds.length);
+          expect(page.groups.ticket).toBe(readable.length);
+          expect(page.groups.ticket_comment).toBe(readable.length * 2);
+          for (const key of Object.keys(overrides).filter((candidate) => !readable.includes(candidate))) {
+            expect(JSON.stringify(page)).not.toContain(`marker${key.toLowerCase()}`);
+          }
+          ids.push(...page.results.map((row) => row.id));
+          cursor = page.nextCursor;
+        } while (cursor && ids.length <= expectedIds.length);
+        expect(ids.sort()).toEqual(expectedIds);
+      }
+    });
+  }, 60_000);
+
   it('fails closed when policy resolution rejects', async () => {
     await runWithTenant(ctx.tenantId, async () => {
     const bundleService = await import('@alga-psa/authorization/bundles/service');

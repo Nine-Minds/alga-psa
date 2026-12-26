@@ -13,11 +13,12 @@ import { isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/
 import { registerCapabilityParticipation, serves } from '@alga-psa/core/capability';
 import { clearCapabilityCache, resetCapabilityRegistry } from '@alga-psa/core/capability/testing';
 import { coManagedParticipants } from '@alga-psa/co-managed/capability';
+import { createTicketReadScope, readableTicketIds } from '@alga-psa/authorization/ticketReadAuthorization';
 import { canReadCommentAttachment, filterReadableCommentAttachments } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { buildUnifiedTicketTimeline, readTicketActivity, writeTicketActivity } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketCommentIndexer } from '@alga-psa/search/indexers/ticket_comment';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import { resolveSearchAclPrincipal, verifyResultVisibility, type SearchAclPrincipal } from '@alga-psa/search/acl';
+import { prepareSearchVisibility, resolveSearchAclPrincipal, verifyResultVisibility, type SearchAclPrincipal } from '@alga-psa/search/acl';
 import { runSearchQuery } from '@alga-psa/search/query';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import Comment from '../../../../packages/tickets/src/models/comment';
@@ -94,7 +95,9 @@ describe('comment audience in attachments, activity and search (integration)', (
     const user = typeof reader === 'string' ? { user_id: reader, user_type: 'internal', tenant } : reader;
     const principal = await runWithTenant(tenant, () => resolveSearchAclPrincipal(knex, user as any, { mode: 'all' }));
     // The audience is the subject here, not RBAC: both readers hold ticket:read.
-    return { ...principal, permissions: [...new Set([...principal.permissions, 'ticket:read'])] };
+    const acl = { ...principal, permissions: [...new Set([...principal.permissions, 'ticket:read'])] };
+    await runWithTenant(tenant, () => prepareSearchVisibility(knex, acl, { ...user, roles: [] } as any, ['ticket_comment']));
+    return acl;
   }
 
   const searchHits = (acl: SearchAclPrincipal) => runSearchQuery({ knex, tenant, query: TERM, allowedTypes: ['ticket_comment'] as any, acl, limit: 50 });
@@ -461,10 +464,13 @@ describe('comment audience in attachments, activity and search (integration)', (
       privateActivityEvents: 11, searchHits: sorted(mine()),
     });
     /**
-     * A revoked technician reads comments and search as staff do (the audience reader), but stays in
-     * the seat authority class, which grants nothing: no ticket access, so no attachment bytes.
+     * A revoked technician reads comments as staff do (the audience reader), but stays in the seat
+     * authority class, which grants nothing: no ticket access, so no attachment bytes and no search
+     * rows. Search applies the ticket read policy; the audience alone does not admit a comment.
      */
-    const revokedSeatSurfaces = () => ({ ...staffSurfaces(), privateAttachmentReadable: false, sharedAttachmentReadable: false });
+    const revokedSeatSurfaces = () => ({ ...staffSurfaces(), privateAttachmentReadable: false, sharedAttachmentReadable: false, searchHits: [] });
+    const readableTicketsOf = async (userId: string) => runWithTenant(tenant, async () =>
+      readableTicketIds(knex, await createTicketReadScope(knex, tenant, { user_id: userId, user_type: 'internal', tenant, roles: [] } as any), [ticketId]));
     /** The seat technician, named by id and by loaded row, reads only its audiences on every surface. */
     const seatReadsOnlyItsAudiences = async () => {
       expect(await surfaces(seatUser)).toEqual(seatSurfaces());
@@ -524,6 +530,7 @@ describe('comment audience in attachments, activity and search (integration)', (
       try {
         // The gate reads the tenant before its first entitlement row and caches the negative.
         expect((await serves('co-managed', tenant)).reasons.served).toBe('not-participating');
+        expect(await readableTicketsOf(seatUser)).toEqual(new Set());
         expect(await surfaces(await loaded(seatUser))).toEqual(revokedSeatSurfaces());
 
         await t('co_managed_entitlements').insert(entitlement);
