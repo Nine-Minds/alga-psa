@@ -65,12 +65,19 @@ export interface TicketVisibilityScope {
    * to push down on a distributed table (0A000). Absent or empty narrows.
    */
   workspaceTicketIds?: string[];
+  /**
+   * Every contact group of the contact's own client it is in, limiting or not.
+   * Contact-scoped users can read and act on the tickets shared with one of
+   * them. The contact's own memberships only: a manager gets nothing from a
+   * group that just a report is in. Only takes effect when the call site also
+   * supplies `contactGroupColumn`. Absent or empty narrows.
+   */
+  visibilityGroupIds?: string[];
 }
 
 export interface ContactVisibilityContext extends TicketVisibilityScope, ContactOwnedVisibilityScope {
   ticketScope: PortalVisibilityScope;
   isClientAdmin: boolean;
-  /** Every contact group of the contact's own client it is in, limiting or not. */
   visibilityGroupIds: string[];
   /**
    * Devices and projects are scoped independently of tickets
@@ -118,6 +125,8 @@ export interface TicketVisibilityRecord {
   billingProfileId?: string | null;
   /** Contact ids of the ticket's *active* contact watch-list entries. */
   watcherContactIds?: string[];
+  /** The contact group the ticket is shared with. */
+  contactGroupId?: string | null;
 }
 
 export interface TicketVisibilityColumns {
@@ -129,6 +138,8 @@ export interface TicketVisibilityColumns {
    * `watch_list` array (see shared/lib/tickets/watchList.ts).
    */
   watchListColumn?: string;
+  /** The ticket's `contact_group_id`: admits the tickets shared with a group the contact is in. */
+  contactGroupColumn?: string;
   /**
    * FR-E7b: when given, contact scope also admits the OPEN tickets listed in
    * `workspaceTicketIds` — the tickets linked to a shared workspace this
@@ -180,7 +191,7 @@ function assertValidTicketScope(scope: TicketVisibilityScope): void {
 export function applyTicketVisibilityFilter(
   query: Knex.QueryBuilder,
   visibility: TicketVisibilityScope,
-  { boardColumn, contactColumn, billingProfileColumn, watchListColumn, sharedWorkspaceTickets }: TicketVisibilityColumns
+  { boardColumn, contactColumn, billingProfileColumn, watchListColumn, contactGroupColumn, sharedWorkspaceTickets }: TicketVisibilityColumns
 ): Knex.QueryBuilder {
   assertValidTicketScope(visibility);
   const { visibleBoardIds } = visibility;
@@ -196,16 +207,18 @@ export function applyTicketVisibilityFilter(
     const contactIds = resolveVisibleContactIds(visibility);
     const { grantedProfileIds, includesUnattributed } = profileGrantShape(visibility);
     // Omitting an adapter column *narrows*: a call site that has not been
-    // taught about profiles or watchers cannot accidentally widen what a
+    // taught about profiles, watchers or groups cannot accidentally widen what a
     // portal user reads.
     const workspaceTicketIds = visibility.workspaceTicketIds ?? [];
     const useProfiles = Boolean(billingProfileColumn) && grantedProfileIds.length > 0;
     const useWatch = Boolean(watchListColumn) && visibility.watchGrant === true;
+    const contactGroupIds = visibility.visibilityGroupIds ?? [];
+    const useContactGroups = Boolean(contactGroupColumn) && contactGroupIds.length > 0;
     const useWorkspace = Boolean(sharedWorkspaceTickets) && workspaceTicketIds.length > 0;
     const wholeClientBoardIds = visibility.wholeClientBoardIds ?? [];
     const useWholeClientBoards = wholeClientBoardIds.length > 0;
 
-    if (!useProfiles && !useWatch && !useWorkspace && !useWholeClientBoards) {
+    if (!useProfiles && !useWatch && !useContactGroups && !useWorkspace && !useWholeClientBoards) {
       // Draft OQ1 policy: NULL contacts do not satisfy equality. Admins resolve
       // to client scope, while retaining the same board restriction above.
       if (contactIds.length === 1) {
@@ -236,6 +249,9 @@ export function applyTicketVisibilityFilter(
           watchListColumn as string,
           JSON.stringify([{ entity_type: 'contact', entity_id: visibility.contactId, active: true }]),
         ]);
+      }
+      if (useContactGroups) {
+        builder.orWhereIn(contactGroupColumn as string, contactGroupIds);
       }
       if (useWorkspace) {
         const workspace = sharedWorkspaceTickets as { ticketIdColumn: string; closedColumn: string };
@@ -286,6 +302,9 @@ export function ticketMatchesVisibility(
   }
 
   if (scope.watchGrant === true && record.watcherContactIds?.includes(scope.contactId)) {
+    return true;
+  }
+  if (record.contactGroupId && scope.visibilityGroupIds?.includes(record.contactGroupId)) {
     return true;
   }
   return false;

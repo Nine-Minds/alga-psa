@@ -86,6 +86,7 @@ function ticketSqlAdapter(alias: string): RelationshipSqlAdapter {
     contactColumn: `${alias}.contact_name_id`,
     billingProfileColumn: `${alias}.billing_profile_id`,
     watchListColumn: `${alias}.attributes`,
+    contactGroupColumn: `${alias}.contact_group_id`,
     teamColumn: `${alias}.assigned_team_id`,
     applyAssignedUsers(query, userIds) {
       const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
@@ -191,6 +192,7 @@ export async function narrowTicketQueryToReadable(
       `${alias}.board_id`,
       `${alias}.assigned_team_id`,
       `${alias}.contact_name_id`,
+      `${alias}.contact_group_id`,
       `${alias}.billing_profile_id`,
       `${alias}.attributes`
     )) as Array<Record<string, any>>;

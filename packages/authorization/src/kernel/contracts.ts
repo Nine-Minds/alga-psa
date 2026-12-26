@@ -84,6 +84,8 @@ export interface AuthorizationRecord {
   billingProfileId?: string | null;
   /** Contact ids of the ticket's active contact watchers. */
   watcherContactIds?: string[];
+  /** The contact group the ticket is shared with. */
+  contactGroupId?: string | null;
   teamIds?: string[];
   /**
    * The record's own client restriction (`'all'` | `'restricted'`), for the

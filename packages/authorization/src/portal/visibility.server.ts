@@ -216,7 +216,8 @@ const isScope = (value: unknown): value is PortalVisibilityScope => value === 'c
 
 /**
  * The groups the contact is in, joined on the contact's own client: a membership left behind in another
- * client's group grants nothing and restricts nothing.
+ * client's group grants nothing and restricts nothing. Being in a group, limiting or not, also admits
+ * the tickets shared with it, on the boards the contact may see.
  */
 async function loadContactGroups(
   trx: Knex.Transaction,
@@ -345,8 +346,9 @@ export async function getClientContactVisibilityContext(
   const isClientAdmin = contact.is_client_admin ?? false;
   const groups = await loadContactGroups(trx, tenant, contactId, contact.client_id);
   const visibilityGroupIds = groups.map((group) => group.group_id);
-  // A non-limiting group is dropped from the restrictions; it is never a grant,
-  // so it cannot widen what another group allows.
+  // A non-limiting group is dropped from the restrictions; it never widens the
+  // boards or scopes another group allows. Its members still read the tickets
+  // shared with it (`visibilityGroupIds`).
   const limiting = groups.filter(groupLimitsPortalVisibility);
 
   if (limiting.length === 0) {
