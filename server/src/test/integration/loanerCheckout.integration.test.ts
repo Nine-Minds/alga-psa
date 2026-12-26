@@ -75,6 +75,7 @@ import {
   updateLoanDueDate,
 } from '@alga-psa/inventory/actions/loanerActions';
 import { queryOverdueLoaners } from '@alga-psa/inventory/lib/dashboardQueries';
+import type { ReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import { computeOnHandFromTruth, reconcileStockLevels } from '@alga-psa/inventory/lib/reconcile';
 import { recordStockMovement } from '@alga-psa/shared/lib/inventory/stockMovements';
 import {
@@ -91,6 +92,7 @@ const checkoutsLedgerMigration = require('../../../migrations/20261206120000_cre
 
 const HOOK_TIMEOUT = 180_000;
 const cleanupTenants = new Set<string>();
+const UNRESTRICTED = { narrowed: false, narrowAnchors: () => undefined } as unknown as ReportClientScope;
 let db: Knex;
 
 function table(tenant: string, name: string) {
@@ -466,7 +468,7 @@ describe('S23 T002 — Loaners routed through checkout engine with optional cont
       contact_name: null,
     });
 
-    const overdue = await queryOverdueLoaners(db, f.tenantId);
+    const overdue = await queryOverdueLoaners(db, f.tenantId, UNRESTRICTED);
     expect(overdue).toHaveLength(1);
     expect(overdue[0]).toMatchObject({
       unit_id: unitId,
@@ -486,7 +488,7 @@ describe('S23 T002 — Loaners routed through checkout engine with optional cont
       .where({ checkout_id: expectedBackfillId })
       .first();
     expect(new Date(updatedCheckout.expected_checkin_at).toISOString()).toBe(`${futureDue}T00:00:00.000Z`);
-    expect(await queryOverdueLoaners(db, f.tenantId)).toHaveLength(0);
+    expect(await queryOverdueLoaners(db, f.tenantId, UNRESTRICTED)).toHaveLength(0);
 
     // Returns cleanly via loanReturn
     const returnMove = expectOk(await loanReturn(unitId, { location_id: f.warehouseBId }));
@@ -769,7 +771,7 @@ describe('S23 T002 — Loaners routed through checkout engine with optional cont
     expect(new Date(report[0].loaned_at as any).toISOString()).toBe(ledgerCheckedOutAt);
     expect(new Date(report[0].loan_due_at as any).toISOString()).toBe(ledgerOverdueDueAt);
 
-    const overdue = await queryOverdueLoaners(db, f.tenantId);
+    const overdue = await queryOverdueLoaners(db, f.tenantId, UNRESTRICTED);
     expect(overdue).toHaveLength(1);
     expect(overdue[0]).toMatchObject({
       unit_id: unitId,

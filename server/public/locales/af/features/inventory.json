@@ -174,6 +174,7 @@
         "cutoverRisk": "oorskakeling op {{date}} — {{backordered}} van {{ordered}} op nabestelling",
         "cutoverStaging": "oorskakeling op {{date}} — {{staged}} van {{ordered}} gereedgemaak",
         "vanShortage": "tekort aan {{service}} · installasies vandag: {{jobs}}",
+        "vanShortageNoJobs": "tekort aan {{service}}",
         "overdueLoaner": "{{service}} op bruikleen · {{days}} d laat",
         "ghostTech": "ondersteuningskaartjies vir hardeware gesluit: {{count}} · geen onderdele gefaktureer nie",
         "rmaVendor": "krediet verskuldig — reeds {{days}} d sonder antwoord",
@@ -338,9 +339,12 @@
       },
       "margin": {
         "title": "Marge vir die maand tot dusver",
+        "atRiskTitle": "Marge in gevaar",
         "vsLastMonth": "teenoor verlede maand",
         "meta": "{{margin}} marge · {{revenue}} inkomste · {{cogs}} koste van verkope",
         "priceCreep": "Pryse steeds op die vorige koste gegrond — kwotasies: {{count}} · oop verkoopsbestellings: {{sos}}. Marge in gevaar: {{amount}}.",
+        "priceCreepQuotes": "Pryse steeds op die vorige koste gegrond — kwotasies: {{count}}. Marge in gevaar: {{amount}}.",
+        "priceCreepSos": "Pryse steeds op die vorige koste gegrond — oop verkoopsbestellings: {{sos}}. Marge in gevaar: {{amount}}.",
         "noSos": "geen"
       },
       "rma": {
@@ -358,8 +362,10 @@
       "subtitle": "Oorskakelings met ’n datum: {{count}}",
       "eyebrow": "Hierdie week",
       "scope": "{{qty}}× {{name}} — {{staged}} gereedgemaak · {{backordered}} op nabestelling",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} gereedgemaak",
       "itemFallback": "item",
       "scopeFallback": "{{staged}} gereedgemaak · {{backordered}} op nabestelling",
+      "scopeStagedFallback": "{{staged}} gereedgemaak",
       "feeder": "Voorraad via {{po}} van {{vendor}} · verwagte aankoms: {{eta}} · speling: {{slack}} d.",
       "vendorFallback": "verskaffer",
       "noEta": "onbekend",

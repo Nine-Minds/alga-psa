@@ -174,6 +174,7 @@
         "cutoverRisk": "driftsättning {{date}} – {{backordered}} av {{ordered}} restnoterade",
         "cutoverStaging": "driftsättning {{date}} – {{staged}} av {{ordered}} förberedda",
         "vanShortage": "brist på {{service}} med {{jobs}} installationer idag",
+        "vanShortageNoJobs": "brist på {{service}}",
         "overdueLoaner": "låneenhet {{service}} är {{days}} d försenad",
         "ghostTech": "stängda hårdvaruärenden: {{count}}, inga delar fakturerade",
         "rmaVendor": "kreditering utestår – inget svar på {{days}} d",
@@ -338,9 +339,12 @@
       },
       "margin": {
         "title": "Marginal hittills i månaden",
+        "atRiskTitle": "Marginal i riskzonen",
         "vsLastMonth": "jämfört med förra månaden",
         "meta": "{{margin}} marginal · {{revenue}} intäkter · {{cogs}} varukostnad",
         "priceCreep": "Offerter ({{count}}) och {{sos}} baseras fortfarande på tidigare kostnad – {{amount}} i marginal riskeras.",
+        "priceCreepQuotes": "Offerter ({{count}}) baseras fortfarande på tidigare kostnad – {{amount}} i marginal riskeras.",
+        "priceCreepSos": "{{sos}} baseras fortfarande på tidigare kostnad – {{amount}} i marginal riskeras.",
         "noSos": "inga öppna försäljningsorder"
       },
       "rma": {
@@ -358,8 +362,10 @@
       "subtitle": "Driftsättningar med datum: {{count}}",
       "eyebrow": "Den här veckan",
       "scope": "{{qty}}× {{name}} – {{staged}} förberedda · {{backordered}} restnoterade",
+      "scopeStaged": "{{qty}}× {{name}} – {{staged}} förberedda",
       "itemFallback": "artikel",
       "scopeFallback": "{{staged}} förberedda · {{backordered}} restnoterade",
+      "scopeStagedFallback": "{{staged}} förberedda",
       "feeder": "Levereras via {{po}} från {{vendor}}, beräknad ankomst {{eta}} – marginal: {{slack}} d.",
       "vendorFallback": "leverantör",
       "noEta": "ingen beräknad ankomst",

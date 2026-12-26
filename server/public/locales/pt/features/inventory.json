@@ -174,6 +174,7 @@
         "cutoverRisk": "migração {{date}} — {{backordered}} de {{ordered}} em pendência",
         "cutoverStaging": "migração {{date}} — {{staged}} de {{ordered}} preparados",
         "vanShortage": "falta de {{service}} com {{jobs}} instalações hoje",
+        "vanShortageNoJobs": "falta de {{service}}",
         "overdueLoaner": "empréstimo de {{service}} {{days}}d atrasado",
         "ghostTech": "{{count}} chamados de hardware fechados, sem peças faturadas",
         "rmaVendor": "deve crédito — sem resposta há {{days}} dias",
@@ -338,9 +339,12 @@
       },
       "margin": {
         "title": "Margem no mês",
+        "atRiskTitle": "Margem em risco",
         "vsLastMonth": "vs mês ant.",
         "meta": "{{margin}} de margem · {{revenue}} de receita · {{cogs}} COGS",
         "priceCreep": "{{count}} cotação(ões) e {{sos}} ainda com custo antigo — {{amount}} de margem em risco.",
+        "priceCreepQuotes": "{{count}} cotação(ões) ainda com custo antigo — {{amount}} de margem em risco.",
+        "priceCreepSos": "{{sos}} ainda com custo antigo — {{amount}} de margem em risco.",
         "noSos": "nenhum SO aberto"
       },
       "rma": {
@@ -358,8 +362,10 @@
       "subtitle": "{{count}} migração(ões) agendada(s)",
       "eyebrow": "Esta semana",
       "scope": "{{qty}}× {{name}} — {{staged}} preparados · {{backordered}} em pendência",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} preparados",
       "itemFallback": "item",
       "scopeFallback": "{{staged}} preparados · {{backordered}} em pendência",
+      "scopeStagedFallback": "{{staged}} preparados",
       "feeder": "Abastecido por {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d de folga.",
       "vendorFallback": "fornecedor",
       "noEta": "sem ETA",

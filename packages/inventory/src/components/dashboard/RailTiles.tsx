@@ -8,10 +8,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InventoryDashboardData } from '../../actions/inventoryDashboardActions';
 import { SectionEmpty, TileLink, clientHref, count, pct, shortDate, useCurrencyFormat, weekdayDate } from './shared';
 
-type Deployment = InventoryDashboardData['deployments'][number];
-type Pipeline = InventoryDashboardData['pipeline'];
-type Receiving = InventoryDashboardData['receiving_today'];
-type Ghost = InventoryDashboardData['ghost_week'];
+type Deployment = NonNullable<InventoryDashboardData['deployments']>[number];
+type Pipeline = NonNullable<InventoryDashboardData['pipeline']>;
+type Receiving = NonNullable<InventoryDashboardData['receiving_today']>;
+type Ghost = NonNullable<InventoryDashboardData['ghost_week']>;
 
 function statusLabel(status: Deployment['status'], t: ReturnType<typeof useTranslation>['t']) {
   switch (status) {
@@ -38,18 +38,26 @@ function statusClasses(status: Deployment['status']): string {
 function DeploymentRow({ deployment }: { deployment: Deployment }) {
   const { t } = useTranslation('features/inventory');
   const fill = Math.min(Math.max(deployment.readiness_pct, 0), 100);
-  const backorder = deployment.ordered > 0 ? Math.min(100 - fill, Math.round((deployment.backordered / deployment.ordered) * 100)) : 0;
-  const scope = deployment.top_line
-    ? t('dashboard.deployments.scope', '{{qty}}× {{name}} — {{staged}} staged · {{backordered}} backordered', {
-        qty: deployment.top_line.qty,
-        name: deployment.top_line.service_name ?? t('dashboard.deployments.itemFallback', 'item'),
-        staged: deployment.staged,
-        backordered: deployment.backordered,
-      })
-    : t('dashboard.deployments.scopeFallback', '{{staged}} staged · {{backordered}} backordered', {
-        staged: deployment.staged,
-        backordered: deployment.backordered,
-      });
+  const { backordered, staged, top_line } = deployment;
+  const backorder =
+    backordered != null && deployment.ordered > 0 ? Math.min(100 - fill, Math.round((backordered / deployment.ordered) * 100)) : 0;
+  const name = top_line?.service_name ?? t('dashboard.deployments.itemFallback', 'item');
+  // Backorder comes from purchase orders; without them the line says nothing about it.
+  let scope: string;
+  if (backordered == null) {
+    scope = top_line
+      ? t('dashboard.deployments.scopeStaged', '{{qty}}× {{name}} — {{staged}} staged', { qty: top_line.qty, name, staged })
+      : t('dashboard.deployments.scopeStagedFallback', '{{staged}} staged', { staged });
+  } else {
+    scope = top_line
+      ? t('dashboard.deployments.scope', '{{qty}}× {{name}} — {{staged}} staged · {{backordered}} backordered', {
+          qty: top_line.qty,
+          name,
+          staged,
+          backordered,
+        })
+      : t('dashboard.deployments.scopeFallback', '{{staged}} staged · {{backordered}} backordered', { staged, backordered });
+  }
   return (
     <div id={`inventory-dashboard-deployment-${deployment.so_id}`} className="border-t border-[rgb(var(--color-border-100))] py-3 first:border-t-0 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -175,63 +183,80 @@ function FunnelRow({
 export function PipelineTile({ pipeline }: { pipeline: Pipeline }) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
-  const max = Math.max(pipeline.quotes.amount, pipeline.booked.amount, pipeline.fulfilling.amount, pipeline.invoiced_week, 1);
+  const { quotes, booked, fulfilling, invoiced_week } = pipeline;
+  const max = Math.max(quotes?.amount ?? 0, booked?.amount ?? 0, fulfilling?.amount ?? 0, invoiced_week ?? 0, 1);
   return (
     <BentoTile id="inventory-dashboard-pipeline" title={t('dashboard.pipeline.title', 'Sales-order pipeline')} icon={<Route className="h-4 w-4" />}>
       <div>
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(pipeline.booked.amount)}</span>
-          <span className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: pipeline.booked.count })}
-          </span>
-        </div>
+        {booked ? (
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="font-mono text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(booked.amount)}</span>
+            <span className="text-xs text-[rgb(var(--color-text-500))]">
+              {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: booked.count })}
+            </span>
+          </div>
+        ) : null}
         <div className="mt-4 space-y-2">
-          <FunnelRow
-            id="inventory-dashboard-pipeline-quotes"
-            label={t('dashboard.pipeline.quotes', 'Quote')}
-            value={t('dashboard.pipeline.quotesValue', '{{count}} open', { count: pipeline.quotes.count })}
-            amount={pipeline.quotes.amount}
-            max={max}
-            tone="primary"
-          />
-          <FunnelRow
-            id="inventory-dashboard-pipeline-booked"
-            label={t('dashboard.pipeline.booked', 'SO booked')}
-            value={t('dashboard.pipeline.bookedValue', '{{count}} · {{draft}} draft', {
-              count: pipeline.booked.count,
-              draft: pipeline.booked.draft_count,
-            })}
-            amount={pipeline.booked.amount}
-            max={max}
-            tone="primary"
-          />
-          <FunnelRow
-            id="inventory-dashboard-pipeline-fulfilling"
-            label={t('dashboard.pipeline.fulfilling', 'Fulfilling')}
-            value={t('dashboard.pipeline.fulfillingValue', '{{count}} backorder', { count: pipeline.fulfilling.blocked_count })}
-            amount={pipeline.fulfilling.amount}
-            max={max}
-            tone="amber"
-          />
-          <FunnelRow
-            id="inventory-dashboard-pipeline-invoiced"
-            label={t('dashboard.pipeline.invoiced', 'Invoiced')}
-            value={t('dashboard.pipeline.invoicedValue', 'this wk')}
-            amount={pipeline.invoiced_week}
-            max={max}
-            tone="green"
-          />
+          {quotes ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-quotes"
+              label={t('dashboard.pipeline.quotes', 'Quote')}
+              value={t('dashboard.pipeline.quotesValue', '{{count}} open', { count: quotes.count })}
+              amount={quotes.amount}
+              max={max}
+              tone="primary"
+            />
+          ) : null}
+          {booked ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-booked"
+              label={t('dashboard.pipeline.booked', 'SO booked')}
+              value={t('dashboard.pipeline.bookedValue', '{{count}} · {{draft}} draft', {
+                count: booked.count,
+                draft: booked.draft_count,
+              })}
+              amount={booked.amount}
+              max={max}
+              tone="primary"
+            />
+          ) : null}
+          {fulfilling ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-fulfilling"
+              label={t('dashboard.pipeline.fulfilling', 'Fulfilling')}
+              value={
+                fulfilling.blocked_count == null
+                  ? t('dashboard.money.unbilled.soCount', '{{count}} SOs', { count: fulfilling.count })
+                  : t('dashboard.pipeline.fulfillingValue', '{{count}} backorder', { count: fulfilling.blocked_count })
+              }
+              amount={fulfilling.amount}
+              max={max}
+              tone="amber"
+            />
+          ) : null}
+          {invoiced_week != null ? (
+            <FunnelRow
+              id="inventory-dashboard-pipeline-invoiced"
+              label={t('dashboard.pipeline.invoiced', 'Invoiced')}
+              value={t('dashboard.pipeline.invoicedValue', 'this wk')}
+              amount={invoiced_week}
+              max={max}
+              tone="green"
+            />
+          ) : null}
         </div>
-        {pipeline.fulfilling.blocked_count > 0 ? (
+        {fulfilling?.blocked_count ? (
           <p className="mt-3 text-xs text-amber-700 dark:text-amber-300">
-            {t('dashboard.pipeline.blocked', '{{count}} SOs blocked on backorder', { count: pipeline.fulfilling.blocked_count })}
+            {t('dashboard.pipeline.blocked', '{{count}} SOs blocked on backorder', { count: fulfilling.blocked_count })}
           </p>
         ) : null}
-        <div className="mt-3">
-          <TileLink id="inventory-dashboard-all-sos-link" href="/msp/inventory/sales-orders">
-            {t('dashboard.pipeline.allSos', 'All SOs')}
-          </TileLink>
-        </div>
+        {booked ? (
+          <div className="mt-3">
+            <TileLink id="inventory-dashboard-all-sos-link" href="/msp/inventory/sales-orders">
+              {t('dashboard.pipeline.allSos', 'All SOs')}
+            </TileLink>
+          </div>
+        ) : null}
       </div>
     </BentoTile>
   );

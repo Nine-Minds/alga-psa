@@ -7,6 +7,8 @@ import {
   resolveCheckoutTimezone,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
+import type { ReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
+import { limitToClients, limitToClientsOrNone } from './dashboardAccess';
 
 /**
  * Query layer for the redesigned Inventory dashboard ("money before lunch").
@@ -14,6 +16,10 @@ import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
  * docs/plans/2026-07-06-inventory-dashboard-ui-plan.md. Every join is
  * tenant-qualified; all monetary values are integer cents. Callers run these
  * inside the dashboard action's single transaction.
+ *
+ * Permissions are the caller's job: it does not call a query the viewer may not
+ * read. Every query over client-owned rows takes the viewer's client scope and
+ * narrows in SQL, before any LIMIT or aggregate.
  */
 
 type Db = Knex | Knex.Transaction;
@@ -81,7 +87,8 @@ export interface DeploymentRow {
   done: number;
   staged: number;
   provisioned: number;
-  backordered: number;
+  /** Null when purchase order data is withheld; backorder is only known from feeder POs. */
+  backordered: number | null;
   readiness_pct: number;
   status: DeploymentStatus;
   /** Largest line, for the "24× Yealink T54W" scope text. */
@@ -100,8 +107,13 @@ function daysBetween(a: Date, b: Date): number {
  * staged = allocated stock_units; provisioned = staged with a MAC;
  * backordered counts only shortfall covered by an open feeder PO line.
  */
-export async function queryDeployments(db: Db, tenant: string): Promise<DeploymentRow[]> {
-  const sos = await db('sales_orders as so')
+export async function queryDeployments(
+  db: Db,
+  tenant: string,
+  scope: ReportClientScope,
+  { includeFeeders }: { includeFeeders: boolean },
+): Promise<DeploymentRow[]> {
+  const sos: any[] = await db('sales_orders as so')
     .leftJoin('clients as c', function () {
       this.on('so.client_id', '=', 'c.client_id').andOn('so.tenant', '=', 'c.tenant');
     })
@@ -110,6 +122,7 @@ export async function queryDeployments(db: Db, tenant: string): Promise<Deployme
     .whereNotNull('so.expected_ship_date')
     .andWhereRaw("so.expected_ship_date >= date_trunc('day', now())")
     .andWhereRaw("so.expected_ship_date < date_trunc('day', now()) + interval '8 days'")
+    .modify((q) => limitToClients(q, scope, 'sales_orders', 'so'))
     .orderBy('so.expected_ship_date', 'asc')
     .limit(3)
     .select<any[]>(
@@ -150,7 +163,7 @@ export async function queryDeployments(db: Db, tenant: string): Promise<Deployme
     : [];
   const allocByLine = new Map(allocRows.map((r) => [r.allocated_so_line_id, { staged: num(r.staged), provisioned: num(r.provisioned) }]));
 
-  const feederRows = lineIds.length
+  const feederRows = includeFeeders && lineIds.length
     ? await db('purchase_order_lines as pol')
         .join('purchase_orders as po', function () {
           this.on('pol.po_id', '=', 'po.po_id').andOn('pol.tenant', '=', 'po.tenant');
@@ -235,7 +248,7 @@ export async function queryDeployments(db: Db, tenant: string): Promise<Deployme
       done,
       staged,
       provisioned,
-      backordered,
+      backordered: includeFeeders ? backordered : null,
       readiness_pct: Math.min(readiness, 100),
       status,
       top_line: topLine,
@@ -268,28 +281,27 @@ interface PriceCreepQuoteQueryRow {
 /**
  * D2 — current cost basis per product = preferred vendor_products.unit_cost,
  * else product_inventory_settings.average_cost.
- *
- * SO side follows the plan: unfulfilled non-cancelled lines whose cost_snapshot
- * sits below the current basis; at-risk = (basis − snapshot) × outstanding qty.
- *
- * Quote side deviates (documented): quote_items carries no cost column in this
- * schema, so "quoted at old cost" is not derivable. Instead we flag open-quote
- * items priced BELOW the current basis (selling under cost after creep);
- * at-risk = (basis − unit_price) × quantity. Same failure mode, honest math.
  */
-export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCreep | null> {
-  const basisJoin = (qb: Knex.QueryBuilder, serviceCol: string, tenantCol: string) =>
-    qb
-      .join('product_inventory_settings as pis', function () {
-        this.on(`${serviceCol}`, '=', 'pis.service_id').andOn(`${tenantCol}`, '=', 'pis.tenant');
-      })
-      .leftJoin('vendor_products as vp', function () {
-        this.on(`${serviceCol}`, '=', 'vp.service_id')
-          .andOn(`${tenantCol}`, '=', 'vp.tenant')
-          .andOn(db.raw('vp.is_preferred = true'));
-      });
+function joinCostBasis(db: Db, qb: Knex.QueryBuilder, serviceCol: string, tenantCol: string): Knex.QueryBuilder {
+  return qb
+    .join('product_inventory_settings as pis', function () {
+      this.on(`${serviceCol}`, '=', 'pis.service_id').andOn(`${tenantCol}`, '=', 'pis.tenant');
+    })
+    .leftJoin('vendor_products as vp', function () {
+      this.on(`${serviceCol}`, '=', 'vp.service_id')
+        .andOn(`${tenantCol}`, '=', 'vp.tenant')
+        .andOn(db.raw('vp.is_preferred = true'));
+    });
+}
 
-  const soRows: PriceCreepSoQueryRow[] = await basisJoin(
+/**
+ * D2, sales order half: unfulfilled non-cancelled lines whose cost_snapshot
+ * sits below the current basis; at-risk = (basis − snapshot) × outstanding qty.
+ * Worst first.
+ */
+export async function querySalesOrderPriceCreep(db: Db, tenant: string, scope: ReportClientScope): Promise<PriceCreep['so']> {
+  const soRows: PriceCreepSoQueryRow[] = await joinCostBasis(
+    db,
     db('sales_order_lines as l').join('sales_orders as so', function () {
       this.on('l.so_id', '=', 'so.so_id').andOn('l.tenant', '=', 'so.tenant');
     }),
@@ -301,6 +313,7 @@ export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCree
     .whereNotNull('l.cost_snapshot')
     .whereRaw('l.quantity_ordered > l.quantity_fulfilled')
     .whereRaw('COALESCE(vp.unit_cost, pis.average_cost, 0) > l.cost_snapshot')
+    .modify((q) => limitToClients(q, scope, 'sales_orders', 'so'))
     .groupBy('so.so_id', 'so.so_number')
     .select<PriceCreepSoQueryRow[]>(
       'so.so_id as so_id',
@@ -310,7 +323,22 @@ export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCree
       ),
     );
 
-  const quoteRows: PriceCreepQuoteQueryRow[] = await basisJoin(
+  return soRows
+    .map((r) => ({ so_id: r.so_id, so_number: r.so_number, at_risk: num(r.at_risk) }))
+    .filter((r) => r.at_risk > 0)
+    .sort((a, b) => b.at_risk - a.at_risk);
+}
+
+/**
+ * D2, quote half. Deviates from the plan (documented): quote_items carries no
+ * cost column in this schema, so "quoted at old cost" is not derivable. Instead
+ * we flag open-quote items priced BELOW the current basis (selling under cost
+ * after creep); at-risk = (basis − unit_price) × quantity. Same failure mode,
+ * honest math.
+ */
+export async function queryQuotePriceCreep(db: Db, tenant: string, scope: ReportClientScope): Promise<PriceCreep['quotes']> {
+  const quoteRows: PriceCreepQuoteQueryRow[] = await joinCostBasis(
+    db,
     db('quote_items as qi').join('quotes as q', function () {
       this.on('qi.quote_id', '=', 'q.quote_id').andOn('qi.tenant', '=', 'q.tenant');
     }),
@@ -320,6 +348,7 @@ export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCree
     .where('qi.tenant', tenant)
     .whereIn('q.status', OPEN_QUOTE_STATUSES)
     .whereRaw('COALESCE(vp.unit_cost, pis.average_cost, 0) > qi.unit_price')
+    .modify((q) => limitToClients(q, scope, 'quotes', 'q'))
     .groupBy('q.quote_id', 'q.quote_number')
     .select<PriceCreepQuoteQueryRow[]>(
       'q.quote_id as quote_id',
@@ -327,19 +356,11 @@ export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCree
       db.raw('SUM((COALESCE(vp.unit_cost, pis.average_cost) - qi.unit_price) * qi.quantity) as at_risk'),
     );
 
-  const so = soRows
-    .map((r) => ({ so_id: r.so_id, so_number: r.so_number, at_risk: num(r.at_risk) }))
-    .filter((r) => r.at_risk > 0)
-    .sort((a, b) => b.at_risk - a.at_risk);
-  const quoteAtRisk = quoteRows.reduce((s, r) => s + num(r.at_risk), 0);
-  const quotes = {
+  return {
     count: quoteRows.length,
-    at_risk: quoteAtRisk,
+    at_risk: quoteRows.reduce((s, r) => s + num(r.at_risk), 0),
     numbers: quoteRows.map((r) => String(r.quote_number)).slice(0, 3),
   };
-  const total = so.reduce((s, r) => s + r.at_risk, 0) + quoteAtRisk;
-  if (total <= 0) return null;
-  return { total_at_risk: total, so, quotes };
 }
 
 /* ------------------------------ D3 ghost usage ------------------------------ */
@@ -362,9 +383,15 @@ export interface GhostWeek {
  *
  * `narrow` is the ticket-scope predicate the Ghost Usage report applies: every row
  * here is a client's closed ticket, so the tile has to count the same tickets the
- * report lists, or clicking through to it would show a different number.
+ * report lists, or clicking through to it would show a different number. `scope`
+ * limits the billed materials behind the median to the same clients.
  */
-export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhostTickets): Promise<GhostWeek> {
+export async function queryGhostWeek(
+  db: Db,
+  tenant: string,
+  scope: ReportClientScope,
+  narrow?: NarrowGhostTickets,
+): Promise<GhostWeek> {
   const from = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   const report = await queryGhostUsageReport(db, tenant, { closedFrom: from }, 500, narrow);
 
@@ -374,6 +401,7 @@ export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhos
         .where('tm.tenant', tenant)
         .andWhere('tm.is_billed', true)
         .andWhereRaw("tm.created_at >= now() - interval '90 days'")
+        .modify((q) => limitToClients(q, scope, 'ticket_materials', 'tm'))
         .groupBy('tm.tenant', 'tm.ticket_id')
         .select('tm.tenant', 'tm.ticket_id', db.raw('SUM(tm.rate * tm.quantity) as total'))
         .as('t'),
@@ -413,19 +441,16 @@ export interface UnbilledSoRow {
 }
 
 export interface UnbilledBreakdown {
-  /** a + b + c (from-stock, drop-ship, ghost est). */
-  total: number;
   from_stock: { rows: UnbilledSoRow[]; amount: number };
   dropship: { so_count: number; amount: number };
-  ghost: { count: number; amount: number | null };
 }
 
 /**
- * D4 — shipped-ahead-of-invoice money, split so the hero tile's three rows sum
- * to the headline without double counting: (a) from-stock lines, (b) drop-ship
- * lines, (c) ghost estimate (passed in from D3).
+ * D4 — shipped-ahead-of-invoice money on sales orders, split into from-stock and
+ * drop-ship lines. The ghost estimate (D3) is the hero tile's third row; the
+ * caller sums the parts the viewer may see.
  */
-export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): Promise<UnbilledBreakdown> {
+export async function queryUnbilled(db: Db, tenant: string, scope: ReportClientScope): Promise<UnbilledBreakdown> {
   const perType = async (dropShip: boolean) =>
     db('sales_orders as so')
       .leftJoin('clients as c', function () {
@@ -437,6 +462,7 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
       .where({ 'so.tenant': tenant })
       .whereNot('so.status', 'cancelled')
       .andWhere('l.fulfillment_type', dropShip ? 'drop_ship' : 'from_stock')
+      .modify((q) => limitToClients(q, scope, 'sales_orders', 'so'))
       .groupBy('so.so_id', 'so.so_number', 'so.status', 'so.order_date', 'so.client_id', 'so.currency_code', 'c.client_name')
       .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0)),0) > 0')
       .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0) * l.unit_price),0) > 0')
@@ -484,10 +510,8 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
   const dropAmount = dropRows.reduce((s, r) => s + num(r.amount), 0);
 
   return {
-    total: fromStockAmount + dropAmount + (ghost.est_total ?? 0),
     from_stock: { rows, amount: fromStockAmount },
     dropship: { so_count: dropRows.length, amount: dropAmount },
-    ghost: { count: ghost.count, amount: ghost.est_total },
   };
 }
 
@@ -518,7 +542,12 @@ function overdueDays(dueAt: string | Date, timezone: string, now: Date): number 
   return Math.max(0, elapsed + (isDateOnlyExpectedCheckin(dueAt) ? 1 : 0));
 }
 
-export async function queryOverdueLoaners(db: Db, tenant: string, now: Date = new Date()): Promise<OverdueLoanerRow[]> {
+export async function queryOverdueLoaners(
+  db: Db,
+  tenant: string,
+  scope: ReportClientScope,
+  now: Date = new Date(),
+): Promise<OverdueLoanerRow[]> {
   const timezone = await resolveCheckoutTimezone(db, tenant);
   const rows: any[] = await joinOpenLoanerCheckout(
     db('stock_units as su')
@@ -540,6 +569,8 @@ export async function queryOverdueLoaners(db: Db, tenant: string, now: Date = ne
       this.on('su.service_id', '=', 'sc.service_id').andOn('su.tenant', '=', 'sc.tenant');
     })
     .whereRaw(openCheckoutOverdueSql('ck', timezone, '?::timestamptz'), [now.toISOString()])
+    // Narrowed on the joined client, as the Loaners Out report does.
+    .modify((q: Knex.QueryBuilder) => limitToClients(q, scope, 'clients', 'cl'))
     .orderBy('ck.expected_checkin_at', 'asc')
     .select<any[]>(
       'su.unit_id as unit_id',
@@ -619,7 +650,36 @@ export interface BillCreepRow {
   variance: number;
 }
 
-export async function queryBillCreep(db: Db, tenant: string): Promise<BillCreepRow[]> {
+/**
+ * Limit vendor bills to those with no client: no PO, or a PO that is not a drop-ship
+ * for a client outside the viewer's scope.
+ */
+function limitBillsToClients(builder: Knex.QueryBuilder, scope: ReportClientScope, alias: string): void {
+  if (!scope.narrowed) return;
+  builder.andWhere(function noPoOrPoInScope(this: Knex.QueryBuilder) {
+    this.whereNull(`${alias}.po_id`).orWhereExists(function poInScope(this: Knex.QueryBuilder) {
+      this.select(this.client.raw('1'))
+        .from('purchase_orders as bpo')
+        .whereRaw('bpo.tenant = ??', [`${alias}.tenant`])
+        .whereRaw('bpo.po_id = ??', [`${alias}.po_id`]);
+      limitToClientsOrNone(this, scope, 'purchase_orders', 'bpo', 'drop_ship_client_id');
+    });
+  });
+}
+
+export async function queryOpenVendorBills(
+  db: Db,
+  tenant: string,
+  scope: ReportClientScope,
+): Promise<Array<{ total_amount: string; due_date: string | null }>> {
+  return db('vendor_bills as vb')
+    .where('vb.tenant', tenant)
+    .whereIn('vb.status', ['draft', 'open'])
+    .modify((q) => limitBillsToClients(q, scope, 'vb'))
+    .select<Array<{ total_amount: string; due_date: string | null }>>('vb.total_amount', 'vb.due_date');
+}
+
+export async function queryBillCreep(db: Db, tenant: string, scope: ReportClientScope): Promise<BillCreepRow[]> {
   const rows = await db('vendor_bill_lines as vbl')
     .join('vendor_bills as vb', function () {
       this.on('vbl.bill_id', '=', 'vb.bill_id').andOn('vbl.tenant', '=', 'vb.tenant');
@@ -637,6 +697,7 @@ export async function queryBillCreep(db: Db, tenant: string): Promise<BillCreepR
     .where('vbl.tenant', tenant)
     .whereIn('vb.status', ['draft', 'open'])
     .whereNotNull('vb.po_id')
+    .modify((q) => limitBillsToClients(q, scope, 'vb'))
     .groupBy('vb.bill_id', 'vb.bill_number', 'v.vendor_name')
     .havingRaw('SUM(GREATEST((vbl.unit_cost - COALESCE(pol.unit_cost, vbl.unit_cost)) * vbl.quantity, 0)) > 0')
     .select<any[]>(
@@ -740,74 +801,73 @@ export async function queryDeadStock(db: Db, tenant: string, fallbackCurrency: s
 
 /* --------------------------- D8 van context --------------------------- */
 
-export interface VanContext {
-  /** location_id → jobs scheduled today for the van's assigned tech. */
-  jobs_today: Map<string, number>;
-  /** location_id → inbound dispatched transfer (latest). */
-  inbound: Map<string, { from_name: string | null; dispatched_at: string }>;
-  /** location_id → assigned tech display name. */
-  tech_names: Map<string, string>;
-}
+type Van = { location_id: string; assigned_user_id: string | null };
 
-/**
- * D8 — context for van-shortage rows: the assigned tech's schedule load today
- * and any dispatched (in-transit) replenishment targeting the van.
- */
-export async function queryVanContext(
-  db: Db,
-  tenant: string,
-  vans: Array<{ location_id: string; assigned_user_id: string | null }>,
-): Promise<VanContext> {
-  const ctx: VanContext = { jobs_today: new Map(), inbound: new Map(), tech_names: new Map() };
-  if (vans.length === 0) return ctx;
-  const vanIds = vans.map((v) => v.location_id);
+/** location_id → assigned tech display name. */
+export async function queryVanTechNames(db: Db, tenant: string, vans: Van[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
   const userIds = [...new Set(vans.map((v) => v.assigned_user_id).filter(Boolean))] as string[];
-
-  if (userIds.length) {
-    const users = await db('users')
-      .where({ tenant })
-      .whereIn('user_id', userIds)
-      .select<any[]>('user_id', db.raw("COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), ''), username) as name"));
-    const nameById = new Map(users.map((u) => [u.user_id, u.name as string]));
-    for (const v of vans) {
-      if (v.assigned_user_id && nameById.has(v.assigned_user_id)) {
-        ctx.tech_names.set(v.location_id, nameById.get(v.assigned_user_id)!);
-      }
-    }
-
-    const jobs = await db('schedule_entry_assignees as sea')
-      .join('schedule_entries as se', function () {
-        this.on('sea.entry_id', '=', 'se.entry_id').andOn('sea.tenant', '=', 'se.tenant');
-      })
-      .where('sea.tenant', tenant)
-      .whereIn('sea.user_id', userIds)
-      .andWhereRaw("se.scheduled_start >= date_trunc('day', now())")
-      .andWhereRaw("se.scheduled_start < date_trunc('day', now()) + interval '1 day'")
-      .groupBy('sea.user_id')
-      .select<any[]>('sea.user_id', db.raw('COUNT(*) as c'));
-    const jobsByUser = new Map(jobs.map((j) => [j.user_id, Number(j.c)]));
-    for (const v of vans) {
-      if (v.assigned_user_id) ctx.jobs_today.set(v.location_id, jobsByUser.get(v.assigned_user_id) ?? 0);
+  if (!userIds.length) return names;
+  const users = await db('users')
+    .where({ tenant })
+    .whereIn('user_id', userIds)
+    .select<any[]>('user_id', db.raw("COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), ''), username) as name"));
+  const nameById = new Map(users.map((u) => [u.user_id, u.name as string]));
+  for (const v of vans) {
+    if (v.assigned_user_id && nameById.has(v.assigned_user_id)) {
+      names.set(v.location_id, nameById.get(v.assigned_user_id)!);
     }
   }
+  return names;
+}
 
+/** location_id → jobs scheduled today for the van's assigned tech. Vans with no tech are left out. */
+export async function queryVanJobsToday(db: Db, tenant: string, vans: Van[]): Promise<Map<string, number>> {
+  const jobsToday = new Map<string, number>();
+  const userIds = [...new Set(vans.map((v) => v.assigned_user_id).filter(Boolean))] as string[];
+  if (!userIds.length) return jobsToday;
+  const jobs = await db('schedule_entry_assignees as sea')
+    .join('schedule_entries as se', function () {
+      this.on('sea.entry_id', '=', 'se.entry_id').andOn('sea.tenant', '=', 'se.tenant');
+    })
+    .where('sea.tenant', tenant)
+    .whereIn('sea.user_id', userIds)
+    .andWhereRaw("se.scheduled_start >= date_trunc('day', now())")
+    .andWhereRaw("se.scheduled_start < date_trunc('day', now()) + interval '1 day'")
+    .groupBy('sea.user_id')
+    .select<any[]>('sea.user_id', db.raw('COUNT(*) as c'));
+  const jobsByUser = new Map(jobs.map((j) => [j.user_id, Number(j.c)]));
+  for (const v of vans) {
+    if (v.assigned_user_id) jobsToday.set(v.location_id, jobsByUser.get(v.assigned_user_id) ?? 0);
+  }
+  return jobsToday;
+}
+
+/** location_id → the latest dispatched (in-transit) replenishment targeting the van. */
+export async function queryInboundTransfers(
+  db: Db,
+  tenant: string,
+  vans: Van[],
+): Promise<Map<string, { from_name: string | null; dispatched_at: string }>> {
+  const inbound = new Map<string, { from_name: string | null; dispatched_at: string }>();
+  if (vans.length === 0) return inbound;
   const transfers = await db('stock_transfers as st')
     .leftJoin('stock_locations as fl', function () {
       this.on('st.from_location_id', '=', 'fl.location_id').andOn('st.tenant', '=', 'fl.tenant');
     })
     .where({ 'st.tenant': tenant, 'st.status': 'dispatched' })
-    .whereIn('st.to_location_id', vanIds)
+    .whereIn('st.to_location_id', vans.map((v) => v.location_id))
     .orderBy('st.dispatched_at', 'desc')
     .select<any[]>('st.to_location_id as to_location_id', 'st.dispatched_at as dispatched_at', 'fl.name as from_name');
   for (const t of transfers) {
-    if (!ctx.inbound.has(t.to_location_id)) {
-      ctx.inbound.set(t.to_location_id, {
+    if (!inbound.has(t.to_location_id)) {
+      inbound.set(t.to_location_id, {
         from_name: t.from_name ?? null,
         dispatched_at: new Date(t.dispatched_at).toISOString(),
       });
     }
   }
-  return ctx;
+  return inbound;
 }
 
 /* ------------------------------ D9 pipeline ------------------------------ */
@@ -815,23 +875,35 @@ export async function queryVanContext(
 export interface Pipeline {
   quotes: { count: number; amount: number };
   booked: { count: number; draft_count: number; amount: number };
-  fulfilling: { count: number; amount: number; blocked_count: number };
+  /** blocked_count is null when purchase order data is withheld. */
+  fulfilling: { count: number; amount: number; blocked_count: number | null };
   invoiced_week: number;
 }
 
-export async function queryPipeline(db: Db, tenant: string): Promise<Pipeline> {
-  const quoteRow = await db('quotes')
-    .where({ tenant })
-    .whereIn('status', ['sent', 'accepted'])
-    .select<{ c: string; amount: string }[]>(db.raw('COUNT(*) as c'), db.raw('COALESCE(SUM(total_amount),0) as amount'))
+export async function queryQuotePipeline(db: Db, tenant: string, scope: ReportClientScope): Promise<Pipeline['quotes']> {
+  const quoteRow = await db('quotes as q')
+    .where('q.tenant', tenant)
+    .whereIn('q.status', ['sent', 'accepted'])
+    .modify((q) => limitToClients(q, scope, 'quotes', 'q'))
+    .select<{ c: string; amount: string }[]>(db.raw('COUNT(*) as c'), db.raw('COALESCE(SUM(q.total_amount),0) as amount'))
     .first();
+  return { count: Number(quoteRow?.c ?? 0), amount: num(quoteRow?.amount) };
+}
 
-  const soAgg = await db('sales_orders as so')
+/** Booked and fulfilling stages. Without PO data, no order counts as blocked. */
+export async function querySalesOrderPipeline(
+  db: Db,
+  tenant: string,
+  scope: ReportClientScope,
+  { includeBlocked }: { includeBlocked: boolean },
+): Promise<{ booked: Pipeline['booked']; fulfilling: Pipeline['fulfilling'] }> {
+  const soAgg: any[] = await db('sales_orders as so')
     .leftJoin('sales_order_lines as l', function () {
       this.on('so.so_id', '=', 'l.so_id').andOn('so.tenant', '=', 'l.tenant');
     })
     .where('so.tenant', tenant)
     .whereIn('so.status', OPEN_SO_STATUSES)
+    .modify((q) => limitToClients(q, scope, 'sales_orders', 'so'))
     .groupBy('so.so_id', 'so.status')
     .select<any[]>(
       'so.so_id as so_id',
@@ -840,39 +912,31 @@ export async function queryPipeline(db: Db, tenant: string): Promise<Pipeline> {
       db.raw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0)),0) as shipped_unbilled_qty'),
     );
 
-  const blockedRows = await db('purchase_order_lines as pol')
-    .join('purchase_orders as po', function () {
-      this.on('pol.po_id', '=', 'po.po_id').andOn('pol.tenant', '=', 'po.tenant');
-    })
-    .join('sales_order_lines as l', function () {
-      this.on('pol.source_so_line_id', '=', 'l.so_line_id').andOn('pol.tenant', '=', 'l.tenant');
-    })
-    .join('sales_orders as so', function () {
-      this.on('l.so_id', '=', 'so.so_id').andOn('l.tenant', '=', 'so.tenant');
-    })
-    .where('pol.tenant', tenant)
-    .whereIn('po.status', OPEN_PO_STATUSES)
-    .whereRaw('pol.quantity_received < pol.quantity_ordered')
-    .whereIn('so.status', ['confirmed', 'partially_fulfilled'])
-    .distinct<any[]>('so.so_id as so_id');
+  const blockedRows: any[] = includeBlocked
+    ? await db('purchase_order_lines as pol')
+        .join('purchase_orders as po', function () {
+          this.on('pol.po_id', '=', 'po.po_id').andOn('pol.tenant', '=', 'po.tenant');
+        })
+        .join('sales_order_lines as l', function () {
+          this.on('pol.source_so_line_id', '=', 'l.so_line_id').andOn('pol.tenant', '=', 'l.tenant');
+        })
+        .join('sales_orders as so', function () {
+          this.on('l.so_id', '=', 'so.so_id').andOn('l.tenant', '=', 'so.tenant');
+        })
+        .where('pol.tenant', tenant)
+        .whereIn('po.status', OPEN_PO_STATUSES)
+        .whereRaw('pol.quantity_received < pol.quantity_ordered')
+        .whereIn('so.status', ['confirmed', 'partially_fulfilled'])
+        .modify((q) => limitToClients(q, scope, 'sales_orders', 'so'))
+        .distinct<any[]>('so.so_id as so_id')
+    : [];
   const blocked = new Set(blockedRows.map((r) => r.so_id));
 
   const fulfillingSos = soAgg.filter(
     (r) => r.status !== 'draft' && (Number(r.shipped_unbilled_qty) > 0 || blocked.has(r.so_id)),
   );
 
-  const invoicedRow = await db('invoice_charges as ic')
-    .join('invoices as i', function () {
-      this.on('ic.invoice_id', '=', 'i.invoice_id').andOn('ic.tenant', '=', 'i.tenant');
-    })
-    .where('ic.tenant', tenant)
-    .whereNotNull('ic.so_line_id')
-    .andWhereRaw("i.invoice_date >= now() - interval '7 days'")
-    .select<{ amount: string }[]>(db.raw('COALESCE(SUM(COALESCE(ic.net_amount, ic.total_price)),0) as amount'))
-    .first();
-
   return {
-    quotes: { count: Number(quoteRow?.c ?? 0), amount: num(quoteRow?.amount) },
     booked: {
       count: soAgg.length,
       draft_count: soAgg.filter((r) => r.status === 'draft').length,
@@ -881,10 +945,23 @@ export async function queryPipeline(db: Db, tenant: string): Promise<Pipeline> {
     fulfilling: {
       count: fulfillingSos.length,
       amount: fulfillingSos.reduce((s, r) => s + num(r.outstanding), 0),
-      blocked_count: blocked.size,
+      blocked_count: includeBlocked ? blocked.size : null,
     },
-    invoiced_week: num(invoicedRow?.amount),
   };
+}
+
+export async function queryInvoicedWeek(db: Db, tenant: string, scope: ReportClientScope): Promise<number> {
+  const invoicedRow = await db('invoice_charges as ic')
+    .join('invoices as i', function () {
+      this.on('ic.invoice_id', '=', 'i.invoice_id').andOn('ic.tenant', '=', 'i.tenant');
+    })
+    .where('ic.tenant', tenant)
+    .whereNotNull('ic.so_line_id')
+    .andWhereRaw("i.invoice_date >= now() - interval '7 days'")
+    .modify((q) => limitToClients(q, scope, 'invoices', 'i'))
+    .select<{ amount: string }[]>(db.raw('COALESCE(SUM(COALESCE(ic.net_amount, ic.total_price)),0) as amount'))
+    .first();
+  return num(invoicedRow?.amount);
 }
 
 /* --------------------------- footer WoW delta --------------------------- */
@@ -995,8 +1072,8 @@ export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, t
  * status 'sent_to_vendor', aged from the rma_out movement (opened_at fallback),
  * valued at the returned unit's cost.
  */
-export async function queryRmaReceivables(db: Db, tenant: string): Promise<RmaReceivables> {
-  const rows = await db('rma_cases as r')
+export async function queryRmaReceivables(db: Db, tenant: string, scope: ReportClientScope): Promise<RmaReceivables> {
+  const rows: any[] = await db('rma_cases as r')
     .leftJoin('vendors as v', function () {
       this.on('r.vendor_id', '=', 'v.vendor_id').andOn('r.tenant', '=', 'v.tenant');
     })
@@ -1014,6 +1091,7 @@ export async function queryRmaReceivables(db: Db, tenant: string): Promise<RmaRe
       ) sent ON true`,
     )
     .where({ 'r.tenant': tenant, 'r.status': 'sent_to_vendor' })
+    .modify((q) => limitToClientsOrNone(q, scope, 'rma_cases', 'r'))
     .orderByRaw('COALESCE(sent.created_at, r.opened_at) asc')
     .select<any[]>(
       'r.rma_id as rma_id',
@@ -1049,16 +1127,17 @@ export interface WarrantyExpiring {
   clients: Array<{ client_id: string; client_name: string; count: number }>;
 }
 
-export async function queryWarrantyExpiring(db: Db, tenant: string): Promise<WarrantyExpiring> {
-  const totalRow = await db('stock_units')
-    .where({ tenant })
-    .whereNotNull('warranty_expires_at')
-    .whereNot('status', 'retired')
-    .andWhereRaw("warranty_expires_at <= now() + interval '30 days'")
-    .andWhereRaw('warranty_expires_at >= now()')
+export async function queryWarrantyExpiring(db: Db, tenant: string, scope: ReportClientScope): Promise<WarrantyExpiring> {
+  const totalRow = await db('stock_units as su')
+    .where('su.tenant', tenant)
+    .whereNotNull('su.warranty_expires_at')
+    .whereNot('su.status', 'retired')
+    .andWhereRaw("su.warranty_expires_at <= now() + interval '30 days'")
+    .andWhereRaw('su.warranty_expires_at >= now()')
+    .modify((q) => limitToClientsOrNone(q, scope, 'stock_units', 'su'))
     .count<{ c: string }>('* as c')
     .first();
-  const clients = await db('stock_units as su')
+  const clients: any[] = await db('stock_units as su')
     .join('clients as c', function () {
       this.on('su.client_id', '=', 'c.client_id').andOn('su.tenant', '=', 'c.tenant');
     })
@@ -1067,6 +1146,7 @@ export async function queryWarrantyExpiring(db: Db, tenant: string): Promise<War
     .whereNot('su.status', 'retired')
     .andWhereRaw("su.warranty_expires_at <= now() + interval '30 days'")
     .andWhereRaw('su.warranty_expires_at >= now()')
+    .modify((q) => limitToClients(q, scope, 'stock_units', 'su'))
     .groupBy('su.client_id', 'c.client_name')
     .orderByRaw('COUNT(*) desc')
     .limit(3)

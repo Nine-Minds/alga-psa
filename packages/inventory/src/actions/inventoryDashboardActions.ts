@@ -18,12 +18,18 @@ import {
   queryGhostWeek,
   queryOverdueLoaners,
   queryOverdueAdvanceVendorReturns,
-  queryPipeline,
-  queryPriceCreep,
+  queryInboundTransfers,
+  queryInvoicedWeek,
+  queryOpenVendorBills,
+  queryQuotePipeline,
+  queryQuotePriceCreep,
   queryRmaReceivables,
+  querySalesOrderPipeline,
+  querySalesOrderPriceCreep,
   queryUnbilled,
   queryValueWowDeltaByCurrency,
-  queryVanContext,
+  queryVanJobsToday,
+  queryVanTechNames,
   queryWarrantyExpiring,
   type DeadStock,
   type DeploymentRow,
@@ -34,13 +40,20 @@ import {
   totalMoneyByCurrency,
 } from '../lib/dashboardQueries';
 import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
+import { limitToClients, limitToClientsOrNone, resolveDashboardAccess } from '../lib/dashboardAccess';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
 import { overdueVendorReturnAttention } from '../lib/overdueVendorReturnAttention';
 
 /**
  * Consolidated data feed for the Inventory dashboard ("money before lunch").
- * One permission check, one transaction. All monetary values are integer cents.
+ * One transaction. All monetary values are integer cents.
+ *
+ * `inventory:read` opens the dashboard; each section drawn from another record also
+ * needs that record's read permission, and client-owned rows are limited to the
+ * viewer's clients (lib/dashboardAccess.ts). A section the viewer may not read is
+ * `null` and was never queried; an empty section they may read is not null.
+ * Totals are summed from emitted data only.
  * Composition + derivations: docs/plans/2026-07-06-inventory-dashboard-ui-plan.md
  * (widget catalogue in design §8 / PRD §9).
  *
@@ -130,26 +143,36 @@ export interface InventoryDashboardData {
     /** D5 — Σ red-band row dollars + unbilled total (unbilled rows counted once). */
     in_play_cents: number;
   };
+  /** Null when the viewer may see neither sales orders nor tickets. */
   unbilled: {
     total: number;
     top_so: UnbilledSoRow | null;
-    other_so: { count: number; amount: number };
-    dropship: { so_count: number; amount: number };
-    ghost: { count: number; amount: number | null };
-  };
-  margin_mtd: {
-    revenue: number;
-    cogs: number;
-    margin: number;
-    margin_pct: number;
-    /** Same MTD window shifted one month back; null when last month had no revenue. */
-    prev_month_pct: number | null;
-    price_creep: { at_risk: number; quote_count: number; so_numbers: string[] } | null;
-  };
+    /** Sales order rows; null when sales orders are withheld. */
+    other_so: { count: number; amount: number } | null;
+    dropship: { so_count: number; amount: number } | null;
+    /** Null when tickets are withheld. */
+    ghost: { count: number; amount: number | null } | null;
+  } | null;
+  /** Null when there is neither a margin figure nor a price creep notice to show. */
+  margin_mtd: (MarginFigures | NoMarginFigures) & {
+    price_creep: {
+      at_risk: number;
+      /** Null when quotes are withheld. */
+      quote_count: number | null;
+      /** Null when sales orders are withheld. */
+      so_numbers: string[] | null;
+    } | null;
+  } | null;
   rma_receivables: RmaReceivables;
   attention: AttentionItem[];
-  deployments: DeploymentRow[];
-  pipeline: Pipeline;
+  deployments: DeploymentRow[] | null;
+  /** Each stage is null when its source is withheld. */
+  pipeline: {
+    quotes: Pipeline['quotes'] | null;
+    booked: Pipeline['booked'] | null;
+    fulfilling: Pipeline['fulfilling'] | null;
+    invoiced_week: number | null;
+  } | null;
   receiving_today: {
     count: number;
     amount: number;
@@ -157,25 +180,41 @@ export interface InventoryDashboardData {
     pos: Array<{ po_id: string; po_number: string; vendor_name: string | null; amount: number; hot: boolean }>;
     /** Feeder PO landing with ≤1 day of slack before a cutover. */
     flag: { po_number: string; client_name: string | null; client_id: string | null; slack_days: number } | null;
-  };
+  } | null;
   ghost_week: {
     count: number;
     est_total: number | null;
     techs: Array<{ name: string; count: number; est: number | null }>;
-  };
+  } | null;
   footer: {
-    /** Legacy total; use value_by_currency for display so non-2-decimal currencies keep their scale. */
-    value: number;
-    value_by_currency: MoneyByCurrency[];
+    /**
+     * The value fields and dead stock are tenant-wide stock value, so they are withheld (null) from
+     * client-restricted viewers, as the Inventory Value report is.
+     * Legacy total; use value_by_currency for display so non-2-decimal currencies keep their scale.
+     */
+    value: number | null;
+    value_by_currency: MoneyByCurrency[] | null;
     /** Legacy total; use wow_delta_by_currency for display. */
-    wow_delta: number;
-    wow_delta_by_currency: MoneyByCurrency[];
+    wow_delta: number | null;
+    wow_delta_by_currency: MoneyByCurrency[] | null;
     on_hand_units: number;
     serialized_units: number;
     dead_stock: DeadStock | null;
     week: { received: number; deployed: number; transfers: number; rmas: number };
   };
 }
+
+interface MarginFigures {
+  revenue: number;
+  cogs: number;
+  margin: number;
+  margin_pct: number;
+  /** Same MTD window shifted one month back; null when last month had no revenue. */
+  prev_month_pct: number | null;
+}
+
+/** Margin figures withheld: no sales order access, or a client-restricted viewer (as the Margin report). */
+type NoMarginFigures = { [K in keyof MarginFigures]: null };
 
 const OPEN_PO_STATUSES = ['draft', 'open', 'partially_received'];
 
@@ -235,6 +274,10 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
   }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    const { can, scope } = await resolveDashboardAccess(trx, tenant, user);
+    // Tenant-wide stock value has no per-client rows to narrow to.
+    const seesStockValue = !scope.narrowed;
+
     /* ---- locations / header counts ---- */
     const locations = await trx('stock_locations')
       .where({ tenant, is_active: true })
@@ -258,43 +301,45 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
 
     /* ---- on-hand value + units (footer) ----
        Same stock as the Inventory Value report, so units filed at no location count here too. */
-    const settingsCurrency = trx.raw("COALESCE(NULLIF(pis.cost_currency, ''), ?) as currency_code", [currency_code]);
-    const nonSerValueRows = await trx('stock_levels as sl')
-      .join('product_inventory_settings as pis', function () {
-        this.on('sl.service_id', '=', 'pis.service_id').andOn('sl.tenant', '=', 'pis.tenant');
-      })
-      .where({ 'sl.tenant': tenant, 'pis.is_serialized': false })
-      .andWhere('sl.quantity_on_hand', '>', 0)
-      .groupBy('currency_code')
-      .select<{ currency_code: string | null; value: string }[]>(
-        settingsCurrency,
-        trx.raw('COALESCE(SUM(sl.quantity_on_hand * COALESCE(pis.average_cost, 0)),0) as value'),
+    let footerValueByCurrency: MoneyByCurrency[] | null = null;
+    if (seesStockValue) {
+      const settingsCurrency = trx.raw("COALESCE(NULLIF(pis.cost_currency, ''), ?) as currency_code", [currency_code]);
+      const nonSerValueRows = await trx('stock_levels as sl')
+        .join('product_inventory_settings as pis', function () {
+          this.on('sl.service_id', '=', 'pis.service_id').andOn('sl.tenant', '=', 'pis.tenant');
+        })
+        .where({ 'sl.tenant': tenant, 'pis.is_serialized': false })
+        .andWhere('sl.quantity_on_hand', '>', 0)
+        .groupBy('currency_code')
+        .select<{ currency_code: string | null; value: string }[]>(
+          settingsCurrency,
+          trx.raw('COALESCE(SUM(sl.quantity_on_hand * COALESCE(pis.average_cost, 0)),0) as value'),
+        );
+      const unitCurrency = trx.raw("COALESCE(NULLIF(su.cost_currency, ''), NULLIF(pis.cost_currency, ''), ?) as currency_code", [currency_code]);
+      const serValueRows = await trx('stock_units as su')
+        .leftJoin('product_inventory_settings as pis', function () {
+          this.on('su.service_id', '=', 'pis.service_id').andOn('su.tenant', '=', 'pis.tenant');
+        })
+        .where({ 'su.tenant': tenant, 'su.status': 'in_stock' })
+        .groupBy('currency_code')
+        .select<{ currency_code: string | null; value: string }[]>(
+          unitCurrency,
+          trx.raw('COALESCE(SUM(COALESCE(su.unit_cost,0)),0) as value'),
+        );
+      footerValueByCurrency = mergeMoneyBuckets(
+        [
+          ...nonSerValueRows.map((row) => ({ currency_code: row.currency_code, amount: row.value })),
+          ...serValueRows.map((row) => ({ currency_code: row.currency_code, amount: row.value })),
+        ],
+        currency_code,
       );
-    const unitCurrency = trx.raw("COALESCE(NULLIF(su.cost_currency, ''), NULLIF(pis.cost_currency, ''), ?) as currency_code", [currency_code]);
-    const serValueRows = await trx('stock_units as su')
-      .leftJoin('product_inventory_settings as pis', function () {
-        this.on('su.service_id', '=', 'pis.service_id').andOn('su.tenant', '=', 'pis.tenant');
-      })
-      .where({ 'su.tenant': tenant, 'su.status': 'in_stock' })
-      .groupBy('currency_code')
-      .select<{ currency_code: string | null; value: string }[]>(
-        unitCurrency,
-        trx.raw('COALESCE(SUM(COALESCE(su.unit_cost,0)),0) as value'),
-      );
-    const footerValueByCurrency = mergeMoneyBuckets(
-      [
-        ...nonSerValueRows.map((row) => ({ currency_code: row.currency_code, amount: row.value })),
-        ...serValueRows.map((row) => ({ currency_code: row.currency_code, amount: row.value })),
-      ],
-      currency_code,
-    );
-    const footerValue = totalMoneyByCurrency(footerValueByCurrency);
+    }
 
     const onHandRow = await trx('stock_levels').where({ tenant }).sum<{ s: string }>('quantity_on_hand as s').first();
     const serCountRow = await trx('stock_units').where({ tenant, status: 'in_stock' }).count<{ c: string }>('* as c').first();
 
     /* ---- open POs (receiving) ---- */
-    const poRows = await trx('purchase_orders as po')
+    const poRows: any[] = !can.purchaseOrders ? [] : await trx('purchase_orders as po')
       .leftJoin('vendors as v', function () {
         this.on('po.vendor_id', '=', 'v.vendor_id').andOn('po.tenant', '=', 'v.tenant');
       })
@@ -303,6 +348,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       })
       .where({ 'po.tenant': tenant })
       .whereIn('po.status', OPEN_PO_STATUSES)
+      .modify((q) => limitToClientsOrNone(q, scope, 'purchase_orders', 'po', 'drop_ship_client_id'))
       .groupBy('po.po_id', 'po.po_number', 'po.status', 'po.expected_date', 'po.order_date', 'v.vendor_name')
       .orderBy('po.order_date', 'desc')
       .select<any[]>(
@@ -351,15 +397,25 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         )
         .first();
     };
-    const marginRow = await marginQuery("date_trunc('month', now())", null);
-    // "vs last mo" compares like-for-like: the same month-to-date window, one month back.
-    const prevMarginRow = await marginQuery("date_trunc('month', now()) - interval '1 month'", "now() - interval '1 month'");
-    const revenue = Math.round(Number(marginRow?.revenue ?? 0));
-    const cogs = Math.round(Number(marginRow?.cogs ?? 0));
-    const margin = revenue - cogs;
-    const margin_pct = revenue > 0 ? (margin / revenue) * 100 : 0;
-    const prevRevenue = Math.round(Number(prevMarginRow?.revenue ?? 0));
-    const prev_month_pct = prevRevenue > 0 ? ((prevRevenue - Math.round(Number(prevMarginRow?.cogs ?? 0))) / prevRevenue) * 100 : null;
+    const marginFigures = async (): Promise<MarginFigures> => {
+      const marginRow = await marginQuery("date_trunc('month', now())", null);
+      // "vs last mo" compares like-for-like: the same month-to-date window, one month back.
+      const prevMarginRow = await marginQuery("date_trunc('month', now()) - interval '1 month'", "now() - interval '1 month'");
+      const revenue = Math.round(Number(marginRow?.revenue ?? 0));
+      const cogs = Math.round(Number(marginRow?.cogs ?? 0));
+      const margin = revenue - cogs;
+      const prevRevenue = Math.round(Number(prevMarginRow?.revenue ?? 0));
+      return {
+        revenue,
+        cogs,
+        margin,
+        margin_pct: revenue > 0 ? (margin / revenue) * 100 : 0,
+        prev_month_pct:
+          prevRevenue > 0 ? ((prevRevenue - Math.round(Number(prevMarginRow?.cogs ?? 0))) / prevRevenue) * 100 : null,
+      };
+    };
+    // Withheld from client-restricted viewers, as the Margin report is.
+    const margin = can.salesOrders && !scope.narrowed ? await marginFigures() : null;
 
     /* ---- week activity (footer) ---- */
     const wk = await trx('stock_movements')
@@ -371,22 +427,32 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         trx.raw("COUNT(*) FILTER (WHERE movement_type='transfer_out') as transfers"),
       )
       .first();
-    const rmaWkRow = await trx('rma_cases')
-      .where({ tenant })
-      .andWhereRaw("opened_at >= now() - interval '7 days'")
+    const rmaWkRow = await trx('rma_cases as r')
+      .where('r.tenant', tenant)
+      .andWhereRaw("r.opened_at >= now() - interval '7 days'")
+      .modify((q) => limitToClientsOrNone(q, scope, 'rma_cases', 'r'))
       .count<{ c: string }>('* as c')
       .first();
 
     /* ---- D1–D9 derivations ---- */
-    // Everything else on this dashboard is the shop's own stock — movements, dead stock, POs, RMAs —
-    // which belongs to the MSP and not to any client, so there is nothing to narrow. The ghost funnel is
-    // the exception: its rows are clients' closed tickets, and the Ghost Usage report it leads to narrows
-    // them. Without the same predicate the tile would count every client's tickets and the report list
-    // only the viewer's.
-    const ghost_week = await queryGhostWeek(trx, tenant, await ghostTicketNarrowing(trx, tenant, user));
-    const unbilled = await queryUnbilled(trx, tenant, ghost_week);
-    const priceCreep = await queryPriceCreep(trx, tenant);
-    const rma_receivables = await queryRmaReceivables(trx, tenant);
+    // A withheld source is not queried. Client-owned sources are narrowed in SQL by the queries themselves.
+    // The ghost funnel takes the same ticket predicate as the Ghost Usage report it leads to; without it
+    // the tile would count tickets the report does not list.
+    const ghost_week = can.tickets
+      ? await queryGhostWeek(trx, tenant, scope, await ghostTicketNarrowing(trx, tenant, user, scope))
+      : null;
+    const unbilled = can.salesOrders ? await queryUnbilled(trx, tenant, scope) : null;
+    const soCreep = can.salesOrders ? await querySalesOrderPriceCreep(trx, tenant, scope) : null;
+    const quoteCreep = can.billing ? await queryQuotePriceCreep(trx, tenant, scope) : null;
+    const creepAtRisk = (soCreep ?? []).reduce((s, r) => s + r.at_risk, 0) + (quoteCreep?.at_risk ?? 0);
+    const price_creep = creepAtRisk > 0
+      ? {
+          at_risk: creepAtRisk,
+          quote_count: quoteCreep ? quoteCreep.count : null,
+          so_numbers: soCreep ? soCreep.slice(0, 2).map((s) => s.so_number) : null,
+        }
+      : null;
+    const rma_receivables = await queryRmaReceivables(trx, tenant, scope);
     const rmaReadScope = await resolveRmaReadScope(user);
     const effectiveTimeZone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
     const today = toCalendarDateStringInTimeZone(new Date(), effectiveTimeZone);
@@ -394,15 +460,21 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       ? await queryOverdueAdvanceVendorReturns(trx, tenant, today)
       : [];
     const readableOverdueVendorReturns = await filterReadableRmaCases(trx, tenant, user, overdueVendorReturnRows, rmaReadScope);
-    const deployments = await queryDeployments(trx, tenant);
-    const pipeline = await queryPipeline(trx, tenant);
-    const deadStock = await queryDeadStock(trx, tenant, currency_code);
-    const wowDeltaByCurrency = await queryValueWowDeltaByCurrency(trx, tenant, currency_code);
-    const wowDelta = totalMoneyByCurrency(wowDeltaByCurrency);
-    const overdueLoaners = await queryOverdueLoaners(trx, tenant);
-    const countApprovals = await queryCountApprovals(trx, tenant);
-    const billCreep = await queryBillCreep(trx, tenant);
-    const warranty = await queryWarrantyExpiring(trx, tenant);
+    // Feeders, backorders and at-risk status all come from purchase orders.
+    const deployments = can.salesOrders
+      ? await queryDeployments(trx, tenant, scope, { includeFeeders: can.purchaseOrders })
+      : null;
+    const quotePipeline = can.billing ? await queryQuotePipeline(trx, tenant, scope) : null;
+    const soPipeline = can.salesOrders
+      ? await querySalesOrderPipeline(trx, tenant, scope, { includeBlocked: can.purchaseOrders })
+      : null;
+    const invoicedWeek = can.billing ? await queryInvoicedWeek(trx, tenant, scope) : null;
+    const deadStock = seesStockValue ? await queryDeadStock(trx, tenant, currency_code) : null;
+    const wowDeltaByCurrency = seesStockValue ? await queryValueWowDeltaByCurrency(trx, tenant, currency_code) : null;
+    const overdueLoaners = await queryOverdueLoaners(trx, tenant, scope);
+    const countApprovals = can.cycleCounts ? await queryCountApprovals(trx, tenant) : [];
+    const billCreep = can.vendorBills ? await queryBillCreep(trx, tenant, scope) : [];
+    const warranty = await queryWarrantyExpiring(trx, tenant, scope);
 
     /* ---- low / out of stock (existing signal, now split van vs branch) ---- */
     const lowRows = await trx('stock_levels as sl')
@@ -430,11 +502,14 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       .orderByRaw('(sl.quantity_on_hand - sl.reserved_quantity - sl.held_quantity) asc');
     const vanShortages = lowRows.filter((r) => r.location_type === 'van');
     const branchShortages = lowRows.filter((r) => r.location_type !== 'van');
-    const vanCtx = await queryVanContext(
-      trx,
-      tenant,
-      vans.filter((v) => vanShortages.some((s) => s.location_id === v.location_id)),
+    const shortVans = vans.filter((v) => vanShortages.some((s) => s.location_id === v.location_id));
+    const scheduleVans = shortVans.filter(
+      (v) => can.allSchedules || (can.ownSchedule && v.assigned_user_id === user.user_id),
     );
+    const scheduleVisible = new Set(scheduleVans.map((v) => v.location_id));
+    const techNames = await queryVanTechNames(trx, tenant, shortVans);
+    const jobsToday = await queryVanJobsToday(trx, tenant, scheduleVans);
+    const inboundTransfers = can.transfers ? await queryInboundTransfers(trx, tenant, shortVans) : null;
 
     /* ---- dead units owed to clients (advance replacement) ---- */
     const deadOwedRows = await trx('rma_cases as r')
@@ -447,6 +522,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       // Stock-unit track only; advance-track vendor return deadlines have their own attention signal above.
       .where({ 'r.tenant': tenant, 'r.status': 'dead_unit_owed' })
       .whereNotNull('r.returned_unit_id')
+      .modify((q) => limitToClients(q, scope, 'rma_cases', 'r'))
       .select<any[]>(
         'r.rma_id as rma_id',
         'r.rma_reference as rma_reference',
@@ -458,10 +534,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       .orderBy('r.dead_unit_due_date', 'asc');
 
     /* ---- open vendor bills aging (widget demoted to a stream row) ---- */
-    const billRows = await trx('vendor_bills')
-      .where({ tenant })
-      .whereIn('status', ['draft', 'open'])
-      .select<{ total_amount: string; due_date: string | null }[]>('total_amount', 'due_date');
+    const billRows = can.vendorBills ? await queryOpenVendorBills(trx, tenant, scope) : [];
     const nowMs = Date.now();
     let overdueBillCount = 0;
     let overdueBillTotal = 0;
@@ -478,7 +551,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     const attention: AttentionItem[] = [];
 
     // Unbilled shipments — every from-stock SO with goods out ahead of the invoice.
-    for (const so of unbilled.from_stock.rows) {
+    for (const so of unbilled?.from_stock.rows ?? []) {
       attention.push({
         id: `so-${so.so_id}`,
         kind: 'unbilled_so',
@@ -497,7 +570,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         action: { key: 'invoice', href: ROUTES.salesOrdersInvoiceable, primary: true },
       });
     }
-    if (unbilled.dropship.so_count > 0) {
+    if (unbilled && unbilled.dropship.so_count > 0) {
       attention.push({
         id: 'unbilled-dropship',
         kind: 'unbilled_dropship',
@@ -513,7 +586,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     }
 
     // Cutovers (D1) — at-risk are red, staging amber; ready stays out of the stream.
-    for (const dep of deployments) {
+    for (const dep of deployments ?? []) {
       if (dep.status === 'ready') continue;
       attention.push({
         id: `cutover-${dep.so_id}`,
@@ -529,7 +602,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           ordered: dep.ordered,
           staged: dep.staged,
           done: dep.done,
-          backordered: dep.backordered,
+          ...(dep.backordered != null ? { backordered: dep.backordered } : {}),
           readiness_pct: dep.readiness_pct,
           at_risk: dep.status === 'at_risk' ? 1 : 0,
           ...(dep.feeder
@@ -552,13 +625,14 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     // Van shortages (D8) — red when the van is dry and the tech has jobs today.
     for (const s of vanShortages) {
       const avail = Number(s.available);
-      const jobs = vanCtx.jobs_today.get(s.location_id) ?? 0;
-      const inbound = vanCtx.inbound.get(s.location_id) ?? null;
-      const tech = vanCtx.tech_names.get(s.location_id) ?? null;
+      // Null when the tech's schedule is withheld: the row stays amber, so its colour reveals nothing.
+      const jobs = scheduleVisible.has(s.location_id) ? (jobsToday.get(s.location_id) ?? 0) : null;
+      const inbound = inboundTransfers?.get(s.location_id) ?? null;
+      const tech = techNames.get(s.location_id) ?? null;
       attention.push({
         id: `van-${s.service_id}-${s.location_id}`,
         kind: 'van_shortage',
-        band: avail <= 0 && jobs > 0 ? 'red' : 'amber',
+        band: avail <= 0 && jobs != null && jobs > 0 ? 'red' : 'amber',
         category: 'field',
         name: tech ? `${s.location_name} · ${tech}` : (s.location_name ?? null),
         href: ROUTES.stockAttention,
@@ -566,7 +640,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           service_name: s.service_name,
           available: avail,
           reorder_point: Number(s.reorder_point),
-          jobs_today: jobs,
+          ...(jobs != null ? { jobs_today: jobs } : {}),
           in_transit: inbound ? 1 : 0,
           ...(inbound?.from_name ? { transfer_from: inbound.from_name } : {}),
           ...(inbound ? { dispatched_at: inbound.dispatched_at } : {}),
@@ -600,7 +674,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     }
 
     // Ghost usage (D3) — the top tech this week gets a row; the tile has the rest.
-    const topGhostTech = ghost_week.techs[0];
+    const topGhostTech = ghost_week?.techs[0];
     if (topGhostTech) {
       attention.push({
         id: 'ghost-top-tech',
@@ -662,35 +736,33 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     }
 
     // Price creep (D2) — signed SOs first (cap 3), then one rolled-up quotes row.
-    if (priceCreep) {
-      for (const so of priceCreep.so.slice(0, 3)) {
-        attention.push({
-          id: `creep-so-${so.so_id}`,
-          kind: 'price_creep_so',
-          band: 'amber',
-          category: 'money',
-          name: so.so_number,
-          href: ROUTES.salesOrders,
-          params: { so_number: so.so_number },
-          amount_cents: so.at_risk,
-          age_days: null,
-          action: { key: 'requote', href: ROUTES.salesOrders },
-        });
-      }
-      if (priceCreep.quotes.count > 0) {
-        attention.push({
-          id: 'creep-quotes',
-          kind: 'price_creep_quotes',
-          band: 'amber',
-          category: 'money',
-          name: null,
-          href: null,
-          params: { count: priceCreep.quotes.count, numbers: priceCreep.quotes.numbers.join(' · ') },
-          amount_cents: priceCreep.quotes.at_risk,
-          age_days: null,
-          action: { key: 'requote', href: ROUTES.quotes },
-        });
-      }
+    for (const so of soCreep?.slice(0, 3) ?? []) {
+      attention.push({
+        id: `creep-so-${so.so_id}`,
+        kind: 'price_creep_so',
+        band: 'amber',
+        category: 'money',
+        name: so.so_number,
+        href: ROUTES.salesOrders,
+        params: { so_number: so.so_number },
+        amount_cents: so.at_risk,
+        age_days: null,
+        action: { key: 'requote', href: ROUTES.salesOrders },
+      });
+    }
+    if (quoteCreep && quoteCreep.count > 0) {
+      attention.push({
+        id: 'creep-quotes',
+        kind: 'price_creep_quotes',
+        band: 'amber',
+        category: 'money',
+        name: null,
+        href: null,
+        params: { count: quoteCreep.count, numbers: quoteCreep.numbers.join(' · ') },
+        amount_cents: quoteCreep.at_risk,
+        age_days: null,
+        action: { key: 'requote', href: ROUTES.quotes },
+      });
     }
 
     // Vendor-bill price creep (F090 rollup) + overdue bills (widget demoted here).
@@ -835,7 +907,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       return !sameLocalDay(d, now) && d.getTime() > now.getTime() && d.getTime() <= now.getTime() + 7 * 86_400_000;
     });
     const hotFeeders = new Set(
-      deployments
+      (deployments ?? [])
         .filter((d) => d.feeder && d.feeder.slack_days != null && d.feeder.slack_days <= 1)
         .map((d) => d.feeder!.po_id),
     );
@@ -848,9 +920,12 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         amount: p.outstanding_value,
         hot: hotFeeders.has(p.po_id),
       }));
-    const flagDep = deployments.find(
+    const flagDep = deployments?.find(
       (d) => d.feeder && d.feeder.slack_days != null && d.feeder.slack_days <= 1 && d.feeder.eta != null,
     );
+
+    const unbilledTotal =
+      (unbilled ? unbilled.from_stock.amount + unbilled.dropship.amount : 0) + (ghost_week?.est_total ?? 0);
 
     return {
       currency_code,
@@ -860,55 +935,62 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         tech_count,
         attention_count: attention.length,
         urgent_count,
-        in_play_cents: unbilled.total + redRowDollars,
+        in_play_cents: unbilledTotal + redRowDollars,
       },
-      unbilled: {
-        total: unbilled.total,
-        top_so: unbilled.from_stock.rows[0] ?? null,
-        other_so: {
-          count: Math.max(0, unbilled.from_stock.rows.length - 1),
-          amount: unbilled.from_stock.rows.slice(1).reduce((s, r) => s + r.amount, 0),
-        },
-        dropship: unbilled.dropship,
-        ghost: unbilled.ghost,
-      },
-      margin_mtd: {
-        revenue,
-        cogs,
-        margin,
-        margin_pct,
-        prev_month_pct,
-        price_creep: priceCreep
-          ? {
-              at_risk: priceCreep.total_at_risk,
-              quote_count: priceCreep.quotes.count,
-              so_numbers: priceCreep.so.slice(0, 2).map((s) => s.so_number),
-            }
-          : null,
-      },
+      unbilled: unbilled || ghost_week
+        ? {
+            total: unbilledTotal,
+            top_so: unbilled?.from_stock.rows[0] ?? null,
+            other_so: unbilled
+              ? {
+                  count: Math.max(0, unbilled.from_stock.rows.length - 1),
+                  amount: unbilled.from_stock.rows.slice(1).reduce((s, r) => s + r.amount, 0),
+                }
+              : null,
+            dropship: unbilled?.dropship ?? null,
+            ghost: ghost_week ? { count: ghost_week.count, amount: ghost_week.est_total } : null,
+          }
+        : null,
+      margin_mtd: margin || price_creep
+        ? {
+            ...(margin ?? { revenue: null, cogs: null, margin: null, margin_pct: null, prev_month_pct: null }),
+            price_creep,
+          }
+        : null,
       rma_receivables,
       attention,
       deployments,
-      pipeline,
-      receiving_today: {
-        count: todayPos.length,
-        amount: todayPos.reduce((s, p) => s + p.outstanding_value, 0),
-        more_week: weekAhead.length,
-        pos: receivingList,
-        flag: flagDep
-          ? {
-              po_number: flagDep.feeder!.po_number,
-              client_name: flagDep.client_name,
-              client_id: flagDep.client_id,
-              slack_days: flagDep.feeder!.slack_days!,
-            }
-          : null,
-      },
-      ghost_week: { count: ghost_week.count, est_total: ghost_week.est_total, techs: ghost_week.techs },
+      pipeline: quotePipeline || soPipeline
+        ? {
+            quotes: quotePipeline,
+            booked: soPipeline?.booked ?? null,
+            fulfilling: soPipeline?.fulfilling ?? null,
+            invoiced_week: invoicedWeek,
+          }
+        : null,
+      receiving_today: can.purchaseOrders
+        ? {
+            count: todayPos.length,
+            amount: todayPos.reduce((s, p) => s + p.outstanding_value, 0),
+            more_week: weekAhead.length,
+            pos: receivingList,
+            flag: flagDep
+              ? {
+                  po_number: flagDep.feeder!.po_number,
+                  client_name: flagDep.client_name,
+                  client_id: flagDep.client_id,
+                  slack_days: flagDep.feeder!.slack_days!,
+                }
+              : null,
+          }
+        : null,
+      ghost_week: ghost_week
+        ? { count: ghost_week.count, est_total: ghost_week.est_total, techs: ghost_week.techs }
+        : null,
       footer: {
-        value: footerValue,
+        value: footerValueByCurrency ? totalMoneyByCurrency(footerValueByCurrency) : null,
         value_by_currency: footerValueByCurrency,
-        wow_delta: wowDelta,
+        wow_delta: wowDeltaByCurrency ? totalMoneyByCurrency(wowDeltaByCurrency) : null,
         wow_delta_by_currency: wowDeltaByCurrency,
         on_hand_units: Number(onHandRow?.s ?? 0),
         serialized_units: Number(serCountRow?.c ?? 0),

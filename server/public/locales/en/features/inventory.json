@@ -174,6 +174,7 @@
         "cutoverRisk": "cutover {{date}} — {{backordered}} of {{ordered}} backordered",
         "cutoverStaging": "cutover {{date}} — {{staged}} of {{ordered}} staged",
         "vanShortage": "{{service}} shortage with {{jobs}} installs today",
+        "vanShortageNoJobs": "{{service}} shortage",
         "overdueLoaner": "{{service}} loaner {{days}}d overdue",
         "ghostTech": "closed {{count}} hardware tickets, no parts billed",
         "rmaVendor": "owes credit — no response {{days}} days",
@@ -338,9 +339,12 @@
       },
       "margin": {
         "title": "Margin MTD",
+        "atRiskTitle": "Margin at risk",
         "vsLastMonth": "vs last mo",
         "meta": "{{margin}} margin · {{revenue}} rev · {{cogs}} COGS",
         "priceCreep": "{{count}} quote(s) and {{sos}} still at old cost — {{amount}} margin at risk.",
+        "priceCreepQuotes": "{{count}} quote(s) still at old cost — {{amount}} margin at risk.",
+        "priceCreepSos": "{{sos}} still at old cost — {{amount}} margin at risk.",
         "noSos": "no open SOs"
       },
       "rma": {
@@ -358,8 +362,10 @@
       "subtitle": "{{count}} dated cutover(s)",
       "eyebrow": "This week",
       "scope": "{{qty}}× {{name}} — {{staged}} staged · {{backordered}} backordered",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} staged",
       "itemFallback": "item",
       "scopeFallback": "{{staged}} staged · {{backordered}} backordered",
+      "scopeStagedFallback": "{{staged}} staged",
       "feeder": "Fed by {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d slack.",
       "vendorFallback": "vendor",
       "noEta": "no ETA",
