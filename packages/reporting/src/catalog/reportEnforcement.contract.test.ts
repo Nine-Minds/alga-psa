@@ -124,7 +124,10 @@ describe('client-scope narrowing per the catalog declaration', () => {
       const action = source.split(/^export const /m).find((block) => block.startsWith(`${actionName} =`));
       expect(action).toContain('await refuseReport(user, tenant, knex, input.clientId)');
       expect(action).toContain('await clientScopedTenantDb(knex, tenant, user, {');
-      expect(source).toContain('return clientOutOfScopeError(knex, tenant, user, clientId);');
+      expect(source).toContain('return clientOutOfScopeError(knex, tenant, user, clientId, { resources: SCOPE_RESOURCES });');
+      // Both layers must also honor `billing` rules; the helpers default to `client` rules alone.
+      expect(action).toContain('resources: SCOPE_RESOURCES,');
+      expect(source).toContain("const SCOPE_RESOURCES = reportScopeResources(findReport('spend-by-billing-profile')!);");
     },
   );
 

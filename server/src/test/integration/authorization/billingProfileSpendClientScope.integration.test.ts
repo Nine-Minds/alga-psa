@@ -2,7 +2,8 @@
  * alga-2026-0003773: the spend-by-billing-profile report honors client scope.
  *
  * A client-restricted user must not read another client's spend or charges. Two layers are pinned: the per-client
- * refusal (cases 2, 3, 6, 7) and, behind it, the client-scoped handle the report's queries start from (case 8).
+ * refusal (cases 2, 3, 6, 7, 9) and, behind it, the client-scoped handle the report's queries start from (cases 8, 10).
+ * A user can be restricted by a `client` rule or by a `billing` rule alone (cases 9-11); both must count.
  *
  * Fixture: clients A and C, each with a named profile and a finalized invoice with one charge in both the current and
  * the comparison period. Real report gate, bundle service, portfolios, scope resolution and DB; only the session seam
@@ -82,7 +83,7 @@ describe('spend by billing profile honors client scope (real gate, real DB)', ()
   let db: Knex;
   let tenant: string;
   const mark = uuidv4().slice(0, 8);
-  const users = { restricted: '', unrestricted: '', emptyPortfolio: '', portal: '' };
+  const users = { restricted: '', unrestricted: '', emptyPortfolio: '', portal: '', billingRule: '' };
   const clients: Record<ClientKey, string> = { a: uuidv4(), c: uuidv4() };
   const profiles: Record<ClientKey, string> = { a: '', c: '' };
   const currency: Record<ClientKey, string> = { a: 'USD', c: 'EUR' };
@@ -168,6 +169,7 @@ describe('spend by billing profile honors client scope (real gate, real DB)', ()
     users.restricted = await createUser(db, tenant, { user_type: 'internal', first_name: 'Nora', last_name: 'Narrowed' });
     users.unrestricted = await createUser(db, tenant, { user_type: 'internal', first_name: 'Uma', last_name: 'Unrestricted' });
     users.emptyPortfolio = await createUser(db, tenant, { user_type: 'internal', first_name: 'Emil', last_name: 'Empty' });
+    users.billingRule = await createUser(db, tenant, { user_type: 'internal', first_name: 'Bill', last_name: 'Billing' });
     users.portal = await createUser(db, tenant, { user_type: 'client', first_name: 'Pia', last_name: 'Portal' });
 
     for (const key of ['a', 'c'] as const) {
@@ -206,16 +208,20 @@ describe('spend by billing profile honors client scope (real gate, real DB)', ()
     });
     await table('users').where({ user_id: users.portal }).update({ contact_id: contactId });
 
-    const bundle = await createAuthorizationBundle(db, { tenant, name: `portfolio-${mark}`, actorUserId: admin });
-    await upsertBundleRule(db, {
-      tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
-      resourceType: 'client', action: 'read', templateKey: 'client_portfolio', actorUserId: admin,
-    });
-    await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: admin });
-    for (const targetId of [users.restricted, users.emptyPortfolio]) {
-      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId, actorUserId: admin });
+    const assignPortfolioRule = async (resourceType: 'client' | 'billing', targetIds: string[]) => {
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `${resourceType}-portfolio-${mark}`, actorUserId: admin });
+      const revision = { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: admin };
+      await upsertBundleRule(db, { ...revision, resourceType, action: 'read', templateKey: 'client_portfolio' });
+      await publishBundleRevision(db as any, revision);
+      for (const targetId of targetIds) {
+        await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId, actorUserId: admin });
+      }
+    };
+    await assignPortfolioRule('client', [users.restricted, users.emptyPortfolio]);
+    await assignPortfolioRule('billing', [users.billingRule]);
+    for (const userId of [users.restricted, users.billingRule]) {
+      await setUserClientPortfolio(db, { tenant, userId, clientIds: [clients.a] });
     }
-    await setUserClientPortfolio(db, { tenant, userId: users.restricted, clientIds: [clients.a] });
   }, HOOK_TIMEOUT);
 
   beforeEach(() => {
@@ -276,5 +282,24 @@ describe('spend by billing profile honors client scope (real gate, real DB)', ()
       comparison: { rows: [] },
     });
     expect(await charges('c')).toEqual([]);
+  }, HOOK_TIMEOUT);
+
+  it('case 9: a user restricted only by a billing rule is refused a client outside scope, by both actions', async () => {
+    asUser(users.billingRule);
+    expectRefusedWithoutData(await spend('c', COMPARISON), 'c', OUT_OF_SCOPE);
+    expectRefusedWithoutData(await charges('c'), 'c', OUT_OF_SCOPE);
+  }, HOOK_TIMEOUT);
+
+  it('case 10: with the client check bypassed, the scoped handle honors the billing rule too', async () => {
+    asUser(users.billingRule);
+    ref.skipClientCheck = true;
+
+    expect(await spend('c', COMPARISON)).toMatchObject({ rows: [], currencyCode: null, comparison: { rows: [] } });
+    expect(await charges('c')).toEqual([]);
+  }, HOOK_TIMEOUT);
+
+  it('case 11: a user restricted only by a billing rule still reads a client in scope', async () => {
+    asUser(users.billingRule);
+    await expectTotalsAndCharges('a');
   }, HOOK_TIMEOUT);
 });

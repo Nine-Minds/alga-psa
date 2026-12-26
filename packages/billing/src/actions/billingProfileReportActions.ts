@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { createTenantKnex, type TenantDb } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { findReport, reportScopeResources } from '@alga-psa/reporting/catalog/reportCatalog';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import { clientOutOfScopeError } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -86,6 +87,9 @@ export interface SpendByProfileInput {
 /** Statuses whose amounts are settled enough to report on. */
 const REPORTABLE_INVOICE_STATUSES = ['sent', 'paid', 'partially_paid', 'overdue', 'finalized'];
 
+/** The report shows billing records, so a `billing` bundle rule limits its clients as much as a `client` rule. */
+const SCOPE_RESOURCES = reportScopeResources(findReport('spend-by-billing-profile')!);
+
 async function assertCanReadReport(user: any): Promise<void> {
   if (!(await hasPermission(user, 'billing_profile_report', 'read'))) {
     throw new Error('Permission denied: Cannot view spend by billing profile');
@@ -107,7 +111,7 @@ async function refuseReport(
 ): Promise<BillingProfileReportError | null> {
   const refused = await reportAccessRefusal(user, tenant, 'spend-by-billing-profile', knex);
   if (refused) return refused;
-  return clientOutOfScopeError(knex, tenant, user, clientId);
+  return clientOutOfScopeError(knex, tenant, user, clientId, { resources: SCOPE_RESOURCES });
 }
 
 function reportErrorFrom(error: unknown): BillingProfileReportError | null {
@@ -193,7 +197,10 @@ export const getSpendByBillingProfile = withAuth(async (
     const { knex } = await createTenantKnex();
     const refused = await refuseReport(user, tenant, knex, input.clientId);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'spend-by-billing-profile' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'spend-by-billing-profile',
+      resources: SCOPE_RESOURCES,
+    });
 
     const range = normalizeRange(input.periodStart, input.periodEnd);
     if (!range) {
@@ -261,7 +268,10 @@ export const getChargesForBillingProfile = withAuth(async (
     const { knex } = await createTenantKnex();
     const refused = await refuseReport(user, tenant, knex, input.clientId);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'spend-by-billing-profile' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'spend-by-billing-profile',
+      resources: SCOPE_RESOURCES,
+    });
 
     const range = normalizeRange(input.periodStart, input.periodEnd);
     if (!range) {
