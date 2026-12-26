@@ -817,7 +817,8 @@ Client portal users have their own roles: Admin, Finance and User. You manage th
 
 **Settings that control portal access without permissions:**
 
-- **Contact groups** that limit the client portal decide whether a portal user sees every ticket, device and project of their company or only their own. A user in several limiting groups sees what each of them grants. A user without a group, or only in groups that do not limit the portal, sees everything for their company. A portal Admin always does.
+- **Contact groups** that limit the client portal decide whether a portal user sees every ticket, device and project of their company or only their own. A user in several limiting groups sees what each of them grants. A user without a group, or only in groups that do not limit the portal, sees all of them. A portal Admin always does.
+- **Service requests** follow their own rule. A portal user sees their own requests and those of the people who report to them. A contact group can add the requests of its other members, or every request of the company, whether or not it limits the portal. A portal Admin sees every request of the company. A security policy can narrow this; its rule for contacts who share a contact group with the viewer shows no requests to anyone who is in no group, a portal Admin included.
 - **Boards** that are not visible in the client portal are hidden from every portal user, and portal users cannot create tickets on them.
 - **Ticket statuses** must be marked as selectable in the portal before a portal user can choose them.
 - **Appointments** appear only when you turn them on in the client portal settings.

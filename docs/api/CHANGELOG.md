@@ -2,6 +2,17 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-26 — Contact groups say whose service requests their members see
+
+**Affected endpoints:** `/api/v1/clients/{id}/contact-groups` and `/api/v1/clients/{id}/contact-groups/{groupId}` (create, read, list, update, delete)
+
+**Changes:**
+
+- **New optional field.** Group create and update accept `service_request_scope`: `contact` (the member's own requests and those of their direct and indirect reports), `group` (also those of the other members of the group) or `client` (every request of the client). A new group gets `contact`; an update that leaves the field out keeps the stored value.
+- **Independent of the limit.** Unlike the boards and the other scopes, it is stored and applied also when `limits_portal_visibility` is `false`.
+- **Reading.** Group responses carry `service_request_scope`.
+- **Deleting a group.** The details of the `409` answer include `service_request_scope`: with `group` or `client`, the members lose the requests the group shared with them.
+
 ## 2026-12-24 — Tickets can be shared with a contact group
 
 **Affected endpoints:** `GET`, `POST` and `PUT /api/v1/tickets`, `DELETE /api/v1/clients/{id}/contact-groups/{groupId}`

@@ -2,6 +2,8 @@
 
 A contact group is a named set of a client's contacts. When **Limit what members see in the client portal** is on for a group, the group also controls which tickets, devices and projects its members can access. Such a group has three independent scopes: **Ticket visibility**, **Device visibility** and **Project visibility**. New and existing groups default every scope to **All of this client's …**. Contacts without a group, or only in groups that do not limit the portal, keep full access to their client's tickets, devices and projects.
 
+Service requests work the other way round: every contact sees their own and those of their reports, and a group can add more, whether or not it limits the portal. See [Service requests](#service-requests).
+
 A contact can be in several groups of its client. See [Contacts in several groups](#contacts-in-several-groups).
 
 ## Hide a board from the portal entirely
@@ -20,11 +22,12 @@ MSP staff manage groups in the client's **Contact groups** view, next to **Conta
 2. Turn on **Limit what members see in the client portal**. It starts off for groups created by MSP staff and on for groups created in the client portal.
 3. Select the boards its members can access. A limiting group with no selected boards gives no ticket access.
 4. Choose a scope for **Ticket visibility**, **Device visibility** and **Project visibility**. **All of this client's …** shows everything the client has. **Only their own …** limits members to the records described below.
-5. Save the group and add the appropriate contacts to it.
+5. Choose **Service request visibility**. It applies with the limit on or off.
+6. Save the group and add the appropriate contacts to it.
 
-Turning the limit off gives members full access again, unless another group limits them. The boards and scopes stay stored and apply when it is turned back on.
+Turning the limit off shows members all of the client's tickets, devices and projects again, unless another group limits them. It does not change which service requests they see. The boards and scopes stay stored and apply when it is turned back on.
 
-The group list shows the three scopes for each limiting group as `Tickets: … · Devices: … · Projects: …`.
+The group list shows the scopes of each limiting group as `Tickets: … · Devices: … · Projects: … · Service requests: …`, and only the service request setting for the others.
 
 Client administrators always see everything, whatever the groups say. Board restrictions from the groups still apply to client administrators for tickets.
 
@@ -32,11 +35,12 @@ You can also choose a contact's groups on the contact itself: its **Portal** tab
 
 ## Contacts in several groups
 
-Only groups that limit the portal count here. A group that does not limit it neither adds nor removes access.
+For tickets, devices and projects only groups that limit the portal count. For service requests every group counts.
 
 - **Tickets:** each group grants its own boards with its own ticket visibility, and the grants add up. A contact in a group with **All of this client's tickets** on Support and in a group with **Only their own tickets** on Projects sees every Support ticket and only their own Projects tickets. When both groups list the same board, the contact sees every ticket on it.
 - **Devices and projects:** these have no board, so the widest choice among the groups applies.
-- **Service request summary:** a contact who sees only their own tickets on some of their boards does not get the ticket figures of the report.
+- **Service requests:** each group adds what it shares. **Entire company** in any group wins. Otherwise the contact also sees the requests of the members of those groups that are set to **Contact group and reports**. A group set to **Own requests and reports** adds nobody, whatever the contact's other groups say.
+- **Service request summary report:** a contact who sees only their own tickets on some of their boards does not get the ticket figures of the report.
 
 A service request form offered to a contact group is offered to everyone who is in it, whatever other groups they are in.
 
@@ -80,6 +84,38 @@ A ticket that has a device linked still shows the device's name, tag and type to
 ## Projects
 
 Projects already have a contact. With **Only their own projects**, a member sees projects whose contact is them or one of their reports. Projects with no contact are hidden from ordinary members. The scope covers the projects list and details, phases, tasks and statuses, task and project documents, the billing summary and the dashboard project count and recent projects. Being added to a project another way does not grant access; a project membership table is not part of this feature.
+
+## Service requests
+
+Answers in a request form can be sensitive, for example in HR or offboarding forms. A contact therefore sees only their own requests and those of their direct and indirect reports, unless a contact group shares more. This is also the rule for a contact in no group.
+
+**Service request visibility** on a contact group has three choices:
+
+| Choice | Members see |
+| --- | --- |
+| **Own requests and reports** (default) | Their own requests and those of their direct and indirect reports |
+| **Contact group and reports** | Also the requests of the other members of this group |
+| **Entire company** | Every request of the client, including requests without a contact |
+
+- The setting applies whether or not the group limits the portal, so a group can share HR requests without restricting HR tickets.
+- Only groups of the contact's own client count, and only members who belong to that client.
+- A manager sees the requests their reports made, not the ones their reports see through a group.
+- Client administrators see every request of their client.
+- A change to the setting, a member leaving, a deleted group and a contact moving to another client all take effect with the next request.
+
+The rule covers My Requests, request details, the confirmation after submitting, recent requests, the dashboard count and activity, and search. Who may submit a form is separate and does not change.
+
+**After the upgrade:** portal users who are in no group, or only in groups that do not limit the portal, no longer see the requests of their coworkers. Groups that limit the portal and show **All of this client's tickets** start with **Entire company**, so their members see what they saw before. Every other group starts with **Own requests and reports**.
+
+**Requests that create a ticket:** the ticket's description contains the form answers by default. Whoever can open that ticket in the portal can read them there, including the members of the contact group the ticket is shared with, whatever this setting says.
+
+### Security policies
+
+A security policy (Settings > Security > Policies) can narrow this further, never widen it. Its rule for contacts who share a contact group with the viewer means exactly that, whatever the group's setting: a request counts when its contact is in at least one group with the viewer. Under such a rule:
+
+- a client administrator in no group sees no service requests;
+- a manager sees the requests of a report only if they share a group;
+- a contact who is in a group sees their own requests, and one in no group does not.
 
 ## What does not change
 
