@@ -305,6 +305,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             currentPage={currentPage}
             onPageChange={setCurrentPage}
             variant="clients"
+            className="mt-block"
           />
         )}
       </div>

@@ -1537,10 +1537,10 @@
   },
   "clientsGrid": {
     "itemLabel": "clienti",
-    "itemsPerPage18": "18 carte/pagina",
-    "itemsPerPage27": "27 carte/pagina",
+    "itemsPerPage12": "12 carte/pagina",
+    "itemsPerPage24": "24 carte/pagina",
     "itemsPerPage36": "36 carte/pagina",
-    "itemsPerPage9": "9 carte/pagina"
+    "itemsPerPage48": "48 carte/pagina"
   },
   "status": {
     "error": "Errore",

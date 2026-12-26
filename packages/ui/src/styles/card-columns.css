@@ -1,0 +1,68 @@
+/* CardColumns: cards of different heights in 1, 2, 3 or 4 columns, each card right under
+   the one above it. Card i stands in column i mod N. The cards stay in list order in the
+   DOM, so reading and Tab order follow the list, and no script takes part. */
+
+.card-columns { --card-columns: 1; }
+@media (min-width: 768px) { .card-columns { --card-columns: 2; } }
+@media (min-width: 1024px) { .card-columns { --card-columns: 3; } }
+@media (min-width: 1280px) { .card-columns { --card-columns: 4; } }
+
+/* Browsers with neither feature below (Firefox): the same columns and order, but every
+   row is as tall as its tallest card. */
+.card-columns > div {
+  display: grid;
+  grid-template-columns: repeat(var(--card-columns), minmax(0, 1fr));
+  gap: var(--ui-space-block);
+  align-items: start;
+}
+.card-columns > div > * { min-width: 0; }
+
+/* Safari 26.4 and later: grid lanes, filled strictly in order. */
+@supports (display: grid-lanes) and (flow-tolerance: infinite) {
+  .card-columns > div {
+    display: grid-lanes;
+    flow-tolerance: infinite;
+  }
+}
+
+/* Chromium: one flex column that breaks into N columns. `order` gathers the cards of a
+   column, a forced break starts the next one. Safari takes a forced break too but does not
+   split a flex column, so it is kept out by its own system font name. */
+@supports (break-before: column) and (not (display: grid-lanes)) and (not (font: -apple-system-body)) {
+  .card-columns {
+    column-count: var(--card-columns);
+    column-gap: var(--ui-space-block);
+  }
+  .card-columns > div {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .card-columns > div > * {
+    flex: none;
+    break-inside: avoid;
+  }
+
+  @media (max-width: 767.98px) {
+    .card-columns > div > :nth-child(n + 2) { margin-top: var(--ui-space-block); }
+  }
+  @media (min-width: 768px) and (max-width: 1023.98px) {
+    .card-columns > div > :nth-child(2n) { order: 1; }
+    .card-columns > div > :nth-child(2) { break-before: column; }
+    .card-columns > div > :nth-child(n + 3) { margin-top: var(--ui-space-block); }
+  }
+  @media (min-width: 1024px) and (max-width: 1279.98px) {
+    .card-columns > div > :nth-child(3n + 2) { order: 1; }
+    .card-columns > div > :nth-child(3n) { order: 2; }
+    .card-columns > div > :nth-child(-n + 3):nth-child(n + 2) { break-before: column; }
+    .card-columns > div > :nth-child(n + 4) { margin-top: var(--ui-space-block); }
+  }
+  @media (min-width: 1280px) {
+    .card-columns > div > :nth-child(4n + 2) { order: 1; }
+    .card-columns > div > :nth-child(4n + 3) { order: 2; }
+    .card-columns > div > :nth-child(4n) { order: 3; }
+    .card-columns > div > :nth-child(-n + 4):nth-child(n + 2) { break-before: column; }
+    .card-columns > div > :nth-child(n + 5) { margin-top: var(--ui-space-block); }
+  }
+}

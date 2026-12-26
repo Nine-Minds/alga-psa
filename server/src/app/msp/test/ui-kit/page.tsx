@@ -13,6 +13,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 // Card
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@alga-psa/ui/components/Card';
 // Input
 import { Input } from '@alga-psa/ui/components/Input';
@@ -130,6 +131,15 @@ function SizesSample() {
       <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
         <p className="text-sm">Tile content</p>
       </BentoTile>
+      <CardColumns>
+        {[2, 5, 1, 3, 2, 1].map((lines, index) => (
+          <Card key={index}>
+            <CardContent className="pt-card-y text-sm">
+              {Array.from({ length: lines }, (_, line) => <p key={line}>Card {index + 1}</p>)}
+            </CardContent>
+          </Card>
+        ))}
+      </CardColumns>
     </div>
   );
 }

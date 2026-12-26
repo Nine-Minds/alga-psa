@@ -76,6 +76,7 @@ import {
   CLIENTS_LIST_PAGE_SIZE_SETTING,
   DEFAULT_CLIENTS_GRID_PAGE_SIZE,
   DEFAULT_CLIENTS_LIST_PAGE_SIZE,
+  toClientsGridPageSize,
 } from '../../lib/clientListPreferences';
 
 type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>>;
@@ -393,7 +394,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   // Use user preferences for page sizes (separate for grid and list views)
   const {
-    value: gridPageSize,
+    value: storedGridPageSize,
     setValue: setGridPageSize,
     isLoading: isGridPageSizeLoading
   } = useUserPreference<number>(
@@ -423,7 +424,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   );
 
   // Current page size based on view mode
-  const pageSize = viewMode === 'grid' ? gridPageSize : listPageSize;
+  const pageSize = viewMode === 'grid' ? toClientsGridPageSize(storedGridPageSize) : listPageSize;
   const areClientPreferencesLoading = isViewModeLoading || isGridPageSizeLoading || isListPageSizeLoading;
 
   const [selectedClients, setSelectedClients] = useState<string[]>([]);

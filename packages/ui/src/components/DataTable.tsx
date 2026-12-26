@@ -1108,6 +1108,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
               showItemsPerPage={supportsPageSizeChange && (!pageSizePreference.enabled || total > Math.max(10, Math.min(...pageSizeOptions.map(option => Number(option.value)))))}
               itemsPerPageOptions={pageSizeOptions}
               variant={onItemsPerPageChange || pageSizePreference.enabled ? "clients" : "compact"}
+              className="px-4 py-3"
             />
           </div>
         )}
