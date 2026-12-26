@@ -41,8 +41,8 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 
 import { DELETE } from '@/app/api/v1/client-contract-lines/[id]/route';
 
-async function remove(id: string) {
-  const request = new NextRequest(`http://localhost/api/v1/client-contract-lines/${id}`, { method: 'DELETE' });
+async function remove(id: string, query = '') {
+  const request = new NextRequest(`http://localhost/api/v1/client-contract-lines/${id}${query}`, { method: 'DELETE' });
   (request as any).context = { tenant: fx.tenant, userId: uuidv4(), user: { user_id: uuidv4() } };
   const response = await DELETE(request as any, { params: Promise.resolve({ id }) } as any);
   return { status: response.status, error: response.status === 204 ? undefined : (await response.json()).error };
@@ -114,6 +114,28 @@ describe('DELETE /api/v1/client-contract-lines/{id}', () => {
     expect(await fx.isActive(lineId)).toBe(false);
   });
 
+  it('refuses a line with a finished period nobody invoiced, unless the caller gives up its fee', async () => {
+    const { lineId } = await clientLine();
+    const [start, end] = [dayFromToday(-31), dayFromToday(0)];
+    await fx.table('recurring_service_periods').insert({
+      tenant: fx.tenant, schedule_key: `schedule:${lineId}`, period_key: `period:${start}:${end}`,
+      obligation_id: lineId, charge_family: 'fixed', cadence_owner: 'client', due_position: 'arrears',
+      lifecycle_state: 'generated', service_period_start: start, service_period_end: end,
+      invoice_window_start: end, invoice_window_end: dayFromToday(30), provenance_kind: 'generated', source_rule_version: 'v1',
+    });
+
+    for (const query of ['', '?discard_unbilled_periods=false']) {
+      const { status, error } = await remove(lineId, query);
+      expect(status).toBe(409);
+      expect(error.details).toEqual({ reason: 'UNBILLED_PERIODS', date: end });
+      expect(error.message).toContain('discard_unbilled_periods=true');
+      expect(await fx.isActive(lineId)).toBe(true);
+    }
+    expect((await remove(lineId, '?discard_unbilled_periods=yes')).status).toBe(400);
+    expect((await remove(lineId, '?discard_unbilled_periods=true')).status).toBe(204);
+    expect(await fx.isActive(lineId)).toBe(false);
+  });
+
   it('is not blocked by another line of the contract invoiced in advance', async () => {
     const { clientId, contractId, lineId } = await clientLine();
     const sibling = await fx.line(contractId);
@@ -132,6 +154,12 @@ describe('DELETE /api/v1/client-contract-lines/{id}', () => {
     expect(status).toBe(409);
     expect(error.details).toEqual({ reason: 'ACTIVE_BUCKET_USAGE', date: end });
     expect(await fx.isActive(lineId)).toBe(true);
+  });
+
+  it('is not blocked by a running bucket period whose time was all deleted', async () => {
+    const { clientId, lineId } = await clientLine();
+    await fx.bucketUsage(clientId, lineId, { start: dayFromToday(-20), end: dayFromToday(10), minutes: 0 });
+    expect((await remove(lineId)).status).toBe(204);
   });
 
   it('ignores the running bucket usage of another line of the same client, and its own ended usage', async () => {

@@ -8,6 +8,11 @@ import {
   regenerateClientCadenceServicePeriodsForScheduleChange,
   retireFutureClientCadenceRowsForLine,
 } from '@alga-psa/shared/billingClients';
+import {
+  restoreContractLineServicePeriods,
+  retireContractLineServicePeriods,
+  skipPeriodsWhileLineWasOff,
+} from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 
 type LiveContractLineCadenceRow = {
   contract_line_id: string;
@@ -75,14 +80,30 @@ export async function syncRecurringServicePeriodsForContractLine(
     return;
   }
 
+  if (!line.is_active) {
+    await retireContractLineServicePeriods(trx, params.tenant, params.contractLineId);
+    return;
+  }
+
+  const offSince = await restoreContractLineServicePeriods(trx, params.tenant, params.contractLineId);
+  await rebuildActiveLineSchedule(trx, params, line);
+  if (offSince) {
+    await skipPeriodsWhileLineWasOff(trx, params.tenant, params.contractLineId, offSince);
+  }
+}
+
+async function rebuildActiveLineSchedule(
+  trx: Knex.Transaction,
+  params: { tenant: string; contractLineId: string; sourceRunPrefix: string },
+  line: LiveContractLineCadenceRow,
+): Promise<void> {
   await materializeContractCadenceServicePeriodsForContractLine(trx, {
     tenant: params.tenant,
     contractLineId: params.contractLineId,
     sourceRunPrefix: params.sourceRunPrefix,
   });
 
-  // Regeneration covers active lines only, so an inactive line's rows are retired below.
-  if (line.is_active && line.cadence_owner === 'client' && line.owner_client_id) {
+  if (line.cadence_owner === 'client' && line.owner_client_id) {
     await regenerateClientCadenceRowsForOwner(trx, {
       tenant: params.tenant,
       clientId: line.owner_client_id,

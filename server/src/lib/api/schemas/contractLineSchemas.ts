@@ -1017,6 +1017,11 @@ export const planActivationSchema = z.object({
   notify_clients: z.boolean().optional().default(false)
 });
 
+// Query of DELETE /client-contract-lines/{id}
+export const unassignContractLineQuerySchema = z.object({
+  discard_unbilled_periods: booleanTransform.optional(),
+});
+
 // Client plan activation/deactivation
 export const clientPlanActivationSchema = z.object({
   client_contract_line_id: uuidSchema,

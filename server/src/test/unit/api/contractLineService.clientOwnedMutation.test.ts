@@ -292,7 +292,7 @@ describe('ContractLineService client-owned mutation paths', () => {
         'recurring_service_periods', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
       ].includes(table)) {
         const builder: any = { first: async () => undefined, pluck: async () => [], update: async () => 0 };
-        for (const method of ['join', 'where', 'whereNot', 'whereIn', 'whereNotIn', 'whereNotNull', 'orderBy', 'count', 'forUpdate']) {
+        for (const method of ['join', 'where', 'whereNot', 'whereIn', 'whereNotIn', 'whereNotNull', 'orderBy', 'count', 'forUpdate', 'clone']) {
           builder[method] = () => builder;
         }
         return builder;

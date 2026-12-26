@@ -3,7 +3,7 @@
  * real period materialization, due-work listing and invoice runs, for both removal paths.
  * `is_active = false` alone left the line's periods listed and its prepaid block charged.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -69,6 +69,7 @@ import {
 } from '@alga-psa/billing/actions/recurringBillingRunActions';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
+import { updateContractLineInTransaction } from '@alga-psa/billing/lib/billing/contractLineUpdate';
 import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services/contractLineServiceConfigurationService';
 import { upsertContractLinePrepaidBlockInTransaction } from '@alga-psa/billing/services/prepaidBlockConfigService';
 import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
@@ -86,17 +87,19 @@ const removals: Array<[string, Removal]> = [
   ['removeClientContractLine', ({ clientContractId, lineId }) => removeClientContractLine(`contract-${clientContractId}-${lineId}`)],
 ];
 
-/** A client whose contract started three months ago with this one line, scheduled as the product schedules it. */
+/** A client whose contract started `monthsAgo` with this one line, scheduled as the product schedules it. */
 async function billedLine(
   cadenceOwner: 'client' | 'contract',
   block?: 'consumption' | 'cadence',
   billingTiming: 'advance' | 'arrears' = block ? 'arrears' : 'advance',
+  monthsAgo = 3,
 ): Promise<Line> {
   const clientName = `Removed line ${uuidv4().slice(0, 8)}`;
   const { clientId } = await createSeatClient(db, tenant, { name: clientName });
   const [service] = await createSeatCatalog(db, tenant, [{ name: 'Service', rateCents: 10_000 }]);
   const [contractId, clientContractId, lineId] = [uuidv4(), uuidv4(), uuidv4()];
-  const start = `${dayFromToday(-90).slice(0, 7)}-01`;
+  const [year, month] = dayFromToday(0).split('-').map(Number);
+  const start = new Date(Date.UTC(year, month - 1 - monthsAgo, 1)).toISOString().slice(0, 10);
   await table('contracts').insert({
     tenant, contract_id: contractId, contract_name: clientName, billing_frequency: 'monthly', currency_code: 'USD',
     owner_client_id: clientId, is_template: false, status: 'active', is_active: true,
@@ -112,6 +115,9 @@ async function billedLine(
   await scheduleLine(lineId, service.serviceId, block);
   return { clientName, clientContractId, lineId };
 }
+
+/** A line billed in advance on a contract that started this month: no finished period is left to invoice. */
+const currentLine = (cadenceOwner: 'client' | 'contract') => billedLine(cadenceOwner, undefined, 'advance', 0);
 
 /** Prices the line and schedules its billing, as the line editor does. */
 async function scheduleLine(lineId: string, serviceId: string, block?: 'consumption' | 'cadence'): Promise<void> {
@@ -189,6 +195,12 @@ async function generate(candidate: any) {
   return await generateGroupedInvoicesAsRecurringBillingRun({ groupedTargets: [{ groupKey: 'g', selectorInputs }] } as any) as any;
 }
 
+/** The fees of the line that are ready to invoice, by the first day of their service period. */
+const dueFees = async (line: Line): Promise<string[]> =>
+  (await dueWork(line)).flatMap((candidate) => candidate.members)
+    .filter((member: any) => member.scheduleKey?.includes(line.lineId))
+    .map((member: any) => member.servicePeriodStart).sort();
+
 const periodStates = async ({ lineId }: Line): Promise<string[]> =>
   [...new Set<string>(await table('recurring_service_periods').where({ obligation_id: lineId }).pluck('lifecycle_state'))].sort();
 const issuances = ({ lineId }: Line) =>
@@ -214,7 +226,7 @@ describe('billing after a contract line is removed', () => {
 
   describe.each(removals)('through %s', (_name, remove) => {
     it.each(['client', 'contract'] as const)('retires the periods of a %s-schedule line and lists none of them', async (cadenceOwner) => {
-      const line = await billedLine(cadenceOwner);
+      const line = await currentLine(cadenceOwner);
       expect((await dueWork(line)).some((candidate) => candidate.canGenerate)).toBe(true);
 
       await remove(line);
@@ -225,7 +237,7 @@ describe('billing after a contract line is removed', () => {
     }, TIMEOUT);
 
     it('keeps invoiced periods, and a draft deleted afterwards does not list them again', async () => {
-      const line = await billedLine('client');
+      const line = await billedLine('client', undefined, 'advance', 1);
       const past = (await dueWork(line)).find((candidate) => candidate.windowEnd <= dayFromToday(0));
       expect(await generate(past)).toMatchObject({ invoicesCreated: 1, failures: [] });
 
@@ -390,7 +402,7 @@ describe('billing after a contract line is removed', () => {
 
   describe.each(activations)('switching the line off and on through %s', (_name, activate) => {
     it.each(['client', 'contract'] as const)('bills a removed %s-schedule line again once it is reactivated', async (cadenceOwner) => {
-      const line = await billedLine(cadenceOwner);
+      const line = await currentLine(cadenceOwner);
       const before = (await dueWork(line)).map((candidate) => candidate.windowStart).sort();
       await removals[0][1](line);
 
@@ -403,7 +415,7 @@ describe('billing after a contract line is removed', () => {
     }, TIMEOUT);
 
     it('invoices the reactivated line together with a line that was never touched', async () => {
-      const line = await billedLine('client');
+      const line = await currentLine('client');
       const sibling = await siblingOf(line);
       const states = await periodStates(sibling);
       await removals[0][1](line);
@@ -430,6 +442,154 @@ describe('billing after a contract line is removed', () => {
       expect(await issuances(line)).toMatchObject([
         { issuance_id: scheduled.issuance_id, status: 'scheduled', due_date: scheduled.due_date, cancel_reason: null },
       ]);
+    }, TIMEOUT);
+  });
+
+  const switchOffs: Array<[string, Removal]> = [
+    ...removals,
+    ...activations.map(([name, activate]): [string, Removal] => [name, (line) => activate(line, false)]),
+    ['updateClientContractLine', ({ clientContractId, lineId }) =>
+      updateClientContractLine(`contract-${clientContractId}-${lineId}`, { is_active: false } as any)],
+    ['editClientContractLine', ({ clientContractId, lineId }) =>
+      editClientContractLine(`contract-${clientContractId}-${lineId}`, { is_active: false } as any)],
+    ['the line editor', ({ lineId }) => db.transaction((trx) => updateContractLineInTransaction(trx, tenant, lineId, { is_active: false }))],
+  ];
+  /** The refusal, thrown by the API and returned by the server actions. */
+  const refusalOf = async (switchOff: Removal, line: Line): Promise<string | undefined> => {
+    try {
+      return ((await switchOff(line)) as any)?.actionError;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+
+  describe.each(switchOffs)('switching a line off through %s', (_name, switchOff) => {
+    it.each(['client', 'contract'] as const)('waits until the finished month of a %s-schedule line is invoiced', async (cadenceOwner) => {
+      const line = await billedLine(cadenceOwner, undefined, 'arrears', 1);
+      const monthEnd = `${dayFromToday(0).slice(0, 7)}-01`;
+
+      expect(await refusalOf(switchOff, line)).toContain(monthEnd);
+      expect(await isActive(line)).toBe(true);
+      expect(await periodStates(line)).toEqual(['generated']);
+
+      const finished = (await dueWork(line)).find((candidate) => candidate.servicePeriodStart === `${lastMonth()}-01`);
+      expect(await generate(finished)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      expect(await refusalOf(switchOff, line)).toBeUndefined();
+      expect(await isActive(line)).toBe(false);
+    }, TIMEOUT);
+
+    it('waits until the invoiced period has ended', async () => {
+      const line = await currentLine('client');
+      expect(await generate((await dueWork(line))[0])).toMatchObject({ invoicesCreated: 1, failures: [] });
+      // The month may end today, so the invoiced period is moved clear of the date the test runs on.
+      const through = dayFromToday(10);
+      const configIds = await table('contract_line_service_configuration').where({ contract_line_id: line.lineId }).pluck('config_id');
+      await table('invoice_charge_details').whereIn('config_id', configIds).update({ service_period_end: through });
+
+      expect(await refusalOf(switchOff, line)).toContain(through);
+      expect(await isActive(line)).toBe(true);
+    }, TIMEOUT);
+  });
+
+  describe('fees around the time a line was off', () => {
+    const at = (day: string) => vi.setSystemTime(new Date(`${day}T12:00:00.000Z`));
+    const remove = removals[0][1];
+    const reactivate = (line: Line) => activations[0][1](line, true);
+    /** What the nightly and operator rebuilds of a schedule do. */
+    const rebuildSchedule = ({ lineId }: Line) =>
+      db.transaction((trx) => syncRecurringServicePeriodsForContractLine(trx, { tenant, contractLineId: lineId, sourceRunPrefix: 'rebuild' }));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('bills the month the line was removed in, though the contract was invoiced through it meanwhile', async () => {
+      at('2026-02-10');
+      const line = await billedLine('client', undefined, 'arrears', 0);
+      const sibling = await siblingOf(line);
+      await remove(line);
+
+      at('2026-03-05');
+      const february = (await dueWork(sibling)).find((candidate) => candidate.servicePeriodStart === '2026-02-01');
+      expect(february.members).toHaveLength(1);
+      expect(await generate(february)).toMatchObject({ invoicesCreated: 1, failures: [] });
+
+      await reactivate(line);
+      await rebuildSchedule(line);
+      expect((await dueFees(line)).filter((start) => start < '2026-03')).toEqual(['2026-02-01']);
+      const missed = (await dueWork(line)).find((candidate) => candidate.servicePeriodStart === '2026-02-01');
+      expect(await generate(missed)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      const charges = await table('invoice_charges').where({ client_contract_id: line.clientContractId }).pluck('net_amount');
+      expect(charges.map(Number).sort()).toEqual([10_000, 5_000]);
+    }, TIMEOUT);
+
+    it.each(['client', 'contract'] as const)('does not bill the months a %s-schedule line was off', async (cadenceOwner) => {
+      at('2026-01-10');
+      const line = await billedLine(cadenceOwner, undefined, 'arrears', 0);
+      await remove(line);
+
+      at('2026-06-10');
+      await reactivate(line);
+      await rebuildSchedule(line);
+
+      expect((await dueFees(line)).filter((start) => start < '2026-07')).toEqual(['2026-01-01', '2026-06-01']);
+      const skipped = await table('recurring_service_periods').where({ obligation_id: line.lineId, lifecycle_state: 'skipped' })
+        .orderBy('service_period_start').select(db.raw(`to_char(service_period_start, 'YYYY-MM') as month`), 'reason_code');
+      expect(skipped).toEqual(['2026-02', '2026-03', '2026-04', '2026-05'].map((month) => ({ month, reason_code: 'contract_line_inactive' })));
+    }, TIMEOUT);
+
+    it('bills a line that was off longer than its schedule reaches only from the month it is back', async () => {
+      at('2025-01-10');
+      const line = await billedLine('client', undefined, 'arrears', 0);
+      await remove(line);
+
+      at('2026-06-10');
+      await reactivate(line);
+
+      expect((await dueFees(line)).filter((start) => start < '2026-07')).toEqual(['2025-01-01', '2026-06-01']);
+    }, TIMEOUT);
+
+    it('counts the time a line is off until its contract is active too', async () => {
+      at('2026-01-10');
+      const line = await billedLine('client', undefined, 'arrears', 0);
+      await remove(line);
+      const assignment = () => table('client_contracts').where({ client_contract_id: line.clientContractId });
+
+      at('2026-03-10');
+      await assignment().update({ is_active: false });
+      await reactivate(line);
+      at('2026-05-10');
+      await assignment().update({ is_active: true });
+      await rebuildSchedule(line);
+
+      expect((await dueFees(line)).filter((start) => start < '2026-06')).toEqual(['2026-01-01', '2026-05-01']);
+    }, TIMEOUT);
+
+    it('keeps the hourly periods of the time the line was off: they bill reported work, not a fee', async () => {
+      at('2026-01-10');
+      const line = await billedLine('client', 'consumption');
+      const months = await dueFees(line);
+      await remove(line);
+      at('2026-04-10');
+      await reactivate(line);
+      expect(await dueFees(line)).toEqual(expect.arrayContaining([...months, '2026-02-01', '2026-03-01']));
+      expect(await periodStates(line)).not.toContain('skipped');
+    }, TIMEOUT);
+
+    it('removes a line without billing its finished months when the caller gives them up, for good', async () => {
+      at('2026-03-10');
+      const line = await billedLine('client', undefined, 'arrears', 2);
+      await new ContractLineService().unassignPlanFromClient(line.lineId, context(), { discardUnbilledPeriods: true });
+      expect(await isActive(line)).toBe(false);
+      expect(await dueWork(line)).toEqual([]);
+
+      await reactivate(line);
+      expect((await dueFees(line)).filter((start) => start < '2026-04')).toEqual(['2026-03-01']);
+      expect(await table('recurring_service_periods').where({ obligation_id: line.lineId, lifecycle_state: 'skipped' }).pluck('reason_code'))
+        .toEqual(['contract_line_fee_discarded', 'contract_line_fee_discarded']);
     }, TIMEOUT);
   });
 
@@ -512,10 +672,10 @@ describe('billing after a contract line is removed', () => {
     }, TIMEOUT);
   });
 
-  it('PUT /activation refuses a caller outside the client scope', async () => {
-    const line = await billedLine('client');
+  it.each(activations)('%s does not switch a line off for a caller outside the client scope', async (_name, activate) => {
+    const line = await currentLine('client');
     access.permitted = false;
-    await expect(activations[0][1](line, false).finally(() => { access.permitted = true; })).rejects.toThrow(/client scope/);
+    await expect(activate(line, false).finally(() => { access.permitted = true; })).rejects.toThrow(/client scope/);
     expect(await isActive(line)).toBe(true);
   }, TIMEOUT);
 

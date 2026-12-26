@@ -14,6 +14,10 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import {
+    describeContractLineDeactivationRefusal,
+    getContractLineDeactivationRefusal,
+} from '@shared/billingClients/contractLineDeactivationGuard';
 import { lockTenantBilling } from './billingMutationLock';
 import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
@@ -302,6 +306,10 @@ export async function updateContractLineInTransaction(
     if ('end_date' in safeUpdateData) {
         safeUpdateData.end_date = normalizeContractLineDate(safeUpdateData.end_date);
     }
+    if (safeUpdateData.is_active === false && existingPlan.is_active !== false) {
+        const refusal = await getContractLineDeactivationRefusal(trx, tenant, planId);
+        if (refusal) throw new Error(describeContractLineDeactivationRefusal(refusal, 'deactivate'));
+    }
     const protectedPeriods = await getProtectedContractLinePeriods(trx, tenant, planId, true);
     const persistedStart = normalizeContractLineDate(existingPlan.start_date);
     const persistedEnd = normalizeContractLineDate(existingPlan.end_date);
@@ -409,7 +417,7 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         if (isClientCadenceFrequencyNotAllowedError(error)) {
             return clientCadenceFrequencyActionError(error);
         }
-        if (error.message.startsWith('Cannot update fixed')) {
+        if (error.message.startsWith('Cannot update fixed') || error.message.startsWith('Cannot deactivate this contract line')) {
             return actionError(error.message);
         }
         if (error.message.includes('must be zero or greater')) {

@@ -75,8 +75,14 @@ import {
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
-import { getContractLineDeactivationRefusal } from '@shared/billingClients/contractLineDeactivationGuard';
-import { retireContractLineBilling } from '@shared/billingClients/contractLineBillingRetirement';
+import {
+  describeContractLineDeactivationRefusal,
+  getContractLineDeactivationRefusal,
+} from '@shared/billingClients/contractLineDeactivationGuard';
+import {
+  discardFinishedUnbilledPeriods,
+  retireContractLineBilling,
+} from '@shared/billingClients/contractLineBillingRetirement';
 import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
@@ -623,6 +629,10 @@ export class ContractLineService extends BaseService<IContractLine> {
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
+        if (data.is_active === false) {
+          await this.assertMayBeSwitchedOff(existingPlan, context, trx);
+        }
+
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
         await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
@@ -700,6 +710,10 @@ export class ContractLineService extends BaseService<IContractLine> {
         // Validate business rules
         await this.validatePlanUpdate(id, data, existingPlan, context, trx);
         
+        if (data.is_active === false) {
+          await this.assertMayBeSwitchedOff(existingPlan, context, trx);
+        }
+
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
         await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
@@ -2239,7 +2253,8 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async unassignPlanFromClient(
     clientContractLineId: string,
-    context: ServiceContext
+    context: ServiceContext,
+    options: { discardUnbilledPeriods?: boolean } = {}
   ): Promise<void> {
     const { knex } = await this.getKnex();
 
@@ -2248,7 +2263,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const line = await tenantDb(trx, context.tenant).table('contract_lines as cl')
         .modify((q) => tenantDb(trx, context.tenant).tenantJoin(q, 'contracts as c', 'cl.contract_id', 'c.contract_id'))
         .where('cl.contract_line_id', clientContractLineId)
-        .select({ contract_id: 'cl.contract_id', is_active: 'cl.is_active', owner_client_id: 'c.owner_client_id' })
+        .select({ is_active: 'cl.is_active' })
         .first();
 
       if (!line) {
@@ -2258,7 +2273,10 @@ export class ContractLineService extends BaseService<IContractLine> {
       await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), clientContractLineId);
       if (line.is_active === false) return;
 
-      await this.assertSafeUnassignment(clientContractLineId, line, context, trx);
+      await this.assertSafeDeactivation(clientContractLineId, 'remove', context, trx, options);
+      if (options.discardUnbilledPeriods) {
+        await discardFinishedUnbilledPeriods(trx, context.tenant, clientContractLineId);
+      }
 
       const updateData = await this.addUpdateAuditFields(trx, {
         is_active: false
@@ -2297,6 +2315,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         if (usage.inUse && !data.reason) {
           throw new ConflictError('Cannot deactivate plan that is in use without providing a reason');
         }
+        await this.assertMayBeSwitchedOff(plan, context, trx);
       }
       
       // Update plan activation status
@@ -3334,37 +3353,34 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
-  /** Refuses (409) to deactivate a line that is invoiced ahead, still burning its bucket, or shared. */
-  private async assertSafeUnassignment(
-    contractLineId: string,
-    line: { contract_id: string; owner_client_id: string | null },
+  /** A PUT that switches an active line off follows the rule of its removal, client scope included. */
+  private async assertMayBeSwitchedOff(
+    line: IContractLine,
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    const now = new Date();
-    const refusal = await getContractLineDeactivationRefusal(trx, context.tenant, {
-      contractLineId,
-      contractId: line.contract_id,
-      ownerClientId: line.owner_client_id,
-      today: now.toISOString().slice(0, 10),
-      now,
-    });
-    if (!refusal) return;
+    if (line.is_active === false) return;
+    const contractLineId = line.contract_line_id!;
+    await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), contractLineId);
+    await this.assertSafeDeactivation(contractLineId, 'deactivate', context, trx);
+  }
 
-    const { reason } = refusal;
-    if (reason === 'SHARED_BY_ASSIGNMENTS') {
-      throw new ConflictError(
-        'Cannot remove this contract line: its contract has more than one active assignment for this client.',
-        { reason },
-      );
-    }
-    const { date } = refusal;
+  /** Refuses (409) to switch off a line whose billing would be lost or is paid ahead. */
+  private async assertSafeDeactivation(
+    contractLineId: string,
+    verb: 'remove' | 'deactivate',
+    context: ServiceContext,
+    trx: Knex.Transaction,
+    options: { discardUnbilledPeriods?: boolean } = {}
+  ): Promise<void> {
+    const refusal = await getContractLineDeactivationRefusal(trx, context.tenant, contractLineId, options);
+    if (!refusal) return;
+    const message = describeContractLineDeactivationRefusal(refusal, verb);
     throw new ConflictError(
-      reason === 'INVOICED_THROUGH'
-        ? `Cannot remove this contract line before ${date}: it has been invoiced through that date. `
-          + `If that invoice is still a draft, delete the draft first; otherwise remove the line on or after ${date}.`
-        : `Cannot remove this contract line: its bucket of hours has usage recorded for a period that ends on ${date}.`,
-      { reason, date },
+      refusal.reason === 'UNBILLED_PERIODS'
+        ? `${message} To give up their fees instead, call DELETE /api/v1/client-contract-lines/${contractLineId}?discard_unbilled_periods=true.`
+        : message,
+      refusal,
     );
   }
 

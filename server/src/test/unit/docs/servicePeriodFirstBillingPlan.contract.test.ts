@@ -527,6 +527,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/removedContractLineBilling.integration.test.ts',
   'server/src/test/integration/removedContractLineReaders.integration.test.ts',
   'server/test-utils/contractLineFixtures.ts',
+  'shared/billingClients/contractLineBillingRetirement.ts',
   'shared/billingClients/contractLineDeactivationGuard.ts',
 ]);
 

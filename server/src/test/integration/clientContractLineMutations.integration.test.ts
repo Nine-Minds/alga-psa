@@ -143,4 +143,15 @@ describe('client contract line mutations', () => {
     expect(await mutate(id, { is_active: false })).toEqual({ actionError: expect.stringContaining(end) });
     expect(await fx.isActive(lineId)).toBe(true);
   });
+
+  it.each([
+    ['updateClientContractLine', updateClientContractLine],
+    ['editClientContractLine', editClientContractLine],
+  ])('%s does not switch off a line whose own bucket usage is running', async (_name, mutate) => {
+    const { id, lineId, clientId } = await clientLine();
+    const end = dayFromToday(10);
+    await fx.bucketUsage(clientId, lineId, { start: dayFromToday(-20), end });
+    expect(await mutate(id, { is_active: false })).toEqual({ actionError: expect.stringContaining(end) });
+    expect(await fx.isActive(lineId)).toBe(true);
+  });
 });

@@ -35,6 +35,7 @@ import {
   
   // Template and copying schemas
   copyContractLineSchema,
+  unassignContractLineQuerySchema,
   createPlanTemplateSchema,
   createPlanFromTemplateSchema,
   usageMetricsQuerySchema,
@@ -923,8 +924,14 @@ export class ApiContractLineController {
       await this.requireBillingPermission(requestContext, 'delete');
       const params = await context.params;
       if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
+      const query = unassignContractLineQuerySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+      if (!query.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', query.error.issues);
+      }
 
-      await this.contractLineService.unassignPlanFromClient(params.id, requestContext);
+      await this.contractLineService.unassignPlanFromClient(params.id, requestContext, {
+        discardUnbilledPeriods: query.data.discard_unbilled_periods,
+      });
       
       return new NextResponse(null, { status: 204 });
     };
