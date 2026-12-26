@@ -1,6 +1,8 @@
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction, type ServiceContext } from '@alga-psa/db';
 import { ServerAnalyticsTracker } from '@alga-psa/analytics';
 import { ServerEventPublisher } from '@alga-psa/event-bus';
+import { isRecordCreateDeniedError } from '@alga-psa/authorization/recordCreateAuthorization';
+import { assertTicketCreateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TicketModel } from '@shared/models/ticketModel';
 import { defaultPriorityForBoard } from '@shared/lib/tickets/boardFieldRules';
@@ -33,6 +35,7 @@ import {
 import {
   addTeamsTicketComment,
   approveTeamsTimeSheet,
+  authorizeTeamsTicketAccess,
   createTeamsTimeEntry,
   getTeamsApprovalById,
   getTeamsContactById,
@@ -250,6 +253,9 @@ type TeamsActionDefinition<TNormalized extends Record<string, unknown> = Record<
     context: TeamsActionExecutionContext,
     target: TeamsResolvedTarget | null
   ) => Promise<TeamsActionError | null>;
+  /** Record access a ticket target needs. Undeclared actions are held to `update`. */
+  ticketAccess?: (normalized: TNormalized) => 'read' | 'update';
+  ticketAccessDeniedMessage?: (normalized: TNormalized) => string;
   execute: (
     normalized: TNormalized,
     context: TeamsActionExecutionContext,
@@ -620,10 +626,13 @@ export async function resolveDefaultPriorityIdForBoard(tenantId: string, boardId
 
 async function findTicketByMessageActionIdempotencyKey(
   tenantId: string,
-  idempotencyKey: string
+  idempotencyKey: string,
+  enteredByUserId: string
 ): Promise<{ ticketId: string; ticketNumber: string | null; title: string | null } | null> {
   const { knex } = await createTenantKnex(tenantId);
+  // Only the creator's own retry may replay: the result names the ticket without a record check.
   const row = (await tenantDb(knex, tenantId).table('tickets')
+    .where({ entered_by: enteredByUserId })
     .whereRaw("(attributes::jsonb ->> 'idempotency_key') = ?", [idempotencyKey])
     .select('ticket_id', 'ticket_number', 'title')
     .first()) as { ticket_id?: string | null; ticket_number?: string | null; title?: string | null } | null;
@@ -1130,6 +1139,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       const tickets = await listAssignedOpenTeamsTickets({
         tenantId: context.request.tenantId,
         assignedToUserId: context.request.user.user_id,
+        user: context.request.user,
         limit: normalized.limit as number,
       });
 
@@ -1241,6 +1251,8 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       'ContactService.getById',
     ],
     normalize: (request) => requireTargetReference(request),
+    ticketAccess: () => 'read',
+    ticketAccessDeniedMessage: () => 'You do not have permission to view this ticket from Teams.',
     authorize: async (_normalized, context, target) => {
       if (!target) {
         return {
@@ -1321,7 +1333,11 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ]);
       }
 
-      const existingTicket = await findTicketByMessageActionIdempotencyKey(context.request.tenantId, context.request.idempotencyKey);
+      const existingTicket = await findTicketByMessageActionIdempotencyKey(
+        context.request.tenantId,
+        context.request.idempotencyKey,
+        context.request.user.user_id
+      );
       if (existingTicket) {
         return {
           summary: {
@@ -1354,15 +1370,35 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ]);
       }
 
+      const clientId = String(normalized.clientId);
+      const boardId = String(normalized.boardId);
+      const contactId = normalizeOptionalString(normalized.contactId) || undefined;
+
       const { knex } = await createTenantKnex(context.request.tenantId);
-      const createdTicket = await withTransaction(knex, (trx: any) =>
-        TicketModel.createTicketWithRetry(
+      const createdTicket = await withTransaction(knex, async (trx: any) => {
+        try {
+          await assertTicketCreateAllowed(trx, context.request.tenantId, context.request.user, {
+            client_id: clientId,
+            board_id: boardId,
+            contact_name_id: contactId ?? null,
+            assigned_to: null,
+            assigned_team_id: null,
+            entered_by: context.request.user.user_id,
+          });
+        } catch (error) {
+          if (isRecordCreateDeniedError(error)) {
+            throw new ForbiddenError('You do not have permission to create a ticket for this client and board from Teams.');
+          }
+          throw error;
+        }
+
+        return TicketModel.createTicketWithRetry(
           {
             title: String(normalized.title),
             description: String(normalized.description),
-            client_id: String(normalized.clientId),
-            contact_id: normalizeOptionalString(normalized.contactId) || undefined,
-            board_id: String(normalized.boardId),
+            client_id: clientId,
+            contact_id: contactId,
+            board_id: boardId,
             status_id: String(normalized.statusId),
             priority_id: priorityId,
             entered_by: context.request.user.user_id,
@@ -1380,8 +1416,8 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
           new ServerAnalyticsTracker(),
           context.request.user.user_id,
           3
-        )
-      );
+        );
+      });
 
       const ticketNumber = normalizeOptionalString((createdTicket as { ticket_number?: string | null }).ticket_number);
       return {
@@ -1414,6 +1450,13 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     businessOperations: ['TicketService.addComment', 'TicketService.getById', 'ProjectService.getTaskById'],
     requiredCapabilities: ['message_extension'],
     normalize: (request) => parseActionInput(updateFromMessageInputSchema, buildPayloadFromRequest(request)),
+    ticketAccess: (normalized) => (normalized.updateType === 'continue_in_tab' ? 'read' : 'update'),
+    ticketAccessDeniedMessage: (normalized) =>
+      normalized.updateType === 'continue_in_tab'
+        ? 'You do not have permission to view this ticket from Teams.'
+        : normalized.updateType === 'customer_reply'
+          ? 'You do not have permission to reply to this ticket from Teams.'
+          : 'You do not have permission to add notes to this ticket from Teams.',
     authorize: async (normalized, context, target) => {
       if (!target) {
         return {
@@ -1488,6 +1531,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: target.id,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.content),
         isInternal: normalized.updateType !== 'customer_reply',
         metadata: normalized.metadata as Record<string, unknown> | undefined,
@@ -1536,6 +1580,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       ),
     authorize: async (_normalized, context) =>
       ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to assign tickets from Teams.'),
+    ticketAccessDeniedMessage: () => 'You do not have permission to assign this ticket from Teams.',
     execute: async (normalized, context, target) => {
       const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
       const onlyIfUnassigned = normalized.onlyIfUnassigned === true;
@@ -1546,6 +1591,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         actorUserId: context.request.user.user_id,
         user: context.request.user,
         ...(normalized.onlyIfUnassigned !== undefined ? { onlyIfUnassigned } : {}),
+        ...(normalized.note ? { note: String(normalized.note) } : {}),
       })) as Partial<UpdateTeamsTicketAssigneeResult> | undefined;
 
       const wasUpdated = updateResult?.updated !== false;
@@ -1575,16 +1621,6 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         throw new AlreadyAssignedError(conflictMessage, {
           currentAssigneeId: updateResult?.currentAssigneeId ?? updateResult?.previousAssigneeId ?? null,
           currentAssigneeName: existingAssigneeName,
-        });
-      }
-
-      if (normalized.note) {
-        await addTeamsTicketComment({
-          ticketId: resolvedTicketId,
-          tenantId: context.request.tenantId,
-          actorUserId: context.request.user.user_id,
-          commentText: String(normalized.note),
-          isInternal: true,
         });
       }
 
@@ -1630,6 +1666,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       ),
     authorize: async (_normalized, context) =>
       ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to change ticket status from Teams.'),
+    ticketAccessDeniedMessage: () => 'You do not have permission to update this ticket from Teams.',
     execute: async (normalized, context, target) => {
       const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
       const updated = await updateTeamsTicketStatus({
@@ -1679,6 +1716,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       ),
     authorize: async (_normalized, context) =>
       ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to add ticket notes from Teams.'),
+    ticketAccessDeniedMessage: () => 'You do not have permission to add notes to this ticket from Teams.',
     execute: async (normalized, context, target) => {
       const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
       await addTeamsTicketComment({
@@ -1728,6 +1766,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       ),
     authorize: async (_normalized, context) =>
       ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to send ticket replies from Teams.'),
+    ticketAccessDeniedMessage: () => 'You do not have permission to reply to this ticket from Teams.',
     execute: async (normalized, context, target) => {
       const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
       await addTeamsTicketComment({
@@ -1782,6 +1821,8 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
             : {};
       return parseActionInput(logTimeInputSchema, buildPayloadFromRequest(request, defaults));
     },
+    ticketAccess: () => 'read',
+    ticketAccessDeniedMessage: () => 'You do not have permission to log time on this ticket from Teams.',
     authorize: async (normalized, context) => {
       const timePermission = await ensurePermission(
         context.request.user,
@@ -1797,28 +1838,46 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ? ensurePermission(context.request.user, 'ticket', 'read', 'You do not have permission to read tickets for Teams time entry logging.')
         : ensurePermission(context.request.user, 'project', 'read', 'You do not have permission to read project tasks for Teams time entry logging.');
     },
-    execute: async (normalized, context) => {
+    execute: async (normalized, context, target) => {
+      // Access was decided for the target, so the entry may only be written against that record.
+      if (!target || normalized.entityType !== target.entityType) {
+        throw new ValidationError('Validation failed', [
+          { path: ['entityType'], message: 'The time entry type must match the selected record.' },
+        ]);
+      }
+
+      const workItemId = String(normalized.workItemId);
+      const identifiesTarget =
+        workItemId === target.id ||
+        (target.entityType === 'ticket' &&
+          (await resolveTeamsTicketByReference(workItemId, context.serviceContext))?.ticket_id === target.id);
+      if (!identifiesTarget) {
+        throw new ValidationError('Validation failed', [
+          { path: ['workItemId'], message: 'The work item must match the selected record.' },
+        ]);
+      }
+
       const startTime = new Date(String(normalized.startTime));
       const endTime = new Date(startTime.getTime() + Number(normalized.durationMinutes) * 60_000);
       const created = await createTeamsTimeEntry({
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
-        workItemType: String(normalized.entityType) as 'ticket' | 'project_task',
-        workItemId: String(normalized.workItemId),
+        user: context.request.user,
+        workItemType: target.entityType as 'ticket' | 'project_task',
+        workItemId: target.id,
         startTime: startTime.toISOString(),
         endTime: endTime.toISOString(),
         notes: String(normalized.note || ''),
         billable: Boolean(normalized.isBillable),
       });
 
-      const workItemType = String(normalized.entityType);
       const destination =
-        workItemType === 'ticket'
-          ? ({ type: 'ticket', ticketId: String(normalized.workItemId) } as TeamsTabDestination)
+        target.entityType === 'ticket'
+          ? ({ type: 'ticket', ticketId: target.id } as TeamsTabDestination)
           : ({
               type: 'project_task',
               projectId: String((created as { project_id?: string }).project_id || ''),
-              taskId: String(normalized.workItemId),
+              taskId: target.id,
             } as TeamsTabDestination);
 
       return {
@@ -2142,6 +2201,17 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
         resolvedTarget: targetForAudit,
       });
       return result;
+    }
+
+    // Every action on a ticket target passes the record decision here; writers repeat it in their transaction.
+    if (target?.entityType === 'ticket') {
+      await authorizeTeamsTicketAccess({
+        tenantId: request.tenantId,
+        user: request.user,
+        ticketId: target.id,
+        action: definition.ticketAccess?.(normalized) ?? 'update',
+        message: definition.ticketAccessDeniedMessage?.(normalized),
+      });
     }
 
     const executed = await definition.execute(normalized, { integration, request, serviceContext }, target);
