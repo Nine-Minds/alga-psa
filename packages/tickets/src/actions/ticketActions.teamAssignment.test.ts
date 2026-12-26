@@ -119,6 +119,9 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn(), assertTicketUpdateAllowed: vi.fn() }));
+vi.mock('../lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/ticketRecordAuthorization')>(), authorizeTicketRecordAccess: vi.fn(),
+}));
 vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/ticketFieldReferences')>(),
   findPriorityBoardTypeProblem: async () => null, findTicketUpdatePriorityBoardTypeProblem: async () => null,

@@ -46,10 +46,11 @@ function ticketReferences(record: { contactId?: string | null }, billingProfileI
 }
 
 /**
- * The update counterpart of {@link assertTicketCreateAllowed}, for a write path whose own authorization judges the
- * stored row only: for a scoped subject (a co-managed seat technician), the stored ticket and the ticket as the write
- * leaves it must both be where the subject may work. Returns before any kernel evaluation, and adds no rule, for
- * every subject no built-in rule resolver governs.
+ * Not a full record check: it enforces nothing for a subject no built-in rule resolver governs, including a user an
+ * authorization bundle narrows. Use it only on a write path whose own authorization already judges the stored row
+ * (TicketService.update, behind the REST controller's hook); otherwise call `authorizeTicketRecordAccess`.
+ * For a governed subject (a co-managed seat technician), the stored ticket and the ticket as the write leaves it
+ * must both be where the subject may work. Returns before any kernel evaluation for everyone else.
  */
 export async function assertTicketUpdateAllowed(
   trx: Knex.Transaction,

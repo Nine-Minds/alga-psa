@@ -3,7 +3,7 @@
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
-import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
+import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { projectTicketWatchListForCaller } from '../lib/watchListProjection';
 import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -1551,16 +1551,22 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         throw new Error('Ticket not found');
       }
 
-      // A subject scoped to a client and boards (a co-managed seat technician) may only edit a ticket they can work,
-      // and only so that it stays where they can work it.
+      // Record-level check on the locked row, before any other validation or write: coarse ticket:update does not
+      // apply the bundle narrowing that can exclude this ticket. For a subject a built-in resolver governs (a
+      // co-managed seat technician) the ticket as the write leaves it must also be one they can work.
       // The billing profile is judged as it will be stored: a falsey value clears it (null), exactly as the
       // normalisation below writes it, so an empty or undefined key cannot slip past the billing gate.
-      await assertTicketUpdateAllowed(
-        trx, tenant, user, currentTicket,
-        'billing_profile_id' in validatedData
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user: user as IUserWithRoles,
+        ticketId: id,
+        action: 'update',
+        ticketRow: currentTicket,
+        proposed: 'billing_profile_id' in validatedData
           ? { ...validatedData, billing_profile_id: validatedData.billing_profile_id || null }
           : validatedData,
-      );
+      });
 
       // Clean up the data before update
       const teamWasSupplied = validatedData.assigned_team_id !== undefined;
