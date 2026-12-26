@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import React from 'react';
+import type { IUser } from '@alga-psa/types';
 import postcss, { type Rule } from 'postcss';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import { Input } from './Input';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
 import { SettingsFact, SettingsFacts, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
+import UserPicker from './UserPicker';
 
 afterEach(cleanup);
 
@@ -118,9 +120,21 @@ describe('the width of a short control', () => {
   it('lets the dropdowns of a row share the line up to that width, or to a longer text', () => {
     render(<SettingsSection title="Queue"><SettingsRow>{dropdown('status')}<button>Refresh</button></SettingsRow></SettingsSection>);
     const container = document.getElementById('status-container')!;
-    expect(styleOf(container)).toEqual({ flex: '1 1 10rem', 'min-width': '0', 'max-width': 'max-content' });
-    expect(styleOf(container, 'after')).toMatchObject({ width: 'var(--ui-short-control-width)', 'max-width': '100%' });
+    expect(styleOf(container)).toEqual({ flex: '1 1 min-content', 'min-width': '0', 'max-width': 'max-content' });
+    expect(styleOf(container, 'after')).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'minmax(10rem, var(--ui-short-control-width))',
+      'max-width': '100%',
+    });
     expect(styleOf(screen.getByRole('button', { name: 'Refresh' }))).toEqual({});
+  });
+
+  it('keeps the name in a user picker on one line', () => {
+    render(<UserPicker value="u1" onValueChange={vi.fn()} users={[{ user_id: 'u1', first_name: 'Christopher', last_name: 'Montgomery-Henderson', user_type: 'internal' } as IUser]} />);
+    const name = screen.getByText('Christopher Montgomery-Henderson');
+    expect(name).toHaveClass('truncate');
+    expect(name.parentElement).toHaveClass('min-w-0');
+    expect(name.closest('button')).toHaveClass('max-w-full');
   });
 
   it('leaves the toolbar of a list alone', () => {

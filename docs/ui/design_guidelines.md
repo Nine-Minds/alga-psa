@@ -150,9 +150,10 @@ subject inside a section, under a line.
   group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
   language is cut. In a `SettingsRow` the dropdowns share the line, each up to that width or its
-  longer text. Free text (a name, an address, a domain, a key) fills the column, and so does the
-  time zone picker: its value names the zone and its current time, and its list opens in place. A
-  text field for a short value, such as "30, 7, 1", takes `w-short-control`.
+  longer text; when their texts do not fit beside each other, the next one moves to a new line.
+  Free text (a name, an address, a domain, a key) fills the column, and so does the time zone
+  picker: its value names the zone and its current time, and its list opens in place. A text field
+  for a short value, such as "30, 7, 1", takes `w-short-control`.
 - **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
   `className="justify-start"`, or a `SettingsRow` when the button has its own label.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.

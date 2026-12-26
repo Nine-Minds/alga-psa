@@ -13,6 +13,7 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { CommonActions } from '../ui-reflection/actionBuilders';
 import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
 
 export type GetUserAvatarUrlsBatch = (
   userIds: string[],
@@ -448,7 +449,7 @@ const UserPicker = ({
   return (
     <div
       // `align-top` here and on the trigger: on the text baseline, the picker is a few pixels taller, depending on its content.
-      className={`relative inline-block align-top ${buttonWidth === 'full' ? 'w-full' : ''} ${className || ''}`}
+      className={cn('relative inline-block align-top max-w-full', size !== 'xs' && 'min-w-0', buttonWidth === 'full' && 'w-full', className)}
       ref={containerRef}
     >
       {label && labelStyle !== 'none' && (
@@ -474,10 +475,10 @@ const UserPicker = ({
             ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
             : 'px-3 py-0 h-control text-sm'
         } ${
-          buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[150px]'
+          buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[min(150px,100%)] max-w-full'
         } ${triggerClassName}`}
       >
-        <div className={`flex items-center flex-1 ${size === 'xs' ? 'gap-1' : 'gap-2'}`}>
+        <div className={`flex items-center flex-1 min-w-0 ${size === 'xs' ? 'gap-1' : 'gap-2'}`}>
           {currentUser && (
             <UserAvatar
               userId={currentUser.user_id}
@@ -487,7 +488,7 @@ const UserPicker = ({
             />
           )}
           {size !== 'xs' && (
-            <span className={!currentUser ? 'text-gray-400' : ''}>{selectedUserName}</span>
+            <span className={`truncate ${!currentUser ? 'text-gray-400' : ''}`}>{selectedUserName}</span>
           )}
         </div>
         <ChevronDown className={size === 'xs' ? 'w-3 h-3 text-gray-500' : 'w-4 h-4 text-gray-500'} />
