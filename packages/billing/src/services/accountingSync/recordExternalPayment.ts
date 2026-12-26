@@ -28,6 +28,7 @@ import {
  * EE-gated at their entry points.
  */
 
+import { reverseCreditApplicationsForInvoice } from '../../lib/creditReversal';
 import { computeBalanceDue, deriveInvoiceStatus } from '../../lib/balanceDue';
 import { loadReversedPaymentIds, reversalReferenceFor } from '../../lib/payments/paymentSources';
 export { computeBalanceDue };
@@ -89,6 +90,8 @@ export interface ExternalPaymentInput {
    * review (used by AlgaPay settled-payment posting).
    */
   allowNonPayableInvoice?: boolean;
+  /** Restore applied credit displaced by an authoritative legacy settlement. */
+  restoreExcessCredit?: boolean;
   /**
    * Skip the AlgaPay outside-payment delegation guard (used when AlgaPay itself
    * settles its own payment so it never flags itself as an outside settlement).
@@ -310,6 +313,14 @@ export async function runExternalPaymentPostCommitEffects(
   });
 }
 
+async function restoreCreditDisplacedBySettlement(trx: Knex.Transaction, tenantId: string, invoice: InvoiceRow, paid: number) {
+  const creditApplied = Number(invoice.credit_applied ?? 0);
+  const excess = Math.min(creditApplied, paid + creditApplied - Number(invoice.total_amount));
+  if (excess <= 0) return invoice;
+  await reverseCreditApplicationsForInvoice(trx, tenantId, invoice.invoice_id, null, 'external_settlement', { excess, creditApplied });
+  return { ...invoice, credit_applied: creditApplied - excess };
+}
+
 export async function recordExternalPayment(
   knex: Knex,
   tenantId: string,
@@ -341,23 +352,38 @@ export async function recordExternalPayment(
   // A manually entered cash payment can legitimately have no reference.
   const referenceNumber = input.referenceNumber?.trim() ?? '';
 
-  const { paymentId, newStatus, totalPaid, alreadyRecorded } = await knex.transaction(async (trx) => {
+  const { paymentId, newStatus, totalPaid, alreadyRecorded, postedInvoice } = await knex.transaction(async (trx) => {
     // Row lock so concurrent providers can't race the status computation.
     const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: input.invoiceId })
       .forUpdate()
       .first<InvoiceRow | undefined>();
-    const effectiveInvoice = lockedInvoice ?? invoice;
+    let effectiveInvoice = lockedInvoice ?? invoice;
+    if (input.restoreExcessCredit && (!lockedInvoice || isNonPayableInvoiceStatus(lockedInvoice.status) ||
+        (lockedInvoice.currency_code || 'USD').toUpperCase() !== paymentCurrency)) {
+      throw new Error('Invoice changed before the authoritative settlement could post');
+    }
 
     const payments = tenantDb(trx, tenantId).table('invoice_payments');
-    const existing = input.dedupeByReference
-      ? await tenantDb(trx, tenantId).table('invoice_payments')
-        .where({ invoice_id: input.invoiceId, payment_method: input.provider, reference_number: referenceNumber })
-        .first<{ payment_id: string }>()
+    const reference = () => tenantDb(trx, tenantId).table('invoice_payments')
+      .where({ invoice_id: input.invoiceId, reference_number: referenceNumber });
+    const examinedPayments = input.restoreExcessCredit
+      ? await reference().where('amount', '>', 0).select('payment_id', 'amount', 'status', 'payment_method').limit(2)
       : undefined;
+    const existing = examinedPayments
+      ? examinedPayments[0]
+      : input.dedupeByReference
+        ? await reference().where({ payment_method: input.provider }).first<{ payment_id: string }>()
+        : undefined;
     if (existing) {
       const paid = await sumPayments(trx, tenantId, input.invoiceId);
-      return { paymentId: existing.payment_id, newStatus: effectiveInvoice.status, totalPaid: paid, alreadyRecorded: true };
+      const [authoritative] = examinedPayments ?? [];
+      if (examinedPayments?.length === 1 && authoritative.payment_method === input.provider &&
+          Number(authoritative.amount) === input.amount && authoritative.status === 'completed') {
+        effectiveInvoice = await restoreCreditDisplacedBySettlement(trx, tenantId, effectiveInvoice, paid);
+      }
+      return { paymentId: existing.payment_id, newStatus: effectiveInvoice.status, totalPaid: paid,
+        alreadyRecorded: true, postedInvoice: effectiveInvoice };
     }
 
     const [payment] = await payments
@@ -374,6 +400,9 @@ export async function recordExternalPayment(
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
+    if (input.restoreExcessCredit) {
+      effectiveInvoice = await restoreCreditDisplacedBySettlement(trx, tenantId, effectiveInvoice, paid);
+    }
     const status = await applyStatus(trx, tenantId, effectiveInvoice, paid);
 
     if (status === 'paid') {
@@ -423,16 +452,17 @@ export async function recordExternalPayment(
       });
     }
 
-    return { paymentId: payment.payment_id as string, newStatus: status, totalPaid: paid, alreadyRecorded: false };
+    return { paymentId: payment.payment_id as string, newStatus: status, totalPaid: paid, alreadyRecorded: false, postedInvoice: effectiveInvoice };
   });
 
   if (alreadyRecorded) {
     return { success: true, paymentRecorded: false, paymentId, newStatus, totalPaid, clientId: invoice.client_id, alreadyRecorded: true };
   }
 
+  const balanceInvoice = input.restoreExcessCredit ? postedInvoice : invoice;
   const balanceDue = computeBalanceDue({
-    totalAmount: Number(invoice.total_amount),
-    creditApplied: Number(invoice.credit_applied ?? 0),
+    totalAmount: Number(balanceInvoice.total_amount),
+    creditApplied: Number(balanceInvoice.credit_applied ?? 0),
     totalPaid,
   });
 

@@ -165,6 +165,21 @@ export class AutopayService {
     await signalProfileAutopayChanged(this.knex, this.tenantId, billingProfileId);
   }
 
+  async reconcileLegacySettlementBeforeCreditRecovery(invoiceId: string): Promise<void> {
+    const attempt = await this.table('invoice_autopay_attempts').where({ invoice_id: invoiceId, status: 'processing' })
+      .whereRaw("to_jsonb(invoice_autopay_attempts)->'submission_pending' = 'null'::jsonb")
+      .whereRaw("to_jsonb(invoice_autopay_attempts)->'submission_reservation' = 'null'::jsonb")
+      .first('attempt_id', 'payment_intent_id');
+    if (attempt && await this.hasLegacySettlementEvidence(attempt)) await this.reconcileAttempt(attempt.attempt_id);
+  }
+
+  private async hasLegacySettlementEvidence(attempt: { attempt_id: string; payment_intent_id?: string | null }) {
+    return Boolean(attempt.payment_intent_id || await this.table('payment_webhook_events')
+      .where({ provider_type: 'stripe', event_type: 'payment_intent.succeeded' })
+      .whereRaw("event_data #>> '{data,object,metadata,autopay_attempt_id}' = ?", [attempt.attempt_id])
+      .first('event_id'));
+  }
+
   async reconcileLegacyProviderEvent(event: PaymentWebhookEvent): Promise<boolean> {
     if (!event.autopayAttemptId || event.provider !== 'stripe') return false;
     const attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: event.autopayAttemptId }).first();
@@ -572,7 +587,8 @@ export class AutopayService {
       if (!bound) return existing();
     }
     const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount, currency: attempt.currency,
-      paymentIntentId: intentId, attemptId: attempt.attempt_id });
+      paymentIntentId: intentId, attemptId: attempt.attempt_id,
+      ...(scope && 'createdAt' in scope && { restoreExcessCredit: true }) });
     if (scope) {
       const updated = await this.settleObservedIntent(attempt, scope, intentId, amount);
       return updated === 1 ? { status: 'succeeded' } as const : existing();
@@ -601,7 +617,7 @@ export class AutopayService {
           amount !== scope.request.amount) return 0;
       const claim = guarded.observedSubmission(attempt, scope, intentId);
       if (!await claim.clone().forUpdate().first('attempt_id') ||
-          !await guarded.observationScopeStillValid(attempt, scope, invoice) ||
+          !await guarded.observationScopeStillValid(attempt, scope, invoice, true) ||
           !await guarded.canResolveObservedIntent(trx, attempt, scope, intentId, true)) return 0;
       // Worker posting and webhook delivery may both deduplicate by reference.
       // Check the actual ledger before releasing either path's collection hold.
@@ -710,7 +726,10 @@ export class AutopayService {
       ...((legacy || attempt.submission_pending != null) && { recoveryPending: true }),
     } as const;
     if ((reservation || legacy) && attempt.failure_code === UNRECORDED_STRIPE_OBSERVATION) return unresolved;
-    if (legacy && !ownership.initialCreditResolved) return unresolved;
+    const creditHeld = legacy && ownership.reason === 'credit-held';
+    if (legacy && !ownership.initialCreditResolved && (!creditHeld || !await this.hasLegacySettlementEvidence(attempt))) {
+      return unresolved;
+    }
     const provider = createStripePaymentProvider(this.tenantId);
     const resolvedCheckout: Stripe.PaymentIntent[] = [];
     let intent;
@@ -737,6 +756,7 @@ export class AutopayService {
       return unresolved;
     }
     if (intent === undefined || (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id)) return unresolved;
+    if (creditHeld && intent?.status !== 'succeeded') return unresolved;
     if (!intent && reservation) {
       const age = Date.now() - Date.parse(reservation.reservedAt);
       if (age >= 0 && age < AUTOPAY_REPLAY_WINDOW_MS) {
@@ -808,11 +828,12 @@ export class AutopayService {
     };
   }
 
-  private async observationScopeStillValid(attempt: any, scope: AutopayHistoryScope, invoice: any) {
+  private async observationScopeStillValid(attempt: any, scope: AutopayHistoryScope, invoice: any, allowCreditHold = false) {
     if (!('createdAt' in scope)) return true;
     const { providerScope: _providerScope, ...snapshot } = scope;
     const ownership = await this.readAutopayOwnership(attempt.invoice_id);
-    if (!ownership.initialCreditResolved || ownership.reason === 'provider-error' || ownership.reason === 'credit-held') return false;
+    if (ownership.reason === 'provider-error' ||
+        (!ownership.initialCreditResolved && !(allowCreditHold && ownership.reason === 'credit-held'))) return false;
     return JSON.stringify(await this.legacyHistoryIdentity(attempt, invoice, true)) === JSON.stringify(snapshot);
   }
 
@@ -866,7 +887,7 @@ export class AutopayService {
       const invoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first();
       const claim = guarded.observedSubmission(attempt, scope, intentId);
       if (!invoice || !await claim.clone().forUpdate().first('attempt_id') ||
-          !await guarded.observationScopeStillValid(attempt, scope, invoice) ||
+          !await guarded.observationScopeStillValid(attempt, scope, invoice, succeeded) ||
           !await guarded.canResolveObservedIntent(trx, attempt, scope, intentId, succeeded)) return 0;
       return claim.update({ payment_intent_id: intentId });
     });
@@ -987,7 +1008,7 @@ export class AutopayService {
       const guarded = new AutopayService(this.tenantId, trx);
       const invoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first();
       if (!invoice || !await guarded.observedSubmission(attempt, scope, attempt.payment_intent_id).forUpdate().first('attempt_id') ||
-          !await guarded.observationScopeStillValid(attempt, scope, invoice)) return false;
+          !await guarded.observationScopeStillValid(attempt, scope, invoice, true)) return false;
       await reserveStripeObservation(guarded.table('payment_webhook_events'), event, owner, data(), true);
       return true;
     });

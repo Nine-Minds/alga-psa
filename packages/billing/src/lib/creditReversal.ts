@@ -22,9 +22,10 @@ import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
  *   transaction) are skipped, so unfinalize → re-finalize → unfinalize cycles
  *   never restore the same application twice.
  * - All application transactions are reversed, not only the first.
- * - Historical `credit_application` / `credit_adjustment` / `credit_allocations`
- *   rows are never deleted here — they are ledger evidence. Active-versus-
- *   reversed state is determined by the explicit `reversal_of` link.
+ * - Application and adjustment transactions retain the audit history. A
+ *   settlement-driven reversal reduces or removes the active allocation.
+ * - Partial reversals identify the application and per-source amounts they
+ *   restored. A later reversal returns only the remaining applied credit.
  * - Malformed or missing provenance fails the transaction instead of silently
  *   losing customer credit.
  * - `invoices.credit_applied` is set to zero before returning: a draft,
@@ -113,7 +114,8 @@ export async function reverseCreditApplicationsForInvoice(
   invoiceId: string,
   /** Null for system-driven reversals (accounting-sync external void). */
   userId: string | null,
-  reason: string
+  reason: string,
+  settlement?: { excess: number; creditApplied: number },
 ): Promise<CreditReversalResult> {
   const now = new Date().toISOString();
   const db = tenantDb(trx, tenant);
@@ -132,24 +134,48 @@ export async function reverseCreditApplicationsForInvoice(
   // Idempotency boundary: an application already reversed by a completed
   // credit_adjustment (metadata.reversal_of) must not be restored again, or
   // repeated unfinalize/re-finalize cycles would over-credit the client.
-  let alreadyReversedIds = new Set<string>();
+  const alreadyReversedIds = new Set<string>();
+  const partiallyRestored = new Map<string, Map<string, number>>();
   if (creditAppTxns.length > 0) {
     const adjustments = await db
       .table('transactions')
       .where({ invoice_id: invoiceId, type: 'credit_adjustment', status: 'completed' })
       .select('transaction_id', 'metadata');
-    alreadyReversedIds = new Set(
-      adjustments
-        .map((adj: any) => parseTransactionMetadata(adj.metadata, adj.transaction_id)?.reversal_of)
-        .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0)
-    );
+    for (const adjustment of adjustments) {
+      const metadata = parseTransactionMetadata(adjustment.metadata, adjustment.transaction_id);
+      if (typeof metadata?.reversal_of === 'string') alreadyReversedIds.add(metadata.reversal_of);
+      if (typeof metadata?.partial_reversal_of !== 'string') continue;
+      const restored = partiallyRestored.get(metadata.partial_reversal_of) ?? new Map<string, number>();
+      for (const credit of extractAppliedCredits({
+        transaction_id: adjustment.transaction_id, metadata: { applied_credits: metadata.restored_credits },
+      })) {
+        restored.set(credit.creditId, (restored.get(credit.creditId) ?? 0) + credit.amount);
+      }
+      partiallyRestored.set(metadata.partial_reversal_of, restored);
+    }
   }
 
-  // Validate provenance for every active application up front so nothing is
-  // mutated when any of them would fail.
-  const activeApplications = creditAppTxns
-    .filter((txn: any) => !alreadyReversedIds.has(txn.transaction_id))
-    .map((txn: any) => ({ txn, appliedCredits: extractAppliedCredits(txn) }));
+  // Restore newer applications and later credit sources first. A partial
+  // restoration leaves earlier drawdown priorities in place.
+  const active = creditAppTxns.filter((txn) => !alreadyReversedIds.has(txn.transaction_id));
+  let remaining = settlement?.excess ?? Infinity;
+  const activeApplications = (settlement ? active.reverse() : active).flatMap((txn) => {
+    const prior = new Map(partiallyRestored.get(txn.transaction_id));
+    const credits = extractAppliedCredits(txn).map((credit) => {
+      const restored = Math.min(credit.amount, prior.get(credit.creditId) ?? 0);
+      prior.set(credit.creditId, (prior.get(credit.creditId) ?? 0) - restored);
+      return { ...credit, amount: credit.amount - restored };
+    });
+    if (Array.from(prior.values()).some((amount) => amount > 0)) throw new Error('Credit reversal exceeds its application');
+    const appliedAmount = credits.reduce((sum, credit) => sum + credit.amount, 0);
+    const appliedCredits = (settlement ? credits.reverse() : credits).flatMap((credit) => {
+      const amount = Math.min(credit.amount, remaining);
+      remaining -= amount;
+      return amount > 0 ? [{ ...credit, amount }] : [];
+    });
+    return appliedCredits.length ? [{ txn, appliedCredits, appliedAmount }] : [];
+  });
+  if (settlement && remaining !== 0) throw new Error('Missing credit application provenance for settlement');
 
   // Lock the referenced credit rows in stable credit_id order (the invoice row
   // is already locked by the caller — invoice first, then credit rows). A
@@ -179,7 +205,7 @@ export async function reverseCreditApplicationsForInvoice(
   const reversedApplications: ReversedCreditApplication[] = [];
   let totalRestored = 0;
 
-  for (const { txn, appliedCredits } of activeApplications) {
+  for (const { txn, appliedCredits, appliedAmount } of activeApplications) {
     let restoredForApplication = 0;
 
     for (const applied of appliedCredits) {
@@ -197,8 +223,18 @@ export async function reverseCreditApplicationsForInvoice(
     }
 
     if (restoredForApplication > 0) {
-      // One auditable reversal record per application; reversal_of is the
-      // idempotency link consulted above.
+      if (settlement) {
+        const allocation = db.table('credit_allocations').where({
+          invoice_id: invoiceId, transaction_id: txn.transaction_id, amount: appliedAmount,
+        });
+        const updated = restoredForApplication === appliedAmount
+          ? await allocation.delete()
+          : await allocation.update({ amount: appliedAmount - restoredForApplication });
+        if (updated !== 1) throw new Error('Credit allocation does not match the settlement reversal');
+      }
+      const reversal = restoredForApplication === appliedAmount
+        ? { reversal_of: txn.transaction_id }
+        : { partial_reversal_of: txn.transaction_id };
       await db.table('transactions').insert({
         transaction_id: uuidv4(),
         client_id: txn.client_id,
@@ -211,7 +247,7 @@ export async function reverseCreditApplicationsForInvoice(
         balance_after: null,
         tenant,
         metadata: {
-          reversal_of: txn.transaction_id,
+          ...reversal,
           reason,
           reversed_by: userId,
           restored_credits: appliedCredits,
@@ -228,12 +264,12 @@ export async function reverseCreditApplicationsForInvoice(
     }
   }
 
-  // A reversed invoice carries no applied credit — unconditionally, so drift
-  // between credit_applied and the ledger heals rather than persists.
+  // A voided or unfinalized invoice carries no applied credit. A settled
+  // invoice can retain the credit still needed to cover its balance.
   await db
     .table('invoices')
     .where({ invoice_id: invoiceId })
-    .update({ credit_applied: 0, updated_at: now });
+    .update({ credit_applied: settlement ? settlement.creditApplied - totalRestored : 0, updated_at: now });
 
   return { reversedApplications, totalRestored };
 }

@@ -721,6 +721,9 @@ export class PaymentService {
     // Recover lost creation responses by their original reservation after its
     // provider expiry. A newly discovered session is verified by the recovery call.
     await this.recoverExpiredCheckoutCreations(invoiceId);
+    if (await this.knex.schema.hasTable('invoice_autopay_attempts')) {
+      await (await AutopayService.create(this.tenantId)).reconcileLegacySettlementBeforeCreditRecovery(invoiceId);
+    }
   }
 
   /**
@@ -2018,7 +2021,7 @@ export class PaymentService {
       .first<{ payment_id: string } | undefined>();
   }
 
-  async recordAutoPaySuccess(input: { invoiceId: string; amount: number; currency: string; paymentIntentId: string; attemptId: string }): Promise<WebhookProcessingResult> {
+  async recordAutoPaySuccess(input: { invoiceId: string; amount: number; currency: string; paymentIntentId: string; attemptId: string; restoreExcessCredit?: boolean }): Promise<WebhookProcessingResult> {
     return this.recordPaymentFromWebhook({
       eventId: `autopay:${input.attemptId}`,
       eventType: 'payment_intent.succeeded',
@@ -2029,7 +2032,7 @@ export class PaymentService {
       currency: input.currency,
       status: 'succeeded',
       paymentIntentId: input.paymentIntentId,
-    });
+    }, input.restoreExcessCredit);
   }
 
   /**
@@ -2423,7 +2426,7 @@ export class PaymentService {
   /**
    * Records a payment from a webhook event.
    */
-  private async recordPaymentFromWebhook(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
+  private async recordPaymentFromWebhook(event: PaymentWebhookEvent, restoreExcessCredit = false): Promise<WebhookProcessingResult> {
     if (!event.invoiceId || !event.amount || !event.paymentIntentId) {
       throw new Error('Missing required payment data from webhook');
     }
@@ -2437,7 +2440,7 @@ export class PaymentService {
     // settled the invoice (which is why its status may now be 'paid'). Report
     // success so Stripe is not told the delivery failed.
     const alreadyLanded = await this.findRecordedPayment(event.invoiceId, event.paymentIntentId);
-    if (alreadyLanded) {
+    if (alreadyLanded && !restoreExcessCredit) {
       logger.debug('[PaymentService] Payment already recorded', {
         tenantId: this.tenantId,
         invoiceId: event.invoiceId,
@@ -2455,7 +2458,7 @@ export class PaymentService {
     // Validate invoice status - reject payments for non-payable invoices.
     // 'paid' stays local to this webhook path: recordExternalPayment must keep
     // accepting partial-payment top-ups.
-    const nonPayableStatuses = ['cancelled', 'draft', 'void', 'paid'];
+    const nonPayableStatuses = ['cancelled', 'draft', 'void', ...(!restoreExcessCredit ? ['paid'] : [])];
     if (nonPayableStatuses.includes(invoice.status)) {
       return {
         success: false,
@@ -2503,6 +2506,7 @@ export class PaymentService {
       referenceNumber: event.paymentIntentId,
       // A PaymentIntent settles once; auto-pay lands it from both the charge path and the webhook.
       dedupeByReference: true,
+      ...(restoreExcessCredit && { restoreExcessCredit: true }),
       // recordExternalPayment publishes PAYMENT_RECORDED (post-commit, real insert only).
       source: 'online_payment',
       gatewayTransactionId: event.paymentIntentId,

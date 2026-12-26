@@ -5783,6 +5783,74 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       },
     );
 
+    it.each(['known while held', 'unmarked while held', 'unmarked after release', 'partial excess after release'] as const)(
+      'T022 legacy gross settlement restores excess credit (%s)', async (scenario) => {
+        const late = scenario.endsWith('after release');
+        const amount = scenario === 'partial excess after release' ? 48_000 : 50_000;
+        const { tenant, invoiceId, invoice, creditId, remoteConnectionId, attemptId, attempt, attempts,
+          worker, list, retrieve, evidence, service, unmarked } = await interruptedLegacyAutopay(late, amount);
+        const intent = evidence('pi_legacy_gross');
+        if (scenario === 'known while held') await attempts().update({ payment_intent_id: intent.id });
+        if (scenario !== 'known while held') list.mockResolvedValue({ has_more: false, data: [intent] });
+        retrieve.mockResolvedValue(intent);
+        const delivery = legacyAutopayDelivery(tenant, 'payment_intent.succeeded', intent);
+
+        // Exercise both the signed delivery and scheduled recovery of a receipt
+        // already committed when its original handler was interrupted.
+        if (scenario === 'known while held') {
+          const inserted = await db('payment_webhook_events').insert({
+            tenant, invoice_id: invoiceId, provider_type: 'stripe',
+            external_event_id: delivery.eventId, event_type: 'payment_intent.succeeded',
+            event_data: { data: { object: intent } }, processed: false, processing_status: 'processing',
+          }).returning('event_id');
+          expect(inserted).toHaveLength(1);
+        } else if (scenario === 'unmarked while held') {
+          list.mockRejectedValueOnce(new Error('Stripe delivery lookup interrupted'))
+            .mockRejectedValueOnce(new Error('Stripe worker lookup interrupted'));
+          await delivery.deliver();
+          await makeEngine().runTenantSync(tenant);
+          expect(await attempt()).toMatchObject({ status: 'processing' });
+          expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        } else {
+          await delivery.deliver();
+        }
+
+        for (let iteration = 0; iteration < 3; iteration++) {
+          host.clock.advance(3_600_000);
+          await makeEngine().runTenantSync(tenant);
+          expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'succeeded' });
+          await delivery.deliver();
+        }
+        const credits = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+        const remainingCredit = () => db('credit_tracking').where({ tenant, credit_id: creditId }).first('remaining_amount');
+        const retained = 50_000 - amount;
+        expect((await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([amount]);
+        expect((await credits()).map((row) => Number(row.amount))).toEqual(retained ? [retained] : []);
+        expect(Number((await remainingCredit()).remaining_amount)).toBe(5_000 - retained);
+        expect(await invoice.clone().first()).toMatchObject({ status: 'paid', credit_applied: retained });
+        expect(await attempt()).toMatchObject({ ...unmarked, status: 'succeeded', payment_intent_id: intent.id });
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({ status: 'cancelled' });
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        const reversals = await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'credit_adjustment' });
+        expect(reversals.map((row) => Number(row.amount))).toEqual(late ? [5_000 - retained] : []);
+        const applications = await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'credit_application' });
+        expect(applications).toHaveLength(late ? 1 : 0);
+
+        if (retained) {
+          const { reverseCreditApplicationsForInvoice } = await import('@alga-psa/billing/lib/creditReversal');
+          const reverse = () => db.transaction(async (trx) => {
+            await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().first();
+            return reverseCreditApplicationsForInvoice(trx, tenant, invoiceId, null, 'invoice_voided');
+          });
+          expect(await reverse()).toMatchObject({ totalRestored: retained });
+          expect(await reverse()).toMatchObject({ totalRestored: 0 });
+          expect(Number((await remainingCredit()).remaining_amount)).toBe(5_000);
+        }
+      },
+    );
+
     async function interruptDirectAutopay() {
       const fixture = await recoveredCheckoutFixture();
       const { tenant, autopay, attemptId } = fixture;

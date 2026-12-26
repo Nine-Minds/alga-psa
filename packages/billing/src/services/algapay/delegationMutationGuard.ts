@@ -856,7 +856,8 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     // collection. Check for the EE tables without aborting a CE transaction.
     const { rows: [tables] } = await trx.raw(
       `SELECT to_regclass('public.invoice_autopay_attempts') IS NOT NULL AS has_attempts,
-              to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links`,
+              to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links,
+              to_regclass('public.payment_webhook_events') IS NOT NULL AS has_payment_events`,
     );
     const directDebit = tables?.has_attempts && await tenantDb(trx, tenant).table('invoice_autopay_attempts')
       .where({ invoice_id: invoiceId, status: 'processing' })
@@ -868,7 +869,14 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           // Missing columns on a pre-migration schema leave the old hold intact.
           .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_pending' IS DISTINCT FROM 'null'::jsonb")
           .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_reservation' IS DISTINCT FROM 'null'::jsonb")
-          .orWhereNot({ provider_type: 'stripe' }).orWhere({ failure_code: 'stripe_observation_unrecorded' }));
+          .orWhereNot({ provider_type: 'stripe' }).orWhere({ failure_code: 'stripe_observation_unrecorded' })
+          .modify((evidence) => {
+            if (!tables.has_payment_events) return;
+            evidence.orWhereExists(tenantDb(trx, tenant).table('payment_webhook_events')
+              .where({ provider_type: 'stripe', event_type: 'payment_intent.succeeded' })
+              .whereRaw("event_data #>> '{data,object,metadata,autopay_attempt_id}' = invoice_autopay_attempts.attempt_id::text")
+              .select('event_id'));
+          }));
       }).first('attempt_id');
     const checkout = tables?.has_links && await listOutstandingInvoicePaymentLinks(trx, tenant, invoiceId).first('link.link_id');
     if (directDebit || checkout) {
@@ -1187,6 +1195,8 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
             pending_amount_minor: null,
             coordination_state: {
               ...prevCoord,
+              // A fully paid unpublished invoice has no remaining credit headroom.
+              ...(isHeldForCredit && { initial_credit_resolved: true }),
               pending_action: null,
               blocked_reason: null,
               last_local_mutation_kind: 'outside_payment',
