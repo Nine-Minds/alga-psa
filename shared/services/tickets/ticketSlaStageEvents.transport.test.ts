@@ -22,6 +22,9 @@ describe('SLA stage delivery through the real publisher and event bus', () => {
     'propagates a failed Redis XADD for %s and retries with the same idempotency key',
     async (stage) => {
       const client = new EventEmitter() as EventEmitter & Record<string, any>;
+      client.isOpen = true;
+      client.isReady = true;
+      client.disconnect = vi.fn(async () => { client.emit('end'); });
       client.connect = vi.fn(async () => { client.emit('connect'); client.emit('ready'); });
       client.quit = vi.fn(async () => { client.emit('end'); });
       client.xGroupCreate = vi.fn(async () => 'OK');

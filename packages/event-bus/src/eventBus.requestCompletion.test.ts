@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { trackReadiness } from './testing/fakeRedis';
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), getSecret: vi.fn() }));
 vi.mock('redis', () => ({ createClient: mocks.createClient }));
@@ -31,7 +32,7 @@ describe('EventBus correlated request completion', () => {
       client.get = vi.fn(async (key: string) => values.get(key) ?? null);
       client.exists = vi.fn(async (key: string) => Number(values.has(key)));
       client.del = vi.fn(async (key: string) => Number(values.delete(key)));
-      return client;
+      return trackReadiness(client);
     });
     return values;
   }

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { trackReadiness } from './testing/fakeRedis';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
+
+// Opening a connection reads the password from disk, which fake timers never let finish.
+vi.mock('@alga-psa/core/secrets', () => ({ getSecret: async () => '' }));
 
 type FakeRedisClient = EventEmitter & {
   executeIsolated: <T>(callback: (reader: FakeRedisClient) => Promise<T>) => Promise<T>;
@@ -47,7 +51,7 @@ function mockModules(opts: {
 
   vi.doMock('redis', () => ({
     createClient: () => {
-      const client = new EventEmitter() as FakeRedisClient;
+      const client = trackReadiness(new EventEmitter()) as FakeRedisClient;
       client.executeIsolated = async callback => callback(client);
       let round = 0;
 

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { connectionsTo, trackReadiness } from './testing/fakeRedis';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
+
+// Opening a connection reads the password from disk, which fake timers never let finish.
+vi.mock('@alga-psa/core/secrets', () => ({ getSecret: async () => '' }));
 
 type FakeRedisClient = EventEmitter & Record<string, any>;
 
@@ -25,9 +29,9 @@ function installMocks(configure: (client: FakeRedisClient) => void): Harness {
   const harness = {} as Harness;
   harness.logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() };
   vi.doMock('@alga-psa/core/logger', () => ({ default: harness.logger }));
-  vi.doMock('redis', () => ({
-    createClient: () => {
-      const client = new EventEmitter() as FakeRedisClient;
+  let next: (() => FakeRedisClient) | undefined;
+  const build = () => {
+      const client = trackReadiness(new EventEmitter()) as FakeRedisClient;
       client.executeIsolated = async (callback: any) => callback(client);
       client.connect = vi.fn(async () => {
         client.emit('connect');
@@ -47,7 +51,9 @@ function installMocks(configure: (client: FakeRedisClient) => void): Harness {
       configure(client);
       harness.client = client;
       return client;
-    },
+  };
+  vi.doMock('redis', () => ({
+    createClient: () => (next ??= connectionsTo(build()))(),
   }));
   return harness;
 }
