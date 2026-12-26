@@ -371,6 +371,7 @@
     },
     "placeholders": {
       "allBoards": "Alle borde",
+      "loadingOptions": "Laai tans…",
       "allStatuses": "Alle statusse",
       "allProjects": "Alle projekte",
       "allPriorities": "Alle prioriteite",

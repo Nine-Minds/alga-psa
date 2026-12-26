@@ -58,7 +58,14 @@ import { revalidatePath } from 'next/cache';
 import { assertProjectCreateAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
+import {
+  checkPermission,
+  decideAuthorizedProjects,
+  filterAuthorizedProjects,
+  loadProjectsWithPhases,
+} from '../lib/projectsWithPhases';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { tenantScopedTable } from '../lib/tenantScopedTable';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
@@ -219,14 +226,6 @@ function projectDeleteErrorMessage(error: unknown): string {
 
 type DbConnection = Knex | Knex.Transaction;
 
-function tenantScopedTable(
-  conn: DbConnection,
-  table: string,
-  tenant: string,
-): Knex.QueryBuilder {
-  return tenantDb(conn, tenant).table(table);
-}
-
 function tenantScopedDerivedTableSql(
   facade: ReturnType<typeof tenantDb>,
   tableName: string,
@@ -277,36 +276,6 @@ function tenantJoinSubquerySql(
   };
 }
 
-// A frame plus the raw resource and action does not translate, so the pairs the
-// code actually uses each name their own whole sentence.
-const PERMISSION_MESSAGE_KEYS: Record<string, string> = {
-    'project:create': 'projects:errors.permissions.createProject',
-    'project:read': 'projects:errors.permissions.readProject',
-    'project:update': 'projects:errors.permissions.updateProject',
-    'project:delete': 'projects:errors.permissions.deleteProject',
-};
-
-async function checkPermission(user: IUser, resource: string, action: string, knexConnection?: Knex | Knex.Transaction): Promise<ActionPermissionError | null> {
-    try {
-        const hasPermissionResult = await hasPermission(user, resource, action, knexConnection);
-        if (!hasPermissionResult) {
-            return permissionError(
-                `Permission denied: Cannot ${action} ${resource}`,
-                PERMISSION_MESSAGE_KEYS[`${resource}:${action}`],
-            );
-        }
-        return null;
-    } catch (error) {
-        if (typeof error === 'string' && error.includes('Permission denied')) {
-            return permissionError(error);
-        }
-        if (error instanceof Error && error.message.includes('Permission denied')) {
-            return permissionError(error.message);
-        }
-        throw error;
-    }
-}
-
 async function getContactFullNameByContactNameId(params: {
     knexOrTrx: Knex | Knex.Transaction;
     tenant: string;
@@ -316,43 +285,6 @@ async function getContactFullNameByContactNameId(params: {
         .where({ contact_name_id: params.contactNameId })
         .first<{ full_name: string }>('full_name');
     return row?.full_name ?? null;
-}
-
-/** The projects the caller may read, each with the redaction set the kernel decided for it. */
-async function decideAuthorizedProjects<T extends Partial<IProject>>(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  projects: T[]
-): Promise<Array<{ project: T; redactedFields: string[] }>> {
-  if (projects.length === 0) {
-    return [];
-  }
-
-  const decide = await createProjectReadAuthorizer(trx, tenant, user, 'read');
-  const decisions = await Promise.all(projects.map((project) => decide(project)));
-  return projects.flatMap((project, index) =>
-    decisions[index]?.allowed ? [{ project, redactedFields: decisions[index].redactedFields ?? [] }] : []
-  );
-}
-
-/**
- * The projects the caller may read, each as the caller may see it: fields the decision redacts are omitted the
- * way the REST project endpoints omit them, and a project whose identity is redacted is dropped. Rows of a
- * caller without redactions are returned untouched.
- */
-async function filterAuthorizedProjects<T extends Partial<IProject>>(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  projects: T[]
-): Promise<T[]> {
-  if (projects.length === 0) {
-    return [];
-  }
-
-  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
-  return authorizeAndProjectProjectRecords<T>(projects, authorizeProjectRead);
 }
 
 /** Asserts the project is readable and returns the fields the caller's decision redacts on it. */
@@ -1093,105 +1025,7 @@ export const getProjectsWithPhases = withAuth(async (
 ): Promise<ProjectWithPhases[] | ActionPermissionError> => {
   try {
     const { knex } = await createTenantKnex();
-
-    const denied = await checkPermission(user, 'project', 'read', knex);
-    if (denied) return denied;
-
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-      const statusMappingsQuery = tenantScopedTable(trx, 'project_status_mappings as psm', tenant);
-      db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-      db.tenantJoin(statusMappingsQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-      statusMappingsQuery
-        .select(
-          'psm.project_status_mapping_id as mapping_id',
-          'psm.project_id',
-          'psm.phase_id',
-          trx.raw("COALESCE(psm.custom_name, s.name, ss.name) as name"),
-          trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
-          'psm.display_order'
-        )
-        .orderBy('psm.display_order');
-
-      const [projects, phases, statusMappings] = await Promise.all([
-        tenantScopedTable(trx, 'projects', tenant)
-          .select('project_id', 'project_name', 'is_inactive', 'client_id', 'assigned_to')
-          .orderBy('project_name'),
-        tenantScopedTable(trx, 'project_phases', tenant)
-          .select('phase_id', 'project_id', 'phase_name', 'wbs_code')
-          .orderBy('wbs_code'),
-        // Fetch all project status mappings with resolved names
-        statusMappingsQuery,
-      ]);
-
-      // Group phases by project
-      const phasesByProject = new Map<string, Array<{
-        phase_id: string;
-        phase_name: string;
-        wbs_code: string;
-        statuses: ProjectPhaseStatus[];
-      }>>();
-
-      // Group status mappings: key = "project_id:phase_id" (phase_id may be null for defaults)
-      const statusesByScope = new Map<string, ProjectPhaseStatus[]>();
-      for (const m of statusMappings) {
-        const key = `${m.project_id}:${m.phase_id || '__default__'}`;
-        const list = statusesByScope.get(key) || [];
-        list.push({ mapping_id: m.mapping_id, name: m.name, is_closed: !!m.is_closed });
-        statusesByScope.set(key, list);
-      }
-
-      for (const phase of phases) {
-        const list = phasesByProject.get(phase.project_id) || [];
-        // Phase-specific statuses, falling back to project defaults
-        const phaseStatuses = statusesByScope.get(`${phase.project_id}:${phase.phase_id}`)
-          || statusesByScope.get(`${phase.project_id}:__default__`)
-          || [];
-        list.push({
-          phase_id: phase.phase_id,
-          phase_name: phase.phase_name,
-          wbs_code: phase.wbs_code,
-          statuses: phaseStatuses,
-        });
-        phasesByProject.set(phase.project_id, list);
-      }
-
-      const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
-      const projectRows = projects as Array<Partial<IProject>>;
-      const projectDecisions = await Promise.all(projectRows.map((project) => authorizeProjectRead(project)));
-      const authorizedProjects = projectRows.flatMap((project, index) => {
-        const decision = projectDecisions[index];
-        return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])
-          ? [{ ...projectRecord(project, decision.redactedFields ?? []), __decision: decision }]
-          : [];
-      }) as Array<{
-        project_id: string;
-        project_name: string;
-        is_inactive: boolean;
-        __decision: ProjectReadDecision;
-      }>;
-
-      return authorizedProjects.map((p) => ({
-        project_id: p.project_id,
-        project_name: p.project_name ?? '',
-        is_inactive: p.is_inactive,
-        phases: (phasesByProject.get(p.project_id) || []).flatMap((phase) => {
-          if (isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'phase_name')) return [];
-          return [{
-            ...phase,
-            wbs_code: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'wbs_code') ? '' : phase.wbs_code,
-            statuses: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_status_mappings', 'custom_name')
-              || isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'name')
-              || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'name')
-              ? [] : phase.statuses.map((status) =>
-                isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'is_closed')
-                  || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'is_closed')
-                  ? { ...status, is_closed: false } : status
-              ),
-          }];
-        }),
-      }));
-    });
+    return await loadProjectsWithPhases(knex, tenant, user);
   } catch (error) {
     console.error('Error fetching projects with phases:', error);
     throw error;

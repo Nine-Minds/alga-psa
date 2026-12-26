@@ -370,6 +370,7 @@
       "workflowTask": "Workflow tasks"
     },
     "placeholders": {
+      "loadingOptions": "Loading…",
       "allBoards": "All boards",
       "allStatuses": "All statuses",
       "allProjects": "All projects",

@@ -16,7 +16,9 @@ describe('reference-data tenant-scoped query contract', () => {
     const boardSource = readFileSync(resolve(__dirname, 'actions/boardActions.ts'), 'utf8');
     const prioritySource = readFileSync(resolve(__dirname, 'actions/priorityActions.ts'), 'utf8');
 
-    expect(boardSource).toContain("tenantDb(trx, tenant).table('boards')");
+    // The board list body moved to lib/referenceListQueries (shared with the batched loader).
+    const listQuerySource = readFileSync(resolve(__dirname, 'lib/referenceListQueries.ts'), 'utf8');
+    expect(listQuerySource).toContain("tenantDb(trx, tenant).table('boards')");
     expect(prioritySource).toContain('tenantScopedTable(trx,');
     expect(prioritySource).toContain("tenantScopedTable(trx, 'boards', tenant)");
     expect(prioritySource).toContain("tenantScopedTable(trx, 'priorities', tenant)");
@@ -34,6 +36,7 @@ describe('reference-data tenant-scoped query contract', () => {
 
     expect(source).toContain("tenantDb(trx, tenant).table<IStatus>('statuses')");
     expect(source).toContain('statusesQuery(trx, tenant)');
+    expect(readFileSync(resolve(__dirname, 'lib/referenceListQueries.ts'), 'utf8')).toContain('statusesQuery(trx, tenant)');
     expect(source).toContain('statusesQuery(knex, tenant)');
     expect(source).toContain('statusesQuery(trx, tenantId)');
 
@@ -56,5 +59,19 @@ describe('reference-data tenant-scoped query contract', () => {
     expect(source).not.toContain('createTenantScopedQuery');
     expect(source).not.toContain(".where({ tenant, board_id: boardId, status_type: 'ticket' })");
     expect(source).not.toContain(".where({ tenant: tenant, is_default: true })");
+  });
+
+  it('getAllBoards and getStatuses run the shared list bodies, so loadReferenceLists cannot diverge (alga-2026-0003109)', () => {
+    const boardSource = readFileSync(resolve(__dirname, 'actions/boardActions.ts'), 'utf8');
+    const statusSource = readFileSync(resolve(__dirname, 'actions/status-actions/statusActions.ts'), 'utf8');
+    const listQuerySource = readFileSync(resolve(__dirname, 'lib/referenceListQueries.ts'), 'utf8');
+
+    expect(boardSource).toContain('return loadBoards(db, tenant, includeAll);');
+    expect(statusSource).toContain('return await loadStatuses(db, tenant, type, boardId);');
+    // main's getStatuses (the one the activities page calls) applies no per-seat board scope; only
+    // getTicketStatuses does, with readableBoardIdsForOptions. The shared body must stay equal to getStatuses.
+    expect(listQuerySource).not.toContain('readableBoardIdsForOptions');
+    expect(listQuerySource).toContain("query.whereNotNull('board_id');");
+    expect(statusSource).toContain('const readableBoardIds = await readableBoardIdsForOptions(trx, tenant, user as IUserWithRoles);');
   });
 });

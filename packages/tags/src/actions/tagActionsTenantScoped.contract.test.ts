@@ -21,4 +21,14 @@ describe('tag actions tenant-scoped query contract', () => {
     expect(source).not.toContain('createTenantScopedQuery');
     expect(source).not.toContain(".where('tm.tenant', tenant)");
   });
+
+  it('findAllTagsByType delegates to the shared body, which keeps the seat-choice scope (alga-2026-0003109)', () => {
+    const listSource = readFileSync(resolve(__dirname, '../lib/tagListQueries.ts'), 'utf8');
+    expect(source).toContain('return await loadTagsByType(db, tenant, user, entityType);');
+    expect(listSource).toContain('const readScope = await resolveTagReadScope(trx, tenant, user);');
+    expect(listSource).toContain('const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });');
+    expect(listSource).toContain("applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);");
+    expect(listSource).toContain("query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));");
+    expect(listSource).toContain("readScope?.applyToDefinitions(query, 'td');");
+  });
 });
