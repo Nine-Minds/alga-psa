@@ -16,7 +16,6 @@ import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
 import { useClientTags } from '../context/ClientTagsContext';
 import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
-import type { EntityAvatarProps } from './EntityAvatar';
 import { useTranslation } from '../lib/i18n/client';
 import { AsyncClientPicker, ClientOptionDescription, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
 export type { PickerClientOption } from './AsyncClientPicker';
@@ -66,7 +65,6 @@ interface ClientPickerProps {
   className?: string;
   placeholder?: string;
   modal?: boolean;
-  size?: EntityAvatarProps['size'];
   triggerVariant?: ButtonVariant;
   triggerSize?: ButtonSize;
   triggerButtonClassName?: string;
@@ -150,7 +148,6 @@ export const ClientPicker: React.FC<ClientPickerProps & AutomationProps> = (prop
         placeholder={props.placeholder}
         modal={props.modal}
         fitContent={props.fitContent}
-        size={props.size}
         triggerVariant={props.triggerVariant}
         triggerSize={props.triggerSize}
         triggerButtonClassName={props.triggerButtonClassName}
@@ -178,7 +175,6 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   className = '',
   placeholder: placeholderProp,
   modal = true,
-  size = 'sm',
   triggerVariant = 'outline',
   triggerSize,
   triggerButtonClassName = '',
@@ -512,7 +508,6 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t('pickers.searchClients', { defaultValue: 'Search clients...' })}
               autoFocus
-              className="h-9"
             />
             {showTagFilter && (
               <TagFilter
@@ -633,7 +628,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
             type="button"
             variant={triggerVariant}
             size={triggerSize}
-            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between ${triggerButtonClassName}`}
+            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between py-0.5 ${triggerButtonClassName}`}
             onClick={() => { if (!disabled) setIsOpen((prev) => !prev); }}
             onKeyDown={(event) => {
               if (disabled) return;
@@ -655,7 +650,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
                     clientId={selectedClient.client_id}
                     clientName={selectedClient.client_name}
                     logoUrl={(selectedClient as any).logoUrl}
-                    size={size === 'xs' ? 'xs' : 'sm'}
+                    size="xs"
                   />
                   <span className="truncate">{selectedClient.client_name}</span>
                   <EntityTagBadges tags={selectedClient.displayTags} maxBadges={2} />

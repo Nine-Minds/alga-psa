@@ -257,7 +257,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
               ].join(' ')}
               id={`accounting-integration-card-${option.id}`}
             >
-              <CardHeader className="space-y-3 p-4 pb-3">
+              <CardHeader className="p-4 pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <IntegrationMark option={option} />
                   {option.badge ? <Badge variant={option.badge.variant}>{option.badge.label}</Badge> : null}

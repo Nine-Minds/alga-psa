@@ -344,7 +344,7 @@ People who get a copy (Cc) of invoice emails and payment receipts, besides the b
 | `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
 | `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
 
-A profile with an empty list and `no_copies: false` uses the client's list. Reading requires `client:read`, changing requires `client:update`.
+A profile with an empty list and `no_copies: false` uses the client's list. The lists are client billing data: reading requires both `client:read` and `billing:read`, and changing requires both `client:update` and `billing:update`; a caller missing either gets `403 FORBIDDEN`.
 
 #### Asset Procurement Fields
 
@@ -475,6 +475,8 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - Ticket multipart uploads (`POST /api/v1/tickets/{id}/documents`) are bounded the same way before the form is parsed: `411` without a numeric `Content-Length`, `413` past the smaller of the 100 MiB proxy body cap and the per-file limit plus a 64 KiB envelope. The file part is then streamed into storage.
 
 Size errors name the limit that applied and point to the `url` source or the upload-session API (`/api/documents/uploads`) for larger files.
+
+Creating an upload session (`POST /api/documents/uploads`) sends file metadata only, so its JSON body is limited to 16 KiB. The body is read against the cap before it is parsed or any upload permission is checked: a declared or actual body over 16 KiB returns `413 PAYLOAD_TOO_LARGE` with `error.limit` (`16384`), and a malformed `Content-Length` or invalid JSON returns `400 INVALID_REQUEST`. A small body without `Content-Length` is accepted. Clients that pad the request with large unknown fields must drop them. File size limits and chunk uploads (`PUT /api/documents/uploads/:id`) are unchanged; see [file_storage_system.md](../architecture/file_storage_system.md).
 
 **Download host allowlist:** when using a `url` source, the hostname must appear in the tenant's **Allowed download hosts** list under **Settings → MCP Server → Allowed download hosts**. A URL on an unlisted host, including one reached through a redirect, is rejected with `400` and the error code `FETCH_HOST_NOT_ALLOWED`. The allowlist is not checked for `base64` sources.
 

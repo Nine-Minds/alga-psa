@@ -27,6 +27,7 @@ import {
   tablesRequiringAmp27,
   tablesRequiringAmp28,
   tablesRequiringAmp29,
+  tablesRequiringAmp210,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -291,6 +292,7 @@ export function validateAmpPackage(
             ['2.7.0', 'AMP_27_REQUIRED', tablesRequiringAmp27(manifest.format_version)],
             ['2.8.0', 'AMP_28_REQUIRED', tablesRequiringAmp28(manifest.format_version)],
             ['2.9.0', 'AMP_29_REQUIRED', tablesRequiringAmp29(manifest.format_version)],
+            ['2.10.0', 'AMP_210_REQUIRED', tablesRequiringAmp210(manifest.format_version)],
           ] as const) {
             for (const table of tables) {
               if (presentTables.includes(table)) diagnostics.push({
@@ -384,7 +386,8 @@ export function validateAmpPackage(
       const actualColumns = new Set(reader.columnNames(table));
       const additiveColumns = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
       const references = AMP_ENTITY_REFERENCES[table].filter(ref => !additiveColumns.has(ref.column) || actualColumns.has(ref.column));
-      const selfColumns = references.filter(edge => edge.targetTable === table).map(edge => edge.column);
+      // Nothing waits for a deferred reference: two contacts may well name each other as manager.
+      const selfColumns = references.filter(edge => edge.targetTable === table && !edge.deferred).map(edge => edge.column);
       if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       if (!references.length) continue;
       const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index

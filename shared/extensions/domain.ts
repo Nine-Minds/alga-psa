@@ -9,6 +9,14 @@ export function computeDomain(tenantId: string, registryId: string, root?: strin
   return `${label}.${rootDomain}`;
 }
 
+/** Whether `domain` is the extension root or sits under it. An empty root matches nothing. */
+export function isDomainUnderRoot(domain: string, root: string): boolean {
+  const normalizedRoot = root.trim().toLowerCase();
+  const normalizedDomain = domain.trim().toLowerCase();
+  if (!normalizedRoot) return false;
+  return normalizedDomain === normalizedRoot || normalizedDomain.endsWith(`.${normalizedRoot}`);
+}
+
 export function normalizeLabel(label: string): string {
   const [left, right] = label.includes('--') ? label.split('--', 2) : label.split('-', 2);
   const short = (s: string) => (/^[0-9a-f]{8}/.test(s) ? s.replace(/-/g, '').slice(0, 8) : s.replace(/-/g, '').slice(0, 12));

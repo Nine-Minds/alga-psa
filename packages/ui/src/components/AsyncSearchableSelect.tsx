@@ -617,15 +617,15 @@ export function AsyncSearchableSelect({
   return (
     /* `className` was declared, destructured and then applied to nothing —
        ServiceCatalogPicker forwards it faithfully into the void. It lands on
-       the root, which is also the only way a caller can undo the mb-4 below:
+       the root, which is also the only way a caller can undo the margin below:
        that margin assumes a stacked form, and in a horizontal row it pushes
        the control 16px above the baseline of whatever sits beside it. */
     <div
-      className={cn(label ? 'mb-4' : '', fitContent ? 'inline-block' : '', className)}
+      className={cn(label ? 'mb-field' : '', fitContent ? 'inline-block' : '', className)}
       id={id}
       data-automation-type="async-searchable-select"
     >
-      {label && <label className="block text-sm font-medium text-[rgb(var(--color-text-600))] mb-1">{label}</label>}
+      {label && <label className="block text-sm font-medium text-[rgb(var(--color-text-600))] mb-label">{label}</label>}
 
       <div className="relative">
         <Button
@@ -637,7 +637,8 @@ export function AsyncSearchableSelect({
           aria-expanded={open}
           className={cn(
             fitContent ? 'w-auto' : 'w-full',
-            'justify-between',
+            // Leaves room for a 24px picture at the smallest standard height.
+            'justify-between py-0.5',
             disabled && 'opacity-50 cursor-not-allowed',
             className,
             triggerClassName

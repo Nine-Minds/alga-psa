@@ -395,7 +395,7 @@ export default function DocumentTemplatesSettings() {
                         nested: '/Parent/Child',
                         defaultValue: '{{folder}} or {{nested}}',
                       })}
-                      className="flex-1 h-8 text-sm font-mono"
+                      className="flex-1 text-sm font-mono"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleAddFolder(section.entityType);
                       }}
@@ -404,7 +404,6 @@ export default function DocumentTemplatesSettings() {
                       id={`default-folders-add-${section.entityType}`}
                       size="sm"
                       variant="outline"
-                      className="h-8"
                       onClick={() => handleAddFolder(section.entityType)}
                     >
                       <Plus className="w-3 h-3 mr-1" />

@@ -155,7 +155,7 @@ export function TemplateServicePreviewSection({
                             : Math.max(1, Number(e.target.value) || 1)
                         )
                       }
-                      className="w-20 h-8 text-sm"
+                      className="w-20 text-sm"
                     />
                   </div>
                 )}

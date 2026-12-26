@@ -35,7 +35,7 @@ import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantImportErrorCode } from '@/lib/migrations/tenantImportActions';
 import type { TenantImportDifference } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
-import { UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 
 /** AMP minor version a full tenant transfer reads, for product copy. */
 export const AMP_TRANSFER_VERSION = `2.${FULL_TRANSFER_MINIMUM_MINOR}`;
@@ -147,7 +147,7 @@ export function migrationOutcomeBadge(
   return migrationStateBadge(state, translate);
 }
 
-type MigrationTranslate = (
+export type MigrationTranslate = (
   key: string,
   options: { defaultValue: string; [name: string]: unknown }
 ) => string;
@@ -437,6 +437,12 @@ export const MIGRATION_ENTITY_LABELS = {
   external_tax_imports: 'Imported external tax records',
   billing_profile_contacts: 'Billing profile contacts',
   portal_billing_profile_access: 'Portal access to billing profiles',
+  tags: 'Tags',
+  tag_links: 'Tagged records',
+  tag_display_rules: 'Tag display rules',
+  tag_references: 'Settings that use a tag',
+  invoice_custom_fields: 'Invoice custom fields',
+  attribute_definitions: 'Attribute definitions',
 } satisfies Record<AmpEntityType, string>;
 
 /**
@@ -907,6 +913,10 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.invalidSpreadsheet',
     defaultValue: 'That spreadsheet could not be read. Check that it is a valid CSV or XLSX file and try again.',
   },
+  AMP_SPREADSHEET_MAPPING_INVALID: {
+    key: 'importExport.migration.errors.spreadsheetMappingInvalid',
+    defaultValue: 'The columns could not be matched to fields. Check that every required field has a column, then upload the file again.',
+  },
   PRICE_BOOK_INVALID: {
     key: 'importExport.migration.errors.priceBookInvalid',
     defaultValue: 'The price book could not be created. Check its name, that its effective date is today or later, and that the name is not already used with another date.',
@@ -944,6 +954,26 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS: {
     key: 'importExport.migration.errors.noRecognizedHeaders',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and try again.',
+  },
+  AMP_CSV_EMPTY: {
+    key: 'importExport.migration.errors.csvEmpty',
+    defaultValue: 'This file is empty or has no rows below its header row.',
+  },
+  AMP_CSV_NO_HEADER: {
+    key: 'importExport.migration.errors.csvNoHeader',
+    defaultValue: 'This file has no header row. The first row must hold the column names.',
+  },
+  AMP_CSV_COLUMN_COUNT: {
+    key: 'importExport.migration.errors.csvColumnCount',
+    defaultValue: 'Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.',
+  },
+  AMP_CSV_UNCLOSED_QUOTE: {
+    key: 'importExport.migration.errors.csvUnclosedQuote',
+    defaultValue: 'A quotation mark in row {{row}} is not closed correctly.',
+  },
+  AMP_CSV_ENCODING: {
+    key: 'importExport.migration.errors.csvEncoding',
+    defaultValue: 'The text encoding of this file could not be read. Save it as "CSV UTF-8" and try again.',
   },
   // Shown as the heading above the returned diagnostics.
   AMP_PACKAGE_REJECTED: {
@@ -1090,6 +1120,26 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.spreadsheetUnrecognized',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
   },
+  csv_empty: {
+    key: 'importExport.migration.failures.csvEmpty',
+    defaultValue: 'This file is empty or has no rows below its header row.',
+  },
+  csv_no_header: {
+    key: 'importExport.migration.failures.csvNoHeader',
+    defaultValue: 'This file has no header row. The first row must hold the column names.',
+  },
+  csv_column_count: {
+    key: 'importExport.migration.failures.csvColumnCount',
+    defaultValue: 'Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.',
+  },
+  csv_unclosed_quote: {
+    key: 'importExport.migration.failures.csvUnclosedQuote',
+    defaultValue: 'A quotation mark in row {{row}} is not closed correctly.',
+  },
+  csv_encoding: {
+    key: 'importExport.migration.failures.csvEncoding',
+    defaultValue: 'The text encoding of this file could not be read. Save it as "CSV UTF-8" and try again.',
+  },
   unsupported_format: {
     key: 'importExport.migration.failures.unsupportedFormat',
     defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
@@ -1162,14 +1212,28 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   },
 };
 
+/** Where a CSV file could not be read. */
+export interface CsvReadFinding {
+  file: string;
+  row?: number;
+  found?: number;
+  expected?: number;
+}
+
+/** The finding behind a `csv_*` failure; the failure message already says all of it. */
+export function csvReadFinding(details: { failureCode: string | null; failureDiagnostics: readonly object[] }): CsvReadFinding | null {
+  return details.failureCode?.startsWith('csv_') ? (details.failureDiagnostics[0] as CsvReadFinding | undefined) ?? null : null;
+}
+
 /** The translated reason a job failed, or null when it carries no code. */
 export function migrationFailureMessage(
   code: string | null | undefined,
   translate: MigrationTranslate,
+  finding?: CsvReadFinding,
 ): string | null {
   if (!code || !Object.hasOwn(MIGRATION_FAILURE_COPY, code)) return null;
   const copy = MIGRATION_FAILURE_COPY[code as MigrationFailureCode];
-  return translate(copy.key, { defaultValue: copy.defaultValue });
+  return translate(copy.key, { defaultValue: copy.defaultValue, ...finding });
 }
 
 /** Every failure code, exposed so a test can assert copy coverage. */
@@ -1451,6 +1515,12 @@ export const MIGRATION_TARGET_ENTITIES = {
   external_tax_imports: 'external_tax_imports',
   billing_profile_contacts: 'billing_profile_contacts',
   client_portal_user_billing_profiles: 'portal_billing_profile_access',
+  tag_definitions: 'tags',
+  tag_mappings: 'tag_links',
+  tag_display_rules: 'tag_display_rules',
+  tag_references: 'tag_references',
+  custom_fields: 'invoice_custom_fields',
+  attribute_definitions: 'attribute_definitions',
   clients: 'organizations',
   client_locations: 'locations',
   contacts: 'contacts',
@@ -1512,6 +1582,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_27_REQUIRED: 'This table requires AMP 2.7.0 or later.',
   AMP_28_REQUIRED: 'This table requires AMP 2.8.0 or later.',
   AMP_29_REQUIRED: 'This table requires AMP 2.9.0 or later.',
+  AMP_210_REQUIRED: 'This table requires AMP 2.10.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1541,6 +1612,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
   BILLING_CARRIED_NOT_APPLIED: 'Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant.',
+  DETAILS_CARRIED_NOT_APPLIED: 'Records with details that only a full workspace import applies ({{entity}}): {{count}}. The records are imported without them, for example without due dates, notes or SLA times.',
 };
 /** The diagnostic codes with copy of their own, for contract tests. */
 export const MIGRATION_DIAGNOSTIC_COPY_CODES = Object.keys(MIGRATION_DIAGNOSTIC_COPY);
@@ -1666,6 +1738,7 @@ const COUNTED_DIAGNOSTICS = new Set([
   'RECONCILIATION_CONFLICT',
   'ASSET_TAG_CONFLICT',
   'BILLING_CARRIED_NOT_APPLIED',
+  'DETAILS_CARRIED_NOT_APPLIED',
 ]);
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
@@ -1676,7 +1749,7 @@ export function migrationDiagnosticMessage(
   const code = diagnostic.messageCode ?? diagnostic.code;
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, code) ||
       (COUNTED_DIAGNOSTICS.has(code) && diagnostic.recordCount === undefined) ||
-      ((code === 'ORPHAN_NO_DEFAULT_CLIENT' || code === 'RECONCILIATION_CONFLICT' || code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
+      ((code === 'ORPHAN_NO_DEFAULT_CLIENT' || code === 'RECONCILIATION_CONFLICT' || code === 'ASSET_TAG_CONFLICT' || code === 'DETAILS_CARRIED_NOT_APPLIED') && !diagnostic.entityType) ||
       (code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
@@ -1802,6 +1875,7 @@ export const EXPORT_EXCLUSION_COPY = {
   ARRIVES_CANCELLED: '{{entity}} ({{count}}): they arrive cancelled.',
   ARRIVES_ENDED: '{{entity}} ({{count}}): they arrive as ended and cannot be joined.',
   ARRIVES_OFF: '{{entity}} ({{count}}): they arrive switched off.',
+  ARRIVES_PAUSED: '{{entity}} ({{count}}): their SLA clock arrives paused.',
   ARRIVES_AS_HISTORY: '{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.',
   FOLDER_OWNER_UNAVAILABLE: '{{count}} document folder(s) of records that are deleted or not in this export were left out.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
@@ -1814,7 +1888,7 @@ export const EXPORT_EXCLUSION_COPY = {
   REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_AS_HISTORY'];
+const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY'];
 const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
@@ -1972,6 +2046,8 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
     target: target ? migrationEntityLabel(target, translate) : undefined,
   });
+  const stays = code === 'RECORDS_NOT_CARRIED' && Object.hasOwn(STAY_BEHIND_REASONS, exclusion.entity!) ? exclusion.entity as keyof typeof STAY_BEHIND_REASONS : undefined;
+  if (stays) return `${message} ${translate(`importExport.export.stayBehindReasons.${stays}`, { defaultValue: STAY_BEHIND_REASONS[stays] })}`;
   // A bare count needs no copy of its own: the statement already reads as one line.
   return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;
 }

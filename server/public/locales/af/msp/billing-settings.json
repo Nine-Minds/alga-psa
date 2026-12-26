@@ -1810,7 +1810,8 @@
       "ended": "Verstryk"
     },
     "sections": {
-      "userRates": "Tariewe per gebruiker"
+      "userRates": "Tariewe per gebruiker",
+      "userRatesDescription": "’n Gebruiker se eie tarief word in plaas van die huurderverstek gebruik."
     }
   },
   "priceChangeRollout": {

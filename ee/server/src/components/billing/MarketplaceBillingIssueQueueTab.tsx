@@ -771,7 +771,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   e.target.value as 'active' | 'open' | 'acknowledged' | 'resolved' | 'all'
                 )
               }
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
             >
               <option value="active">
                 {t('marketplaceIssues.filters.openAndAcknowledged', {
@@ -800,7 +800,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               onChange={(e) =>
                 setSeverityFilter(e.target.value as 'all' | 'blocking' | 'warning')
               }
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
             >
               <option value="all">
                 {t('marketplaceIssues.filters.allSeverities', { defaultValue: 'All severities' })}
@@ -1671,7 +1671,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       setMapTargetId(queue?.lookupOptions.products[0]?.serviceId ?? '');
                     }
                   }}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                 >
                   {mapDialog?.review?.subjectKind === 'account' ? (
                     <>
@@ -1718,7 +1718,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   id="marketplace-map-target-select"
                   value={mapTargetId}
                   onChange={(e) => setMapTargetId(e.target.value)}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                   required
                 >
                   <option value="">
