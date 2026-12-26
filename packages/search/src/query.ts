@@ -81,6 +81,8 @@ export interface SearchIndexHit {
   parentType?: SearchObjectType;
   parentId?: string;
   title: string;
+  /** A field policy hides the title, so `title` is a neutral English fallback. */
+  titleHidden?: boolean;
   subtitle?: string;
   url: string;
   score: number;
@@ -233,6 +235,7 @@ function toSearchHit(row: SearchIndexHitRow): SearchIndexHit {
     parentType: row.parent_type ?? undefined,
     parentId: row.parent_id ?? undefined,
     title: row.title ?? 'Service request',
+    ...(row.title === null ? { titleHidden: true } : {}),
     subtitle: row.subtitle ?? undefined,
     url: row.url,
     score: Number(row.score) || 0,
