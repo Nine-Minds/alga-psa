@@ -44,7 +44,7 @@ import {
 } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { getAvailableHourBlockMinutes } from '@alga-psa/shared/billingClients/hourBlockService';
-import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
+import { filterRecipientsWhoCanReadTicket, filterUserIdsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { buildTenantPortalSlug } from '@shared/utils/tenantSlug';
 import { TenantEmailService } from '@alga-psa/email';
 import {
@@ -4149,8 +4149,8 @@ async function sendTicketCommentMentionEmails(
   try {
     if (!shouldSendTicketCommentNotification(resolveTicketNotificationSuppression(payload), 'internal')) return;
     const actor = readTicketNotificationActor(payload, tenantId, payload.userId);
-    const userIds = individualMentionIds(extractMentionUserIds(comment?.content)).filter((id) => id !== actor.userId);
-    if (userIds.length === 0) return;
+    const mentionedIds = individualMentionIds(extractMentionUserIds(comment?.content)).filter((id) => id !== actor.userId);
+    if (mentionedIds.length === 0) return;
 
     const db = await getConnection(tenantId);
     const scopedDb = tenantDb(db, tenantId);
@@ -4162,6 +4162,10 @@ async function sendTicketCommentMentionEmails(
       logger.warn('[TicketEmailSubscriber] Skipping mention emails; ticket not found', { eventId: event.id, tenantId, ticketId });
       return;
     }
+
+    // A mention only nominates: the email quotes the comment, so it needs ticket read like the in-app row.
+    const userIds = await filterUserIdsWhoCanReadTicket(db, tenantId, ticketId, mentionedIds, { outOfScopeSeats: 'refuse' });
+    if (userIds.length === 0) return;
 
     const batch = await prefetchMentionRecipients(db, tenantId, userIds, ticketId);
     const recipients = userIds.filter((userId) => {

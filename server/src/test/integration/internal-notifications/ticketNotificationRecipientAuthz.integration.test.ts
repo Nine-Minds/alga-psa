@@ -32,6 +32,12 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   publishWorkflowEvent: vi.fn(),
 }));
 
+const sentEmails = vi.hoisted(() => [] as any[]);
+vi.mock('../../../lib/notifications/sendEventEmail', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  sendEventEmail: vi.fn(async (params: any) => { sentEmails.push(params); }),
+}));
+
 type Handler = (event: any, opts?: any) => Promise<void>;
 
 /** A BlockNote body, optionally @-mentioning users (or '@everyone'). */
@@ -64,6 +70,7 @@ describe('ticket notification recipients must be able to read the ticket', () =>
   let ticketClosed: Handler;
   let ticketAssigned: Handler;
   let anyEvent: (event: any) => Promise<void>;
+  let mentionEmails: (event: any, reachedEmails: ReadonlySet<string>) => Promise<void>;
 
   beforeAll(async () => {
     testDb = await createTestDbConnection();
@@ -78,6 +85,8 @@ describe('ticket notification recipients must be able to read the ticket', () =>
     ticketClosed = harness.handleTicketClosed;
     ticketAssigned = harness.handleTicketAssigned;
     anyEvent = harness.handleInternalNotificationEvent;
+    const { ticketEmailSubscriberTestHarness } = await import('../../../lib/eventBus/subscribers/ticketEmailSubscriber');
+    mentionEmails = ticketEmailSubscriberTestHarness.sendTicketCommentMentionEmails;
 
     tenant = await createTenant(testDb, `RecipientAuthz ${uuidv4().slice(0, 6)}`);
     scoped = tenantDb(testDb, tenant);
@@ -132,6 +141,7 @@ describe('ticket notification recipients must be able to read the ticket', () =>
 
   beforeEach(async () => {
     await scoped.table('internal_notifications').delete();
+    sentEmails.length = 0;
   });
 
   async function createTicket(extra: Record<string, unknown> = {}): Promise<string> {
@@ -404,5 +414,19 @@ describe('ticket notification recipients must be able to read the ticket', () =>
 
     await expectNothingLeaked(users.client, 'INTERNAL-ONLY-TEXT');
     expect(await templatesFor(users.agent)).toContain('user-mentioned-in-comment');
+  });
+
+  it('10. the mention email for a new comment is not sent to a user who cannot read the ticket', async () => {
+    const ticketId = await createTicket({ assigned_to: users.author });
+    await expectAccess(ticketId, [users.restricted], [users.agent]);
+    const content = body('MENTION-EMAIL-TEXT', [users.restricted, users.noRead, users.agent]);
+    const id = await storedComment(ticketId, content);
+
+    await runWithTenant(tenant, () => mentionEmails(event('TICKET_COMMENT_ADDED', {
+      ticketId, comment: { id, content, author: 'Ada Author', isInternal: false },
+    }), new Set()));
+
+    expect(sentEmails.map((email) => email.recipientUserId)).toEqual([users.agent]);
+    expect(JSON.stringify(sentEmails[0].context)).toContain('MENTION-EMAIL-TEXT');
   });
 });
