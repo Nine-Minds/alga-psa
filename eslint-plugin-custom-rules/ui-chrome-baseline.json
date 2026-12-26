@@ -150,9 +150,6 @@
   "ee/server/src/components/settings/extensions/ExtensionsSimple.tsx": {
     "ui-raw-button": 1
   },
-  "ee/server/src/components/settings/extensions/InstallerPanel.tsx": {
-    "ui-raw-button": 1
-  },
   "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
     "ui-raw-button": 1
   },

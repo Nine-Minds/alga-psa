@@ -53,7 +53,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['ee/server/src/components/settings/extensions/ExtensionPermissions.tsx', 3],
   ['ee/server/src/components/settings/extensions/ExtensionSettings.tsx', 16],
   ['ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx', 2],
-  ['ee/server/src/components/settings/extensions/InstallerPanel.tsx', 5],
+  ['ee/server/src/components/settings/extensions/InstallerPanel.tsx', 3],
   ['ee/server/src/components/settings/integrations/EntraCippConnectDialog.tsx', 1],
   ['ee/server/src/components/settings/integrations/EntraTenantMappingTable.tsx', 1],
   ['ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx', 1],
