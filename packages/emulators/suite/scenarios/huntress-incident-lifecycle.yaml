@@ -3,9 +3,10 @@ description: >-
   The two-poll Huntress incident walk: a SOC report arrives on a mapped
   organization (ticket created), an hour later the SOC closes it (internal note
   plus, with autoCloseTickets on, a closed ticket). Point Alga at
-  http://localhost:4090 with HUNTRESS_API_BASE_URL or the connect card's Base
-  URL field, then connect with algasim-huntress-key / algasim-huntress-secret
-  and poll twice, advancing the clock between the two polls.
+  http://localhost:4090 with HUNTRESS_API_BASE_URL (development or test
+  servers only), then connect with algasim-huntress-key /
+  algasim-huntress-secret and poll twice, advancing the clock between the two
+  polls.
 steps:
   - reset: huntress
   - action: huntress/configure
