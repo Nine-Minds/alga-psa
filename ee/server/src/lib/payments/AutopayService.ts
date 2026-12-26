@@ -13,6 +13,7 @@ import { PaymentService } from './PaymentService';
 import {
   AUTOPAY_HISTORY_READ, beginStripeObservationEvidence, lockAbandonedStripeObservations, lockStripeObservation,
   reclaimAbandonedStripeObservations, reserveStripeObservation, retainFailedStripeObservation, startStripeObservation,
+  STRIPE_OBSERVATION_BEFORE_PROVIDER, STRIPE_OBSERVATION_REPEATABLE_READ,
 } from './stripeObservationReceipt';
 import { AUTOPAY_REPLAY_WINDOW_MS, createStripePaymentProvider, isStripeIntentStatus, type AutopaySubmissionReservation } from './StripePaymentProvider';
 import { buildAutopayPaymentIntentRequest } from './stripeAutopayParams';
@@ -502,6 +503,27 @@ export class AutopayService {
     }
     const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount, currency: attempt.currency,
       paymentIntentId: intentId, attemptId: attempt.attempt_id });
+    if (attempt.submission_reservation) {
+      const updated = await this.knex.transaction(async (trx) => {
+        const guarded = new AutopayService(this.tenantId, trx);
+        const invoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id })
+          .forUpdate().first('currency_code');
+        if (!invoice || (invoice.currency_code ?? 'USD').toUpperCase() !== attempt.currency.toUpperCase()) return 0;
+        // Payment posting may deduplicate by reference. Require the matching
+        // completed ledger entry before that acknowledgement releases collection.
+        const payments = await guarded.table('invoice_payments').where({
+          invoice_id: attempt.invoice_id, reference_number: intentId,
+        }).where('amount', '>', 0).select('amount', 'payment_method', 'status');
+        const [payment] = payments;
+        if (payments.length !== 1 || Number(payment.amount) !== amount ||
+            payment.payment_method !== 'stripe' || payment.status !== 'completed') return 0;
+        return Number(await guarded.reservedSubmission(attempt, attempt.submission_reservation, intentId)
+          .where({ payment_intent_id: intentId }).update({
+            status: 'succeeded', processed_at: trx.fn.now(), updated_at: trx.fn.now(),
+          }));
+      });
+      return updated === 1 ? { status: 'succeeded' } as const : existing();
+    }
     if (!landed.success) {
       // Another worker can post after the initial dedupe read and before the
       // payment service rechecks invoice status.
@@ -668,12 +690,13 @@ export class AutopayService {
 
   private reclaimAutopayReads(
     trx: Knex.Transaction, attempt: { attempt_id: string; invoice_id: string },
-    reservation: AutopaySubmissionReservation, mode?: 'repeatable-read',
+    reservation: AutopaySubmissionReservation,
   ) {
     return reclaimAbandonedStripeObservations(this.autopayObservationRows(attempt)
       .whereRaw("event_data->'reservation' = ?::jsonb", [JSON.stringify(reservation)])
       .whereRaw("event_data->'payment_intent_ids' = '[]'::jsonb")
-      .whereRaw("event_data->>'succeeded_intent_id' IS NULL"), trx, mode);
+      .whereRaw("event_data->>'succeeded_intent_id' IS NULL")
+      .whereRaw("event_data->>'unidentified_evidence' IS NULL"), trx, 'repeatable-read');
   }
 
   private reservedSubmission(attempt: any, reservation: AutopaySubmissionReservation, intentId?: string) {
@@ -702,13 +725,13 @@ export class AutopayService {
   private async canResolveReservedIntent(trx: Knex.Transaction, attempt: any, reservation: AutopaySubmissionReservation, intentId: string, succeeded: boolean) {
     // The invoice and attempt locks exclude new reads. Skip receipts held by a
     // live reader, then re-read all evidence while holding the abandoned rows.
-    await this.reclaimAutopayReads(trx, attempt, reservation);
     const abandoned = new Set(await lockAbandonedStripeObservations(
       this.autopayObservationRows(attempt).where({ processed: false }), trx,
     ));
     const history = await this.readAutopayObservations(attempt, reservation);
     return history.every((row) => row.same_reservation && row.processing_status !== 'failed' &&
-      !row.event_data.unidentified_evidence && (row.processed || (abandoned.has(row.event_id) && row.event_data.payment_intent_ids.length > 0)) &&
+      !row.event_data.unidentified_evidence && (row.processed || (abandoned.has(row.event_id) &&
+        (row.repeatable || row.event_data.payment_intent_ids.length > 0))) &&
       row.event_data.payment_intent_ids.every((id) => id === intentId) &&
       (succeeded || !row.event_data.succeeded_intent_id));
   }
@@ -719,11 +742,14 @@ export class AutopayService {
     processed: boolean;
     processing_status: string;
     same_reservation: boolean;
+    repeatable: boolean;
   }>> {
     return this.autopayObservationRows(attempt).select(
       'event_id', 'event_data', 'processed', 'processing_status', this.knex.raw(
         "event_data->'reservation' = ?::jsonb as same_reservation", [JSON.stringify(reservation)],
-      ),
+      ), this.knex.raw("(event_data->>? = 'true' OR event_data->>? = 'true') IS TRUE as repeatable", [
+        STRIPE_OBSERVATION_BEFORE_PROVIDER, STRIPE_OBSERVATION_REPEATABLE_READ,
+      ]),
     );
   }
 
@@ -744,7 +770,7 @@ export class AutopayService {
     if (ids.size > 1 || (intent && ids.size && !ids.has(intent.id))) return undefined;
     if (!intent && ids.size === 1) {
       const pending = history.filter((row) => !row.processed);
-      if (pending.some((row) => !row.event_data.payment_intent_ids.length)) return undefined;
+      if (pending.some((row) => !row.repeatable && !row.event_data.payment_intent_ids.length)) return undefined;
       if (pending.length) {
         // A live worker's key-share lock keeps the remaining pages in play.
         // An abandoned receipt still carries its committed identity.
@@ -779,8 +805,6 @@ export class AutopayService {
       const guarded = new AutopayService(this.tenantId, trx);
       await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
       if (!await guarded.reservedSubmission(attempt, reservation).forUpdate().first('attempt_id')) return false;
-      // Only a fresh, fully scoped history scan can replace a repeatable read.
-      await guarded.reclaimAutopayReads(trx, attempt, reservation, 'repeatable-read');
       await reserveStripeObservation(guarded.table('payment_webhook_events'), event, owner, data(), true);
       return true;
     });
@@ -810,7 +834,7 @@ export class AutopayService {
           // write so fallback retains every exact identity on this page.
           unidentifiedEvidence ||= Boolean(unidentified);
           for (const candidate of candidates) {
-            if (typeof candidate.id !== 'string' || !candidate.id.startsWith('pi_')) {
+            if (typeof candidate.id !== 'string' || candidate.id.length === 0) {
               unidentifiedEvidence = true;
               continue;
             }
@@ -855,12 +879,12 @@ export class AutopayService {
         });
       });
     } finally {
-      // Keep incomplete reads and malformed evidence. The only empty row
-      // removed here is a clean absence or one superseded by durable fallback.
+      // Keep incomplete reads and malformed evidence. A successful fallback
+      // closes the original receipt while retaining both records.
       if (!writePending) {
-        if (storedOnReceipt) {
+        if (storedOnReceipt || storedOnFallback) {
           await receipt.clone().update(completed);
-        } else if (intent === null || storedOnFallback) {
+        } else if (intent === null) {
           await receipt.clone().delete();
         }
       }
@@ -874,6 +898,7 @@ export class AutopayService {
       || reservation.request.attemptId !== attempt.attempt_id || reservation.request.invoiceId !== attempt.invoice_id
       || reservation.request.billingProfileId !== attempt.billing_profile_id)) return false;
     if (reservation && (!isStripeIntentStatus(intent.status) || typeof intent.currency !== 'string' ||
+      !Number.isSafeInteger(intent.amount_received) || intent.amount_received < 0 || intent.amount_received > intent.amount ||
       ((intent.status === 'canceled' || intent.status === 'requires_payment_method') && intent.amount_received !== 0))) return false;
     const invoice = reservation ? null : await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first('client_id');
     const method = reservation ? null : await this.table('payment_methods')

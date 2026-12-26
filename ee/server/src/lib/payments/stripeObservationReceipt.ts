@@ -5,7 +5,7 @@ export const AUTOPAY_HISTORY_READ = 'psa.autopay.history_read';
 
 // Retain the persisted Checkout key so existing pre-contact receipts are recoverable.
 export const STRIPE_OBSERVATION_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
-const STRIPE_OBSERVATION_REPEATABLE_READ = 'stripe_observation_repeatable_read';
+export const STRIPE_OBSERVATION_REPEATABLE_READ = 'stripe_observation_repeatable_read';
 
 type ObservationRows = Knex.QueryBuilder<IPaymentWebhookEvent>;
 

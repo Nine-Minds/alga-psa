@@ -141,8 +141,8 @@ const stripeIntentStatuses = new Set<string>([
   'requires_payment_method', 'succeeded',
 ]);
 
-export function isStripeIntentStatus(status: Stripe.PaymentIntent.Status): boolean {
-  return stripeIntentStatuses.has(status);
+export function isStripeIntentStatus(status: unknown): boolean {
+  return typeof status === 'string' && stripeIntentStatuses.has(status);
 }
 
 export class StripePaymentProvider implements PaymentProvider {
@@ -313,12 +313,14 @@ export class StripePaymentProvider implements PaymentProvider {
     const created = { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) };
     const { attemptId, invoiceId, amount, currency, customerId } = reservation.request;
     const seen = new Set<string>();
-    const usableId = (intent: Stripe.PaymentIntent) => typeof intent?.id === 'string' && intent.id.startsWith('pi_');
+    const usableId = (intent: Stripe.PaymentIntent) => typeof intent?.id === 'string' && /^pi_.+/.test(intent.id);
     const identifiesAttempt = (intent: Stripe.PaymentIntent) => intent?.metadata?.autopay_attempt_id === attemptId;
     const validEntry = (intent: Stripe.PaymentIntent) => {
       const customer = typeof intent?.customer === 'string' ? intent.customer : intent?.customer?.id;
       return usableId(intent) && customer === customerId && isStripeIntentStatus(intent.status) &&
-        Number.isSafeInteger(intent.amount) && typeof intent.currency === 'string' &&
+        Number.isSafeInteger(intent.amount) && intent.amount >= 0 &&
+        intent.metadata != null && typeof intent.metadata === 'object' && !Array.isArray(intent.metadata) &&
+        typeof intent.currency === 'string' &&
         /^[a-z]{3}$/i.test(intent.currency) && (intent.created === undefined ||
           (Number.isSafeInteger(intent.created) && intent.created >= created.gte && intent.created <= created.lte));
     };
