@@ -21,6 +21,7 @@ const setDefaultAccountingRealmMock = vi.hoisted(() => vi.fn());
 const getQboAccountsMock = vi.hoisted(() => vi.fn());
 const getQboClassesMock = vi.hoisted(() => vi.fn());
 const getQboDepartmentsMock = vi.hoisted(() => vi.fn());
+const getErroredSyncOperationsMock = vi.hoisted(() => vi.fn());
 
 // The capability hook (imported from the integrations package settings module)
 // is controlled per-test through this mutable state holder.
@@ -78,6 +79,7 @@ vi.mock('../../actions/accountingSyncActions', () => ({
   runAccountingSyncNow: async (...args: unknown[]) => runAccountingSyncNowMock(...args),
   setDefaultQboRealm: async (...args: unknown[]) => setDefaultQboRealmMock(...args),
   setDefaultAccountingRealm: async (...args: unknown[]) => setDefaultAccountingRealmMock(...args),
+  getErroredSyncOperations: async (...args: unknown[]) => getErroredSyncOperationsMock(...args),
 }));
 
 vi.mock('@alga-psa/integrations/actions', () => ({
@@ -166,6 +168,7 @@ describe('QboSyncHealthPanel contracts', () => {
     getQboAccountsMock.mockResolvedValue([]);
     getQboClassesMock.mockResolvedValue([]);
     getQboDepartmentsMock.mockResolvedValue([]);
+    getErroredSyncOperationsMock.mockResolvedValue([]);
     capabilitiesState.current = fullCaps;
   });
 
@@ -499,6 +502,35 @@ describe('QboSyncHealthPanel contracts', () => {
     const syncNowButton = screen.getByRole('button', { name: 'Sync now' }) as HTMLButtonElement;
     expect(syncNowButton).not.toBeNull();
     expect(syncNowButton.disabled).toBe(true);
+  });
+
+  it('shows the errored-ops count as plain text without exports_execute', async () => {
+    capabilitiesState.current = { ...fullCaps, exportsExecute: false };
+
+    const { default: QboSyncHealthPanel } = await import('./QboSyncHealthPanel');
+    render(<QboSyncHealthPanel />);
+
+    const label = await screen.findByText('Errored ops');
+    expect(label).toBeVisible();
+    expect(label.previousElementSibling).toHaveTextContent('1');
+    expect(document.getElementById('qbo-sync-errored-ops-button')).not.toBeInTheDocument();
+    expect(getErroredSyncOperationsMock).not.toHaveBeenCalled();
+  });
+
+  it('opens the errored-ops list from the count with exports_execute', async () => {
+    const { default: QboSyncHealthPanel } = await import('./QboSyncHealthPanel');
+    render(<QboSyncHealthPanel />);
+
+    await screen.findByText('Errored ops');
+    fireEvent.click(document.getElementById('qbo-sync-errored-ops-button')!);
+
+    expect(await screen.findByText('Errored QuickBooks sync operations')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getErroredSyncOperationsMock).toHaveBeenCalledWith({
+        preferredAdapterType: 'quickbooks_online',
+        preferredTargetRealm: 'realm-1'
+      });
+    });
   });
 
   it('T085: a Xero connection is labelled as Xero and never loads QBO catalogs', async () => {
