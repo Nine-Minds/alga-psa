@@ -423,10 +423,16 @@ const closePopup = () =>
 const clickSave = () =>
   fireEvent.click(document.getElementById('save-entry-btn') as HTMLButtonElement);
 
+// The grid mounts only after the user and permissions load, which can finish
+// after the first entry fetch. Wait for it before driving its handlers.
+const calendarMounted = () => waitFor(() => expect(calendarSurface.props).not.toBeNull());
+
 const notesField = () => document.getElementById('notes') as HTMLTextAreaElement;
 
 describe('ScheduleCalendar refreshes its events after a Teams meeting is created', () => {
   beforeEach(() => {
+    // Never let a test drive the unmounted calendar of the previous one.
+    calendarSurface.props = null;
     window.localStorage.clear();
     preferenceActions.getUserPreference.mockReset().mockResolvedValue(null);
     preferenceActions.setUserPreference.mockReset().mockResolvedValue(undefined);
@@ -769,8 +775,14 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
       view: 'week' as const,
     };
     const onEntrySelectionChange = vi.fn();
+    // Load the user last, so the entry fetch always starts before the grid mounts.
+    let resolveUser!: (value: any) => void;
+    getCurrentUser.mockReturnValue(new Promise<any>(resolve => { resolveUser = resolve; }));
     render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={onEntrySelectionChange} />);
     await waitFor(() => expect(getScheduleEntryById).toHaveBeenCalledWith(selection.entryId, undefined));
+    expect(calendarSurface.props).toBeNull();
+    resolveUser({ user_id: 'tech-1' });
+    await calendarMounted();
 
     await act(async () => calendarSurface.props.onNavigate(new Date('2026-09-11T00:00:00Z'), calendarSurface.props.view, 'NEXT'));
     expect(onEntrySelectionChange).toHaveBeenCalledWith(null);
@@ -802,6 +814,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={vi.fn()} />);
     await waitFor(() => expect(getScheduleEntryById).toHaveBeenCalledWith(selection.entryId, undefined));
     await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('tech-1', 'defaultScheduleView'));
+    await calendarMounted();
 
     const finishPreference = () => act(async () => { resolvePreference('week'); await pendingPreference; });
     const finishEntry = () => act(async () => {
@@ -828,7 +841,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
 
     render(<ScheduleCalendar />);
 
-    await waitFor(() => expect(calendarSurface.props.view).toBe('month'));
+    await waitFor(() => expect(calendarSurface.props?.view).toBe('month'));
   });
 
   it('keeps an explicit view change when the saved preference arrives later', async () => {
@@ -838,6 +851,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
       key === 'defaultScheduleView' ? pendingPreference : Promise.resolve(null));
     render(<ScheduleCalendar />);
     await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('tech-1', 'defaultScheduleView'));
+    await calendarMounted();
 
     act(() => calendarSurface.props.onView('day'));
     await act(async () => { resolvePreference('week'); await pendingPreference; });
