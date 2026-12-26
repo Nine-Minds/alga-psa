@@ -1324,13 +1324,13 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </div>
               ) : (
                 <>
-                  <h1
+                  <h2
                     ref={titleRef}
                     className="text-2xl font-bold break-words max-w-full min-w-0 flex-1"
                     style={{ overflowWrap: 'break-word', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}
                   >
                     {ticket.title}
-                  </h1>
+                  </h2>
                   <button
                     onClick={() => setIsEditingTitle(true)}
                     className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200 flex-shrink-0"
