@@ -19,7 +19,8 @@ vi.mock('@alga-psa/auth', () => ({
     fn({ user_id: holder.userId, tenant: holder.tenant }, { tenant: holder.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => holder.allowed }));
-vi.mock('@alga-psa/db', () => ({
+vi.mock('@alga-psa/db', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
   createTenantKnex: async () => ({ knex: holder.knex, tenant: holder.tenant }),
   withTransaction: (db: Knex, fn: (trx: Knex.Transaction) => Promise<unknown>) => db.transaction(fn),
   resolveEffectiveTimeZone: async () => 'UTC',

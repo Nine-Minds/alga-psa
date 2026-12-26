@@ -18,6 +18,17 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
   withTransaction: (db: Knex, fn: (trx: Knex) => unknown) => fn(db),
   resolveEffectiveTimeZone: async () => 'UTC',
+  // The vendor-return gate looks up each asset's current client before the record check.
+  tenantDb: () => ({
+    table: () => ({
+      whereIn: () => ({
+        select: async () => [
+          { asset_id: 'restricted-asset', client_id: 'restricted-client' },
+          { asset_id: 'readable-asset', client_id: 'readable-client' },
+        ],
+      }),
+    }),
+  }),
 }));
 // The ghost-ticket client narrowing this dashboard's tile applies is exercised by its own report/action
 // tests; this file is about vendor-return authorization, so the dependency is a no-op (nothing narrows)
