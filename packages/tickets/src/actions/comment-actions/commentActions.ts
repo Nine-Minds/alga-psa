@@ -4,7 +4,7 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { attachThreadAudiencesOnSeatTicket } from './commentAudienceRead';
 import { assertNativeEditKeepsAudience, resolveCommentWriteAuthor } from '@alga-psa/shared/lib/commentAudience';
-import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@alga-psa/shared/lib/ticketCommentAttachments';
 
 import { withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import Comment from '../../models/comment';
@@ -523,11 +523,11 @@ export const createComment = withAuth(async (
       // Never arm a worker while the row is uncommitted: a near-term worker
       // could otherwise run, see nothing, and be lost forever. The boot
       // reconciler repairs a post-commit scheduling failure.
-      if (isScheduled && labelledAudience && commentTenant && comment.ticket_id) {
+      if (isScheduled && commentTenant && comment.ticket_id) {
         // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
         const scheduledComment = insertedComment;
-        await tenantDb(trx, commentTenant).table('comments').where({ comment_id: commentId }).update({
-          comment_publication_payload: JSON.stringify({
+        const publicationColumns = scheduledCommentPublicationColumns(labelledAudience
+          ? {
             ...buildTicketCommentAddedPayload({
               tenantId: commentTenant,
               occurredAt: new Date().toISOString(),
@@ -541,8 +541,11 @@ export const createComment = withAuth(async (
               collaboration_audience: labelledAudience as 'requester' | 'shared_it' | 'organization_private',
             }),
             commentId,
-          }),
-        });
+          }
+          : undefined);
+        if (publicationColumns.comment_publication_payload) {
+          await tenantDb(trx, commentTenant).table('comments').where({ comment_id: commentId }).update(publicationColumns);
+        }
       }
 
       if (isScheduled && commentTenant && comment.ticket_id && comment.scheduled_publish_at) {
