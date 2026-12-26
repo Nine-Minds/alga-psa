@@ -105,8 +105,8 @@ describe('client-scope narrowing per the catalog declaration', () => {
     // predicate: a tenant-wide count beside the narrowed list it clicks through to would disclose
     // tickets the viewer may not read.
     'packages/inventory/src/actions/inventoryDashboardActions.ts': 'ghostTicketNarrowing',
-    // Spend takes one client id, so narrowing it is the per-client scope check.
-    'packages/billing/src/actions/billingProfileReportActions.ts': 'clientOutOfScopeError',
+    // Spend takes one client id, so it also refuses an out-of-scope one; its calls are pinned below.
+    'packages/billing/src/actions/billingProfileReportActions.ts': 'clientScopedTenantDb',
     // Warranty aging reads `assets`, which is client-keyed, so it narrows through the scoped handle
     // and refuses an out-of-scope client id rather than answering with an empty fleet.
     'packages/reporting/src/actions/assetReportActions.ts': 'clientScopedTenantDb',
@@ -115,6 +115,21 @@ describe('client-scope narrowing per the catalog declaration', () => {
   it.each(Object.entries(NARROWED_BY))('%s narrows reads to the viewer\'s clients', (relativePath, marker) => {
     expect(read(relativePath)).toContain(marker);
   });
+
+  it.each(['getSpendByBillingProfile', 'getChargesForBillingProfile'])(
+    '%s refuses an out-of-scope client and reads through the scoped handle',
+    (actionName) => {
+      // Calls, not names: an import left behind by a removed check must not satisfy this.
+      const source = read('packages/billing/src/actions/billingProfileReportActions.ts');
+      const action = source.split(/^export const /m).find((block) => block.startsWith(`${actionName} =`));
+      expect(action).toContain('await refuseReport(user, tenant, knex, input.clientId)');
+      expect(action).toContain('await clientScopedTenantDb(knex, tenant, user, {');
+      expect(source).toContain('return clientOutOfScopeError(knex, tenant, user, clientId, { resources: SCOPE_RESOURCES });');
+      // Both layers must also honor `billing` rules; the helpers default to `client` rules alone.
+      expect(action).toContain('resources: SCOPE_RESOURCES,');
+      expect(source).toContain("const SCOPE_RESOURCES = reportScopeResources(findReport('spend-by-billing-profile')!);");
+    },
+  );
 
   it('keeps every narrowed helpdesk report reading through the scoped handle', () => {
     const source = read('packages/reporting/src/actions/helpdeskReportActions.ts');

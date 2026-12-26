@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb, type TenantDb } from '@alga-psa/db';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
+import type { ReportScopeResource } from '../../../catalog/reportCatalog';
 import { resolveReportClientScope } from './reportClientScope';
 import { ClientScopeRefusedError } from './refusal';
 
@@ -19,10 +20,10 @@ export async function clientScopedTenantDb(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
-  options: { reportId: string; passthrough?: readonly string[] }
+  options: { reportId: string; passthrough?: readonly string[]; resources?: readonly ReportScopeResource[] }
 ): Promise<TenantDb> {
   const db = tenantDb(conn, tenant);
-  const scope = await resolveReportClientScope(conn, { tenant, user });
+  const scope = await resolveReportClientScope(conn, { tenant, user, resources: options.resources });
   if (!scope.narrowed) return db;
 
   const narrowRoot = <B extends Knex.QueryBuilder>(builder: B, tableExpression: string): B => {

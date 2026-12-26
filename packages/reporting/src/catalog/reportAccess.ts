@@ -2,8 +2,10 @@ import { tierAtLeast, type ProductCode, type TenantTier } from '@alga-psa/types'
 import {
   isUnrestrictedOnly,
   REPORT_CATALOG,
+  reportScopeResources,
   type ReportCatalogEntry,
   type ReportPermission,
+  type ReportScopeResource,
 } from './reportCatalog';
 
 /**
@@ -26,8 +28,8 @@ export interface ReportAccessSubject {
   tier: TenantTier;
   /** The `resource:action` keys the subject holds, out of the ones the catalog asks for. */
   grantedPermissions: ReadonlySet<string>;
-  /** True when a bundle rule limits which clients this subject may read. */
-  clientScopeNarrowed: boolean;
+  /** The resources whose bundle rules limit which clients this subject may see. */
+  narrowedResources: ReadonlySet<ReportScopeResource>;
 }
 
 /** Every distinct permission any catalog entry asks for — what a caller must resolve to build a subject. */
@@ -58,7 +60,12 @@ export function reportRefusalFor(
     if (!subject.grantedPermissions.has(permissionKey(permission))) return 'permission';
   }
   // A report that cannot be limited to a set of clients is not offered to a subject who is limited to some.
-  if (subject.clientScopeNarrowed && isUnrestrictedOnly(entry)) return 'client_scope';
+  if (
+    isUnrestrictedOnly(entry) &&
+    reportScopeResources(entry).some((resource) => subject.narrowedResources.has(resource))
+  ) {
+    return 'client_scope';
+  }
   return null;
 }
 
