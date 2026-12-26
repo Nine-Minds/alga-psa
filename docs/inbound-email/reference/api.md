@@ -17,8 +17,8 @@ Canonical reference for all HTTP endpoints and callback payloads used by the inb
 
 `GET /api/email/oauth/google/callback`
 
-Upon success the endpoint stores tokens, then calls
-`configureGmailProvider(providerId, { tenant, force:false })`.
+The signed-in session must belong to the tenant in `state` and be an MSP (internal) user with `ticket_settings:update`; otherwise no code is exchanged and nothing is written. Upon success the endpoint stores tokens, then calls
+`configureGmailProvider({ tenant, providerId, projectId, force: true })`.
 
 #### Query Parameters
 

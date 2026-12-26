@@ -23,12 +23,12 @@ flowchart TD
     C --> D[OAuth popup opens]
     D --> E[User grants permissions]
     E --> F[OAuth callback]
-    F --> G[configureGmailProvider → setupPubSub]
+    F --> G[configureGmailProvider → provisionGmailPubSub]
     G --> H[GmailWebhookService.registerWatch]
     H --> I[Provider ready]
 ```
 
-Only one call to `setupPubSub` happens at step **G**.
+Only one call to `provisionGmailPubSub` happens at step **G**.
 
 ## Step-by-Step
 

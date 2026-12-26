@@ -27,10 +27,9 @@ import {
   imapCredentialSecretKey,
 } from '@alga-psa/shared/services/email/imapCredentialSecrets';
 import { postImapOAuthToken, getImapOauthAuthorizationCredentials } from '@alga-psa/shared/services/email/imapOauthToken';
-import { setupPubSub } from './setupPubSub';
 import { ImapFlow } from 'imapflow';
 import { EmailProviderService } from '../../services/email/EmailProviderService';
-import { configureGmailProvider, type ConfigureGmailProviderResult } from './configureGmailProvider';
+import { configureGmailProvider, type ConfigureGmailProviderResult } from '../../services/email/gmailProviderConfiguration';
 import { EmailWebhookMaintenanceService } from '@alga-psa/shared/services/email/EmailWebhookMaintenanceService';
 import { getWebhookBaseUrl } from '../../utils/email/webhookHelpers';
 import { gmailSubscriptionName, gmailTopicName } from '../../utils/email/gmailPubSub';
@@ -2164,9 +2163,6 @@ export const runMicrosoft365Diagnostics = withAuth(async (
     };
   }
 });
-
-// Re-export setupPubSub from the actual implementation
-// export { setupPubSub } from './setupPubSub';
 
 /**
  * Initiate OAuth flow for email provider

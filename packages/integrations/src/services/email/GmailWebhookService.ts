@@ -99,7 +99,7 @@ export class GmailWebhookService {
     }
   }
 
-  // Note: Pub/Sub topic and subscription creation is now handled by the setupPubSub function
+  // Note: Pub/Sub topic and subscription creation is now handled by the provisionGmailPubSub function
 
   /**
    * Stop Gmail watch for a provider
