@@ -44,6 +44,7 @@ export default defineConfig({
     'services/tickets/ticketModelEventPublisher': 'services/tickets/ticketModelEventPublisher.ts',
     'services/tickets/ticketResourceCore': 'services/tickets/ticketResourceCore.ts',
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
+    'services/tickets/ticketAssigneeCore': 'services/tickets/ticketAssigneeCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
     'lib/assets/assetConditions': 'lib/assets/assetConditions.ts',
     'lib/assets/assetConditionsSchema': 'lib/assets/assetConditionsSchema.ts',

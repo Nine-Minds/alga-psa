@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createMaintenanceScheduleSchema, updateMaintenanceScheduleSchema } from '../../lib/api/schemas/asset';
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -28,7 +29,7 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
     ...actual,
     hasPermission: vi.fn().mockResolvedValue(true),
     withAuth: (action: any) => async (...args: unknown[]) => action(
-      { user_id: actionAuth.userId },
+      { user_id: actionAuth.userId, user_type: 'internal', tenant: actionAuth.tenant },
       { tenant: actionAuth.tenant },
       ...args,
     ),
@@ -97,6 +98,9 @@ async function seedFixture(): Promise<Fixture> {
     ...(hasColumn('users', 'created_at') ? { created_at: db.fn.now() } : {}),
     ...(hasColumn('users', 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
+
+  // The shared ticket guard behind createOccurrenceTicket reads real RBAC rows.
+  await grantUserPermissions(db, tenantId, userId, [{ resource: 'ticket', action: 'update' }]);
 
   const clientId = randomUUID();
   await table(tenantId, 'clients').insert({
@@ -190,6 +194,10 @@ async function cleanupTenant(tenant: string): Promise<void> {
     'statuses',
     'assets',
     'clients',
+    'user_roles',
+    'role_permissions',
+    'roles',
+    'permissions',
     'users',
   ]) {
     await del(name);
