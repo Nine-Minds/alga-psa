@@ -55,6 +55,10 @@ spec:
           export {{ $k }}="{{ $v }}"
           {{- end -}}
           {{- end }}`}}
+        {{- if .Values.vaultAgent.injectToken }}
+        # Keeps a current token at /vault/secrets/token for VAULT_TOKEN_FILE.
+        vault.hashicorp.com/agent-inject-token: "true"
+        {{- end }}
         {{- if .Values.vaultAgent.gcpServiceAccount.secretPath }}
         vault.hashicorp.com/agent-inject-secret-google-application-credentials: "{{ .Values.vaultAgent.gcpServiceAccount.secretPath }}"
         vault.hashicorp.com/agent-inject-file-google-application-credentials: "{{ .Values.vaultAgent.gcpServiceAccount.fileName }}"
@@ -1082,6 +1086,11 @@ spec:
                 key: TEAMS_BOT_APP_PASSWORD
           {{- end }}
 
+          {{- if and .Values.vaultAgent.enabled .Values.vaultAgent.injectToken }}
+          - name: VAULT_TOKEN_FILE
+            value: /vault/secrets/token
+          {{- end }}
+
           # ----------- SECRET PROVIDER ----------------
           # Composite secret provider configuration
           - name: SECRET_READ_CHAIN
@@ -1106,6 +1115,7 @@ spec:
           - name: VAULT_ADDR
             value: "{{ .Values.secrets_provider.vault.addr }}"
           {{- end }}
+          {{- if not (and .Values.vaultAgent.enabled .Values.vaultAgent.injectToken) }}
           {{- if or .Values.secrets_provider.vault.token (or (contains "vault" .Values.secrets_provider.readChain) (eq .Values.secrets_provider.writeProvider "vault")) }}
           - name: VAULT_TOKEN
             {{- if .Values.secrets_provider.vault.token }}
@@ -1116,6 +1126,7 @@ spec:
                 name: vault-credentials
                 key: VAULT_TOKEN
             {{- end }}
+          {{- end }}
           {{- end }}
           {{- if .Values.secrets_provider.vault.appSecretPath }}
           - name: VAULT_APP_SECRET_PATH
