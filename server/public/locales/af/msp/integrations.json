@@ -5272,7 +5272,15 @@
           "targetPending": "hangende",
           "failedPermanentDescription": "’n Permanente fout het tydens opruiming by die verskaffer voorgekom. U kan weer probeer of afhandeling afdwing om die gestoorde aanmeldbewyse te verwyder en die aksie in die ouditlogboek aan te teken."
         },
-        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor."
+        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor.",
+        "invoiceNumbering": {
+          "label": "Laat Xero fakturanommers toeken",
+          "hint": "Nuwe fakture neem die volgende nommer uit hierdie Xero-organisasie. Totdat 'n faktuur uitgevoer is, wys dit 'n voorlopige nommer en kan dit nie aan die kliënt gestuur word nie. Fakture wat reeds in Xero is, behou hul nommers.",
+          "prefixHint": "Voorlopige nommers kom uit billing settings → Numbering. Gebruik 'n voorvoegsel wat Xero nooit gebruik nie, sodat 'n voorlopige nommer nie bots met 'n nommer wat Xero toeken nie.",
+          "enabledMessage": "Fakture wat van nou af gefinaliseer word, sal hul nommer van Xero kry.",
+          "disabledMessage": "Fakture wat van nou af gefinaliseer word, sal die nommer behou wat Alga toeken.",
+          "error": "Kon nie die faktuurnommermodus opdateer nie."
+        }
       }
     },
     "stripe": {

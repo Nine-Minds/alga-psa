@@ -989,6 +989,7 @@
         "invoice-voided": "Fakturan har annullerats och har därför ingen betalningslänk.",
         "invoice-paid": "Fakturan är redan betald och har därför ingen betalningslänk.",
         "invoice-not-finalized": "Fakturan har inte slutförts ännu och har därför ingen betalningslänk.",
+        "invoice-number-pending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero innan du delar en betalningslänk.",
         "credit-note": "En kreditnota har inget att betala och har därför ingen betalningslänk.",
         "nothing-due": "Fakturan har inget utestående belopp och har därför ingen betalningslänk.",
         "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",
@@ -1484,7 +1485,8 @@
       "viewInQuickBooks": "Visa i QuickBooks",
       "viewInXero": "Visa i Xero",
       "xeroNumberPrefix": "Xero-nr"
-    }
+    },
+    "numberPending": "Nummer väntar från Xero"
   },
   "templateManager": {
     "title": "Hantering av fakturamallar",
@@ -3841,6 +3843,7 @@
       "emailNotConfigured": "E-post är inte konfigurerad. Konfigurera e-post under Inställningar innan du skickar fakturor.",
       "schedulePdfFailed": "Det gick inte att starta skapandet av fakturor i PDF-format. Försök igen.",
       "scheduleEmailFailed": "Det gick inte att starta utskicket av fakturor via e-post. Försök igen.",
+      "invoiceNumberPending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero, eller vänta på nästa synkronisering, innan du skickar den.",
       "recipientFailed": "Det gick inte att läsa in mottagaruppgifter för den här fakturan.",
       "sendFailed": "Det gick inte att skicka fakturan via e-post. Försök igen."
     },

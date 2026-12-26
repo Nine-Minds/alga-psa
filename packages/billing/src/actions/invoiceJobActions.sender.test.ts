@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   sendEmail: vi.fn(async () => ({ success: true, queued: false })),
+  invoiceNumberSource: 'alga' as string,
   hasPermission: vi.fn(async (_user: unknown, _resource: string, _action: string) => true),
   enqueueImmediateJob: vi.fn(async () => ({ jobId: 'job-1', scheduledJobId: 'scheduled-1' })),
   generateAndStore: vi.fn(async () => ({ file_id: 'file-invoice-1' })),
@@ -73,6 +74,7 @@ vi.mock('./invoiceQueries', () => ({
     finalized_at: '2026-01-01T00:00:00Z', invoice_type: 'standard', total_amount: 10000,
     credit_applied: 0, currencyCode: 'USD', invoice_date: new Date(2026, 0, 1),
     due_date: new Date(2026, 0, 31), payment_method: null,
+    invoice_number_source: mocks.invoiceNumberSource,
   })),
 }));
 vi.mock('../services/ensureInvoiceEmailLinks', () => ({
@@ -82,11 +84,12 @@ vi.mock('./invoiceEmailLinkContext', () => ({
   getInvoiceEmailLinkContext: vi.fn(async () => ({ paymentUrl: null, portalUrl: null })),
 }));
 
-import { scheduleInvoiceEmailAction, sendInvoiceEmailAction } from './invoiceJobActions';
+import { getInvoiceEmailRecipientAction, scheduleInvoiceEmailAction, sendInvoiceEmailAction } from './invoiceJobActions';
 
 describe('sendInvoiceEmailAction sender plumbing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.invoiceNumberSource = 'alga';
     mocks.hasPermission.mockResolvedValue(true);
     mocks.enqueueImmediateJob.mockResolvedValue({ jobId: 'job-1', scheduledJobId: 'scheduled-1' });
   });
@@ -146,5 +149,53 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
       ],
       metadata: { user_id: 'billing-user', invoice_count: 1, tenantId: 'tenant-test' },
     });
+  });
+});
+
+describe('pending Xero invoice number gate (alga-2026-0002746)', () => {
+  const MESSAGE =
+    'This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.';
+
+  beforeEach(() => {
+    mocks.sendEmail.mockClear();
+    mocks.invoiceNumberSource = 'pending_external';
+  });
+
+  it('sendInvoiceEmailAction refuses a pending_external invoice with the actionable message and sends nothing', async () => {
+    const result = await sendInvoiceEmailAction(['invoice-1']);
+
+    expect(result).toMatchObject({ successCount: 0, failureCount: 1 });
+    expect((result as any).results[0].error).toBe(MESSAGE);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('scheduleInvoiceEmailAction refuses a pending_external invoice before scheduling a job', async () => {
+    const result = await scheduleInvoiceEmailAction(['invoice-1']);
+
+    expect(result).toMatchObject({ actionError: MESSAGE, messageKey: 'msp/invoicing:errors.jobs.invoiceNumberPending' });
+    expect((result as any).jobId).toBeUndefined();
+  });
+
+  it('the send dialog lists a pending_external invoice as not ready, with the actionable message, instead of offering to send it', async () => {
+    const result = await getInvoiceEmailRecipientAction(['invoice-1']);
+
+    expect(result).toMatchObject({
+      recipients: [],
+      errors: [{ invoiceId: 'invoice-1', error: MESSAGE, messageKey: 'msp/invoicing:errors.jobs.invoiceNumberPending' }],
+    });
+  });
+
+  it('an external invoice (number already written back) is offered and sent normally', async () => {
+    mocks.invoiceNumberSource = 'external';
+    expect(await getInvoiceEmailRecipientAction(['invoice-1'])).toMatchObject({
+      recipients: [expect.objectContaining({ invoiceId: 'invoice-1', invoiceNumber: 'INV-1' })],
+      errors: [],
+    });
+  });
+
+  it('an external invoice (number already written back) is sent normally', async () => {
+    mocks.invoiceNumberSource = 'external';
+    const result = await sendInvoiceEmailAction(['invoice-1']);
+    expect(result).toMatchObject({ successCount: 1, failureCount: 0 });
   });
 });

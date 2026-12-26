@@ -226,6 +226,7 @@ async function resolveAlgaPayPaymentLink(
       'total_amount',
       'credit_applied',
       'payment_method',
+      'invoice_number_source',
     );
 
   if (!invoice) {

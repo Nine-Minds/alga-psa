@@ -1032,6 +1032,7 @@
         "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
         "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
         "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "invoice-number-pending": "Esta factura está esperando su número de factura de Xero. Expórtela a Xero antes de compartir un enlace de pago.",
         "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
         "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
         "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
@@ -1521,7 +1522,8 @@
       "viewInQuickBooks": "Ver en QuickBooks",
       "viewInXero": "Ver en Xero",
       "xeroNumberPrefix": "N.º de Xero "
-    }
+    },
+    "numberPending": "Número pendiente de Xero"
   },
   "templateManager": {
     "title": "Administrador de plantillas de facturas",
@@ -3910,6 +3912,7 @@
       "emailNotConfigured": "El correo electrónico no está configurado. Configure los ajustes de correo electrónico en Configuración antes de enviar facturas.",
       "schedulePdfFailed": "No se pudo iniciar la generación de los PDF de las facturas. Inténtelo de nuevo.",
       "scheduleEmailFailed": "No se pudo iniciar el envío de las facturas por correo electrónico. Inténtelo de nuevo.",
+      "invoiceNumberPending": "Esta factura está esperando su número de factura de Xero. Expórtela a Xero, o espere a la próxima sincronización, antes de enviarla.",
       "recipientFailed": "No se pudo cargar la información del destinatario de esta factura.",
       "sendFailed": "No se pudo enviar la factura por correo electrónico. Inténtelo de nuevo."
     },

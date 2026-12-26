@@ -989,6 +989,7 @@
         "invoice-voided": "Diese Rechnung wurde storniert und hat daher keinen Zahlungslink.",
         "invoice-paid": "Diese Rechnung ist bereits bezahlt und hat daher keinen Zahlungslink.",
         "invoice-not-finalized": "Diese Rechnung wurde noch nicht finalisiert und hat daher keinen Zahlungslink.",
+        "invoice-number-pending": "Diese Rechnung wartet noch auf ihre Rechnungsnummer von Xero. Exportieren Sie sie nach Xero, bevor Sie einen Zahlungslink teilen.",
         "credit-note": "Für eine Gutschrift ist nichts zu zahlen, daher gibt es keinen Zahlungslink.",
         "nothing-due": "Diese Rechnung hat keinen offenen Betrag und daher keinen Zahlungslink.",
         "offline-payment-method": "Diese Rechnung wird nicht über eine Online-Zahlungsart abgerechnet und hat daher keinen Zahlungslink.",
@@ -1484,7 +1485,8 @@
       "viewInQuickBooks": "In QuickBooks anzeigen",
       "viewInXero": "In Xero anzeigen",
       "xeroNumberPrefix": "Xero-Nr. "
-    }
+    },
+    "numberPending": "Nummer von Xero ausstehend"
   },
   "templateManager": {
     "title": "Rechnungsvorlagen-Manager",
@@ -3841,6 +3843,7 @@
       "emailNotConfigured": "E-Mail ist nicht konfiguriert. Bitte konfigurieren Sie die E-Mail-Einstellungen unter „Einstellungen“, bevor Sie Rechnungen versenden.",
       "schedulePdfFailed": "Die PDF-Erstellung für Rechnungen konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
       "scheduleEmailFailed": "Der Versand der Rechnungs-E-Mails konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+      "invoiceNumberPending": "Diese Rechnung wartet auf ihre Rechnungsnummer von Xero. Exportieren Sie sie nach Xero oder warten Sie auf die nächste Synchronisierung, bevor Sie sie versenden.",
       "recipientFailed": "Die Empfängerinformationen für diese Rechnung konnten nicht geladen werden.",
       "sendFailed": "Die Rechnungs-E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
     },

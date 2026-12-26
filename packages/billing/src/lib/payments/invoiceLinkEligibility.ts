@@ -1,4 +1,5 @@
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { isNumberPendingExternal } from '../../services/accountingSync/invoiceNumberSource';
 
 export interface InvoiceLinkEligibilityFields {
   invoice_id: string;
@@ -9,6 +10,13 @@ export interface InvoiceLinkEligibilityFields {
   credit_applied?: number | null;
   /** The invoice's payment-method snapshot (`invoices.payment_method`). */
   payment_method?: string | null;
+  /**
+   * Who owns the invoice number (`invoices.invoice_number_source`). A
+   * `pending_external` invoice still carries a provisional number that the
+   * accounting system (Xero) will replace, so it must not reach the client yet
+   * (alga-2026-0002746). Callers that load the invoice must select this column.
+   */
+  invoice_number_source?: string | null;
 }
 
 /**
@@ -26,7 +34,9 @@ export function isInvoiceOnlinePaymentAllowed(
 
 /**
  * An invoice is link-eligible only when it is finalized, not draft/paid/
- * cancelled/void, not a credit note, and has a positive unpaid balance.
+ * cancelled/void, not a credit note, has a positive unpaid balance, and its
+ * number is final. A checkout created while the number is pending would quote
+ * the provisional number to the client, and the provider keeps that text.
  */
 export function isInvoiceLinkEligible(
   invoice: InvoiceLinkEligibilityFields | null | undefined,
@@ -40,6 +50,8 @@ export function isInvoiceLinkEligible(
   }
 
   if (invoice.invoice_type === 'credit_note') return false;
+
+  if (isNumberPendingExternal(invoice)) return false;
 
   const amountDue = Number(invoice.total_amount ?? 0) - Number(invoice.credit_applied ?? 0);
   if (!Number.isFinite(amountDue) || amountDue <= 0) return false;

@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '@alga-psa/billing/lib/prepaidBlockDates';
-import { createPrepaidReplenishmentInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
+import {
+  createPrepaidReplenishmentInvoice,
+  enqueueReplenishmentInvoiceEmail,
+} from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
-import { enqueueImmediateJob } from '@alga-psa/core';
 import { EXPIRY_REPLACED_BY_USAGE_BLOCK_REASON, supersedeExpiryIssuancesForLine } from '@alga-psa/billing/services/prepaidBlockLifecycleService';
 
 type AlertRow = {
@@ -334,19 +336,19 @@ async function processAlert(
         deferPrepaidActivation: alertType !== 'prepaid_block',
         markReplenishmentIssued: false,
       });
-      await enqueueImmediateJob('invoice_email', {
-        invoiceIds: [invoiceId],
-        tenantId: tenant,
-        user_id: 'system',
-        steps: [
-          { stepName: `PDF Generation for replenishment invoice ${invoiceId}`, type: 'pdf_generation', metadata: { invoiceId, tenantId: tenant } },
-          { stepName: `Email Sending for replenishment invoice ${invoiceId}`, type: 'email_sending', metadata: { invoiceId, tenantId: tenant } },
-        ],
-        metadata: { user_id: 'system', invoice_count: 1, tenantId: tenant },
-      });
-      await tenantDb(knex, tenant).table('prepaid_balance_alerts')
-        .where({ alert_id: alertId, replenishment_invoice_id: invoiceId, replenishment_status: 'pending' })
-        .update({ replenishment_status: 'issued', updated_at: knex.fn.now() });
+      // A Xero-numbered invoice must not be emailed with its provisional number.
+      // The alert stays `pending` (finalized, email owed) and
+      // issueReplenishmentAwaitingInvoiceNumber (billing's prepaidAutoReplenishment)
+      // sends it once the number is assigned.
+      const finalized = await tenantDb(knex, tenant).table('invoices')
+        .where({ invoice_id: invoiceId })
+        .first('invoice_number_source');
+      if (finalized?.invoice_number_source !== 'pending_external') {
+        await enqueueReplenishmentInvoiceEmail(tenant, invoiceId);
+        await tenantDb(knex, tenant).table('prepaid_balance_alerts')
+          .where({ alert_id: alertId, replenishment_invoice_id: invoiceId, replenishment_status: 'pending' })
+          .update({ replenishment_status: 'issued', updated_at: knex.fn.now() });
+      }
     } catch (error) {
       await tenantDb(knex, tenant).table('prepaid_balance_alerts')
         .where({ alert_id: alertId, replenishment_invoice_id: invoiceId })

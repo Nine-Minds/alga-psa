@@ -78,7 +78,7 @@ const defaultDeps: PayLinkDeps = {
       .where({ invoice_id: invoiceId })
       .first<InvoiceLinkEligibilityFields | undefined>(
         'invoice_id', 'status', 'finalized_at', 'invoice_type',
-        'total_amount', 'credit_applied', 'payment_method',
+        'total_amount', 'credit_applied', 'payment_method', 'invoice_number_source',
       );
     return row ?? null;
   },

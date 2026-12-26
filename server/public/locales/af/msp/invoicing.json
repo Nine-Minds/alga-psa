@@ -989,6 +989,7 @@
         "invoice-voided": "Hierdie faktuur is nietig verklaar en het dus geen betalingskakel nie.",
         "invoice-paid": "Hierdie faktuur is reeds betaal en het dus geen betalingskakel nie.",
         "invoice-not-finalized": "Hierdie faktuur is nog nie gefinaliseer nie en het dus geen betalingskakel nie.",
+        "invoice-number-pending": "Hierdie faktuur wag nog vir sy faktuurnommer van Xero. Voer dit na Xero uit voordat u 'n betalingskakel deel.",
         "credit-note": "Geen bedrag is op ’n kredietnota betaalbaar nie. Dit het dus geen betalingskakel nie.",
         "nothing-due": "Hierdie faktuur het geen uitstaande saldo nie en dus ook geen betalingskakel nie.",
         "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",
@@ -1484,7 +1485,8 @@
       "viewInQuickBooks": "Bekyk in QuickBooks",
       "viewInXero": "Bekyk in Xero",
       "xeroNumberPrefix": "Xero-nr."
-    }
+    },
+    "numberPending": "Nommer wag op Xero"
   },
   "templateManager": {
     "title": "Faktuursjabloonbestuurder",
@@ -3838,6 +3840,7 @@
       "selectInvoicesPdf": "Kies minstens een faktuur om PDF’s te genereer.",
       "selectInvoicesEmail": "Kies minstens een faktuur om per e-pos te stuur.",
       "selectInvoices": "Kies minstens een faktuur.",
+      "invoiceNumberPending": "Hierdie faktuur wag op sy fakturanommer van Xero. Voer dit na Xero uit, of wag vir die volgende sinchronisasie, voordat u dit stuur.",
       "emailNotConfigured": "E-pos is nie opgestel nie. Stel e-pos onder “Instellings” op voordat u fakture stuur.",
       "schedulePdfFailed": "Die generering van fakture in PDF-formaat kon nie begin nie. Probeer weer.",
       "scheduleEmailFailed": "Die versending van fakture per e-pos kon nie begin nie. Probeer weer.",

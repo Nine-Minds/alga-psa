@@ -95,12 +95,20 @@ describe('getInvoicePaymentLinkAction', () => {
     ['unfinalized', { status: 'draft', finalized_at: null }, 'invoice-not-finalized'],
     ['credit note', { invoice_type: 'credit_note' }, 'credit-note'],
     ['offline payment method', { payment_method: 'check' }, 'offline-payment-method'],
+    // alga-2026-0002746: the checkout would quote the provisional number.
+    ['number-pending (Xero)', { invoice_number_source: 'pending_external' }, 'invoice-number-pending'],
   ])('returns a reason and no URL for a %s invoice', async (_label, patch, reason) => {
     mocks.invoice = { ...openInvoice, ...patch };
     const result: any = await getInvoicePaymentLinkAction('inv-1');
     expect(result.reason).toBe(reason);
     expect(result.message).toEqual(expect.any(String));
     expect(result.url).toBeUndefined();
+  });
+
+  it('offers the link again once Xero has numbered the invoice', async () => {
+    mocks.invoice = { ...openInvoice, invoice_number_source: 'external' };
+    const result: any = await getInvoicePaymentLinkAction('inv-1');
+    expect(result.url).toMatch(/^https:\/\/app\.example\.test\/pay\/tok\./);
   });
 
   it('returns a reason and no URL when online payments are off', async () => {

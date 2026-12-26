@@ -47,6 +47,7 @@ import {
 
 export type { InvoiceAdjustmentCapability } from '../services/invoiceAdjustmentEditability';
 import { startInvoiceAutopay } from '../services/autopayBridge';
+import { resolveInitialInvoiceNumberSource, type InvoiceNumberSource } from '../services/accountingSync/invoiceNumberSource';
 import {
   activateHourBlocksForFinalizedInvoice as activateHourBlocksForFinalizedInvoiceCore,
   classifyInvoiceCreditHandling,
@@ -1262,6 +1263,7 @@ export async function finalizeInvoiceWithKnex(
   let derivedStatus = 'sent';
   let deferPrepaidActivation = options.deferPrepaidActivation === true;
   let prepaidBlockActivatesAtFinalize = false;
+  let invoiceNumberSource: InvoiceNumberSource = 'alga';
 
   // Validate tax source before finalization
   const taxValidation = userId === null || options.internalValidation === true
@@ -1373,6 +1375,15 @@ export async function finalizeInvoiceWithKnex(
     const previousFinalizedAt = invoice.finalized_at ?? null;
     const finalizedAtValue = options.finalizedAt || toISODate(Temporal.Now.plainDateISO());
 
+    // Numbering mode is recorded per invoice here, so later changes to the
+    // "Let Xero assign invoice numbers" setting never affect this invoice.
+    invoiceNumberSource = await resolveInitialInvoiceNumberSource(
+      trx,
+      tenant,
+      { ...invoice, ...identityUpdates },
+      handlingKind
+    );
+
     // Payments survive unfinalize, so the post-finalize status is derived from
     // the net recorded payments rather than assumed 'sent'. 'sent' is passed as
     // the lifecycle state: the invoice is leaving draft. (alga-2026-0003329)
@@ -1394,6 +1405,7 @@ export async function finalizeInvoiceWithKnex(
         status: derivedStatus,
         finalized_at: finalizedAtValue,
         updated_at: toISODate(Temporal.Now.plainDateISO()),
+        ...(invoiceNumberSource === 'pending_external' ? { invoice_number_source: invoiceNumberSource } : {}),
         ...identityUpdates
       });
 
@@ -1723,9 +1735,14 @@ export async function finalizeInvoiceWithKnex(
 
   // startInvoiceAutopay swallows its own errors; the wrapper only guards a
   // misbehaving bridge. Temporal availability must never fail finalize.
-  await runPostCommitStep(warnings, 'autopay', invoiceId, tenant, async () => {
-    await startInvoiceAutopay(knex, tenant, invoiceId);
-  });
+  // A pending-number invoice starts autopay once Xero's number is written back
+  // (xeroAdapter settle step): receipts and payment records must not quote the
+  // provisional number.
+  if (invoiceNumberSource !== 'pending_external') {
+    await runPostCommitStep(warnings, 'autopay', invoiceId, tenant, async () => {
+      await startInvoiceAutopay(knex, tenant, invoiceId);
+    });
+  }
 
   return { warnings };
 }
@@ -1856,6 +1873,12 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (normalizedStatus && normalizedStatus !== 'draft') {
       updatedFields.status = 'draft';
+    }
+
+    // A draft isn't client-facing and re-finalizing decides the numbering mode
+    // afresh. An `external` invoice stays `external`: Xero's number is permanent.
+    if (invoice.invoice_number_source === 'pending_external') {
+      updatedFields.invoice_number_source = 'alga';
     }
 
     await tenantScopedTable(trx, tenant, 'invoices')

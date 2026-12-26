@@ -4,6 +4,10 @@ import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { createPrepaymentInvoiceInternal } from '../actions/creditActions';
 import { createHourBlockPurchaseInvoiceInternal } from '../actions/hourBlockActions';
 import { createPrepaidBlockFollowOnInvoice } from '../services/prepaidBlockFollowOnInvoice';
+// Re-exported for existing callers (@alga-psa/billing/lib/prepaidAutoReplenishment). They live in
+// their own module so the Xero adapter can use them without importing this file's invoice-creation
+// graph (creditActions -> invoiceGeneration -> PDF renderer), which the temporal-worker build cannot compile.
+export { enqueueReplenishmentInvoiceEmail, issueReplenishmentAwaitingInvoiceNumber } from './prepaidReplenishmentEmail';
 
 export type PrepaidReplenishmentSubject = 'credit' | 'bucket' | 'prepaid_block';
 
@@ -167,3 +171,4 @@ export async function createPrepaidReplenishmentInvoice(
   });
   return { invoiceId: created.invoiceId, invoiceNumber };
 }
+
