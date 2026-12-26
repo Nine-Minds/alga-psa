@@ -581,7 +581,7 @@
       "reportsTo": "Podlega:",
       "reportsToPlaceholder": "Brak przełożonego",
       "reportsToClear": "Wyczyść",
-      "reportsToHelp": "Musi to być osoba z tego samego klienta. Używane do widoczności w portalu („mój zespół”) zgłoszeń, urządzeń i projektów."
+      "reportsToHelp": "Musi to być osoba z tego samego klienta. W portalu widzi ona wnioski o usługi wszystkich osób, które jej bezpośrednio lub pośrednio podlegają, wraz z odpowiedziami, nawet jeśli nie należy do żadnej grupy kontaktów. Używane też do widoczności w portalu („mój zespół”) zgłoszeń, urządzeń i projektów."
     },
     "loading": {
       "destinations": "Ładowanie miejsc docelowych..."

@@ -520,7 +520,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                 </div>
                 <span className="text-xs text-[rgb(var(--color-text-500))] mt-1 block">
                   {t('contactDetailsEdit.fields.reportsToHelp', {
-                    defaultValue: 'Must be someone at the same client. Used for portal "my staff" visibility of tickets, devices and projects.'
+                    defaultValue: 'Must be someone at the same client. In the portal, this person can see the service requests of everyone who reports to them, directly or indirectly, including the answers. This applies even without a contact group. Also used for portal "my staff" visibility of tickets, devices and projects.'
                   })}
                 </span>
               </td>

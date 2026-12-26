@@ -579,7 +579,7 @@
       "reportsTo": "Reports to:",
       "reportsToPlaceholder": "No manager",
       "reportsToClear": "Clear",
-      "reportsToHelp": "Must be someone at the same client. Used for portal \"my staff\" visibility of tickets, devices and projects."
+      "reportsToHelp": "Must be someone at the same client. In the portal, this person can see the service requests of everyone who reports to them, directly or indirectly, including the answers. This applies even without a contact group. Also used for portal \"my staff\" visibility of tickets, devices and projects."
     },
     "loading": {
       "destinations": "Loading destinations..."

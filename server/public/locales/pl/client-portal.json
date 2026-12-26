@@ -992,7 +992,7 @@
       "updateFailed": "Nie udało się zaktualizować użytkownika",
       "reportsTo": "Podlega",
       "noManager": "Brak przełożonego",
-      "reportsToHelp": "Przełożony widzi zgłoszenia, urządzenia i projekty osób mu podlegających, gdy jego grupa kontaktów jest ograniczona do własnych danych.",
+      "reportsToHelp": "Przełożony widzi wnioski o usługi wszystkich osób, które mu bezpośrednio lub pośrednio podlegają, wraz z odpowiedziami. Dotyczy to także osób bez grupy kontaktów. Widzi też zgłoszenia, urządzenia i projekty tych osób, gdy jego grupa kontaktów jest ograniczona do własnych danych.",
       "locations": "Lokalizacje",
       "primaryLocation": "Główna",
       "remote": "Zdalny",

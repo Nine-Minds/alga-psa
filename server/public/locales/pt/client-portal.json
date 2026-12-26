@@ -973,7 +973,7 @@
       "updateFailed": "Falha ao atualizar o usuário",
       "reportsTo": "Reporta a",
       "noManager": "Sem gestor",
-      "reportsToHelp": "Um gestor pode ver os tickets, dispositivos e projetos das pessoas que se reportam a ele, quando o grupo de contatos dele está limitado aos próprios registros.",
+      "reportsToHelp": "Um gestor pode ver as solicitações de serviço de todas as pessoas que se reportam a ele, direta ou indiretamente, incluindo as respostas. Isso se aplica mesmo sem um grupo de contatos. Ele também pode ver os tickets, dispositivos e projetos dessas pessoas, quando o grupo de contatos dele está limitado aos próprios registros.",
       "locations": "Localizações",
       "primaryLocation": "Principal",
       "remote": "Remoto",

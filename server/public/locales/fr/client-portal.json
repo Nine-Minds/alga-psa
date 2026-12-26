@@ -988,7 +988,7 @@
       "updateFailed": "Échec de la mise à jour de l'utilisateur",
       "reportsTo": "Rattaché à",
       "noManager": "Aucun responsable",
-      "reportsToHelp": "Un responsable peut voir les tickets, appareils et projets des personnes qui lui sont rattachées lorsque son groupe de contacts est limité à ses propres éléments.",
+      "reportsToHelp": "Un responsable peut voir les demandes de service de toutes les personnes qui lui sont rattachées, directement ou indirectement, y compris les réponses. Cela s’applique même sans groupe de contacts. Il peut aussi voir les tickets, appareils et projets de ces personnes lorsque son groupe de contacts est limité à ses propres éléments.",
       "locations": "Sites",
       "primaryLocation": "Principal",
       "remote": "À distance",

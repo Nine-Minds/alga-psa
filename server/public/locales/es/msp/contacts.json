@@ -579,7 +579,7 @@
       "reportsTo": "Reporta a:",
       "reportsToPlaceholder": "Sin responsable",
       "reportsToClear": "Borrar",
-      "reportsToHelp": "Debe ser alguien del mismo cliente. Se usa para la visibilidad del portal («mi equipo») de tickets, dispositivos y proyectos."
+      "reportsToHelp": "Debe ser alguien del mismo cliente. En el portal, esta persona puede ver las solicitudes de servicio de todas las personas que dependen de ella, directa o indirectamente, incluidas las respuestas. Esto se aplica aunque no pertenezca a ningún grupo de contactos. También se usa para la visibilidad del portal («mi equipo») de tickets, dispositivos y proyectos."
     },
     "loading": {
       "destinations": "Cargando destinos..."

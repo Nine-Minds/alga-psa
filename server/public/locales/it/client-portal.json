@@ -988,7 +988,7 @@
       "updateFailed": "Impossibile aggiornare l'utente",
       "reportsTo": "Riporta a",
       "noManager": "Nessun responsabile",
-      "reportsToHelp": "Un responsabile può vedere i ticket, i dispositivi e i progetti delle persone che riportano a lui, quando il suo gruppo di contatti è limitato ai propri dati.",
+      "reportsToHelp": "Un responsabile può vedere le richieste di servizio di tutte le persone che riportano a lui, direttamente o indirettamente, incluse le risposte. Questo vale anche senza un gruppo di contatti. Può vedere anche i ticket, i dispositivi e i progetti di queste persone, quando il suo gruppo di contatti è limitato ai propri dati.",
       "locations": "Sedi",
       "primaryLocation": "Principale",
       "remote": "Remota",

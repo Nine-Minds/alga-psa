@@ -986,7 +986,7 @@
       "updateFailed": "Benutzer konnte nicht aktualisiert werden",
       "reportsTo": "Berichtet an",
       "noManager": "Keine Führungskraft",
-      "reportsToHelp": "Eine Führungskraft sieht die Tickets, Geräte und Projekte der ihr unterstellten Personen, wenn ihre Kontaktgruppe auf die eigenen Datensätze beschränkt ist.",
+      "reportsToHelp": "Eine Führungskraft sieht die Serviceanfragen aller ihr direkt oder indirekt unterstellten Personen, einschließlich der Antworten. Das gilt auch ohne Kontaktgruppe. Tickets, Geräte und Projekte dieser Personen sieht sie ebenfalls, wenn ihre Kontaktgruppe auf die eigenen Datensätze beschränkt ist.",
       "locations": "Standorte",
       "primaryLocation": "Primär",
       "remote": "Im Homeoffice",

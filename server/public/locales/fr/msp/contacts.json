@@ -579,7 +579,7 @@
       "reportsTo": "Rattaché à :",
       "reportsToPlaceholder": "Aucun responsable",
       "reportsToClear": "Effacer",
-      "reportsToHelp": "Doit être une personne du même client. Utilisé pour la visibilité « mon équipe » des tickets, appareils et projets dans le portail."
+      "reportsToHelp": "Doit être une personne du même client. Dans le portail, cette personne peut voir les demandes de service de toutes les personnes qui lui sont rattachées, directement ou indirectement, y compris les réponses. Cela s’applique même sans groupe de contacts. Également utilisé pour la visibilité « mon équipe » des tickets, appareils et projets dans le portail."
     },
     "loading": {
       "destinations": "Chargement des destinations..."

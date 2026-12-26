@@ -575,7 +575,7 @@
       "reportsTo": "Rapporteer aan:",
       "reportsToPlaceholder": "Geen bestuurder",
       "reportsToClear": "Maak skoon",
-      "reportsToHelp": "Kies iemand by dieselfde kliënt. Dit bepaal watter ondersteuningskaartjies, toestelle en projekte die bestuurder onder “My personeel” in die portaal kan sien."
+      "reportsToHelp": "Kies iemand by dieselfde kliënt. In die portaal kan hierdie persoon die diensversoeke sien van almal wat direk of indirek aan hom of haar rapporteer, insluitend die antwoorde. Dit geld ook sonder ’n kontakgroep. Dit bepaal ook watter ondersteuningskaartjies, toestelle en projekte die bestuurder onder “My personeel” in die portaal kan sien."
     },
     "loading": {
       "destinations": "Bestemmings word gelaai..."

@@ -575,7 +575,7 @@
       "reportsTo": "Rapporteert aan:",
       "reportsToPlaceholder": "Geen leidinggevende",
       "reportsToClear": "Wissen",
-      "reportsToHelp": "Moet iemand van dezelfde klant zijn. Wordt gebruikt voor de portalzichtbaarheid (“mijn team”) van tickets, apparaten en projecten."
+      "reportsToHelp": "Moet iemand van dezelfde klant zijn. In het portaal kan deze persoon de serviceaanvragen zien van iedereen die direct of indirect aan hem of haar rapporteert, inclusief de antwoorden. Dit geldt ook zonder contactgroep. Wordt ook gebruikt voor de portalzichtbaarheid (“mijn team”) van tickets, apparaten en projecten."
     },
     "loading": {
       "destinations": "Bestemmingen laden..."

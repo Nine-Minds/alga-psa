@@ -575,7 +575,7 @@
       "reportsTo": "Berichtet an:",
       "reportsToPlaceholder": "Keine Führungskraft",
       "reportsToClear": "Zurücksetzen",
-      "reportsToHelp": "Muss eine Person desselben Kunden sein. Wird für die Portalsichtbarkeit von Tickets, Geräten und Projekten („meine Mitarbeitenden“) verwendet."
+      "reportsToHelp": "Muss eine Person desselben Kunden sein. Im Portal sieht diese Person die Serviceanfragen aller ihr direkt oder indirekt unterstellten Personen, einschließlich der Antworten. Das gilt auch ohne Kontaktgruppe. Wird außerdem für die Portalsichtbarkeit von Tickets, Geräten und Projekten („meine Mitarbeitenden“) verwendet."
     },
     "loading": {
       "destinations": "Ziele werden geladen..."

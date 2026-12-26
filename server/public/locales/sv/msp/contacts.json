@@ -579,7 +579,7 @@
       "reportsTo": "Rapporterar till:",
       "reportsToPlaceholder": "Ingen chef",
       "reportsToClear": "Rensa",
-      "reportsToHelp": "Måste vara någon hos samma kund. Används för portalsynlighet (”min personal”) för ärenden, enheter och projekt."
+      "reportsToHelp": "Måste vara någon hos samma kund. I portalen kan personen se tjänsteförfrågningar från alla som rapporterar direkt eller indirekt till dem, inklusive svaren. Detta gäller även utan kontaktgrupp. Används också för portalsynlighet (”min personal”) för ärenden, enheter och projekt."
     },
     "loading": {
       "destinations": "Läser in destinationer…"

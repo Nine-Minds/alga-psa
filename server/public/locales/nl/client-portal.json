@@ -813,7 +813,7 @@
       "reportsToCycle": "Dit zou een circulaire rapportagelijn creëren",
       "reportsTo": "Rapporteert aan",
       "noManager": "Geen leidinggevende",
-      "reportsToHelp": "Een leidinggevende kan de tickets, apparaten en projecten zien van personen die aan hem of haar rapporteren, wanneer de contactgroep beperkt is tot de eigen gegevens.",
+      "reportsToHelp": "Een leidinggevende kan de serviceaanvragen zien van iedereen die direct of indirect aan hem of haar rapporteert, inclusief de antwoorden. Dit geldt ook zonder contactgroep. Ook de tickets, apparaten en projecten van deze personen zijn zichtbaar, wanneer de contactgroep beperkt is tot de eigen gegevens.",
       "locations": "Locaties",
       "primaryLocation": "Primair",
       "remote": "Op afstand",

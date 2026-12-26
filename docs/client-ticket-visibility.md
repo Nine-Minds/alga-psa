@@ -50,6 +50,8 @@ Each contact can have a **Reports to** contact. Set it on the contact in the PSA
 
 A manager's "own" records include those of everyone below them in the tree, directly or through other managers. This applies to every scope that is set to **Only their own …**. A contact with no reports sees only their own.
 
+A manager always sees the [service requests](#service-requests) of those people, answers included, even with no contact group.
+
 ## Tickets
 
 With **Only their own tickets**, a member sees a ticket on that group's boards when any of these is true:
