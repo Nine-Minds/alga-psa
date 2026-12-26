@@ -602,6 +602,19 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
     expect(screen.getByTestId('ticket-updated-at')).toHaveTextContent(/by Old Updater$/);
   });
 
+  it('shows the refusal when a save with notifications turned off is denied', async () => {
+    const { updateTicket } = await import('../../../actions/ticketActions');
+    vi.mocked(updateTicket).mockResolvedValueOnce({ permissionError: 'Permission denied: Cannot access ticket' } as any);
+    toastErrorMock.mockClear();
+    await act(async () => {
+      renderTicketDetails({ initialTicket: { ...baseTicket, assigned_to: 'explicit-user' } });
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('clear-assignee-suppressed')); });
+
+    expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', 'explicit-user');
+  });
+
   it('uses the session user when the session resolves after the first render (no stale null actor)', async () => {
     const sessionUser = { user: { id: 'user-1', name: 'Sam Session', email: 'sam@example.com' } };
     sessionRef.current = null;
