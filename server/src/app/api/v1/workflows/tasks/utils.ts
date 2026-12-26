@@ -4,11 +4,12 @@
  * Identity bridge: reuses Wave 1's `resolveActivityAuthContext` verbatim — it resolves the
  * caller from the NextAuth session first, then falls back to API-key auth, with no
  * activities-specific logic. Routes then call the EE/CE workflow-task seam under
- * `runWithTenant`. The seam's `taskInbox` cores enforce their own permission/claim rules.
+ * `runWithWorkflowTaskAuth`. The seam's `taskInbox` cores enforce their own permission/claim rules.
  */
 
 import {
   resolveActivityAuthContext,
+  runWithActivityAuth,
   type ActivityAuthContext,
 } from '@/app/api/v1/activities/utils';
 import {
@@ -22,6 +23,7 @@ export type WorkflowTaskAuthContext = ActivityAuthContext;
 
 /** Re-exported under a neutral name; see `resolveActivityAuthContext` for the shared bridge. */
 export const resolveWorkflowTaskAuthContext = resolveActivityAuthContext;
+export const runWithWorkflowTaskAuth = runWithActivityAuth;
 
 /**
  * The workflow-task cores throw plain `Error`s for business-rule failures. Re-classify the
