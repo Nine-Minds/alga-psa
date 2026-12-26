@@ -344,7 +344,7 @@ People who get a copy (Cc) of invoice emails and payment receipts, besides the b
 | `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
 | `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
 
-A profile with an empty list and `no_copies: false` uses the client's list. Reading requires `client:read`, changing requires `client:update`.
+A profile with an empty list and `no_copies: false` uses the client's list. The lists are client billing data: reading requires both `client:read` and `billing:read`, and changing requires both `client:update` and `billing:update`; a caller missing either gets `403 FORBIDDEN`.
 
 #### Asset Procurement Fields
 
