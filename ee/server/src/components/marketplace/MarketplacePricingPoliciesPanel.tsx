@@ -287,12 +287,15 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
     }
   };
 
+  // The minimum widths keep all seven columns on screen in a 1440 px window.
   const columns: ColumnDefinition<MarketplacePricingPolicyWithVersions>[] = useMemo(
     () => [
       {
         title: t('marketplace.policies.columns.name', { defaultValue: 'Policy' }),
         dataIndex: 'policy',
         id: 'policy-name',
+        width: '200px',
+        minWidth: '160px',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.policy.displayName}</div>
@@ -306,6 +309,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         title: t('marketplace.policies.columns.mode', { defaultValue: 'Rule' }),
         dataIndex: 'effectiveVersion',
         id: 'policy-rule',
+        width: '150px',
+        minWidth: '130px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           if (!eff) return '—';
@@ -334,6 +339,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         title: t('marketplace.policies.columns.timing', { defaultValue: 'Repricing timing' }),
         dataIndex: 'effectiveVersion',
         id: 'policy-timing',
+        width: '220px',
+        minWidth: '160px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           if (!eff) return '—';
@@ -346,6 +353,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         title: t('marketplace.policies.columns.authority', { defaultValue: 'Cost authority' }),
         dataIndex: 'effectiveVersion',
         id: 'policy-authority',
+        width: '180px',
+        minWidth: '140px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff?.cost_authority_policy ? (
@@ -361,6 +370,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         title: t('marketplace.policies.columns.version', { defaultValue: 'Version' }),
         dataIndex: 'versions',
         id: 'policy-version',
+        width: '150px',
+        minWidth: '130px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff ? `v${eff.version_number} (${formatIsoDateShort(String(eff.effective_start))})` : '—';
@@ -370,6 +381,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         title: t('marketplace.policies.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'policy',
         id: 'policy-status',
+        width: '180px',
+        minWidth: '165px',
         render: (_: unknown, row) => (
           <div className="flex items-center gap-1.5">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
@@ -385,6 +398,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         title: t('marketplace.policies.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'policy',
         id: 'policy-actions',
+        width: '205px',
+        minWidth: '195px',
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (

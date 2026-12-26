@@ -275,7 +275,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
         )}
 
         <SettingsRow>
-          <Button 
+          <Button
             id="add-defaults-button"
             onClick={() => setShowForm(true)}
             disabled={showForm || !!editingDefaults}
