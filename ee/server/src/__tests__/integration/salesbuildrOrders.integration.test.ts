@@ -634,6 +634,27 @@ describe('ordered quotes', () => {
     expect(opportunityWrites()).toEqual([]);
   });
 
+  it.each([
+    { term: 'year', price: 1200, frequency: 'annually', monthly: 90 },
+    { term: 'quarter', price: 90, frequency: 'quarterly', monthly: 27 },
+  ])('counts the monthly share of a line per $term on its deal, in both systems', async ({ term, price, frequency, monthly }) => {
+    const { care, deal, quoteId } = await wonderland();
+    core.patch('quote', quoteId, {
+      items: [{ productId: await remoteId('service', care), quantity: 1, price, term }],
+      discount: { name: 'Partner', type: 'percentage', amount: 0.1, finalAmount: price / 10, finalPercentage: 0.1 },
+    });
+    core.orderQuote(quoteId);
+    await run();
+    const row = await orderOf(quoteId);
+    expect(row).toMatchObject({ status: 'imported', error: null, result: { warnings: [] } });
+    expect(await table('contract_lines').where({ contract_id: row.result.contract_id }).pluck('billing_frequency')).toEqual([frequency]);
+    expect(await opportunity(deal)).toMatchObject({ status: 'won', values_locked_by_quote: true, mrr_cents: monthly * 100, hardware_cents: 0, nrr_cents: 0 });
+    await run();
+    expect(remoteOf(deal)).toMatchObject({ statusId: 'won', monthlyRevenue: monthly, onetimeRevenue: 0 });
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+  });
+
   it.each(['cancelled', 'declined', 'expired', 'approved'])('imports nothing when the order is %s by the time it is read', async (status) => {
     const { client, quoteId } = await wonderland();
     await connectWebhook();

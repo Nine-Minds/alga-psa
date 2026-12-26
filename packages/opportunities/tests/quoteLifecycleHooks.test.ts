@@ -20,6 +20,19 @@ describe('quote lifecycle behavior', () => {
     ])).toEqual({ mrr_cents: 12000, nrr_cents: 8000, hardware_cents: 50000 });
   });
 
+  it.each([
+    ['annually', 120000, 10000],
+    ['semi-annually', 60000, 10000],
+    ['quarterly', 9000, 3000],
+    ['monthly', 4500, 4500],
+    ['weekly', 1000, 4330],
+    [null, 4500, 4500],
+  ])('counts the monthly share of a line billed %s', (billing_frequency, amount, monthly) => {
+    expect(deriveAcceptedQuoteValues([
+      item({ net_amount: amount, is_recurring: true, billing_frequency }), item({ net_amount: 8000 }),
+    ])).toEqual({ mrr_cents: monthly, nrr_cents: 8000, hardware_cents: 0 });
+  });
+
   describe('subtracts discounts, which are stored as positive one-time rows', () => {
     const line = (amount: number, overrides: Partial<IQuoteItem> = {}) => item({ unit_price: amount, total_price: amount, net_amount: amount, service_item_kind: 'service', ...overrides });
     const discount = (amount: number, overrides: Partial<IQuoteItem>) => item({ is_discount: true, service_item_kind: undefined, total_price: amount, net_amount: amount, ...overrides });
@@ -44,6 +57,13 @@ describe('quote lifecycle behavior', () => {
         line(10000, { is_recurring: true }), line(10000, { service_item_kind: 'product' }), line(10000),
         discount(1000, { discount_type: 'fixed', unit_price: 1000 }),
       ])).toEqual({ mrr_cents: 9666, nrr_cents: 9667, hardware_cents: 9667 });
+    });
+
+    it('takes the discount off a yearly and a quarterly line before working out their monthly share', () => {
+      expect(deriveAcceptedQuoteValues([
+        line(120000, { is_recurring: true, billing_frequency: 'annually' }), line(9000, { is_recurring: true, billing_frequency: 'quarterly' }), line(10000),
+        discount(13900, { discount_type: 'percentage', discount_percentage: 10 }),
+      ])).toEqual({ mrr_cents: 9000 + 2700, nrr_cents: 9000, hardware_cents: 0 });
     });
 
     it('keeps the discount of one quote away from another, and ignores one that was not selected', () => {

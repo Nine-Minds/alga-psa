@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { allocateIncludedQuoteDiscounts } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
+import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
 import type { IQuote, IQuoteItem } from '@alga-psa/types';
 import { recordEvidence } from './stageEngine';
 import { getOpportunitySettings } from '../models/opportunitySettingsModel';
@@ -68,6 +69,7 @@ export async function recordAssessmentEvidenceForAcceptedQuote(
  * A discount row stores a positive amount and no cadence of its own, so each
  * quote's discounts are first allocated to the lines they reduce. Pass every row
  * of a quote, in display order, so that the shares match the quote's own totals.
+ * A recurring line is priced per billing period; `mrr_cents` is its monthly share.
  */
 export function deriveAcceptedQuoteValues(items: IQuoteItem[]): { mrr_cents: number; nrr_cents: number; hardware_cents: number } {
   const itemsByQuote = new Map<string, IQuoteItem[]>();
@@ -84,7 +86,7 @@ export function deriveAcceptedQuoteValues(items: IQuoteItem[]): { mrr_cents: num
   }
   return items.filter((item) => item.is_selected && !item.is_discount).reduce((totals, item) => {
     const amount = Number(item.net_amount ?? item.total_price ?? 0) - (discountByItem.get(item.quote_item_id) ?? 0);
-    if (item.is_recurring) totals.mrr_cents += amount;
+    if (item.is_recurring) totals.mrr_cents += normalizeToMonthlyCents(amount, item.billing_frequency);
     else if (item.service_item_kind === 'product') totals.hardware_cents += amount;
     else totals.nrr_cents += amount;
     return totals;

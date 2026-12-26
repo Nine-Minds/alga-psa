@@ -168,11 +168,14 @@ not synced, and the record says so.
   opportunity stays open and is flagged with the reason.
 - When an accepted quote sets the amounts on one side, that side's amounts are used
   and nobody is asked. When quotes set them on both sides, the amounts are not synced.
-- Amounts from an accepted quote are after its discounts. An opportunity whose discounted
-  quote was accepted before AlgaPSA subtracted discounts keeps its old amount, which is too
-  high, and the sync would send it to Salesbuildr. Check those opportunities before you turn
-  the two-way sync on. The amounts are worked out again only when a quote on the opportunity
-  is accepted, linked or unlinked.
+- Amounts from an accepted quote are after its discounts. A recurring line that is not billed
+  monthly counts with its monthly share: 1,200 a year is 100 a month.
+- Opportunities whose quote was accepted before AlgaPSA worked this way keep their old
+  amount, and the sync would send it to Salesbuildr. The amount is too high when the quote
+  had a discount. The monthly amount is also too high when the quote had a quarterly,
+  half-yearly or yearly line, and too low when it had a weekly one. Check those opportunities
+  before you turn the two-way sync on. The amounts are worked out again only when a quote on
+  the opportunity is accepted, linked or unlinked.
 - Amounts in different currencies are not synced.
 
 ### Change detection and conflicts
