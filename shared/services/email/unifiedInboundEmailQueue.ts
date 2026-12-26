@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
-import { createClient, type RedisClientType } from 'redis';
-import { getSecret } from '@alga-psa/core/secrets';
+import { getSharedRedisClient, type SharedRedisClient } from '@alga-psa/core/redis';
 import { recordQueueJobOutcome } from './inboundEmailMetrics';
 import type {
   GoogleInboundEmailPointer,
@@ -81,7 +80,6 @@ end
 return #due
 `;
 
-let redisClientPromise: Promise<RedisClientType> | null = null;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -136,43 +134,14 @@ export function getUnifiedInboundEmailQueueConfig(): UnifiedInboundEmailQueueCon
   };
 }
 
-async function getRedisClient(): Promise<RedisClientType> {
-  if (redisClientPromise) {
-    return redisClientPromise;
-  }
-
-  redisClientPromise = (async () => {
-    const host = process.env.REDIS_HOST || 'localhost';
-    const port = process.env.REDIS_PORT || '6379';
-    const password = await getSecret('redis_password', 'REDIS_PASSWORD');
-
-    const options: Parameters<typeof createClient>[0] = {
-      url: `redis://${host}:${port}`,
-    };
-
-    if (password) {
-      (options as any).password = password;
-    }
-
-    const client = createClient(options);
-    client.on('error', (error) => {
-      console.error('[UnifiedInboundEmailQueue] Redis client error:', error);
-    });
-    await client.connect();
-    return client as RedisClientType;
-  })();
-
-  return redisClientPromise;
-}
-
 /**
  * Shared accessor for the inbound-email Redis connection. Reused by the inbound
  * reopen rate limiter so the limiter rides the same connection the email-service
  * worker already establishes (instead of opening a second one or depending on a
  * server-only singleton).
  */
-export async function getInboundEmailRedisClient(): Promise<RedisClientType> {
-  return getRedisClient();
+export async function getInboundEmailRedisClient(): Promise<SharedRedisClient> {
+  return getSharedRedisClient();
 }
 
 export type UnifiedInboundEmailQueueJobInput =
@@ -357,7 +326,7 @@ export async function enqueueUnifiedInboundEmailQueueJob(
 ): Promise<EnqueueUnifiedInboundEmailQueueJobResult> {
   assertPointerOnlyPayload(input);
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const job = buildUnifiedInboundEmailQueueJob(input);
   let queueDepth: number;
   try {
@@ -389,7 +358,7 @@ export async function claimUnifiedInboundEmailQueueJob(params: {
   claimTtlMs?: number;
 }): Promise<ClaimedUnifiedInboundEmailQueueJob | null> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const blockSeconds = Math.max(0, params.blockSeconds ?? queueConfig.claimBlockSeconds);
   const claimTtlMs = Math.max(1, params.claimTtlMs ?? queueConfig.claimTtlMs);
   const deadline = Date.now() + blockSeconds * 1000;
@@ -496,7 +465,7 @@ export async function ackUnifiedInboundEmailQueueJob(
   claim: ClaimedUnifiedInboundEmailQueueJob
 ): Promise<void> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
 
   await client.multi()
     .lRem(queueConfig.processingQueueKey, 1, claim.originalPayload)
@@ -517,7 +486,7 @@ export async function failUnifiedInboundEmailQueueJob(params: {
   error: string;
 }): Promise<FailUnifiedInboundEmailQueueJobResult> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const nextAttempt = (params.claim.job.attempt || 0) + 1;
   const maxAttempts = params.claim.job.maxAttempts || queueConfig.maxAttempts;
 
@@ -595,7 +564,7 @@ export async function deferUnifiedInboundEmailQueueJob(params: {
   delayMs: number;
 }): Promise<void> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const { job, originalPayload, consumerId } = params.claim;
   const deferredJob: UnifiedInboundEmailQueueJob = { ...job, attempt: 0, ticketWaits: (job.ticketWaits ?? 0) + 1 };
 
@@ -619,7 +588,7 @@ export async function deferUnifiedInboundEmailQueueJob(params: {
 /** Move jobs whose waiting time is over back to the ready queue. */
 export async function promoteDueUnifiedInboundEmailQueueJobs(limit: number = 20): Promise<number> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const promoted = await (client as any).eval(PROMOTE_DELAYED_LUA, {
     keys: [queueConfig.delayedKey, queueConfig.readyQueueKey],
     arguments: [String(Date.now()), String(Math.max(1, limit))],
@@ -631,7 +600,7 @@ export async function reclaimExpiredUnifiedInboundEmailQueueJobs(
   limit: number = 20
 ): Promise<number> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const now = Date.now();
   const reclaimedJobIds = await client.zRangeByScore(
     queueConfig.inflightLeaseKey,

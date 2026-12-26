@@ -23,7 +23,7 @@ import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notificat
 import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
 import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
-import { getRedisClient } from '../config/redisConfig';
+import { closeAllRedisClients, getSharedRedisClient } from '@alga-psa/core/redis';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { apiRateLimitConfigGetter } from './api/rateLimit/apiRateLimitConfigGetter';
@@ -296,7 +296,7 @@ export async function initializeApp() {
     // This is non-critical - if it fails, the system falls back to database-based rate limiting
     try {
       await TokenBucketRateLimiter.getInstance().initialize(
-        getRedisClient,
+        getSharedRedisClient,
         {
           email: async (tenantId: string): Promise<BucketConfig> => {
             try {
@@ -330,7 +330,7 @@ export async function initializeApp() {
     // This is non-critical - if it fails, rate-limited emails will be dropped instead of queued
     try {
       await DelayedEmailQueue.getInstance().initialize(
-        getRedisClient,
+        getSharedRedisClient,
         async (tenantId: string, params) => {
           const service = TenantEmailService.getInstance(tenantId);
           await service.sendEmail(params);
@@ -343,7 +343,7 @@ export async function initializeApp() {
     }
 
     try {
-      await EventEmailRetryQueue.getInstance().initialize(getRedisClient);
+      await EventEmailRetryQueue.getInstance().initialize(getSharedRedisClient);
       logger.info('Event email retry queue initialized');
     } catch (error) {
       logger.error('Failed to initialize event email retry queue:', error);
@@ -351,7 +351,7 @@ export async function initializeApp() {
 
     try {
       await WebhookDeliveryQueue.getInstance().initialize(
-        getRedisClient,
+        getSharedRedisClient,
         processWebhookDeliveryJob,
       );
       logger.info('Webhook delivery queue initialized');
@@ -389,27 +389,33 @@ export async function initializeApp() {
 
     // Register cleanup handlers
     try {
-      process.on('SIGTERM', async () => {
-        await shutdownNotificationAccumulator();
-        await TokenBucketRateLimiter.getInstance().shutdown();
-        await DelayedEmailQueue.getInstance().shutdown();
-        await EventEmailRetryQueue.getInstance().shutdown();
-        await WebhookDeliveryQueue.getInstance().shutdown();
-        await stopJobRunner();
-        await cleanupEventBus();
+      let shuttingDown = false;
+      const shutdown = async () => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        // Redis closes last: the queues and the event bus still use it while stopping.
+        const steps: Array<[string, () => unknown]> = [
+          ['notification accumulator', shutdownNotificationAccumulator],
+          ['rate limiter', () => TokenBucketRateLimiter.getInstance().shutdown()],
+          ['delayed email queue', () => DelayedEmailQueue.getInstance().shutdown()],
+          ['event email retry queue', () => EventEmailRetryQueue.getInstance().shutdown()],
+          ['webhook delivery queue', () => WebhookDeliveryQueue.getInstance().shutdown()],
+          ['job runner', stopJobRunner],
+          ['event bus', cleanupEventBus],
+          ['redis clients', closeAllRedisClients],
+        ];
+        for (const [name, stop] of steps) {
+          try {
+            await stop();
+          } catch (error) {
+            logger.error(`Failed to stop ${name} during shutdown:`, error);
+          }
+        }
         process.exit(0);
-      });
+      };
 
-      process.on('SIGINT', async () => {
-        await shutdownNotificationAccumulator();
-        await TokenBucketRateLimiter.getInstance().shutdown();
-        await DelayedEmailQueue.getInstance().shutdown();
-        await EventEmailRetryQueue.getInstance().shutdown();
-        await WebhookDeliveryQueue.getInstance().shutdown();
-        await stopJobRunner();
-        await cleanupEventBus();
-        process.exit(0);
-      });
+      process.on('SIGTERM', shutdown);
+      process.on('SIGINT', shutdown);
       logger.info('Cleanup handlers registered');
     } catch (error) {
       logger.error('Failed to register cleanup handlers:', error);

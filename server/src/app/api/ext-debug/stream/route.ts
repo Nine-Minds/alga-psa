@@ -87,9 +87,9 @@ export async function GET(req: NextRequest): Promise<Response> {
       return json(500, { error: 'Unable to determine debug stream key' });
     }
 
-    const redisClient = await createDebugStreamClient();
+    const redis = await createDebugStreamClient();
     const stream = createSseStream({
-      redisClient,
+      redis,
       streamKeys,
       extensionId,
       tenantId,
@@ -132,7 +132,7 @@ type DebugEvent = {
 };
 
 type StreamOptions = {
-  redisClient: Awaited<ReturnType<typeof createDebugStreamClient>>;
+  redis: Awaited<ReturnType<typeof createDebugStreamClient>>;
   streamKeys: string[];
   extensionId: string;
   tenantId: string | null;
@@ -192,7 +192,7 @@ function createSseStream(options: StreamOptions): ReadableStream {
       cleanup = async () => {
         if (closed) return;
         closed = true;
-        await options.redisClient.quit().catch(() => options.redisClient.disconnect());
+        await options.redis.close();
       };
 
       const resolveTailCount = (): number => {
@@ -211,7 +211,7 @@ function createSseStream(options: StreamOptions): ReadableStream {
         for (const key of options.streamKeys) {
           if (closed) return;
           try {
-            const tail = await options.redisClient.xRevRange(key, '+', '-', {
+            const tail = await options.redis.client.xRevRange(key, '+', '-', {
               COUNT: tailCount,
             });
 
@@ -253,7 +253,7 @@ function createSseStream(options: StreamOptions): ReadableStream {
               key,
               id: lastIds.get(key) ?? '$',
             }));
-            const entries = await options.redisClient.xRead(descriptors, {
+            const entries = await options.redis.client.xRead(descriptors, {
               BLOCK: 5000,
               COUNT: 100,
             });
@@ -307,13 +307,13 @@ function createSseStream(options: StreamOptions): ReadableStream {
  * Polling fallback for environments where SSE/EventSource doesn't work.
  * Returns JSON array of events since the given `lastId` cursor.
  */
-type PollOptions = Omit<StreamOptions, 'redisClient'> & {
+type PollOptions = Omit<StreamOptions, 'redis'> & {
   lastId: string | null;
   count?: number;
 };
 
 async function pollEvents(options: PollOptions): Promise<{ events: DebugEvent[]; lastId: string }> {
-  const redisClient = await createDebugStreamClient();
+  const redis = await createDebugStreamClient();
   const startId = options.lastId || '0';
   const events: DebugEvent[] = [];
   let newestId = startId;
@@ -325,7 +325,7 @@ async function pollEvents(options: PollOptions): Promise<{ events: DebugEvent[];
     }));
 
     // Non-blocking read for polling
-    const entries = await redisClient.xRead(descriptors, {
+    const entries = await redis.client.xRead(descriptors, {
       COUNT: options.count || 100,
     });
 
@@ -352,7 +352,7 @@ async function pollEvents(options: PollOptions): Promise<{ events: DebugEvent[];
       }
     }
   } finally {
-    await redisClient.quit().catch(() => redisClient.disconnect());
+    await redis.close();
   }
 
   return { events, lastId: newestId };

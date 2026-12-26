@@ -1,5 +1,4 @@
 import { EmailProcessor } from './EmailProcessor';
-import { EmailQueueService } from './queue/EmailQueueService';
 import { EmailQueueJob } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -15,7 +14,6 @@ export class MailHogPollingService {
   private pollingInterval: NodeJS.Timeout | null = null;
   private processedMessageIds: Set<string> = new Set();
   private emailProcessor: EmailProcessor;
-  private emailQueueService: EmailQueueService;
   private pollIntervalMs: number;
   private mailhogApiUrl: string;
   public defaultTenantId?: string;
@@ -28,7 +26,6 @@ export class MailHogPollingService {
     this.pollIntervalMs = options.pollIntervalMs || 2000; // Poll every 2 seconds by default
     this.mailhogApiUrl = options.mailhogApiUrl || 'http://localhost:8025/api/v1';
     this.emailProcessor = new EmailProcessor();
-    this.emailQueueService = new EmailQueueService();
     this.defaultTenantId = options.defaultTenantId;
   }
 

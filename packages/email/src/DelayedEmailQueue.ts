@@ -106,7 +106,6 @@ export class DelayedEmailQueue {
   private sendCallback: EmailSendCallback | null = null;
   private isProcessing = false;
   private isInitialized = false;
-  private lastRedisResetAt = 0;
   private consecutiveZRangeTimeouts = 0;
 
   /** Key prefix for all queue-related Redis keys */
@@ -317,65 +316,6 @@ export class DelayedEmailQueue {
     };
   }
 
-  private async closeRedisClientIfPossible(redis: RedisClientLike): Promise<void> {
-    const maybeQuit = (redis as any)?.quit;
-    if (typeof maybeQuit === 'function') {
-      await Promise.race([
-        Promise.resolve(maybeQuit.call(redis)),
-        new Promise<void>((resolve) => setTimeout(resolve, 1000)),
-      ]);
-      return;
-    }
-
-    const maybeDisconnect = (redis as any)?.disconnect;
-    if (typeof maybeDisconnect === 'function') {
-      try {
-        maybeDisconnect.call(redis);
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  private async resetRedisClient(reason: string, error?: unknown): Promise<void> {
-    const resetBackoffMs = 30_000;
-    const now = Date.now();
-    if (now - this.lastRedisResetAt < resetBackoffMs) {
-      return;
-    }
-
-    this.lastRedisResetAt = now;
-
-    const previous = this.redis;
-    this.redis = null;
-
-    if (previous) {
-      try {
-        await this.closeRedisClientIfPossible(previous);
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!this.redisGetter) {
-      return;
-    }
-
-    try {
-      this.redis = await this.redisGetter();
-      this.consecutiveZRangeTimeouts = 0;
-      logger.warn('[DelayedEmailQueue] Redis client reset', {
-        reason,
-        error: error instanceof Error ? error.message : undefined,
-      });
-    } catch (connectError) {
-      logger.warn('[DelayedEmailQueue] Failed to reset Redis client', {
-        reason,
-        error: connectError instanceof Error ? connectError.message : 'Unknown error',
-      });
-    }
-  }
-
   private isOperationTimeout(error: unknown, operation: string): boolean {
     return (
       error instanceof Error &&
@@ -406,18 +346,19 @@ export class DelayedEmailQueue {
 
       this.consecutiveZRangeTimeouts++;
 
-      logger.warn('[DelayedEmailQueue] zRangeByScore timed out; resetting Redis client', {
+      logger.warn('[DelayedEmailQueue] zRangeByScore timed out; retrying once', {
         consecutiveTimeouts: this.consecutiveZRangeTimeouts,
         redis: this.getRedisClientState(),
       });
 
-      await this.resetRedisClient('zRangeByScore timeout', error);
-
-      if (!this.redis) {
+      // The client is shared with the whole process, so never close it here.
+      // The getter waits out a reconnect before handing it back.
+      if (!this.redisGetter) {
         throw error;
       }
+      this.redis = await this.redisGetter();
 
-      // Retry once after resetting the client. This operation is read-only and safe to retry.
+      // This operation is read-only and safe to retry.
       return await withTimeout(
         this.redis.zRangeByScore(key, min, max, options),
         this.config.redisTimeoutMs,

@@ -14,17 +14,14 @@
  * advanced by editing provider-returned state.
  */
 
-import { createClient, type RedisClientType } from 'redis';
+import { getSharedRedisClient, type SharedRedisClient } from '@alga-psa/core/redis';
 import logger from '@alga-psa/core/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getRedisConfig } from '@alga-psa/event-bus';
 
 export type AccountingOAuthProvider = 'qbo' | 'xero';
 
 const STATE_NAMESPACE = 'accounting:oauth';
 const DEFAULT_TTL_SECONDS = 10 * 60;
 
-let redisClientPromise: Promise<RedisClientType | null> | null = null;
 export interface AccountingOAuthStateRecord {
   tenantId: string;
   initiatedAt: string;
@@ -36,30 +33,16 @@ interface StoredAccountingOAuthState extends AccountingOAuthStateRecord {
 
 const memoryStore = new Map<string, StoredAccountingOAuthState>();
 
-async function getRedisClient(): Promise<RedisClientType | null> {
-  if (!redisClientPromise) {
-    redisClientPromise = (async () => {
-      try {
-        const config = getRedisConfig();
-        const secretProvider = await getSecretProviderInstance();
-        const password =
-          (await secretProvider.getAppSecret('redis_password')) ||
-          process.env.REDIS_PASSWORD ||
-          undefined;
-        const client = createClient({ url: config.url, password });
-        client.on('error', (error) => {
-          logger.error('[AccountingOAuthStateStore] Redis client error', error);
-        });
-        await client.connect();
-        return client as RedisClientType;
-      } catch (error) {
-        logger.error('[AccountingOAuthStateStore] Failed to create Redis client', error);
-        return null;
-      }
-    })();
+async function getStateRedisClient(): Promise<SharedRedisClient | null> {
+  try {
+    return await getSharedRedisClient();
+  } catch (error) {
+    logger.error(
+      '[AccountingOAuthStateStore] Redis unavailable',
+      error instanceof Error ? error.message : error
+    );
+    return null;
   }
-
-  return redisClientPromise;
 }
 
 function buildKey(provider: AccountingOAuthProvider, nonce: string): string {
@@ -96,7 +79,7 @@ export async function storeAccountingOAuthNonce(
     throw new Error('Accounting OAuth state requires a valid initiation timestamp.');
   }
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       await client
         .multi()
@@ -130,14 +113,15 @@ export async function consumeAccountingOAuthNonce(
 ): Promise<AccountingOAuthStateRecord | null> {
   const key = buildKey(provider, nonce);
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       const value = await client.getDel(key);
       const record = parseRecord(value);
       if (record) {
         await client.sRem(buildTenantIndexKey(provider, record.tenantId), nonce);
+        return record;
       }
-      return record;
+      // Fall through: the state may have been stored in memory during an outage.
     }
   } catch (error) {
     logger.warn(
@@ -159,7 +143,7 @@ export async function invalidateAccountingOAuthStates(
 ): Promise<void> {
   const indexKey = buildTenantIndexKey(provider, tenantId);
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       const nonces = await client.sMembers(indexKey);
       const keys = nonces.map((nonce) => buildKey(provider, nonce));

@@ -10,16 +10,16 @@ const loggerMock = vi.hoisted(() => ({
 const fakeClient = vi.hoisted(() => ({ current: null as any }));
 
 vi.mock('@alga-psa/core/logger', () => ({ default: loggerMock }));
-vi.mock('../../../core/getSecret', () => ({ getSecret: vi.fn(async () => 'pw') }));
-vi.mock('redis', () => ({ createClient: () => fakeClient.current }));
+vi.mock('@alga-psa/core/redis', () => ({
+  getSharedRedisClient: async () => fakeClient.current,
+  openDedicatedRedisClient: async () => ({ client: fakeClient.current, close: async () => undefined }),
+}));
 
 const NOGROUP = (stream: string) =>
   `NOGROUP No such key '${stream}' or consumer group 'workflow-processors' in XREADGROUP with GROUP option`;
 
 function makeClient() {
   const client: any = new EventEmitter();
-  client.connect = vi.fn(async () => undefined);
-  client.quit = vi.fn(async () => undefined);
   client.xGroupCreate = vi.fn(async () => 'OK');
   client.xReadGroup = vi.fn(async () => null);
   client.xPending = vi.fn(async () => ({ pending: 0 }));

@@ -2,14 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const publishMock = vi.fn();
 const disconnectMock = vi.fn();
-const getRedisClientMock = vi.fn(async () => ({
+const getSharedRedisClientMock = vi.fn(async () => ({
   publish: publishMock,
   disconnect: disconnectMock,
 }));
 const getRedisConfigMock = vi.fn(() => ({ prefix: 'alga-psa:' }));
 
 vi.mock('@alga-psa/event-bus', () => ({
-  getRedisClient: () => getRedisClientMock(),
   getRedisConfig: () => getRedisConfigMock(),
 }));
 
@@ -17,16 +16,14 @@ import {
   diffTicketFields,
   getTicketUpdateChannel,
   publishTicketUpdate,
-  resetTicketUpdatePublisherClientForTests,
   setTicketUpdateEventBusLoaderForTests,
 } from './liveUpdates';
 
 describe('live ticket update helpers', () => {
-  beforeEach(async () => {
-    await resetTicketUpdatePublisherClientForTests();
+  beforeEach(() => {
     vi.clearAllMocks();
     setTicketUpdateEventBusLoaderForTests(async () => ({
-      getRedisClient: () => getRedisClientMock(),
+      getSharedRedisClient: () => getSharedRedisClientMock(),
     }));
     delete process.env.LIVE_TICKET_UPDATES_DISABLED;
   });
@@ -89,7 +86,7 @@ describe('live ticket update helpers', () => {
     expect(disconnectMock).not.toHaveBeenCalled();
   });
 
-  it('T003: publishTicketUpdate reuses the Redis publisher client across successful publishes', async () => {
+  it('T003: publishTicketUpdate publishes through the shared client and never closes it', async () => {
     await publishTicketUpdate({
       tenantId: 'tenant-1',
       ticketId: 'ticket-9',
@@ -112,12 +109,12 @@ describe('live ticket update helpers', () => {
       updatedAt: '2026-05-07T12:01:00.000Z',
     });
 
-    expect(getRedisClientMock).toHaveBeenCalledTimes(1);
+    expect(getSharedRedisClientMock).toHaveBeenCalledTimes(2);
     expect(publishMock).toHaveBeenCalledTimes(2);
     expect(disconnectMock).not.toHaveBeenCalled();
   });
 
-  it('T004: publishTicketUpdate swallows Redis publish errors and resets the cached client', async () => {
+  it('T004: publishTicketUpdate swallows Redis publish errors and leaves the shared client open', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     publishMock.mockRejectedValueOnce(new Error('redis is down'));
 
@@ -138,7 +135,7 @@ describe('live ticket update helpers', () => {
       '[publishTicketUpdate] Failed to publish live ticket update:',
       expect.any(Error)
     );
-    expect(disconnectMock).toHaveBeenCalledTimes(1);
+    expect(disconnectMock).not.toHaveBeenCalled();
 
     await publishTicketUpdate({
       tenantId: 'tenant-1',
@@ -151,7 +148,7 @@ describe('live ticket update helpers', () => {
       updatedAt: '2026-05-07T12:01:00.000Z',
     });
 
-    expect(getRedisClientMock).toHaveBeenCalledTimes(2);
+    expect(publishMock).toHaveBeenCalledTimes(2);
 
     warnSpy.mockRestore();
   });

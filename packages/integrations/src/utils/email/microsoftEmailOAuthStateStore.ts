@@ -6,41 +6,24 @@
  * mirroring the Microsoft email setup state store.
  */
 
-import { createClient, type RedisClientType } from 'redis';
+import { getSharedRedisClient, type SharedRedisClient } from '@alga-psa/core/redis';
 import logger from '@alga-psa/core/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getRedisConfig } from '@alga-psa/event-bus';
 
 const STATE_NAMESPACE = 'microsoft:email_oauth';
 const DEFAULT_TTL_SECONDS = 10 * 60;
 
-let redisClientPromise: Promise<RedisClientType | null> | null = null;
 const memoryStore = new Map<string, { consumed: boolean; expiresAt: number }>();
 
-async function getRedisClient(): Promise<RedisClientType | null> {
-  if (!redisClientPromise) {
-    redisClientPromise = (async () => {
-      try {
-        const config = getRedisConfig();
-        const secretProvider = await getSecretProviderInstance();
-        const password =
-          (await secretProvider.getAppSecret('redis_password')) ||
-          process.env.REDIS_PASSWORD ||
-          undefined;
-        const client = createClient({ url: config.url, password });
-        client.on('error', (error) => {
-          logger.error('[MicrosoftEmailOAuthStateStore] Redis client error', error);
-        });
-        await client.connect();
-        return client as RedisClientType;
-      } catch (error) {
-        logger.error('[MicrosoftEmailOAuthStateStore] Failed to create Redis client', error);
-        return null;
-      }
-    })();
+async function getStateRedisClient(): Promise<SharedRedisClient | null> {
+  try {
+    return await getSharedRedisClient();
+  } catch (error) {
+    logger.error(
+      '[MicrosoftEmailOAuthStateStore] Redis unavailable',
+      error instanceof Error ? error.message : error
+    );
+    return null;
   }
-
-  return redisClientPromise;
 }
 
 function buildKey(nonce: string): string {
@@ -53,7 +36,7 @@ export async function storeMicrosoftEmailOAuthNonce(
 ): Promise<void> {
   const key = buildKey(nonce);
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       await client.set(key, '1', { EX: ttlSeconds });
       return;
@@ -80,12 +63,12 @@ export async function consumeMicrosoftEmailOAuthNonce(
 ): Promise<boolean> {
   const key = buildKey(nonce);
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       const removed = await client.del(key);
-      // A missing key means it was already consumed or never stored. In
-      // single-node dev the callback still must not proceed on an unknown nonce.
-      return removed === 1;
+      if (removed === 1) return true;
+      // A missing key means it was already consumed or never stored, unless it
+      // was stored in memory during an outage. Unknown nonces still fail below.
     }
   } catch (error) {
     logger.warn(

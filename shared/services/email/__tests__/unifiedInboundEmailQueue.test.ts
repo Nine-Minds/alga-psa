@@ -14,7 +14,10 @@ function createRedisClientMock() {
 
   const client: any = {
     on: vi.fn(),
+    isOpen: true,
+    isReady: true,
     connect: vi.fn(async () => undefined),
+    disconnect: vi.fn(async () => undefined),
     rPush: vi.fn(async () => 1),
     brPopLPush: vi.fn(async () => null),
     eval: vi.fn(async () => JSON.stringify({ status: 'empty' })),
@@ -55,6 +58,8 @@ function buildClaim(overrides?: Partial<ClaimedUnifiedInboundEmailQueueJob>): Cl
 
 async function loadQueueModule() {
   vi.resetModules();
+  // The shared Redis client is process-wide and survives vi.resetModules().
+  delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('alga.core.redis')];
 
   const { client, chain } = createRedisClientMock();
 
