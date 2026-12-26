@@ -368,10 +368,10 @@ describe.each(Object.entries(editVia))('control: an MSP administrator through %s
   }, HOOK_TIMEOUT);
 });
 
-// A real narrowing bundle (not a seat) that keeps an MSP user off the ticket's board. Legacy `updateTicket` and the REST
-// service judged the stored row not at all (the REST controller's own hook does that), and still do; the ticket screen
-// save has always refused. The seat work adds nothing for this user on any of them: the outcomes are origin/main's.
-describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board gets the outcomes they always did', () => {
+// A real narrowing bundle (not a seat) that keeps an MSP user off the ticket's board. The ticket screen save and the
+// form update action (`updateTicket`) both judge the stored row and refuse. The REST service method does not: its
+// controller hook judges the stored row, and the seat work adds nothing for this user.
+describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board', () => {
   let bundleId: string;
   beforeAll(async () => {
     const created = await createAuthorizationBundle(db, { tenant: tenant(), name: `S21 board narrowing ${randomUUID()}`, actorUserId: mspUser.user_id });
@@ -394,7 +394,7 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board 
   }, HOOK_TIMEOUT);
 
   it.each([
-    ['the ticket form update action', editVia['the ticket form update action'], true],
+    ['the ticket form update action', editVia['the ticket form update action'], false],
     ['the REST service', editVia['the REST service'], true],
     ['the ticket screen save', editVia['the ticket screen save'], false],
   ] as const)('%s', async (_name, edit, succeeds) => {
@@ -404,15 +404,13 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board 
   }, HOOK_TIMEOUT);
 });
 
-// Statement count for a non-seat update. The ticket screen save is held by hotPathQueryBudget's `ticket.update` step
-// (16 statements, unchanged). For legacy `updateTicket` and the REST service the seat gate stops at the cached tenant
-// probe and the subject's facts for a user no resolver governs: it never loads the policy snapshot (bundle rules) or
-// evaluates the stored row, which is what the earlier full-authorization version did.
-describe('control: the seat gate adds no authorization evaluation for a non-seat update', () => {
-  it.each([
-    ['the ticket form update action', editVia['the ticket form update action']],
-    ['the REST service', editVia['the REST service']],
-  ] as const)('%s loads no policy snapshot, only the tenant probe', async (_name, edit) => {
+// Statement count for a non-seat REST update. The ticket screen save is held by hotPathQueryBudget's `ticket.update`
+// step (16 statements, unchanged). For the REST service the seat gate stops at the cached tenant probe and the
+// subject's facts for a user no resolver governs: it never loads the policy snapshot (bundle rules) or evaluates the
+// stored row. `updateTicket` is not covered here: it evaluates the full record policy for every caller.
+describe('control: the seat gate adds no authorization evaluation for a non-seat REST update', () => {
+  it('the REST service loads no policy snapshot, only the tenant probe', async () => {
+    const edit = editVia['the REST service'];
     const ticketId = await insertTicket(db, fixture);
     const statements: string[] = [];
     const record = (query: { sql: string }) => statements.push(query.sql);

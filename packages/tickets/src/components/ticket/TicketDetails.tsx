@@ -3282,7 +3282,7 @@ const handleClose = () => {
                     () => updateTicket(ticket.ticket_id || '', ticketChanges, options)
                 );
                 if (result !== 'success') {
-                    return false;
+                    throw result;
                 }
                 setTicket(prevTicket => ({
                     ...prevTicket,
@@ -3313,6 +3313,7 @@ const handleClose = () => {
             return true;
         } catch (error) {
             console.error('Error in batch save:', error);
+            handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
             return false;
         }
     }, [
@@ -3324,6 +3325,7 @@ const handleClose = () => {
         onBatchTicketUpdate,
         refreshTicketSnapshot,
         runWithPendingLiveFields,
+        t,
         ticket.ticket_id,
     ]);
 
