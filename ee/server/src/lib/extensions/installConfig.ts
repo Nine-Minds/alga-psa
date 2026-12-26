@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import type { Knex } from 'knex';
 
+import { isBundleRowTrusted, latestBundleRow } from './bundles/loadPolicy';
 import { coerceProviders, normalizeCapability, withDefaultProviders } from './providers';
 
 export interface SecretEnvelopePayload {
@@ -22,6 +23,8 @@ export interface InstallConfigResult {
   versionId: string;
   registryId: string;
   contentHash: string | null;
+  /** Set when the signature policy refuses this install's bundle; it must not act. */
+  bundleRefused?: boolean;
   config: Record<string, string>;
   providers: string[];
   configVersion?: string | null;
@@ -163,12 +166,16 @@ async function loadInstallRowById(db: Knex, installId: string): Promise<InstallR
   return row ?? null;
 }
 
-async function loadBundleContentHash(db: Knex, tenantId: string, versionId: string): Promise<string | null> {
-  const bundle = await tenantDb(db, tenantId).table('extension_bundle')
-    .where({ version_id: versionId })
-    .orderBy('created_at', 'desc')
-    .first(['content_hash']);
-  return bundle?.content_hash ?? null;
+async function loadBundleContentHash(
+  db: Knex,
+  tenantId: string,
+  versionId: string,
+): Promise<{ contentHash: string | null; bundleRefused: boolean }> {
+  const bundle = await latestBundleRow(db, tenantId, versionId);
+  if (!(await isBundleRowTrusted(db, tenantId, versionId, bundle))) {
+    return { contentHash: null, bundleRefused: true };
+  }
+  return { contentHash: bundle?.content_hash ?? null, bundleRefused: false };
 }
 
 async function loadConfigRow(db: Knex, tenantId: string, installId: string) {
@@ -240,7 +247,7 @@ export async function getInstallConfigByInstallId(installId: string): Promise<In
 }
 
 async function hydrateInstallConfig(db: Knex, installRow: InstallRow): Promise<InstallConfigResult> {
-  const [bundleHash, configRow, secretsRow] = await Promise.all([
+  const [bundle, configRow, secretsRow] = await Promise.all([
     loadBundleContentHash(db, installRow.tenant_id, installRow.version_id),
     loadConfigRow(db, installRow.tenant_id, installRow.install_id),
     loadSecretsRow(db, installRow.tenant_id, installRow.install_id),
@@ -257,7 +264,8 @@ async function hydrateInstallConfig(db: Knex, installRow: InstallRow): Promise<I
     installId: installRow.install_id,
     versionId: installRow.version_id,
     registryId: installRow.registry_id,
-    contentHash: bundleHash,
+    contentHash: bundle.contentHash,
+    ...(bundle.bundleRefused ? { bundleRefused: true } : {}),
     config: installationConfig.config,
     providers,
     configVersion: installationConfig.version ?? undefined,

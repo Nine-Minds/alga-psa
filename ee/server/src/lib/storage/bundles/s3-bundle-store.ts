@@ -31,6 +31,7 @@ import type {
   CompleteMultipartResult,
 } from "./types";
 import { normalizeBasePrefix } from "./types";
+import { assertPinnedETag } from "./pinned-etag";
 
 /**
  * Normalize and rethrow errors with concise message and httpStatusCode.
@@ -95,18 +96,20 @@ export function createS3BundleStore(config?: BundleStoreConfig): IBundleStore {
       eTag?: string;
       lastModified?: Date;
     }> {
+      let out: Awaited<ReturnType<typeof s3GetObjectStream>>;
       try {
-        const out = await s3GetObjectStream(key, bundleBucket);
-        return {
-          stream: out.stream,
-          eTag: out.eTag,
-          contentLength: out.contentLength,
-          contentType: out.contentType,
-          lastModified: out.lastModified,
-        };
+        out = await s3GetObjectStream(key, bundleBucket);
       } catch (e) {
         rethrowConcise(e, `getObjectStream(${key})`);
       }
+      assertPinnedETag(key, out.eTag);
+      return {
+        stream: out.stream,
+        eTag: out.eTag,
+        contentLength: out.contentLength,
+        contentType: out.contentType,
+        lastModified: out.lastModified,
+      };
     },
 
     /**

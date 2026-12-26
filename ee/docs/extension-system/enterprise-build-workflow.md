@@ -15,7 +15,7 @@ The enterprise pipeline is responsible for taking a compiled extension, producin
 Stages:
 1) Build: Produce compiled assets (e.g., entry.wasm, UI assets, manifest.json) in a dist directory.
 2) Pack: Create bundle.tar.zst from the dist directory and compute sha256.
-3) Sign (optional): Produce a SIGNATURE file tied to the bundle with the chosen algorithm.
+3) Sign (required when the server has a signature policy): Produce an Ed25519 SIGNATURE file for the packed bundle.
 4) Publish: Stream the bundle via upload‑proxy, then finalize with manifest/signature.
 
 Output:
@@ -36,15 +36,15 @@ Assumptions:
 - Pack
   alga pack ./my-extension/dist ./out/bundle.tar.zst
 
-- Sign (optional; placeholder)
-  alga sign ./out/bundle.tar.zst --algorithm cosign
+- Sign
+  alga sign ./out/bundle.tar.zst --key ./publisher.key.pem
 
 - Publish
-  alga publish --bundle ./out/bundle.tar.zst --manifest ./my-extension/dist/manifest.json --declared-hash <sha256>
+  alga extension publish ./out/bundle.tar.zst --signature ./out/bundle.tar.zst.SIGNATURE --api-key <key> --tenant <tenantId>
 
 Notes:
-- The pack step writes a sidecar SHA file (bundle.sha256 or <basename>.sha256). You can use this value as the --declared-hash in publish to enforce integrity at the server.
-- The sign step currently writes a placeholder SIGNATURE file next to the bundle. If provided to publish (via --signature and --signature-algorithm), it will be forwarded to finalize. Replace with real signing logic in your environment.
+- The pack step writes a sidecar SHA file (bundle.sha256 or <basename>.sha256). Publish computes the same hash and sends it as `declaredHash`.
+- The signature covers the exact bytes of the packed file, so publish that file rather than the project directory. Key and trust-bundle formats: [security_signing.md](security_signing.md).
 
 ## Environment Requirements and Local MinIO
 
@@ -65,8 +65,8 @@ MinIO local setup:
 
 CLI (via alga-client-sdk):
 - Pack: `alga pack <inputDir> <outputBundlePath>`
-- Sign: `alga sign <bundlePath> --algorithm cosign|x509|pgp`
-- Publish: `alga publish --bundle <bundle> --manifest <manifest.json> [...options]`
+- Sign: `alga sign <bundlePath> --key <ed25519-private-key.pem>`
+- Publish: `alga extension publish <dir|bundle.tar.zst> [--signature <file>] [...options]`
 
 Auth for local/manual runs:
 - Set ALGA_ADMIN_HEADER=true in the environment to automatically inject x-alga-admin: true on API calls from publish.ts.
@@ -86,18 +86,13 @@ Pipeline steps:
 - Step 2: Pack
   - alga pack ./my-extension/dist ./out/bundle.tar.zst
   - Extract the sha256 from ./out/bundle.sha256 for later steps (or capture console output).
-- Step 3: Sign (optional)
-  - alga sign ./out/bundle.tar.zst --algorithm cosign
+- Step 3: Sign
+  - alga sign ./out/bundle.tar.zst --key "$SIGNING_KEY_FILE"
   - Store SIGNATURE as an artifact if you need auditability.
--- Step 4: Publish
-  - alga publish \
-      --bundle ./out/bundle.tar.zst \
-      --manifest ./my-extension/dist/manifest.json \
-      --declared-hash <sha256> \
-      --server "$SERVER_BASE" \
+- Step 4: Publish
+  - alga extension publish ./out/bundle.tar.zst \
       --signature ./out/bundle.tar.zst.SIGNATURE \
-      --signature-algorithm cosign
-  - Parse the output JSON { extension, version, contentHash } for downstream steps or notifications.
+      --base-url "$SERVER_BASE" --api-key "$ALGA_API_KEY" --tenant "$ALGA_TENANT_ID"
 - Step 5: Validate (optional)
   - Optionally perform a GET on server endpoints or MinIO to confirm the objects exist at sha256/<contentHash>/...
   - For end-to-end UI checks, consider a smoke test that loads the extension UI in a test environment.

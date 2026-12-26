@@ -19,8 +19,8 @@ Steps:
 1) Pack the sample into a canonical tar.zst:
    - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
    - This computes sha256 and writes a sidecar bundle.sha256 next to the bundle.
-2) (Optional) Sign placeholder:
-   - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
+2) Sign (required only if the server has a signature policy):
+   - alga sign ./out/hello-world-bundle.tar.zst --key ./publisher.key.pem
 3) Open the Install page:
    - Path: /msp/settings/extensions/install
    - Component for reference: [page.tsx](ee/server/src/app/msp/settings/extensions/install/page.tsx:1)
@@ -28,8 +28,8 @@ Steps:
    - File: select ./out/hello-world-bundle.tar.zst
    - Declared Hash: (optional) paste the SHA-256 from bundle.sha256 (lowercase, 64 hex chars)
    - Content-Type: application/octet-stream
-   - Manifest JSON: paste the entire manifest from [manifest.json](ee/extensions/samples/hello-world/manifest.json:1)
-   - Signature: optional (if you produced SIGNATURE)
+   - Signature file: select ./out/hello-world-bundle.tar.zst.SIGNATURE (if you signed)
+   - The manifest is read from the bundle
 5) Initiate Upload → Upload File → Finalize
    - You should see a success payload { extension, version, contentHash, canonicalKey }.
 6) Confirm in S3/MinIO:
@@ -43,13 +43,14 @@ Steps:
 
 1) Pack:
    - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
-2) (Optional) Sign:
-   - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
-3) Publish (requires local admin header env):
-   - ALGA_ADMIN_HEADER=true alga publish --bundle ./out/hello-world-bundle.tar.zst --manifest ee/extensions/samples/hello-world/manifest.json
+2) Sign (required only if the server has a signature policy):
+   - alga sign ./out/hello-world-bundle.tar.zst --key ./publisher.key.pem
+3) Publish:
+   - alga extension publish ./out/hello-world-bundle.tar.zst --signature ./out/hello-world-bundle.tar.zst.SIGNATURE --api-key <key> --tenant <tenantId>
+   - Leave out --signature if you did not sign
 4) Verify output and check the Extensions list.
 
 ## Notes
 - The Hello World sample is UI-only. The host menu integration references the UI entry declared in the manifest ("ui/index.html").
 - For Runner UI serving, the iframe URL must point to `${RUNNER_PUBLIC_BASE}/ext-ui/{extensionId}/{contentHash}/index.html`. The host constructs this automatically for installed extensions per the system design.
-- If you enable signature policy (SIGNING_TRUST_BUNDLE), ensure you provide a valid SIGNATURE per your signing method.
+- If you enable a signature policy (SIGNING_TRUST_BUNDLE), the signing key must be listed in it for the manifest's publisher. See [security_signing.md](../security_signing.md).

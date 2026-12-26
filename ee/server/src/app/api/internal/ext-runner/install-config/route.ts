@@ -27,7 +27,9 @@ export async function POST(req: NextRequest) {
     if (!result) {
       return NextResponse.json({ error: 'install_not_found' }, { status: 404 });
     }
-    return NextResponse.json(result, { status: 200 });
+    // A refused bundle gets no hash, and nothing to run with either.
+    const body200 = result.bundleRefused ? { ...result, providers: [], secretEnvelope: null } : result;
+    return NextResponse.json(body200, { status: 200 });
   } catch (error: any) {
     const status = error?.status === 401 ? 401 : 500;
     if (status === 401) {
