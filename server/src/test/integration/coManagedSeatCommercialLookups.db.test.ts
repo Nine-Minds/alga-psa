@@ -58,7 +58,7 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
   let tenant: string;
   let clientId: string;
   let serviceId: string;
-  const people = {} as Record<'seat' | 'portal' | 'admin' | 'technician' | 'custom' | 'clientEditor', any>;
+  const people = {} as Record<'seat' | 'portal' | 'admin' | 'technician' | 'custom' | 'clientEditor' | 'unprivileged', any>;
 
   const userRow = (id: string) => db('users').where({ tenant, user_id: id }).first();
   const grantRole = async (userId: string, roleId: string) => db('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
@@ -111,7 +111,7 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     const typeId = randomUUID(), contractId = randomUUID(), lineId = randomUUID();
     serviceId = randomUUID();
     await db('service_types').insert({ id: typeId, tenant, name: `S13 type ${typeId.slice(0, 6)}`, is_active: true, order_number: 1 });
-    await db('service_catalog').insert({ tenant, service_id: serviceId, service_name: 'S13 consulting', default_rate: 12000, billing_method: 'hourly',
+    await db('service_catalog').insert({ tenant, service_id: serviceId, service_name: 'S13 consulting', default_rate: 12000, billing_method: 'hourly', cost: 7000, cost_currency: 'USD',
       custom_service_type_id: typeId, unit_of_measure: 'hour', item_kind: 'service', is_active: true });
     await db('service_prices').insert({ tenant, price_id: randomUUID(), service_id: serviceId, currency_code: 'USD', rate: 12000 });
     await db('contracts').insert({ tenant, contract_id: contractId, contract_name: 'S13 contract', billing_frequency: 'monthly',
@@ -239,6 +239,106 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
       }
     });
   }
+
+  /** The catalog lookups beside `getServices`. Those with `empty` answer a refusal with an empty result. */
+  const catalogLookups = () => {
+    const billing = () => import('../../../../packages/billing/src/actions/serviceActions');
+    const projects = () => import('../../../../packages/projects/src/actions/materialCatalogActions');
+    const tickets = () => import('../../../../packages/tickets/src/actions/materialCatalogActions');
+    const emptyPage = { items: [], totalCount: 0 };
+    return {
+      'billing getServiceCatalogCostInfo': { call: async () => (await billing()).getServiceCatalogCostInfo([serviceId]) },
+      'billing validateServiceCurrencyPrices': { call: async () => (await billing()).validateServiceCurrencyPrices([serviceId], 'EUR') },
+      'billing searchServiceCatalogForPicker': { call: async () => (await billing()).searchServiceCatalogForPicker({}) },
+      'projects searchServiceCatalogForPicker': { call: async () => (await projects()).searchServiceCatalogForPicker({}), empty: emptyPage },
+      'projects getServicePrices': { call: async () => (await projects()).getServicePrices(serviceId), empty: [] },
+      'tickets searchServiceCatalogForPicker': { call: async () => (await tickets()).searchServiceCatalogForPicker({}), empty: emptyPage },
+    } as Record<string, { call: () => Promise<any>; empty?: unknown }>;
+  };
+
+  const createUnprivileged = async () => {
+    // Created here, after the grant-migration case, so the migration cannot hand this role service:read.
+    const role = randomUUID();
+    await db('roles').insert({ tenant, role_id: role, role_name: 'Unprivileged', description: 'no service or billing read', msp: true, client: false });
+    const user = await createUser(db, tenant, { user_type: 'internal', username: 's13.unprivileged' });
+    await grantRole(user, role);
+    people.unprivileged = await userRow(user);
+  };
+
+  it('unprivileged: an internal role naming neither permission is created', async () => {
+    await createUnprivileged();
+    const { hasCommercialReadPermission } = await import('@alga-psa/auth/lib/commercialAccess');
+    expect(await hasCommercialReadPermission(people.unprivileged)).toBe(false);
+  });
+
+  for (const person of ['portal', 'unprivileged'] as const) {
+    it(`${person}: the originally reported billing getServices call is refused`, async () => {
+      as(person);
+      const { getServices } = await import('../../../../packages/billing/src/actions/serviceActions');
+      const result: any = await getServices(1, 999, { item_kind: 'any' });
+      expect(result).toHaveProperty('permissionError');
+      expect(result).not.toHaveProperty('services');
+    });
+  }
+
+  // `seat` is refused here by the commercial gate alone: this suite registers no seat resolver. The thrown
+  // seat-closure error that runs ahead of that gate is covered by coManagedSeatSharedProjects.db.test.ts.
+  for (const person of ['portal', 'unprivileged', 'seat'] as const) {
+    it(`${person}: no catalog lookup returns a rate, price or cost`, async () => {
+      as(person);
+      for (const [name, call] of Object.entries(entryPoints())) {
+        const result = await outcome(call);
+        expect.soft(refused(result), `${name} as ${person}: ${JSON.stringify(result.value) ?? result.error?.message}`).toBe(true);
+      }
+      for (const [name, { call, empty }] of Object.entries(catalogLookups())) {
+        const result = await outcome(call);
+        if (empty !== undefined) expect.soft(result.value, `${name} as ${person}`).toEqual(empty);
+        else expect.soft(refused(result), `${name} as ${person}: ${JSON.stringify(result.value) ?? result.error?.message}`).toBe(true);
+        expect.soft(JSON.stringify(result.value ?? null), name).not.toMatch(/12000|7000|S13 consulting/);
+      }
+    });
+  }
+
+  /** Every catalog row carrying cost, as the acting person receives it. */
+  const costRows = async () => {
+    const points = entryPoints(), lookups = catalogLookups();
+    const rows: Record<string, any> = {};
+    for (const name of ['billing getServices', 'integrations getServices', 'projects getServices', 'scheduling getServices', 'clients getServicesAsync']) {
+      rows[name] = (await points[name]()).services?.[0];
+    }
+    for (const name of ['billing searchServiceCatalogForPicker', 'projects searchServiceCatalogForPicker', 'tickets searchServiceCatalogForPicker']) {
+      rows[name] = (await lookups[name].call()).items?.[0];
+    }
+    rows['billing getServiceCatalogCostInfo'] = (await lookups['billing getServiceCatalogCostInfo'].call()).items?.[serviceId];
+    return rows;
+  };
+
+  it('technician: rows and rates are returned with cost masked everywhere', async () => {
+    // The ticket picker also requires inventory:read, which the stock Technician role does not name.
+    const role = randomUUID();
+    await db('roles').insert({ tenant, role_id: role, role_name: 'Inventory Reader', description: 'inventory:read only', msp: true, client: false });
+    const permission = await db('permissions').where({ tenant, resource: 'inventory', action: 'read', msp: true }).first('permission_id');
+    await db('role_permissions').insert({ tenant, role_id: role, permission_id: permission.permission_id });
+    await grantRole(people.technician.user_id, role);
+
+    as('technician');
+    for (const [name, row] of Object.entries(await costRows())) {
+      expect.soft(Number(row?.default_rate), name).toBe(12000);
+      expect.soft(row?.cost, name).toBeNull();
+      expect.soft(row?.cost_currency, name).toBeNull();
+    }
+    const prices: any[] = await catalogLookups()['projects getServicePrices'].call();
+    expect(prices.map(p => Number(p.rate))).toEqual([12000]);
+  });
+
+  it('admin: service:update sees the real cost everywhere', async () => {
+    as('admin');
+    for (const [name, row] of Object.entries(await costRows())) {
+      expect.soft(Number(row?.default_rate), name).toBe(12000);
+      expect.soft(Number(row?.cost), name).toBe(7000);
+      expect.soft(row?.cost_currency, name).toBe('USD');
+    }
+  });
 
   const BILLING_COLUMNS: readonly string[] = CLIENT_BILLING_COLUMNS;
   const leaked = (row: Record<string, unknown>) => BILLING_COLUMNS.filter(column => column in row);

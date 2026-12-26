@@ -4,6 +4,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
+import { canViewCatalogCost, hasCommercialReadPermission, maskCatalogCost } from '@alga-psa/auth/lib/commercialAccess';
 import type {
   IProjectMaterial,
   IService,
@@ -150,9 +151,11 @@ export const searchServiceCatalogForPicker = withAuth(async (
 ): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+  if (!await hasCommercialReadPermission(user)) return { items: [], totalCount: 0 };
+  const canViewCost = await canViewCatalogCost(user);
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: items as CatalogPickerItem[], totalCount };
+    return { items: maskCatalogCost(items as CatalogPickerItem[], canViewCost), totalCount };
   });
 });
 
@@ -163,6 +166,7 @@ export const getServicePrices = withAuth(async (
 ): Promise<IServicePrice[]> => {
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+  if (!await hasCommercialReadPermission(user)) return [];
   return withTransaction(db, async (trx: Knex.Transaction) => {
     return queryServicePrices(trx, tenant, serviceId);
   });

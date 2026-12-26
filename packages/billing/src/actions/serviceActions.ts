@@ -10,7 +10,12 @@ import { ServiceTypeModel } from '../models/serviceType'; // Import ServiceTypeM
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { hasCommercialReadPermission, COMMERCIAL_READ_DENIED_MESSAGE } from '@alga-psa/auth/lib/commercialAccess';
+import {
+  canViewCatalogCost,
+  hasCommercialReadPermission,
+  maskCatalogCost,
+  COMMERCIAL_READ_DENIED_MESSAGE,
+} from '@alga-psa/auth/lib/commercialAccess';
 import {
   actionError,
   getActionErrorMessageKey,
@@ -232,8 +237,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   if (!await hasCommercialReadPermission(user)) {
     return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
   }
-  // Cost is internal: only callers who can edit the catalog may see it.
-  const canViewCost = await hasPermission(user, 'service', 'update');
+  const canViewCost = await canViewCatalogCost(user);
   const canReadImages = options.include_images === true && await hasPermission(user, 'document', 'read');
 
   const { knex: db } = await createTenantKnex();
@@ -312,9 +316,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
       for (const row of rows) row.image_document_id = images.get(row.service_id)?.document_id ?? null;
     }
 
-    const maskedRows = canViewCost
-      ? rows
-      : rows.map((row) => ({ ...row, cost: null, cost_currency: null }));
+    const maskedRows = maskCatalogCost(rows, canViewCost);
 
     if (!options.currency_code || rows.length === 0) {
       return { items: maskedRows, totalCount };
@@ -371,19 +373,6 @@ export const searchServiceCatalogForPicker = withAuth(async (
     };
   });
 });
-
-/**
- * Cost is internal data: callers without 'service:update' get `cost` and
- * `cost_currency` nulled at the action layer (same policy as the picker and
- * getServiceCatalogCostInfo). The Service model stays unmasked for internal callers.
- */
-function maskCatalogCost<T extends { cost?: number | null; cost_currency?: string | null }>(
-  rows: T[],
-  canViewCost: boolean,
-): T[] {
-  if (canViewCost) return rows;
-  return rows.map((row) => ({ ...row, cost: null, cost_currency: null }));
-}
 
 /**
  * Catalog price per service in one currency, keyed by service id (null when the
@@ -448,9 +437,12 @@ export const getServiceCatalogCostInfo = withAuth(async (
   user,
   { tenant },
   serviceIds: string[]
-): Promise<ProductCatalogCostInfoResult> => {
+): Promise<ProductCatalogCostInfoResult | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
-  const canViewCost = await hasPermission(user, 'service', 'update');
+  const canViewCost = await canViewCatalogCost(user);
   if (uniqueServiceIds.length === 0) {
     return { canViewCost, items: {} };
   }
@@ -489,7 +481,7 @@ export const getServices = withAuth(async (
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const canViewCost = await hasPermission(user, 'service', 'update');
+    const canViewCost = await canViewCatalogCost(user);
     try {
         const { knex: db } = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -680,7 +672,7 @@ export const getServiceById = withAuth(async (user, { tenant }, serviceId: strin
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const canViewCost = await hasPermission(user, 'service', 'update');
+    const canViewCost = await canViewCatalogCost(user);
     const { knex: db } = await createTenantKnex();
     try {
         const service = await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1232,7 +1224,7 @@ export const getServicesByCategory = withAuth(async (user, { tenant }, categoryI
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const canViewCost = await hasPermission(user, 'service', 'update');
+    const canViewCost = await canViewCatalogCost(user);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1720,6 +1712,9 @@ export const validateServiceCurrencyPrices = withAuth(async (
   serviceIds: string[],
   requiredCurrency: string
 ): Promise<{ valid: boolean; missingServices: Array<{ service_id: string; service_name: string }> } | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {

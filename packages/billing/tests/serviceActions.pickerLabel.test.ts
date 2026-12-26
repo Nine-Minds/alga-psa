@@ -87,14 +87,15 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
-vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
+vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
   hasCommercialReadPermission: vi.fn(async () => true),
   COMMERCIAL_READ_DENIED_MESSAGE: 'Permission denied: commercial read',
 }));

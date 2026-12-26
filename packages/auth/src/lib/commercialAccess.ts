@@ -39,3 +39,27 @@ export async function assertCommercialReadPermission(
     throw new Error(COMMERCIAL_READ_DENIED_MESSAGE);
   }
 }
+
+/**
+ * Catalog cost is what the MSP pays, not what it charges: only an internal user who may edit the
+ * catalog (`service:update`) sees it. Rates and prices stay visible to any commercial reader.
+ */
+export async function canViewCatalogCost(
+  user: IUser,
+  knexConnection?: Knex | Knex.Transaction,
+): Promise<boolean> {
+  if (user.user_type !== 'internal') return false;
+  return hasPermission(user, 'service', 'update', knexConnection);
+}
+
+/**
+ * Null `cost` and `cost_currency` (keeping the keys) unless the caller may see cost. Apply it in the
+ * action, not in shared queries or models, which internal jobs also use.
+ */
+export function maskCatalogCost<T extends { cost?: number | null; cost_currency?: string | null }>(
+  rows: T[],
+  canViewCost: boolean,
+): T[] {
+  if (canViewCost) return rows;
+  return rows.map((row) => ({ ...row, cost: null, cost_currency: null }));
+}
