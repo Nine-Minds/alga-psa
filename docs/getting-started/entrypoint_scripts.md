@@ -17,6 +17,8 @@ Each service has a dedicated entrypoint script that handles initialization, depe
 - `redis/entrypoint.sh`: Redis server configuration and startup
 - `hocuspocus/entrypoint.sh`: Hocuspocus service initialization
 - `server/entrypoint.sh`: Main server startup and health checks
+- `services/email-service/entrypoint.sh`: Inbound email service startup
+- `services/workflow-worker/entrypoint.sh`: Workflow worker startup and dependency checks
 
 ## Common Features
 
@@ -54,6 +56,17 @@ Each script includes:
 - Provides comprehensive logging
 - In production, forwards SIGTERM and SIGINT to the server, waits for its shutdown to finish and exits with its status
 - In production, ends the container whenever the server process ends. Set `DEBUG_HANG_ON_FAILURE=true` to keep the container up after a failure for debugging
+
+### Email Service
+- Replaces the shell with the Node process (`exec`), so SIGTERM and SIGINT reach it directly and its exit status is the container's
+
+### Workflow Worker
+- Waits for PostgreSQL, Redis and Temporal; a stop signal during a wait ends the container with 128 + the signal number
+- In production, forwards SIGTERM and SIGINT to the worker, waits for its shutdown to finish and exits with its status
+- Ends the container non-zero when the worker fails. Set `DEBUG_HANG_ON_FAILURE=true` to keep the container up after a failure for debugging
+- With `DEV_MODE=true`, signals are not forwarded
+
+The Helm charts run `exec node .` instead of these scripts when Vault is enabled.
 
 ## Usage
 
