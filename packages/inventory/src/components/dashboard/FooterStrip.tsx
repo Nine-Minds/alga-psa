@@ -12,7 +12,7 @@ interface FooterStripProps {
   canOpenValueReport?: boolean;
 }
 
-type MoneyBucket = InventoryDashboardData['footer']['value_by_currency'][number];
+type MoneyBucket = NonNullable<InventoryDashboardData['footer']['value_by_currency']>[number];
 
 function Divider() {
   return <span className="hidden h-5 w-px flex-shrink-0 bg-[rgb(var(--color-border-200))] md:block" />;
@@ -51,30 +51,44 @@ function Stat({
 export function FooterStrip({ footer, canOpenValueReport = false }: FooterStripProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
-  const deltaPositive =
-    footer.wow_delta_by_currency.length === 1 ? footer.wow_delta_by_currency[0].amount >= 0 : footer.wow_delta >= 0;
+  // Stock value is withheld from client-restricted viewers.
+  const { value, value_by_currency, wow_delta, wow_delta_by_currency } = footer;
+  const stockValue =
+    value != null && value_by_currency != null && wow_delta != null && wow_delta_by_currency != null
+      ? { value, value_by_currency, wow_delta, wow_delta_by_currency }
+      : null;
+  const deltaPositive = stockValue
+    ? stockValue.wow_delta_by_currency.length === 1
+      ? stockValue.wow_delta_by_currency[0].amount >= 0
+      : stockValue.wow_delta >= 0
+    : false;
   return (
     <section
       id="inventory-dashboard-health-footer"
       className="flex flex-col gap-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 md:flex-row md:flex-wrap md:items-center"
     >
-      <Stat
-        label={t('dashboard.footer.title', 'Inventory health')}
-        value={formatMoneyBuckets(footer.value_by_currency, footer.value, money)}
-        detail={
-          <span
-            className={
-              deltaPositive
-                ? 'inline-flex items-center gap-1 font-semibold text-green-600 dark:text-green-400'
-                : 'inline-flex items-center gap-1 font-semibold text-red-600 dark:text-red-400'
+      {stockValue ? (
+        <>
+          <Stat
+            label={t('dashboard.footer.title', 'Inventory health')}
+            value={formatMoneyBuckets(stockValue.value_by_currency, stockValue.value, money)}
+            detail={
+              <span
+                className={
+                  deltaPositive
+                    ? 'inline-flex items-center gap-1 font-semibold text-green-600 dark:text-green-400'
+                    : 'inline-flex items-center gap-1 font-semibold text-red-600 dark:text-red-400'
+                }
+              >
+                {deltaPositive ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+                {formatMoneyBuckets(stockValue.wow_delta_by_currency, stockValue.wow_delta, money, true)}{' '}
+                {t('dashboard.footer.weekAbbrev', 'wk')}
+              </span>
             }
-          >
-            {deltaPositive ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
-            {formatMoneyBuckets(footer.wow_delta_by_currency, footer.wow_delta, money, true)} {t('dashboard.footer.weekAbbrev', 'wk')}
-          </span>
-        }
-      />
-      <Divider />
+          />
+          <Divider />
+        </>
+      ) : null}
       <Stat
         label={t('dashboard.footer.onHand', 'On-hand units')}
         value={count(footer.on_hand_units)}

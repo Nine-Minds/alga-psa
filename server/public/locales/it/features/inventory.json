@@ -174,6 +174,7 @@
         "cutoverRisk": "cutover {{date}} — {{backordered}} di {{ordered}} in arretrato",
         "cutoverStaging": "cutover {{date}} — {{staged}} di {{ordered}} in preparazione",
         "vanShortage": "carenza di {{service}} con {{jobs}} installazioni oggi",
+        "vanShortageNoJobs": "carenza di {{service}}",
         "overdueLoaner": "prestito {{service}} scaduto da {{days}}g",
         "ghostTech": "chiusi {{count}} ticket hardware, nessuna parte fatturata",
         "rmaVendor": "deve un credito — nessuna risposta da {{days}} giorni",
@@ -338,9 +339,12 @@
       },
       "margin": {
         "title": "Margine MTD",
+        "atRiskTitle": "Margine a rischio",
         "vsLastMonth": "vs mese prec.",
         "meta": "{{margin}} margine · {{revenue}} ricavi · {{cogs}} COGS",
         "priceCreep": "{{count}} preventivo/i e {{sos}} ancora al vecchio costo — {{amount}} di margine a rischio.",
+        "priceCreepQuotes": "{{count}} preventivo/i ancora al vecchio costo — {{amount}} di margine a rischio.",
+        "priceCreepSos": "{{sos}} ancora al vecchio costo — {{amount}} di margine a rischio.",
         "noSos": "nessun SO aperto"
       },
       "rma": {
@@ -358,8 +362,10 @@
       "subtitle": "{{count}} cutover pianificato/i",
       "eyebrow": "Questa settimana",
       "scope": "{{qty}}× {{name}} — {{staged}} preparati · {{backordered}} in arretrato",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} preparati",
       "itemFallback": "articolo",
       "scopeFallback": "{{staged}} preparati · {{backordered}} in arretrato",
+      "scopeStagedFallback": "{{staged}} preparati",
       "feeder": "Alimentato da {{po}} {{vendor}}, ETA {{eta}} — {{slack}}g di margine.",
       "vendorFallback": "fornitore",
       "noEta": "nessuna ETA",

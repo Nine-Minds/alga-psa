@@ -12,7 +12,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
-import { marginReport, writeOffReport } from './inventoryReportingActions';
+import { marginReport, openPosWidget, openSosWidget, writeOffReport } from './inventoryReportingActions';
 
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
@@ -276,5 +276,21 @@ describe('inventory report error messages', () => {
     expect(result).toMatchObject({
       messageKey: 'msp/reports:errors.report.access.planRequired',
     });
+  });
+});
+
+describe('open order widgets need the order permission as well as inventory:read', () => {
+  it.each([
+    ['openPosWidget', openPosWidget, 'purchase_order'],
+    ['openSosWidget', openSosWidget, 'sales_order'],
+  ] as const)('%s refuses without the order read permission, before querying', async (_name, widget, resource) => {
+    createTenantKnexMock.mockClear();
+    vi.mocked(hasPermission).mockImplementation(async (_user, checked) => checked === 'inventory');
+
+    const result = await (widget as any)({ user_id: 'user' }, { tenant: 'tenant' });
+
+    expect(result).toMatchObject({ permissionError: `Permission denied: ${resource} read required` });
+    expect(createTenantKnexMock).not.toHaveBeenCalled();
+    vi.mocked(hasPermission).mockImplementation(async () => true);
   });
 });

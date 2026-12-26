@@ -128,6 +128,12 @@ function rowFact(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'])
             ordered: paramNumber(item, 'ordered'),
           });
     case 'van_shortage':
+      // No jobs_today: the viewer may not read the tech's schedule.
+      if (item.params.jobs_today == null) {
+        return t('dashboard.attention.fact.vanShortageNoJobs', '{{service}} shortage', {
+          service: param(item, 'service_name'),
+        });
+      }
       return t('dashboard.attention.fact.vanShortage', '{{service}} shortage with {{jobs}} installs today', {
         service: param(item, 'service_name'),
         jobs: paramNumber(item, 'jobs_today'),
@@ -296,7 +302,7 @@ function metric(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'], 
       hot: item.band === 'red',
     };
   }
-  if (item.kind === 'van_shortage') {
+  if (item.kind === 'van_shortage' && item.params.jobs_today != null) {
     return {
       main: t('dashboard.attention.metric.jobs', '{{count}} jobs', { count: paramNumber(item, 'jobs_today') }),
       sub: t('dashboard.attention.metric.today', 'today'),
@@ -310,7 +316,7 @@ function metric(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'], 
       hot: false,
     };
   }
-  if (item.kind === 'stock_low' || item.kind === 'stock_out') {
+  if (item.kind === 'stock_low' || item.kind === 'stock_out' || item.kind === 'van_shortage') {
     return {
       main: count(paramNumber(item, 'available')),
       sub: t('dashboard.attention.metric.available', 'available'),

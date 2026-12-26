@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
+import { resolveReportClientScope, type ReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { NarrowGhostTickets } from './ghostUsage';
 
@@ -12,13 +12,16 @@ import type { NarrowGhostTickets } from './ghostUsage';
  * list would be two answers to one question, one of them disclosing work the viewer may not read.
  *
  * `undefined` for a viewer nothing narrows, which is the "no predicate" the query layer expects.
+ *
+ * A caller that has already resolved the viewer's scope passes it as `resolved`.
  */
 export async function ghostTicketNarrowing(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
+  resolved?: ReportClientScope,
 ): Promise<NarrowGhostTickets | undefined> {
-  const scope = await resolveReportClientScope(conn, { tenant, user });
+  const scope = resolved ?? (await resolveReportClientScope(conn, { tenant, user }));
   if (!scope.narrowed) return undefined;
   return (builder: Knex.QueryBuilder, alias: string) => scope.narrowAnchors(builder, [{ table: 'tickets', alias }]);
 }

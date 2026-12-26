@@ -31,19 +31,29 @@ vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveTenantCurrency
 vi.mock('@alga-psa/inventory/lib/dashboardQueries', () => ({
   queryOverdueAdvanceVendorReturns: mocks.queryReturns,
   queryGhostWeek: async () => ({ count: 0, est_total: null, techs: [] }),
-  queryUnbilled: async () => ({ total: 0, from_stock: { rows: [] }, dropship: { so_count: 0, amount: 0 }, ghost: { count: 0, amount: null } }),
-  queryPriceCreep: async () => null,
+  queryUnbilled: async () => ({ from_stock: { rows: [] }, dropship: { so_count: 0, amount: 0 } }),
+  querySalesOrderPriceCreep: async () => [],
+  queryQuotePriceCreep: async () => ({ count: 0, at_risk: 0, numbers: [] }),
   queryRmaReceivables: async () => ({ rows: [] }),
   queryDeployments: async () => [],
-  queryPipeline: async () => ({}),
+  queryQuotePipeline: async () => ({ count: 0, amount: 0 }),
+  querySalesOrderPipeline: async () => ({}),
+  queryInvoicedWeek: async () => 0,
   queryDeadStock: async () => null,
   queryValueWowDeltaByCurrency: async () => [],
   totalMoneyByCurrency: () => 0,
   queryOverdueLoaners: async () => [],
   queryCountApprovals: async () => [],
+  queryOpenVendorBills: async () => [],
   queryBillCreep: async () => [],
   queryWarrantyExpiring: async () => ({ count: 0, clients: [] }),
-  queryVanContext: async () => new Map(),
+  queryVanTechNames: async () => new Map(),
+  queryVanJobsToday: async () => new Map(),
+  queryInboundTransfers: async () => new Map(),
+}));
+// Client scope resolution has its own coverage (and the dashboard's database tests); nothing narrows here.
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', () => ({
+  resolveReportClientScope: async () => ({ narrowed: false, narrowAnchors: () => undefined }),
 }));
 
 import { getInventoryDashboardData } from '@alga-psa/inventory/actions/inventoryDashboardActions';
@@ -54,7 +64,7 @@ function emptyDashboardDb(): Knex {
     then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
     first: async () => undefined,
   };
-  for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'andWhereRaw', 'join', 'leftJoin', 'joinRaw', 'groupBy', 'orderBy', 'orderByRaw', 'select', 'count', 'sum']) {
+  for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'andWhereRaw', 'join', 'leftJoin', 'joinRaw', 'modify', 'groupBy', 'orderBy', 'orderByRaw', 'select', 'count', 'sum']) {
     query[method] = () => query;
   }
   return Object.assign(() => query, { raw: () => ({}) }) as unknown as Knex;
