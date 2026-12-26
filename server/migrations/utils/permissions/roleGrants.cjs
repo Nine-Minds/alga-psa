@@ -95,6 +95,7 @@ const CAPABILITY_ROLES = {
         'asset:read',
         'canned_response:read',
         'client:read',
+        'contact:create',
         'contact:read',
         'document:create',
         'document:delete',
