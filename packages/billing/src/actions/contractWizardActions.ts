@@ -1646,6 +1646,20 @@ async function runClientContractWizardSave(
         );
       }
 
+      // The removal may have happened while the wizard was open, after the check on resume.
+      const savedFromTemplate = templateId
+        ? await tenantDb(trx, tenant).table('client_contracts')
+            .where({ contract_id: existingContractId, template_contract_id: templateId })
+            .first('client_contract_id')
+        : null;
+      if (savedFromTemplate) {
+        const lineStates: Array<boolean | null> = await tenantDb(trx, tenant).table('contract_lines')
+          .where({ contract_id: existingContractId }).pluck('is_active');
+        if (lineStates.some((isActive) => isActive !== true)) {
+          return templateDraftLineRemovedError();
+        }
+      }
+
       // The wizard rebuilds assignments and lines. Once standing terms exist,
       // that would discard their independent definitions and source identities.
       const owners = await tenantDb(trx, tenant).table('client_contracts')
@@ -3258,6 +3272,17 @@ export type DraftContractWizardData = {
 };
 
 /**
+ * A draft created from a template is saved by cloning every template line again, so the
+ * wizard cannot leave out the one that was removed from the draft.
+ */
+function templateDraftLineRemovedError(): ContractWizardActionError {
+  return actionError(
+    'A contract line was removed from this draft. The setup wizard rebuilds the draft from its contract template and would add that line again. Review and activate the draft on the contract page.',
+    'msp/contracts:errors.wizard.templateDraftLineRemoved',
+  );
+}
+
+/**
  * The owning client's billing cycle for a resumed draft, read through the
  * client read scope: a client this user may not read reads as not found, so the
  * wizard never learns the cycle of a client outside their scope. A bare
@@ -3341,7 +3366,13 @@ export const getDraftContractForResume = withAuth(async (
     }
   }
 
-  const detailedLines = await fetchDetailedContractLines(knex, tenant, contractId);
+  // Finish Setup rebuilds the draft from what is returned here, and rebuilt lines are
+  // active: a removed line must not be part of it.
+  const allLines = await fetchDetailedContractLines(knex, tenant, contractId);
+  const detailedLines = allLines.filter((line) => line.is_active !== false);
+  if (clientContract.template_contract_id && detailedLines.length < allLines.length) {
+    return templateDraftLineRemovedError();
+  }
 
   const fixedLines: ContractWizardFixedLine[] = [];
   const storedLines: StoredRecurringLine[] = [];

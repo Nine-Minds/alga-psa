@@ -2956,7 +2956,8 @@
       "invalidTemplateCurrency": "\"{{currency}}\" is geen geldige ISO 4217-valutacode",
       "templateCurrencyHasPriceSet": "Deze sjabloon heeft al een prijslijst in {{currency}}. Verwijder die voordat u {{currency}} als basisvaluta instelt.",
       "standingTerms": "Dit concept bevat terugkerende kortingsvoorwaarden. Bewerk de tabbladen Regels en Kortingen om deze te behouden.",
-      "renewalDraftNotResumable": "Dit verlengingsconcept is gekopieerd van het contract dat het verlengt, dus de installatiewizard kan het niet wijzigen zonder de contractregels opnieuw op te bouwen. Controleer en activeer het op de contractpagina."
+      "renewalDraftNotResumable": "Dit verlengingsconcept is gekopieerd van het contract dat het verlengt, dus de installatiewizard kan het niet wijzigen zonder de contractregels opnieuw op te bouwen. Controleer en activeer het op de contractpagina.",
+      "templateDraftLineRemoved": "Er is een contractregel uit dit concept verwijderd. De installatiewizard bouwt het concept opnieuw op vanuit het contractsjabloon en zou die regel weer toevoegen. Controleer en activeer het concept op de contractpagina."
     },
     "pricingSchedule": {
       "endAfterEffective": "De einddatum moet na de ingangsdatum liggen",

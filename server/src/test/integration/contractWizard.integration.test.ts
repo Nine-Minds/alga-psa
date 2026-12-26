@@ -2,7 +2,7 @@ import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { tenantDb } from '@alga-psa/db';
+import { BaseService, tenantDb } from '@alga-psa/db';
 import { DEFAULT_HOURLY_MINUTES } from '@alga-psa/billing/constants/billing';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -1431,6 +1431,64 @@ describe('createClientContractFromWizard', () => {
       );
       expect('contract_id' in ok).toBe(true);
       expect(await monthlyOf(contractId)).toBe(80000);
+    });
+
+    it('a line removed from the draft stays out of resume, Save Draft and Finish', async () => {
+      const [kept, gone] = await seedServices(['Kept', 'Removed']);
+      const fixed = (line_key: string, service_id: string, base_rate: number) => ({
+        line_key, contract_line_name: line_key, enable_proration: false, base_rate,
+        services: [{ service_id, quantity: 1, pricing_basis: 'bundle' }],
+      });
+      const draft: any = await createClientContractFromWizard({
+        ...baseSubmission(),
+        fixed_lines: [fixed('Kept fixed', kept, 100000), fixed('Removed fixed', gone, 40000)],
+        // A frequency of its own keeps each hourly service on a line of its own.
+        cadence_owner: 'contract',
+        hourly_services: [
+          { service_id: kept, hourly_rate: 15000, billing_frequency: 'monthly' },
+          { service_id: gone, hourly_rate: 12000, billing_frequency: 'quarterly' },
+        ],
+      } as any, { isDraft: true });
+      const contractId: string = draft.contract_id;
+      createdIds.contractId = contractId;
+      const lineServices = async () => {
+        const lines = await tenantTable<any>(db, tenantId, 'contract_lines').where({ contract_id: contractId });
+        const members = await tenantTable<any>(db, tenantId, 'contract_line_services')
+          .whereIn('contract_line_id', lines.map((line) => line.contract_line_id));
+        return members.map(({ contract_line_id, service_id }) => {
+          const line = lines.find((candidate) => candidate.contract_line_id === contract_line_id);
+          return { contract_line_id, service_id, type: line.contract_line_type, is_active: line.is_active };
+        });
+      };
+      const before = await lineServices();
+      expect(before).toHaveLength(4);
+
+      const { ContractLineService } = await import('@/lib/api/services/ContractLineService');
+      const knexSpy = vi.spyOn(BaseService.prototype as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
+      try {
+        const user = { user_id: uuidv4(), tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] };
+        for (const line of before.filter(({ service_id }) => service_id === gone)) {
+          await new ContractLineService().unassignPlanFromClient(
+            line.contract_line_id, { tenant: tenantId, userId: user.user_id, user } as any,
+          );
+        }
+      } finally {
+        knexSpy.mockRestore();
+      }
+      expect((await lineServices()).filter(({ is_active }) => !is_active)).toHaveLength(2);
+
+      const { submission, resumed } = await resumeAsSubmission(contractId);
+      expect(resumed.fixed_lines.map((line: any) => line.contract_line_name)).toEqual(['Kept fixed']);
+      expect(resumed.hourly_services.map((service: any) => service.service_id)).toEqual([kept]);
+      expect(resumed.recurring_baseline.monthly_cents).toBe(100000);
+
+      // Without the removed fee the total is the resumed one, so neither save asks to confirm it.
+      for (const options of [{ isDraft: true }, undefined]) {
+        expect(await createClientContractFromWizard(submission, options)).toHaveProperty('contract_id', contractId);
+        expect((await lineServices()).map(({ type, service_id, is_active }) => [type, service_id, is_active]).sort())
+          .toEqual([['Fixed', kept, true], ['Hourly', kept, true]]);
+        expect(await monthlyOf(contractId)).toBe(100000);
+      }
     });
 
     it('6: the legacy fixed_services + fixed_base_rate shape still creates one line; supplying both shapes is rejected', async () => {

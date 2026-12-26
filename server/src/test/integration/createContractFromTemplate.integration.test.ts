@@ -861,6 +861,51 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
       .toMatchObject({ status: 'active' });
   });
 
+  it('a draft with a removed line is not rebuilt from the template: resume and save refuse, activation keeps the line off', async () => {
+    const seeded = await seedFullTemplate();
+    const submission = {
+      contract_name: 'Template Draft Removed Line', client_id: await insertClient('Removed Line Client', 'USD'), start_date: today(),
+      billing_frequency: 'monthly', currency_code: 'USD', enable_proration: false,
+      fixed_services: [], hourly_services: [], usage_services: [], template_id: seeded.templateId,
+    };
+    const draft = (await createClientContractFromWizard(submission, { isDraft: true })) as any;
+    created.contractIds.push(draft.contract_id);
+    const opened = (await getDraftContractForResume(draft.contract_id)) as any;
+    expect(opened.template_lines).toHaveLength(5);
+    const lineStates = async () => (await t('contract_lines').where({ contract_id: draft.contract_id }).orderBy('display_order'))
+      .map((line: any) => [line.contract_line_id, line.is_active]);
+    const before = await lineStates();
+
+    const { ContractLineService } = await import('@/lib/api/services/ContractLineService');
+    const knexSpy = vi.spyOn(BaseService.prototype as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
+    try {
+      await new ContractLineService().unassignPlanFromClient(
+        before[2][0], { tenant: tenantId, userId: authRef.user.user_id, user: authRef.user } as any,
+      );
+    } finally {
+      knexSpy.mockRestore();
+    }
+    const after = before.map(([id], index) => [id, index !== 2]);
+    expect(await lineStates()).toEqual(after);
+
+    const refusal = { messageKey: 'msp/contracts:errors.wizard.templateDraftLineRemoved' };
+    expect(await getDraftContractForResume(draft.contract_id)).toMatchObject(refusal);
+    // A wizard that was already open when the line was removed.
+    for (const options of [{ isDraft: true }, undefined]) {
+      expect(await createClientContractFromWizard(
+        { ...submission, contract_id: draft.contract_id, template_lines: opened.template_lines }, options,
+      )).toMatchObject(refusal);
+    }
+    expect(await lineStates()).toEqual(after);
+
+    // What the refusal tells the user to do instead.
+    const { client_contract_id } = await t('client_contracts').where({ contract_id: draft.contract_id }).first();
+    const { activateClientContractForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
+    await activateClientContractForBilling(client_contract_id);
+    expect(await t('contracts').where({ contract_id: draft.contract_id }).first()).toMatchObject({ status: 'active' });
+    expect(await lineStates()).toEqual(after);
+  });
+
   it('per-line view exposes per-field template/resolved/catalog amounts and per-line cadence; resume rebuilds the edits', async () => {
     const seeded = await seedFullTemplate('EUR');
     const clientId = await insertClient('View Client', 'EUR');

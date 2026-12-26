@@ -2956,7 +2956,8 @@
       "invalidTemplateCurrency": "« {{currency}} » n’est pas un code de devise ISO 4217 valide",
       "templateCurrencyHasPriceSet": "Ce modèle possède déjà une grille de prix en {{currency}}. Supprimez-la avant de faire de {{currency}} la devise de base.",
       "standingTerms": "Ce brouillon contient des conditions de remise récurrentes. Modifiez les onglets Lignes et Remises pour les conserver.",
-      "renewalDraftNotResumable": "Ce brouillon de renouvellement a été copié depuis le contrat renouvelé ; l’assistant de configuration ne peut pas le modifier sans reconstruire ses lignes de contrat. Vérifiez-le et activez-le depuis la page du contrat."
+      "renewalDraftNotResumable": "Ce brouillon de renouvellement a été copié depuis le contrat renouvelé ; l’assistant de configuration ne peut pas le modifier sans reconstruire ses lignes de contrat. Vérifiez-le et activez-le depuis la page du contrat.",
+      "templateDraftLineRemoved": "Une ligne de contrat a été retirée de ce brouillon. L’assistant de configuration reconstruit le brouillon à partir de son modèle de contrat et ajouterait de nouveau cette ligne. Vérifiez le brouillon et activez-le depuis la page du contrat."
     },
     "pricingSchedule": {
       "endAfterEffective": "La date de fin doit être postérieure à la date d’effet",

@@ -2956,7 +2956,8 @@
       "invalidTemplateCurrency": "\"{{currency}}\" não é um código de moeda ISO 4217 válido",
       "templateCurrencyHasPriceSet": "Este modelo já tem uma tabela de preços em {{currency}}. Elimine-a antes de tornar {{currency}} a moeda base.",
       "standingTerms": "Este rascunho contém condições de desconto recorrentes. Edite os separadores Linhas e Descontos para as preservar.",
-      "renewalDraftNotResumable": "Este rascunho de renovação foi copiado do contrato que ele renova, portanto o assistente de configuração não pode editá-lo sem reconstruir as linhas do contrato. Revise-o e ative-o na página do contrato."
+      "renewalDraftNotResumable": "Este rascunho de renovação foi copiado do contrato que ele renova, portanto o assistente de configuração não pode editá-lo sem reconstruir as linhas do contrato. Revise-o e ative-o na página do contrato.",
+      "templateDraftLineRemoved": "Uma linha do contrato foi removida deste rascunho. O assistente de configuração reconstrói o rascunho a partir do modelo de contrato e adicionaria essa linha novamente. Revise o rascunho e ative-o na página do contrato."
     },
     "pricingSchedule": {
       "endAfterEffective": "A data de término deve ser posterior à data de vigência",

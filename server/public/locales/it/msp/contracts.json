@@ -2956,7 +2956,8 @@
       "invalidTemplateCurrency": "«{{currency}}» non è un codice valuta ISO 4217 valido",
       "templateCurrencyHasPriceSet": "Questo modello ha già un listino in {{currency}}. Lo elimini prima di rendere {{currency}} la valuta di base.",
       "standingTerms": "Questa bozza contiene condizioni di sconto ricorrenti. Modifica le schede Righe e Sconti per conservarle.",
-      "renewalDraftNotResumable": "Questa bozza di rinnovo è stata copiata dal contratto che rinnova, quindi la procedura guidata di configurazione non può modificarla senza ricostruirne le linee contrattuali. Esaminarla e attivarla dalla pagina del contratto."
+      "renewalDraftNotResumable": "Questa bozza di rinnovo è stata copiata dal contratto che rinnova, quindi la procedura guidata di configurazione non può modificarla senza ricostruirne le linee contrattuali. Esaminarla e attivarla dalla pagina del contratto.",
+      "templateDraftLineRemoved": "Da questa bozza è stata rimossa una linea contrattuale. La procedura guidata di configurazione ricostruisce la bozza dal relativo modello di contratto e aggiungerebbe di nuovo quella linea. Esaminare la bozza e attivarla dalla pagina del contratto."
     },
     "pricingSchedule": {
       "endAfterEffective": "La data di fine deve essere successiva alla data di decorrenza",

@@ -2956,7 +2956,8 @@
       "invalidTemplateCurrency": "«{{currency}}» no es un código de moneda ISO 4217 válido",
       "templateCurrencyHasPriceSet": "Esta plantilla ya tiene una lista de precios en {{currency}}. Elimínela antes de convertir {{currency}} en la moneda base.",
       "standingTerms": "Este borrador tiene condiciones de descuento recurrentes. Edite las pestañas Líneas y Descuentos para conservarlas.",
-      "renewalDraftNotResumable": "Este borrador de renovación se copió del contrato que renueva, así que el asistente de configuración no puede editarlo sin reconstruir sus líneas de contrato. Revíselo y actívelo en la página del contrato."
+      "renewalDraftNotResumable": "Este borrador de renovación se copió del contrato que renueva, así que el asistente de configuración no puede editarlo sin reconstruir sus líneas de contrato. Revíselo y actívelo en la página del contrato.",
+      "templateDraftLineRemoved": "Se quitó una línea de contrato de este borrador. El asistente de configuración reconstruye el borrador a partir de su plantilla de contrato y volvería a añadir esa línea. Revise el borrador y actívelo en la página del contrato."
     },
     "pricingSchedule": {
       "endAfterEffective": "La fecha de fin debe ser posterior a la fecha de entrada en vigor",
