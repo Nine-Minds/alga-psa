@@ -10,7 +10,7 @@ import type { CalendarProviderConfig, IUserWithRoles, RmmProvider } from '@alga-
 import { CALENDAR_PROFILE_TAB, isCalendarEnterpriseEdition } from '../lib/calendarAvailability';
 import { isAccountingReconnectRequired } from '../lib/accountingReconnectHeuristic';
 import { getRmmProviderMetadata } from '../lib/rmm/providerRegistry';
-import { safeParseSettings } from '../lib/rmm/rmmIntegrationStatus';
+import { isNinjaOneWebhookSetupRequired, safeParseSettings } from '../lib/rmm/rmmIntegrationStatus';
 import { getStoredQboCredentialsMap } from '../lib/qbo/qboClientService';
 import type { QboTenantCredentials } from '../lib/qbo/types';
 import { getStoredXeroConnections, type XeroConnectionsStore } from '../lib/xero/xeroClientService';
@@ -41,6 +41,7 @@ export type IntegrationHealthReason =
   | 'calendar_disconnected'
   | 'rmm_sync_error'
   | 'rmm_reconnect_required'
+  | 'rmm_webhook_setup_required'
   | 'accounting_reconnect_required'
   | 'accounting_sync_error'
   | 'teams_bot_credentials_missing';
@@ -200,9 +201,10 @@ const calendarSyncSource: IntegrationHealthSource = async ({ user, tenant }) => 
 };
 
 /**
- * Tenant-wide RMM health. Two failure modes: the provider sync itself errored,
- * and the proactive token-refresh job gave up on the OAuth refresh — the
- * credentials are still stored, so only a human re-auth clears that one.
+ * Tenant-wide RMM health. Failure modes: the provider sync itself errored; the
+ * proactive token-refresh job gave up on the OAuth refresh (the credentials are
+ * still stored, so only a human re-auth clears that one); and NinjaOne webhook
+ * setup is incomplete, so its real-time updates are not being accepted.
  */
 const rmmSource: IntegrationHealthSource = async ({ user, tenant, knex }) => {
   // This source reads tenant-wide integration state and is MSP-only.
@@ -247,6 +249,10 @@ const rmmSource: IntegrationHealthSource = async ({ user, tenant, knex }) => {
     // RMM job handlers, so the banner fires exactly when sync is being skipped.
     if (lifecycle?.status === 'reconnect_required') {
       push('rmm_reconnect_required', providerName);
+    }
+
+    if (row.provider === 'ninjaone' && isNinjaOneWebhookSetupRequired(settings as Record<string, unknown>)) {
+      push('rmm_webhook_setup_required', providerName);
     }
   }
 

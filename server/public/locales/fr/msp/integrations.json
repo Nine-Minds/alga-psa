@@ -3020,7 +3020,8 @@
           "organizations": "{{count}} organisations",
           "devices": "{{count}} appareils",
           "activeAlerts": "{{count}} alertes actives",
-          "lastSynced": "Dernière synchronisation : {{time}}"
+          "lastSynced": "Dernière synchronisation : {{time}}",
+          "webhookSetupRequired": "La configuration du webhook est incomplète : les mises à jour en temps réel de NinjaOne ne sont pas reçues. Reconnectez pour la réparer. Vos identifiants API enregistrés et les associations d’organisations sont conservés."
         },
         "setup": {
           "title": "Instructions de configuration",
@@ -3064,7 +3065,8 @@
           "syncDevices": "Synchroniser les appareils",
           "disconnecting": "Déconnexion...",
           "disconnect": "Déconnecter",
-          "connect": "Se connecter à NinjaOne"
+          "connect": "Se connecter à NinjaOne",
+          "reconnect": "Reconnecter"
         },
         "disconnectModal": {
           "title": "Déconnecter NinjaOne",
@@ -3088,7 +3090,8 @@
           "disconnect": "Échec de la déconnexion de NinjaOne.",
           "disconnectUnexpected": "Une erreur inattendue s'est produite lors de la déconnexion.",
           "orgSyncFailed": "Échec de la synchronisation des organisations.",
-          "deviceSyncFailed": "Échec de la synchronisation des appareils."
+          "deviceSyncFailed": "Échec de la synchronisation des appareils.",
+          "reconnectUnknownRegion": "L’URL d’instance NinjaOne enregistrée ne correspond à aucune région connue ; la reconnexion ne peut pas démarrer. Déconnectez, puis reconnectez."
         },
         "compliance": {
           "actions": {

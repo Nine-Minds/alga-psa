@@ -11,7 +11,10 @@ import { TIER_FEATURES } from '@alga-psa/types';
 import {
   handleNinjaOneWebhook,
   verifyWebhookSignature,
-  findIntegrationForWebhook,
+  findNinjaOneWebhookIntegration,
+  findNinjaOneOrganizationMapping,
+  isWebhookTenantId,
+  type NinjaOneWebhookIntegration,
 } from '../../../../lib/integrations/ninjaone/webhooks/webhookHandler';
 import { verifyWebhookRequest, getWebhookAuthHeaderName } from '../../../../lib/integrations/ninjaone/webhooks/webhookRegistration';
 import { NinjaOneWebhookPayload } from '../../../../interfaces/ninjaone.interfaces';
@@ -21,18 +24,75 @@ import { assertTenantTierAccess } from 'server/src/lib/tier-gating/assertTierAcc
 export const runtime = 'nodejs';
 
 /**
+ * Authenticate a webhook against the webhook secret of the tenant its URL
+ * names. Two methods are accepted:
+ * 1. Custom header (X-Alga-Webhook-Secret) - registered via NinjaOne webhook API
+ * 2. HMAC signature (X-Ninja-Signature) - standard NinjaOne signature verification
+ *
+ * Returns null on any failure. The reason is logged here and never returned to
+ * the caller, so every rejection looks the same from outside.
+ */
+async function authenticateWebhook(
+  request: NextRequest,
+  rawBody: string,
+): Promise<NinjaOneWebhookIntegration | null> {
+  const tenantId = request.nextUrl.searchParams.get('tenant');
+  const reject = (reason: string) => {
+    logger.warn('[NinjaOne Webhook] Rejected webhook', {
+      reason,
+      tenantId: isWebhookTenantId(tenantId) ? tenantId : undefined,
+    });
+    return null;
+  };
+
+  if (!isWebhookTenantId(tenantId)) {
+    return reject('missing_or_malformed_tenant');
+  }
+
+  const found = await findNinjaOneWebhookIntegration(tenantId);
+  if (!found) {
+    return reject('no_active_integration');
+  }
+  if (!found.webhookSecret) {
+    return reject('no_webhook_secret');
+  }
+
+  const signature = request.headers.get('X-Ninja-Signature') || '';
+  const authenticated =
+    verifyWebhookRequest(request.headers, found.webhookSecret) ||
+    verifyWebhookSignature(rawBody, signature, found.webhookSecret);
+
+  if (!authenticated) {
+    return reject(
+      signature || request.headers.get(getWebhookAuthHeaderName())
+        ? 'invalid_credentials'
+        : 'missing_credentials'
+    );
+  }
+
+  return found;
+}
+
+/**
  * Handle POST requests from NinjaOne webhooks
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const startTime = Date.now();
-  let rawBody: string | undefined;
 
   try {
     // Get the raw body for signature verification
-    rawBody = await request.text();
+    const rawBody = await request.text();
+
+    // Authenticate before looking at the payload, so an unauthenticated caller
+    // learns nothing about tenants, integrations or mapped organizations.
+    const authenticated = await authenticateWebhook(request, rawBody);
+    if (!authenticated) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const { tenantId, integration } = authenticated;
 
     if (!rawBody) {
-      logger.warn('[NinjaOne Webhook] Empty request body');
+      logger.warn('[NinjaOne Webhook] Empty request body', { tenantId });
       return NextResponse.json(
         { success: false, error: 'Empty request body' },
         { status: 400 }
@@ -44,7 +104,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
       payload = JSON.parse(rawBody);
     } catch (parseError) {
-      logger.warn('[NinjaOne Webhook] Invalid JSON payload', { error: parseError });
+      logger.warn('[NinjaOne Webhook] Invalid JSON payload', { tenantId, error: parseError });
       return NextResponse.json(
         { success: false, error: 'Invalid JSON payload' },
         { status: 400 }
@@ -52,23 +112,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     // Validate required fields
-    if (!payload.organizationId) {
-      logger.warn('[NinjaOne Webhook] Missing organizationId');
+    if (!payload?.organizationId) {
+      logger.warn('[NinjaOne Webhook] Missing organizationId', { tenantId });
       return NextResponse.json(
         { success: false, error: 'Missing organizationId' },
         { status: 400 }
       );
     }
 
-    // Find the integration to get the webhook secret. The registered URL
-    // names the tenant, which keeps the lookup on that tenant's shard.
-    const context = await findIntegrationForWebhook(
+    const mapping = await findNinjaOneOrganizationMapping(
+      tenantId,
+      integration.integration_id,
       payload.organizationId,
-      request.nextUrl.searchParams.get('tenant'),
     );
 
-    if (!context) {
-      logger.warn('[NinjaOne Webhook] No integration found', {
+    if (!mapping) {
+      logger.warn('[NinjaOne Webhook] Organization not mapped', {
+        tenantId,
         organizationId: payload.organizationId,
       });
       // Return 200 to prevent NinjaOne from retrying
@@ -80,51 +140,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     try {
-      await assertTenantTierAccess(context.tenantId, TIER_FEATURES.ADVANCED_ASSETS);
+      await assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS);
     } catch {
       logger.info('[NinjaOne Webhook] Ignoring webhook for tenant without advanced asset access', {
         organizationId: payload.organizationId,
-        tenantId: context.tenantId,
+        tenantId,
       });
       return NextResponse.json(
         { success: true, processed: false, reason: 'Tier access denied' },
         { status: 200 }
       );
-    }
-
-    // Verify webhook authentication if secret is configured
-    // We support two verification methods:
-    // 1. Custom header (X-Alga-Webhook-Secret) - registered via NinjaOne webhook API
-    // 2. HMAC signature (X-Ninja-Signature) - standard NinjaOne signature verification
-    const webhookSecret = context.integration.settings?.webhook_secret;
-    if (webhookSecret) {
-      const customSecret = request.headers.get(getWebhookAuthHeaderName()) || '';
-      const ninjaSignature = request.headers.get('X-Ninja-Signature') || '';
-
-      // Try custom header first (our programmatic registration)
-      const customHeaderValid = customSecret && verifyWebhookRequest(
-        request.headers,
-        webhookSecret
-      );
-
-      // Fall back to HMAC signature verification
-      const signatureValid = ninjaSignature && verifyWebhookSignature(
-        rawBody,
-        ninjaSignature,
-        webhookSecret
-      );
-
-      if (!customHeaderValid && !signatureValid) {
-        logger.warn('[NinjaOne Webhook] Invalid authentication', {
-          organizationId: payload.organizationId,
-          hasCustomHeader: !!customSecret,
-          hasSignature: !!ninjaSignature,
-        });
-        return NextResponse.json(
-          { success: false, error: 'Invalid authentication' },
-          { status: 401 }
-        );
-      }
     }
 
     logger.info('[NinjaOne Webhook] Received webhook', {
@@ -137,7 +162,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Process the webhook asynchronously but respond quickly
     // NinjaOne expects a response within a few seconds
-    const result = await handleNinjaOneWebhook(payload, context);
+    const result = await handleNinjaOneWebhook(payload, { tenantId, integration, mapping });
 
     const duration = Date.now() - startTime;
     logger.info('[NinjaOne Webhook] Processed webhook', {

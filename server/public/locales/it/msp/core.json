@@ -351,7 +351,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} ha segnalato un errore di sincronizzazione, quindi i dati di dispositivi e avvisi potrebbero non essere aggiornati.",
-        "reconnectRequired": "{{providerName}} deve essere ricollegato: le sue credenziali non possono più essere rinnovate."
+        "reconnectRequired": "{{providerName}} deve essere ricollegato: le sue credenziali non possono più essere rinnovate.",
+        "webhookSetupRequired": "La configurazione del webhook di {{providerName}} è incompleta, quindi gli aggiornamenti in tempo reale su dispositivi e avvisi non vengono ricevuti. Ricollega per ripararla."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} deve essere ricollegato prima che la sincronizzazione contabile possa riprendere.",

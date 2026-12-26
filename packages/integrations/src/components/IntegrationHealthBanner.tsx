@@ -41,6 +41,10 @@ const MESSAGES: Record<IntegrationHealthReason, { key: string; defaultValue: str
     key: 'banners.integrationHealth.rmm.reconnectRequired',
     defaultValue: '{{providerName}} needs to be reconnected — its credentials can no longer be refreshed.',
   },
+  rmm_webhook_setup_required: {
+    key: 'banners.integrationHealth.rmm.webhookSetupRequired',
+    defaultValue: '{{providerName}} webhook setup is incomplete, so real-time device and alert updates are not being received. Reconnect to repair it.',
+  },
   accounting_reconnect_required: {
     key: 'banners.integrationHealth.accounting.reconnectRequired',
     defaultValue: '{{providerName}} needs to be reconnected before accounting sync can run again.',

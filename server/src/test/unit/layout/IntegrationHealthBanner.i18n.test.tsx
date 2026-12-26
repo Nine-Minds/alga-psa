@@ -44,6 +44,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
           '{{providerName}} a signalé une erreur de synchronisation.',
         'banners.integrationHealth.rmm.reconnectRequired':
           '{{providerName}} doit être reconnecté.',
+        'banners.integrationHealth.rmm.webhookSetupRequired':
+          'La configuration du webhook {{providerName}} est incomplète.',
         'banners.integrationHealth.accounting.reconnectRequired':
           '{{providerName}} doit être reconnecté avant la synchronisation comptable.',
         'banners.integrationHealth.accounting.syncError':
@@ -118,6 +120,16 @@ const rmmReconnectAlert = {
   href: '/msp/settings/integrations?category=rmm',
 };
 
+const rmmWebhookSetupAlert = {
+  id: 'rmm-int-3-rmm_webhook_setup_required',
+  integration: 'rmm' as const,
+  severity: 'error' as const,
+  reason: 'rmm_webhook_setup_required' as const,
+  providerName: 'NinjaOne',
+  detail: 'NinjaOne',
+  href: '/msp/settings/integrations?category=rmm',
+};
+
 const accountingReconnectAlert = {
   id: 'accounting-xero-conn-1-accounting_reconnect_required',
   integration: 'accounting' as const,
@@ -156,6 +168,7 @@ const MESSAGE_KEYS = [
   'banners.integrationHealth.calendar.disconnected',
   'banners.integrationHealth.rmm.syncError',
   'banners.integrationHealth.rmm.reconnectRequired',
+  'banners.integrationHealth.rmm.webhookSetupRequired',
   'banners.integrationHealth.accounting.reconnectRequired',
   'banners.integrationHealth.accounting.syncError',
   'banners.integrationHealth.teams.botCredentialsMissing',
@@ -226,6 +239,7 @@ describe('IntegrationHealthBanner i18n wiring', () => {
     getIntegrationHealthAlerts.mockResolvedValue([
       rmmSyncErrorAlert,
       rmmReconnectAlert,
+      rmmWebhookSetupAlert,
       accountingReconnectAlert,
       accountingSyncErrorAlert,
       teamsBotAlert,
@@ -240,6 +254,9 @@ describe('IntegrationHealthBanner i18n wiring', () => {
     });
     expect(screen.getByText('Tactical RMM doit être reconnecté.')).toBeInTheDocument();
     expect(
+      screen.getByText('La configuration du webhook NinjaOne est incomplète.')
+    ).toBeInTheDocument();
+    expect(
       screen.getByText('Xero doit être reconnecté avant la synchronisation comptable.')
     ).toBeInTheDocument();
     expect(
@@ -251,6 +268,7 @@ describe('IntegrationHealthBanner i18n wiring', () => {
 
     const reviewLinks = screen.getAllByText('Vérifier').map((button) => button.closest('a'));
     expect(reviewLinks.map((link) => link?.getAttribute('href'))).toEqual([
+      '/msp/settings/integrations?category=rmm',
       '/msp/settings/integrations?category=rmm',
       '/msp/settings/integrations?category=rmm',
       '/msp/settings/integrations?category=accounting',

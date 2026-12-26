@@ -3043,7 +3043,8 @@
           "organizations": "{{count}} organizations",
           "devices": "{{count}} devices",
           "activeAlerts": "{{count}} active alerts",
-          "lastSynced": "Last synced: {{time}}"
+          "lastSynced": "Last synced: {{time}}",
+          "webhookSetupRequired": "Webhook setup is incomplete, so real-time updates from NinjaOne are not being received. Reconnect to repair it. Your saved API credentials and organization mappings are kept."
         },
         "setup": {
           "title": "Setup instructions",
@@ -3087,7 +3088,8 @@
           "syncDevices": "Sync devices",
           "disconnecting": "Disconnecting...",
           "disconnect": "Disconnect",
-          "connect": "Connect to NinjaOne"
+          "connect": "Connect to NinjaOne",
+          "reconnect": "Reconnect"
         },
         "disconnectModal": {
           "title": "Disconnect NinjaOne",
@@ -3111,7 +3113,8 @@
           "disconnect": "Failed to disconnect NinjaOne.",
           "disconnectUnexpected": "An unexpected error occurred while disconnecting.",
           "orgSyncFailed": "Organization sync failed.",
-          "deviceSyncFailed": "Device sync failed."
+          "deviceSyncFailed": "Device sync failed.",
+          "reconnectUnknownRegion": "The saved NinjaOne instance URL does not match a known region, so reconnecting cannot start. Disconnect, then connect again."
         },
         "compliance": {
           "actions": {

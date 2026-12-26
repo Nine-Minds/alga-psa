@@ -351,7 +351,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} a signalé une erreur de synchronisation ; les données des appareils et des alertes ne sont peut-être plus à jour.",
-        "reconnectRequired": "{{providerName}} doit être reconnecté : ses identifiants ne peuvent plus être renouvelés."
+        "reconnectRequired": "{{providerName}} doit être reconnecté : ses identifiants ne peuvent plus être renouvelés.",
+        "webhookSetupRequired": "La configuration du webhook {{providerName}} est incomplète : les mises à jour en temps réel des appareils et des alertes ne sont pas reçues. Reconnectez pour la réparer."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} doit être reconnecté avant que la synchronisation comptable puisse reprendre.",

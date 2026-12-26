@@ -3020,7 +3020,8 @@
           "organizations": "{{count}} organisaties",
           "devices": "{{count}} apparaten",
           "activeAlerts": "{{count}} actieve waarschuwingen",
-          "lastSynced": "Laatst gesynchroniseerd: {{time}}"
+          "lastSynced": "Laatst gesynchroniseerd: {{time}}",
+          "webhookSetupRequired": "De webhookconfiguratie is onvolledig, waardoor realtime updates van NinjaOne niet worden ontvangen. Maak opnieuw verbinding om dit te herstellen. Uw opgeslagen API-gegevens en organisatiekoppelingen blijven behouden."
         },
         "setup": {
           "title": "Installatie-instructies",
@@ -3064,7 +3065,8 @@
           "syncDevices": "Apparaten synchroniseren",
           "disconnecting": "Verbinding verbreken...",
           "disconnect": "Verbinding verbreken",
-          "connect": "Verbinden met NinjaOne"
+          "connect": "Verbinden met NinjaOne",
+          "reconnect": "Opnieuw verbinden"
         },
         "disconnectModal": {
           "title": "NinjaOne loskoppelen",
@@ -3088,7 +3090,8 @@
           "disconnect": "Kan NinjaOne niet loskoppelen.",
           "disconnectUnexpected": "Er is een onverwachte fout opgetreden tijdens het loskoppelen.",
           "orgSyncFailed": "Organisatiesynchronisatie mislukt.",
-          "deviceSyncFailed": "Apparaatsynchronisatie mislukt."
+          "deviceSyncFailed": "Apparaatsynchronisatie mislukt.",
+          "reconnectUnknownRegion": "De opgeslagen NinjaOne-instantie-URL hoort bij geen bekende regio, waardoor opnieuw verbinden niet kan starten. Verbreek de verbinding en maak daarna opnieuw verbinding."
         },
         "compliance": {
           "actions": {

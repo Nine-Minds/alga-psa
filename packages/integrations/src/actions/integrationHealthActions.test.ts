@@ -284,7 +284,7 @@ describe('getIntegrationHealthAlerts', () => {
         provider: 'ninjaone',
         sync_status: 'error',
         sync_error: 'NinjaOne returned HTTP 500',
-        settings: { tokenLifecycle: { status: 'healthy' } },
+        settings: { tokenLifecycle: { status: 'healthy' }, webhookSecret: 'stored-secret', webhookRegisteredAt: '2026-01-01T00:00:00Z' },
       },
       // settings arrives as JSON text from some writers; both shapes must parse.
       {
@@ -332,6 +332,69 @@ describe('getIntegrationHealthAlerts', () => {
       method: 'select',
       args: ['integration_id', 'provider', 'sync_status', 'settings'],
     });
+  });
+
+  it.each([
+    ['no secret', { webhookRegisteredAt: '2026-01-01T00:00:00Z' }],
+    ['an empty secret', { webhookSecret: '', webhookRegisteredAt: '2026-01-01T00:00:00Z' }],
+    ['a non-string secret', { webhookSecret: 42, webhookRegisteredAt: '2026-01-01T00:00:00Z' }],
+    ['no registration timestamp', { webhookSecret: 'stored-secret' }],
+    ['no settings', null],
+    ['settings as JSON text without a secret', JSON.stringify({ region: 'US' })],
+  ])('reports NinjaOne webhook setup as required with %s', async (_label, settings) => {
+    tableRows.current.rmm_integrations = [
+      { integration_id: 'int-1', provider: 'ninjaone', sync_status: 'success', settings },
+    ];
+
+    const getIntegrationHealthAlerts = await loadAction();
+
+    await expect(getIntegrationHealthAlerts()).resolves.toEqual([
+      {
+        id: 'rmm-int-1-rmm_webhook_setup_required',
+        integration: 'rmm',
+        severity: 'error',
+        reason: 'rmm_webhook_setup_required',
+        providerName: 'NinjaOne',
+        detail: 'NinjaOne',
+        href: RMM_HREF,
+      },
+    ]);
+  });
+
+  it('reports no webhook setup alert for a healthy NinjaOne integration or another provider', async () => {
+    tableRows.current.rmm_integrations = [
+      {
+        integration_id: 'int-1',
+        provider: 'ninjaone',
+        sync_status: 'success',
+        settings: JSON.stringify({ webhookSecret: 'stored-secret', webhookRegisteredAt: '2026-01-01T00:00:00Z' }),
+      },
+      { integration_id: 'int-2', provider: 'tacticalrmm', sync_status: 'success', settings: {} },
+    ];
+
+    const getIntegrationHealthAlerts = await loadAction();
+
+    await expect(getIntegrationHealthAlerts()).resolves.toEqual([]);
+  });
+
+  it('reports no webhook setup alert for an inactive NinjaOne integration', async () => {
+    // The stub cannot filter, so model the database honouring the is_active narrowing.
+    const rows = [
+      { integration_id: 'int-1', provider: 'ninjaone', sync_status: 'success', settings: {}, is_active: false },
+    ];
+    Object.defineProperty(tableRows.current, 'rmm_integrations', {
+      configurable: true,
+      get: () => {
+        const activeOnly = tableCalls.current.some(
+          (call) => call.table === 'rmm_integrations' && call.args[0] === 'is_active' && call.args[1] === true
+        );
+        return activeOnly ? rows.filter((row) => row.is_active) : rows;
+      },
+    });
+
+    const getIntegrationHealthAlerts = await loadAction();
+
+    await expect(getIntegrationHealthAlerts()).resolves.toEqual([]);
   });
 
   it('returns no RMM alerts or protected reads for a client with settings:read', async () => {
@@ -588,7 +651,7 @@ describe('getIntegrationHealthAlerts', () => {
         provider: 'ninjaone',
         sync_status: 'error',
         sync_error: 'NinjaOne returned HTTP 500',
-        settings: null,
+        settings: { webhookSecret: 'stored-secret', webhookRegisteredAt: '2026-01-01T00:00:00Z' },
       },
     ];
     getCalendarProvidersMock.mockRejectedValue(new Error('EE calendar unavailable'));

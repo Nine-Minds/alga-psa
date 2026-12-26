@@ -26,6 +26,10 @@ import { auditLog } from '@/lib/logging/auditLog';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createNinjaOneClient, disconnectNinjaOne } from '../../integrations/ninjaone';
+import {
+  isNinjaOneWebhookSetupRequired,
+  safeParseSettings,
+} from '@alga-psa/integrations/lib/rmm/rmmIntegrationStatus';
 import { removeNinjaOneWebhook } from '../../integrations/ninjaone/webhooks/webhookRegistration';
 import { cancelNinjaOneProactiveRefresh } from '../../integrations/ninjaone/proactiveRefresh';
 import type { SyncOptions } from '../../integrations/ninjaone/sync/syncEngine';
@@ -396,11 +400,17 @@ export const getNinjaOneConnectionStatus = withAdvancedAssetsAccess(async (user,
       ?.settings?.tokenLifecycle?.status;
     const reconnectRequired = tokenLifecycleStatus === 'reconnect_required';
 
+    const rawSettings: unknown = integration.settings;
+    const settings = (typeof rawSettings === 'string' ? safeParseSettings(rawSettings) : rawSettings) ?? {};
+    const webhookSetupRequired =
+      integration.is_active && isNinjaOneWebhookSetupRequired(settings as Record<string, unknown>);
+
     return {
       provider: 'ninjaone',
       is_connected: hasCredentials && integration.is_active,
       is_active: integration.is_active,
       reconnect_required: reconnectRequired,
+      webhook_setup_required: webhookSetupRequired,
       instance_url: integration.instance_url || undefined,
       connected_at: integration.connected_at || undefined,
       last_sync_at: integration.last_sync_at || undefined,
