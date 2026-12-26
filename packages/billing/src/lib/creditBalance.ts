@@ -89,11 +89,20 @@ export async function findCreditTargetInvoice(
     tenant: string,
     clientId: string | undefined,
     invoiceId: string
-): Promise<CreditTarget | undefined> {
+): Promise<(CreditTarget & {
+    project_id: string | null;
+    status: string;
+    invoice_type: string | null;
+    is_prepayment: boolean | null;
+    finalized_at: string | null;
+    total_amount: number | string;
+    credit_applied: number | string | null;
+}) | undefined> {
     if (!clientId) return undefined;
     return tenantDb(conn, tenant).table('invoices')
         .where({ invoice_id: invoiceId, client_id: clientId })
-        .first('billing_profile_id', 'currency_code');
+        .first('billing_profile_id', 'currency_code', 'total_amount', 'credit_applied', 'project_id',
+            'status', 'invoice_type', 'is_prepayment', 'finalized_at');
 }
 
 function activeCreditRows(
@@ -136,7 +145,7 @@ export async function getAvailableCredit(
     return Number(row?.total ?? 0);
 }
 
-/** Available tracking balance for an invoice before invoice-specific headroom and policy checks. */
+/** Tracking balance for an invoice before headroom and policy checks. */
 export async function getInvoiceAvailableCredit(
     conn: Knex | Knex.Transaction,
     tenant: string,
