@@ -373,6 +373,9 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     }),
   });
 
+  const DEACTIVATION_CONFLICT =
+    'The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.';
+
   const commonExtensions = {
     'x-tenant-scoped': true,
     'x-auth-source': 'middleware API-key presence + request context requirement in controller',
@@ -454,7 +457,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       + 'is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted '
       + 'and silently ignored by the billing engine. A request that repeats the stored values of an existing '
       + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. '
-      + 'Changing is_active updates the invoicing schedule the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.',
+      + 'Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: UpdateContractLineBody } },
@@ -471,6 +474,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
       403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
+      409: { description: `Target ID belongs to a contract template line, or: ${DEACTIVATION_CONFLICT}`, schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -521,7 +525,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/bulk',
     summary: 'Bulk update contract lines',
-    description: 'Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id. Requires billing:update.',
+    description: 'Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id. Changing is_active can be refused (409) as in PUT /api/v1/contract-lines/{id}/activation; rows before the refused one stay updated. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkUpdateContractLinesBody } },
@@ -530,6 +534,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
       403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
+      409: { description: DEACTIVATION_CONFLICT, schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -701,7 +706,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/activation',
     summary: 'Set contract line activation',
-    description: 'Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.',
+    description: 'Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: ActivationBody } },
@@ -710,6 +715,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
       403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
+      409: { description: DEACTIVATION_CONFLICT, schema: ContractLineCodedError },
       500: { description: 'Request context missing or activation business-rule failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,

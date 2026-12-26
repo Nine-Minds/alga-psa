@@ -27,6 +27,14 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({ id: zOpenApi.string().guid() }),
   );
 
+  const RemoveContractLineQuery = registry.registerSchema(
+    'RemoveContractLineQuery',
+    zOpenApi.object({
+      discard_unbilled_periods: zOpenApi.enum(['true', 'false']).optional()
+        .describe('true removes the line without invoicing its finished service periods. Their fees are given up for good.'),
+    }),
+  );
+
   const ClientListQuery = registry.registerSchema(
     'ClientListQuery',
     zOpenApi.object({
@@ -1167,17 +1175,17 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/client-contract-lines/{id}',
     summary: 'Unassign contract line from client',
-    description: 'A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.',
+    description: 'A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
-    request: { params: ClientContractLineIdParam },
+    request: { params: ClientContractLineIdParam, query: RemoveContractLineQuery },
     responses: {
       204: { description: 'Client contract line unassigned.', emptyBody: true },
-      400: { description: 'Invalid assignment id format.', schema: ApiError },
+      400: { description: 'Invalid assignment id format or query parameter.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
       403: { description: 'Permission denied: billing:delete is required.', schema: ApiError },
       404: { description: 'Client contract line not found.', schema: ApiError },
-      409: { description: 'Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).', schema: ApiError },
+      409: { description: 'Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).', schema: ApiError },
       500: { description: 'Unexpected failure.', schema: ApiError },
     },
     extensions: {
