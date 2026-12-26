@@ -3437,6 +3437,8 @@
       "subcategory": "subkategorie",
       "client": "kliënt",
       "contact": "kontakpersoon",
+      "location": "ligging",
+      "billingProfile": "faktureringsprofiel",
       "dueDate": "sperdatum",
       "responseState": "antwoordstatus",
       "closedAt": "sluitingstyd",
