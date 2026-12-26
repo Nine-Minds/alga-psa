@@ -744,8 +744,8 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | Save outbound email settings and email providers, or connect, reconnect or resync an IMAP mailbox | `ticket_settings:update` |
 | Manage sender addresses | `settings:update` |
 | Notifications and email templates | `settings:read` to view, `settings:update` to change |
-| RMM, Entra, Microsoft, Google, Teams and Hudu integrations | `system_settings:read` to view, `system_settings:update` to change |
-| NinjaOne and Huntress | `settings:read` and `settings:update` |
+| RMM (including the Huntress settings screen), Entra, Microsoft, Google, Teams and Hudu integrations | `system_settings:read` to view, `system_settings:update` to change |
+| NinjaOne | `settings:read` and `settings:update` |
 | QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage` |
 
 **Other settings and admin pages**
