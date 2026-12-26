@@ -12,6 +12,9 @@ import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigratio
 import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
 import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 
+/** Records named by a code or a word instead of an id, and the packaged field it is in. The UUID-only ledger keeps a surrogate for them. */
+export const NATURAL_KEYS: Partial<Record<AmpEntityType, string>> = { tax_regions: 'code', attribute_definitions: 'name' };
+
 /**
  * Shared state for one application run. Reference resolution goes through the
  * identity ledger — package_record_id → staged source key → applied target —
@@ -81,6 +84,16 @@ export class ApplierContext {
     }
     this.baselineRows.set(table, rows);
     return rows;
+  }
+
+  private readonly tableColumns = new Map<string, Promise<Record<string, Knex.ColumnInfo>>>();
+
+  /** The columns of a table here, read once per run. */
+  columns(trx: Knex, table: string): Promise<Record<string, Knex.ColumnInfo>> {
+    let columns = this.tableColumns.get(table);
+    // A builder runs again whenever it is awaited; a promise does not.
+    if (!columns) this.tableColumns.set(table, columns = Promise.resolve(trx(table).columnInfo() as unknown as Promise<Record<string, Knex.ColumnInfo>>));
+    return columns;
   }
 
   private actor: Awaited<ReturnType<typeof getUserWithRoles>> | undefined;
@@ -194,8 +207,9 @@ export class ApplierContext {
       entityType,
       sourceRecordId: staged.source_record_id,
     });
-    const targetId = mapping && entityType === 'tax_regions'
-      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload).code
+    const naturalKey = NATURAL_KEYS[entityType];
+    const targetId = mapping && naturalKey
+      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload)[naturalKey]
       : mapping?.targetEntityId ?? null;
     this.referenceCache.set(cacheKey, targetId);
     return targetId;

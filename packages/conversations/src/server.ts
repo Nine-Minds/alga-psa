@@ -1,0 +1,23 @@
+/**
+ * Server-only entry of the conversation engine (knex). Client code imports
+ * `@alga-psa/conversations`, which carries types and constants only.
+ *
+ * Importing it registers the Community conversation kind and `ticket-conversations`
+ * participation. It opens no connection. The owner's access provider is registered by the owning
+ * package (`@alga-psa/tickets/lib/conversations/registerTicketConversationAccess`); without one
+ * every record is denied.
+ */
+import { INTERNAL_CONVERSATION_KIND, registerConversationKind } from './kinds';
+import './participation';
+
+registerConversationKind(INTERNAL_CONVERSATION_KIND);
+
+export * from './types';
+export * from './errors';
+export * from './kinds';
+export * from './access';
+export * from './gate';
+export * from './conversations';
+export {
+  TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
+} from './participation';

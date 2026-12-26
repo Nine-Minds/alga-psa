@@ -34,6 +34,10 @@ spec:
         {{- if .Values.vaultAgent.enabled }}
         vault.hashicorp.com/agent-inject: "true"
         vault.hashicorp.com/role: "{{ .Values.vaultAgent.role }}"
+        {{- if .Values.vaultAgent.injectToken }}
+        # Keeps a current token at /vault/secrets/token for VAULT_TOKEN_FILE.
+        vault.hashicorp.com/agent-inject-token: "true"
+        {{- end }}
         vault.hashicorp.com/agent-inject-secret-service: "{{ .Values.vaultAgent.secretPath }}"
         vault.hashicorp.com/agent-inject-secret-shared: "{{ .Values.vaultAgent.sharedSecretPath }}"
         vault.hashicorp.com/agent-inject-template-service: |
@@ -229,7 +233,10 @@ spec:
             - name: VAULT_ADDR
               value: "{{ .Values.secretsProvider.vault.addr }}"
             {{- end }}
-            {{- if and .Values.secretsProvider.vault.tokenSecret.name .Values.secretsProvider.vault.tokenSecret.key }}
+            {{- if and .Values.vaultAgent.enabled .Values.vaultAgent.injectToken }}
+            - name: VAULT_TOKEN_FILE
+              value: /vault/secrets/token
+            {{- else if and .Values.secretsProvider.vault.tokenSecret.name .Values.secretsProvider.vault.tokenSecret.key }}
             - name: VAULT_TOKEN
               valueFrom:
                 secretKeyRef:

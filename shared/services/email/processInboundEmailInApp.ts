@@ -845,12 +845,13 @@ async function cmTokenIsRequesterThread(tenantId: string, metadata: unknown): Pr
 async function resolveReplyTargetFromComment(params: {
   tenantId: string;
   commentId: string;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<{ ticketId: string; threadId: string; parentCommentId: string; namedConversation?: true } | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
-    const source = await db.table('comments')
-      .select('ticket_id as ticketId', 'thread_id as threadId')
-      .where({ comment_id: params.commentId })
-      .first();
+    const sourceQuery = db.table('comments')
+      .select('comments.ticket_id as ticketId', 'comments.thread_id as threadId', 'thread.conversation_id as conversationId')
+      .where({ 'comments.comment_id': params.commentId });
+    db.tenantJoin(sourceQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
+    const source = await sourceQuery.first();
 
     if (!source?.ticketId || !source?.threadId) {
       return null;
@@ -868,6 +869,7 @@ async function resolveReplyTargetFromComment(params: {
           ticketId: source.ticketId,
           threadId: source.threadId,
           parentCommentId: latest.parentCommentId,
+          ...(source.conversationId ? { namedConversation: true as const } : {}),
         }
       : null;
   });
@@ -876,10 +878,10 @@ async function resolveReplyTargetFromComment(params: {
 async function resolveReplyTargetFromCommentThread(params: {
   tenantId: string;
   threadId: string;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<ReplyTarget | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const thread = await db.table('comment_threads')
-      .select('ticket_id as ticketId', 'thread_id as threadId')
+      .select('ticket_id as ticketId', 'thread_id as threadId', 'conversation_id as conversationId')
       .where({ thread_id: params.threadId })
       .first();
 
@@ -894,6 +896,17 @@ async function resolveReplyTargetFromCommentThread(params: {
       .orderBy('comment_id', 'desc')
       .first();
 
+    // A named thread stays a match even with no comment left: "no match" would let the message
+    // fall through to another thread or a new ticket instead of being quarantined.
+    if (thread.conversationId) {
+      return {
+        ticketId: thread.ticketId,
+        threadId: thread.threadId,
+        parentCommentId: latest?.parentCommentId ?? null,
+        namedConversation: true,
+      };
+    }
+
     return latest?.parentCommentId
       ? {
           ticketId: thread.ticketId,
@@ -905,7 +918,13 @@ async function resolveReplyTargetFromCommentThread(params: {
 }
 
 type OutboundLogRow = { threadId: string | null; entityType: string | null; entityId: string | null };
-type ReplyTarget = { ticketId: string; threadId: string | null; parentCommentId: string | null };
+type ReplyTarget = {
+  ticketId: string;
+  threadId: string | null;
+  parentCommentId: string | null;
+  /** The matched thread belongs to a named conversation: quarantine, never write. */
+  namedConversation?: true;
+};
 
 // LEVERAGE: friction rfc-lookup-forms-bracketed — rfcMessageIdLookupForms yields bare + raw forms, but
 // email_sending_logs stores the bracketed header value, so callers re-derive the bracketed variant.
@@ -1024,7 +1043,7 @@ async function resolveReplyTargetFromReferences(params: {
 async function resolveReplyTargetFromProviderThreadId(params: {
   tenantId: string;
   providerThreadId?: string | null;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<ReplyTarget | null> {
   const providerThreadId = params.providerThreadId?.trim();
   if (!providerThreadId) {
     return null;
@@ -1634,7 +1653,21 @@ export async function processInboundEmailInApp(
     authorizedRequesterClientId?: string;
     /** The audience the answered notification was sent with, when its reply token recorded one. */
     notificationAudience?: CommentAudience | null;
+    namedConversation?: boolean;
   }): Promise<ProcessInboundEmailInAppResult | null> => {
+    // First, for every sender: a native match on a named conversation's thread is quarantined
+    // before dedupe, reopen, new-ticket reroute, watch list or internal-thread retargeting.
+    if (params.namedConversation) {
+      return quarantined({
+        reason: 'reply_to_named_conversation',
+        ticketId: params.ticketId,
+        matchedBy: params.matchedBy,
+        securityEvent: {
+          name: 'inbound_reply_to_named_conversation',
+          details: { tenantId, providerId, ticketId: params.ticketId, emailId: emailData.id, matchedBy: params.matchedBy },
+        },
+      });
+    }
     let matchedSenderContact: Awaited<ReturnType<typeof resolveSenderContact>> | undefined;
     if (params.authorizedRequesterContactId) {
       try {
@@ -2325,6 +2358,7 @@ export async function processInboundEmailInApp(
           authorizedRequesterContactId,
           authorizedRequesterClientId,
           notificationAudience: readNotificationAudience(match.metadata),
+          namedConversation: replyTarget?.namedConversation,
         });
         if (handled) {
           return handled;
@@ -2352,6 +2386,7 @@ export async function processInboundEmailInApp(
   let threadedTicketId: string | null = null;
   let threadedParentCommentId: string | null = null;
   let threadedThreadId: string | null = null;
+  let threadedNamedConversation = false;
   if (!rerouteToNewTicket) {
     if (diagnostics) {
       diagnostics.threading.headerLookupAttempted = true;
@@ -2381,6 +2416,7 @@ export async function processInboundEmailInApp(
         threadedTicketId = threadTarget.ticketId;
         threadedParentCommentId = threadTarget.parentCommentId;
         threadedThreadId = threadTarget.threadId;
+        threadedNamedConversation = Boolean(threadTarget.namedConversation);
         if (diagnostics) {
           diagnostics.threading.headerLookupMatched = true;
           diagnostics.threading.headerLookupMissReason = null;
@@ -2434,6 +2470,7 @@ export async function processInboundEmailInApp(
       matchedBy: 'thread_headers',
       parentCommentId: threadedParentCommentId,
       threadId: threadedThreadId,
+      namedConversation: threadedNamedConversation,
     });
     if (handled) {
       return handled;

@@ -49,7 +49,7 @@ export function CardHeader({
   return (
     <div
       ref={ref}
-      className={`flex flex-col space-y-1.5 p-6 ${className ?? ''}`}
+      className={`flex flex-col space-y-title p-card-header ${className ?? ''}`}
       {...props}
     />
   );
@@ -60,7 +60,7 @@ export function CardContent({
   ref,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }) {
-  return <div ref={ref} className={`p-6 pt-0 ${className ?? ''}`} {...props} />;
+  return <div ref={ref} className={`p-card pt-0 ${className ?? ''}`} {...props} />;
 }
 
 export function CardTitle({
@@ -99,7 +99,7 @@ export function CardFooter({
   return (
     <div
       ref={ref}
-      className={`flex items-center gap-2 p-6 pt-0 ${className ?? ''}`}
+      className={`flex items-center gap-2 p-card pt-0 ${className ?? ''}`}
       {...props}
     />
   );

@@ -165,8 +165,8 @@ describe('PhaseTaskImportDialog agent mapping', () => {
 
     // Upload → mapping (headers auto-map to task_name / assigned_to).
     const file = new File([CSV], 'tasks.csv', { type: 'text/csv' });
-    // jsdom's File has no Blob.text(), which the dialog reads the upload with.
-    Object.defineProperty(file, 'text', { value: async () => CSV });
+    // jsdom's File has no Blob.arrayBuffer(), which the dialog reads the upload with.
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => new TextEncoder().encode(CSV).buffer });
     fireEvent.change(document.getElementById('phase-task-csv-upload') as HTMLInputElement, {
       target: { files: [file] },
     });

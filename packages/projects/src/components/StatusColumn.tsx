@@ -401,7 +401,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                 disabled={isAddingTask || !selectedPhase}
                 tooltipText={t('projectDetail.addTask', 'Add task')}
                 tooltip={true}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
+                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 !p-0 !min-w-0' : '!w-6 !h-6 !min-h-0 !p-0 !min-w-0'}
                 data-project-tree-data={JSON.stringify(projectTreeData)}
               >
                 <Plus className={zoomLevel <= 30 ? 'w-3 h-3 text-white' : 'w-4 h-4 text-white'} />
@@ -425,7 +425,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                     ? t('projectDetail.showColumn', 'Show column')
                     : t('projectDetail.hideColumn', 'Hide column')}
                   tooltip={true}
-                  className={`${zoomLevel <= 30 ? '!w-5 !h-5' : '!w-6 !h-6'} !p-0 !min-w-0 text-gray-400 hover:text-gray-600`}
+                  className={`${zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0' : '!w-6 !h-6 !min-h-0'} !p-0 !min-w-0 text-gray-400 hover:text-gray-600`}
                 >
                   {isRevealedHidden
                     ? <Eye className={zoomLevel <= 30 ? 'w-3 h-3' : 'w-3.5 h-3.5'} />

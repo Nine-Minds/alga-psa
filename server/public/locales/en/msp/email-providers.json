@@ -1237,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Sender is not on the ticket",
       "reply_outside_sender_audience": "Reply outside the notification audience",
+      "reply_to_named_conversation": "Reply to a named conversation",
       "co_managed_token_refused": "Co-managed reply link refused",
       "co_managed_token_unserved": "Co-managed thread not accepted here",
       "co_managed_sender_unauthenticated": "Co-managed sender not verified"

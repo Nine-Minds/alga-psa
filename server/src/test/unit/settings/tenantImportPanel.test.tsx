@@ -138,6 +138,21 @@ describe('the screens of a full tenant import', () => {
     await waitFor(() => expect(button('tenant-import-start-button')!.disabled).toBe(true));
   });
 
+  it('says how many clocks arrive paused and what starts one again, in the review and after it', async () => {
+    const paused: TransferGap = { category: 'changed', code: 'ARRIVES_PAUSED', entity: 'tickets', count: 3, reason: 'deferred', detail: 'server prose' };
+    await show('review', { review: review({ gaps: [...gaps, paused], reminders: ['Remind the team'] }) });
+    expect(said()).toContain('Tickets (3)');
+    expect(said()).toContain('on the day a ticket is due: Remind the team.');
+    cleanup();
+    await show('partial', { review: review(), report: { ...report, gaps: [...gaps, paused], adjustments: { PROJECT_RENUMBERED: ['PRJ-1 → PRJ-7'], ASSET_PREFIX_TAKEN: ['Acme: ACM'] } } });
+    expect(said()).toContain('whose SLA clock arrived paused (3)');
+    expect(said()).toContain('PRJ-1 → PRJ-7');
+    expect(said()).toContain('Acme: ACM');
+    cleanup();
+    await show('review', { review: review() });
+    expect(said()).not.toContain('on the day a ticket is due');
+  });
+
   it('offers no action to somebody who may only read', async () => {
     await show('review', { review: review(), canManage: false });
     expect(button('tenant-import-start-button')).toBeNull();

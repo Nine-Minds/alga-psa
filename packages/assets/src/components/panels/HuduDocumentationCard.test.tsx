@@ -89,7 +89,7 @@ describe('HuduDocumentationCard (T255)', () => {
     );
 
     expect(html).toContain('<section id="hudu-doc-card"');
-    expect(html).toContain('p-4');
+    expect(html).toContain('p-tile');
     expect(html).not.toContain('class="bg-white"');
   });
 

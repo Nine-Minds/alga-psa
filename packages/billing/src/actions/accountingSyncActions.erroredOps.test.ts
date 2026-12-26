@@ -7,9 +7,12 @@ const listErroredMock = vi.hoisted(() => vi.fn());
 const enqueueMock = vi.hoisted(() => vi.fn());
 const getByIdMock = vi.hoisted(() => vi.fn());
 const batchSelectMock = vi.hoisted(() => vi.fn());
+const grants = vi.hoisted(() => new Set<string>());
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => grants.has(`${resource}:${action}`))
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: (name: string) => builder(currentTables[name] ?? []) })),
   tenantDb: tenantDbMock,
@@ -61,6 +64,10 @@ const target = { integration: { adapterType: 'quickbooks_online', targetRealm: '
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('EDITION', 'ee');
+  grants.clear();
+  for (const action of ['catalog_read', 'connections_manage', 'mappings_manage', 'exports_execute']) {
+    grants.add(`accounting_integrations:${action}`);
+  }
   resolveSyncTargetMock.mockResolvedValue(target);
   resolveGuardedMock.mockResolvedValue({ status: 'ready', target });
   enqueueMock.mockResolvedValue({ op_id: 'op-1' });
@@ -135,6 +142,47 @@ describe('getErroredSyncOperations', () => {
     for (const r of rows) {
       expect(r.displayName ?? '').not.toMatch(UUID_RE);
     }
+  });
+
+  const grantOnly = (...actions: string[]) => {
+    grants.clear();
+    for (const action of actions) grants.add(`accounting_integrations:${action}`);
+  };
+  const list = () => (getErroredSyncOperations as any)(USER, { tenant: TENANT }, {});
+
+  const expectNoRead = () => {
+    expect(resolveSyncTargetMock).not.toHaveBeenCalled();
+    expect(listErroredMock).not.toHaveBeenCalled();
+    expect(tenantDbMock).not.toHaveBeenCalled();
+  };
+
+  it('refuses a catalog_read-only user before reading anything', async () => {
+    grantOnly('catalog_read');
+    listErroredMock.mockResolvedValue([op({})]);
+    mockTables({});
+
+    await expect(list()).rejects.toThrow('Forbidden');
+    expectNoRead();
+  });
+
+  it('returns document numbers, error text and batch ids to an exports_execute-only user', async () => {
+    grantOnly('exports_execute');
+    listErroredMock.mockResolvedValue([op({})]);
+    mockTables({
+      invoices: [{ invoice_id: 'bbbbbbbb-0000-0000-0000-000000000001', invoice_number: 'INV-1', invoice_type: 'standard' }],
+      accounting_export_lines: [{ document_id: 'bbbbbbbb-0000-0000-0000-000000000001', export_type: 'invoice', batch_id: 'batch-1', queued_at: '2026-01-02' }]
+    });
+
+    expect(await list()).toEqual([
+      expect.objectContaining({ displayName: 'INV-1', lastError: 'boom', batchId: 'batch-1' })
+    ]);
+  });
+
+  it('refuses a user with no accounting grants', async () => {
+    grantOnly();
+
+    await expect(list()).rejects.toThrow('Forbidden');
+    expectNoRead();
   });
 
   it('returns nothing when no target resolves (badge is 0 too)', async () => {

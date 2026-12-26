@@ -289,3 +289,33 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   the top bar, and other record pages call `useRecordCrumb`
   (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
   crumb is plain text when a later crumb has the same target (operator review, 2026-12-22).
+
+---
+
+## ui-size-steps — friction
+
+- **What:** Shared controls had fixed heights and paddings (`h-10`, `h-[38px]`, `p-6`), so buttons
+  and fields differed by 2 to 4 px and screens overrode them one by one. Gaps between things were picked
+  per screen.
+- **Root cause (wrong layer):** there was no shared name for a size or a gap. A screen could only
+  write a number, and changing the density meant editing every screen.
+- **Where:** `packages/ui/src/lib/uiSizes.ts` (names), `server/src/app/globals.css` (values),
+  `packages/ui/src/components/SettingsSection.tsx` (settings layout).
+- **Gate:** friction. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#sizes-and-spacing`).
+- **Decisions:**
+  - Variables carry the `--ui-` prefix so they can't collide with the theme's `--color-*` or with
+    names a third-party stylesheet uses.
+  - One list of names feeds the Tailwind config and tailwind-merge. Without it, `cn` keeps both
+    `h-control` and a caller's `h-8`.
+  - Tailwind emits named values after numbered ones. In components that join classes as text the
+    shared size therefore wins over a caller's number. Those joins stay as they are: moving them to
+    `cn` would revive about 100 overrides that have no effect today.
+  - Card and tile padding is one shorthand (`p-card`, `p-tile`), so a caller's `pt-0` still wins.
+  - One set of values. A second, roomier set for pages not reworked yet was built and removed: it
+    needed a list of pages, a prop on `Dialog` and an attribute on every shell part, and it kept
+    two looks alive.
+- **Axis-2 (how to land):** **staged-migration.** Shared controls and shells first, for every page
+  at once, then each page's own gaps.
+- **Status:** landed in card 1 of the UI tightening series with five screens. What is left is under
+  "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.

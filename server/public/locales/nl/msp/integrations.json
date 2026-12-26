@@ -173,6 +173,189 @@
           "taxCodes": "Belastingcodes",
           "paymentTerms": "Betalingsvoorwaarden",
           "discounts": "Kortingen"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Klantkoppeling toevoegen",
+            "externalColumn": "QuickBooks-klant",
+            "addTitle": "QuickBooks-klantkoppeling toevoegen",
+            "editTitle": "QuickBooks-klantkoppeling bewerken",
+            "deleteTitle": "Klantkoppeling verwijderen"
+          },
+          "itemsServices": {
+            "addButton": "Artikelkoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "QuickBooks-artikelkoppeling toevoegen",
+            "editTitle": "QuickBooks-artikelkoppeling bewerken",
+            "deleteTitle": "Artikelkoppeling verwijderen"
+          },
+          "discounts": {
+            "description": "Kies het QuickBooks-artikel waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "QuickBooks-kortingskoppeling toevoegen",
+            "editTitle": "QuickBooks-kortingskoppeling bewerken",
+            "externalField": "QuickBooks-artikelnaam",
+            "helpText": "Voer de naam in van het QuickBooks-artikel waaronder kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen"
+          },
+          "taxCodes": {
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "QuickBooks-belastingcode",
+            "addTitle": "QuickBooks-belastingcodekoppeling toevoegen",
+            "editTitle": "QuickBooks-belastingcodekoppeling bewerken",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          },
+          "paymentTerms": {
+            "addButton": "Betalingsvoorwaardenkoppeling toevoegen",
+            "externalColumn": "QuickBooks-betalingsvoorwaarde",
+            "addTitle": "QuickBooks-betalingsvoorwaardenkoppeling toevoegen",
+            "editTitle": "QuickBooks-betalingsvoorwaardenkoppeling bewerken",
+            "deleteTitle": "Betalingsvoorwaardenkoppeling verwijderen"
+          }
+        },
+        "alga": {
+          "client": "Alga-klant",
+          "service": "Alga-service",
+          "discount": "Alga-korting",
+          "taxRegion": "Alga-belastingregio",
+          "paymentTerm": "Alga-betalingsvoorwaarde",
+          "automaticDiscounts": "Automatische contractkortingen",
+          "product": "[Product] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Koppel Alga-klanten aan contactnamen in Xero. De contactnaam verschijnt in de kolom \"ContactName\" van de CSV-export.",
+            "addButton": "Klantkoppeling toevoegen",
+            "externalColumn": "Xero-contact",
+            "addTitle": "Xero-contactkoppeling toevoegen",
+            "editTitle": "Xero-contactkoppeling bewerken",
+            "externalField": "Xero-contactnaam",
+            "helpText": "Voer de exacte contactnaam in zoals deze in Xero wordt weergegeven.",
+            "deleteTitle": "Klantkoppeling verwijderen"
+          },
+          "itemsServices": {
+            "description": "Koppel Alga-services aan voorraadartikelcodes in Xero. De artikelcode verschijnt in de kolom \"InventoryItemCode\" van de CSV-export.",
+            "addButton": "Artikelkoppeling toevoegen",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Xero-artikelkoppeling toevoegen",
+            "editTitle": "Xero-artikelkoppeling bewerken",
+            "externalField": "Xero-artikelcode",
+            "helpText": "Voer de artikelcode uit Xero in (te vinden onder Products and Services).",
+            "deleteTitle": "Artikelkoppeling verwijderen"
+          },
+          "discounts": {
+            "description": "Kies de Xero-artikelcode waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Xero-kortingskoppeling toevoegen",
+            "editTitle": "Xero-kortingskoppeling bewerken",
+            "externalField": "Xero-artikelcode",
+            "helpText": "Voer de artikelcode uit Xero in waaronder kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen"
+          },
+          "taxCodes": {
+            "description": "Koppel Alga-belastingregio's aan belastingtypen in Xero. Het belastingtype verschijnt in de kolom \"TaxType\" van de CSV-export. U vindt de belastingtypen in Xero onder Settings → Tax Rates.",
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "Xero-belastingtype",
+            "addTitle": "Xero-belastingtypekoppeling toevoegen",
+            "editTitle": "Xero-belastingtypekoppeling bewerken",
+            "helpText": "Voer de belastingtypecode uit Xero in (bijvoorbeeld OUTPUT2, ZERORATEDINPUT, TAX001). U vindt deze in Xero onder Settings → Tax Rates.",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Koppel Alga-services aan QuickBooks-artikelen. Artikelen worden live geladen uit het verbonden QuickBooks-bedrijf.",
+            "addButton": "Artikelkoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Live QuickBooks-artikelkoppeling toevoegen",
+            "editTitle": "Live QuickBooks-artikelkoppeling bewerken",
+            "helpText": "Kies het QuickBooks-artikel dat moet worden gebruikt bij het exporteren van deze service.",
+            "deleteTitle": "Artikelkoppeling verwijderen"
+          },
+          "taxCodes": {
+            "description": "Koppel Alga-belastingregio's aan belastingcodes uit het verbonden QuickBooks-bedrijf.",
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "QuickBooks-belastingcode",
+            "addTitle": "Live QuickBooks-belastingkoppeling toevoegen",
+            "editTitle": "Live QuickBooks-belastingkoppeling bewerken",
+            "helpText": "Selecteer de QuickBooks-belastingcode die voor deze Alga-belastingregio moet worden geëxporteerd.",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          },
+          "paymentTerms": {
+            "description": "Koppel Alga-betalingsvoorwaarden aan betalingsvoorwaarden uit het verbonden QuickBooks-bedrijf.",
+            "addButton": "Betalingsvoorwaardenkoppeling toevoegen",
+            "externalColumn": "QuickBooks-betalingsvoorwaarde",
+            "addTitle": "Live QuickBooks-betalingsvoorwaardenkoppeling toevoegen",
+            "editTitle": "Live QuickBooks-betalingsvoorwaardenkoppeling bewerken",
+            "helpText": "Selecteer de QuickBooks-betalingsvoorwaarde die overeenkomt met deze Alga-betalingsvoorwaarde.",
+            "deleteTitle": "Betalingsvoorwaardenkoppeling verwijderen"
+          },
+          "discounts": {
+            "description": "Kies het QuickBooks-artikel waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Live QuickBooks-kortingskoppeling toevoegen",
+            "editTitle": "Live QuickBooks-kortingskoppeling bewerken",
+            "helpText": "Selecteer het QuickBooks-artikel waaronder kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Koppel elke Alga-service aan een doel in Xero. Met \"Xero-artikel\" wordt de artikelcode (ItemCode) uit uw catalogus Products and Services verzonden. \"Xero-opbrengstrekening\" is bedoeld voor organisaties die zonder artikelen factureren: regels worden alleen met de rekeningcode (AccountCode) verzonden. Artikelcodes en rekeningcodes zijn verschillende begrippen in Xero: een waarde zoals 200 kan in beide catalogi voorkomen. Kies daarom expliciet het doeltype. U kunt in de metadata-JSON naar trackingcategorieën verwijzen met `tracking`.",
+            "addButton": "Servicekoppeling toevoegen",
+            "externalColumn": "Xero-doel",
+            "addTitle": "Live Xero-servicekoppeling toevoegen",
+            "editTitle": "Live Xero-servicekoppeling bewerken",
+            "externalField": "Xero-artikel of -rekening",
+            "helpText": "Artikelcodes en rekeningcodes zijn verschillende begrippen in Xero: een artikel komt uit Products and Services, terwijl een opbrengstrekening uit het rekeningschema komt. Kies eerst het doeltype en vervolgens het record. De optionele metadata-JSON kan {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} bevatten; bij artikelkoppelingen kunt u ook {\"accountCode\":\"200\"} instellen.",
+            "deleteTitle": "Servicekoppeling verwijderen",
+            "invalidNotice": "Deze koppeling komt niet meer overeen met een bruikbaar record in de verbonden Xero-organisatie. Kies een geldig Xero-artikel of schakel expliciet over naar een Xero-opbrengstrekening. De koppeling wordt niet automatisch omgezet."
+          },
+          "discounts": {
+            "description": "Kies waar automatische contractkortingen in Xero worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen Xero-artikel of -opbrengstrekening nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "Xero-doel",
+            "addTitle": "Live Xero-kortingskoppeling toevoegen",
+            "editTitle": "Live Xero-kortingskoppeling bewerken",
+            "helpText": "Kies het Xero-artikel of de Xero-opbrengstrekening waaronder kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen",
+            "invalidNotice": "Deze koppeling komt niet meer overeen met een bruikbaar record in de verbonden Xero-organisatie. Kies een geldig Xero-artikel of een geldige Xero-opbrengstrekening."
+          },
+          "taxCodes": {
+            "description": "Koppel Alga-belastingregio's aan belastingtypen uit de standaard verbonden Xero-organisatie.",
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "Xero-belastingtype",
+            "addTitle": "Live Xero-belastingkoppeling toevoegen",
+            "editTitle": "Live Xero-belastingkoppeling bewerken",
+            "helpText": "Selecteer het Xero-belastingtype dat voor deze Alga-belastingregio moet worden geëxporteerd.",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          },
+          "target": {
+            "label": "Koppelen aan",
+            "item": "Xero-artikel",
+            "account": "Xero-opbrengstrekening",
+            "itemOption": "Artikel · {{name}}",
+            "accountOption": "Opbrengstrekening · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Koppeling voor {{algaName}} ↔ {{externalName}} verwijderen?",
+          "algaOnly": "Koppeling voor {{algaName}} verwijderen?",
+          "externalOnly": "Koppeling ↔ {{externalName}} verwijderen?",
+          "unnamed": "Koppeling verwijderen?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Koppeling voor {{algaName}} ↔ {{externalName}} verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+          "algaOnly": "Koppeling voor {{algaName}} verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+          "externalOnly": "Koppeling ↔ {{externalName}} verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+          "unnamed": "Koppeling verwijderen? Deze actie kan niet ongedaan worden gemaakt."
+        },
+        "deleteDiscountMessage": {
+          "named": "De kortingskoppeling ↔ {{externalName}} verwijderen? Facturen met automatische kortingen kunnen pas weer worden geëxporteerd als er een nieuwe koppeling is toegevoegd.",
+          "unnamed": "De kortingskoppeling verwijderen? Facturen met automatische kortingen kunnen pas weer worden geëxporteerd als er een nieuwe koppeling is toegevoegd."
         }
       },
       "adjustmentMappings": {
@@ -787,7 +970,9 @@
         "pendingCreate": "Goedgekeurde nieuwe klanten ({{count}}) worden door deze expliciete synchronisatie gemaakt. Geplande synchronisaties kunnen ze niet maken.",
         "previewPrompt": "Bekijk de wijzigingen voor deze klant voordat er iets wordt weggeschreven.",
         "remainingStarted": "Synchronisatie gestart voor de resterende {{count}} klanten.",
-        "started": "Synchronisatie gestart voor {{client}}."
+        "started": "Synchronisatie gestart voor {{client}}.",
+        "unnamedClient": "Gekoppelde klant",
+        "sharedDirectoryContext": "Gedeelde map · {{count}} klanten"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +1005,134 @@
         "showNames": "Namen tonen",
         "summary": "{{count}} identiteiten gecontroleerd om {{time}}. Er is niets gewijzigd.",
         "summaryNoTime": "{{count}} identiteiten gecontroleerd. Er is niets gewijzigd.",
-        "title": "Wat deze synchronisatie zou doen"
+        "title": "Wat deze synchronisatie zou doen",
+        "unnamedPerson": "Directorygebruiker",
+        "unnamedClient": "Gekoppelde klant",
+        "sharedDirectoryBadge": "Gedeelde map · {{count}} klanten",
+        "clientIdentityCount": "{{count}} identiteiten",
+        "showDetails": "Details tonen",
+        "hideDetails": "Details verbergen",
+        "incompleteSnapshotNotice": "Het lezen van de directory was onvolledig. Betrokken toewijzingsbeslissingen zijn uitgesteld en er worden geen contactpersonen op inactief gezet door ontbrekende gegevens.",
+        "reasons": {
+          "noMatchingRule": "Komt niet overeen met klantregels",
+          "guestUser": "Gastaccount",
+          "unlicensed": "Geen Microsoft-licentie",
+          "excludedGroup": "In uitgesloten groep",
+          "notInIncludeGroup": "Niet in vereiste groep",
+          "excludedPattern": "Komt overeen met uitsluitingspatroon",
+          "accountDisabled": "Uitgeschakeld in Entra",
+          "accountDeleted": "Verwijderd in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Alle in aanmerking komende gebruikers",
+          "group": "Groep: {{value}}",
+          "unnamedGroupOne": "Geconfigureerde directorygroep",
+          "unnamedGroupMany": "{{count}} geconfigureerde directorygroepen",
+          "emailDomain": "E-maildomein: {{value}}",
+          "upnSuffix": "UPN-achtervoegsel: {{value}}",
+          "department": "Afdeling: {{value}}",
+          "companyName": "Bedrijf: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Toegang tot bronportaal ingetrokken",
+          "sourcePortalInviteRevokedOne": "1 openstaande portaaluitnodiging ingetrokken",
+          "sourcePortalInviteRevokedMany": "{{count}} openstaande portaaluitnodigingen ingetrokken",
+          "destPortalEnable": "Toegang tot doelportaal ingeschakeld",
+          "destPortalEnableWithRole": "Toegang tot doelportaal ingeschakeld ({{role}})",
+          "destPortalDeny": "Toegang tot doelportaal geweigerd",
+          "destPortalDenyMissingGroup": "Toegang tot doelportaal geweigerd (niet in {{group}})",
+          "destPortalWorkflow": "Doelportaal beheerd via workflow",
+          "destPortalDisabled": "Provisioning van doelportaal uitgeschakeld",
+          "destPortalUnknown": "Toegang tot doelportaal wordt bij synchronisatie bepaald",
+          "withdrawCoManagedInvitation": "Openstaande co-managed-uitnodiging ingetrokken",
+          "revokeCoManagedSeat": "Actieve co-managed-licentieplaats ingetrokken",
+          "legacySeatReviewOne": "1 niet-gekoppelde legacy co-managed-plaats gemarkeerd voor handmatige controle (ongewijzigd gelaten)",
+          "legacySeatReviewMany": "{{count}} niet-gekoppelde legacy co-managed-plaatsen gemarkeerd voor handmatige controle (ongewijzigd gelaten)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Nieuwe en terugkerende gebruikers",
+            "description": "Nieuwe contactpersonen worden aangemaakt, bestaande gekoppeld of terugkerende inactieve contactpersonen heractiveerd bij deze klant.",
+            "createdCount": "{{count}} nieuw",
+            "linkedCount": "{{count}} gekoppeld",
+            "returnedCount": "{{count}} terugkerend",
+            "actionCreate": "Nieuwe contactpersoon",
+            "actionLink": "Bestaande koppelen",
+            "actionReturn": "Terugkerende contactpersoon"
+          },
+          "updates": {
+            "label": "Wijzigingen",
+            "description": "Al gekoppeld aan deze klant met gesynchroniseerde velden die worden bijgewerkt."
+          },
+          "transfers": {
+            "label": "Overdrachten",
+            "description": "Directorygebruikers die wisselen van klant. Beide kanten van de overdracht en de gevolgen voor portaal, uitnodigingen en co-managed-plaatsen worden hieronder getoond.",
+            "incomingCount": "{{count}} inkomend",
+            "outgoingCount": "{{count}} uitgaand"
+          },
+          "exclusions": {
+            "label": "Uitsluitingen",
+            "description": "Eerder gekoppelde contactpersonen die niet meer overeenkomen met deze klant of door filterregels worden uitgesloten.",
+            "deactivatedCount": "{{count}} gedeactiveerd",
+            "retainedCount": "{{count}} actief gehouden"
+          },
+          "departures": {
+            "label": "Uitdiensttredingen",
+            "description": "Gekoppelde contactpersonen van wie het Microsoft-account is uitgeschakeld of verwijderd."
+          },
+          "unchanged": {
+            "label": "Ongewijzigd",
+            "description": "Al gekoppeld aan deze klant zonder gesynchroniseerde wijzigingen."
+          },
+          "ambiguous": {
+            "label": "Beslissing vereist",
+            "description": "Identiteiten die worden vastgehouden voor beoordeling door meerdere overeenkomende contactpersonen of overlappende klantregels."
+          },
+          "ownershipConflictBadge": "Eigendomsconflict",
+          "localAmbiguousBadge": "Meerdere overeenkomende contactpersonen",
+          "priorOwnerHeld": "Huidige toewijzing aan {{client}} blijft ongewijzigd."
+        },
+        "transfers": {
+          "sourceDeactivate": "Bron ({{client}}): contactpersoon wordt als inactief gemarkeerd.",
+          "sourceRetain": "Bron ({{client}}): contactpersoon blijft actief volgens klantbeleid.",
+          "destCreate": "Doel ({{client}}): nieuwe contactpersoon wordt aangemaakt.",
+          "destLink": "Doel ({{client}}): bestaande contactpersoon wordt gekoppeld.",
+          "destAmbiguous": "Doel ({{client}}): meerdere overeenkomende contactpersonen gevonden; overdracht vastgehouden voor beslissing.",
+          "destBlocked": "Doel ({{client}}): overdracht geblokkeerd."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Gedeactiveerd volgens beleid",
+          "retainedBadge": "Actief gehouden voor controle"
+        },
+        "departures": {
+          "disabledBadge": "Uitgeschakeld in Entra",
+          "deletedBadge": "Verwijderd in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Eigendomsconflicten ({{count}})",
+          "conflictsDescription": "Deze gebruikers voldoen aan regels voor meer dan één klant. Er vinden geen eigendomswijzigingen of nieuwe toegangsrechten plaats totdat de regels eenduidig zijn.",
+          "unassignedTitle": "Niet-toegewezen gebruikers ({{count}})",
+          "deferredTitle": "Uitgesteld wegens onvolledige directorygegevens ({{count}})",
+          "deferredDescription": "Vereiste directorygegevens waren niet beschikbaar tijdens deze leesactie. Betrokken gebruikers zijn uitgesteld zonder afgeleide uitdiensttredingen."
+        },
+        "accessConsequences": {
+          "title": "Gevolgen voor co-managed-plaatsen en uitnodigingen",
+          "withdrawInvitations": "In te trekken openstaande co-managed-uitnodigingen: {{count}}",
+          "revokeSeats": "In te trekken actieve co-managed-plaatsen: {{count}}",
+          "legacyReviews": "Niet-gekoppelde legacy co-managed-plaatsen voor handmatige controle (ongewijzigd gelaten): {{count}}",
+          "stateInvited": "Openstaande uitnodiging",
+          "stateActive": "Actieve plaats"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Groepslidmaatschap niet beschikbaar",
+          "incomplete_directory_read": "Onvolledige directory-uitlezing",
+          "incomplete_delta": "Onvolledige deltasynchronisatie",
+          "incomplete_user_facts": "Onvolledige gebruikersgegevens",
+          "unavailable_attribute": "Gebruikerskenmerk niet beschikbaar",
+          "unknown_eligibility_group": "Toegangsgroep niet beschikbaar",
+          "fresh_read_required": "Nieuwe directory-uitlezing vereist",
+          "fallback": "Onvolledige directorygegevens"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +1162,97 @@
         "success": {
           "dismissed": "{{identity}} genegeerd. Het komt bij de volgende synchronisatie niet terug.",
           "resolvedExisting": "Wachtrij-item {{queueItemId}} opgelost naar bestaand contact {{contactNameId}}.",
-          "resolvedNew": "Wachtrij-item {{queueItemId}} opgelost door contact {{contactNameId}} aan te maken."
+          "resolvedNew": "Wachtrij-item {{queueItemId}} opgelost door contact {{contactNameId}} aan te maken.",
+          "resolvedExistingNamed": "{{identity}} is gekoppeld aan {{contact}}.",
+          "resolvedNewNamed": "Nieuwe contactpersoon aangemaakt voor {{identity}}."
         },
-        "title": "Wachtrij voor dubbelzinnige overeenkomsten"
+        "title": "Wachtrij voor dubbelzinnige overeenkomsten",
+        "unnamedPerson": "Directorygebruiker",
+        "unnamedClient": "Gekoppelde klant",
+        "selectedContactFallback": "geselecteerde contactpersoon",
+        "scopedToNamedClient": "Bestaande contactopties zijn beperkt tot {{client}}.",
+        "filters": {
+          "all": "Alle ({{count}})",
+          "conflicts": "Eigendomsconflicten ({{count}})",
+          "access": "Onopgeloste toegang ({{count}})",
+          "incomplete": "Onvolledige afstemmingen ({{count}})",
+          "matches": "Contactovereenkomsten ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Eigendomsconflicten ({{count}})",
+            "description": "Deze directorygebruikers voldeden aan meer dan één klantregel. De bestaande toewijzing blijft ongewijzigd totdat regels of groepslidmaatschappen worden bijgewerkt."
+          },
+          "unresolvedAccess": {
+            "title": "Onopgeloste toegangsitems ({{count}})"
+          },
+          "incomplete": {
+            "title": "Onvolledige afstemmingen ({{count}})",
+            "description": "Portaal- en co-managed-acties die nog in behandeling zijn of aandacht vereisen."
+          },
+          "ambiguousMatches": {
+            "title": "Dubbelzinnige contactovereenkomsten ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Eigendomsconflict",
+          "priorOwnerHeld": "Bestaande toewijzing aan {{client}} blijft ongewijzigd.",
+          "competingClients": "Concurrerende klanten en overeenkomende regels",
+          "correction": "Pas de overlappende partitieregels of het groepslidmaatschap/de kenmerken van deze gebruiker aan en voer de voorvertoning en synchronisatie opnieuw uit. Dit item verdwijnt automatisch zodra de eigenaar uniek is."
+        },
+        "legacySeats": {
+          "badge": "Legacy co-managed-plaats",
+          "stateActive": "Actieve plaats",
+          "stateInvited": "Openstaande uitnodiging",
+          "untouchedReason": "Ongewijzigd gelaten omdat deze legacy-plaats geen geverifieerde contactkoppeling heeft. Entra-synchronisatie trekt nooit plaatsen in op basis van e-mailadres.",
+          "correction": "Controleer deze gebruiker in de co-managed IT-instellingen en koppel de plaats aan een contactpersoon of trek de toegang handmatig in."
+        },
+        "portalConflicts": {
+          "badge": "Portaal-identiteitsconflict",
+          "sources": {
+            "entraSync": "Entra-synchronisatie",
+            "microsoftSignIn": "Microsoft-aanmelding"
+          },
+          "reasons": {
+            "emailConflict": "Het e-mailadres wordt al gebruikt door een ander account.",
+            "oauthLinkConflict": "De Microsoft-aanmeldingsidentiteit is al gekoppeld aan een ander account.",
+            "contactConflict": "Meerdere portaalaccounts zijn gekoppeld aan deze contactpersoon.",
+            "roleConflict": "De geconfigureerde standaardrol voor het klantenportaal kon niet worden gevonden.",
+            "signInConflict": "De Microsoft-aanmeldingsgegevens komen niet overeen met de gekoppelde contactpersoon."
+          },
+          "correction": "Controleer het bestaande gebruikersaccount en de instellingen van het klantenportaal om het conflict op te lossen, synchroniseer opnieuw of laat de gebruiker opnieuw aanmelden."
+        },
+        "retainedExclusion": {
+          "badge": "Uitgesloten contactpersoon actief gehouden",
+          "explanation": "Deze contactpersoon valt niet meer binnen het Entra-synchronisatiebereik van de klant, maar bleef actief volgens het uitsluitingsbeleid.",
+          "correction": "Deactiveer de contactpersoon handmatig indien gewenst, werk de klantregels bij of sluit deze melding."
+        },
+        "triggers": {
+          "transfer": "Overdracht",
+          "departure": "Uitdiensttreding",
+          "exclusion": "Uitsluiting",
+          "overlap": "Eigendomsconflict",
+          "join": "Nieuw",
+          "return": "Terugkeer",
+          "sameOwner": "Wijziging"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Handmatige controle vereist",
+          "statusInProgress": "Bezig",
+          "statusRetrying": "Opnieuw proberen",
+          "statusPending": "In afwachting",
+          "phaseBlock": "Oude toegang blokkeren",
+          "phaseEnable": "Nieuwe toegang inschakelen",
+          "attempts": "Poging {{count}} van {{max}}",
+          "waitingOnBlockPhase": "Wacht tot de intrekking van de brontoegang is voltooid voordat de doeltoegang wordt ingeschakeld.",
+          "nextActionManual": "Automatische pogingen zijn uitgeput. Controleer de foutmelding, los het onderliggende probleem op en start de synchronisatie opnieuw.",
+          "nextActionAutomatic": "De afstemming wordt automatisch opnieuw geprobeerd bij de volgende synchronisatie.",
+          "effects": {
+            "portalAccess": "Afstemming van klantenportaaltoegang",
+            "coManagedSeat": "Afstemming van co-managed-plaats",
+            "pendingLinkPromotion": "Wachtende activatie van contactkoppeling"
+          }
+        }
       },
       "settings": {
         "actions": {

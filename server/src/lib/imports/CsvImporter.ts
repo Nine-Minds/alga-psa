@@ -1,3 +1,4 @@
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { AbstractImporter } from '@/lib/imports/AbstractImporter';
 import type {
   DuplicateDetectionStrategy,
@@ -49,7 +50,7 @@ export class CsvImporter extends AbstractImporter {
     if (Buffer.isBuffer(input) && this.isXlsx(input)) {
       return this.parseXlsx(input);
     }
-    const text = Buffer.isBuffer(input) ? input.toString('utf8') : input;
+    const text = Buffer.isBuffer(input) ? decodeCsvBytes(input).text : input;
     return this.parseCsv(text);
   }
 

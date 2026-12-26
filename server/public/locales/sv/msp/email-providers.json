@@ -1237,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Avsändaren finns inte i ärendet",
       "reply_outside_sender_audience": "Svar utanför aviseringens målgrupp",
+      "reply_to_named_conversation": "Svar till en namngiven konversation",
       "co_managed_token_refused": "Svarslänk för samhantering nekades",
       "co_managed_token_unserved": "Samhanteringstråd accepteras inte här",
       "co_managed_sender_unauthenticated": "Avsändare för samhantering inte verifierad"
