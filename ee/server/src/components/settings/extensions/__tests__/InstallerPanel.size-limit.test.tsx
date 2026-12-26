@@ -40,4 +40,18 @@ describe('InstallerPanel bundle size limit', () => {
     expect(mockExtUploadProxy).not.toHaveBeenCalled();
     expect(screen.queryByText(/Unexpected error during installation/i)).not.toBeInTheDocument();
   });
+
+  it('shows a permission refusal as written and uploads nothing', async () => {
+    mockExtGetUploadLimit.mockResolvedValueOnce({ permissionError: 'Permission denied: Cannot write extension' } as never);
+    render(<InstallerPanel />);
+
+    const input = screen.getByLabelText(/extension bundle/i);
+    fireEvent.change(input, { target: { files: [new File(['x'], 'small.tar.zst')] } });
+    fireEvent.click(screen.getByRole('button', { name: /^install$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Permission denied: Cannot write extension/)).toBeInTheDocument();
+    });
+    expect(mockExtUploadProxy).not.toHaveBeenCalled();
+  });
 });

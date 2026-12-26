@@ -12,7 +12,7 @@ This sample provides a minimal UI-only extension that displays “Hello World”
 
 Prereqs:
 - MinIO/S3 env configured (STORAGE_*), and app running.
-- Local RBAC bypass for dev: set EXT_BUNDLES_ALLOW_INSECURE=true or use admin header if needed.
+- Sign in as a user with `extension:write` (by default the MSP Admin role).
 - Ensure the enterprise flow is configured per the E2E walkthrough: [e2e-minio-walkthrough.md](ee/docs/extension-system/e2e-minio-walkthrough.md:1)
 
 Steps:
@@ -33,7 +33,7 @@ Steps:
 5) Initiate Upload → Upload File → Finalize
    - You should see a success payload { extension, version, contentHash, canonicalKey }.
 6) Confirm in S3/MinIO:
-   - Objects appear under sha256/<hash>/bundle.tar.zst and sha256/<hash>/manifest.json
+   - Objects appear under tenants/<tenant>/extensions/<extensionId>/sha256/<hash>/ (bundle.tar.zst and manifest.json)
 7) Verify the extension appears in the Extensions list:
    - /msp/settings/extensions
    - List component: [Extensions.tsx](ee/server/src/components/settings/extensions/Extensions.tsx:1)
@@ -45,8 +45,8 @@ Steps:
    - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
 2) (Optional) Sign:
    - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
-3) Publish (requires local admin header env):
-   - ALGA_ADMIN_HEADER=true alga publish --bundle ./out/hello-world-bundle.tar.zst --manifest ee/extensions/samples/hello-world/manifest.json
+3) Publish (requires an API key (`x-api-key`) whose user holds `extension:write`):
+   - alga extension publish ee/extensions/samples/hello-world --api-key "$ALGA_API_KEY" --tenant "$ALGA_TENANT_ID"
 4) Verify output and check the Extensions list.
 
 ## Notes

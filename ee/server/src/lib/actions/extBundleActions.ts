@@ -2,71 +2,56 @@
 
 /**
  * Server actions for extension bundle upload flow.
- * - Business logic and IO live here.
- * - API routes handle RBAC/rate-limiting/logging and delegate to these actions.
+ *
+ * Every export is callable from the network, so every export goes through `withAuth` and
+ * `authorizePublisher`. Storage and registry work lives in ../extensions/bundles/publication.
  */
 
-import { CopyObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { createS3BundleStore } from "../storage/bundles/s3-bundle-store";
-import { isValidSha256Hash, objectKeyFor, normalizeBasePrefix } from "../storage/bundles/types";
 import { Readable } from "node:stream";
+import { withAuth, hasPermission } from "@alga-psa/auth";
+import { permissionError } from "@alga-psa/ui/lib/errorHandling";
 import { effectiveBufferedCap, serverActionFileLimitBytes } from "@alga-psa/storage/ingest/bufferedCap";
 import { UploadSizeLimitError } from "@alga-psa/storage/ingest/errors";
-import * as fzstd from "fzstd";
-import * as tarStream from "tar-stream";
-import { getS3Client, getBundleBucket } from "../storage/s3-client";
-import { createTenantKnex } from '@/lib/db/index';
-import { HeadBucketCommand } from "@aws-sdk/client-s3";
+import { TIER_FEATURES, type IUserWithRoles } from "@alga-psa/types";
+import { assertProductAccess, getTenantProduct, ProductAccessError } from "@/lib/productAccess";
+import { assertTenantTierAccess } from "server/src/lib/tier-gating/assertTierAccess";
+import { isValidSha256Hash } from "../storage/bundles/types";
 import {
-  hashSha256Stream,
-  loadTrustBundle,
-  verifySignature,
-} from "../extensions/bundles/verify";
-import {
-  parseManifestJson,
-  extractEndpoints,
-  getUiEntry,
-  getUiHooks,
-  getRuntime,
-  getCapabilities,
-  type ManifestV2,
-} from "../extensions/bundles/manifest";
-import { upsertVersionFromManifest } from "../extensions/registry-v2";
-import { ensureRegistryV2KnexRepo } from "../extensions/registry-v2-repo-knex";
-import type { Knex } from "knex";
-import { getAdminConnection } from '@alga-psa/db/admin';
-// import { createTenantKnex } from '@/lib/db/index';
+  abortStagedBundle,
+  BundleError,
+  finalizeStagedBundle,
+  MAX_BUNDLE_SIZE_BYTES,
+  storeStagedBundle,
+  type AbortResult,
+  type BundlePrincipal,
+  type FinalizeBundleParams,
+  type FinalizeResult as PublishedBundle,
+} from "../extensions/bundles/publication";
 
-//
-// Prefer a global/admin knex since registry tables are global
-async function getAdminKnex(): Promise<Knex> {
-  try {
-    return await getAdminConnection();
-  } catch {}
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    // const { createTenantKnex } = require('@/lib/db');
-    const out = await createTenantKnex();
-    return out.knex as Knex;
-  } catch (e) {
-    throw new Error('RegistryV2: failed to resolve a Knex connection for repository registration');
+/** Who may publish: an internal user with `extension:write`, on a product and tier with extensions. */
+async function authorizePublisher(
+  user: IUserWithRoles,
+  tenant: string,
+): Promise<{ principal: BundlePrincipal } | { refusal: string }> {
+  if (user.user_type === "client" || !(await hasPermission(user, "extension", "write"))) {
+    return { refusal: "Permission denied: Cannot write extension" };
   }
+  try {
+    assertProductAccess({
+      capability: "extension bundle publishing",
+      productCode: await getTenantProduct(tenant),
+      allowedProducts: ["psa"],
+    });
+    await assertTenantTierAccess(tenant, TIER_FEATURES.EXTENSIONS);
+  } catch (error) {
+    if (error instanceof ProductAccessError || (error as Error)?.name === "TierAccessError") {
+      return { refusal: (error as Error).message };
+    }
+    throw error;
+  }
+  return { principal: { tenant, userId: user.user_id } };
 }
 
-/** Error with HTTP status and machine code for route mapping */
-class HttpError extends Error {
-  status: number;
-  code: string;
-  details?: unknown;
-  constructor(status: number, code: string, message: string, details?: unknown) {
-    super(message);
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
-
-const MAX_BUNDLE_SIZE_BYTES = 200 * 1024 * 1024; // 200 MiB: the most finalize will read back from the bundle bucket
 /** Largest bundle the browser may send through extUploadProxy. It buffers because the bundle arrives inside a server-action FormData that Next holds in memory, so it is also bounded by SERVER_ACTIONS_BODY_LIMIT. */
 const EXT_BUNDLE_UPLOAD_CAP_BYTES = MAX_BUNDLE_SIZE_BYTES;
 
@@ -75,81 +60,21 @@ function extBundleUploadLimit(): number {
 }
 
 /** The largest bundle extUploadProxy accepts, so the installer can refuse an oversized file before sending it. */
-export async function extGetUploadLimit(): Promise<{ maxBytes: number }> {
+export const extGetUploadLimit = withAuth(async (user, { tenant }): Promise<{ maxBytes: number }> => {
+  const access = await authorizePublisher(user, tenant);
+  if ("refusal" in access) return permissionError(access.refusal);
   return { maxBytes: extBundleUploadLimit() };
-}
-const BASE_PREFIX = "sha256/";
+});
 
-/**
- * Extract manifest.json from a .tar.zst bundle stored in S3.
- * Returns the manifest JSON string, or null if not found.
- */
-async function extractManifestFromBundle(key: string): Promise<string | null> {
-  const store = createS3BundleStore();
-
-  // Get the bundle stream from S3
-  const got = await store.getObjectStream(key);
-  const nodeStream = got.stream as NodeJS.ReadableStream;
-
-  // Collect the entire bundle into memory for zstd decompression
-  // (fzstd requires the full buffer, not streaming)
-  const chunks: Buffer[] = [];
-  for await (const chunk of nodeStream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const compressedData = Buffer.concat(chunks);
-
-  // Decompress with fzstd (pure JS, no system dependency)
-  const decompressed = fzstd.decompress(new Uint8Array(compressedData));
-  const tarData = Buffer.from(decompressed);
-
-  // Parse tar and find manifest.json (at root or nested one level)
-  return new Promise<string | null>((resolve, reject) => {
-    const extract = tarStream.extract();
-    let manifestContent: string | null = null;
-    let resolved = false;
-
-    extract.on('entry', (header, stream, next) => {
-      // Normalize path: remove leading ./ and trailing slashes
-      const name = header.name.replace(/^\.\//, '').replace(/\/$/, '');
-      // Match manifest.json at root or one level deep (e.g., "package/manifest.json")
-      const isManifest = name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name);
-
-      if (isManifest && !manifestContent) {
-        const chunks: Buffer[] = [];
-        stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-        stream.on('end', () => {
-          manifestContent = Buffer.concat(chunks).toString('utf-8');
-          resolved = true;
-          // Stop processing further entries
-          extract.destroy();
-          resolve(manifestContent);
-        });
-        stream.on('error', next);
-      } else {
-        // Drain the stream and move to next entry
-        stream.on('end', next);
-        stream.resume();
-      }
-    });
-
-    extract.on('finish', () => {
-      if (!resolved) resolve(manifestContent);
-    });
-    extract.on('error', (err) => {
-      // Ignore errors after we've resolved (from destroy())
-      if (!resolved) reject(err);
-    });
-
-    // Feed tar data to extractor
-    const readable = Readable.from(tarData);
-    readable.pipe(extract);
-  });
-}
-
-// Types
 // Initiate/presign flow removed; uploads now use server-proxied streaming.
-export async function extUploadProxy(formData: FormData): Promise<{ upload: { key: string; strategy: "staging" }; filename: string; size: number; declaredHash?: string; }> {
+export const extUploadProxy = withAuth(async (
+  user,
+  { tenant },
+  formData: FormData,
+): Promise<{ upload: { key: string; strategy: "staging" }; filename: string; size: number; declaredHash?: string }> => {
+  const access = await authorizePublisher(user, tenant);
+  if ("refusal" in access) return permissionError(access.refusal);
+
   const filename = String(formData.get("filename") ?? "").trim();
   const sizeRaw = String(formData.get("size") ?? "").trim();
   const declaredHashRaw = formData.get("declaredHash");
@@ -173,79 +98,28 @@ export async function extUploadProxy(formData: FormData): Promise<{ upload: { ke
   if (!file || typeof (file as any).stream !== "function") throw new Error("file is required and must be a File");
   if ((file as any).size > uploadLimit) throw new UploadSizeLimitError(uploadLimit);
 
-  const { tenant } = await createTenantKnex();
-  if (!tenant) throw new Error('Tenant not found');
-  const id = (globalThis as any).crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const key = `tenants/${tenant}/_staging/${id}/bundle.tar.zst`;
-
-  const contentType: string = (file as any).type || "application/octet-stream";
-
   const started = Date.now();
-  // Preflight: verify bucket exists; surface clear error if not
-  try {
-    const s3 = getS3Client();
-    const Bucket = getBundleBucket();
-    await s3.send(new HeadBucketCommand({ Bucket } as any));
-  } catch (e: any) {
-    const code = (e?.code || e?.name || '').toString();
-    const message = typeof e?.message === 'string' ? e.message : '';
-    if (code === 'BUNDLE_CONFIG_MISSING') {
-      throw new HttpError(500, 'BUNDLE_CONFIG_MISSING', 'Extension bundle storage not configured (set STORAGE_S3_BUCKET and STORAGE_S3_REGION; optionally STORAGE_S3_BUNDLE_BUCKET)');
-    }
-    if (/Missing required environment variable/i.test(message)) {
-      throw new HttpError(500, 'BUNDLE_CONFIG_MISSING', 'Extension bundle storage not configured (set STORAGE_S3_BUCKET and STORAGE_S3_REGION; optionally STORAGE_S3_BUNDLE_BUCKET)');
-    }
-    throw new HttpError(500, "BUCKET_NOT_FOUND", "Storage bucket not found. Please contact an administrator to configure extension storage.");
-  }
-  const store = createS3BundleStore();
-  try {
-    const webStream = (file as any).stream() as unknown as ReadableStream;
-    const nodeStream = Readable.fromWeb(webStream as any);
-
-    await store.putObject(
-      key,
-      nodeStream as unknown as NodeJS.ReadableStream,
-      { contentType, ifNoneMatch: "*", contentLength: size }
-    );
-  } catch (e: any) {
-    const status = e?.httpStatusCode ?? e?.statusCode;
-    const code = (e?.code || e?.name || '').toString();
-    try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.s3_error", message: typeof e?.message === "string" ? e.message : String(e), status, code })); } catch {}
-    if (code === 'NoSuchBucket' || status === 404) {
-      throw new HttpError(500, 'BUCKET_NOT_FOUND', 'Storage bucket not found. Please contact an administrator to configure extension storage.');
-    }
-    throw new HttpError(500, 'S3_PUT_FAILED', 'Failed to store upload. Please try again.');
-  }
+  const { key } = await storeStagedBundle(access.principal, {
+    body: () => Readable.fromWeb((file as any).stream()),
+    size,
+    contentType: (file as any).type || "application/octet-stream",
+  });
 
   try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.success", key, filename, size, durationMs: Date.now() - started })); } catch {}
 
   return { upload: { key, strategy: "staging" }, filename, size, ...(declaredHash ? { declaredHash } : {}) };
-}
+});
 
-export type FinalizeParams = {
-  key: string;
-  size?: number;
-  declaredHash?: string;
-  manifestJson?: string;
-  signature?: { text?: string; algorithm?: "cosign" | "x509" | "pgp" };
-  responseMode?: "throw" | "result";
-};
+export type FinalizeParams = FinalizeBundleParams & { responseMode?: "throw" | "result" };
 
-export type FinalizeResult = {
-  extension: { id: string; name: string; publisher?: string };
-  version: { id: string; version: string };
-  contentHash: string;
-  canonicalKey: string;
-};
+export type FinalizeResult = PublishedBundle;
 
 export type FinalizeUploadResponse =
   | { success: true; data: FinalizeResult }
   | { success: false; error: { message: string; code?: string; details?: unknown } };
 
-type FinalizeParamsInternal = Omit<FinalizeParams, "responseMode">;
-
 function formatFinalizeError(err: unknown): { message: string; code?: string; details?: unknown } {
-  if (err instanceof HttpError) {
+  if (err instanceof BundleError) {
     const payload: { message: string; code?: string; details?: unknown } = {
       message: err.message,
     };
@@ -271,249 +145,17 @@ function formatFinalizeError(err: unknown): { message: string; code?: string; de
   return { message: "Unexpected error finalizing upload" };
 }
 
-async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<FinalizeResult> {
-  // Ensure Registry v2 repository is wired before any DB writes
-  await ensureRegistryV2KnexRepo(getAdminKnex);
-  const { key, size, declaredHash, manifestJson, signature } = params ?? ({} as any);
-
-  // Require bundle storage configuration
-  try {
-    void getBundleBucket();
-  } catch (e: any) {
-    throw new HttpError(500, 'BUNDLE_CONFIG_MISSING', 'Extension bundle storage not configured (set STORAGE_S3_BUCKET and STORAGE_S3_REGION; optionally STORAGE_S3_BUNDLE_BUCKET)');
-  }
-
-  // Validate key
-  if (typeof key !== "string" || key.trim().length === 0) {
-    throw new HttpError(400, "BAD_REQUEST", "key is required");
-  }
-  if (!key.includes('/_staging/') || !key.endsWith('/bundle.tar.zst')) {
-    throw new HttpError(400, "BAD_REQUEST", 'invalid staging key (expected tenants/<tenant>/_staging/<id>/bundle.tar.zst)');
-  }
-
-  // Validate size (optional)
-  if (typeof size !== "undefined") {
-    if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) {
-      throw new HttpError(400, "BAD_REQUEST", "size must be a positive number");
-    }
-    if (size > MAX_BUNDLE_SIZE_BYTES) {
-      throw new HttpError(
-        400,
-        "BAD_REQUEST",
-        `size exceeds maximum of ${MAX_BUNDLE_SIZE_BYTES} bytes`
-      );
-    }
-  }
-
-  // Validate declaredHash (optional)
-  let declared: string | undefined;
-  if (typeof declaredHash !== "undefined") {
-    if (typeof declaredHash !== "string" || !isValidSha256Hash(declaredHash)) {
-      throw new HttpError(
-        400,
-        "BAD_REQUEST",
-        "declaredHash must be 64-char lowercase hex sha256"
-      );
-    }
-    declared = declaredHash;
-  }
-
-  // Verify staging object exists before we proceed
-  const store = createS3BundleStore();
-  try {
-    const h = await store.headObject(key);
-    try { console.info("ext.finalize.debug.staging_head", { key, exists: h.exists, contentLength: h.contentLength, eTag: h.eTag }); } catch {}
-    if (!h.exists) {
-      throw new HttpError(400, "STAGING_NOT_FOUND", "Uploaded staging object not found in storage");
-    }
-  } catch (e: any) {
-    if (e instanceof HttpError) throw e;
-    throw new HttpError(500, "S3_HEAD_FAILED", e?.message || "Failed to head staging object");
-  }
-
-  // Stream and hash the bundle
-  let got: { stream: NodeJS.ReadableStream | ReadableStream; contentType?: string; contentLength?: number; eTag?: string; lastModified?: Date };
-  try {
-    got = await store.getObjectStream(key);
-  } catch (e: any) {
-    const status = e?.httpStatusCode ?? e?.statusCode;
-    const code = (e?.code || e?.name || '').toString();
-    if (code === 'NoSuchBucket' || status === 404) {
-      throw new HttpError(500, 'OBJECT_NOT_FOUND', 'Uploaded bundle was not found in storage. The bucket may be missing or misconfigured.');
-    }
-    throw new HttpError(500, 'S3_GET_FAILED', e?.message || 'Failed to read uploaded object');
-  }
-  const nodeStream = got.stream as NodeJS.ReadableStream;
-  const hashResult = await hashSha256Stream(nodeStream, { maxBytes: MAX_BUNDLE_SIZE_BYTES });
-  const computedHash = hashResult.hashHex;
-
-  if (declared && declared !== computedHash) {
-    throw new HttpError(400, "HASH_MISMATCH", "Declared hash does not match computed content hash", {
-      declared,
-      computed: computedHash,
-    });
-  }
-
-  // canonical copy moved below after registry upsert to know tenant/extension
-
-  // Extract manifest from bundle if not provided
-  let resolvedManifestJson = manifestJson;
-  if (typeof resolvedManifestJson === "undefined" || (typeof resolvedManifestJson === "string" && resolvedManifestJson.trim().length === 0)) {
-    try {
-      console.info("ext.finalize.extracting_manifest", { key });
-      const extracted = await extractManifestFromBundle(key);
-      if (!extracted) {
-        throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
-      }
-      resolvedManifestJson = extracted;
-      console.info("ext.finalize.manifest_extracted", { key, length: extracted.length });
-    } catch (e: any) {
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
-    }
-  }
-
-  // Temporary debug logging to disambiguate flows and surface parse issues
-  try {
-    // eslint-disable-next-line no-console
-    console.info("ext.finalize.debug.input", {
-      hasManifestJson: typeof resolvedManifestJson === "string",
-      manifestLength: typeof resolvedManifestJson === "string" ? resolvedManifestJson.length : 0,
-      key,
-      hasSignature: Boolean(signature?.text),
-      sigAlg: signature?.algorithm,
-    });
-  } catch {
-    // ignore logging errors
-  }
-
-  const parsed = parseManifestJson(resolvedManifestJson);
-  if (!parsed.manifest) {
-    try {
-      // eslint-disable-next-line no-console
-      console.info("ext.finalize.debug.invalid_manifest", {
-        issues: parsed.issues,
-        key,
-      });
-    } catch {
-      // ignore
-    }
-    throw new HttpError(400, "INVALID_MANIFEST", "Invalid manifest", { issues: parsed.issues });
-  }
-
-  const manifest = parsed.manifest as ManifestV2;
-  const parsedEndpoints = extractEndpoints(manifest);
-  const parsedUiEntry = getUiEntry(manifest);
-  // Build a sanitized UI object (type/entry/known hooks only) for persistence
-  const parsedUi = (() => {
-    try {
-      const ui = (manifest as any).ui;
-      if (!ui || ui.type !== 'iframe') return undefined;
-      const entry = parsedUiEntry ?? (typeof ui.entry === 'string' ? ui.entry : undefined);
-      if (!entry) return undefined;
-      const hooks = getUiHooks(manifest);
-      return hooks ? { type: 'iframe' as const, entry, hooks } : { type: 'iframe' as const, entry };
-    } catch {
-      return undefined;
-    }
-  })();
-  const parsedRuntime = getRuntime(manifest);
-  const parsedCapabilities = getCapabilities(manifest);
-
-  // manifest write moved below after canonical copy
-
-  // Signature policy
-  const trustBundle = loadTrustBundle(process.env as any);
-  const sigResult = await verifySignature({
-    bundleBytes: undefined,
-    signatureText: signature?.text,
-    algorithm: signature?.algorithm,
-    trustBundle,
-  });
-
-  // Registry upsert
-  const runtime = parsedRuntime ?? manifest.runtime;
-
-  try {
-    // eslint-disable-next-line no-console
-    console.info("ext.finalize.debug.upsert_start", {
-      name: manifest.name,
-      version: manifest.version,
-      publisher: manifest.publisher,
-      runtime,
-      hasUi: Boolean(parsedUiEntry),
-      endpointsCount: parsedEndpoints.length,
-      contentHash: computedHash,
-    });
-  } catch {
-    // ignore
-  }
-
-  const upsertResult = await upsertVersionFromManifest({
-    manifest,
-    contentHash: computedHash,
-    parsed: {
-      ui: parsedUi,
-      uiEntry: parsedUiEntry,
-      endpoints: parsedEndpoints,
-      runtime,
-      capabilities: parsedCapabilities,
-    },
-    signature: sigResult,
-  });
-
-  try { console.info("ext.finalize.debug.upsert_ok", { extensionId: upsertResult.extension.id, versionId: upsertResult.version.id }); } catch {}
-
-  // Compute tenant-local canonical key and copy staging → canonical
-  const { tenant } = await createTenantKnex();
-  if (!tenant) throw new HttpError(500, 'INTERNAL', 'Tenant not found during finalize');
-  const canonicalKey = `tenants/${tenant}/extensions/${upsertResult.extension.id}/sha256/${computedHash}/bundle.tar.zst`;
-  if (key !== canonicalKey) {
-    const s3 = getS3Client();
-    const bucket = getBundleBucket();
-    // Pass CopySource without encoding slashes to avoid invalid source path
-    const cmd = new CopyObjectCommand({ Bucket: bucket, Key: canonicalKey, CopySource: `${bucket}/${key}` } as any);
-    const mwName = `copy-if-none-match-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    s3.middlewareStack.addRelativeTo((next: any) => async (args: any) => { const req = args.request as any; req.headers = { ...(req.headers ?? {}), 'if-none-match': '*' }; return next(args); }, { name: mwName, relation: 'after', toMiddleware: 'contentLengthMiddleware' });
-    try { await s3.send(cmd); } finally { s3.middlewareStack.remove(mwName); }
-    // Verify
-    try { const h2 = await store.headObject(canonicalKey); try { console.info("ext.finalize.debug.canonical_head", { key: canonicalKey, exists: h2.exists, contentLength: h2.contentLength, eTag: h2.eTag }); } catch {}; if (!h2.exists) throw new Error('canonical missing'); }
-    catch (e: any) { throw new HttpError(500, 'CANONICAL_MISSING', e?.message || 'Canonical object missing'); }
-  }
-
-  // Write manifest duplicate alongside canonical
-  const manifestKey = `tenants/${tenant}/extensions/${upsertResult.extension.id}/sha256/${computedHash}/manifest.json`;
-  try {
-    const store2 = createS3BundleStore();
-    await store2.putObject(manifestKey, Buffer.from(resolvedManifestJson, 'utf-8'), { contentType: 'application/json', cacheControl: 'public, max-age=31536000, immutable', ifNoneMatch: '*' });
-  } catch (e: any) {
-    const status = e?.httpStatusCode ?? e?.statusCode;
-    if (status === 412 || status === 409) { try { console.info('ext.finalize.debug.manifest_exists', { key: manifestKey, status }); } catch {} }
-    else { throw new HttpError(500, 'MANIFEST_STORE_FAILED', 'Failed to store manifest duplicate'); }
-  }
-
-  return {
-    extension: {
-      id: upsertResult.extension.id,
-      name: upsertResult.extension.name,
-      publisher: upsertResult.extension.publisher,
-    },
-    version: {
-      id: upsertResult.version.id,
-      version: upsertResult.version.version,
-    },
-    contentHash: computedHash,
-    canonicalKey,
-  };
-}
-
-export async function extFinalizeUpload(params: FinalizeParams & { responseMode: "result" }): Promise<FinalizeUploadResponse>;
-export async function extFinalizeUpload(params: FinalizeParams & { responseMode?: "throw" }): Promise<FinalizeResult>;
-export async function extFinalizeUpload(params: FinalizeParams): Promise<FinalizeResult | FinalizeUploadResponse> {
+export const extFinalizeUpload = withAuth(async (
+  user,
+  { tenant },
+  params: FinalizeParams,
+): Promise<FinalizeResult | FinalizeUploadResponse> => {
   const { responseMode = "throw", ...rest } = (params ?? {}) as FinalizeParams;
+  const access = await authorizePublisher(user, tenant);
   try {
-    const result = await finalizeUploadInternal(rest as FinalizeParamsInternal);
+    // Thrown here so `responseMode: "result"` reports a refusal the same way as any other failure.
+    if ("refusal" in access) throw new BundleError(403, "RBAC_FORBIDDEN", access.refusal);
+    const result = await finalizeStagedBundle(access.principal, rest);
     if (responseMode === "result") {
       return { success: true, data: result };
     }
@@ -524,36 +166,15 @@ export async function extFinalizeUpload(params: FinalizeParams): Promise<Finaliz
     }
     throw err;
   }
-}
+}) as {
+  (params: FinalizeParams & { responseMode: "result" }): Promise<FinalizeUploadResponse>;
+  (params: FinalizeParams & { responseMode?: "throw" }): Promise<FinalizeResult>;
+};
 
 export type AbortParams = { key: string; reason?: string };
-export type AbortResult = { status: "deleted" | "noop"; key: string; area: "staging" | "canonical" };
 
-export async function extAbortUpload(params: AbortParams): Promise<AbortResult> {
-  const { key } = params ?? ({} as any);
-
-  if (!key || typeof key !== "string") {
-    throw new HttpError(400, "BAD_REQUEST", "Missing or invalid 'key' (string required)");
-  }
-  const isStaging = key.includes("/_staging/");
-  if (!isStaging) {
-    return { status: "noop", key, area: "canonical" };
-  }
-
-  const client = getS3Client();
-  // Ensure deletion targets the bundle bucket (not the docs bucket)
-  const Bucket = getBundleBucket();
-  const Key = key;
-
-  try {
-    await client.send(new DeleteObjectCommand({ Bucket, Key }));
-    return { status: "deleted", key, area: "staging" };
-  } catch (e: any) {
-    const status = e?.$metadata?.httpStatusCode;
-    const code = e?.name ?? e?.Code ?? e?.code;
-    if (status === 404 || code === "NotFound") {
-      return { status: "deleted", key, area: "staging" };
-    }
-    throw new HttpError(500, "INTERNAL_ERROR", "Failed to clean up the staged upload. Please try again.");
-  }
-}
+export const extAbortUpload = withAuth(async (user, { tenant }, params: AbortParams): Promise<AbortResult> => {
+  const access = await authorizePublisher(user, tenant);
+  if ("refusal" in access) return permissionError(access.refusal);
+  return abortStagedBundle(access.principal, params?.key);
+});

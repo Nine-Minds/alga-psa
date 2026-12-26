@@ -111,16 +111,17 @@ To publish to your AlgaPSA server:
 
 ```bash
 export PATH="/opt/homebrew/bin:$PATH"
-ALGA_ADMIN_HEADER=true npx alga publish \
-  --bundle dist/bundle.tar.zst \
-  --manifest manifest.json \
-  --declared-hash c4a9d892a80e31c34ba6630b56044cc44d46b5171b8f9c04095e527dc0228b2b \
-  --server http://localhost:3000
+npx alga extension publish . \
+  --api-key "$ALGA_API_KEY" \
+  --tenant "$ALGA_TENANT_ID" \
+  --base-url http://localhost:3000
 ```
 
+The API key's user needs the `extension:write` permission.
+
 The published bundle will be stored at:
-- `sha256/<hash>/bundle.tar.zst`
-- `sha256/<hash>/manifest.json`
+- `tenants/<tenant>/extensions/<extensionId>/sha256/<hash>/bundle.tar.zst`
+- `tenants/<tenant>/extensions/<extensionId>/sha256/<hash>/manifest.json`
 
 See [Enterprise Build Workflow](ee/docs/extension-system/enterprise-build-workflow.md) for more details.
 

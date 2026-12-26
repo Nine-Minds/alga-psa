@@ -1,12 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ tenant: 't1', knex: {} })) }));
+// The session and RBAC lookups are replaced here; the real ones are covered by
+// integration/ext-bundles-publish-authz.
+const access = vi.hoisted(() => ({ canWrite: true }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: any) => (...args: unknown[]) => action({ user_id: 'u1', user_type: 'internal', tenant: 't1' }, { tenant: 't1' }, ...args),
+  hasPermission: vi.fn(async () => access.canWrite),
+}));
+vi.mock('@/lib/productAccess', () => ({
+  getTenantProduct: vi.fn(async () => 'psa'),
+  assertProductAccess: vi.fn(),
+  ProductAccessError: class extends Error {},
+}));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTenantTierAccess: vi.fn(async () => undefined) }));
 vi.mock('../../lib/storage/s3-client', () => ({ getS3Client: () => ({ send: vi.fn() }), getBundleBucket: () => 'b' }));
 vi.mock('../../lib/storage/bundles/s3-bundle-store', () => ({ createS3BundleStore: () => ({ putObject: vi.fn() }) }));
 
 import { extGetUploadLimit, extUploadProxy } from '../../lib/actions/extBundleActions';
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  access.canWrite = true;
+});
 
 const form = (size: number, fileBytes = size) => {
   const fd = new FormData();
@@ -40,5 +55,12 @@ describe('extension bundle upload limit (buffered through a server action)', () 
     vi.stubEnv('SERVER_ACTIONS_BODY_LIMIT', '2mb');
     const limit = 2 * 1024 * 1024 - 64 * 1024;
     await expect(extUploadProxy(form(10, limit + 1))).rejects.toMatchObject({ name: 'UploadSizeLimitError', status: 413 });
+  });
+
+  it('tells a user without extension:write why, before any size is reported or file sent', async () => {
+    access.canWrite = false;
+    const refusal = { permissionError: 'Permission denied: Cannot write extension' };
+    await expect(extGetUploadLimit()).resolves.toMatchObject(refusal);
+    await expect(extUploadProxy(form(10))).resolves.toMatchObject(refusal);
   });
 });

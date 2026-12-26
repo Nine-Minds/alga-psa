@@ -10,6 +10,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
+import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -123,7 +124,13 @@ export default function InstallerPanel() {
 
     try {
       // 0) Refuse a bundle over the server's limit before sending it
-      const { maxBytes } = await extGetUploadLimit();
+      const limit = await extGetUploadLimit();
+      if (isActionPermissionError(limit)) {
+        setError({ error: getErrorMessage(limit) });
+        setInstalling(false);
+        return;
+      }
+      const { maxBytes } = limit;
       if (file.size > maxBytes) {
         setError({
           error: t('messages.bundleTooLarge', { size: formatBundleBytes(file.size), limit: formatBundleBytes(maxBytes) }),
@@ -139,7 +146,13 @@ export default function InstallerPanel() {
       fd.set('file', file);
       fd.set('filename', file.name);
       fd.set('size', String(file.size));
-      const payload = (await extUploadProxy(fd)) as UploadProxyResponse;
+      const uploaded = await extUploadProxy(fd);
+      if (isActionPermissionError(uploaded)) {
+        setError({ error: getErrorMessage(uploaded) });
+        setInstalling(false);
+        return;
+      }
+      const payload = uploaded as UploadProxyResponse;
       const key = payload?.upload?.key;
       if (!key || typeof key !== 'string') {
         setError({ error: t('installer.uploadNoKey') });
