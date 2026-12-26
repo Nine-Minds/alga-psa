@@ -585,10 +585,13 @@ Asset permissions also control documents and tickets linked to assets. A user wi
 | Pick the person for a custody hand-off | `user:read` | The picker is empty |
 | Run site audits | `asset:read` to view, `asset:update` to run | The action is refused |
 | Open a warranty claim | `asset:update`, and `warranty:create` or `inventory:create` | The button is hidden |
-| Refresh RMM data, reboot or run a script | `asset:update`. Datto RMM devices also need `rmm:execute_command`. | The action is refused |
+| See an asset's cached RMM vitals | `asset:read`, and access rules must allow reading that asset | The asset shows as not RMM-managed |
+| Refresh RMM data, reboot, run a script, or list and open remote sessions | `asset:update`, and access rules must allow reading and updating that asset. Datto RMM devices also need `rmm:execute_command`. NinjaOne remote access, which used to need only `asset:read`, now needs `asset:update` too. | The action is refused |
 | Print labels | `asset:read` | The action is refused |
 | Link an asset to a ticket | `asset:update` | The change is refused |
 | Unlink an asset from a ticket | `asset:delete` | The change is refused |
+
+- **Access rules apply to each asset's RMM actions.** Holding `asset:update` is not enough on its own: refresh, reboot, scripts, remote session types and remote session URLs (including NinjaOne remote access) are decided per asset, using the authorization bundles assigned to the user, their roles and teams, or the API key. An asset the bundle does not let the user read answers as if it did not exist, so asset ids cannot be probed. An asset they can read but not update answers `Permission denied: Cannot update assets`. On the asset page, a refused reboot or refresh shows that reason instead of a generic error.
 
 **Passwords**
 
@@ -746,7 +749,7 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | Notifications and email templates | `settings:read` to view, `settings:update` to change |
 | RMM, Entra, Microsoft, Google, Teams and Hudu integrations | `system_settings:read` to view, `system_settings:update` to change |
 | NinjaOne and Huntress | `settings:read` and `settings:update` |
-| QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage` |
+| QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage`. The sync health panel's errored operations list also needs `exports_execute`; without it the errored count shows as plain text. |
 
 **Other settings and admin pages**
 

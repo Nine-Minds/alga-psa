@@ -351,14 +351,24 @@ use in the UI.
 
 | Capability | What it allows | Default roles |
 | --- | --- | --- |
-| `accounting_integrations:catalog_read` | View connection status, sync health, mappings, and remote QuickBooks catalogs (customers, accounts, items, tax codes, terms). | Admin, Finance |
+| `accounting_integrations:catalog_read` | View connection status, sync health (including the errored-operation count), mappings, and remote QuickBooks catalogs (customers, accounts, items, tax codes, terms). | Admin, Finance |
 | `accounting_integrations:connections_manage` | Save Intuit app credentials, connect or disconnect a company, choose the default company, change the Automated Sales Tax toggle, and manage health and diagnostics settings. | Admin |
 | `accounting_integrations:mappings_manage` | Create, edit, and delete mappings. | Admin, Finance |
-| `accounting_integrations:exports_execute` | Create and run exports and sync cycles, and import QuickBooks tax amounts. | Admin, Finance |
+| `accounting_integrations:exports_execute` | Create and run exports and sync cycles, import QuickBooks tax amounts, and open the errored operations list. | Admin, Finance |
 | `accounting_integrations:remote_mutate` | Perform destructive or money-moving operations in the connected QuickBooks company. | Admin |
 
 Holding `catalog_read` alone does not allow disconnecting the company. Custom
-roles need each capability explicitly. A REST call without the required
+roles need each capability explicitly.
+
+The errored operations list behind the sync health panel's **Errored ops**
+count (`getErroredSyncOperations`, used by the QuickBooks and Xero panels)
+requires `exports_execute`, checked before any database read. Its rows carry
+invoice and vendor bill numbers, raw provider error text, and operation and
+export batch IDs, which is export data rather than catalog data. A role with
+`catalog_read` but not `exports_execute` still sees the health card and the
+errored count as plain text, but the count is not clickable and the list is
+not loaded. Granting `exports_execute` restores the list, and also lets the
+role run exports. A REST call without the required
 capability returns `403` with a message of the form
 `Permission denied: Cannot <capability> accounting integrations`. Earlier
 releases checked an unseeded `quickbooks` resource on the REST endpoints, which
