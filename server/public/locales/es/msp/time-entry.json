@@ -328,6 +328,10 @@
         "selectedCount": "{{count}} seleccionados",
         "clear": "Limpiar selección"
       }
+    },
+    "errors": {
+      "actionFailed": "No se pudo completar esta acción. Inténtelo de nuevo.",
+      "ownSheetSkipped": "Su propia hoja de horas se omitió; otro aprobador debe aprobarla."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Quite las entradas de tiempo antes de quitar esta hoja de horas.",
       "onlyApprovedReopenable": "Solo se pueden reabrir las hojas de horas aprobadas.",
       "invoicedCannotReopen": "Esta hoja de horas contiene tiempo facturado y no se puede reabrir.",
-      "notEditable": "Esta hoja de tiempo está bloqueada. Elige una hoja borrador o una hoja con cambios solicitados."
+      "notEditable": "Esta hoja de tiempo está bloqueada. Elige una hoja borrador o una hoja con cambios solicitados.",
+      "selfApprovalDenied": "Los aprobadores no pueden aprobar sus propios registros de tiempo.",
+      "approveSubjectDenied": "No tiene autorización para aprobar el tiempo de este usuario."
     },
     "timeEntry": {
       "notFoundRefresh": "No se encontró la entrada de tiempo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "serviceRequired": "Seleccione un servicio antes de guardar esta entrada de tiempo.",
       "operationalNoBilling": "Su tiempo se registra sin servicio ni datos de facturación. Actualice la página e inténtelo de nuevo.",
       "alreadyInvoiced": "Esta entrada de tiempo ya se ha facturado y no se puede modificar.",
+      "notEditable": "Esta entrada ya se envió o aprobó y no se ha devuelto para cambios, por lo que no se puede modificar.",
       "workItemTypeUnsupported": "El tipo de elemento de trabajo seleccionado no se admite en las entradas de tiempo.",
       "bucketUpdateFailed": "No se puede actualizar el consumo de la bolsa de horas para esta entrada de tiempo. Actualice la página e inténtelo de nuevo.",
       "wrongTimeSheet": "Esta entrada de tiempo no pertenece a la hoja de horas seleccionada.",

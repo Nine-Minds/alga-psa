@@ -22,19 +22,9 @@ import {
   TimeEntryChangeRequestPanel,
 } from '../time-entry/time-sheet/TimeEntryChangeRequestFeedback';
 import { toast } from 'react-hot-toast';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { toastReturnedActionError } from '@alga-psa/ui/lib/errorHandling';
 
-const showReturnedActionError = (result: unknown): boolean => {
-  if (isActionMessageError(result) || isActionPermissionError(result)) {
-    toast.error(getErrorMessage(result));
-    return true;
-  }
-  return false;
-};
+const showReturnedActionError = toastReturnedActionError;
 
 interface TimeSheetApprovalProps {
   timeSheet: ITimeSheetApprovalView;
@@ -315,7 +305,10 @@ export function TimeSheetApproval({
 
     } catch (error) {
       console.error('Failed to update time entry status:', error);
-      // toast.error('Failed to update time entry status. Please try again.');
+      // A thrown refusal loses its message crossing the server-action boundary; never leave the click silent.
+      toast.error(t('managerDashboard.errors.actionFailed', {
+        defaultValue: 'This action could not be completed. Please try again.',
+      }));
     }
   };
 

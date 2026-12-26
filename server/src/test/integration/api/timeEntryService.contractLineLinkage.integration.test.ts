@@ -7,18 +7,21 @@
  * Runs against a dedicated database (never the shared default) on the local test Postgres:
  *   DB_HOST=127.0.0.1 DB_PORT=5472 via wireLocalTestDbEnv(), database `alga0002015_time_entry_linkage`.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createClient, createTenant } from '../../../../test-utils/testDataFactory';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
-import { ValidationError } from '../../../lib/api/middleware/apiMiddleware';
+import { ConflictError, ValidationError } from '../../../lib/api/middleware/apiMiddleware';
+import { createTimeEntrySchema, updateTimeEntrySchema } from '../../../lib/api/schemas/timeEntry';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
 import { createPeriod, createStopwatchUser } from '../stopwatch/stopwatchTestSeed';
+import { runTimeSheetTransition } from '@alga-psa/scheduling/lib/timeSheetApprovalTransition';
+import { registerTimeSource, resetTimeSourcesForTests } from '@alga-psa/scheduling/lib/timeSource';
 
-const TEST_DB = 'alga0002015_time_entry_linkage';
+const TEST_DB = process.env.TIMESHEET_AUTH_TEST_DB || 'alga0002015_time_entry_linkage';
 
 vi.mock('server/src/lib/utils/getSecret', () => ({
   getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
@@ -62,6 +65,10 @@ vi.mock('@alga-psa/auth', async () => {
     withAuthCheck: (action: any) => async (...args: any[]) => action(null, ...args),
   };
 });
+vi.mock('@alga-psa/core/capability', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  serves: vi.fn(async () => ({ served: true })),
+}));
 
 let db: Knex;
 let tenantId: string;
@@ -162,11 +169,40 @@ async function bucketMinutes(clientId: string): Promise<number> {
 const bucketRowCount = async (clientId: string) =>
   (await tenantDb(db, tenantId).table('bucket_usage').where({ client_id: clientId })).length;
 
+async function seedHourBlockAllocation(clientId: string, entryId: string) {
+  const scoped = tenantDb(db, tenantId);
+  const blockId = randomUUID();
+  await scoped.table('hour_blocks').insert({
+    tenant: tenantId, block_id: blockId, client_id: clientId, service_id: serviceId,
+    total_minutes: 120, remaining_minutes: 60, hourly_rate: 0, status: 'active',
+  });
+  await scoped.table('hour_block_time_allocations').insert({
+    tenant: tenantId, block_id: blockId, time_entry_id: entryId, minutes: 60,
+  });
+  return blockId;
+}
+
 async function expectValidation(promise: Promise<unknown>): Promise<ValidationError> {
   const error = await promise.then(() => null, (e) => e);
   expect(error).toBeInstanceOf(ValidationError);
   expect((error as ValidationError).statusCode).toBe(400);
   return error as ValidationError;
+}
+
+async function waitForBlockedTimeSheetLock(): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const result = await db.raw(`
+      SELECT count(*)::int AS count
+      FROM pg_stat_activity
+      WHERE datname = current_database()
+        AND wait_event_type = 'Lock'
+        AND query ILIKE '%time_sheets%'
+    `);
+    if (Number(result.rows[0]?.count ?? 0) >= 1) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('time-entry save never reached the parent-sheet lock');
 }
 
 describe('TimeEntryService create/update contract-line linkage (real DB)', () => {
@@ -190,6 +226,118 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
 
   afterAll(async () => {
     await db?.destroy().catch(() => undefined);
+  });
+
+  afterEach(() => resetTimeSourcesForTests());
+
+  it('rejects generic create/update status injection before REST source delegation or writes', async () => {
+    const seed = await seedClient(['bucket']);
+    const { userId, ctx } = await newUser('status-injection');
+    expect(createTimeEntrySchema.safeParse({
+      ...body(seed.ticketId, 8), approval_status: 'APPROVED',
+    }).success).toBe(false);
+    expect(updateTimeEntrySchema.safeParse({ approval_status: 'APPROVED' }).success).toBe(false);
+    const existing = await asTenant(() => service.create(body(seed.ticketId, 8) as any, ctx));
+    await tenantDb(db, tenantId).table('time_sheet_comments').insert({
+      tenant: tenantId, comment_id: randomUUID(), time_sheet_id: existing.time_sheet_id, user_id: userId,
+      comment: 'preserve on denied generic write', is_approver: false, created_at: db.fn.now(),
+    });
+    const before = {
+      entries: await tenantDb(db, tenantId).table('time_entries').select('*'),
+      sheets: await tenantDb(db, tenantId).table('time_sheets').select('*'),
+      comments: await tenantDb(db, tenantId).table('time_sheet_comments').select('*'),
+      billing: await tenantDb(db, tenantId).table('bucket_usage').select('*'),
+      invoices: await tenantDb(db, tenantId).table('invoice_time_entries').select('*'),
+    };
+    let delegatedCalls = 0;
+    registerTimeSource('authorization-status-injection', () => ({
+      kind: 'authorization-status-injection',
+      rest: { entries: {
+        create: async () => { delegatedCalls += 1; return { handled: true, value: {} }; },
+        update: async () => { delegatedCalls += 1; return { handled: true, value: {} }; },
+      } },
+    } as any), { servesCapability: 'co-managed' });
+
+    const create = await asTenant(() => service.create({
+      ...body(seed.ticketId, 9), approval_status: 'APPROVED',
+    } as any, ctx)).then(() => null, (error) => error);
+    const update = await asTenant(() => service.update(existing.entry_id, {
+      approval_status: 'APPROVED',
+    } as any, ctx)).then(() => null, (error) => error);
+    expect(create).toBeInstanceOf(ValidationError);
+    expect(update).toBeInstanceOf(ValidationError);
+    expect((create as ValidationError).statusCode).toBe(400);
+    expect((update as ValidationError).statusCode).toBe(400);
+    expect(JSON.stringify(create.details)).toContain('approval_status is managed by the time-sheet lifecycle');
+    expect(JSON.stringify(update.details)).toContain('approval_status is managed by the time-sheet lifecycle');
+    expect(delegatedCalls).toBe(0);
+    expect({
+      entries: await tenantDb(db, tenantId).table('time_entries').select('*'),
+      sheets: await tenantDb(db, tenantId).table('time_sheets').select('*'),
+      comments: await tenantDb(db, tenantId).table('time_sheet_comments').select('*'),
+      billing: await tenantDb(db, tenantId).table('bucket_usage').select('*'),
+      invoices: await tenantDb(db, tenantId).table('invoice_time_entries').select('*'),
+    }).toEqual(before);
+  });
+
+  it('allows ordinary create/edit and refuses edits to an approved entry on an editable sheet', async () => {
+    const seed = await seedClient([]);
+    const { ctx } = await newUser('ordinary-edit');
+    const created = await asTenant(() => service.create(body(seed.ticketId, 10) as any, ctx));
+    const updated = await asTenant(() => service.update(created.entry_id, { notes: 'ordinary edit' } as any, ctx));
+    expect(updated).toMatchObject({ entry_id: created.entry_id, notes: 'ordinary edit', approval_status: 'DRAFT' });
+
+    await tenantDb(db, tenantId).table('time_entries').where({ entry_id: created.entry_id })
+      .update({ approval_status: 'APPROVED' });
+    const before = await entryRow(created.entry_id);
+    await expect(asTenant(() => service.update(created.entry_id, { notes: 'forbidden edit' } as any, ctx)))
+      .rejects.toThrow(/approved|not editable/i);
+    expect(await entryRow(created.entry_id)).toEqual(before);
+    expect((await tenantDb(db, tenantId).table('time_sheets').where({ id: created.time_sheet_id }).first())?.approval_status)
+      .toBe('DRAFT');
+  });
+
+  it('revalidates a concurrently changed entry parent after observable parent-lock contention', async () => {
+    const seed = await seedClient([]);
+    const { userId, ctx } = await newUser('parent-race');
+    const created = await asTenant(() => service.create(body(seed.ticketId, 11) as any, ctx));
+    const originalSheetId = created.time_sheet_id;
+    const alternatePeriodId = randomUUID();
+    await tenantDb(db, tenantId).table('time_periods').insert({
+      tenant: tenantId, period_id: alternatePeriodId, start_date: '2027-01-01', end_date: '2027-02-01',
+    });
+    const approvedSheetId = randomUUID();
+    await tenantDb(db, tenantId).table('time_sheets').insert({
+      tenant: tenantId, id: approvedSheetId, user_id: userId, period_id: alternatePeriodId,
+      approval_status: 'APPROVED', approved_at: new Date(),
+    });
+
+    let release!: () => void;
+    let locked!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const lockReady = new Promise<void>((resolve) => { locked = resolve; });
+    const holder = db.transaction(async (trx) => {
+      await tenantDb(trx, tenantId).table('time_sheets').where({ id: originalSheetId }).forUpdate().first();
+      locked();
+      await gate;
+    });
+    await lockReady;
+    const pending = asTenant(() => service.update(created.entry_id, { notes: 'race edit' } as any, ctx));
+    try {
+      await waitForBlockedTimeSheetLock();
+      await tenantDb(db, tenantId).table('time_entries').where({ entry_id: created.entry_id })
+        .update({ time_sheet_id: approvedSheetId });
+      release();
+      await holder;
+      await expect(pending).rejects.toThrow(/sheet changed during save/i);
+      expect((await entryRow(created.entry_id)).time_sheet_id).toBe(approvedSheetId);
+      expect((await tenantDb(db, tenantId).table('time_sheets').where({ id: approvedSheetId }).first()).approval_status)
+        .toBe('APPROVED');
+    } finally {
+      release();
+      await holder;
+      await pending.catch(() => undefined);
+    }
   });
 
   it('(a) POST billable with one eligible bucket line links it, records provenance, and draws the bucket', async () => {
@@ -309,11 +457,102 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
 
     const second = await asTenant(() => service.create(body(seed.ticketId, 9) as any, ctx));
     expect(await bucketMinutes(seed.clientId)).toBe(before + 60);
+    expect(await entryRow(second.entry_id)).toMatchObject({ approval_status: 'DRAFT' });
+    const blockId = await seedHourBlockAllocation(seed.clientId, second.entry_id);
 
     await asTenant(() => service.delete(second.entry_id, ctx));
+    const scoped = tenantDb(db, tenantId);
+    expect(await scoped.table('hour_block_time_allocations').where({ block_id: blockId })).toEqual([]);
+    expect(await scoped.table('hour_blocks').where({ block_id: blockId }).first())
+      .toMatchObject({ remaining_minutes: 120 });
     expect(await entryRow(second.entry_id)).toBeFalsy();
     expect(await bucketMinutes(seed.clientId)).toBe(before);
     expect(await entryRow(first.entry_id)).toBeTruthy();
+  });
+
+  it.each([
+    ['approve', 'APPROVED'],
+    ['submit', 'SUBMITTED'],
+  ] as const)('DELETE queued behind %s preserves the sheet and its billing records', async (operation, status) => {
+    const { clientId, ticketId } = await seedClient(['bucket']);
+    const { userId: ownerId, ctx } = await newUser('delete-race');
+    const actorId = operation === 'approve' ? (await newUser('delete-reviewer')).userId : ownerId;
+    const entry = await asTenant(() => service.create(body(ticketId, 14), ctx));
+    const sibling = await asTenant(() => service.create(body(ticketId, 15), ctx));
+    const sheetId = entry.time_sheet_id;
+    const blockId = await seedHourBlockAllocation(clientId, entry.entry_id);
+    const invoiceId = randomUUID();
+    const scoped = tenantDb(db, tenantId);
+    if (operation === 'approve') {
+      await scoped.table('time_sheets').where({ id: sheetId }).update({ approval_status: 'SUBMITTED' });
+      await scoped.table('time_entries').where({ time_sheet_id: sheetId }).update({ approval_status: 'SUBMITTED' });
+      await scoped.table('invoices').insert({
+        tenant: tenantId, invoice_id: invoiceId, client_id: clientId, invoice_number: 'DELETE-RACE',
+        invoice_date: new Date(), due_date: new Date(), total_amount: 0, status: 'draft',
+      });
+      await scoped.table('invoice_time_entries').insert({
+        tenant: tenantId, invoice_time_entry_id: randomUUID(), invoice_id: invoiceId, entry_id: sibling.entry_id,
+      });
+    }
+
+    const snapshot = async (connection: Knex) => {
+      const current = tenantDb(connection, tenantId);
+      return {
+        sheet: await current.table('time_sheets').where({ id: sheetId }).first(),
+        entries: await current.table('time_entries').where({ time_sheet_id: sheetId }).orderBy('entry_id').select('*'),
+        comments: await current.table('time_sheet_comments').where({ time_sheet_id: sheetId }).select('*'),
+        bucket: await current.table('bucket_usage').where({ client_id: clientId }).select('*'),
+        block: await current.table('hour_blocks').where({ block_id: blockId }).first(),
+        allocations: await current.table('hour_block_time_allocations').where({ block_id: blockId }).select('*'),
+        invoice: await current.table('invoices').where({ invoice_id: invoiceId }).first(),
+        links: await current.table('invoice_time_entries').where({ invoice_id: invoiceId }).select('*'),
+      };
+    };
+
+    const transition = await db.transaction();
+    let deletion: Promise<unknown> | undefined;
+    try {
+      const comment = `winning ${operation}`;
+      await runTimeSheetTransition({
+        knex: transition, tenant: tenantId, timeSheetId: sheetId, operation,
+        actor: { userId: actorId, hasPermission: async () => true, assertSubject: async () => {} },
+        comment,
+      });
+      const expected = await snapshot(transition);
+      expect(expected.sheet).toMatchObject({ approval_status: status });
+      expect(expected.entries.map((row) => row.approval_status)).toEqual([status, status]);
+      expect(expected.comments).toEqual([expect.objectContaining({ comment, user_id: actorId })]);
+      expect(expected.block).toMatchObject({ remaining_minutes: 60 });
+      expect(expected.allocations).toHaveLength(1);
+      expect(expected.links).toHaveLength(operation === 'approve' ? 1 : 0);
+      expect(await bucketMinutes(clientId)).toBe(120);
+      const { rows: [{ pid }] } = await transition.raw('SELECT pg_backend_pid() AS pid');
+      deletion = asTenant(() => service.delete(entry.entry_id, ctx)).then(
+        () => ({ deleted: true }),
+        (error: unknown) => error,
+      );
+
+      // The winning transition holds both row locks until PostgreSQL reports that delete is waiting on it.
+      const deadline = Date.now() + 5000;
+      let waiting = false;
+      while (!waiting && Date.now() < deadline) {
+        const { rows } = await db.raw(`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND ? = ANY(pg_blocking_pids(pid))
+          ) AS waiting
+        `, [pid]);
+        waiting = rows[0].waiting;
+      }
+      expect(waiting).toBe(true);
+      await transition.commit();
+
+      expect(await deletion).toBeInstanceOf(ConflictError);
+      expect(await snapshot(db)).toEqual(expected);
+    } finally {
+      if (!transition.isCompleted()) await transition.rollback();
+      await deletion;
+    }
   });
 
   it('(h) bulk DELETE reverses the bucket draw for every entry', async () => {

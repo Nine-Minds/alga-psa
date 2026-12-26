@@ -1,6 +1,10 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
+import type { ITimeEntry } from '@alga-psa/types';
+
+/** A time entry as a client may submit it: lifecycle state (`approval_status`) is server-owned and never sent. */
+export type SaveableTimeEntry = Omit<ITimeEntry, 'tenant' | 'approval_status'>;
 
 export interface ActivityTicketDetailsRenderProps {
   isInDrawer: boolean;
@@ -39,7 +43,7 @@ export interface ActivityTimeEntryDialogRenderProps {
   id: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updatedTimeEntry: any) => Promise<void>;
+  onSave: (updatedTimeEntry: SaveableTimeEntry) => Promise<void>;
   workItem: any;
   date: Date;
   existingEntries: any[];
@@ -103,7 +107,7 @@ export interface ActivityCrossFeatureCallbacks {
   getScheduleEntries: (start: Date, end: Date) => Promise<any>;
   getScheduleEntryById: (entryId: string, occurrenceStart?: string) => Promise<any>;
   getTimeEntryById: (entryId: string) => Promise<any>;
-  saveTimeEntry: (data: any) => Promise<any>;
+  saveTimeEntry: (data: SaveableTimeEntry & { stopwatch_session_id?: string | null }) => Promise<any>;
   getBlockContent: (documentId: string) => Promise<any>;
   updateBlockContent: (documentId: string, data: any) => Promise<any>;
   getProjects: () => Promise<any>;

@@ -328,6 +328,10 @@
         "selectedCount": "{{count}} selected",
         "clear": "Clear"
       }
+    },
+    "errors": {
+      "actionFailed": "This action could not be completed. Please try again.",
+      "ownSheetSkipped": "Your own time sheet was skipped; another approver must approve it."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Remove time entries before removing this time sheet.",
       "onlyApprovedReopenable": "Only approved time sheets can be reopened.",
       "invoicedCannotReopen": "This time sheet contains invoiced time and cannot be reopened.",
-      "notEditable": "This time sheet is locked. Choose a draft sheet or a sheet with changes requested."
+      "notEditable": "This time sheet is locked. Choose a draft sheet or a sheet with changes requested.",
+      "selfApprovalDenied": "Approvers cannot approve their own time submissions.",
+      "approveSubjectDenied": "You are not authorized to approve this user's time."
     },
     "timeEntry": {
       "notFoundRefresh": "Time entry not found. It may have been deleted. Please refresh and try again.",
       "serviceRequired": "Select a service before saving this time entry.",
       "operationalNoBilling": "Your time is recorded without a service or billing details. Please refresh the page and try again.",
       "alreadyInvoiced": "This time entry has already been invoiced and cannot be changed.",
+      "notEditable": "This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.",
       "workItemTypeUnsupported": "The selected work item type is not supported for time entries.",
       "bucketUpdateFailed": "Unable to update bucket usage for this time entry. Please refresh and try again.",
       "wrongTimeSheet": "This time entry does not belong to the selected time sheet.",

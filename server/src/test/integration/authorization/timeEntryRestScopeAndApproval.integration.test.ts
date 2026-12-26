@@ -556,7 +556,11 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
   it('T003: approveTimeEntries enforces managed + not_self_approver atomically with mixed-batch results and preserves unbundled self-approval', async () => {
     const svc = makeEntryService();
 
-    // Put entries into SUBMITTED state
+    // Put entries into SUBMITTED state; the lifecycle only reviews entries on a SUBMITTED sheet.
+    await db('time_sheets')
+      .where({ tenant })
+      .whereIn('id', [ids.sheetManaged, ids.sheetUnmanaged, ids.sheetManager])
+      .update({ approval_status: 'SUBMITTED' });
     await db('time_entries')
       .where({ tenant })
       .whereIn('entry_id', [ids.entryManaged, ids.entryUnmanaged, ids.entryManagerSelf])
@@ -588,16 +592,21 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
       svc.approveTimeEntries({ entry_ids: [ids.entryUnmanaged, ids.entryManagerSelf] }, ctxFor(ids.manager)),
     ).rejects.toBeInstanceOf(ValidationError);
 
-    // Unbundled tenant keeps self-approval working
+    // Self-approval is denied by default (7c9677c312), including in a tenant with no bundle rules.
     const unbundledSvc = makeEntryService(unbundledTenant);
-    const selfApproved = await unbundledSvc.approveTimeEntries(
-      { entry_ids: [unbundledEntryId] },
-      ctxFor(unbundledUserId, { tenant: unbundledTenant }),
-    );
-    expect(selfApproved.approved_count).toBe(1);
-    expect((await db('time_entries').where({ tenant: unbundledTenant, entry_id: unbundledEntryId }).first()).approval_status).toBe('APPROVED');
+    await expect(
+      unbundledSvc.approveTimeEntries(
+        { entry_ids: [unbundledEntryId] },
+        ctxFor(unbundledUserId, { tenant: unbundledTenant }),
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect((await db('time_entries').where({ tenant: unbundledTenant, entry_id: unbundledEntryId }).first()).approval_status).toBe('SUBMITTED');
 
-    // Reset entries back to DRAFT for subsequent tests
+    // Reset sheets and entries back to DRAFT for subsequent tests
+    await db('time_sheets')
+      .where({ tenant })
+      .whereIn('id', [ids.sheetManaged, ids.sheetUnmanaged, ids.sheetManager])
+      .update({ approval_status: 'DRAFT', approved_at: null, approved_by: null });
     await db('time_entries')
       .where({ tenant })
       .whereIn('entry_id', [ids.entryManaged, ids.entryUnmanaged, ids.entryManagerSelf])
@@ -608,7 +617,11 @@ describe('REST time-entry full scope, approval, request-changes, and update/dele
     const entrySvc = makeEntryService();
     const sheetSvc = makeSheetService();
 
-    // 1) TimeEntryService.requestChanges
+    // 1) TimeEntryService.requestChanges (entries are reviewed on a SUBMITTED sheet)
+    await db('time_sheets')
+      .where({ tenant })
+      .whereIn('id', [ids.sheetManaged, ids.sheetUnmanaged, ids.sheetManager])
+      .update({ approval_status: 'SUBMITTED' });
     await db('time_entries')
       .where({ tenant })
       .whereIn('entry_id', [ids.entryManaged, ids.entryUnmanaged, ids.entryManagerSelf])

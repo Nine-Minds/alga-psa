@@ -1,9 +1,11 @@
 'use server'
 
 import { delegateToTimeSource } from '../lib/timeSource';
+import { approveSubmittedTimeSheet, reverseApprovedTimeSheet, runTimeSheetTransition } from '../lib/timeSheetApprovalTransition';
+import { sessionLifecycleActor } from '../lib/timeSheetLifecycleActor';
+import { isSelfApprovalDeniedError, type SelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
 import { OPERATIONAL_PROBE_ALIAS, commercialEntriesOnly, excludeOperationalOnlyTimeSheets } from '../lib/timeApprovalScope';
-import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
   ITimeEntry,
   ITimeSheetApproval,
@@ -57,12 +59,6 @@ interface DbTimeSheet {
   tenant: string;
   period_start_date?: string;
   period_end_date?: string;
-}
-
-// Type for Knex raw query results with aggregate functions
-interface TimeEntriesInfo {
-  entry_count: number | string;
-  total_hours: number | string | null;
 }
 
 // Helper function to convert database time period to interface time period
@@ -274,81 +270,65 @@ export const addCommentToTimeSheet = withAuth(async (
   }
 });
 
-export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheetIds: string[], managerId: string): Promise<{ success: true } | TimeSheetActionError> => {
+/** A sheet a bulk approval left untouched, with why. */
+export interface BulkApprovalSkippedSheet {
+  time_sheet_id: string;
+  reason: 'self_approval';
+}
+
+/**
+ * `skipped` is present only when some selected sheets were left untouched. Today the only skip is the
+ * approver's own sheet (`self_approval`); every other refusal rolls back the whole batch.
+ */
+export type BulkApproveTimeSheetsResult = { success: true; skipped?: BulkApprovalSkippedSheet[] };
+
+export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheetIds: string[], managerId: string): Promise<BulkApproveTimeSheetsResult | TimeSheetActionError> => {
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id }, (source, ctx) => source.sheets.bulkApprove(ctx, timeSheetIds, managerId));
   if (delegated.handled) return delegated.value;
   try {
     const { knex: db } = await createTenantKnex();
 
-    if (!await hasPermission(user, 'time_sheet', 'approve', db)) {
-      throw new Error('Permission denied: Cannot approve timesheets');
-    }
-
-    if (managerId !== user.user_id) {
-      throw new Error('Permission denied: Invalid approver');
-    }
-
     const approvedSheets: any[] = [];
+    const skipped: BulkApprovalSkippedSheet[] = [];
+    let firstSelfRefusal: SelfApprovalDeniedError | null = null;
 
     await db.transaction(async (trx) => {
-      const scopedDb = tenantDb(trx, tenant) as any;
+      if (!await hasPermission(user, 'time_sheet', 'approve', trx)) {
+        throw new Error('Permission denied: Cannot approve timesheets');
+      }
+      if (managerId !== user.user_id) {
+        throw new Error('Permission denied: Invalid approver');
+      }
+
       for (const id of timeSheetIds) {
-        const timeSheet = await scopedDb.table('time_sheets')
-          .where({
-            id: id,
-            approval_status: 'SUBMITTED',
-            tenant
-          })
-          .first();
-
-        if (!timeSheet) {
-          throw new Error(`Time sheet ${id} is not in a submitted state or does not exist`);
+        // Each sheet runs in its own savepoint so the engine's typed self-approval refusal
+        // discards only that sheet's work. Any other refusal propagates and rolls back the batch.
+        let approval: Awaited<ReturnType<typeof approveSubmittedTimeSheet>>;
+        try {
+          approval = await trx.transaction((sheetTrx) => approveSubmittedTimeSheet({
+            knex: sheetTrx,
+            tenant,
+            timeSheetId: id,
+            actor: sessionLifecycleActor(user, tenant),
+          }));
+        } catch (error) {
+          if (!isSelfApprovalDeniedError(error)) throw error;
+          firstSelfRefusal ??= error;
+          skipped.push({ time_sheet_id: id, reason: 'self_approval' });
+          continue;
         }
-
-        await assertCanApproveSubject(user, tenant, timeSheet.user_id, trx);
-        // Human-work guard: approval requires a human approver.
-        await assertHumanWorkOwner(trx, tenant, user.user_id, 'approved_by');
-
-        // Get analytics data before approval
-        const entriesInfo = await commercialEntriesOnly(scopedDb.table('time_entries'))
-          .where({
-            time_sheet_id: id,
-            tenant
-          })
-          .select(
-            trx.raw('COUNT(*) as entry_count'),
-            trx.raw('SUM(billable_duration) / 60 as total_hours')
-          )
-          .first() as unknown as TimeEntriesInfo | undefined;
-
-        // Update time sheet status
-        await scopedDb.table('time_sheets')
-          .where({
-            id: id,
-            tenant
-          })
-          .update({
-            approval_status: 'APPROVED',
-            approved_by: user.user_id,
-            approved_at: new Date()
-          });
-
-        // Update all time entries to approved status
-        await commercialEntriesOnly(scopedDb.table('time_entries'))
-          .where({
-            time_sheet_id: id,
-            tenant
-          })
-          .update({ approval_status: 'APPROVED' });
 
         approvedSheets.push({
           time_sheet_id: id,
-          user_id: timeSheet.user_id,
-          entry_count: entriesInfo?.entry_count || 0,
-          total_hours: parseFloat(String(entriesInfo?.total_hours ?? '0'))
+          user_id: approval.employeeId,
+          entry_count: approval.entryCount || 0,
+          total_hours: parseFloat(String(approval.totalHours ?? '0'))
         });
       }
+
+      // Nothing but the approver's own sheets: keep the localized permission refusal.
+      if (approvedSheets.length === 0 && firstSelfRefusal) throw firstSelfRefusal;
     });
 
     // Track analytics for each approved sheet
@@ -362,7 +342,7 @@ export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheet
       }, user.user_id);
     }
 
-    return { success: true };
+    return skipped.length ? { success: true, skipped } : { success: true };
   } catch (error) {
     console.error('Error bulk approving time sheets:', error);
     const expected = timeSheetActionErrorFrom(error);
@@ -565,86 +545,24 @@ export const approveTimeSheet = withAuth(async (user, { tenant }, timeSheetId: s
   if (delegated.handled) return delegated.value;
   try {
     const { knex: db } = await createTenantKnex();
-
-    if (!await hasPermission(user, 'time_sheet', 'approve', db)) {
-      throw new Error('Permission denied: Cannot approve timesheets');
-    }
-
     if (approverId !== user.user_id) {
       throw new Error('Permission denied: Invalid approver');
     }
 
-    let analyticsData: any = {};
-
-    await db.transaction(async (trx) => {
-      const scopedDb = tenantDb(trx, tenant) as any;
-      const timeSheet = await scopedDb.table('time_sheets')
-        .where({
-          id: timeSheetId,
-          tenant
-        })
-        .first();
-
-      if (!timeSheet) {
-        throw new Error('Time sheet not found');
-      }
-
-      await assertCanApproveSubject(user, tenant, timeSheet.user_id, trx);
-      // Human-work guard: approval requires a human approver.
-      await assertHumanWorkOwner(trx, tenant, approverId, 'approved_by');
-
-      // Get analytics data
-      const entriesInfo = await commercialEntriesOnly(scopedDb.table('time_entries'))
-        .where({
-          time_sheet_id: timeSheetId,
-          tenant
-        })
-        .select(
-          trx.raw('COUNT(*) as entry_count'),
-          trx.raw('SUM(billable_duration) / 60 as total_hours')
-        )
-        .first() as unknown as TimeEntriesInfo | undefined;
-
-      analyticsData = {
-        time_sheet_id: timeSheetId,
-        employee_id: timeSheet.user_id,
-        entry_count: entriesInfo?.entry_count || 0,
-        total_hours: parseFloat(String(entriesInfo?.total_hours ?? '0'))
-      };
-
-      // Update time sheet status
-      await scopedDb.table('time_sheets')
-        .where({
-          id: timeSheetId,
-          tenant
-        })
-        .update({
-          approval_status: 'APPROVED' as TimeSheetStatus,
-          approved_at: trx.fn.now(),
-          approved_by: approverId
-        });
-
-      // Update all time entries to approved status
-      await commercialEntriesOnly(scopedDb.table('time_entries'))
-        .where({
-          time_sheet_id: timeSheetId,
-          tenant
-        })
-        .update({ approval_status: 'APPROVED' });
-
-      await scopedDb.table('time_sheet_comments').insert({
-        time_sheet_id: timeSheetId,
-        user_id: approverId,
-        comment: 'Time sheet approved',
-        created_at: trx.fn.now(),
-        is_approver: true,
-        tenant
-      });
+    const approval = await approveSubmittedTimeSheet({
+      knex: db,
+      tenant,
+      timeSheetId,
+      actor: sessionLifecycleActor(user, tenant),
+      comment: 'Time sheet approved',
     });
 
     // Track analytics
     captureAnalytics('time_sheet_approved', {
-      ...analyticsData,
+      time_sheet_id: approval.timeSheetId,
+      employee_id: approval.employeeId,
+      entry_count: approval.entryCount || 0,
+      total_hours: parseFloat(String(approval.totalHours ?? '0')),
       approval_type: 'single'
     }, approverId);
   } catch (error) {
@@ -670,40 +588,13 @@ export const requestChangesForTimeSheet = withAuth(async (user, { tenant }, time
       throw new Error('Permission denied: Invalid approver');
     }
 
-    await db.transaction(async (trx) => {
-      const scopedDb = tenantDb(trx, tenant) as any;
-      const timeSheet = await scopedDb.table('time_sheets')
-        .where({
-          id: timeSheetId,
-          tenant
-        })
-        .first();
-
-      if (!timeSheet) {
-        throw new Error('Time sheet not found');
-      }
-
-      await assertCanActOnBehalf(user, tenant, timeSheet.user_id, trx);
-
-      await scopedDb.table('time_sheets')
-        .where({
-          id: timeSheetId,
-          tenant
-        })
-        .update({
-          approval_status: 'CHANGES_REQUESTED' as TimeSheetStatus,
-          approved_at: null,
-          approved_by: null
-        });
-
-      await scopedDb.table('time_sheet_comments').insert({
-        time_sheet_id: timeSheetId,
-        user_id: approverId,
-        comment: 'Changes requested for time sheet',
-        created_at: trx.fn.now(),
-        is_approver: true,
-        tenant
-      });
+    await runTimeSheetTransition({
+      knex: db,
+      tenant,
+      timeSheetId,
+      operation: 'requestChanges',
+      actor: sessionLifecycleActor(user, tenant),
+      comment: 'Changes requested for time sheet',
     });
   } catch (error) {
     console.error('Error requesting changes for time sheet:', error);
@@ -734,68 +625,12 @@ export const reverseTimeSheetApproval = withAuth(async (
       throw new Error('Permission denied: Invalid approver');
     }
 
-    await db.transaction(async (trx) => {
-      // Check if time sheet exists and is approved
-      const scopedDb = tenantDb(trx, tenant) as any;
-      const timeSheet = await scopedDb.table('time_sheets')
-        .where({
-          id: timeSheetId,
-          tenant
-        })
-        .first();
-
-      if (!timeSheet) {
-        throw new Error('Time sheet not found');
-      }
-
-      await assertCanActOnBehalf(user, tenant, timeSheet.user_id, trx);
-
-      if (timeSheet.approval_status !== 'APPROVED') {
-        throw new Error('Time sheet is not in an approved state');
-      }
-
-      // Check if any entries are invoiced
-      const invoicedEntries = await scopedDb.table('time_entries')
-        .where({
-          time_sheet_id: timeSheetId,
-          invoiced: true,
-          tenant
-        })
-        .first();
-
-      if (invoicedEntries) {
-        throw new Error('This time sheet contains invoiced time and cannot be reopened.');
-      }
-
-      // Update time sheet status
-      await scopedDb.table('time_sheets')
-        .where({
-          id: timeSheetId,
-          tenant
-        })
-        .update({
-          approval_status: 'CHANGES_REQUESTED' as TimeSheetStatus,
-          approved_at: null,
-          approved_by: null
-        });
-
-      // Update time entries status
-      await commercialEntriesOnly(scopedDb.table('time_entries'))
-        .where({
-          time_sheet_id: timeSheetId,
-          tenant
-        })
-        .update({ approval_status: 'CHANGES_REQUESTED' });
-
-      // Add comment for audit trail
-      await scopedDb.table('time_sheet_comments').insert({
-        time_sheet_id: timeSheetId,
-        user_id: approverId,
-        comment: `Approval reversed: ${reason}`,
-        created_at: trx.fn.now(),
-        is_approver: true,
-        tenant
-      });
+    await reverseApprovedTimeSheet({
+      knex: db,
+      tenant,
+      timeSheetId,
+      actor: sessionLifecycleActor(user, tenant),
+      reason,
     });
   } catch (error) {
     console.error('Error reversing time sheet approval:', error);

@@ -66,7 +66,7 @@ import { assertTimeEntryDeletableInTrx, persistTimeEntry } from '../timeEntryWri
 
 const actor: any = { user_id: 'user-1' };
 const base = {
-  work_item_id: 'ticket-1', work_item_type: 'ticket', notes: 'n', approval_status: 'DRAFT',
+  work_item_id: 'ticket-1', work_item_type: 'ticket', notes: 'n',
   start_time: '2026-09-01T12:00:00Z', end_time: '2026-09-01T13:30:00Z', billable_duration: 90,
   created_at: '2026-09-01T12:00:00Z', updated_at: '2026-09-01T12:00:00Z',
 } as any;

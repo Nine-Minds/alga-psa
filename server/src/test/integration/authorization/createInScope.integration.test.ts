@@ -187,7 +187,7 @@ describe('T008: creating a record for an out-of-scope client is refused', () => 
     entry_id: null, work_item_id: ticketId, work_item_type: 'ticket',
     start_time: '2026-01-06T10:00:00Z', end_time: '2026-01-06T11:00:00Z',
     created_at: '2026-01-06T10:00:00Z', updated_at: '2026-01-06T10:00:00Z',
-    billable_duration: 60, notes, user_id: userId, approval_status: 'DRAFT',
+    billable_duration: 60, notes, user_id: userId,
     service_id: ids.service, time_sheet_id: sheetId,
   }) as any;
 

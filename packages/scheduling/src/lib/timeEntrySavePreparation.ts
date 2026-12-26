@@ -26,7 +26,7 @@ export async function prepareTimeEntryForSave(
   db: Knex | Knex.Transaction,
   tenant: string,
   user: IUser,
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null },
+  timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { stopwatch_session_id?: string | null },
   requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache(),
 ): Promise<PreparedTimeEntrySave> {
   // Check permission based on whether this is a create or update operation

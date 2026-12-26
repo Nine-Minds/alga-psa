@@ -180,7 +180,51 @@ describe('TimeEntryDialog with a stopwatch plan', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(mocks.saveTimeEntry).toHaveBeenCalledTimes(1);
     expect(mocks.saveTimeEntry.mock.calls[0][0].stopwatch_session_id).toBe('session-1');
+    // The real provider seeds a DRAFT status on the form entry; lifecycle state is server-owned and never sent.
+    expect(mocks.saveTimeEntry.mock.calls[0][0]).not.toHaveProperty('approval_status');
     expect(mocks.logStopwatchSession).not.toHaveBeenCalled();
+  });
+
+  it('re-saving a fetched project-task entry sends no lifecycle state, whatever status the fetched row carried', async () => {
+    prime();
+    const onClose = vi.fn();
+    const handler = createTimeEntrySaveHandler(undefined, async () => 'sheet-1');
+    render(
+      <TimeEntryDialog
+        isOpen={true}
+        onClose={onClose}
+        onSave={handler}
+        workItem={workItem as any}
+        date={date}
+        isEditable={true}
+        existingEntries={[{
+          entry_id: 'entry-9',
+          work_item_id: 'task-1',
+          work_item_type: 'project_task',
+          start_time: '2026-09-01T10:00:00.000Z',
+          end_time: '2026-09-01T10:30:00.000Z',
+          created_at: '2026-09-01T10:30:00.000Z',
+          updated_at: '2026-09-01T10:30:00.000Z',
+          billable_duration: 30,
+          notes: 'earlier',
+          user_id: 'user-1',
+          time_sheet_id: 'sheet-1',
+          service_id: 'service-1',
+          approval_status: 'CHANGES_REQUESTED',
+        } as any]}
+        inDrawer={true}
+        workTimeZone="UTC"
+      />,
+    );
+    await screen.findByTestId('entry-form-0');
+
+    fireEvent.click(screen.getByTestId('extend-0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.saveTimeEntry).toHaveBeenCalledTimes(1);
+    const sent = mocks.saveTimeEntry.mock.calls[0][0];
+    expect(sent).toMatchObject({ entry_id: 'entry-9', work_item_type: 'project_task', work_item_id: 'task-1' });
+    expect(sent).not.toHaveProperty('approval_status');
   });
 
   it('a three-day session shows three dated forms, the notice and the total, and saves once atomically', async () => {
@@ -205,6 +249,7 @@ describe('TimeEntryDialog with a stopwatch plan', () => {
     expect(entries.map((e: any) => e.start_time.slice(0, 10))).toEqual(['2026-09-01', '2026-09-02', '2026-09-03']);
     // A sheet is resolved for each entry.
     expect(entries.every((e: any) => e.time_sheet_id === 'sheet-1')).toBe(true);
+    expect(entries.some((e: any) => 'approval_status' in e)).toBe(false);
     expect(mocks.saveTimeEntry).not.toHaveBeenCalled();
   });
 

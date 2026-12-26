@@ -328,6 +328,10 @@
         "selectedCount": "Markerade: {{count}}",
         "clear": "Rensa"
       }
+    },
+    "errors": {
+      "actionFailed": "Åtgärden kunde inte slutföras. Försök igen.",
+      "ownSheetSkipped": "Ditt eget tidrapportblad hoppades över; en annan godkännare måste godkänna det."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Ta bort tidposterna innan du tar bort den här tidrapporten.",
       "onlyApprovedReopenable": "Endast godkända tidrapporter kan öppnas igen.",
       "invoicedCannotReopen": "Den här tidrapporten innehåller fakturerad tid och kan inte öppnas igen.",
-      "notEditable": "Den här tidrapporten är låst. Välj en tidrapport i utkastform eller en där ändringar har begärts."
+      "notEditable": "Den här tidrapporten är låst. Välj en tidrapport i utkastform eller en där ändringar har begärts.",
+      "selfApprovalDenied": "Godkännare kan inte godkänna sina egna tidsrapporter.",
+      "approveSubjectDenied": "Du har inte behörighet att godkänna den här användarens tid."
     },
     "timeEntry": {
       "notFoundRefresh": "Tidposten hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "serviceRequired": "Välj en tjänst innan du sparar den här tidposten.",
       "operationalNoBilling": "Din tid registreras utan tjänst eller faktureringsuppgifter. Ladda om sidan och försök igen.",
       "alreadyInvoiced": "Den här tidposten har redan fakturerats och kan inte ändras.",
+      "notEditable": "Den här posten har redan skickats in eller godkänts och har inte skickats tillbaka för ändringar, så den kan inte ändras.",
       "workItemTypeUnsupported": "Den valda arbetsposttypen stöds inte för tidposter.",
       "bucketUpdateFailed": "Det gick inte att uppdatera timpottens förbrukning för den här tidposten. Ladda om sidan och försök igen.",
       "wrongTimeSheet": "Den här tidposten tillhör inte den valda tidrapporten.",

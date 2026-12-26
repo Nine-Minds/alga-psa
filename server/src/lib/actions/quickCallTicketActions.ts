@@ -515,10 +515,9 @@ export const saveQuickCallTicket = withAuth(async (
         billable_duration: minutes,
         notes: notes || input.title,
         user_id: (user as any).user_id,
-        approval_status: 'DRAFT',
         ...(serviceId ? { service_id: serviceId } : {}),
         ...(sheet.sheetId ? { time_sheet_id: sheet.sheetId } : {}),
-      } as any);
+      });
     } catch (error) {
       // The ticket exists and the call is already filed on it. An unexpected
       // throw must say so — escaping the action would cost the technician the

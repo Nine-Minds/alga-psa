@@ -62828,9 +62828,9 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "id": "post-_api_v1_timesheets_bulk",
     "method": "post",
     "path": "/api/v1/time-sheets/bulk",
-    "displayName": "Bulk time sheet operation",
-    "summary": "Bulk time sheet operation",
-    "description": "Current route delegates to ApiTimeSheetController.list() (read path) instead of bulk approval/update logic.",
+    "displayName": "Bulk approve time sheets",
+    "summary": "Bulk approve time sheets",
+    "description": "Approves up to 50 submitted time sheets via ApiTimeSheetController.bulkApprove(). Requires `time_sheet:approve`, else 403. Each sheet is approved independently through the locked lifecycle engine and the response is HTTP 200 with a per-sheet `results` array of {success, time_sheet_id, data | error}: a sheet that is refused or not SUBMITTED reports success false with its error and does not affect the others. The caller's own sheets are never approved (self-approval is refused for every approver): they come back as success false with 'Permission denied: Cannot act on this time sheet' and stay untouched. Another user's sheet also needs `time_sheet:read_all` or being that user's manager, and must pass the approval policy; otherwise it is refused the same way.",
     "tags": [
       "Work Management v1"
     ],
@@ -62850,8 +62850,23 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "time_sheet_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 50
+        },
+        "approval_notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_sheet_ids"
+      ]
     },
     "responseBodySchema": {
       "type": "object",
@@ -63184,6 +63199,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "format": "date-time"
               },
               "approved_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "reversal_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "reversed_by": {
                 "type": [
                   "string",
                   "null"
@@ -64229,7 +64264,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/reject",
     "displayName": "Reject time sheet",
     "summary": "Reject time sheet",
-    "description": "Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.",
+    "description": "Sends a SUBMITTED time sheet back to its owner (CHANGES_REQUESTED) via ApiTimeSheetController.reject() and TimeSheetService.rejectTimeSheet(). The body accepts only `notes` (required, non-empty); any other field is a 400. Requires `time_sheet:approve`, else 403. For another user's sheet the approver must also hold `time_sheet:read_all` or be that user's manager and pass the approval policy; the approver's own sheet is refused, all with 403. 404 when the sheet does not exist in the caller's tenant; 409 when the sheet is not SUBMITTED. The note is recorded as a sheet comment prefixed \"Rejected: \".",
     "tags": [
       "Work Management v1"
     ],
@@ -64260,8 +64295,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "notes": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "notes"
+      ],
+      "additionalProperties": false
     },
     "responseBodySchema": {
       "type": "object",

@@ -26,6 +26,7 @@
  *   native function's return value, unchanged.
  */
 import type { Knex } from 'knex';
+import type { TimeSheetReadCollection } from './timeSheetReadCollection';
 
 import type {
   fetchTimeSheet,
@@ -129,6 +130,18 @@ export interface TimeSourceContext {
   workItemId?: string | null;
   /** Marker already on a time_entries / time_sheets / session row, when there is one. */
   rowMarker?: string | null;
+}
+
+/**
+ * Service-resolved authorization boundary for time-sheet reads. `subjectUserIds`
+ * is the complete set the actor may read in `tenant`; null means tenant-wide
+ * access. The shared collection adapter applies this boundary before caller
+ * filters, pagination, counts, exports, or aggregation.
+ */
+export interface TimeSheetReadScope {
+  readonly tenant: string;
+  readonly actorUserId: string;
+  readonly subjectUserIds: readonly string[] | null;
 }
 
 /** A native function `F` as a provider method: ctx first, same arguments, explicit-miss result. */
@@ -336,18 +349,21 @@ export type TimeSourceRestSurface = Readonly<Record<string, TimeSourceRestMethod
 export interface TimeSourceRest {
   readonly entries?: TimeSourceRestSurface;
   readonly sheets?: TimeSourceRestSurface;
+  /** Raw complete rows only; service authorization and read operations stay centralized. */
+  readonly collectTimeSheetReadRows?: (ctx: TimeSourceContext) => Promise<TimeSheetReadCollection> | TimeSheetReadCollection;
 }
 
 /**
- * AUTHORIZATION CONTRACT. Every hook runs BEFORE the native action's own
- * `hasPermission` / ownership checks (those need native SQL, and the native
- * path must stay at zero extra statements). Therefore a provider that answers
- * `{ handled: true }` OWNS authorization for that call: it must authenticate
- * the caller (`ctx.userId`, `ctx.tenant`), enforce its own RBAC and tenancy,
- * and return an error value (never data) when the caller may not act. Only
- * `{ handled: false }` hands the call back to the native body, which then
- * performs its usual checks. A provider must never answer `handled: true` for
- * time it does not own.
+ * AUTHORIZATION CONTRACT. Hooks run before native permission and ownership
+ * checks. For TimeSheetService reads, providers expose only an unpaged raw
+ * collection. `delegateRest` applies the service-resolved tenant and subject
+ * scope through the shared adapter before returning rows. Provider-specific
+ * read handlers are never called for these methods. The scope fixes tenant and
+ * authorized subject IDs; caller filters may narrow it.
+ * Other handled calls remain the provider's responsibility for authentication,
+ * RBAC, and tenancy. Only `{ handled: false }` hands the call to the native
+ * body, which applies the same sheet-read policy. A provider must never answer
+ * `handled: true` for time it does not own.
  */
 export interface TimeSource {
   readonly kind: TimeSourceKind;

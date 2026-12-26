@@ -328,6 +328,10 @@
         "selectedCount": "{{count}} selezionati",
         "clear": "Annulla selezione"
       }
+    },
+    "errors": {
+      "actionFailed": "Impossibile completare questa azione. Riprova.",
+      "ownSheetSkipped": "Il tuo foglio ore è stato saltato; deve approvarlo un altro approvatore."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Rimuovere gli inserimenti ore prima di rimuovere questo foglio ore.",
       "onlyApprovedReopenable": "Solo i fogli ore approvati possono essere riaperti.",
       "invoicedCannotReopen": "Questo foglio ore contiene tempo fatturato e non può essere riaperto.",
-      "notEditable": "Questa scheda attività è bloccata. Scegli una bozza o una scheda con modifiche richieste."
+      "notEditable": "Questa scheda attività è bloccata. Scegli una bozza o una scheda con modifiche richieste.",
+      "selfApprovalDenied": "Gli approvatori non possono approvare le proprie registrazioni di tempo.",
+      "approveSubjectDenied": "Non sei autorizzato ad approvare il tempo di questo utente."
     },
     "timeEntry": {
       "notFoundRefresh": "Inserimento ore non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "serviceRequired": "Selezionare un servizio prima di salvare questo inserimento ore.",
       "operationalNoBilling": "Il tempo viene registrato senza servizio né dati di fatturazione. Aggiornare la pagina e riprovare.",
       "alreadyInvoiced": "Questo inserimento ore è già stato fatturato e non può essere modificato.",
+      "notEditable": "Questa voce è già stata inviata o approvata e non è stata rimandata per modifiche, quindi non può essere modificata.",
       "workItemTypeUnsupported": "Il tipo di elemento di lavoro selezionato non è supportato per gli inserimenti ore.",
       "bucketUpdateFailed": "Impossibile aggiornare il consumo del pacchetto ore per questo inserimento ore. Aggiornare la pagina e riprovare.",
       "wrongTimeSheet": "Questo inserimento ore non appartiene al foglio ore selezionato.",

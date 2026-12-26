@@ -328,6 +328,10 @@
         "selectedCount": "{{count}} geselecteerd",
         "clear": "Selectie wissen"
       }
+    },
+    "errors": {
+      "actionFailed": "Deze actie kon niet worden voltooid. Probeer het opnieuw.",
+      "ownSheetSkipped": "Uw eigen urenstaat is overgeslagen; een andere goedkeurder moet deze goedkeuren."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Verwijder de tijdregistraties voordat u deze urenstaat verwijdert.",
       "onlyApprovedReopenable": "Alleen goedgekeurde urenstaten kunnen worden heropend.",
       "invoicedCannotReopen": "Deze urenstaat bevat gefactureerde tijd en kan niet worden heropend.",
-      "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen."
+      "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen.",
+      "selfApprovalDenied": "Goedkeurders kunnen hun eigen tijdregistraties niet goedkeuren.",
+      "approveSubjectDenied": "U bent niet gemachtigd om de tijd van deze gebruiker goed te keuren."
     },
     "timeEntry": {
       "notFoundRefresh": "Tijdregistratie niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "serviceRequired": "Selecteer een service voordat u deze tijdregistratie opslaat.",
       "operationalNoBilling": "Uw tijd wordt geregistreerd zonder service of factureringsgegevens. Vernieuw de pagina en probeer het opnieuw.",
       "alreadyInvoiced": "Deze tijdregistratie is al gefactureerd en kan niet worden gewijzigd.",
+      "notEditable": "Deze registratie is al ingediend of goedgekeurd en niet teruggestuurd voor wijzigingen, dus deze kan niet worden gewijzigd.",
       "workItemTypeUnsupported": "Het geselecteerde type werkitem wordt niet ondersteund voor tijdregistraties.",
       "bucketUpdateFailed": "Het verbruik van de urenbundel kan voor deze tijdregistratie niet worden bijgewerkt. Vernieuw de pagina en probeer het opnieuw.",
       "wrongTimeSheet": "Deze tijdregistratie hoort niet bij de geselecteerde urenstaat.",

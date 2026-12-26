@@ -49,6 +49,8 @@ import { operationalTimeEntryFields, type CoManagedTimeEntryMode } from './timeE
 
 export { assertTimeEntryCreateInScope };
 
+const EDITABLE_STATUSES = new Set(['DRAFT', 'CHANGES_REQUESTED']);
+
 /**
  * Shared time-entry write core (plan D6).
  *
@@ -272,6 +274,9 @@ export async function persistTimeEntry(
   trx: Knex.Transaction,
   input: PersistTimeEntryInput,
 ): Promise<PersistedTimeEntry> {
+  if (Object.prototype.hasOwnProperty.call(input.entry, 'approval_status')) {
+    throw new Error('Validation failed: approval_status is managed by the time-sheet lifecycle');
+  }
   const { tenant, actor } = input;
   if (!actor?.user_id) {
     throw new Error('Permission denied: Explicit actor authorization context is required to persist a time entry');
@@ -295,9 +300,9 @@ export async function persistTimeEntry(
   const validatedTimeEntry = input.entry;
   const actorUserId = actor.user_id;
   let timeEntryUserId = validatedTimeEntry.user_id || actorUserId;
+  let originalEntryParentId: string | null | undefined;
   let existingRow: {
     user_id: string;
-    invoiced: boolean;
     time_sheet_id?: string | null;
     work_item_type?: string | null;
     work_item_id?: string | null;
@@ -307,16 +312,14 @@ export async function persistTimeEntry(
   if (validatedTimeEntry.entry_id) {
     const existing = await tenantScopedDb.table('time_entries')
       .where({ entry_id: validatedTimeEntry.entry_id })
-      .select('user_id', 'invoiced', 'time_sheet_id', 'work_item_type', 'work_item_id', ...(isOperational ? ['billing_mode'] : []))
+      .select('user_id', 'time_sheet_id', 'work_item_type', 'work_item_id', ...(isOperational ? ['billing_mode'] : []))
       .first();
 
     if (!existing) {
       throw new Error(`Original time entry with ID ${validatedTimeEntry.entry_id} not found for update.`);
     }
 
-    if (existing.invoiced) {
-      throw new Error('This time entry has already been invoiced and cannot be modified.');
-    }
+    originalEntryParentId = existing.time_sheet_id;
 
     // An operational write never converts a commercial row: its bucket draws and allocations would be orphaned.
     if (isOperational && existing.billing_mode !== 'operational') {
@@ -459,7 +462,7 @@ export async function persistTimeEntry(
     billableDurationType: typeof billable_duration
   });
 
-  const cleanedEntry = {
+  const cleanedEntry: Record<string, any> = {
     work_item_id,
     work_item_type,
     start_time: formatISO(startDate), // minute-truncated; keep stored instant in sync with duration
@@ -517,19 +520,16 @@ export async function persistTimeEntry(
   // concurrent submission cannot slip through and a caller cannot bypass a
   // locked original by pointing the entry at another sheet. Locking in
   // sorted id order keeps the lock order stable against other writers.
-  const editableStatuses = new Set(['DRAFT', 'CHANGES_REQUESTED']);
   const sheetIdsToLock = new Set<string>();
   if (cleanedEntry.time_sheet_id) {
     sheetIdsToLock.add(cleanedEntry.time_sheet_id);
   }
   if (entry_id) {
-    const originalSheet = await tenantScopedDb.table('time_entries')
-      .where({ entry_id })
-      .first('time_sheet_id');
-    if (originalSheet?.time_sheet_id) {
-      sheetIdsToLock.add(originalSheet.time_sheet_id);
+    if (originalEntryParentId) {
+      sheetIdsToLock.add(originalEntryParentId);
     }
   }
+  const lockedSheetStatuses = new Map<string, string>();
   for (const sheetId of Array.from(sheetIdsToLock).sort()) {
     const lockedSheet = await tenantScopedDb.table('time_sheets')
       .where({ id: sheetId })
@@ -538,14 +538,61 @@ export async function persistTimeEntry(
     if (!lockedSheet) {
       throw new Error('Time sheet not found');
     }
-    if (!editableStatuses.has(lockedSheet.approval_status)) {
+    // Operational time stays outside commercial approval (S28 / F068 + F070): a sheet's
+    // approval state never locks it.
+    if (!isOperational && !EDITABLE_STATUSES.has(lockedSheet.approval_status)) {
       throw new Error(
         sheetId === cleanedEntry.time_sheet_id
           ? 'Time sheet is not editable'
           : 'Original time sheet is not editable',
       );
     }
+    lockedSheetStatuses.set(sheetId, lockedSheet.approval_status);
   }
+
+  // Lock an existing row only after its parent sheets, matching the lifecycle engine's
+  // sheet-then-entries order. Re-read canonical parent, lifecycle and invoicing state
+  // under this lock: the pre-lock parent read only determines candidate sheet locks.
+  // Its lifecycle status is retained on edits; new entries inherit the locked parent
+  // sheet's trusted state (or DRAFT without a sheet).
+  const originalEntry = entry_id
+    ? await tenantScopedDb.table('time_entries')
+      .where({ entry_id })
+      .forUpdate()
+      .first(
+        'time_sheet_id',
+        'approval_status',
+        'invoiced',
+        'user_id',
+        'billable_duration',
+        'work_item_id',
+        'work_item_type',
+        'service_id',
+        'start_time',
+        'end_time',
+        'contract_line_id',
+      )
+    : undefined;
+  if (entry_id && !originalEntry) {
+    throw new Error(`Original time entry with ID ${entry_id} not found for update.`);
+  }
+  if (entry_id && originalEntry!.time_sheet_id !== originalEntryParentId) {
+    throw new Error('Validation failed: Time entry sheet changed during save; retry the operation.');
+  }
+  if (originalEntry?.time_sheet_id && !lockedSheetStatuses.has(originalEntry.time_sheet_id)) {
+    throw new Error('Validation failed: Time entry sheet changed during save; retry the operation.');
+  }
+  if (originalEntry?.invoiced) {
+    throw new Error('This time entry has already been invoiced and cannot be modified.');
+  }
+  // A sibling request does not reopen every entry on its sheet. Only the reviewed
+  // entry (or its sheet) can return an approved entry to an editable lifecycle state.
+  if (originalEntry && !isOperational && !EDITABLE_STATUSES.has(originalEntry.approval_status)) {
+    throw new Error('Validation failed: Time entry is not editable');
+  }
+  cleanedEntry.approval_status = originalEntry?.approval_status
+    ?? (cleanedEntry.time_sheet_id ? lockedSheetStatuses.get(cleanedEntry.time_sheet_id) : undefined)
+    ?? 'DRAFT';
 
   let oldDuration = 0; // Initialize oldDuration
   let oldEntrySpan: {
@@ -558,15 +605,7 @@ export async function persistTimeEntry(
   } | null = null;
   if (entry_id) {
     // Fetch original entry before update to calculate delta
-    const originalEntryForUpdate = await tenantScopedDb.table('time_entries')
-      .where({ entry_id })
-      .select('billable_duration', 'work_item_id', 'work_item_type', 'service_id', 'start_time', 'end_time', 'contract_line_id')
-      .first();
-    // If original entry not found, maybe throw error or handle gracefully?
-    // Throwing error for now as update shouldn't happen if original is gone.
-    if (!originalEntryForUpdate) {
-         throw new Error(`Original time entry with ID ${entry_id} not found for update.`);
-    }
+    const originalEntryForUpdate = originalEntry!;
     oldDuration = originalEntryForUpdate.billable_duration || 0;
     oldEntrySpan = originalEntryForUpdate;
 
@@ -607,11 +646,11 @@ export async function persistTimeEntry(
       updated,
     );
   } else {
-    // Insert new entry — always starts in DRAFT; lifecycle transitions go through dedicated approval operations.
+    // Insert new entry. The lifecycle state is server-derived above (the editable parent sheet's state, else
+    // DRAFT); it is never taken from the payload, and transitions go through dedicated approval operations.
     const [inserted] = await tenantScopedDb.table('time_entries')
       .insert({
         ...cleanedEntry,
-        approval_status: 'DRAFT',
         entry_id: uuidv4(),
         created_at: new Date().toISOString(),
         created_by: actorUserId
@@ -808,24 +847,12 @@ export async function persistTimeEntry(
 }
 
 
-/**
- * Shared time-entry delete core. Used by the UI `deleteTimeEntry` action and
- * the REST `TimeEntryService.delete` (single and bulk) so the billing
- * reversals cannot drift apart.
- *
- * Runs inside the caller's transaction (the caller commits):
- *  1. load the row (throws 'Time entry not found'),
- *  2. optional caller `guard(entry)` (delegation/invoiced/approval checks),
- *  3. reverse the bucket draw (adjustTimeSpanDraw, -1, under the entry's own
- *     client and contract_line_id; only when it has a service and billable
- *     minutes and its work item resolves to a client),
- *  4. reverse the hour-block burn (best-effort, unconditional),
- *  5. delete the row and recalculate project-task actual hours.
- *
- * Permission checks and event publishing stay with the caller (publish only
- * after commit).
- */
-const EDITABLE_SHEET_STATUSES = new Set(['DRAFT', 'CHANGES_REQUESTED']);
+export class TimeEntryDeleteError extends Error {
+  constructor(readonly reason: 'not_found' | 'conflict', message: string) {
+    super(message);
+    this.name = 'TimeEntryDeleteError';
+  }
+}
 
 /**
  * Shared immutable-sheet and invoiced delete guard (F012).
@@ -845,74 +872,74 @@ export async function assertTimeEntryDeletableInTrx(
   entryId: string,
   options: { guard?: (entry: any) => Promise<void> | void } = {},
 ): Promise<any> {
-  const trxTenantDb = tenantDb(trx, tenant) as any;
-  const probe = await trxTenantDb.table('time_entries')
-    .where({ entry_id: entryId })
-    .first('entry_id', 'time_sheet_id');
-
-  if (!probe) {
-    throw new Error('Time entry not found');
+  const trxTenantDb = tenantDb(trx, tenant);
+  const entry = () => trxTenantDb.table('time_entries').where({ entry_id: entryId });
+  const candidate = await entry().first('time_sheet_id');
+  if (!candidate) {
+    throw new TimeEntryDeleteError('not_found', 'Time entry not found');
   }
 
-  let lockedSheetId: string | null = probe.time_sheet_id ?? null;
-  let lockedSheet: { approval_status: string } | undefined;
-  if (lockedSheetId) {
-    lockedSheet = await trxTenantDb.table('time_sheets')
-      .where({ id: lockedSheetId })
-      .forUpdate()
-      .first('approval_status');
-  }
-
-  const timeEntry = await trxTenantDb.table('time_entries')
-    .where({ entry_id: entryId })
-    .forUpdate()
-    .first();
-
+  // The first read only identifies the sheet to lock. If another writer moves
+  // the entry, abort instead of acquiring its new parent lock out of order.
+  const parent = candidate.time_sheet_id
+    ? await trxTenantDb.table('time_sheets').where({ id: candidate.time_sheet_id })
+      .forUpdate().first('user_id', 'approval_status')
+    : undefined;
+  const timeEntry = await entry().forUpdate().first();
   if (!timeEntry) {
-    throw new Error('Time entry not found');
+    throw new TimeEntryDeleteError('not_found', 'Time entry not found');
   }
-
-  if (timeEntry.time_sheet_id && timeEntry.time_sheet_id !== lockedSheetId) {
-    lockedSheetId = timeEntry.time_sheet_id;
-    lockedSheet = await trxTenantDb.table('time_sheets')
-      .where({ id: lockedSheetId })
-      .forUpdate()
-      .first('approval_status');
+  await options.guard?.(timeEntry);
+  if (timeEntry.time_sheet_id !== candidate.time_sheet_id || (timeEntry.time_sheet_id && !parent)) {
+    throw new TimeEntryDeleteError('conflict', 'Time entry sheet changed during deletion. Retry the operation.');
   }
-
-  if (options.guard) {
-    await options.guard(timeEntry);
-  }
-
-  if (timeEntry.invoiced) {
-    throw new Error('This time entry has already been invoiced and cannot be deleted.');
+  if (parent && parent.user_id !== timeEntry.user_id) {
+    throw new TimeEntryDeleteError('conflict', 'Time entry user does not match time sheet owner');
   }
 
   // Operational time stays outside commercial billing and approval (S28 / F068 + F070),
-  // so commercial entry approval status never blocks deleting an operational row.
+  // so a commercial approval state never blocks deleting an operational row.
   const isOperationalEntry = timeEntry.billing_mode === 'operational';
-  if (!isOperationalEntry && timeEntry.approval_status === 'APPROVED') {
-    throw new Error('Cannot delete approved time entries');
+  if (!isOperationalEntry) {
+    if (timeEntry.approval_status === 'APPROVED') {
+      throw new TimeEntryDeleteError('conflict', 'Cannot delete approved time entries');
+    }
+    if (parent && !EDITABLE_STATUSES.has(parent.approval_status)) {
+      throw new TimeEntryDeleteError('conflict', 'Time sheet is not editable');
+    }
+    // A sibling request does not reopen every entry on a sheet: the entry itself must be editable too.
+    if (!EDITABLE_STATUSES.has(timeEntry.approval_status)) {
+      throw new TimeEntryDeleteError('conflict', 'Time entry is not editable');
+    }
+  } else if (parent && !EDITABLE_STATUSES.has(parent.approval_status)) {
+    throw new TimeEntryDeleteError('conflict', 'Time sheet is not editable');
   }
-
-  if (timeEntry.time_sheet_id) {
-    if (!lockedSheet) {
-      throw new Error('Time sheet not found');
-    }
-    if (!EDITABLE_SHEET_STATUSES.has(lockedSheet.approval_status)) {
-      throw new Error('Time sheet is not editable');
-    }
-  } else if (
-    !isOperationalEntry &&
-    timeEntry.approval_status &&
-    !EDITABLE_SHEET_STATUSES.has(timeEntry.approval_status)
-  ) {
-    throw new Error('Time entry is not editable');
+  const invoiceLink = await trxTenantDb.table('invoice_time_entries').where({ entry_id: entryId }).first('entry_id');
+  if (timeEntry.invoiced || invoiceLink) {
+    throw new TimeEntryDeleteError('conflict', 'This time entry has already been invoiced and cannot be deleted.');
   }
 
   return timeEntry;
 }
 
+
+/**
+ * Shared time-entry delete core. Used by the UI `deleteTimeEntry` action and
+ * the REST `TimeEntryService.delete` (single and bulk) so the billing
+ * reversals cannot drift apart.
+ *
+ * Runs inside the caller's transaction (the caller commits):
+ *  1. lock the parent sheet, then lock and re-read the entry,
+ *  2. authorize through the caller's guard and check ownership, approval and billing,
+ *  3. reverse the bucket draw (adjustTimeSpanDraw, -1, under the entry's own
+ *     client and contract_line_id; only when it has a service and billable
+ *     minutes and its work item resolves to a client),
+ *  4. reverse the hour-block burn (best-effort, unconditional),
+ *  5. delete the row and recalculate project-task actual hours.
+ *
+ * Permission checks and event publishing stay with the caller (publish only
+ * after commit).
+ */
 export async function deleteTimeEntryCore(
   trx: Knex.Transaction,
   tenant: string,

@@ -253,6 +253,10 @@ describe('saveQuickCallTicket: the time entry it hands to saveTimeEntry', () => 
     // after the ticket had already been created.
     const parsed = saveTimeEntryParamsSchema.safeParse(state.savedTimeEntries[0]);
     expect(parsed.success, JSON.stringify(parsed.error?.issues ?? [])).toBe(true);
+
+    // The save schema strips unknown keys, but saveTimeEntry itself rejects a payload that carries
+    // `approval_status`: lifecycle state is the time sheet's to move, never the caller's.
+    expect(state.savedTimeEntries[0]).not.toHaveProperty('approval_status');
   });
 
   it('books the minutes the technician kept, on the ticket it just made', async () => {

@@ -9,6 +9,10 @@ import {
   bucketUsageErrorMessageKey,
   findBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
+import { SELF_APPROVAL_DENIED_MESSAGE, isApproveSubjectDeniedError, isSelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
+
+/** Thrown by `assertCanApproveSubject` (timeEntryDelegationCore) when the approver owns the subject's time. */
+const SELF_APPROVAL_DENIED_MARKER = SELF_APPROVAL_DENIED_MESSAGE;
 
 export type TimeSheetActionError = ActionMessageError | ActionPermissionError;
 
@@ -41,19 +45,42 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
     return actionError(bucketUsageErrorMessage(bucketError), bucketUsageErrorMessageKey(bucketError));
   }
 
+  // Typed refusals first: a refused approval of someone else's time must not read as self-approval.
+  if (isApproveSubjectDeniedError(error)) {
+    return permissionError(
+      "Permission denied: You are not authorized to approve this user's time",
+      'msp/time-entry:errors.timeSheet.approveSubjectDenied',
+    );
+  }
+
   if (error instanceof Error) {
     const message = error.message;
+    // Self-approval is refused for every approver; say so in words the approver can act on
+    // (and localize it) instead of surfacing the engine's internal refusal sentence.
+    if (isSelfApprovalDeniedError(error) || message.includes(SELF_APPROVAL_DENIED_MARKER)) {
+      return permissionError(
+        'Approvers cannot approve their own time submissions.',
+        'msp/time-entry:errors.timeSheet.selfApprovalDenied',
+      );
+    }
     if (message.includes('Permission denied:')) {
       return permissionError(message);
     }
     if (message.includes('Time sheet not found') || message.includes('Time sheet with id')) {
       return actionError('Time sheet not found. It may have been deleted. Please refresh and try again.', 'msp/time-entry:errors.timeSheet.notFoundRefresh');
     }
+    // The sheet is open (draft or changes requested) but this entry is not: it was submitted or
+    // approved and not sent back. Saying the sheet is locked would contradict what the user sees.
+    if (message.includes('Time entry is not editable')) {
+      return actionError(
+        'This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.',
+        'msp/time-entry:errors.timeEntry.notEditable',
+      );
+    }
     if (
       message.includes('Time sheet is not editable') ||
       message.includes('Original time sheet is not editable') ||
-      message.includes('Cannot delete approved time entries') ||
-      message.includes('Time entry is not editable')
+      message.includes('Cannot delete approved time entries')
     ) {
       return actionError(
         'This time sheet is locked. Choose a draft sheet or a sheet with changes requested.',
@@ -118,6 +145,10 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
     }
     if (message.includes('Validation failed')) {
       return actionError(message.replace(/^Validation failed:\s*/, ''));
+    }
+    // Remaining lifecycle refusals (wrong state, empty sheet) carry a user-facing message.
+    if (error.name === 'TimeSheetTransitionError') {
+      return actionError(message);
     }
   }
 

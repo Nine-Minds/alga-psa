@@ -52,7 +52,7 @@ const payload = (extra: Record<string, unknown> = {}) => ({
   work_item_id: 'cat-1', work_item_type: 'non_billable_category', notes: 'n', user_id: 'user-1',
   start_time: '2026-09-01T12:00:00Z', end_time: '2026-09-01T13:00:00Z',
   created_at: '2026-09-01T12:00:00Z', updated_at: '2026-09-01T12:00:00Z',
-  billable_duration: 60, approval_status: 'DRAFT', ...extra,
+  billable_duration: 60, ...extra,
 }) as any;
 
 const save = (entry: unknown) => (saveTimeEntry as any)(entry);

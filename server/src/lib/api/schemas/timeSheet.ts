@@ -49,14 +49,8 @@ export const createTimeSheetSchema = z.object({
 
 // Update time sheet schema
 export const updateTimeSheetSchema = z.object({
-  approval_status: approvalStatusSchema.optional(),
-  change_reason: z.string().min(1).optional(),
-  detailed_feedback: z.string().optional()
-}).superRefine((value, ctx) => {
-  if (value.approval_status === 'CHANGES_REQUESTED' && !value.change_reason?.trim()) {
-    ctx.addIssue({ code: 'custom', path: ['change_reason'], message: 'Change reason is required' });
-  }
-});
+  notes: z.string().optional()
+}).strict();
 
 // Time sheet filter schema
 export const timeSheetFilterSchema = baseFilterSchema.extend({
@@ -101,6 +95,9 @@ export const timeSheetResponseSchema = z.object({
   submitted_at: z.string().datetime().nullable(),
   approved_at: z.string().datetime().nullable(),
   approved_by: uuidSchema.nullable(),
+  reversal_reason: z.string().nullable().optional(),
+  reversed_at: z.string().datetime().nullable().optional(),
+  reversed_by: uuidSchema.nullable().optional(),
   tenant: uuidSchema,
   
   // Computed/joined fields
@@ -351,6 +348,10 @@ export const reverseApprovalSchema = z.object({
   reversal_reason: z.string().min(1, 'Reversal reason is required')
 });
 
+export const rejectTimeSheetSchema = z.object({
+  notes: z.string().min(1, 'Rejection notes are required')
+}).strict();
+
 // Time sheet statistics
 export const timeSheetStatsResponseSchema = z.object({
   total_time_sheets: z.number(),
@@ -386,6 +387,9 @@ export const timeSheetSearchRowSchema = z.object({
   submitted_at: z.string().datetime().nullable(),
   approved_at: z.string().datetime().nullable(),
   approved_by: uuidSchema.nullable(),
+  reversal_reason: z.string().nullable().optional(),
+  reversed_at: z.string().datetime().nullable().optional(),
+  reversed_by: uuidSchema.nullable().optional(),
   user_name: z.string(),
   time_entries: z.array(timeSheetEntryRowSchema).optional(),
 });

@@ -10,9 +10,10 @@
  *  - T007 (F011, F015): persistTimeEntry with read-only ticket/project authority records entry without
  *    altering ticket_resources/tickets.assigned_to or task_resources/project_tasks.assigned_to;
  *    with update authority staffing runs; stopwatch logSession passes explicit actor and enforces the same.
- *  - T008 (F010): saveTimeEntry and writeCoManagedTimeEntry ignore caller approval_status: 'APPROVED'
- *    (create stores DRAFT, edit preserves stored status), keeping entry ineligible for Quick Invoice until
- *    dedicated approval transitions it.
+ *  - T008 (F010): saveTimeEntry rejects any caller approval_status (create stores nothing, edit preserves the
+ *    stored status) while the same saves without lifecycle input succeed for ticket and project-task work
+ *    items, directly and through the production save adapter. writeCoManagedTimeEntry ignores a stray
+ *    approval_status. The entry stays ineligible for Quick Invoice until dedicated approval transitions it.
  *  - T010 (F012, F020): deleteTimeEntryCore (UI action, REST delete, REST bulk delete) locks parent sheet
  *    and rejects SUBMITTED/APPROVED sheets and invoiced entries (including Finance role deleting a SUBMITTED
  *    entry on an APPROVED sheet), while permitting DRAFT/CHANGES_REQUESTED.
@@ -99,6 +100,7 @@ import {
   updateTimeEntryApprovalStatus,
 } from '../../../../../packages/scheduling/src/actions/timeEntryCrudActions';
 import { persistTimeEntry } from '../../../../../packages/scheduling/src/lib/timeEntryWriteCore';
+import { createTimeEntrySaveHandler } from '../../../../../packages/scheduling/src/lib/timeEntrySaveAdapter';
 import { startSession, logSession } from '../../../../../packages/scheduling/src/lib/stopwatch/stopwatchCore';
 import { getTicketBillableItems } from '../../../../../packages/billing/src/actions/ticketInvoiceActions';
 import { writeCoManagedTimeEntry } from '@/lib/co-managed/timeEntryWrite';
@@ -770,7 +772,7 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     expect((await db('tickets').where({ tenant, ticket_id: freshTicketId }).first()).assigned_to).toBe(ids.admin);
   });
 
-  it('T008: saveTimeEntry and writeCoManagedTimeEntry ignore caller approval_status: APPROVED (create -> DRAFT, edit preserves stored status) and keep entry ineligible for Quick Invoice until approved', async () => {
+  it('T008: saveTimeEntry rejects caller approval_status (no row on create, stored status preserved on edit), accepts the same saves without it, and keeps the entry ineligible for Quick Invoice until approved', async () => {
     const billingTicketId = uuidv4();
     await db('tickets').insert({
       tenant,
@@ -794,8 +796,7 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     const sheetId = sheetRow.id;
     ref.currentUser = userObj(ids.portfolioTech);
 
-    // 1) Create with spoofed approval_status: 'APPROVED' -> stored as 'DRAFT'
-    const created: any = await saveTimeEntry({
+    const entryFor = (extra: Record<string, unknown>) => ({
       work_item_type: 'ticket',
       work_item_id: billingTicketId,
       service_id: ids.service,
@@ -804,39 +805,45 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
       start_time: '2026-01-09T09:00:00Z',
       end_time: '2026-01-09T10:00:00Z',
       billable_duration: 60,
-      notes: 'spoofed create',
-      approval_status: 'APPROVED',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    } as any);
+      ...extra,
+    });
+    const entriesOnTicket = () => db('time_entries').where({ tenant, work_item_id: billingTicketId });
+
+    // 1) Create with a spoofed approval_status is rejected and stores nothing
+    const spoofedCreate: any = await saveTimeEntry(entryFor({ notes: 'spoofed create', approval_status: 'APPROVED' }) as any);
+    expect(spoofedCreate?.actionError).toContain('approval_status is managed by the time-sheet lifecycle');
+    expect(await entriesOnTicket()).toHaveLength(0);
+
+    // ...while the same create without lifecycle input succeeds and starts in DRAFT
+    const created: any = await saveTimeEntry(entryFor({ notes: 'plain create' }) as any);
     expect(created?.entry_id).toBeTruthy();
     expect((await db('time_entries').where({ tenant, entry_id: created.entry_id }).first()).approval_status).toBe('DRAFT');
 
-    // 2) Edit with spoofed approval_status: 'APPROVED' -> preserves stored 'CHANGES_REQUESTED' status
+    // 2) Edit with a spoofed approval_status is rejected and leaves the stored 'CHANGES_REQUESTED' status and notes alone
     await db('time_entries').where({ tenant, entry_id: created.entry_id }).update({ approval_status: 'CHANGES_REQUESTED' });
-    const edited: any = await saveTimeEntry({
-      entry_id: created.entry_id,
-      work_item_type: 'ticket',
-      work_item_id: billingTicketId,
-      service_id: ids.service,
-      user_id: ids.portfolioTech,
-      time_sheet_id: sheetId,
-      start_time: '2026-01-09T09:00:00Z',
-      end_time: '2026-01-09T10:00:00Z',
-      billable_duration: 60,
-      notes: 'spoofed edit',
-      approval_status: 'APPROVED',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    } as any);
+    const spoofedEdit: any = await saveTimeEntry(entryFor({ entry_id: created.entry_id, notes: 'spoofed edit', approval_status: 'APPROVED' }) as any);
+    expect(spoofedEdit?.actionError).toContain('approval_status is managed by the time-sheet lifecycle');
+    const afterSpoof = await db('time_entries').where({ tenant, entry_id: created.entry_id }).first();
+    expect(afterSpoof.approval_status).toBe('CHANGES_REQUESTED');
+    expect(afterSpoof.notes).toBe('plain create');
+
+    // ...and a plain edit preserves the stored lifecycle status
+    const edited: any = await saveTimeEntry(entryFor({ entry_id: created.entry_id, notes: 'plain edit' }) as any);
     expect(edited?.entry_id).toBe(created.entry_id);
-    expect((await db('time_entries').where({ tenant, entry_id: created.entry_id }).first()).approval_status).toBe('CHANGES_REQUESTED');
+    const afterEdit = await db('time_entries').where({ tenant, entry_id: created.entry_id }).first();
+    expect(afterEdit.approval_status).toBe('CHANGES_REQUESTED');
+    expect(afterEdit.notes).toBe('plain edit');
 
     // 3) Quick Invoice eligibility does NOT select unapproved entry; after dedicated approval it DOES
     ref.currentUser = userObj(ids.admin);
     const beforeApprove: any = await (getTicketBillableItems as any)(billingTicketId);
     expect(beforeApprove.timeItems.map((i: any) => i.id)).not.toContain(created.entry_id);
 
+    // The approver reviews an entry the owner submitted: put the sheet and entry through submission first.
+    await db('time_sheets').where({ tenant, id: sheetId }).update({ approval_status: 'SUBMITTED' });
+    await db('time_entries').where({ tenant, entry_id: created.entry_id }).update({ approval_status: 'SUBMITTED' });
     await updateTimeEntryApprovalStatus({ entryId: created.entry_id, approvalStatus: 'APPROVED' });
     expect((await db('time_entries').where({ tenant, entry_id: created.entry_id }).first()).approval_status).toBe('APPROVED');
 
@@ -883,6 +890,63 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     expect((await db('time_entries').where({ tenant, entry_id: coManagedSaved.entry.entry_id }).first()).approval_status).toBe('CHANGES_REQUESTED');
   });
 
+  it('T008b: ticket and project-task time entries save through the production save adapter, and a mobile-shaped REST create succeeds, with no lifecycle input', async () => {
+    let sheetRow = await db('time_sheets').where({ tenant, user_id: ids.portfolioTech, period_id: ids.period }).first();
+    if (!sheetRow) {
+      const [inserted] = await db('time_sheets')
+        .insert({ tenant, id: uuidv4(), user_id: ids.portfolioTech, period_id: ids.period, approval_status: 'DRAFT' })
+        .returning('*');
+      sheetRow = inserted;
+    }
+    ref.currentUser = userObj(ids.portfolioTech);
+
+    // The adapter is what the entry dialog, the ticket and task launchers and the stopwatch drawer call.
+    const save = createTimeEntrySaveHandler(undefined, async () => sheetRow.id);
+    const dialogPayload = (workItemType: 'ticket' | 'project_task', workItemId: string, start: string, end: string) => ({
+      work_item_id: workItemId,
+      work_item_type: workItemType,
+      service_id: ids.service,
+      user_id: ids.portfolioTech,
+      start_time: start,
+      end_time: end,
+      billable_duration: 30,
+      notes: `adapter ${workItemType}`,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    await save(dialogPayload('ticket', ids.ticketA, '2026-01-08T09:00:00Z', '2026-01-08T09:30:00Z') as any);
+    await save(dialogPayload('project_task', ids.taskA, '2026-01-08T10:00:00Z', '2026-01-08T10:30:00Z') as any);
+
+    const saved = await db('time_entries').where({ tenant, user_id: ids.portfolioTech }).whereIn('work_item_id', [ids.ticketA, ids.taskA]);
+    expect(saved.map((row) => row.work_item_type).sort()).toEqual(['project_task', 'ticket']);
+    expect(saved.every((row) => row.approval_status === 'DRAFT' && row.time_sheet_id === sheetRow.id)).toBe(true);
+
+    // A caller that still sends lifecycle state is refused rather than silently ignored.
+    await expect(save({
+      ...dialogPayload('project_task', ids.taskA, '2026-01-08T11:00:00Z', '2026-01-08T11:30:00Z'),
+      approval_status: 'APPROVED',
+    } as any)).rejects.toThrow('approval_status is managed by the time-sheet lifecycle');
+    expect(await db('time_entries').where({ tenant, user_id: ids.portfolioTech, notes: 'adapter project_task' })).toHaveLength(1);
+
+    // The mobile client's POST /api/v1/time-entries body: no timestamps or user, is_billable instead.
+    const svc = makeService();
+    const mobileTicket = await svc.create(
+      { work_item_type: 'ticket', work_item_id: ids.ticketA, service_id: ids.service,
+        start_time: '2026-01-08T13:00:00Z', end_time: '2026-01-08T13:30:00Z', notes: 'mobile ticket', is_billable: true } as any,
+      ctxFor(ids.portfolioTech),
+    );
+    const mobileTask = await svc.create(
+      { work_item_type: 'project_task', work_item_id: ids.taskA, service_id: ids.service,
+        start_time: '2026-01-08T14:00:00Z', end_time: '2026-01-08T14:30:00Z', notes: 'mobile task', is_billable: true } as any,
+      ctxFor(ids.portfolioTech),
+    );
+    for (const created of [mobileTicket, mobileTask]) {
+      expect(created?.entry_id).toBeTruthy();
+      expect((await db('time_entries').where({ tenant, entry_id: created.entry_id }).first()).approval_status).toBe('DRAFT');
+    }
+  });
+
   it('T010: deleteTimeEntryCore (UI, REST single, REST bulk) locks parent sheet and rejects SUBMITTED/APPROVED sheets and invoiced entries (including Finance role) while permitting DRAFT/CHANGES_REQUESTED', async () => {
     const svc = makeService();
 
@@ -924,7 +988,7 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     const submittedSheetEntry = await mkPeriodSheetEntry('2026-02-09', '2026-02-16', 'SUBMITTED', 'SUBMITTED', false);
     const invoicedDraftEntry = await mkPeriodSheetEntry('2026-02-16', '2026-02-23', 'DRAFT', 'DRAFT', true);
     const draftEntryUi = await mkPeriodSheetEntry('2026-02-23', '2026-03-02', 'DRAFT', 'DRAFT', false);
-    const changesReqEntryRest = await mkPeriodSheetEntry('2026-03-02', '2026-03-09', 'CHANGES_REQUESTED', 'SUBMITTED', false);
+    const changesReqEntryRest = await mkPeriodSheetEntry('2026-03-02', '2026-03-09', 'CHANGES_REQUESTED', 'CHANGES_REQUESTED', false);
 
     // 1) Finance user CANNOT delete SUBMITTED entry on an APPROVED sheet via UI action, REST delete, or REST bulk delete
     ref.currentUser = userObj(ids.financeUser);

@@ -88,7 +88,7 @@ async function persistManualEntry(
     notes: notes ?? '',
     user_id: actor.user_id,
     service_id: input.serviceId ?? undefined,
-  } as Omit<ITimeEntry, 'tenant'>);
+  } as Omit<ITimeEntry, 'tenant' | 'approval_status'>);
   const { timeSheetId } = await resolveTimeSheetForWorkDate(trx, tenant, actor.user_id, span.workDate);
   return [await persistTimeEntry(trx, {
     tenant,

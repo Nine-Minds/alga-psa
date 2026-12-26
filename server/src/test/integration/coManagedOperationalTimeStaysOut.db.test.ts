@@ -191,7 +191,7 @@ describeDb('operational time stays out of billing and approval; the technician m
     const edit = (entryId: string, userId: string, notes: string) => (saveTimeEntry as any)({
       entry_id: entryId, work_item_id: w.ticketId, work_item_type: 'ticket', notes, user_id: userId, time_sheet_id: w.sheetA,
       start_time: '2026-11-05T09:00:00.000Z', end_time: '2026-11-05T10:30:00.000Z', created_at: '2026-11-05T09:00:00.000Z', updated_at: '2026-11-05T09:00:00.000Z',
-      billable_duration: 0, approval_status: 'DRAFT',
+      billable_duration: 0,
     });
     const saved: any = await edit(w.entries.opA1, w.techA, 'edited by the technician');
     expect(saved?.permissionError, JSON.stringify(saved)).toBeUndefined();
