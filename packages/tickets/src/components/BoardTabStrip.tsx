@@ -62,7 +62,7 @@ export const BoardTabStrip: React.FC<BoardTabStripProps> = ({
       tabStyles={{
         // Many boards must stay reachable, so the strip scrolls horizontally
         // instead of wrapping into a tall block above the list.
-        list: 'overflow-x-auto overflow-y-hidden',
+        list: 'flex-nowrap overflow-x-auto overflow-y-hidden',
         trigger: 'shrink-0 text-sm',
         content: 'hidden',
       }}

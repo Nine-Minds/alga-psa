@@ -182,7 +182,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
             </p>
           </div>
         ) : (
-          <div className="grid gap-field">
+          <div className="grid grid-cols-1 gap-field">
             {defaults.map((defaultConfig) => (
               <div key={defaultConfig.id} className="rounded-md border border-border p-tile">
                 <div className="flex items-start justify-between">

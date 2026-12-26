@@ -230,7 +230,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
             </p>
           </div>
         ) : (
-          <div className="grid gap-field">
+          <div className="grid grid-cols-1 gap-field">
             {rules.map((rule, index) => (
               <div key={rule.id} className="rounded-md border border-border p-tile">
                 <div className="flex items-start justify-between gap-4">

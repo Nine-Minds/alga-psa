@@ -304,7 +304,7 @@ export function EmailBrandingPanel({
           </div>
         )}
 
-        <div className="grid gap-block lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-block lg:grid-cols-2">
           <div className="space-y-field">
             <ColorField
               id="email-branding-primary-color"
@@ -443,7 +443,7 @@ export function EmailBrandingPanel({
               </Button>
 
               {showAdjust ? (
-                <div className="grid gap-field sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
                   {OVERRIDABLE_TOKENS.map((token) => (
                     <ColorField
                       key={token}

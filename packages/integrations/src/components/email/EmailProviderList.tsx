@@ -209,7 +209,7 @@ export function EmailProviderList({
         </Button>
       </SettingsRow>
 
-      <div className="grid gap-field">
+      <div className="grid grid-cols-1 gap-field">
         {filteredProviders.map((provider) => (
           <EmailProviderCard
             key={provider.id}

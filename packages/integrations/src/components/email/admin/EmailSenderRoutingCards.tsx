@@ -158,7 +158,7 @@ export function EmailSenderAddressesCard({
       {senders.length > 0 && <div className="divide-y divide-border rounded-md border border-border">
         {senders.map((sender) => <div key={sender.sender_id} className="flex flex-wrap items-center justify-between gap-toolbar p-3">
           <div className="min-w-0 flex-1">
-            {editingSenderId === sender.sender_id ? <div className="grid gap-toolbar md:grid-cols-2">
+            {editingSenderId === sender.sender_id ? <div className="grid grid-cols-1 gap-toolbar md:grid-cols-2">
               <Input aria-label={t('email.senderIdentities.fields.address', 'Email address')} value={editAddress} onChange={event => setEditAddress(event.target.value)} />
               <Input aria-label={t('email.senderIdentities.fields.displayName', 'Display name')} value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} />
             </div> : <>
@@ -243,7 +243,7 @@ export function EmailSenderRoutingCard({ transport = 'resend' }: { transport?: '
     title={t('email.senderIdentities.routing.title', 'Sender routing')}
     description={t('email.senderIdentities.routing.description', 'Choose which sender each mail class uses.')}
   >
-      <div className="divide-y divide-border rounded-md border border-border">
+      <div className="@container divide-y divide-border rounded-md border border-border">
         {renderRow('default', 'default')}
         {MAIL_CLASSES.map(mailClass => renderRow('mail_class', mailClass))}
       </div>
@@ -267,12 +267,12 @@ function RouteRow({ id, title, routeType, routeKey, route, value, options, sende
   const [confirmUnverifiedSmtpSender, setConfirmUnverifiedSmtpSender] = useState(false);
   useEffect(() => { setSenderId(value); setDisplayName(route?.display_name ?? ''); }, [value, route?.display_name]);
   const label = title;
-  return <div className="grid gap-toolbar p-3 md:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_minmax(10rem,1fr)_auto] md:items-end">
-    <div className="text-sm font-medium md:pb-2">{label}</div>
+  return <div className="grid grid-cols-1 gap-toolbar p-3 @[640px]:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_minmax(10rem,1fr)_auto] @[640px]:items-end">
+    <div className="text-sm font-medium @[640px]:pb-2">{label}</div>
     <div className="space-y-1"><Label htmlFor={`${id}-sender`}>{t('email.senderIdentities.routing.sender', 'Sender')}</Label><CustomSelect id={`${id}-sender`} value={senderId} onValueChange={setSenderId} options={options} /></div>
     <div className="space-y-1"><Label htmlFor={`${id}-display-name`}>{t('email.senderIdentities.routing.displayName', 'Display name')}</Label><Input id={`${id}-display-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></div>
-    {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-2 text-xs text-muted-foreground md:col-span-3"><input type="checkbox" checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
+    {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-2 text-xs text-muted-foreground @[640px]:col-span-3"><input type="checkbox" checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
     <Button id={`${id}-save`} variant="outline" disabled={busy || (transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && !confirmUnverifiedSmtpSender)} onClick={() => onSave(senderId, displayName, confirmUnverifiedSmtpSender)}>{t('common:actions.save', 'Save')}</Button>
-    {routeKey === 'ticket' && <p className="text-xs text-muted-foreground md:col-span-4">{t('email.senderIdentities.routing.inboundReplyWarning', 'Inbound replies still go to the configured inbound mailbox; changing this From address does not change reply routing.')}</p>}
+    {routeKey === 'ticket' && <p className="text-xs text-muted-foreground @[640px]:col-span-4">{t('email.senderIdentities.routing.inboundReplyWarning', 'Inbound replies still go to the configured inbound mailbox; changing this From address does not change reply routing.')}</p>}
   </div>;
 }

@@ -447,7 +447,8 @@ const UserPicker = ({
 
   return (
     <div
-      className={`relative inline-block ${buttonWidth === 'full' ? 'w-full' : ''} ${className || ''}`}
+      // `align-top` here and on the trigger: on the text baseline, the picker is a few pixels taller, depending on its content.
+      className={`relative inline-block align-top ${buttonWidth === 'full' ? 'w-full' : ''} ${className || ''}`}
       ref={containerRef}
     >
       {label && labelStyle !== 'none' && (
@@ -468,7 +469,7 @@ const UserPicker = ({
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex items-center justify-between rounded-lg font-medium ${
+        className={`inline-flex items-center justify-between rounded-lg align-top font-medium ${
           size === 'xs'
             ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
             : 'px-3 py-0 h-control text-sm'

@@ -226,7 +226,7 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
           <li key={team.team_id} className="flex items-center justify-between gap-2 p-2 rounded hover:bg-border-50 min-w-0">
             <button
               onClick={() => onSelectTeam(team)}
-              className="flex items-center gap-2 text-left font-medium text-text-700 hover:text-primary-500 transition-colors flex-1 min-w-0"
+              className="flex min-h-control items-center gap-2 text-left font-medium text-text-700 hover:text-primary-500 transition-colors flex-1 min-w-0"
               title={team.team_name}
             >
               <TeamAvatar
