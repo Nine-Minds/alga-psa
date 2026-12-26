@@ -18,7 +18,7 @@ import logger from '@alga-psa/core/logger';
 
 // How a delivery carries the webhook secret. Registration and verification both
 // read these, so the two sides cannot drift.
-// NinjaOne refuses custom header names such as X-Alga-Webhook-Secret.
+// NinjaOne refuses the header name X-Alga-Webhook-Secret.
 const REGISTERED_CREDENTIAL = {
   header: 'Authorization',
   value: (secret: string) => `Bearer ${secret}`,

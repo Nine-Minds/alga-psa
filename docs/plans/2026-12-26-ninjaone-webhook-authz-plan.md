@@ -66,7 +66,7 @@ secret, so a manually configured webhook cannot have the right value.
 ### Registration header and failures
 
 NinjaOne answers `PUT /v2/webhook` with 400 `invalid_header_name` for
-`X-Alga-Webhook-Secret`, so a registration that uses it never succeeds.
+`X-Alga-Webhook-Secret`, so registrations that use it are now refused.
 
 - Alga now registers `Authorization: Bearer <secret>`. Registration and verification read one
   shared definition. **Not yet tried against a real NinjaOne account:** its API description

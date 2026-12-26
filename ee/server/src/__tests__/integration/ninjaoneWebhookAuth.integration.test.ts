@@ -426,7 +426,9 @@ describe('NinjaOne webhook registration', () => {
     const landing = await authorize(fixture);
 
     expect(landing.searchParams.has('webhook_error')).toBe(false);
-    expect((await storedIntegration(fixture)).settings.webhookRegisteredAt).toBeTruthy();
+    const { settings } = await storedIntegration(fixture);
+    expect(settings.webhookRegisteredAt).toBeTruthy();
+    expect(isNinjaOneWebhookSetupRequired(settings)).toBe(false);
     // Without this the settings page shows the provider list and no status.
     expect(landing.searchParams.get('rmmProvider')).toBe('ninjaone');
     await expectDeviceDeleted(fixture, await deliver(registered!, nodeDeleted(fixture)));
@@ -461,7 +463,7 @@ describe('NinjaOne webhook registration', () => {
     expect(landing.toString()).not.toMatch(/administrators|Header/);
     expect(stored.is_active).toBe(true);
     expect(stored.settings.webhookRegisteredAt).toBeUndefined();
-    expect(isNinjaOneWebhookSetupRequired({ provider: 'ninjaone', ...stored })).toBe(true);
+    expect(isNinjaOneWebhookSetupRequired(stored.settings)).toBe(true);
   });
 
   it('keeps an earlier registration when registering again fails', async () => {
