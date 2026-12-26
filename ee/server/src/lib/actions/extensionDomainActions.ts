@@ -7,8 +7,6 @@ import type { Knex } from 'knex';
 import { computeDomain, enqueueProvisioningWorkflow } from '@ee/lib/extensions/runtime/provision';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
 
-const EXTENSION_REGISTRY_GLOBAL_TENANT = '__extension_registry_global__';
-
 export interface InstallInfo {
   install_id: string;
   runner_domain: string | null;
@@ -23,10 +21,6 @@ export interface InstallInfo {
 export const getInstallInfo = withAuth(async (user, { tenant }, registryId: string): Promise<InstallInfo | null> => {
   await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'extension_actions');
   const adminDb: Knex = await getAdminConnection();
-  const reg = await tenantDb(adminDb, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
-    .where({ id: registryId })
-    .first(['id']);
-  if (!reg) return null;
 
   // Join with extension_bundle to get content_hash for Docker backend
   const result = await tenantDb(adminDb, tenant).table('tenant_extension_install as ti')
@@ -59,10 +53,6 @@ export const reprovisionExtension = withAuth(async (user, { tenant }, registryId
   }
   await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'extension_actions');
   const adminDb: Knex = await getAdminConnection();
-  const reg = await tenantDb(adminDb, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
-    .where({ id: registryId })
-    .first(['id']);
-  if (!reg) throw new Error('Registry not found');
   const install = await tenantDb(adminDb, tenant).table('tenant_extension_install')
     .where({ registry_id: registryId })
     .first(['id', 'runner_domain']);
