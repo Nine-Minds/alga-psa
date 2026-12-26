@@ -45,7 +45,7 @@ describe('EmailWebhookMaintenanceService Microsoft recovery sweep', () => {
     // enter polling mode ('skipped' instead of 'recreated'). setup.ts guards
     // them per test now, but pin here too — this file's assertions depend on
     // the resolved URL being public HTTPS.
-    delete process.env.PUBLIC_WEBHOOK_BASE_URL;
+    process.env.PUBLIC_WEBHOOK_BASE_URL = 'https://psa.example.com';
     delete process.env.APPLICATION_URL;
     delete process.env.NEXTAUTH_URL;
     delete process.env.NEXT_PUBLIC_BASE_URL;

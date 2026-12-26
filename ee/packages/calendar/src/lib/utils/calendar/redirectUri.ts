@@ -12,7 +12,6 @@ interface ResolveCalendarRedirectOptions {
   tenant: string;
   provider: CalendarProviderType;
   secretProvider: SecretProviderLike;
-  hosted: boolean;
   requestedRedirectUri?: string;
   existingRedirectUri?: string | null;
 }
@@ -29,7 +28,6 @@ export async function resolveCalendarRedirectUri(
     tenant,
     provider,
     secretProvider,
-    hosted,
     requestedRedirectUri,
     existingRedirectUri,
   } = options;
@@ -42,19 +40,10 @@ export async function resolveCalendarRedirectUri(
 
   const candidates: Array<{ value?: string | null; allowHostExpansion: boolean }> = [];
 
-  if (hosted) {
-    const hostedOverride = await secretProvider.getAppSecret(getHostedRedirectKey(provider));
-    candidates.push({ value: hostedOverride ?? undefined, allowHostExpansion: true });
-  } else {
-    const envOverride = process.env[getEnvRedirectKey(provider)];
-    candidates.push({ value: envOverride, allowHostExpansion: true });
+  candidates.push({ value: process.env[getEnvRedirectKey(provider)], allowHostExpansion: true });
 
-    const tenantOverride = await secretProvider.getTenantSecret(
-      tenant,
-      getTenantRedirectKey(provider)
-    );
-    candidates.push({ value: tenantOverride ?? undefined, allowHostExpansion: true });
-  }
+  const tenantOverride = await secretProvider.getTenantSecret(tenant, getTenantRedirectKey(provider));
+  candidates.push({ value: tenantOverride ?? undefined, allowHostExpansion: true });
 
   candidates.push({ value: existingRedirectUri ?? undefined, allowHostExpansion: true });
   candidates.push({ value: requestedRedirectUri, allowHostExpansion: false });
@@ -160,10 +149,6 @@ function getHostOrNull(uri: string): string {
   } catch {
     return '';
   }
-}
-
-function getHostedRedirectKey(provider: CalendarProviderType): string {
-  return provider === 'google' ? 'GOOGLE_REDIRECT_URI' : 'MICROSOFT_REDIRECT_URI';
 }
 
 function getEnvRedirectKey(

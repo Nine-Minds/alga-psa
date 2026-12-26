@@ -494,6 +494,7 @@ const TENANT_TABLE_METADATA = {
   rmm_condition_transitions: { scope: 'tenant' },
   conversation_file_publications: { scope: 'tenant' },
   conversation_files: { scope: 'tenant' },
+  conversations: { scope: 'tenant' },
   unifi_console_routes: { scope: 'tenant' },
   unifi_credentials: { scope: 'tenant' },
   rmm_integrations: { scope: 'tenant' },

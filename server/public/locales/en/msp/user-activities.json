@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "print": "Print"
+      "print": "Print",
+      "loadingMore": "Loading…",
+      "loadMoreSchedule": "Load more schedule activities"
     },
     "viewSwitcher": {
       "flat": "Flat",
@@ -154,7 +156,8 @@
     "contact": "Contact",
     "linkedQuotes": "Linked quotes",
     "openOpportunity": "Open opportunity",
-    "opportunityNotFound": "Opportunity not found."
+    "opportunityNotFound": "Opportunity not found.",
+    "scheduleEntrySearchTruncated": "Schedule results are incomplete. Open the schedule to find this entry."
   },
   "groupedView": {
     "addGroup": "Add group",

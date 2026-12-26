@@ -750,3 +750,19 @@ describe('snapshotCapabilityRegistry', () => {
     expect(eligibility).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('participation read overlapping an invalidation', () => {
+  it('answers that call but does not cache the now stale answer', async () => {
+    let release!: (served: string[]) => void;
+    let calls = 0;
+    registerCapabilityParticipation('ticket-conversations', () => {
+      calls += 1;
+      return calls === 1 ? new Promise((resolve) => { release = resolve; }) : Promise.resolve(['t-race']);
+    });
+    const stale = serves('ticket-conversations', 't-race');
+    invalidateCapability('ticket-conversations', 't-race'); // the first conversation committed
+    release([]);
+    expect((await stale).served).toBe(false);
+    expect((await serves('ticket-conversations', 't-race')).served).toBe(true);
+  });
+});

@@ -6,7 +6,21 @@ import {
 } from '@alga-psa/workflows/authoring';
 
 /** Reads the English text of each key, for callers outside React. */
-export const englishText = ((_key: string, options: { defaultValue: string }) => options.defaultValue) as unknown as TFunction;
+export const englishText = ((_key: string, options: { defaultValue: string } & Record<string, unknown>) =>
+  options.defaultValue.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) =>
+    name in options ? String(options[name]) : placeholder
+  )) as unknown as TFunction;
+
+// Monaco keeps one set of providers for all editors and calls them outside React, so they read the
+// translator from here each time they build a text.
+let expressionEditorTranslator: TFunction = englishText;
+
+/** Called by the editor component whenever the reader's language changes. */
+export const setExpressionEditorTranslator = (t: TFunction): void => {
+  expressionEditorTranslator = t;
+};
+
+export const getExpressionEditorTranslator = (): TFunction => expressionEditorTranslator;
 
 /** What the expression editor says about each field under `meta`. */
 export const getWorkflowMetaDescriptions = (t: TFunction): Record<'state' | 'traceId' | 'tags', string> => ({

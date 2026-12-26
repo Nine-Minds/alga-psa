@@ -30,6 +30,7 @@ import { downloadPriceBookCsvAction, makePriceBookActiveAgainAction, previewMake
 import { getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { runSearchPage } from '@alga-psa/search/query';
+import { prepareSearchVisibility } from '@alga-psa/search/acl';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alga-psa/migration-spec';
@@ -5320,7 +5321,8 @@ describe('AMP migration pipeline integration', () => {
 
       expect(await new MigrationReportService(db, fixture.tenantId).getRetainedHistory(migrationJobId)).toMatchObject({ ticketsWithCreatedAt: 1, ticketsWithSourceNumber: 1 });
       // Exercise the persisted search path immediately after apply; no backfill or event.
-      const acl = { userId: fixture.ownerUserId, permissions: ['ticket:read'], clientAccess: { mode: 'all' as const }, canSearchTicketOrigins: true };
+      const acl = { userId: fixture.ownerUserId, tenant: fixture.tenantId, permissions: ['ticket:read'], clientAccess: { mode: 'all' as const }, canSearchTicketOrigins: true };
+      await prepareSearchVisibility(db, acl, { user_id: fixture.ownerUserId, tenant: fixture.tenantId, user_type: 'internal', roles: [] } as any, ['ticket']);
       const page = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'], acl });
       expect(page.hits.map((hit) => hit.id)).toContain(ticket.ticket_id);
       const deniedAcl = { ...acl, canSearchTicketOrigins: false };

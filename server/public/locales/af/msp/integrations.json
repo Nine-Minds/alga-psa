@@ -173,6 +173,189 @@
           "taxCodes": "Belastingkodes",
           "paymentTerms": "Betalingsvoorwaardes",
           "discounts": "Afslag"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Voeg kliëntkartering by",
+            "externalColumn": "QuickBooks-kliënt",
+            "addTitle": "Voeg QuickBooks-kliëntkartering by",
+            "editTitle": "Wysig QuickBooks-kliëntkartering",
+            "deleteTitle": "Skrap kliëntkartering"
+          },
+          "itemsServices": {
+            "addButton": "Voeg itemkartering by",
+            "externalColumn": "QuickBooks-item",
+            "addTitle": "Voeg QuickBooks-itemkartering by",
+            "editTitle": "Wysig QuickBooks-itemkartering",
+            "deleteTitle": "Skrap itemkartering"
+          },
+          "discounts": {
+            "description": "Kies die QuickBooks-item waarteen outomatiese kontrakafslag geboek word. Afslagreëls het geen Alga-diens nie en benodig dus hul eie item.",
+            "addButton": "Voeg afslagkartering by",
+            "externalColumn": "QuickBooks-item",
+            "addTitle": "Voeg QuickBooks-afslagkartering by",
+            "editTitle": "Wysig QuickBooks-afslagkartering",
+            "externalField": "QuickBooks-itemnaam",
+            "helpText": "Voer die QuickBooks-itemnaam in waaronder afslagreëls uitgevoer moet word.",
+            "deleteTitle": "Skrap afslagkartering"
+          },
+          "taxCodes": {
+            "addButton": "Voeg belastingkodekartering by",
+            "externalColumn": "QuickBooks-belastingkode",
+            "addTitle": "Voeg QuickBooks-belastingkodekartering by",
+            "editTitle": "Wysig QuickBooks-belastingkodekartering",
+            "deleteTitle": "Skrap belastingkodekartering"
+          },
+          "paymentTerms": {
+            "addButton": "Voeg betalingsvoorwaardekartering by",
+            "externalColumn": "QuickBooks-betalingsvoorwaarde",
+            "addTitle": "Voeg QuickBooks-betalingsvoorwaardekartering by",
+            "editTitle": "Wysig QuickBooks-betalingsvoorwaardekartering",
+            "deleteTitle": "Skrap betalingsvoorwaardekartering"
+          }
+        },
+        "alga": {
+          "client": "Alga-kliënt",
+          "service": "Alga-diens",
+          "discount": "Alga-afslag",
+          "taxRegion": "Alga-belastingstreek",
+          "paymentTerm": "Alga-betalingsvoorwaarde",
+          "automaticDiscounts": "Outomatiese kontrakafslag",
+          "product": "[Produk] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Karteer Alga-kliënte na Xero-kontakpersoonname. Die kontakpersoon se naam verskyn in die “ContactName”-kolom van die CSV-uitvoer.",
+            "addButton": "Voeg kliëntkartering by",
+            "externalColumn": "Xero-kontakpersoon",
+            "addTitle": "Voeg Xero-kontakpersoonkartering by",
+            "editTitle": "Wysig Xero-kontakpersoonkartering",
+            "externalField": "Xero-kontakpersoon se naam",
+            "helpText": "Voer die kontakpersoon se naam presies in soos dit in Xero verskyn.",
+            "deleteTitle": "Skrap kliëntkartering"
+          },
+          "itemsServices": {
+            "description": "Karteer Alga-dienste na Xero-voorraaditemkodes. Die itemkode verskyn in die “InventoryItemCode”-kolom van die CSV-uitvoer.",
+            "addButton": "Voeg itemkartering by",
+            "externalColumn": "Xero-item",
+            "addTitle": "Voeg Xero-itemkartering by",
+            "editTitle": "Wysig Xero-itemkartering",
+            "externalField": "Xero-itemkode",
+            "helpText": "Voer die itemkode uit Xero in (te vinde onder “Products and Services”).",
+            "deleteTitle": "Skrap itemkartering"
+          },
+          "discounts": {
+            "description": "Kies die Xero-itemkode waarteen outomatiese kontrakafslag geboek word. Afslagreëls het geen Alga-diens nie en benodig dus hul eie item.",
+            "addButton": "Voeg afslagkartering by",
+            "externalColumn": "Xero-item",
+            "addTitle": "Voeg Xero-afslagkartering by",
+            "editTitle": "Wysig Xero-afslagkartering",
+            "externalField": "Xero-itemkode",
+            "helpText": "Voer die itemkode uit Xero in waaronder afslagreëls uitgevoer moet word.",
+            "deleteTitle": "Skrap afslagkartering"
+          },
+          "taxCodes": {
+            "description": "Karteer Alga-belastingstreke na Xero-belastingtipes. Die belastingtipe verskyn in die “TaxType”-kolom van die CSV-uitvoer. Vind belastingtipes in Xero onder “Settings” → “Tax Rates”.",
+            "addButton": "Voeg belastingkodekartering by",
+            "externalColumn": "Xero-belastingtipe",
+            "addTitle": "Voeg Xero-belastingtipekartering by",
+            "editTitle": "Wysig Xero-belastingtipekartering",
+            "helpText": "Voer die belastingtipekode uit Xero in (bv. OUTPUT2, ZERORATEDINPUT, TAX001). Vind hierdie kodes onder “Settings” → “Tax Rates” in Xero.",
+            "deleteTitle": "Skrap belastingkodekartering"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Karteer Alga-dienste na QuickBooks-items. Items word regstreeks uit die gekoppelde QuickBooks-maatskappy gelaai.",
+            "addButton": "Voeg itemkartering by",
+            "externalColumn": "QuickBooks-item",
+            "addTitle": "Voeg regstreekse QuickBooks-itemkartering by",
+            "editTitle": "Wysig regstreekse QuickBooks-itemkartering",
+            "helpText": "Kies die QuickBooks-item wat gebruik moet word wanneer hierdie diens uitgevoer word.",
+            "deleteTitle": "Skrap itemkartering"
+          },
+          "taxCodes": {
+            "description": "Karteer Alga-belastingstreke na belastingkodes uit die gekoppelde QuickBooks-maatskappy.",
+            "addButton": "Voeg belastingkodekartering by",
+            "externalColumn": "QuickBooks-belastingkode",
+            "addTitle": "Voeg regstreekse QuickBooks-belastingkartering by",
+            "editTitle": "Wysig regstreekse QuickBooks-belastingkartering",
+            "helpText": "Kies die QuickBooks-belastingkode wat vir hierdie Alga-belastingstreek uitgevoer moet word.",
+            "deleteTitle": "Skrap belastingkodekartering"
+          },
+          "paymentTerms": {
+            "description": "Karteer Alga-betalingsvoorwaardes na betalingsvoorwaardes uit die gekoppelde QuickBooks-maatskappy.",
+            "addButton": "Voeg betalingsvoorwaardekartering by",
+            "externalColumn": "QuickBooks-betalingsvoorwaarde",
+            "addTitle": "Voeg regstreekse QuickBooks-betalingsvoorwaardekartering by",
+            "editTitle": "Wysig regstreekse QuickBooks-betalingsvoorwaardekartering",
+            "helpText": "Kies die QuickBooks-betalingsvoorwaarde wat met hierdie Alga-betalingsvoorwaarde ooreenstem.",
+            "deleteTitle": "Skrap betalingsvoorwaardekartering"
+          },
+          "discounts": {
+            "description": "Kies die QuickBooks-item waarteen outomatiese kontrakafslag geboek word. Afslagreëls het geen Alga-diens nie en benodig dus hul eie item.",
+            "addButton": "Voeg afslagkartering by",
+            "externalColumn": "QuickBooks-item",
+            "addTitle": "Voeg regstreekse QuickBooks-afslagkartering by",
+            "editTitle": "Wysig regstreekse QuickBooks-afslagkartering",
+            "helpText": "Kies die QuickBooks-item waaronder afslagreëls uitgevoer moet word.",
+            "deleteTitle": "Skrap afslagkartering"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Karteer elke Alga-diens na ’n Xero-teiken. “Xero-item” stuur die itemkode (ItemCode) uit u “Products and Services”-katalogus. “Xero-inkomsterekening” is vir organisasies wat sonder items faktureer: reëls word slegs met die rekeningkode (AccountCode) gestuur. Itemkodes en rekeningkodes is verskillende begrippe in Xero — ’n waarde soos 200 kan in albei katalogusse voorkom, dus moet u die teikentipe uitdruklik kies. Nasporingskategorieë kan in die metadata-JSON as `tracking` aangedui word.",
+            "addButton": "Voeg dienskartering by",
+            "externalColumn": "Xero-teiken",
+            "addTitle": "Voeg regstreekse Xero-dienskartering by",
+            "editTitle": "Wysig regstreekse Xero-dienskartering",
+            "externalField": "Xero-item of -rekening",
+            "helpText": "Xero-itemkodes en -rekeningkodes is verskillende begrippe: ’n item kom uit “Products and Services”, terwyl ’n inkomsterekening uit die lys van grootboekrekeninge kom. Kies eers die teikentipe en dan die rekord. Opsionele metadata-JSON kan {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} insluit; itemkarterings kan ook {\"accountCode\":\"200\"} instel.",
+            "deleteTitle": "Skrap dienskartering",
+            "invalidNotice": "Hierdie kartering stem nie meer met ’n bruikbare rekord in die gekoppelde Xero-organisasie ooreen nie. Kies ’n geldige Xero-item, of verander die kartering uitdruklik na ’n Xero-inkomsterekening — dit sal nie outomaties omgeskakel word nie."
+          },
+          "discounts": {
+            "description": "Kies waar outomatiese kontrakafslag in Xero geboek word. Afslagreëls het geen Alga-diens nie en benodig dus hul eie Xero-item of -inkomsterekening.",
+            "addButton": "Voeg afslagkartering by",
+            "externalColumn": "Xero-teiken",
+            "addTitle": "Voeg regstreekse Xero-afslagkartering by",
+            "editTitle": "Wysig regstreekse Xero-afslagkartering",
+            "helpText": "Kies die Xero-item of -inkomsterekening waaronder afslagreëls uitgevoer moet word.",
+            "deleteTitle": "Skrap afslagkartering",
+            "invalidNotice": "Hierdie kartering stem nie meer met ’n bruikbare rekord in die gekoppelde Xero-organisasie ooreen nie. Kies ’n geldige Xero-item of -inkomsterekening."
+          },
+          "taxCodes": {
+            "description": "Karteer Alga-belastingstreke na belastingtipes uit die gekoppelde Xero-organisasie wat as verstek ingestel is.",
+            "addButton": "Voeg belastingkodekartering by",
+            "externalColumn": "Xero-belastingtipe",
+            "addTitle": "Voeg regstreekse Xero-belastingkartering by",
+            "editTitle": "Wysig regstreekse Xero-belastingkartering",
+            "helpText": "Kies die Xero-belastingtipe wat vir hierdie Alga-belastingstreek uitgevoer moet word.",
+            "deleteTitle": "Skrap belastingkodekartering"
+          },
+          "target": {
+            "label": "Karteer na",
+            "item": "Xero-item",
+            "account": "Xero-inkomsterekening",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Inkomsterekening · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Skrap kartering vir {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Skrap kartering vir {{algaName}}?",
+          "externalOnly": "Skrap kartering ↔ {{externalName}}?",
+          "unnamed": "Skrap kartering?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Skrap kartering vir {{algaName}} ↔ {{externalName}}? Hierdie aksie kan nie ongedaan gemaak word nie.",
+          "algaOnly": "Skrap kartering vir {{algaName}}? Hierdie aksie kan nie ongedaan gemaak word nie.",
+          "externalOnly": "Skrap kartering ↔ {{externalName}}? Hierdie aksie kan nie ongedaan gemaak word nie.",
+          "unnamed": "Skrap kartering? Hierdie aksie kan nie ongedaan gemaak word nie."
+        },
+        "deleteDiscountMessage": {
+          "named": "Skrap die afslagkartering ↔ {{externalName}}? Fakture met outomatiese afslag sal nie uitgevoer word voordat ’n nuwe kartering bygevoeg is nie.",
+          "unnamed": "Skrap die afslagkartering? Fakture met outomatiese afslag sal nie uitgevoer word voordat ’n nuwe kartering bygevoeg is nie."
         }
       },
       "adjustmentMappings": {
@@ -787,7 +970,9 @@
         "pendingCreate": "Hierdie sinchronisasie skep die goedgekeurde nuwe kliënte ({{count}}) wanneer u dit handmatig begin. Geskeduleerde sinchronisasies kan hulle nie skep nie.",
         "previewPrompt": "Bekyk ’n voorskou van die wysigings vir hierdie kliënt voordat enige data geskryf word.",
         "remainingStarted": "Sinchronisasie het vir die oorblywende kliënte ({{count}}) begin.",
-        "started": "Sinchronisasie het vir {{client}} begin."
+        "started": "Sinchronisasie het vir {{client}} begin.",
+        "unnamedClient": "Gekoppelde kliënt",
+        "sharedDirectoryContext": "Gedeelde gids · {{count}} kliënte"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +1005,134 @@
         "showNames": "Wys name",
         "summary": "Identiteite gekontroleer: {{count}} om {{time}}. Niks is verander nie.",
         "summaryNoTime": "Identiteite gekontroleer: {{count}}. Niks is verander nie.",
-        "title": "Wat hierdie sinchronisasie sou doen"
+        "title": "Wat hierdie sinchronisasie sou doen",
+        "unnamedPerson": "Gidsgebruiker",
+        "unnamedClient": "Gekoppelde kliënt",
+        "sharedDirectoryBadge": "Gedeelde gids · {{count}} kliënte",
+        "clientIdentityCount": "{{count}} identiteite",
+        "showDetails": "Wys besonderhede",
+        "hideDetails": "Versteek besonderhede",
+        "incompleteSnapshotNotice": "Die gidslesing was onvolledig. Betrokke eienaarskapsbesluite is uitgestel en geen kontakte sal weens ontbrekende data onaktief gemerk word nie.",
+        "reasons": {
+          "noMatchingRule": "Pas nie by kliëntreëls nie",
+          "guestUser": "Gasrekening",
+          "unlicensed": "Geen Microsoft-lisensie nie",
+          "excludedGroup": "In uitgeslote groep",
+          "notInIncludeGroup": "Nie in vereiste groep nie",
+          "excludedPattern": "Pas by uitsluitingspatroon",
+          "accountDisabled": "Gedeaktiveer in Entra",
+          "accountDeleted": "Geskrap in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Alle kwalifiserende gebruikers",
+          "group": "Groep: {{value}}",
+          "unnamedGroupOne": "Gekonfigureerde gidsgroep",
+          "unnamedGroupMany": "{{count}} gekonfigureerde gidsgroepe",
+          "emailDomain": "E-posdomein: {{value}}",
+          "upnSuffix": "UPN-agtervoegsel: {{value}}",
+          "department": "Departement: {{value}}",
+          "companyName": "Maatskappy: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Bronportaaltoegang herroep",
+          "sourcePortalInviteRevokedOne": "1 hangende portaaluitnodiging herroep",
+          "sourcePortalInviteRevokedMany": "{{count}} hangende portaaluitnodigings herroep",
+          "destPortalEnable": "Bestemmingsportaaltoegang geaktiveer",
+          "destPortalEnableWithRole": "Bestemmingsportaaltoegang geaktiveer ({{role}})",
+          "destPortalDeny": "Bestemmingsportaaltoegang geweier",
+          "destPortalDenyMissingGroup": "Bestemmingsportaaltoegang geweier (nie in {{group}} nie)",
+          "destPortalWorkflow": "Bestemmingsportaal bestuur deur werkvloei",
+          "destPortalDisabled": "Bestemmingsportaal-voorsiening gedeaktiveer",
+          "destPortalUnknown": "Bestemmingsportaaltoegang word met sinchronisasie bepaal",
+          "withdrawCoManagedInvitation": "Hangende mede-bestuurde uitnodiging teruggetrek",
+          "revokeCoManagedSeat": "Aktiewe mede-bestuurde sitplek herroep",
+          "legacySeatReviewOne": "1 ongekoppelde verouderde mede-bestuurde sitplek vir handmatige hersiening gemerk (onaangeraak gelaat)",
+          "legacySeatReviewMany": "{{count}} ongekoppelde verouderde mede-bestuurde sitplekke vir handmatige hersiening gemerk (onaangeraak gelaat)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Aansluitings en terugkerings",
+            "description": "Nuwe kontakte word geskep, bestaande kontakte gekoppel of onaktiewe kontakte weer geaktiveer by hierdie kliënt.",
+            "createdCount": "{{count}} nuut",
+            "linkedCount": "{{count}} gekoppel",
+            "returnedCount": "{{count}} terugkerend",
+            "actionCreate": "Nuwe kontak",
+            "actionLink": "Koppel bestaande",
+            "actionReturn": "Terugkerende kontak"
+          },
+          "updates": {
+            "label": "Bywerkings",
+            "description": "Reeds aan hierdie kliënt gekoppel met gesinchroniseerde velde wat bygewerk sal word."
+          },
+          "transfers": {
+            "label": "Oordragte",
+            "description": "Gidsgebruikers wat tussen kliënte skuif. Albei kante van die skuif en enige portaal-, uitnodigings- of mede-bestuurde sitplekgevolge word hieronder gewys.",
+            "incomingCount": "{{count}} inkomend",
+            "outgoingCount": "{{count}} uitgaand"
+          },
+          "exclusions": {
+            "label": "Uitsluitings",
+            "description": "Voorheen gekoppelde kontakte wat nie meer by hierdie kliënt pas nie of deur gidsfilters uitgesluit is.",
+            "deactivatedCount": "{{count}} gedeaktiveer",
+            "retainedCount": "{{count}} aktief gehou"
+          },
+          "departures": {
+            "label": "Vertrekke",
+            "description": "Gekoppelde kontakte wie se Microsoft-rekeninge gedeaktiveer of geskrap is."
+          },
+          "unchanged": {
+            "label": "Onveranderd",
+            "description": "Reeds aan hierdie kliënt gekoppel sonder gesinchroniseerde wysigings."
+          },
+          "ambiguous": {
+            "label": "Besluit nodig",
+            "description": "Identiteite teruggehou vir hersiening weens veelvuldige ooreenstemmende kontakte of oorvleuelende kliëntreëls."
+          },
+          "ownershipConflictBadge": "Eienaarskapskonflik",
+          "localAmbiguousBadge": "Veelvuldige ooreenstemmende kontakte",
+          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd."
+        },
+        "transfers": {
+          "sourceDeactivate": "Bron ({{client}}): kontak sal as onaktief gemerk word.",
+          "sourceRetain": "Bron ({{client}}): kontak sal aktief bly volgens kliëntbeleid.",
+          "destCreate": "Bestemming ({{client}}): nuwe kontak sal geskep word.",
+          "destLink": "Bestemming ({{client}}): bestaande kontak sal gekoppel word.",
+          "destAmbiguous": "Bestemming ({{client}}): veelvuldige kontakte gevind; oordrag teruggehou vir besluit.",
+          "destBlocked": "Bestemming ({{client}}): oordrag geblokkeer."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Gedeaktiveer volgens beleid",
+          "retainedBadge": "Aktief gehou vir hersiening"
+        },
+        "departures": {
+          "disabledBadge": "Gedeaktiveer in Entra",
+          "deletedBadge": "Geskrap in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Eienaarskapskonflikte ({{count}})",
+          "conflictsDescription": "Hierdie gebruikers pas by reëls vir meer as een kliënt. Geen eienaarskapswysigings of nuwe toegangsregte vind plaas totdat reëls opgeklaar is nie.",
+          "unassignedTitle": "Ontoegewysde gebruikers ({{count}})",
+          "deferredTitle": "Uitgestel weens onvolledige gidsdata ({{count}})",
+          "deferredDescription": "Vereiste gidsfeite was nie beskikbaar tydens hierdie lesing nie. Betrokke gebruikers is uitgestel sonder afgeleide vertrekke."
+        },
+        "accessConsequences": {
+          "title": "Gevolge vir mede-bestuurde sitplekke en uitnodigings",
+          "withdrawInvitations": "Hangende mede-bestuurde uitnodigings om terug te trek: {{count}}",
+          "revokeSeats": "Aktiewe mede-bestuurde sitplekke om te herroep: {{count}}",
+          "legacyReviews": "Ongekoppelde verouderde mede-bestuurde sitplekke vir handmatige hersiening (onaangeraak gelaat): {{count}}",
+          "stateInvited": "Hangende uitnodiging",
+          "stateActive": "Aktiewe sitplek"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Groeplidmaatskap nie beskikbaar nie",
+          "incomplete_directory_read": "Onvolledige gidslesing",
+          "incomplete_delta": "Onvolledige delta-sinchronisasie",
+          "incomplete_user_facts": "Onvolledige gebruikerbesonderhede",
+          "unavailable_attribute": "Gebruikerkenmerk nie beskikbaar nie",
+          "unknown_eligibility_group": "Geskiktheidsgroep nie beskikbaar nie",
+          "fresh_read_required": "Vars gidslesing vereis",
+          "fallback": "Onvolledige gidsdata"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +1162,97 @@
         "success": {
           "dismissed": "{{identity}} is afgewys en sal nie met die volgende sinchronisasie weer verskyn nie.",
           "resolvedExisting": "Item {{queueItemId}} in die tou is aan die bestaande kontakpersoon {{contactNameId}} gekoppel.",
-          "resolvedNew": "Item {{queueItemId}} in die tou is afgehandel deur kontakpersoon {{contactNameId}} te skep."
+          "resolvedNew": "Item {{queueItemId}} in die tou is afgehandel deur kontakpersoon {{contactNameId}} te skep.",
+          "resolvedExistingNamed": "{{identity}} is aan {{contact}} gekoppel.",
+          "resolvedNewNamed": "Nuwe kontak vir {{identity}} geskep."
         },
-        "title": "Tou vir onduidelike passings"
+        "title": "Tou vir onduidelike passings",
+        "unnamedPerson": "Gidsgebruiker",
+        "unnamedClient": "Gekoppelde kliënt",
+        "selectedContactFallback": "gekose kontak",
+        "scopedToNamedClient": "Bestaande kontakopsies is beperk tot {{client}}.",
+        "filters": {
+          "all": "Alles ({{count}})",
+          "conflicts": "Eienaarskapskonflikte ({{count}})",
+          "access": "Onopgeloste toegang ({{count}})",
+          "incomplete": "Onvolledige rekonsiliasies ({{count}})",
+          "matches": "Kontakpassings ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Eienaarskapskonflikte ({{count}})",
+            "description": "Hierdie gidsgebruikers het by meer as een kliëntreël gepas. Bestaande eienaarskap bly onveranderd totdat reëls of groeplidmaatskappe bygewerk word."
+          },
+          "unresolvedAccess": {
+            "title": "Onopgeloste toegangsitems ({{count}})"
+          },
+          "incomplete": {
+            "title": "Onvolledige rekonsiliasies ({{count}})",
+            "description": "Portaal- en mede-bestuurde sitplekaksies wat nog hangend is of aandag vereis."
+          },
+          "ambiguousMatches": {
+            "title": "Dubbelsinnige kontakpassings ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Eienaarskapskonflik",
+          "priorOwnerHeld": "Bestaande eienaarskap vir {{client}} bly onveranderd.",
+          "competingClients": "Mededingende kliënte en gepaste reëls",
+          "correction": "Pas die oorvleuelende kliëntpartisiereëls of hierdie gebruiker se groeplidmaatskap of eienskappe aan, en voer voorskou en sinchronisasie weer uit. Hierdie item verdwyn outomaties sodra eienaarskap uniek is."
+        },
+        "legacySeats": {
+          "badge": "Verouderde mede-bestuurde sitplek",
+          "stateActive": "Aktiewe sitplek",
+          "stateInvited": "Hangende uitnodiging",
+          "untouchedReason": "Onaangeraak gelaat omdat hierdie verouderde sitplek geen geverifieerde kontakkoppeling het nie. Entra-sinchronisasie herroep nooit sitplekke per e-posadres nie.",
+          "correction": "Hersien hierdie gebruiker in mede-bestuurde IT-instellings en koppel die sitplek aan 'n kontak of herroep toegang handmatig."
+        },
+        "portalConflicts": {
+          "badge": "Portaal-identiteitskonflik",
+          "sources": {
+            "entraSync": "Entra-sinchronisasie",
+            "microsoftSignIn": "Microsoft-aanmelding"
+          },
+          "reasons": {
+            "emailConflict": "Die e-posadres word reeds deur 'n ander rekening gebruik.",
+            "oauthLinkConflict": "Die Microsoft-aanmeldingsidentiteit is reeds aan 'n ander rekening gekoppel.",
+            "contactConflict": "Veelvuldige portaalrekeninge is aan hierdie kontak gekoppel.",
+            "roleConflict": "Die gekonfigureerde verstekrol vir die kliëntportaal kon nie gevind word nie.",
+            "signInConflict": "Microsoft-aanmeldingsbesonderhede stem nie ooreen met die gekoppelde kliëntkontak nie."
+          },
+          "correction": "Hersien die bestaande gebruikersrekening en kliëntportaalinstellings om die konflik op te los, sinchroniseer weer of laat die gebruiker weer aanmeld."
+        },
+        "retainedExclusion": {
+          "badge": "Uitgeslote kontak aktief gehou",
+          "explanation": "Hierdie kontak pas nie meer in die kliënt se Entra-sinchronisasiebestek nie, maar het aktief gebly volgens die uitsluitingsbeleid.",
+          "correction": "Deaktiveer die kontak handmatig as dit nie meer aktief moet wees nie, werk die kliëntreëls by of verwerp hierdie kennisgewing."
+        },
+        "triggers": {
+          "transfer": "Oordrag",
+          "departure": "Vertrek",
+          "exclusion": "Uitsluiting",
+          "overlap": "Eienaarskapskonflik",
+          "join": "Aansluiting",
+          "return": "Terugkeer",
+          "sameOwner": "Bywerking"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Handmatige hersiening vereis",
+          "statusInProgress": "Aan die gang",
+          "statusRetrying": "Probeer weer",
+          "statusPending": "Hangend",
+          "phaseBlock": "Blokkeer ou toegang",
+          "phaseEnable": "Aktiveer nuwe toegang",
+          "attempts": "Poging {{count}} van {{max}}",
+          "waitingOnBlockPhase": "Wag vir die voltooiing van brontoegang-herroeping voordat bestemmingstoegang geaktiveer word.",
+          "nextActionManual": "Outomatiese pogings is uitgeput. Ondersoek die fout, herstel die onderliggende probleem en voer sinchronisasie weer uit.",
+          "nextActionAutomatic": "Rekonsiliasie sal outomaties weer probeer tydens die volgende sinchronisasie.",
+          "effects": {
+            "portalAccess": "Rekonsiliasie van kliëntportaaltoegang",
+            "coManagedSeat": "Rekonsiliasie van mede-bestuurde sitplek",
+            "pendingLinkPromotion": "Hangende aktivering van kontakkoppeling"
+          }
+        }
       },
       "settings": {
         "actions": {
@@ -4953,6 +5353,28 @@
           "prerequisite": "Stel eers die Microsoft Teams-integrasie op. Teams Phone hergebruik die Microsoft-profiel daarvan.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Teken Zoom Phone-oproepe aan, identifiseer bellers en skep ondersteuningskaartjies uit stemboodskappe.",
+          "accountId": "Rekening-ID",
+          "clientId": "Kliënt-ID",
+          "clientSecret": "Kliëntgeheim",
+          "webhookSecret": "Geheime webhaakteken",
+          "eventUrl": "URL vir gebeurteniskennisgewings",
+          "copy": "Kopieer",
+          "copied": "URL gekopieer",
+          "scopes": "Vereiste toegangsbestekke",
+          "test": "Toets",
+          "connect": "Koppel",
+          "disconnect": "Ontkoppel",
+          "passed": "Aan Zoom Phone gekoppel.",
+          "voicemail": "Skep ondersteuningskaartjies vir stemboodskappe met ’n passing",
+          "badCredentials": "Kontroleer die rekening-ID, kliënt-ID en geheime.",
+          "missingScopes": "Verleen die vereiste Zoom Phone-toegangsbestekke.",
+          "requestFailed": "Die versoek het misluk. Probeer weer.",
+          "permission": "U het toestemming nodig om stelselinstellings te bestuur.",
+          "heading": "Zoom Phone · Bediener-na-bediener-OAuth"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Teken 3CX-oproepe as interaksies aan en herken bellers in die 3CX-kliënt via die CRM-sjabloon.",
@@ -5082,28 +5504,6 @@
             "unmapped": "Ongekarteer",
             "auto": "volgens e-posadres gepas"
           }
-        },
-        "zoomPhone": {
-          "label": "Zoom Phone",
-          "description": "Teken Zoom Phone-oproepe aan, identifiseer bellers en skep ondersteuningskaartjies uit stemboodskappe.",
-          "accountId": "Rekening-ID",
-          "clientId": "Kliënt-ID",
-          "clientSecret": "Kliëntgeheim",
-          "webhookSecret": "Geheime webhaakteken",
-          "eventUrl": "URL vir gebeurteniskennisgewings",
-          "copy": "Kopieer",
-          "copied": "URL gekopieer",
-          "scopes": "Vereiste toegangsbestekke",
-          "test": "Toets",
-          "connect": "Koppel",
-          "disconnect": "Ontkoppel",
-          "passed": "Aan Zoom Phone gekoppel.",
-          "voicemail": "Skep ondersteuningskaartjies vir stemboodskappe met ’n passing",
-          "badCredentials": "Kontroleer die rekening-ID, kliënt-ID en geheime.",
-          "missingScopes": "Verleen die vereiste Zoom Phone-toegangsbestekke.",
-          "requestFailed": "Die versoek het misluk. Probeer weer.",
-          "permission": "U het toestemming nodig om stelselinstellings te bestuur.",
-          "heading": "Zoom Phone · Bediener-na-bediener-OAuth"
         }
       },
       "subscriptionExpires": "Intekening word hernu voor",
@@ -5151,12 +5551,12 @@
         "title": "Oproepe wat nog toegewys moet word",
         "description": "Nommers waarvoor ons geen passing kon vind nie en nommers wat verskeie kontakpersone deel. Wanneer u ’n oproep toewys, verskyn dit op die regte tydlyn.",
         "empty": "Elke aangetekende oproep is toegewys.",
+        "restricted": "U het nie toestemming om oproepe te sien wat nog toegewys moet word nie.",
         "assignTo": "Wys toe aan",
         "searchPlaceholder": "Soek kontakpersone en kliënte…",
         "noTargets": "Geen ooreenstemmende kontakpersone of kliënte nie.",
         "chooseTarget": "Wys aan kliënt toe…",
-        "chatBadge": "Klets",
-        "restricted": "U het nie toestemming om oproepe te sien wat nog toegewys moet word nie."
+        "chatBadge": "Klets"
       },
       "forbidden": "U het nie toestemming om die telefonie-instellings vir hierdie huurder te bekyk nie.",
       "paywall": {

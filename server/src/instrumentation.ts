@@ -31,6 +31,16 @@ export async function register() {
       console.error('Failed to register the co-managed capability:', error);
     }
 
+    // Ticket conversations: the engine registers the `internal` kind and capability participation,
+    // tickets registers who may reach a ticket's conversations. Import side effects. Without them
+    // the engine stays closed.
+    try {
+      await import('@alga-psa/conversations/server');
+      await import('@alga-psa/tickets/lib/conversations/registerTicketConversationAccess');
+    } catch (error) {
+      console.error('Failed to register ticket conversations:', error);
+    }
+
     // Entra co-managed contact-authority admission guard (S11): registers read-only authority
     // checks into @alga-psa/co-managed before server actions can admit seat invitations.
     // The CE alias resolves to a no-op stub; on registration failure in EE, installs a

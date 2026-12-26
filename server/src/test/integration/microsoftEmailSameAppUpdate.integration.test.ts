@@ -293,6 +293,8 @@ describe('Microsoft same-app Update Provider webhook persistence (DB-backed)', (
   }, 30_000);
 
   beforeEach(() => {
+    // Registration needs a public address; setup.ts restores this after each test.
+    process.env.PUBLIC_WEBHOOK_BASE_URL = 'https://psa.example.com';
     graphHttp.deletedSubscriptions.length = 0;
     graphHttp.createdSubscriptions.length = 0;
   });

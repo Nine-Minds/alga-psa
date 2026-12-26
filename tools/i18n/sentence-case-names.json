@@ -364,6 +364,11 @@
     },
     "msp/integrations": {
       "integrations.accounting.adjustmentMappings.desktopItemHelp": "*",
+      "integrations.accounting.modules.xero.itemsServices.description": ["Products and Services"],
+      "integrations.accounting.modules.xero.itemsServices.helpText": ["Products and Services"],
+      "integrations.accounting.modules.xeroCsv.itemsServices.helpText": ["Products and Services"],
+      "integrations.accounting.modules.xeroCsv.taxCodes.description": ["Settings", "Tax Rates"],
+      "integrations.accounting.modules.xeroCsv.taxCodes.helpText": ["Settings", "Tax Rates"],
       "integrations.csv.export.errors.missingDiscountMapping": ["Discounts"],
       "integrations.csv.settings.exports.managedTitle": ["Billing"],
       "integrations.csv.settings.exports.openButton": ["Accounting"],
@@ -823,6 +828,11 @@
     },
     "msp/integrations": {
       "integrations.accounting.adjustmentMappings.desktopItemHelp": "*",
+      "integrations.accounting.modules.xero.itemsServices.description": "*",
+      "integrations.accounting.modules.xero.itemsServices.helpText": "*",
+      "integrations.accounting.modules.xeroCsv.itemsServices.helpText": "*",
+      "integrations.accounting.modules.xeroCsv.taxCodes.description": "*",
+      "integrations.accounting.modules.xeroCsv.taxCodes.helpText": "*",
       "integrations.csv.taxImport.qbo.help.csvRequirement": "*",
       "integrations.csv.taxImport.qbo.help.steps.s1": "*",
       "integrations.csv.taxImport.qbo.help.steps.s2": "*",

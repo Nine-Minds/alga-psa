@@ -114,7 +114,7 @@
     "prdRefs": [
       "PRD.md §3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
@@ -132,7 +132,7 @@
     "prdRefs": [
       "PRD.md §3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F016",
@@ -150,7 +150,7 @@
     "prdRefs": [
       "PRD.md §3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F018",
@@ -159,7 +159,7 @@
     "prdRefs": [
       "PRD.md §3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F019",
@@ -195,7 +195,7 @@
     "prdRefs": [
       "PRD.md §3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F023",

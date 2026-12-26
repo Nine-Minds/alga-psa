@@ -37,7 +37,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   };
   const openTransforms = async () => {
     await page.locator('[data-automation-id="invoice-designer-transforms-tab"]').click();
-    await choose('#invoice-designer-transforms-sample-select', 'Ticket Time Detail');
+    await choose('#invoice-designer-transforms-sample-select', 'Ticket time detail');
   };
   const assertDates = async () => {
     const output = page.locator('section').filter({ has: page.getByText('Output preview', { exact: true }) });

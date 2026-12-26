@@ -2192,6 +2192,631 @@
       "nodePath": "Welke stap is mislukt",
       "at": "Wanneer het misging (ISO 8601)",
       "details": "Extra details van de mislukte actie"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Invoergegevens van de workflow",
+          "documentation": "Toegang tot de workflowpayload (triggergegevens)"
+        },
+        "event": {
+          "detail": "Binnenkomende gebeurtenis",
+          "documentation": "Toegang tot de binnenkomende triggergebeurtenis (gebruik event.payload voor de bronpayload)"
+        },
+        "vars": {
+          "detail": "Workflowvariabelen",
+          "documentation": "Toegang tot variabelen die door eerdere stappen zijn ingesteld"
+        },
+        "meta": {
+          "detail": "Workflowmetadata",
+          "documentation": "Toegang tot workflowmetadata (state, traceId, enz.)"
+        },
+        "error": {
+          "detail": "Opgevangen fout",
+          "documentation": "Toegang tot de opgevangen fout in een try/catch-blok"
+        },
+        "forEachItem": {
+          "detail": "forEach-item",
+          "documentation": "Huidig item in de forEach-iteratie"
+        },
+        "forEachIndex": {
+          "detail": "forEach-index",
+          "documentation": "Huidige index in de forEach-iteratie"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Booleaanse waarde true"
+        },
+        "false": {
+          "detail": "Booleaanse waarde false"
+        },
+        "null": {
+          "detail": "Null-waarde"
+        },
+        "and": {
+          "detail": "Logische EN",
+          "documentation": "Logische EN-operator: `a and b` geeft true terug als beide als waar worden beschouwd"
+        },
+        "or": {
+          "detail": "Logische OF",
+          "documentation": "Logische OF-operator: `a or b` geeft true terug als minstens één van beide als waar wordt beschouwd"
+        },
+        "not": {
+          "detail": "Logische NIET",
+          "documentation": "Logische NIET-operator: `not a` geeft true terug als a als onwaar wordt beschouwd"
+        },
+        "in": {
+          "detail": "Controleren op aanwezigheid",
+          "documentation": "Operator voor aanwezigheid: `a in b` geeft true terug als a in array b voorkomt"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternaire expressie",
+          "documentation": "Voorwaardelijke expressie: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hulpfunctie voor de eerste waarde die niet null is",
+          "documentation": "Geeft de eerste waarde die niet null of undefined is terug via een door de runtime toegestane hulpfunctie"
+        },
+        "append": {
+          "detail": "Waarde(n) aan lijst toevoegen",
+          "documentation": "Voegt een waarde of lijst toe aan een bestaande lijst via een runtimehulpfunctie"
+        },
+        "stringTemplate": {
+          "detail": "Tekenreeksen samenvoegen",
+          "documentation": "Voegt tekenreeksen en waarden samen"
+        },
+        "arrayIndex": {
+          "detail": "Arrayelement opvragen",
+          "documentation": "Vraagt een element uit een array op via de index"
+        },
+        "arrayFilter": {
+          "detail": "Array filteren met expressie",
+          "documentation": "Filtert een array met een predicaatexpressie"
+        },
+        "objectConstruct": {
+          "detail": "Object samenstellen",
+          "documentation": "Maakt een nieuwe objectliteral"
+        },
+        "dateNow": {
+          "detail": "Huidige tijdstempel",
+          "documentation": "Vraagt de huidige datum en tijd op als ISO-tekenreeks via een runtimehulpfunctie"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Te converteren waarde"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Te doorzoeken tekst",
+          "part": "Te zoeken tekst"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Te doorzoeken tekst",
+          "part": "Te zoeken tekst"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Te doorzoeken tekst",
+          "part": "Te zoeken tekst"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "prefix": "Verwacht begin"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "suffix": "Verwacht einde"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Te controleren tekst",
+          "part": "Tekst die niet mag voorkomen"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "prefix": "Begin dat niet mag voorkomen"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "suffix": "Einde dat niet mag voorkomen"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Te converteren tekst"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Te converteren tekst"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "In te korten tekst",
+          "length": "Maximumaantal tekens, inclusief het toegevoegde einde",
+          "ending": "Wordt toegevoegd als de tekst wordt ingekort; standaard \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Brontekst",
+          "start": "Eerste teken, vanaf 0; negatief telt vanaf het einde",
+          "length": "Aantal tekens; de rest van de tekst indien weggelaten"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lijst waaraan wordt toegevoegd",
+          "value": "Toe te voegen waarde of lijst met waarden"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Eerste mogelijke waarde",
+          "value2": "Terugvalwaarde",
+          "rest": "Meer terugvalwaarden"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Waarde waarvan de lengte wordt bepaald"
+        }
+      },
+      "string": {
+        "description": "Converteert een waarde naar een tekenreeks",
+        "params": {
+          "value": "De te converteren waarde"
+        }
+      },
+      "length": {
+        "description": "Geeft de lengte van een tekenreeks terug",
+        "params": {
+          "str": "De tekenreeks waarvan de lengte wordt bepaald"
+        }
+      },
+      "substringBefore": {
+        "description": "Geeft de subtekenreeks vóór het eerste voorkomen van chars terug",
+        "params": {
+          "str": "De brontekenreeks",
+          "chars": "Het te zoeken scheidingsteken"
+        }
+      },
+      "substringAfter": {
+        "description": "Geeft de subtekenreeks na het eerste voorkomen van chars terug",
+        "params": {
+          "str": "De brontekenreeks",
+          "chars": "Het te zoeken scheidingsteken"
+        }
+      },
+      "uppercase": {
+        "description": "Zet een tekenreeks om in hoofdletters",
+        "params": {
+          "str": "De te converteren tekenreeks"
+        }
+      },
+      "lowercase": {
+        "description": "Zet een tekenreeks om in kleine letters",
+        "params": {
+          "str": "De te converteren tekenreeks"
+        }
+      },
+      "trim": {
+        "description": "Verwijdert witruimte aan het begin en einde",
+        "params": {
+          "str": "De tekenreeks waaruit witruimte wordt verwijderd"
+        }
+      },
+      "pad": {
+        "description": "Vult een tekenreeks aan tot de opgegeven breedte",
+        "params": {
+          "str": "De aan te vullen tekenreeks",
+          "width": "Doelbreedte (negatief om links aan te vullen)",
+          "char": "Opvulteken (standaard: spatie)"
+        }
+      },
+      "split": {
+        "description": "Splitst een tekenreeks in een array van subtekenreeksen",
+        "params": {
+          "str": "De te splitsen tekenreeks",
+          "separator": "Het scheidingspatroon",
+          "limit": "Maximumaantal splitsingen"
+        }
+      },
+      "join": {
+        "description": "Voegt arrayelementen samen tot een tekenreeks",
+        "params": {
+          "array": "De array waarvan de elementen worden samengevoegd",
+          "separator": "Scheidingsteken tussen elementen (standaard: leeg)"
+        }
+      },
+      "replace": {
+        "description": "Vervangt overeenkomsten met pattern door replacement",
+        "params": {
+          "str": "De brontekenreeks",
+          "pattern": "Het te zoeken patroon",
+          "replacement": "De vervangende tekst",
+          "limit": "Maximumaantal vervangingen"
+        }
+      },
+      "match": {
+        "description": "Geeft een array met overeenkomsten voor het patroon terug",
+        "params": {
+          "str": "De te doorzoeken tekenreeks",
+          "pattern": "Het regexpatroon",
+          "limit": "Maximumaantal overeenkomsten"
+        }
+      },
+      "number": {
+        "description": "Converteert een waarde naar een getal",
+        "params": {
+          "value": "De te converteren waarde"
+        }
+      },
+      "abs": {
+        "description": "Geeft de absolute waarde terug",
+        "params": {
+          "number": "Het getal"
+        }
+      },
+      "floor": {
+        "description": "Rondt naar beneden af op het dichtstbijzijnde gehele getal",
+        "params": {
+          "number": "Het af te ronden getal"
+        }
+      },
+      "ceil": {
+        "description": "Rondt naar boven af op het dichtstbijzijnde gehele getal",
+        "params": {
+          "number": "Het af te ronden getal"
+        }
+      },
+      "round": {
+        "description": "Rondt af op de opgegeven nauwkeurigheid",
+        "params": {
+          "number": "Het af te ronden getal",
+          "precision": "Aantal decimalen (standaard: 0)"
+        }
+      },
+      "power": {
+        "description": "Geeft base tot de macht exponent terug",
+        "params": {
+          "base": "Het grondtal",
+          "exponent": "De exponent"
+        }
+      },
+      "sqrt": {
+        "description": "Geeft de vierkantswortel terug",
+        "params": {
+          "number": "Het getal"
+        }
+      },
+      "random": {
+        "description": "Geeft een willekeurig getal tussen 0 en 1 terug"
+      },
+      "formatNumber": {
+        "description": "Maakt een getal op met een opmaakpatroon",
+        "params": {
+          "number": "Het op te maken getal",
+          "picture": "Opmaakpatroon",
+          "options": "Opmaakopties"
+        }
+      },
+      "count": {
+        "description": "Geeft het aantal elementen in een array terug",
+        "params": {
+          "array": "De array waarvan de elementen worden geteld"
+        }
+      },
+      "sum": {
+        "description": "Geeft de som van numerieke arrayelementen terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "max": {
+        "description": "Geeft de hoogste waarde in een array terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "min": {
+        "description": "Geeft de laagste waarde in een array terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "average": {
+        "description": "Geeft het gemiddelde van numerieke arrayelementen terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "reverse": {
+        "description": "Keert de volgorde van arrayelementen om",
+        "params": {
+          "array": "De array waarvan de volgorde wordt omgekeerd"
+        }
+      },
+      "shuffle": {
+        "description": "Zet arrayelementen in willekeurige volgorde",
+        "params": {
+          "array": "De array waarvan de elementen in willekeurige volgorde worden gezet"
+        }
+      },
+      "sort": {
+        "description": "Sorteert arrayelementen",
+        "params": {
+          "array": "De te sorteren array",
+          "function": "Vergelijkingsfunctie"
+        }
+      },
+      "distinct": {
+        "description": "Geeft unieke waarden uit een array terug",
+        "params": {
+          "array": "De array waaruit duplicaten worden verwijderd"
+        }
+      },
+      "zip": {
+        "description": "Combineert elementen op dezelfde index uit meerdere arrays",
+        "params": {
+          "arrays": "Te combineren arrays"
+        }
+      },
+      "keys": {
+        "description": "Geeft een array met objectsleutels terug",
+        "params": {
+          "object": "Het object"
+        }
+      },
+      "lookup": {
+        "description": "Geeft de waarde van een sleutel in een object terug",
+        "params": {
+          "object": "Het te doorzoeken object",
+          "key": "De op te zoeken sleutel"
+        }
+      },
+      "spread": {
+        "description": "Converteert een object naar een array van sleutel-waardeparen",
+        "params": {
+          "object": "Het in sleutel-waardeparen op te splitsen object"
+        }
+      },
+      "merge": {
+        "description": "Voegt een array van objecten samen tot één object",
+        "params": {
+          "array": "Array met samen te voegen objecten"
+        }
+      },
+      "sift": {
+        "description": "Filtert objecteigenschappen met een predicaatfunctie",
+        "params": {
+          "object": "Het te filteren object",
+          "function": "Predicaatfunctie"
+        }
+      },
+      "each": {
+        "description": "Past een functie toe op elk sleutel-waardepaar",
+        "params": {
+          "object": "Het te doorlopen object",
+          "function": "Toe te passen functie"
+        }
+      },
+      "boolean": {
+        "description": "Converteert een waarde naar een booleaanse waarde",
+        "params": {
+          "value": "De te converteren waarde"
+        }
+      },
+      "not": {
+        "description": "Geeft de logische negatie van een waarde terug",
+        "params": {
+          "value": "De waarde waarvan de logische negatie wordt bepaald"
+        }
+      },
+      "exists": {
+        "description": "Geeft true terug als de waarde bestaat (niet undefined)",
+        "params": {
+          "value": "De te controleren waarde"
+        }
+      },
+      "now": {
+        "description": "Geeft de huidige tijdstempel terug in milliseconden of opgemaakt",
+        "params": {
+          "picture": "Opmaakpatroon",
+          "timezone": "Tijdzone"
+        }
+      },
+      "millis": {
+        "description": "Geeft de huidige tijdstempel in milliseconden terug"
+      },
+      "fromMillis": {
+        "description": "Converteert milliseconden naar een opgemaakte datumtekenreeks",
+        "params": {
+          "millis": "Tijdstempel in milliseconden",
+          "picture": "Opmaakpatroon",
+          "timezone": "Tijdzone"
+        }
+      },
+      "toMillis": {
+        "description": "Zet een datumtekenreeks om in milliseconden",
+        "params": {
+          "timestamp": "De te verwerken datumtekenreeks",
+          "picture": "Opmaakpatroon"
+        }
+      },
+      "map": {
+        "description": "Past een functie toe op elk element en geeft een nieuwe array terug",
+        "params": {
+          "array": "De array waarop de functie wordt toegepast",
+          "function": "Toe te passen functie"
+        }
+      },
+      "filter": {
+        "description": "Filtert arrayelementen met een predicaatfunctie",
+        "params": {
+          "array": "De te filteren array",
+          "function": "Predicaatfunctie"
+        }
+      },
+      "reduce": {
+        "description": "Reduceert een array tot één waarde",
+        "params": {
+          "array": "De te reduceren array",
+          "function": "Reductiefunctie",
+          "init": "Beginwaarde"
+        }
+      },
+      "single": {
+        "description": "Geeft het enige overeenkomende element terug of genereert een fout",
+        "params": {
+          "array": "De te doorzoeken array",
+          "function": "Predicaatfunctie"
+        }
+      },
+      "type": {
+        "description": "Geeft het type van een waarde als tekenreeks terug",
+        "params": {
+          "value": "De te controleren waarde"
+        }
+      },
+      "assert": {
+        "description": "Genereert een fout als de voorwaarde onwaar is",
+        "params": {
+          "condition": "Te controleren voorwaarde",
+          "message": "Foutmelding"
+        }
+      },
+      "error": {
+        "description": "Genereert een fout met de opgegeven melding",
+        "params": {
+          "message": "Foutmelding"
+        }
+      },
+      "eval": {
+        "description": "Evalueert een tekenreeks met een JSONata-expressie",
+        "params": {
+          "expr": "Te evalueren expressie",
+          "context": "Evaluatiecontext"
+        }
+      },
+      "uuid": {
+        "description": "Genereert een UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Codeert een tekenreeks voor gebruik in een URL",
+        "params": {
+          "str": "Te coderen tekenreeks"
+        }
+      },
+      "decodeUrl": {
+        "description": "Decodeert een URL-gecodeerde tekenreeks",
+        "params": {
+          "str": "Te decoderen tekenreeks"
+        }
+      },
+      "base64encode": {
+        "description": "Codeert een tekenreeks met Base64",
+        "params": {
+          "str": "Te coderen tekenreeks"
+        }
+      },
+      "base64decode": {
+        "description": "Decodeert een Base64-tekenreeks",
+        "params": {
+          "str": "Te decoderen Base64-tekenreeks"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Voorbeelden:",
+      "optional": "(optioneel)",
+      "returns": "Geeft terug:",
+      "parameters": "Parameters:",
+      "properties": "Eigenschappen:",
+      "payload": {
+        "summary": "Invoergegevens van de workflow (triggerpayload).",
+        "usage": "Benader velden met puntnotatie: `payload.fieldName`",
+        "unavailable": "**payload** is niet beschikbaar in deze context.",
+        "useEvent": "Gebruik in plaats daarvan `event.payload`."
+      },
+      "event": {
+        "summary": "Binnenkomende triggergebeurtenis.",
+        "usage": "De bronpayload staat in `event.payload`."
+      },
+      "vars": {
+        "summary": "Workflowvariabelen die door eerdere stappen zijn ingesteld.",
+        "usage": "Elke stap met `saveAs` maakt een variabele aan die hier beschikbaar is."
+      },
+      "meta": {
+        "state": "Huidige workflowstatus",
+        "traceId": "Trace-ID",
+        "summary": "Workflowmetadata."
+      },
+      "error": {
+        "summary": "De fout die door dit try/catch-blok is opgevangen.",
+        "onlyInCatch": "(alleen beschikbaar in catch-blokken)",
+        "object": "Het opgevangen foutobject."
+      },
+      "forEach": {
+        "item": "Huidig item in de forEach-lus.",
+        "index": "Huidige index in de forEach-lus (vanaf 0)."
+      },
+      "items": "Items:",
+      "values": "Waarden:",
+      "operators": {
+        "and": {
+          "summary": "Logische EN-operator.",
+          "usage": "`a and b` geeft `true` terug als zowel `a` als `b` als waar worden beschouwd."
+        },
+        "or": {
+          "summary": "Logische OF-operator.",
+          "usage": "`a or b` geeft `true` terug als `a` of `b` als waar wordt beschouwd."
+        },
+        "not": {
+          "summary": "Logische NIET-operator.",
+          "usage": "`not a` geeft `true` terug als `a` als onwaar wordt beschouwd."
+        },
+        "in": {
+          "summary": "Operator voor aanwezigheid.",
+          "usage": "`a in b` geeft `true` terug als `a` in array `b` voorkomt."
+        }
+      },
+      "literals": {
+        "true": "Booleaanse literal die waar aangeeft.",
+        "false": "Booleaanse literal die onwaar aangeeft.",
+        "null": "Null-literal die het ontbreken van een waarde aangeeft."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Onverwacht sluithaakje '{{bracket}}'",
+      "mismatchedBrackets": "Niet-overeenkomende haakjes: '{{expected}}' verwacht, maar '{{found}}' gevonden",
+      "unclosedBracket": "Niet-gesloten haakje '{{bracket}}'",
+      "unterminatedString": "Niet-afgesloten tekenreeksliteral",
+      "unknownFunction": "Onbekende functie '{{name}}'",
+      "unknownFunctionSuggestion": "Onbekende functie '{{name}}'. Bedoelde u '{{suggestion}}'?",
+      "unexpectedCharacter": "Onverwacht teken '{{character}}'",
+      "unknownIdentifierSuggestion": "Onbekende identifier '{{name}}'. Bedoelde u '{{suggestion}}'?",
+      "pathNotFound": "Pad '{{path}}' niet gevonden in schema"
     }
   },
   "sourceDataTree": {

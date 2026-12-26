@@ -403,11 +403,209 @@ export type EntraPreflightBucketId =
 
 export type EntraPreflightIdentity = {
   bucket: EntraPreflightBucketId;
-  reason?: 'excluded_by_filter' | 'disabled_upstream';
+  reason?:
+    | 'excluded_by_filter'
+    | 'disabled_upstream'
+    | 'deleted_upstream'
+    | 'ownership_conflict'
+    | 'transferred_out';
   entraObjectId: string;
   displayName: string | null;
   email: string | null;
   userPrincipalName: string | null;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+};
+
+export type EntraPreflightGroupRef = {
+  id: string;
+  displayName: string | null;
+};
+
+export type EntraPreflightMatchedCriteria = {
+  legacyUnrestricted: boolean;
+  groups: EntraPreflightGroupRef[];
+  mailDomains: string[];
+  upnSuffixes: string[];
+  departments: string[];
+  companyNames: string[];
+};
+
+export type EntraPreflightPortalConsequence = {
+  sourceAccessRevoked: boolean;
+  sourcePendingInvitationsRevoked: number;
+  sourcePortalMode?: 'disabled' | 'built_in' | 'workflow_managed';
+  destinationPolicyMode?: 'disabled' | 'built_in' | 'workflow_managed';
+  destinationOutcome?: 'enable' | 'deny' | 'workflow_managed' | 'disabled' | 'unknown';
+  destinationEntitlementGroupName?: string | null;
+  destinationDefaultRoleName?: string | null;
+};
+
+export type EntraPreflightIdentitySample = {
+  entraObjectId: string;
+  displayName: string | null;
+  email: string | null;
+  userPrincipalName: string | null;
+};
+
+export type EntraPreflightJoinSample = EntraPreflightIdentitySample & {
+  action: 'create' | 'link' | 'return';
+};
+
+export type EntraPreflightTransferSample = EntraPreflightIdentitySample & {
+  direction: 'incoming' | 'outgoing';
+  fromClientId: string;
+  fromClientName: string | null;
+  toClientId: string;
+  toClientName: string | null;
+  sourceOutcome: 'deactivate' | 'retain';
+  destinationOutcome: 'create' | 'link' | 'ambiguous' | 'blocked';
+  blockedMessage?: string | null;
+  portalConsequence?: EntraPreflightPortalConsequence;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+  legacyCoManagedSeatReviewCount?: number;
+};
+
+export type EntraPreflightExclusionSample = EntraPreflightIdentitySample & {
+  outcome: 'deactivate' | 'retain';
+  exclusionReason: string;
+  portalConsequence?: EntraPreflightPortalConsequence;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+  legacyCoManagedSeatReviewCount?: number;
+};
+
+export type EntraPreflightDepartureSample = EntraPreflightIdentitySample & {
+  departureReason: 'disabled' | 'deleted';
+  portalConsequence?: EntraPreflightPortalConsequence;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+  legacyCoManagedSeatReviewCount?: number;
+};
+
+export type EntraPreflightCompetingOwner = {
+  clientId: string;
+  clientName: string | null;
+  mappingId: string;
+  matchedCriteria: EntraPreflightMatchedCriteria;
+};
+
+export type EntraPreflightAmbiguousSample = EntraPreflightIdentitySample & {
+  kind: 'multiple_email_matches' | 'ownership_conflict';
+  priorOwnerClientId?: string | null;
+  priorOwnerClientName?: string | null;
+  competingOwners?: EntraPreflightCompetingOwner[];
+};
+
+export type EntraPreflightUnassignedSample = EntraPreflightIdentitySample & {
+  unassignedReason: 'excluded' | 'no_matching_rule';
+  exclusionReason: string;
+};
+
+export type EntraPreflightDeferredSample = EntraPreflightIdentitySample & {
+  reason: string;
+  reasons: string[];
+  missingFacts: string[];
+  affectedClientNames: string[];
+};
+
+export type EntraPreflightCategory<T> = {
+  count: number;
+  samples: T[];
+};
+
+export type EntraPreflightClientGroup = {
+  clientId: string;
+  clientName: string | null;
+  mappingId: string;
+  directoryDisplayName: string | null;
+  primaryDomain: string | null;
+  deactivateExcludedContacts: boolean;
+  totalIdentities: number;
+  joins: EntraPreflightCategory<EntraPreflightJoinSample> & {
+    createdCount: number;
+    linkedCount: number;
+    returnedCount: number;
+  };
+  updates: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  transfers: EntraPreflightCategory<EntraPreflightTransferSample> & {
+    incomingCount: number;
+    outgoingCount: number;
+  };
+  exclusions: EntraPreflightCategory<EntraPreflightExclusionSample> & {
+    deactivatedCount: number;
+    retainedCount: number;
+  };
+  departures: EntraPreflightCategory<EntraPreflightDepartureSample> & {
+    disabledCount: number;
+    deletedCount: number;
+  };
+  unchanged: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  ambiguous: EntraPreflightCategory<EntraPreflightAmbiguousSample> & {
+    localMatchCount: number;
+    ownershipConflictCount: number;
+  };
+};
+
+export type EntraPreflightCoManagedSeatConsequenceItem = {
+  action: 'withdraw_invitation' | 'revoke_seat';
+  assignmentId: string;
+  arrangementId: string;
+  clientId: string;
+  clientName?: string | null;
+  contactNameId: string;
+  currentState: 'invited' | 'active';
+  transitionKind: 'transfer' | 'departure' | 'exclusion';
+  reason: 'transferred_out' | 'disabled_upstream' | 'deleted_upstream' | 'excluded_by_filter';
+  entraObjectId: string;
+  displayName: string | null;
+  email: string | null;
+  userPrincipalName: string | null;
+};
+
+export type EntraPreflightCoManagedSeatConsequenceSummary = {
+  withdrawInvitationCount: number;
+  revokeSeatCount: number;
+  total: number;
+  items: EntraPreflightCoManagedSeatConsequenceItem[];
+};
+
+export type EntraPreflightLegacyCoManagedSeatReviewItem = {
+  action: 'manual_review_legacy_seat';
+  assignmentId: string;
+  arrangementId: string;
+  clientId: string;
+  clientName?: string | null;
+  currentState: 'invited' | 'active';
+  triggerKind: 'departure' | 'transfer' | 'exclusion' | 'overlap' | 'join' | 'return';
+  matchedEmail: string;
+  matchedSignal: 'user_email' | 'invitation_email' | 'user_and_invitation_email';
+  entraObjectId: string;
+  displayName: string | null;
+  email: string | null;
+  userPrincipalName: string | null;
+};
+
+export type EntraPreflightLegacyCoManagedSeatReviewSummary = {
+  count: number;
+  items: EntraPreflightLegacyCoManagedSeatReviewItem[];
+};
+
+export type EntraPreflightDirectoryPreview = {
+  managedTenantId: string;
+  directoryDisplayName: string | null;
+  primaryDomain: string | null;
+  isSharedDirectory: boolean;
+  selectedClientId: string;
+  totalDirectoryIdentities?: number;
+  snapshotComplete: boolean;
+  snapshotIncompleteReasons: string[];
+  clients: EntraPreflightClientGroup[];
+  transfers: EntraPreflightCategory<EntraPreflightTransferSample>;
+  unassigned: EntraPreflightCategory<EntraPreflightUnassignedSample> & {
+    byReason: Record<string, number>;
+  };
+  ownershipConflicts: EntraPreflightCategory<EntraPreflightAmbiguousSample>;
+  deferred: EntraPreflightCategory<EntraPreflightDeferredSample>;
+  coManagedSeatConsequences: EntraPreflightCoManagedSeatConsequenceSummary;
+  legacyCoManagedSeatReviews: EntraPreflightLegacyCoManagedSeatReviewSummary;
 };
 
 export type EntraPreflightResponse = {
@@ -419,6 +617,7 @@ export type EntraPreflightResponse = {
   excludedByReason: Record<string, number>;
   unknownFieldCounts: { userType: number; assignedLicenseCount: number };
   warnings: string[];
+  excludedContactsOutOfScope?: number;
   counters: {
     created: number;
     linked: number;
@@ -431,6 +630,9 @@ export type EntraPreflightResponse = {
     count: number;
     samples: EntraPreflightIdentity[];
   }>;
+  coManagedSeatConsequences?: EntraPreflightCoManagedSeatConsequenceSummary;
+  legacyCoManagedSeatReviews?: EntraPreflightLegacyCoManagedSeatReviewSummary;
+  directoryPreview?: EntraPreflightDirectoryPreview;
 };
 
 export type EntraSyncHistoryRun = {
@@ -499,22 +701,86 @@ export type EntraSyncRunDetail = {
   tenantResults: EntraSyncRunTenantResult[];
 };
 
+export type EntraReconciliationQueueCompetingOwner = {
+  mappingId: string;
+  clientId: string;
+  clientName: string | null;
+  matchedCriteria: EntraPreflightMatchedCriteria;
+};
+
+export type EntraReconciliationQueuePriorOwner = {
+  linkId: string;
+  clientId: string;
+  clientName: string | null;
+  contactNameId: string;
+  isActive: boolean;
+};
+
 export type EntraReconciliationQueueItem = {
   queueItemId: string;
   managedTenantId: string | null;
   clientId: string | null;
+  clientName?: string | null;
+  directoryDisplayName?: string | null;
+  directoryPrimaryDomain?: string | null;
   entraTenantId: string;
   entraObjectId: string;
   userPrincipalName: string | null;
   displayName: string | null;
   email: string | null;
   candidateContacts: Array<Record<string, unknown>>;
+  payload?: Record<string, unknown>;
+  reason?: string;
+  competingOwners?: EntraReconciliationQueueCompetingOwner[];
+  priorOwner?: EntraReconciliationQueuePriorOwner | null;
+  groupDisplayNames?: Record<string, string>;
   status: string;
   createdAt: string;
 };
 
+export type EntraIncompleteReconciliationItem = {
+  effectId: string;
+  transitionId: string | null;
+  transitionKind: 'join' | 'same_owner' | 'transfer' | 'exclusion' | 'departure' | 'return' | 'overlap';
+  linkId: string | null;
+  linkStatus: string | null;
+  linkIsActive: boolean | null;
+  managedTenantId: string | null;
+  directoryDisplayName?: string | null;
+  directoryPrimaryDomain?: string | null;
+  entraTenantId: string;
+  entraObjectId: string;
+  personDisplayName?: string | null;
+  personEmail?: string | null;
+  phase: 'block' | 'enable';
+  effectType: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+  attemptCount: number;
+  maxAttempts: number;
+  lastError: string | null;
+  lastErrorCode: string | null;
+  sourceClientId: string | null;
+  sourceClientName: string | null;
+  destinationClientId: string | null;
+  destinationClientName: string | null;
+  sourceContactNameId: string | null;
+  destinationContactNameId: string | null;
+  snapshotId: string | null;
+  snapshotRevision: string | null;
+  syncRunId: string | null;
+  payload: Record<string, unknown>;
+  blockedByIncompleteBlockPhase: boolean;
+  exhausted: boolean;
+  manualReviewRequired: boolean;
+  nextAttemptAt: string | null;
+  lastAttemptedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type EntraReconciliationQueueResponse = {
   items: EntraReconciliationQueueItem[];
+  incompleteReconciliations?: EntraIncompleteReconciliationItem[];
 };
 
 export type EntraQueueResolutionResponse = {
