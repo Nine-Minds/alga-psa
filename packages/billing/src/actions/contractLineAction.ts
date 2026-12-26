@@ -29,6 +29,7 @@ import {
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope, assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
+import { retirePeriodsOfInactiveLine } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import {
     assertContractLineIsAuthorable,
@@ -316,6 +317,7 @@ export const upsertContractLineTerms = withAuth(async (
             if (billingTiming === 'advance' && !isAdvanceTimingAllowedForLineType(contractLine.contract_line_type)) {
                 throw new ContractLineTimingNotAllowedError();
             }
+            await retirePeriodsOfInactiveLine(trx, tenant, contractLine);
 
             await tenantDb(trx, tenant).table('contract_lines')
                 .where({ contract_line_id: contractLineId })

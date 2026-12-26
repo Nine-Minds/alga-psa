@@ -18,6 +18,10 @@ import {
     describeContractLineDeactivationRefusal,
     getContractLineDeactivationRefusal,
 } from '@shared/billingClients/contractLineDeactivationGuard';
+import {
+    retireContractLineServicePeriods,
+    retirePeriodsOfInactiveLine,
+} from '@shared/billingClients/contractLineBillingRetirement';
 import { lockTenantBilling } from './billingMutationLock';
 import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
@@ -265,6 +269,7 @@ export async function updateContractLineInTransaction(
         throw new Error(`Contract Line with ID ${planId} not found.`);
     }
     await assertContractLineIsAuthorable(trx, tenant, planId);
+    await retirePeriodsOfInactiveLine(trx, tenant, existingPlan);
 
     // Invoice text only: write it and stop. It must not re-resolve recurring
     // policy or touch the line window.
@@ -385,6 +390,7 @@ export async function updateContractLineInTransaction(
     // Proceed with the update using the potentially modified data
     // Ensure ContractLine.update handles empty updateData gracefully if all fields were removed
     const plan = await ContractLine.update(trx, planId, safeUpdateData);
+    if (safeUpdateData.is_active === false) await retireContractLineServicePeriods(trx, tenant, planId);
     const enrichedPlan: IContractLine = normalizeLiveRecurringStorage(plan);
 
     return { line: enrichedPlan, updatedFields: Object.keys(safeUpdateData), isTemplate: false, presentationOnly: false };

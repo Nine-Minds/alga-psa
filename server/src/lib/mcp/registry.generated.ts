@@ -19668,7 +19668,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/activation",
     "displayName": "Set contract line activation",
     "summary": "Set contract line activation",
-    "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.",
+    "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. A line deactivated before this call cancelled periods (changelog entry of 2026-12-24) counts as inactive since the day it was last changed. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],

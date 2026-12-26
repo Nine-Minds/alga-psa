@@ -82,6 +82,7 @@ import {
 import {
   discardFinishedUnbilledPeriods,
   retireContractLineBilling,
+  retirePeriodsOfInactiveLine,
 } from '@shared/billingClients/contractLineBillingRetirement';
 import {
   resolveCopiedClientCadenceFrequency,
@@ -632,6 +633,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         if (data.is_active === false) {
           await this.assertMayBeSwitchedOff(existingPlan, context, trx);
         }
+        await retirePeriodsOfInactiveLine(trx, context.tenant, existingPlan);
 
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
@@ -713,6 +715,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         if (data.is_active === false) {
           await this.assertMayBeSwitchedOff(existingPlan, context, trx);
         }
+        await retirePeriodsOfInactiveLine(trx, context.tenant, existingPlan);
 
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
@@ -2317,6 +2320,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
         await this.assertMayBeSwitchedOff(plan, context, trx);
       }
+      await retirePeriodsOfInactiveLine(trx, context.tenant, plan);
       
       // Update plan activation status
       const updateData = await this.addUpdateAuditFields(trx, {

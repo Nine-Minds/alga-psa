@@ -10,7 +10,7 @@ import {
 } from '@alga-psa/shared/billingClients';
 import {
   restoreContractLineServicePeriods,
-  retireContractLineServicePeriods,
+  retirePeriodsOfInactiveLine,
   skipPeriodsWhileLineWasOff,
 } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 
@@ -18,6 +18,7 @@ type LiveContractLineCadenceRow = {
   contract_line_id: string;
   cadence_owner: 'client' | 'contract' | null;
   is_active: boolean;
+  updated_at: Date | string | null;
   owner_client_id: string | null;
 };
 
@@ -35,6 +36,7 @@ async function loadLiveContractLineCadenceRow(
       'cl.contract_line_id as contract_line_id',
       'cl.cadence_owner as cadence_owner',
       'cl.is_active as is_active',
+      'cl.updated_at as updated_at',
       'ct.owner_client_id as owner_client_id',
     ) as LiveContractLineCadenceRow | undefined;
 
@@ -46,6 +48,7 @@ async function loadLiveContractLineCadenceRow(
     contract_line_id: row.contract_line_id,
     cadence_owner: row.cadence_owner ?? 'client',
     is_active: row.is_active !== false,
+    updated_at: row.updated_at,
     owner_client_id: row.owner_client_id ?? null,
   };
 }
@@ -81,7 +84,7 @@ export async function syncRecurringServicePeriodsForContractLine(
   }
 
   if (!line.is_active) {
-    await retireContractLineServicePeriods(trx, params.tenant, params.contractLineId);
+    await retirePeriodsOfInactiveLine(trx, params.tenant, line);
     return;
   }
 

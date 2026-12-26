@@ -54,11 +54,12 @@ const skipped = (reason: RepairRecurringServicePeriodReasonCode) => ({
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 
-/** Cancels every unbilled service period of an inactive line. */
+/** Cancels every unbilled service period of a line that is off since `offSince`. */
 export async function retireContractLineServicePeriods(
   trx: Knex.Transaction,
   tenant: string,
   contractLineId: string,
+  offSince: string = today(),
 ): Promise<void> {
   const unbilled = tenantDb(trx, tenant).table('recurring_service_periods')
     .where({ obligation_id: contractLineId })
@@ -68,9 +69,25 @@ export async function retireContractLineServicePeriods(
   await lockTenantBilling(trx, tenant);
   await unbilled.update({
     lifecycle_state: 'superseded',
-    source_run_key: trx.raw("coalesce(source_run_key, '') || ?::text || lifecycle_state", [`${LINE_OFF_MARK}${today()}:`]),
+    source_run_key: trx.raw("coalesce(source_run_key, '') || ?::text || lifecycle_state", [`${LINE_OFF_MARK}${offSince}:`]),
     updated_at: new Date().toISOString(),
   });
+}
+
+/**
+ * Lines switched off before their periods were cancelled with them still have those
+ * periods, and nothing says since when they are off. The last change of the line is the
+ * latest day that can be, so call this before writing to a line: a period that began on
+ * or after that day is not owed. No effect on an active line.
+ */
+export async function retirePeriodsOfInactiveLine(
+  trx: Knex.Transaction,
+  tenant: string,
+  line: { contract_line_id?: string; is_active?: boolean | null; updated_at?: Date | string | null },
+): Promise<void> {
+  if (line.is_active !== false) return;
+  const lastChange = line.updated_at ? new Date(line.updated_at).toISOString().slice(0, 10) : today();
+  await retireContractLineServicePeriods(trx, tenant, line.contract_line_id!, lastChange < today() ? lastChange : today());
 }
 
 /**

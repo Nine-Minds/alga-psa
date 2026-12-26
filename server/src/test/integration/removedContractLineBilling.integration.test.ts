@@ -568,6 +568,61 @@ describe('billing after a contract line is removed', () => {
       expect((await dueFees(line)).filter((start) => start < '2026-06')).toEqual(['2026-01-01', '2026-05-01']);
     }, TIMEOUT);
 
+    // Before this release switching a line off wrote the line only and left its periods `generated`.
+    const switchOffTheOldWay = ({ lineId }: Line) =>
+      table('contract_lines').where({ contract_line_id: lineId }).update({ is_active: false, updated_at: new Date().toISOString() });
+    const feesUpToJune = async (line: Line) => (await dueFees(line)).filter((start) => start < '2026-07');
+
+    it.each(activations.flatMap(([name, activate]) => (['client', 'contract'] as const).map((cadence) => [cadence, name, activate] as const)))(
+      'does not bill the months a %s-schedule line was off since before this release (%s)', async (cadenceOwner, _name, activate) => {
+        at('2026-01-10');
+        const line = await billedLine(cadenceOwner, undefined, 'arrears', 0);
+        await switchOffTheOldWay(line);
+        expect(await periodStates(line)).toEqual(['generated']);
+
+        at('2026-06-10');
+        await activate(line, true);
+        await rebuildSchedule(line);
+
+        expect(await feesUpToJune(line)).toEqual(['2026-01-01', '2026-06-01']);
+      }, TIMEOUT);
+
+    it.each<[string, (line: Line) => Promise<unknown>]>([
+      ['the API', ({ lineId }) => new ContractLineService().updatePlan(lineId, { contract_line_name: 'Renamed while off' } as any, context())],
+      ['the line editor', ({ lineId }) => db.transaction((trx) =>
+        updateContractLineInTransaction(trx, tenant, lineId, { invoice_line_description: 'New text' }))],
+      ['a rebuild of its contract', rebuildSchedule],
+    ])('still knows since when such a line is off after a change through %s', async (_name, change) => {
+      at('2026-01-10');
+      const line = await billedLine('client', undefined, 'arrears', 0);
+      await switchOffTheOldWay(line);
+      at('2026-04-10');
+      await change(line);
+
+      at('2026-06-10');
+      await reactivate(line);
+
+      expect(await feesUpToJune(line)).toEqual(['2026-01-01', '2026-06-01']);
+    }, TIMEOUT);
+
+    it('counts the time off from the day the line editor switched the line off, not from its last edit', async () => {
+      at('2026-01-10');
+      const line = await billedLine('client', undefined, 'arrears', 0);
+      await table('contract_lines').where({ contract_line_id: line.lineId }).update({ updated_at: new Date().toISOString() });
+      at('2026-03-10');
+      for (const month of ['2026-01-01', '2026-02-01']) {
+        const due = (await dueWork(line)).find((candidate) => candidate.servicePeriodStart === month);
+        expect(await generate(due)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      }
+      await db.transaction((trx) => updateContractLineInTransaction(trx, tenant, line.lineId, { is_active: false }));
+      await rebuildSchedule(line);
+
+      at('2026-06-10');
+      await reactivate(line);
+
+      expect(await feesUpToJune(line)).toEqual(['2026-03-01', '2026-06-01']);
+    }, TIMEOUT);
+
     it('keeps the hourly periods of the time the line was off: they bill reported work, not a fee', async () => {
       at('2026-01-10');
       const line = await billedLine('client', 'consumption');
