@@ -137,6 +137,19 @@ describe('the width of a short control', () => {
     expect(name.closest('button')).toHaveClass('max-w-full');
   });
 
+  it('keeps a user picker with a short text at 150px, and lets a full-width one shrink', () => {
+    const pickerClasses = (buttonWidth: 'fit' | 'full') => {
+      render(<UserPicker id={buttonWidth} value="" onValueChange={vi.fn()} users={[]} buttonWidth={buttonWidth} />);
+      const button = document.getElementById(buttonWidth)!;
+      return [button, button.parentElement!];
+    };
+    // A percentage in this minimum would count as nothing: the wrapper takes its width from the button.
+    pickerClasses('fit').forEach(element => expect(element).toHaveClass('min-w-[150px]', 'max-w-full'));
+    const [button, wrapper] = pickerClasses('full');
+    expect(button).toHaveClass('w-full');
+    expect(wrapper).toHaveClass('w-full', 'min-w-0');
+  });
+
   it('leaves the toolbar of a list alone', () => {
     render(<SettingsRow>{dropdown('status')}</SettingsRow>);
     expect(styleOf(document.getElementById('status')!)).toEqual({});

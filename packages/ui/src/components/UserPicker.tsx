@@ -449,7 +449,7 @@ const UserPicker = ({
   return (
     <div
       // `align-top` here and on the trigger: on the text baseline, the picker is a few pixels taller, depending on its content.
-      className={cn('relative inline-block align-top max-w-full', size !== 'xs' && 'min-w-0', buttonWidth === 'full' && 'w-full', className)}
+      className={cn('relative inline-block align-top max-w-full', buttonWidth === 'full' ? 'w-full min-w-0' : size !== 'xs' && 'min-w-[150px]', className)}
       ref={containerRef}
     >
       {label && labelStyle !== 'none' && (
@@ -475,7 +475,7 @@ const UserPicker = ({
             ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
             : 'px-3 py-0 h-control text-sm'
         } ${
-          buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[min(150px,100%)] max-w-full'
+          buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[150px] max-w-full'
         } ${triggerClassName}`}
       >
         <div className={`flex items-center flex-1 min-w-0 ${size === 'xs' ? 'gap-1' : 'gap-2'}`}>
