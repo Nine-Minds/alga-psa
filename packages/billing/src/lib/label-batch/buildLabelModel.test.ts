@@ -50,7 +50,7 @@ describe('buildLabelModel', () => {
     expect(paths).toEqual([
       'assetSerialNumber', 'clientName', 'code128Value', 'contactEmail', 'contactName', 'contactPhone', 'custodyLocation', 'detail', 'display.assetLine',
       'display.productForLine', 'display.rmaReturnByLine', 'display.rmaTicketLine', 'display.sequenceLine', 'display.serialLine', 'identifier', 'linkedAsset.cpuLine',
-      'linkedAsset.manufacturer', 'linkedAsset.model', 'linkedAsset.name', 'linkedAsset.osLine', 'linkedAsset.ramLine', 'linkedAsset.storageLine', 'nextAction',
+      'linkedAsset.manufacturer', 'linkedAsset.model', 'linkedAsset.name', 'linkedAsset.osLine', 'linkedAsset.ramLine', 'linkedAsset.storageLine', 'nextAction', 'ownershipNote',
       'product.categoryLabel', 'product.manufacturer', 'product.manufacturerBarcode', 'product.priceLine', 'product.sku', 'product.storageLocation',
       'product.unitOfMeasure', 'product.vendor', 'rma.shipping', 'rma.statusLabel', 'secondaryIdentifier', 'sequence.n', 'sequence.total', 'serialSuffix',
       'tenantClient.brandText', 'tenantClient.logoUrl', 'tenantClient.name', 'ticketDescription', 'ticketDescriptionRichText', 'title', 'url',
