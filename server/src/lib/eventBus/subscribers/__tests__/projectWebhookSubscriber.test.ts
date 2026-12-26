@@ -372,6 +372,31 @@ describe('projectWebhookSubscriber', () => {
     ]);
   });
 
+  it('delivers the origin of a task change to every kind of subscriber', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
+      { webhookId: 'full', eventFilter: null, payloadFields: null },
+      { webhookId: 'picked', eventFilter: null, payloadFields: { project: ['task_name'] } },
+    ]);
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' };
+    const body = { project_id: 'project-1', task_id: 'task-1', task_name: 'Draft plan', client_name: 'Acme', origin };
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue(body);
+
+    const [handler] = Array.from(eventBusState.handlers.get('PROJECT_TASK_UPDATED')!);
+    await handler({
+      id: 'event-origin-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_TASK_UPDATED',
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1', origin },
+    });
+
+    expect(queueState.enqueueMock.mock.calls.map(([job]) => job.payload)).toEqual([
+      { task_id: 'task-1', origin },
+      body,
+      { project_id: 'project-1', task_id: 'task-1', task_name: 'Draft plan', origin },
+    ]);
+  });
+
   it('delivers comment events with the comment id and nothing for a payload that is held back', async () => {
     webhookModelState.listForEventTypeMock.mockResolvedValue([
       { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },

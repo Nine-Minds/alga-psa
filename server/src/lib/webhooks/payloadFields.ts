@@ -403,6 +403,10 @@ export function applyPayloadAllowlist<T extends Record<string, unknown>>(
   for (const key of extraAlwaysIncluded) {
     allowed.add(key);
   }
+  // Kept here rather than with the always-included keys, which also become filterable fields.
+  if (entity === 'ticket' || entity === 'project') {
+    allowed.add('origin');
+  }
 
   const projected: Record<string, unknown> = {};
   for (const key of Object.keys(payload)) {

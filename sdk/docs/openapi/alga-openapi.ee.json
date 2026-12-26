@@ -816,6 +816,35 @@
               "null"
             ]
           },
+          "origin": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "ui",
+                  "api_key",
+                  "service_principal",
+                  "workflow",
+                  "inbound_webhook",
+                  "inbound_email",
+                  "integration",
+                  "system"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "The API key, service principal, workflow, inbound webhook or email provider, where one applies."
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "Which door this change came through; null when unknown. Always present, whatever payload_fields or payload_mode says."
+          },
           "tags": {
             "type": "array",
             "items": {
@@ -841,7 +870,8 @@
           }
         },
         "required": [
-          "ticket_id"
+          "ticket_id",
+          "origin"
         ]
       },
       "TicketWebhookChangeEntryV1": {

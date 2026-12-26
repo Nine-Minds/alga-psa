@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { isCoManagedWorkspace } from '@alga-psa/co-managed/coManagedWorkspace';
 import { projectTaskAudience } from '@alga-psa/co-managed/projectTaskAudience';
 import { tenantDb } from '@alga-psa/db';
-import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot } from '@alga-psa/event-schemas';
+import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot, WriteOriginPayload } from '@alga-psa/event-schemas';
 import type { TaggedEntityType } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
 import type { ProjectWebhookInternalEvent } from './webhookProjectEventMap';
@@ -106,6 +106,8 @@ export type ProjectTaskWebhookPayload = {
   priority_name: string | null;
   wbs_code: string | null;
   url: string;
+  /** Which door this change came through; null when the event does not say. */
+  origin: WriteOriginPayload | null;
   /** Left out of project.task.deleted: the tags are removed with the task. */
   tags?: string[];
   previous_status_id?: string | null;
@@ -124,7 +126,7 @@ export type ProjectTaskWebhookPayload = {
 type ProjectWebhookRow = Omit<ProjectWebhookPayload, 'url' | 'changes' | 'phases' | 'task_counts'>;
 type ProjectTaskWebhookRow = Omit<
   ProjectTaskWebhookPayload,
-  'url' | 'tags' | 'changes' | 'comment' | 'comment_id' | 'checklist' | 'checklist_items'
+  'url' | 'origin' | 'tags' | 'changes' | 'comment' | 'comment_id' | 'checklist' | 'checklist_items'
 >;
 type CachedProjectWebhookPayload = Omit<ProjectWebhookPayload, 'changes' | 'phases' | 'task_counts'>;
 
@@ -137,6 +139,7 @@ export type ProjectWebhookSourceEvent = {
     projectTaskId?: string;
     taskId?: string;
     occurredAt?: string;
+    origin?: WriteOriginPayload;
     changes?: unknown;
     previousStatusId?: string;
     previousStatus?: string;
@@ -198,8 +201,10 @@ export async function buildProjectTaskWebhookPayload(
     throw new Error('Project task webhook payload requires payload.tenantId and payload.projectTaskId/taskId');
   }
 
+  const origin = internalEvent.payload.origin ?? null;
+
   if (internalEvent.eventType === 'PROJECT_TASK_DELETED') {
-    return deletedTaskPayload(internalEvent.payload.projectId, taskId, internalEvent.payload.task);
+    return { ...deletedTaskPayload(internalEvent.payload.projectId, taskId, internalEvent.payload.task), origin };
   }
 
   const isCommentEvent = internalEvent.eventType.startsWith('PROJECT_TASK_COMMENT_');
@@ -211,6 +216,7 @@ export async function buildProjectTaskWebhookPayload(
   // Read for every event: a row kept from an earlier one would describe the task as it was before this change.
   const payload: ProjectTaskWebhookPayload = {
     ...(await fetchProjectTaskWebhookPayload(knex, tenantId, taskId)),
+    origin,
     ...(comment ? { comment_id: comment.comment_id, comment } : {}),
   };
 
@@ -257,7 +263,7 @@ function deletedTaskPayload(
   projectId: string,
   taskId: string,
   task: ProjectTaskDeletedSnapshot | undefined
-): ProjectTaskWebhookPayload {
+): Omit<ProjectTaskWebhookPayload, 'origin'> {
   return {
     project_id: projectId,
     project_name: task?.projectName ?? null,
@@ -430,7 +436,7 @@ async function fetchProjectTaskWebhookPayload(
   knex: Knex,
   tenantId: string,
   taskId: string
-): Promise<ProjectTaskWebhookPayload> {
+): Promise<Omit<ProjectTaskWebhookPayload, 'origin'>> {
   const [task, tags] = await Promise.all([
     fetchProjectTaskWebhookRow(knex, tenantId, taskId),
     fetchProjectTaskTags(knex, tenantId, taskId),

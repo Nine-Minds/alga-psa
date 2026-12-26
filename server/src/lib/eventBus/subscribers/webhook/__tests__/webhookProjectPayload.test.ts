@@ -477,6 +477,17 @@ describe('webhookProjectPayload', () => {
     expect(await buildProjectTaskWebhookPayload(TASK_EVENT, knex)).not.toHaveProperty('checklist_items');
   });
 
+  it('says where this change came from, also for a deleted task, or null when the event does not', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex } = createFakeKnex();
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' } as const;
+    const from = (event: ProjectWebhookSourceEvent) => buildProjectTaskWebhookPayload({ ...event, payload: { ...event.payload, origin } }, knex);
+
+    expect((await from(TASK_EVENT))?.origin).toEqual(origin);
+    expect((await from({ ...TASK_EVENT, eventType: 'PROJECT_TASK_DELETED' }))?.origin).toEqual(origin);
+    expect((await buildProjectTaskWebhookPayload(TASK_EVENT, knex))?.origin).toBeNull();
+  });
+
   describe('task comments', () => {
     const commentEvent = (eventType: ProjectWebhookSourceEvent['eventType'], extra: Record<string, unknown> = {}): ProjectWebhookSourceEvent => ({
       ...TASK_EVENT,
