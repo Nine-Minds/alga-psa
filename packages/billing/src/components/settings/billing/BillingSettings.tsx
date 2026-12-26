@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useCollapsiblePreference, useFeatureFlag } from '@alga-psa/ui/hooks';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -266,21 +265,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
     {
       id: 'cost-rates',
       label: t('tabs.costRates', { defaultValue: 'Cost rates' }),
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('costRates.title', { defaultValue: 'Cost rates' })}</CardTitle>
-            <CardDescription>
-              {t('costRates.description', {
-                defaultValue: 'Manage fully burdened internal labor cost rates used by profitability reporting.'
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <CostRatesSettings />
-          </CardContent>
-        </Card>
-      ),
+      content: <CostRatesSettings />,
     },
     {
       id: 'numbering',

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-ps
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -177,8 +178,8 @@ export default function CostRatesSettings(): React.JSX.Element {
       ));
   }, [data]);
 
-  const openCreateDialog = () => {
-    setForm(blankForm());
+  const openCreateDialog = (userId: string) => {
+    setForm(blankForm(userId));
     setIsRateDialogOpen(true);
   };
 
@@ -304,29 +305,35 @@ export default function CostRatesSettings(): React.JSX.Element {
     return <Badge variant="default-muted">{t('costRates.status.ended', { defaultValue: 'Ended' })}</Badge>;
   };
 
+  // The minimum widths keep every column on screen in the right half of a settings section.
   const baseColumns: ColumnDefinition<CostRateRow>[] = [
     {
       title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
+      minWidth: '104px',
       render: (value: number) => formatRate(value),
     },
     {
       title: t('costRates.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      minWidth: '112px',
       render: (value: RateStatus) => statusBadge(value),
     },
     {
       title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
+      minWidth: '108px',
     },
     {
       title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
+      minWidth: '104px',
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('costRates.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'rate_id',
+      minWidth: '112px',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
         <div className="flex justify-end gap-1">
@@ -343,87 +350,102 @@ export default function CostRatesSettings(): React.JSX.Element {
     },
   ];
 
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-        <Spinner size="sm" />
-        {t('costRates.loading', { defaultValue: 'Loading cost rates...' })}
-      </div>
-    );
-  }
+  // The user comes from the group whose button was pressed; empty means not chosen yet.
+  const addRateButton = (id: string, userId: string) => (
+    <Button id={id} variant="outline" onClick={() => openCreateDialog(userId)}>
+      <Plus className="mr-2 h-4 w-4" />
+      {t('costRates.actions.addRate', { defaultValue: 'Add rate' })}
+    </Button>
+  );
+
+  // A reload after a save keeps the tables on screen.
+  const firstLoad = loading && !data;
+  const loadingLine = (
+    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Spinner size="sm" />
+      {t('costRates.loading', { defaultValue: 'Loading cost rates...' })}
+    </div>
+  );
 
   return (
-    <div className="space-y-block">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <p className="text-sm text-muted-foreground">
-          {defaultRate
-            ? t('costRates.default.current', {
-              defaultValue: 'Current default: {{rate}} from {{date}}',
-              rate: formatRate(defaultRate.cost_rate),
-              date: defaultRate.effective_from,
-            })
-            : t('costRates.default.missing', {
-              defaultValue: 'No tenant default is configured. Users without overrides will be uncosted.',
-            })}
-        </p>
-        <Button id="add-cost-rate" size="sm" onClick={openCreateDialog}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t('costRates.actions.addRate', { defaultValue: 'Add rate' })}
-        </Button>
-      </div>
-
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">
-          {t('costRates.default.title', { defaultValue: 'Tenant default cost rate' })}
-        </h3>
-        {defaultRows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
-            {t('costRates.default.empty', { defaultValue: 'No default rates yet.' })}
-          </p>
-        ) : (
-          <DataTable
-            id="cost-rates-default-table"
-            data={defaultRows}
-            columns={baseColumns}
-            pagination
-            currentPage={defaultPage}
-            onPageChange={setDefaultPage}
-            pageSize={defaultPageSize}
-            onItemsPerPageChange={(size: number) => {
-              setDefaultPageSize(size);
-              setDefaultPage(1);
-            }}
-          />
+    <SettingsSections>
+      <SettingsSection
+        title={t('costRates.default.title', { defaultValue: 'Tenant default cost rate' })}
+        description={t('costRates.description', {
+          defaultValue: 'Manage fully burdened internal labor cost rates used by profitability reporting.',
+        })}
+      >
+        {firstLoad ? loadingLine : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {defaultRate
+                ? t('costRates.default.current', {
+                  defaultValue: 'Current default: {{rate}} from {{date}}',
+                  rate: formatRate(defaultRate.cost_rate),
+                  date: defaultRate.effective_from,
+                })
+                : t('costRates.default.missing', {
+                  defaultValue: 'No tenant default is configured. Users without overrides will be uncosted.',
+                })}
+            </p>
+            {defaultRows.length === 0 ? (
+              <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
+                {t('costRates.default.empty', { defaultValue: 'No default rates yet.' })}
+              </p>
+            ) : (
+              <DataTable
+                id="cost-rates-default-table"
+                data={defaultRows}
+                columns={baseColumns}
+                pagination
+                currentPage={defaultPage}
+                onPageChange={setDefaultPage}
+                pageSize={defaultPageSize}
+                onItemsPerPageChange={(size: number) => {
+                  setDefaultPageSize(size);
+                  setDefaultPage(1);
+                }}
+              />
+            )}
+            {addRateButton('add-cost-rate', DEFAULT_USER_ID)}
+          </>
         )}
-      </div>
+      </SettingsSection>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">
-          {t('costRates.sections.userRates', { defaultValue: 'User rates' })}
-        </h3>
-        {userRows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
-            {t('costRates.history.empty', { defaultValue: 'No user-specific rates.' })}
-          </p>
-        ) : (
-          <DataTable
-            id="cost-rates-users-table"
-            data={userRows}
-            columns={[
-              { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label' },
-              ...baseColumns,
-            ]}
-            pagination
-            currentPage={usersPage}
-            onPageChange={setUsersPage}
-            pageSize={usersPageSize}
-            onItemsPerPageChange={(size: number) => {
-              setUsersPageSize(size);
-              setUsersPage(1);
-            }}
-          />
+      <SettingsSection
+        title={t('costRates.sections.userRates', { defaultValue: 'User rates' })}
+        description={t('costRates.sections.userRatesDescription', {
+          defaultValue: "A user's own rate is used instead of the tenant default.",
+        })}
+      >
+        {firstLoad ? loadingLine : (
+          <>
+            {userRows.length === 0 ? (
+              <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
+                {t('costRates.history.empty', { defaultValue: 'No user-specific rates.' })}
+              </p>
+            ) : (
+              <DataTable
+                id="cost-rates-users-table"
+                data={userRows}
+                columns={[
+                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', minWidth: '120px' },
+                  ...baseColumns,
+                ]}
+                pagination
+                currentPage={usersPage}
+                onPageChange={setUsersPage}
+                pageSize={usersPageSize}
+                onItemsPerPageChange={(size: number) => {
+                  setUsersPageSize(size);
+                  setUsersPage(1);
+                }}
+              />
+            )}
+            {addRateButton('add-user-cost-rate', '')}
+          </>
         )}
-      </div>
+      </SettingsSection>
 
       <Dialog
         id="cost-rate-editor"
@@ -439,7 +461,7 @@ export default function CostRatesSettings(): React.JSX.Element {
               saveId="save-cost-rate"
               mode={form.rateId ? 'edit' : 'create'}
               isSaving={saving}
-              saveDisabled={!form.costRate || !form.effectiveFrom}
+              saveDisabled={!form.userId || !form.costRate || !form.effectiveFrom}
               onCancel={() => setIsRateDialogOpen(false)}
               onSave={submitRate}
             />
@@ -531,6 +553,6 @@ export default function CostRatesSettings(): React.JSX.Element {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsSections>
   );
 }

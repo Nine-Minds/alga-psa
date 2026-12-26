@@ -1810,7 +1810,8 @@
       "ended": "Avslutad"
     },
     "sections": {
-      "userRates": "Användarnas timkostnader"
+      "userRates": "Användarnas timkostnader",
+      "userRatesDescription": "En användares egen timkostnad används i stället för organisationens standardtimkostnad."
     }
   },
   "priceChangeRollout": {
