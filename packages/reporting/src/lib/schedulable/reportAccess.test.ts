@@ -241,3 +241,38 @@ describe('spend comparison prerequisites for owners and recipients', () => {
     if (count !== null) expect(query.where).toHaveBeenCalledWith({ client_id: 'client-a', is_active: true });
   });
 });
+
+describe('a billing-restricted viewer, as schedule owner or recipient', () => {
+  const entitlement = { productCode: 'psa' as const, tier: 'pro' as const };
+
+  beforeEach(() => {
+    // Narrowed only when `billing` is among the resources asked about.
+    resolveReportClientScopeMock.mockImplementation(async (_knex, input: { resources?: string[] }) =>
+      input.resources?.includes('billing') ? narrowedTo(['client-a']) : unnarrowed(),
+    );
+  });
+
+  it.each(['profitability', 'deferred-revenue'])('refuses delivery of %s', async (reportId) => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT, user: user(), report: findSchedulableReport(reportId)!, entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+  });
+
+  it('applies the same scope to the narrowed billing reports', async () => {
+    expect(await checkScheduledReportAccess(knex, {
+      tenant: TENANT, user: user(), report: findSchedulableReport('contract-reports')!, entitlement,
+    })).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+    expect(await checkScheduledReportAccess(knex, {
+      tenant: TENANT, user: user(), report: findSchedulableReport('spend-by-billing-profile')!,
+      clientId: 'client-b', entitlement,
+    })).toMatchObject({ ok: false, reason: 'client_not_in_scope' });
+  });
+
+  it('leaves a report that shows no billing records alone', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT, user: user(), report: WORKLOAD, entitlement,
+    });
+    expect(result).toEqual({ ok: true });
+  });
+});
