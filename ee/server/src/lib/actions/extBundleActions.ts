@@ -12,8 +12,6 @@ import { isValidSha256Hash, objectKeyFor, normalizeBasePrefix } from "../storage
 import { Readable } from "node:stream";
 import { effectiveBufferedCap, serverActionFileLimitBytes } from "@alga-psa/storage/ingest/bufferedCap";
 import { UploadSizeLimitError } from "@alga-psa/storage/ingest/errors";
-import * as fzstd from "fzstd";
-import * as tarStream from "tar-stream";
 import { getS3Client, getBundleBucket } from "../storage/s3-client";
 import { createTenantKnex } from '@/lib/db/index';
 import { HeadBucketCommand } from "@aws-sdk/client-s3";
@@ -22,6 +20,15 @@ import {
   loadTrustBundle,
   verifySignature,
 } from "../extensions/bundles/verify";
+import {
+  inspectBundle,
+  BundleArchiveError,
+  BundleInspectionUnavailableError,
+  BundleLimitError,
+  DEFAULT_BUNDLE_LIMITS,
+  type BundleInspection,
+  type BundleLimits,
+} from "../extensions/bundles/inspect-bundle";
 import {
   parseManifestJson,
   extractEndpoints,
@@ -80,71 +87,20 @@ export async function extGetUploadLimit(): Promise<{ maxBytes: number }> {
 }
 const BASE_PREFIX = "sha256/";
 
-/**
- * Extract manifest.json from a .tar.zst bundle stored in S3.
- * Returns the manifest JSON string, or null if not found.
- */
-async function extractManifestFromBundle(key: string): Promise<string | null> {
-  const store = createS3BundleStore();
+const bundleLimitExceeded = (limit: keyof BundleLimits, max: number) =>
+  new HttpError(413, "BUNDLE_LIMIT_EXCEEDED", `Bundle exceeds the ${limit} limit of ${max}`, { limit, max });
 
-  // Get the bundle stream from S3
-  const got = await store.getObjectStream(key);
-  const nodeStream = got.stream as NodeJS.ReadableStream;
-
-  // Collect the entire bundle into memory for zstd decompression
-  // (fzstd requires the full buffer, not streaming)
-  const chunks: Buffer[] = [];
-  for await (const chunk of nodeStream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+/** Read the staged bundle under fixed limits, mapping refusals to HTTP errors. */
+async function inspectStagedBundle(key: string): Promise<BundleInspection> {
+  try {
+    const got = await createS3BundleStore().getObjectStream(key);
+    return await inspectBundle(got.stream as Readable, { compressedBytes: MAX_BUNDLE_SIZE_BYTES });
+  } catch (e: any) {
+    if (e instanceof BundleLimitError) throw bundleLimitExceeded(e.limit, e.max);
+    if (e instanceof BundleArchiveError) throw new HttpError(400, "INVALID_BUNDLE_ARCHIVE", e.message);
+    if (e instanceof BundleInspectionUnavailableError) throw new HttpError(500, "ZSTD_UNAVAILABLE", e.message);
+    throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
   }
-  const compressedData = Buffer.concat(chunks);
-
-  // Decompress with fzstd (pure JS, no system dependency)
-  const decompressed = fzstd.decompress(new Uint8Array(compressedData));
-  const tarData = Buffer.from(decompressed);
-
-  // Parse tar and find manifest.json (at root or nested one level)
-  return new Promise<string | null>((resolve, reject) => {
-    const extract = tarStream.extract();
-    let manifestContent: string | null = null;
-    let resolved = false;
-
-    extract.on('entry', (header, stream, next) => {
-      // Normalize path: remove leading ./ and trailing slashes
-      const name = header.name.replace(/^\.\//, '').replace(/\/$/, '');
-      // Match manifest.json at root or one level deep (e.g., "package/manifest.json")
-      const isManifest = name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name);
-
-      if (isManifest && !manifestContent) {
-        const chunks: Buffer[] = [];
-        stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-        stream.on('end', () => {
-          manifestContent = Buffer.concat(chunks).toString('utf-8');
-          resolved = true;
-          // Stop processing further entries
-          extract.destroy();
-          resolve(manifestContent);
-        });
-        stream.on('error', next);
-      } else {
-        // Drain the stream and move to next entry
-        stream.on('end', next);
-        stream.resume();
-      }
-    });
-
-    extract.on('finish', () => {
-      if (!resolved) resolve(manifestContent);
-    });
-    extract.on('error', (err) => {
-      // Ignore errors after we've resolved (from destroy())
-      if (!resolved) reject(err);
-    });
-
-    // Feed tar data to extractor
-    const readable = Readable.from(tarData);
-    readable.pipe(extract);
-  });
 }
 
 // Types
@@ -326,6 +282,9 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     if (!h.exists) {
       throw new HttpError(400, "STAGING_NOT_FOUND", "Uploaded staging object not found in storage");
     }
+    if (h.contentLength !== undefined && h.contentLength > MAX_BUNDLE_SIZE_BYTES) {
+      throw bundleLimitExceeded("compressedBytes", MAX_BUNDLE_SIZE_BYTES);
+    }
   } catch (e: any) {
     if (e instanceof HttpError) throw e;
     throw new HttpError(500, "S3_HEAD_FAILED", e?.message || "Failed to head staging object");
@@ -344,7 +303,18 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     throw new HttpError(500, 'S3_GET_FAILED', e?.message || 'Failed to read uploaded object');
   }
   const nodeStream = got.stream as NodeJS.ReadableStream;
-  const hashResult = await hashSha256Stream(nodeStream, { maxBytes: MAX_BUNDLE_SIZE_BYTES });
+  // Past the cap, hashSha256Stream destroys the stream with an error after removing
+  // its own listener; without this one that 'error' event would be uncaught.
+  nodeStream.on("error", () => {});
+  let hashResult: Awaited<ReturnType<typeof hashSha256Stream>>;
+  try {
+    hashResult = await hashSha256Stream(nodeStream, { maxBytes: MAX_BUNDLE_SIZE_BYTES });
+  } catch (e: any) {
+    if (e?.message === "Bundle size exceeds maximum allowed") {
+      throw bundleLimitExceeded("compressedBytes", MAX_BUNDLE_SIZE_BYTES);
+    }
+    throw e;
+  }
   const computedHash = hashResult.hashHex;
 
   if (declared && declared !== computedHash) {
@@ -356,21 +326,21 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
 
   // canonical copy moved below after registry upsert to know tenant/extension
 
-  // Extract manifest from bundle if not provided
+  if (typeof manifestJson === "string" && Buffer.byteLength(manifestJson, "utf-8") > DEFAULT_BUNDLE_LIMITS.manifestBytes) {
+    throw bundleLimitExceeded("manifestBytes", DEFAULT_BUNDLE_LIMITS.manifestBytes);
+  }
+
+  // Inspect every upload, even with a supplied manifest: the runner unpacks the same archive.
+  const inspection = await inspectStagedBundle(key);
+
+  // Use the bundle's manifest if none was provided
   let resolvedManifestJson = manifestJson;
   if (typeof resolvedManifestJson === "undefined" || (typeof resolvedManifestJson === "string" && resolvedManifestJson.trim().length === 0)) {
-    try {
-      console.info("ext.finalize.extracting_manifest", { key });
-      const extracted = await extractManifestFromBundle(key);
-      if (!extracted) {
-        throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
-      }
-      resolvedManifestJson = extracted;
-      console.info("ext.finalize.manifest_extracted", { key, length: extracted.length });
-    } catch (e: any) {
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
+    if (!inspection.manifestJson) {
+      throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
     }
+    resolvedManifestJson = inspection.manifestJson;
+    console.info("ext.finalize.manifest_extracted", { key, length: resolvedManifestJson.length });
   }
 
   // Temporary debug logging to disambiguate flows and surface parse issues
