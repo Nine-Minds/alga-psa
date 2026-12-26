@@ -83,10 +83,11 @@ describe('SettingsRow', () => {
 
 describe('the width of a short control', () => {
   const css = postcss.parse(readFileSync(resolve(__dirname, '../styles/settings-section.css'), 'utf8'));
-  const styleOf = (element: Element) => {
+  const styleOf = (element: Element, pseudo = '') => {
     const style: Record<string, string> = {};
     css.walkRules((rule: Rule) => {
-      if (element.matches(rule.selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
+      const [selector, rulePseudo = ''] = rule.selector.split('::');
+      if (rulePseudo === pseudo && element.matches(selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
     });
     return style;
   };
@@ -114,13 +115,11 @@ describe('the width of a short control', () => {
     expect(style('outside')).toEqual({});
   });
 
-  it('lets the dropdowns of a row share the line up to that width', () => {
+  it('lets the dropdowns of a row share the line up to that width, or to a longer text', () => {
     render(<SettingsSection title="Queue"><SettingsRow>{dropdown('status')}<button>Refresh</button></SettingsRow></SettingsSection>);
-    expect(styleOf(document.getElementById('status-container')!)).toEqual({
-      flex: '1 1 10rem',
-      'min-width': '0',
-      'max-width': 'var(--ui-short-control-width)',
-    });
+    const container = document.getElementById('status-container')!;
+    expect(styleOf(container)).toEqual({ flex: '1 1 10rem', 'min-width': '0', 'max-width': 'max-content' });
+    expect(styleOf(container, 'after')).toMatchObject({ width: 'var(--ui-short-control-width)', 'max-width': '100%' });
     expect(styleOf(screen.getByRole('button', { name: 'Refresh' }))).toEqual({});
   });
 

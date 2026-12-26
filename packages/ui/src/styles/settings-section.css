@@ -13,10 +13,19 @@
   max-width: var(--ui-short-control-width);
 }
 
-/* In a row of a group the dropdowns share the line: each grows from 10rem up to the one width. */
+/* In a row of a group the dropdowns share the line: each grows from 10rem up to the one width,
+   or up to its text when that is longer. */
 [data-settings-group] [data-settings-row]
   > :has(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
   flex: 1 1 10rem;
   min-width: 0;
-  max-width: var(--ui-short-control-width);
+  max-width: max-content;
+}
+/* An empty line of the one width: it keeps `max-content` above from being less than that. */
+[data-settings-group] [data-settings-row]
+  > :has(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker'])::after {
+  content: '';
+  display: block;
+  width: var(--ui-short-control-width);
+  max-width: 100%;
 }
