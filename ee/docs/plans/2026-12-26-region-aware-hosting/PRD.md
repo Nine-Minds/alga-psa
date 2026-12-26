@@ -2,7 +2,7 @@
 
 - Slug: `region-aware-hosting`
 - Date: `2026-12-26`
-- Status: Draft, waiting for scope approval
+- Status: Approved, built in three pull requests
 
 ## Problem
 
@@ -43,6 +43,7 @@ These are on the EU map but nothing needs them for the first EU deployment. Each
 | `computeCanonicalHost`, 3 copies (`client-portal`, `tenancy`, `server`) | Fall back to `portal.algapsa.com` | One copy with no hosted fallback. |
 | `server/.../public/appointment-request/route.ts:304` | Falls back to `app.algapsa.com` | Use the shared resolver. |
 | `SdkGeneratorService.ts`, `DocumentationService.ts` | Examples and SDK default show `algapsa.com` | Show the address of the server that generated them. |
+| Mail reading in `email-service`, and custom portal links in `workflow-worker` | Relied on the fallback: neither service has an address setting in production | Neither needs an address any more. |
 | `helm/templates/deployment.yaml` | No way to set `RESEND_DEFAULT_REGION` or `POSTHOG_*` | Add `extraEnv`, which the other three charts already have. |
 
 ### Shared resolver
@@ -60,18 +61,20 @@ The app address, webhook address and portal domain are worked out separately in 
 
 - Add `POSTHOG_HOST`, `POSTHOG_UI_HOST` and `POSTHOG_KEY`, defaulting to today's US values.
 - **The key matters as much as the host.** PostHog's US and EU clouds are separate, so the EU needs its own project and key.
+- A host without a key turns PostHog off and logs an error. Sending one region's key to the other would only lose data.
 - Read the settings in one place. Today they are repeated in `packages/analytics`, `server/src/config` and `packages/core/src/lib/featureFlagRuntime.ts`.
 - The root layout passes the values to the browser. `NEXT_PUBLIC_*` settings are fixed when the image is built, so they can't differ between regions.
-- Remove the `/ingest` rewrites in `server/next.config.mjs`. They are also fixed at build time, and nothing in the repo calls them. Four 30-minute samples of production traffic over the last four days had no requests to them.
+- Remove the `/ingest` rewrites in `server/next.config.mjs`. They are also fixed at build time, and nothing in the repo calls them. A full day of production traffic had no requests to them.
 
 **Flags.** The EU project starts empty. Flags such as `release-v2-0-feature` need creating there, or the features behind them use their code defaults, which are mostly off. That is a launch task, not code.
 
 ## Change 3: Vault tokens that expire
 
 - Add `VAULT_TOKEN_FILE`. Alga reads the token from that file on each Vault call, so a renewed token is picked up without a restart. `VAULT_TOKEN` keeps working and the US does not change.
-- The Vault agent already runs beside the server and the background worker. One annotation makes it write a token to `/vault/secrets/token` and keep it current.
+- The Vault agent already runs beside the server and the background worker. One annotation (`vaultAgent.injectToken` in our charts) makes it write a token to `/vault/secrets/token` and keep it current.
 - One function supplies the token to every user: `VaultSecretProvider`, `secretProvider.ts`, `criticalEnvValidation.ts`, `credentials/encryption.ts` and `extensions/installConfig.ts`.
 - **Stored passwords:** `credentials/encryption.ts` switches to a different encryption method when it finds no token. With `VAULT_TOKEN_FILE` set, a missing or empty file must be an error, never a switch.
+- **Extension secrets:** `extensions/installConfig.ts` stores secrets unencrypted when Vault encryption fails, and drops saved ones it can't read. A missing token file must stop the save instead.
 
 ### Matching changes in `nm-kube-config`
 
