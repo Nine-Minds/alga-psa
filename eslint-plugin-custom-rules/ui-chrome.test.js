@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import tsParser from '@typescript-eslint/parser';
 import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
+import uiListFilter from './ui-list-filter.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 
@@ -23,6 +24,7 @@ const ruleTester = new RuleTester({
 
 for (const { name, rule, fixture, count, occurrence } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
 ]) {
@@ -70,3 +72,8 @@ for (const { name, rule, fixture, count, occurrence } of [
     ],
   });
 }
+
+ruleTester.run('ui-list-filter outside list screens', uiListFilter, {
+  valid: [{ name: 'a search field in a file without a DataTable', code: '<SearchInput />;', options }],
+  invalid: [],
+});

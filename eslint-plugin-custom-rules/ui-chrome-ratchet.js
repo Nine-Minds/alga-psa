@@ -22,9 +22,17 @@ function loadBaseline(file) {
  * lower its ceiling, or the slack would let the pattern back in.
  *
  * `visitors(context, add)` returns AST visitors that call `add(node)` for each
- * occurrence; adding the same node twice counts once.
+ * occurrence; adding the same node twice counts once. `guideline` is the section of
+ * docs/ui/design_guidelines.md that the message points to.
  */
-export function createRatchetRule({ name, description, pattern, sharedControl, visitors }) {
+export function createRatchetRule({
+  name,
+  description,
+  pattern,
+  sharedControl,
+  guideline = "page-chrome",
+  visitors,
+}) {
   return {
     meta: {
       type: "problem",
@@ -45,7 +53,7 @@ export function createRatchetRule({ name, description, pattern, sharedControl, v
         found: `${pattern} found.`,
         overCeiling:
           `${pattern}: {{count}} found, baseline allows {{ceiling}}. Use ${sharedControl} instead. ` +
-          "See docs/ui/design_guidelines.md#page-chrome. If you moved or renamed this file, " +
+          `See docs/ui/design_guidelines.md#${guideline}. If you moved or renamed this file, ` +
           "run `npm run lint:ui-chrome:baseline -- --allow-raise`.",
         staleBaseline:
           `${pattern}: baseline says {{ceiling}}, file now has {{count}}. ` +

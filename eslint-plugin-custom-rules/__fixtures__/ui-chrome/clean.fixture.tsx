@@ -1,10 +1,21 @@
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { Input } from '@alga-psa/ui/components/Input';
+import {
+  ListFilterPanel,
+  ListFilterRow,
+  ListPageHeading,
+  ListToolbarResetButton,
+  ListToolbarRow,
+  ListToolbarSearchInput,
+} from '@alga-psa/ui/components/ListToolbar';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
-import { ArrowLeft, ChevronLeft } from 'lucide-react';
+import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ArrowLeft, ChevronLeft, ListFilter } from 'lucide-react';
 
-export function Clean({ t, dateNavigator }) {
+export function Clean({ t, dateNavigator, density, rows, columns }) {
   return (
     <>
       <BackNav href="/msp/tickets">
@@ -19,6 +30,21 @@ export function Clean({ t, dateNavigator }) {
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
+      <ListToolbarRow>
+        <ListToolbarSearchInput placeholder={t('tickets.searchPlaceholder')} />
+        <ListToolbarResetButton id="reset-filters" active label="Reset filters" />
+      </ListToolbarRow>
+      <ListFilterPanel>
+        <ListFilterRow density={density}>
+          <SearchInput placeholder="Search tags" />
+        </ListFilterRow>
+      </ListFilterPanel>
+      <DataTable data={rows} columns={columns} />
+      <Input placeholder={t('clients.namePlaceholder', { defaultValue: 'Client name' })} />
+      <Button id="reset-password">Reset password</Button>
+      <Button id="reset-layout">Reset to default</Button>
+      <Button id="open-rules"><ListFilter /> Rules</Button>
+      <SearchableSelect placeholder="Search clients" />
     </>
   );
 }
