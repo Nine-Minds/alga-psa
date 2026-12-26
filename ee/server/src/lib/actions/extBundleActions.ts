@@ -33,7 +33,11 @@ import {
   getCapabilities,
   type ManifestV2,
 } from "../extensions/bundles/manifest";
-import { upsertVersionFromManifest } from "../extensions/registry-v2";
+import {
+  ExtensionEntryRefusedError,
+  isDuplicateExtensionVersionError,
+  upsertVersionFromManifest,
+} from "../extensions/registry-v2";
 import { ensureRegistryV2KnexRepo } from "../extensions/registry-v2-repo-knex";
 import type { Knex } from "knex";
 import { getAdminConnection } from '@alga-psa/db/admin';
@@ -284,6 +288,14 @@ function formatFinalizeError(err: unknown): { message: string; code?: string; de
     return payload;
   }
 
+  if (err instanceof ExtensionEntryRefusedError) {
+    return { message: err.message, code: err.code };
+  }
+
+  if (isDuplicateExtensionVersionError(err)) {
+    return { message: err.message, code: err.code, details: { version: err.version } };
+  }
+
   if (err && typeof err === "object") {
     const maybe = err as { message?: unknown; code?: unknown; details?: unknown };
     const payload: { message: string; code?: string; details?: unknown } = {
@@ -480,6 +492,7 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal, tenant: st
   }
 
   const upsertResult = await upsertVersionFromManifest({
+    tenantId: tenant,
     manifest,
     contentHash: computedHash,
     parsed: {
