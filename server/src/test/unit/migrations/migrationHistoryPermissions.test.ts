@@ -94,6 +94,13 @@ describe('historical migration writes', () => {
     expect(await trx('contracts')).toHaveLength(0);
   });
 
+  it('reports a ticket the importing operator cannot see as out of scope', async () => {
+    // The ticket is proven to exist above the access check, which conceals a hidden ticket as missing.
+    checks.ticket.mockRejectedValueOnce(new Error('Ticket not found'));
+    await expect(new TimeEntryMigrationApplier().apply(trx, context(), time)).rejects.toThrow('TIME_ENTRY_SCOPE_DENIED');
+    expect(await trx('time_entries')).toHaveLength(0);
+  });
+
   it('checks the operator against the mapped technician and resolved ticket before writing', async () => {
     await new TimeEntryMigrationApplier().apply(trx, context(), time);
     const actor = expect.objectContaining({ user_id: 'operator' });

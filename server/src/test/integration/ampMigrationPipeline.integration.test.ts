@@ -353,7 +353,11 @@ async function createFixture(): Promise<Fixture> {
 
   // Contacts are created through the contact create command as the user who started the run, so the owner
   // holds `contact:create` like an operator who can create contacts by hand.
-  await grantUserPermissions(db, tenantId, ownerUserId, [{ resource: 'contact', action: 'create' }]);
+  await grantUserPermissions(db, tenantId, ownerUserId, [
+    { resource: 'contact', action: 'create' },
+    // Importing time on a ticket needs ticket:read, like logging it.
+    { resource: 'ticket', action: 'read' },
+  ]);
 
   // ClientModel.createClient links each new client to the tenant's first
   // active tax rate; without one it falls into a legacy default-rate insert

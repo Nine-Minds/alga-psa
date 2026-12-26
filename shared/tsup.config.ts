@@ -43,6 +43,8 @@ export default defineConfig({
     'services/tickets/createTicketWithSideEffects': 'services/tickets/createTicketWithSideEffects.ts',
     'services/tickets/ticketModelEventPublisher': 'services/tickets/ticketModelEventPublisher.ts',
     'services/tickets/ticketResourceCore': 'services/tickets/ticketResourceCore.ts',
+    'services/tickets/ticketAssigneeCore': 'services/tickets/ticketAssigneeCore.ts',
+    'services/tickets/timeEntryTicketStaffing': 'services/tickets/timeEntryTicketStaffing.ts',
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
     'lib/assets/assetConditions': 'lib/assets/assetConditions.ts',

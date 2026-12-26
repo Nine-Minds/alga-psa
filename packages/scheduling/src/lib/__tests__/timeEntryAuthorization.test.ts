@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   probeTenantAuthorizationScope: vi.fn(),
   authorizeTicketRecordAccess: vi.fn(),
+  hasPermission: vi.fn(),
   ticketRow: {
     ticket_id: 'ticket-1',
     assigned_to: null,
@@ -29,6 +30,10 @@ vi.mock('@alga-psa/authorization/subject/tenantScope', () => ({
 
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: unknown[]) => mocks.authorizeTicketRecordAccess(...args),
+}));
+
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: (...args: unknown[]) => mocks.hasPermission(...args),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -57,6 +62,7 @@ describe('assertTimeEntryWorkItemAccess', () => {
       resolverSubjects: false,
     });
     mocks.authorizeTicketRecordAccess.mockResolvedValue(mocks.ticketRow);
+    mocks.hasPermission.mockResolvedValue(true);
   });
 
   it('skips row policy check for an internal MSP user when tenant has no bundles or resolvers', async () => {
@@ -88,7 +94,7 @@ describe('assertTimeEntryWorkItemAccess', () => {
         workItemType: 'ticket',
         workItemId: 'ticket-1',
       }),
-    ).rejects.toThrow('Permission denied: Cannot access ticket');
+    ).rejects.toThrow('Ticket not found');
 
     expect(mocks.authorizeTicketRecordAccess).toHaveBeenCalledTimes(1);
   });
@@ -108,7 +114,7 @@ describe('assertTimeEntryWorkItemAccess', () => {
         workItemType: 'ticket',
         workItemId: 'ticket-1',
       }),
-    ).rejects.toThrow('Permission denied: Cannot access ticket');
+    ).rejects.toThrow('Ticket not found');
 
     expect(mocks.authorizeTicketRecordAccess).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -118,5 +124,20 @@ describe('assertTimeEntryWorkItemAccess', () => {
         ticketRow: mocks.ticketRow,
       }),
     );
+  });
+
+  it('requires ticket:read even on the fast path, without saying whether the ticket exists', async () => {
+    mocks.hasPermission.mockResolvedValueOnce(false);
+
+    await expect(
+      assertTimeEntryWorkItemAccess(dummyConn, {
+        tenant: 'tenant-1',
+        user: { user_id: 'u-1', user_type: 'internal', tenant: 'tenant-1' } as unknown as AccessUser,
+        workItemType: 'ticket',
+        workItemId: 'ticket-1',
+      }),
+    ).rejects.toThrow('Permission denied: Cannot access ticket');
+
+    expect(mocks.hasPermission).toHaveBeenCalledWith(expect.anything(), 'ticket', 'read', dummyConn);
   });
 });
