@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Não é possível reembolsar um pagamento enquanto houver uma contestação aberta.",
       "refundExceedsRemaining": "O valor do reembolso excede o saldo reembolsável restante deste pagamento."
     },
+    "adjustments": {
+      "permissionDenied": "Você não tem permissão para realizar este ajuste do AlgaPay.",
+      "sourceUnavailable": "Este pagamento liquidado no AlgaPay está indisponível ou precisa de revisão.",
+      "invalidInput": "Confira os dados do ajuste e informe um motivo válido ao solicitar uma prévia.",
+      "disabled": "Os ajustes do AlgaPay estão desativados para esta conta.",
+      "noCapacity": "Este pagamento não tem um valor elegível para a opção selecionada.",
+      "mappingRequired": "Verifique o item de ajuste e os mapeamentos de receita e impostos antes de solicitar uma prévia.",
+      "capacityExceeded": "Reduza o ajuste ao valor elegível restante."
+    },
     "alerts": {
       "openReviewQueue": "Abrir fila de revisão",
       "viewPayouts": "Ver repasses",

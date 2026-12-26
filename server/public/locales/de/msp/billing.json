@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Eine Zahlung kann nicht erstattet werden, solange ein Streitfall offen ist.",
       "refundExceedsRemaining": "Der Erstattungsbetrag überschreitet das verbleibende erstattungsfähige Guthaben dieser Zahlung."
     },
+    "adjustments": {
+      "permissionDenied": "Sie haben keine Berechtigung für diese AlgaPay-Anpassung.",
+      "sourceUnavailable": "Diese AlgaPay-Zahlung ist nicht verfügbar oder muss geprüft werden.",
+      "invalidInput": "Prüfen Sie die Angaben zur Anpassung und geben Sie beim Anfordern einer Vorschau einen gültigen Grund an.",
+      "disabled": "AlgaPay-Anpassungen sind für dieses Konto deaktiviert.",
+      "noCapacity": "Für diese Auswahl steht bei dieser Zahlung kein anpassbarer Betrag zur Verfügung.",
+      "mappingRequired": "Klären Sie den Anpassungsartikel sowie die Erlös- und Steuerzuordnungen, bevor Sie eine Vorschau anfordern.",
+      "capacityExceeded": "Reduzieren Sie die Anpassung auf den verbleibenden zulässigen Betrag."
+    },
     "alerts": {
       "openReviewQueue": "Prüfwarteschlange öffnen",
       "viewPayouts": "Auszahlungen anzeigen",

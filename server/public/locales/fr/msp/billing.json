@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Impossible de rembourser un paiement tant qu’un litige est ouvert.",
       "refundExceedsRemaining": "Le montant du remboursement dépasse le solde remboursable restant de ce paiement."
     },
+    "adjustments": {
+      "permissionDenied": "Vous n’avez pas l’autorisation d’effectuer cet ajustement AlgaPay.",
+      "sourceUnavailable": "Ce règlement AlgaPay est indisponible ou doit être vérifié.",
+      "invalidInput": "Vérifiez les détails de l’ajustement et indiquez un motif valide lorsque vous demandez un aperçu.",
+      "disabled": "Les ajustements AlgaPay sont désactivés pour ce compte.",
+      "noCapacity": "Aucun montant de ce règlement ne peut être ajusté avec cette option.",
+      "mappingRequired": "Vérifiez l’article d’ajustement et les correspondances des produits et des taxes avant de demander un aperçu.",
+      "capacityExceeded": "Réduisez l’ajustement au montant encore admissible."
+    },
     "alerts": {
       "openReviewQueue": "Ouvrir la file d’examen",
       "viewPayouts": "Voir les versements",

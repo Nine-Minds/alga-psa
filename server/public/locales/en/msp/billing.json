@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Cannot refund a payment while an open dispute is active.",
       "refundExceedsRemaining": "Refund amount exceeds the remaining refundable balance for this payment."
     },
+    "adjustments": {
+      "permissionDenied": "You do not have permission for this AlgaPay adjustment.",
+      "sourceUnavailable": "This AlgaPay settlement is unavailable or needs review.",
+      "invalidInput": "Check the adjustment details and provide a valid reason when requesting a quote.",
+      "disabled": "AlgaPay adjustments are disabled for this account.",
+      "noCapacity": "The settlement has no eligible amount for this choice.",
+      "mappingRequired": "Resolve the adjustment item, revenue and tax mappings before quoting.",
+      "capacityExceeded": "Reduce the adjustment to the remaining eligible amount."
+    },
     "alerts": {
       "openReviewQueue": "Open review queue",
       "viewPayouts": "View payouts",
