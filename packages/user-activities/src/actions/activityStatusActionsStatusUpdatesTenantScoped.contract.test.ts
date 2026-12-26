@@ -20,14 +20,15 @@ describe('activity status update tenant-scoped query contract', () => {
     const section = sectionBetween('export const updateActivityStatus', 'export const getActivityStatusOptions');
 
     expect(section).toContain('const tenantScopedTable = (table: string) => tenantDb(trx, ');
-    expect(section).toContain('tenantScopedTable("schedule_entries")');
+    expect(section.match(/authorizeTicketUpdate\(trx, tenant, /g)).toHaveLength(2);
     expect(section).toContain('loadProjectTaskStatusOptions(trx, tenant, ');
     expect(section.match(/assertTaskEditAllowed\(trx, tenant, /g)).toHaveLength(2);
     expect(section.match(/moveProjectTaskStatus\(trx, tenant, /g)).toHaveLength(2);
     expect(section).toContain('tenantScopedTable("statuses")');
     expect(section).toContain('tenantScopedTable("tickets")');
-    expect(section).toContain('tenantScopedTable("time_entries")');
-    expect(section).toContain('tenantScopedTable("workflow_tasks")');
+    for (const table of ['schedule_entries', 'time_entries', 'workflow_tasks']) {
+      expect(section).not.toContain(`tenantScopedTable("${table}")`);
+    }
 
     expect(section).not.toMatch(/trx\("(schedule_entries|project_status_mappings|project_tasks|statuses|tickets|time_entries|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|join)/);
     expect(section).not.toContain('.where("tenant", tenant)');

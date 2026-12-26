@@ -57,6 +57,14 @@ describe('TicketService bundle parity with the web update action', () => {
     expect(modelGate).not.toContain('packages/tickets');
   });
 
+  it('keeps the direct-assignment bundle lock in step too', () => {
+    const assignGate = readSource('../../../../../shared/services/tickets/ticketAssigneeCore.ts');
+
+    expect(assignGate).toContain("masterSettings?.mode === 'sync_updates'");
+    expect(assignGate).not.toContain("from '@alga-psa/tickets");
+    expect(assignGate).not.toContain('packages/tickets');
+  });
+
   it('cascades master updates to children through the shared propagation engine', () => {
     const update = methodBody(service, 'async update(id: string, data: UpdateTicketData', 'private withDescriptionHtml');
     // REST shares the single propagation engine with the web action. The older

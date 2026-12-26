@@ -322,6 +322,22 @@ export async function createItilSecondBoardFixture(db: Knex): Promise<ItilSecond
   };
 }
 
+/**
+ * The real `ticket:update` role the fixture user needs for the Activities ticket writers, whose
+ * check does not go through the `@alga-psa/auth` stand-ins these suites use.
+ */
+export async function grantItilFixtureTicketUpdate(db: Knex, fixture: ItilSecondBoardFixture): Promise<void> {
+  const { tenantId, userId } = fixture;
+  const roleId = uuidv4();
+  const permissionId = uuidv4();
+  await tt(db, tenantId, 'roles').insert({ tenant: tenantId, role_id: roleId, role_name: 'Ticket editor', msp: true, client: false });
+  await tt(db, tenantId, 'permissions').insert({
+    tenant: tenantId, permission_id: permissionId, resource: 'ticket', action: 'update', msp: true, client: false,
+  });
+  await tt(db, tenantId, 'role_permissions').insert({ tenant: tenantId, role_id: roleId, permission_id: permissionId });
+  await tt(db, tenantId, 'user_roles').insert({ tenant: tenantId, user_id: userId, role_id: roleId });
+}
+
 export async function cleanupItilSecondBoardFixture(db: Knex, tenantId: string): Promise<void> {
   await tt(db, tenantId, 'inbound_ticket_defaults').del();
   await tt(db, tenantId, 'tickets').del();
@@ -333,6 +349,10 @@ export async function cleanupItilSecondBoardFixture(db: Knex, tenantId: string):
   await tt(db, tenantId, 'priorities').del();
   await tt(db, tenantId, 'statuses').del();
   await tt(db, tenantId, 'boards').del();
+  await tt(db, tenantId, 'user_roles').del();
+  await tt(db, tenantId, 'role_permissions').del();
+  await tt(db, tenantId, 'permissions').del();
+  await tt(db, tenantId, 'roles').del();
   await tt(db, tenantId, 'users').del();
   await tenantRows(db).where({ tenant: tenantId }).del();
 }

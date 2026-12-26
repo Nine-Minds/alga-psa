@@ -136,7 +136,22 @@ describe('project task events from My Activities', () => {
     await expect(updateActivityPriorityById(taskId, TASK, priorityId)).rejects.toThrow();
     await expect(updateActivityPriority(taskId, TASK, 'High')).rejects.toThrow();
     await expect(reassignActivity(taskId, TASK, world.bob)).rejects.toThrow();
+    await expect(getActivityStatusOptions(taskId, TASK)).resolves.toEqual([]);
     expect(events).toEqual([]);
     expect(await stored(taskId)).toEqual(before);
+
+    // The same calls go through once the permission is there, so the refusals were about it.
+    session.allowed = true;
+    await updateActivityStatus(taskId, TASK, 'In Progress');
+    expect((await stored(taskId)).project_status_mapping_id).toBe(world.progress);
+    await updateActivityStatusById(taskId, TASK, world.done);
+    expect((await stored(taskId)).project_status_mapping_id).toBe(world.done);
+    await updateActivityPriorityById(taskId, TASK, priorityId);
+    expect((await stored(taskId)).priority_id).toBe(priorityId);
+    const lowId = await seedPriority('Low');
+    await updateActivityPriority(taskId, TASK, 'Low');
+    expect((await stored(taskId)).priority_id).toBe(lowId);
+    await reassignActivity(taskId, TASK, world.bob);
+    expect((await stored(taskId)).assigned_to).toBe(world.bob);
   });
 });
