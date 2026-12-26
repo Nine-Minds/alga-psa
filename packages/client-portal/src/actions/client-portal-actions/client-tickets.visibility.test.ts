@@ -4,6 +4,17 @@ import { buildCommentThreadGroups } from '@alga-psa/ui/components/CommentThreadL
 const TICKET_1 = '00000000-0000-4000-8000-000000000001';
 const TICKET_HIDDEN = '00000000-0000-4000-8000-000000000002';
 const SIBLING_TICKET = '00000000-0000-4000-8000-000000000003';
+const COMMENT_1 = '00000000-0000-4000-8000-000000000011';
+const OWN_COMMENT = '00000000-0000-4000-8000-000000000012';
+const REQUESTED_COMMENT = '00000000-0000-4000-8000-000000000013';
+const OTHER_OWN_COMMENT = '00000000-0000-4000-8000-000000000014';
+const ANOTHER_AUTHORS_COMMENT = '00000000-0000-4000-8000-000000000015';
+
+/** A requester-visible comment of user 'u', as the comment gate reads it. */
+const gatedComment = (ticketId: string) => ({
+  comment_id: COMMENT_1, thread_id: 'thread-1', ticket_id: ticketId, user_id: 'u', publish_state: 'published',
+  is_internal: false, is_system_generated: false, deleted_at: null, actor_display_name: null,
+});
 
 const originPolicy = vi.hoisted(() => ({ readable: true }));
 vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => originPolicy.readable }));
@@ -81,6 +92,7 @@ vi.mock('@alga-psa/tickets/lib', () => ({
 // rather than only on the @alga-psa/tickets/lib index.
 vi.mock('@alga-psa/tickets/lib/clientPortalVisibility.server', () => ({
   getClientContactVisibilityContext: (...args: any[]) => getVisibilityContextMock(...args),
+  applyTicketVisibilityFilter: (...args: any[]) => applyTicketVisibilityFilterMock(...args),
 }));
 
 vi.mock('@shared/models/ticketModel', () => ({
@@ -128,6 +140,13 @@ vi.mock('@alga-psa/user-composition/actions/avatarActions', () => ({
   getContactAvatarUrlAction: vi.fn().mockResolvedValue(null),
   getContactAvatarUrlsBatchAction: (...args: any[]) => getContactAvatarUrlsBatchMock(...args),
 }));
+
+/** The comment gate locks inside a savepoint of the caller's transaction. */
+function asTransaction(table: (name: string) => any) {
+  const trx: any = Object.assign(table, { raw: vi.fn(), isTransaction: true });
+  trx.transaction = async (callback: any) => callback(trx);
+  return trx;
+}
 
 function makeConnection() {
   return Object.assign(vi.fn(), {
@@ -177,6 +196,7 @@ function makeChainable(result: any = []) {
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereNull', 'whereIn',
     'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'forUpdate', 'forNoKeyUpdate', 'forKeyShare', 'noWait',
   ]) {
     builder[method] = vi.fn(() => builder);
   }
@@ -1083,7 +1103,7 @@ describe('client portal ticket visibility enforcement', () => {
 });
 
 describe('client portal own-comment deletion authorization', () => {
-  const ownComment = { comment_id: 'own-comment', ticket_id: TICKET_1, user_id: 'portal-user', is_internal: false, is_system_generated: false, deleted_at: null, actor_display_name: null };
+  const ownComment = { tenant: 'tenant-1', comment_id: OWN_COMMENT, thread_id: 'thread-1', publish_state: 'published', ticket_id: TICKET_1, user_id: 'portal-user', is_internal: false, is_system_generated: false, deleted_at: null, actor_display_name: null };
   let persistedComments: any[];
   let persistedReplyTokens: any[];
   let deletedCount: number;
@@ -1108,6 +1128,11 @@ describe('client portal own-comment deletion authorization', () => {
       return q;
     });
     q.modify = vi.fn((callback: any) => { callback?.(q); return q; });
+    q.whereIn = vi.fn((column: string, values: any[]) => {
+      predicates.push((row) => values.includes(row[column.split('.').pop()!]));
+      return q;
+    });
+    for (const method of ['whereRaw', 'orderBy', 'forUpdate', 'forNoKeyUpdate', 'forKeyShare', 'noWait']) q[method] = vi.fn(() => q);
     q.first = vi.fn(async () => rows.find(matches));
     q.del = vi.fn(async () => {
       const matchedRows = rows.filter(matches);
@@ -1136,20 +1161,22 @@ describe('client portal own-comment deletion authorization', () => {
     deletedCount = 0;
     persistedComments = [ownComment];
     persistedReplyTokens = [];
-    withTransactionMock.mockImplementation(async (_db: any, callback: any) => callback(Object.assign((table: string) => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: any) => callback(asTransaction((table: string) => {
+      if (table === 'comment_threads') return query([{ thread_id: 'thread-1', root_comment_id: 'thread-root' }]);
+      if (table === 'comments as c') return query(persistedComments, table);
       if (table === 'users') return query([{ user_id: 'portal-user', contact_id: 'contact-1', first_name: 'Dorothy', last_name: 'User' }]);
       if (table === 'comments') return query(persistedComments, table);
       if (table === 'email_reply_tokens') return query(persistedReplyTokens, table);
       if (table === 'tickets as t') return query([{ ticket_id: TICKET_1, client_id: 'client-1', contact_name_id: 'contact-1', board_id: 'board-1' }]);
       return query([]);
-    }, { raw: vi.fn() })));
+    })));
   });
 
   it('deletes and persists an own comment with read/create/update and no ticket:delete', async () => {
     const { deleteClientTicketComment } = await import('./client-tickets');
-    const requestedComment = { ...ownComment, comment_id: 'requested-own-comment' };
-    const otherOwnComment = { ...ownComment, comment_id: 'other-own-comment' };
-    const anotherAuthorsComment = { ...ownComment, comment_id: 'another-authors-comment', user_id: 'someone-else' };
+    const requestedComment = { ...ownComment, comment_id: REQUESTED_COMMENT };
+    const otherOwnComment = { ...ownComment, comment_id: OTHER_OWN_COMMENT };
+    const anotherAuthorsComment = { ...ownComment, comment_id: ANOTHER_AUTHORS_COMMENT, user_id: 'someone-else' };
     persistedComments = [requestedComment, otherOwnComment, anotherAuthorsComment];
     const result = await deleteClientTicketComment(requestedComment.comment_id);
     expect(result).toBeUndefined();
@@ -1161,8 +1188,8 @@ describe('client portal own-comment deletion authorization', () => {
 
   it('detaches retained email reply tokens before deleting an owned comment', async () => {
     const { deleteClientTicketComment } = await import('./client-tickets');
-    const requestedComment = { ...ownComment, comment_id: 'requested-own-comment' };
-    const anotherAuthorsComment = { ...ownComment, comment_id: 'another-authors-comment', user_id: 'someone-else' };
+    const requestedComment = { ...ownComment, comment_id: REQUESTED_COMMENT };
+    const anotherAuthorsComment = { ...ownComment, comment_id: ANOTHER_AUTHORS_COMMENT, user_id: 'someone-else' };
     const replyToken = { tenant: 'tenant-1', token: 'reply-token', ticket_id: TICKET_1, comment_id: requestedComment.comment_id };
     persistedComments = [requestedComment, anotherAuthorsComment];
     persistedReplyTokens = [replyToken];
@@ -1176,11 +1203,11 @@ describe('client portal own-comment deletion authorization', () => {
   it('denies another author and read-only callers without deleting persisted data', async () => {
     const { deleteClientTicketComment } = await import('./client-tickets');
     persistedComments = [{ ...ownComment, user_id: 'someone-else' }];
-    const anotherAuthor = await deleteClientTicketComment('own-comment');
+    const anotherAuthor = await deleteClientTicketComment(OWN_COMMENT);
     expect(anotherAuthor).toMatchObject({ actionError: 'Comment not found or not authorized to delete' });
     expect(deletedCount).toBe(0);
     hasPermissionMock.mockImplementation(async (_user: any, resource: string, action: string) => resource === 'ticket' && ['read', 'create'].includes(action));
-    const readOnly = await deleteClientTicketComment('own-comment');
+    const readOnly = await deleteClientTicketComment(OWN_COMMENT);
     expect(readOnly).toMatchObject({ permissionError: expect.any(String) });
     expect(deletedCount).toBe(0);
   });
@@ -1363,19 +1390,19 @@ describe('contact-scoped portal enforcement', () => {
     applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
     getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
     const touched: string[] = [];
-    withTransactionMock.mockImplementation(async (_db, callback) => callback(Object.assign((table: string) => {
+    withTransactionMock.mockImplementation(async (_db, callback) => callback(asTransaction((table: string) => {
       touched.push(table);
-      if (table === 'comments' && (path === 'edit-comment' || path === 'delete-comment')) return filteredTickets([{ comment_id: 'comment-1', ticket_id: SIBLING_TICKET, user_id: 'u', is_internal: false, is_system_generated: false, deleted_at: null, actor_display_name: null }]);
+      if ((table === 'comments' || table === 'comments as c') && (path === 'edit-comment' || path === 'delete-comment')) return filteredTickets([gatedComment(SIBLING_TICKET)]);
       if (table === 'users') return makeUserQuery();
       if (table === 'tickets as t' || table === 'tickets') return filteredTickets([{ ticket_id: SIBLING_TICKET, client_id: 'client-1', contact_name_id: 'contact-2', board_id: 'board-1' }]);
       return makeChainable([]);
-    }, { raw: vi.fn() })));
+    })));
     const actions = await import('./client-tickets');
     const result = path === 'detail' ? await actions.getClientTicketDetails(SIBLING_TICKET)
       : path === 'documents' ? await actions.getClientTicketDocuments(SIBLING_TICKET)
       : path === 'comment' ? await actions.addClientTicketComment(SIBLING_TICKET, 'private')
-      : path === 'edit-comment' ? await actions.updateClientTicketComment('comment-1', { note: 'changed' })
-      : path === 'delete-comment' ? await actions.deleteClientTicketComment('comment-1')
+      : path === 'edit-comment' ? await actions.updateClientTicketComment(COMMENT_1, { note: 'changed' })
+      : path === 'delete-comment' ? await actions.deleteClientTicketComment(COMMENT_1)
       : await actions.updateTicketStatus(SIBLING_TICKET, 'status-2');
     expect(result).toMatchObject({ actionError: 'Ticket not found or access denied' });
     if (path === 'documents') expect(touched).not.toContain('documents as d');
@@ -1395,17 +1422,17 @@ describe('contact-scoped portal enforcement', () => {
     ['documents', true],
   ] as Array<[string, boolean]>)('%s gate includes workspace tickets: %s', async (path, expectsWorkspace) => {
     getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: 'contact', isClientAdmin: false, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
-    withTransactionMock.mockImplementation(async (_db: any, callback: any) => callback(Object.assign((table: string) => {
-      if (table === 'comments') return filteredTickets([{ comment_id: 'comment-1', ticket_id: TICKET_1, user_id: 'u', is_internal: false, is_system_generated: false, deleted_at: null, actor_display_name: null }]);
+    withTransactionMock.mockImplementation(async (_db: any, callback: any) => callback(asTransaction((table: string) => {
+      if (table === 'comments' || table === 'comments as c') return filteredTickets([gatedComment(TICKET_1)]);
       if (table === 'users') return makeUserQuery();
       if (table === 'tickets as t' || table === 'tickets') return filteredTickets([]);
       return makeChainable([]);
-    }, { raw: vi.fn() })));
+    })));
 
     const actions = await import('./client-tickets');
     if (path === 'comment') await actions.addClientTicketComment(TICKET_1, 'note');
-    else if (path === 'edit-comment') await actions.updateClientTicketComment('comment-1', { note: 'changed' });
-    else if (path === 'delete-comment') await actions.deleteClientTicketComment('comment-1');
+    else if (path === 'edit-comment') await actions.updateClientTicketComment(COMMENT_1, { note: 'changed' });
+    else if (path === 'delete-comment') await actions.deleteClientTicketComment(COMMENT_1);
     else if (path === 'status') await actions.updateTicketStatus(TICKET_1, 'status-2');
     else await actions.getClientTicketDocuments(TICKET_1);
 

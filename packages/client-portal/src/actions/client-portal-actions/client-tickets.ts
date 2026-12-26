@@ -17,7 +17,13 @@ import { restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArti
 
 import { registerAfterCommit } from '@alga-psa/db';
 import Comment from '@alga-psa/tickets/models/comment';
-import { canWriteAttachmentTicket, reconcileCommentAttachments, filterReadableCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
+import { canWriteAttachmentTicket, reconcileCommentAttachments, filterReadableCommentAttachments } from '@shared/lib/ticketCommentAttachments';
+import {
+  lockPortalCommentForMutation,
+  lockThreadThenRows,
+  PortalCommentRefusedError,
+  requesterVisibleCommentQuery,
+} from '@alga-psa/tickets/lib/portalCommentMutationGate';
 import { redactCommentForClient, tombstoneCommentForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { isUuidShaped, validateData } from '@alga-psa/validation';
 import { COMMENT_RESPONSE_SOURCES, IComment, IStatus, ITicket, TICKET_ORIGINS } from '@alga-psa/types';
@@ -249,6 +255,23 @@ async function resolveVisibleTicket(
   }
 
   return ticket;
+}
+
+/** The gate's refusal, reported with the messages these actions have always used. */
+function lockOwnPortalComment(
+  trx: Knex.Transaction,
+  input: Parameters<typeof lockPortalCommentForMutation>[1],
+) {
+  return lockPortalCommentForMutation(trx, input).catch((error: unknown) => {
+    if (!(error instanceof PortalCommentRefusedError)) throw error;
+    if (error.reason === 'ticket') {
+      throw expectedClientTicketActionError(
+        'Ticket not found or access denied',
+        'client-portal:errors.tickets.notFoundOrDenied',
+      );
+    }
+    throw expectedClientTicketActionError(`Comment not found or not authorized to ${input.operation}`);
+  });
 }
 
 export const getClientTickets = withAuth(async (user, { tenant }, status: string): Promise<ClientTicketActionResult<ClientTicketListResponse[]>> => {
@@ -833,21 +856,21 @@ export const addClientTicketComment = withAuth(async (
       }
 
       if (parentCommentId) {
-        const scopedDb = tenantDb(trx, tenant);
-        const parentQuery = scopedDb.table('comments')
-          .where({
-            'comments.comment_id': parentCommentId,
-            'comments.ticket_id': ticketId,
-            'comments.is_internal': false,
-            'comments.publish_state': 'published',
-          })
-          .whereNull('comments.deleted_at');
-        scopedDb.tenantJoin(parentQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
-        // Lock the parent comment only, never its thread.
-        const parent = await parentQuery.forUpdate('comments')
-          .first('comments.comment_id', 'thread.conversation_id as conversation_id');
-        // A named conversation's thread is refused as if the parent did not exist.
-        if (!parent || parent.conversation_id) throw expectedClientTicketActionError('Parent comment not found');
+        const located = await tenantDb(trx, tenant).table('comments')
+          .where({ comment_id: parentCommentId, ticket_id: ticketId })
+          .first('thread_id');
+        if (!located) throw expectedClientTicketActionError('Parent comment not found');
+        // Ticket key, thread, then parent: the order the audience commands use. Then
+        // decide in a fresh read. Refusing here also keeps Comment.insert from moving a reply to a
+        // thread just made internal into a new public one.
+        await lockThreadThenRows(trx, tenant, { ticketId, threadId: located.thread_id }, 'update', async (savepoint) => {
+          await tenantDb(savepoint, tenant).table('comments')
+            .where({ comment_id: parentCommentId }).forUpdate().noWait().first('comment_id');
+        });
+        const parent = await requesterVisibleCommentQuery(trx, tenant, parentCommentId)
+          .where({ 'c.ticket_id': ticketId, 'c.thread_id': located.thread_id })
+          .first('c.comment_id');
+        if (!parent) throw expectedClientTicketActionError('Parent comment not found');
       }
       const commentId = await Comment.insert(trx, tenant, {
         ticket_id: ticketId,
@@ -948,6 +971,24 @@ export const updateClientTicketComment = withAuth(async (
       return permissionError('Insufficient permissions to update comments', 'common:errors.permissions.tickets.updateComments');
     }
 
+    // Whitelist the editable fields: portal contacts may only revise the
+    // note body. Everything else on IComment (ticket_id, user_id,
+    // author_type, is_internal, is_resolution, ...) is caller-controlled and
+    // must be dropped to prevent mass assignment.
+    // Converted before the transaction so the comment locks are held briefly.
+    const updatesWithMarkdown: { note?: string; markdown_content?: string } = {};
+    if (updates.note) {
+      updatesWithMarkdown.note = updates.note;
+      try {
+        const markdownContent = await convertBlockNoteToMarkdown(updates.note);
+        console.log("Converted markdown content for updated client comment:", markdownContent);
+        updatesWithMarkdown.markdown_content = markdownContent;
+      } catch (e) {
+        console.error("Error converting updated client comment to markdown:", e);
+        updatesWithMarkdown.markdown_content = "[Error converting content to markdown]";
+      }
+    }
+
     await withTransaction(db, async (trx: Knex.Transaction) => {
       const userRecord = await tenantDb(trx, tenant).table('users')
         .where({
@@ -959,40 +1000,9 @@ export const updateClientTicketComment = withAuth(async (
         throw expectedClientTicketActionError('User not associated with a contact');
       }
 
-      // Verify the comment belongs to this user
-      const comment = await tenantDb(trx, tenant).table('comments')
-        .where({
-          comment_id: commentId,
-          user_id: userId,
-          is_internal: false,
-          is_system_generated: false,
-        })
-        .whereNull('deleted_at')
-        .whereNull('actor_display_name')
-        .first();
-
-      if (!comment) {
-        throw expectedClientTicketActionError('Comment not found or not authorized to edit');
-      }
-
-      await resolveVisibleTicket(trx, tenant, userRecord.contact_id, comment.ticket_id);
-
-      // Whitelist the editable fields: portal contacts may only revise the
-      // note body. Everything else on IComment (ticket_id, user_id,
-      // author_type, is_internal, is_resolution, ...) is caller-controlled and
-      // must be dropped to prevent mass assignment.
-      const updatesWithMarkdown: { note?: string; markdown_content?: string } = {};
-      if (updates.note) {
-        updatesWithMarkdown.note = updates.note;
-        try {
-          const markdownContent = await convertBlockNoteToMarkdown(updates.note);
-          console.log("Converted markdown content for updated client comment:", markdownContent);
-          updatesWithMarkdown.markdown_content = markdownContent;
-        } catch (e) {
-          console.error("Error converting updated client comment to markdown:", e);
-          updatesWithMarkdown.markdown_content = "[Error converting content to markdown]";
-        }
-      }
+      const comment = await lockOwnPortalComment(trx, {
+        tenant, userId, contactId: userRecord.contact_id, commentId, operation: 'edit',
+      });
 
       await tenantDb(trx, tenant).table('comments')
         .where({
@@ -1007,7 +1017,7 @@ export const updateClientTicketComment = withAuth(async (
 
       await publishTicketUpdate({
         tenantId: tenant,
-        ticketId: comment.ticket_id,
+        ticketId: comment.ticket_id!,
         updatedFields: ['comments'],
         updatedBy: {
           userId,
@@ -1387,39 +1397,24 @@ export const deleteClientTicketComment = withAuth(async (user, { tenant }, comme
         throw expectedClientTicketActionError('User not associated with a contact');
       }
 
-      // Verify the comment belongs to this user
-      const comment = await tenantDb(trx, tenant).table('comments')
-        .where({
-          comment_id: commentId,
-          user_id: userId,
-          is_internal: false,
-          is_system_generated: false,
-        })
-        .whereNull('deleted_at')
-        .whereNull('actor_display_name')
-        .first();
+      const comment = await lockOwnPortalComment(trx, {
+        tenant, userId, contactId: userRecord.contact_id, commentId, operation: 'delete',
+      });
 
-      if (!comment) {
-        throw expectedClientTicketActionError('Comment not found or not authorized to delete');
-      }
-
-      await resolveVisibleTicket(trx, tenant, userRecord.contact_id, comment.ticket_id);
-
-      await withdrawCommentAttachments(trx, tenant, commentId);
-      // email_reply_tokens has a non-cascading FK to comments. Preserve valid
-      // reply tokens while detaching them from a comment the client removed.
+      // Neither foreign key cascades. Preserve valid reply tokens while detaching
+      // them from a comment the client removed.
+      await tenantDb(trx, tenant).table('comment_reactions')
+        .where({ comment_id: commentId })
+        .del();
       await tenantDb(trx, tenant).table('email_reply_tokens')
         .where({ comment_id: commentId })
         .update({ comment_id: null });
-      await tenantDb(trx, tenant).table('comments')
-        .where({
-          comment_id: commentId
-        })
-        .del();
+      // Leaves a tombstone when there are replies, so they are not cascaded away.
+      await Comment.deleteRecord(trx, tenant, comment);
 
       await publishTicketUpdate({
         tenantId: tenant,
-        ticketId: comment.ticket_id,
+        ticketId: comment.ticket_id!,
         updatedFields: ['comments'],
         updatedBy: {
           userId,

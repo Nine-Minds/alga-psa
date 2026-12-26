@@ -289,7 +289,9 @@ describe('T005', { shuffle: false }, () => {
       ['ticket model', 8, (t, p) => viaTicketModel('internal', t, p)],
       ['workflow', 19, (t, p) => viaWorkflow('contact', t, p)],
       ['REST', 21, viaRest],
-      ['portal', 24, viaPortal],
+      // +6 over that base for the reply's lock order (alga-2026-0003789): the thread lookup, ticket key, thread and
+      // parent locks, and the savepoint around the last two. The visibility decision replaced the old parent read.
+      ['portal', 30, viaPortal],
       ['inbound reply token', 70, async (t, p) => { expect(await inbound('contact', await replyToken(t, p))).toMatchObject({ outcome: 'replied' }); }],
       ['inbound headers', 67, async (t, p) => { expect(await inbound('contact', await outboundLog(p, t))).toMatchObject({ outcome: 'replied' }); }],
     ];

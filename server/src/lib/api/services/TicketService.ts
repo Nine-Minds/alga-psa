@@ -43,6 +43,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
 import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
+import { lockPortalCommentForMutation, PortalCommentRefusedError } from '@alga-psa/tickets/lib/portalCommentMutationGate';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -3538,6 +3539,16 @@ export class TicketService extends BaseService<ITicket> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      // A client may edit only a comment they can still see; any refusal reads as a missing one.
+      if (isClientUserType(context.user?.user_type)) {
+        await lockPortalCommentForMutation(trx, {
+          tenant: context.tenant, userId: context.userId, contactId: context.user?.contact_id, commentId, operation: 'edit',
+        }).catch((error: unknown) => {
+          if (error instanceof PortalCommentRefusedError) throw new NotFoundError('Comment not found');
+          throw error;
+        });
+      }
+
       const comment = await tenantScopedTable(trx, 'comments', context.tenant)
         .where({ comment_id: commentId, ticket_id: ticketId })
         .first();
