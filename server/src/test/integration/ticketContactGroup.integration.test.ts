@@ -286,6 +286,8 @@ describe('ticket contact group (migrated database)', () => {
           expect(await reads()).toBe(allowed);
         }
       } finally {
+        // Other cases count the members with an active portal login.
+        await table('users').where({ user_id: portalUser }).update({ is_inactive: true });
         await setContactGroups(db, ref.tenant, fx.bob, fx.approvers);
         for (const name of ['client_portal_visibility_group_boards', 'client_portal_visibility_groups']) await table(name).where({ group_id: own }).delete();
       }
