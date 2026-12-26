@@ -106,6 +106,15 @@ describe('TicketImportDialog with a background import', () => {
   const offered = (name: string) => within(screen.getByTestId(name)).getAllByRole('button').map((option) => option.textContent);
   const chosen = (name: string) => within(screen.getByTestId(name)).getByRole('button', { pressed: true }).textContent;
 
+  it('recognizes the column names of a German file', async () => {
+    await preview(windows1252('Betreff;Beschreibung;Kunde;Priorität;Status\nDrucker;Papierstau;Acme;High;Open\n'));
+    await click('preview-next-btn');
+    expect(await uploaded()).toEqual([
+      '"title","description","client","client_id","status_id","priority_id","__row"',
+      '"Drucker","Papierstau","Acme","acme","open","high","2"',
+    ]);
+  });
+
   it('sends the resolved rows with the names to create, and shows the progress at once', async () => {
     await preview('title,client,status,notes\nPrinter,Acme,Open,\nServer,Acme,Waiting,"Big, loud"\n');
     await click('preview-next-btn');

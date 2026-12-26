@@ -571,6 +571,44 @@ describe('migration_prepare', () => {
     expect(hoisted.runConversionTask.mock.calls[1][0].namespace).toBe(first.namespace);
   });
 
+  it('converts by the mapping stored with the job, on every attempt', async () => {
+    const columnMapping = { 'Spalte 1': 'full_name', 'Spalte 2': 'email' };
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.csv',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: columnMapping,
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    hoisted.job.state = 'failed';
+    await runPrepare();
+    // A job without one leaves the columns to the converter.
+    hoisted.job.state = 'failed';
+    hoisted.job.column_mapping = null;
+    await runPrepare();
+    const tasks = hoisted.runConversionTask.mock.calls.map(([task]) => task);
+    expect(tasks.slice(0, 2).map((task) => task.mapping)).toEqual([columnMapping, columnMapping]);
+    expect(tasks[2]).not.toHaveProperty('mapping');
+  });
+
+  it('still reads a workbook as one when the attempt after the conversion failed', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.xlsx',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: { Firma: 'client_name' },
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    for (const name of ['people.xlsx', 'people.xlsx.amp', 'people.xlsx.amp.amp']) {
+      // A finished conversion leaves the name of its package on the job.
+      Object.assign(hoisted.job, { state: 'failed', source_file_name: name });
+      await runPrepare();
+    }
+    expect(hoisted.runConversionTask.mock.calls.map(([task]) => task.inputPath.split('/').at(-1)))
+      .toEqual(['source.xlsx', 'source.xlsx', 'source.xlsx']);
+  });
+
   it('converts an uploaded Snipe-IT feed set with tenant defaultCurrency and uploads Snipe-IT.amp', async () => {
     const SNIPE_IDS = [
       '77777777-7777-4777-8777-777777777771',

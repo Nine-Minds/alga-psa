@@ -228,6 +228,7 @@ test.describe('records import dialogs', () => {
     await file.setInputFiles({ name: 'clients.csv', mimeType: 'text/csv', buffer: Buffer.from('client_name;notes\nMüller & Söhne;Büro\n', 'latin1') });
     await page.locator('#amp-spreadsheet-entity').click();
     await page.getByRole('option', { name: 'Organizations', exact: true }).click();
+    await page.locator('#amp-upload-next-button').click();
     await page.locator('#amp-upload-submit-button').click();
 
     await expect(page.getByTestId('amp-job-conversion-notes')).toContainText(

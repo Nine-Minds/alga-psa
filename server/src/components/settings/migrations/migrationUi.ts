@@ -147,7 +147,7 @@ export function migrationOutcomeBadge(
   return migrationStateBadge(state, translate);
 }
 
-type MigrationTranslate = (
+export type MigrationTranslate = (
   key: string,
   options: { defaultValue: string; [name: string]: unknown }
 ) => string;
@@ -906,6 +906,10 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_SPREADSHEET_INVALID: {
     key: 'importExport.migration.errors.invalidSpreadsheet',
     defaultValue: 'That spreadsheet could not be read. Check that it is a valid CSV or XLSX file and try again.',
+  },
+  AMP_SPREADSHEET_MAPPING_INVALID: {
+    key: 'importExport.migration.errors.spreadsheetMappingInvalid',
+    defaultValue: 'The columns could not be matched to fields. Check that every required field has a column, then upload the file again.',
   },
   PRICE_BOOK_INVALID: {
     key: 'importExport.migration.errors.priceBookInvalid',

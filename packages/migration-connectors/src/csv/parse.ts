@@ -292,9 +292,11 @@ function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
 
 function cellString(cell: ExcelJS.Cell): string {
   // Date cells convert deterministically instead of through the cell's
-  // display format, which is locale-dependent.
-  if (cell.value instanceof Date) {
-    return cell.value.toISOString().replace(/\.000Z$/, 'Z');
+  // display format, which is locale-dependent. So does a date that a formula
+  // computed, whose text would depend on this machine's time zone.
+  const value = cell.formula ? cell.result : cell.value;
+  if (value instanceof Date) {
+    return value.toISOString().replace(/\.000Z$/, 'Z');
   }
   return cell.text ?? '';
 }

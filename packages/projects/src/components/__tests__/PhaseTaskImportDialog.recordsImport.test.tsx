@@ -109,6 +109,25 @@ describe('PhaseTaskImportDialog with a background import', () => {
   const uploaded = async () => (await readFile(client.upload.mock.calls[0][0] as File)).split('\r\n').slice(0, -1);
   const startedOptions = () => client.start.mock.calls[0][0].options;
 
+  it('recognizes the column names of a German file', async () => {
+    await preview(windows1252('Phase;Aufgabe;Beschreibung;Aufgabentyp;Geplante Stunden\nPlanning;Entwurf prüfen;Erster Schritt;Fehler;1,5\n'));
+    await click('preview-import-btn');
+    const [header, row] = await uploaded();
+    expect(header).toContain('"task_name"');
+    for (const value of ['Entwurf prüfen', 'Erster Schritt', 'Planning', '1.5']) expect(row).toContain(`"${value}"`);
+    // A type is stored by its key, so a German name of one is not taken over without the user's choice.
+    expect(row).not.toContain('Fehler');
+  });
+
+  it('does not take a German "Art" or "Typ" for a part of an English field name', async () => {
+    await preview('Phase,Aufgabe,Desc,Art,Typ,Startdatum,Fälligkeitsdatum\nPlanning,Entwurf prüfen,Erster Schritt,Fehler,Intern,2026-03-02,2026-03-09\n');
+    await click('preview-import-btn');
+    const [header, row] = await uploaded();
+    for (const field of ['task_name', 'start_date', 'due_date']) expect(header).toContain(`"${field}"`);
+    for (const value of ['Entwurf prüfen', 'Erster Schritt', '2026-03-02', '2026-03-09']) expect(row).toContain(value);
+    for (const value of ['Fehler', 'Intern']) expect(row).not.toContain(value);
+  });
+
   it('sends the resolved rows with the names to create, and shows the progress at once', async () => {
     await preview('phase_name,task_name,status\nPlanning,Plan,To Do\nBuild,Code,Waiting\n,Loose,\n');
     await click('preview-import-btn');

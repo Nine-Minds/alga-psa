@@ -164,6 +164,8 @@ export type ConversionTask =
       entityType: string;
       sourceSystem: string;
       defaultCurrency?: string;
+      /** Source column -> AMP column, as the user confirmed it. Without one the converter goes by the headers. */
+      mapping?: Record<string, string>;
     }
   | { kind: 'seal'; staged: AmpStagedPackage; attachments: readonly AmpAttachmentInput[]; outputPath: string }
   | { kind: 'validate'; packagePath: string };

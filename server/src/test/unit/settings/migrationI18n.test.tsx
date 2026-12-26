@@ -75,6 +75,9 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
+import { SPREADSHEET_FIELD_LABELS, spreadsheetFieldLabel } from '../../../components/settings/migrations/spreadsheetMappingLabels';
+import { spreadsheetMappingTargets } from '@alga-psa/migration-connectors/spreadsheetMapping';
+import { MIGRATION_SPREADSHEET_ENTITY_TYPES } from '../../../lib/migrations/types';
 import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';
 import MigrationResultsPanel from '../../../components/settings/migrations/MigrationResultsPanel';
 import MigrationJobsHome from '../../../components/settings/migrations/MigrationJobsHome';
@@ -605,4 +608,21 @@ it('updates an upload error without resubmitting the file', async () => {
   expect(fetch).toHaveBeenCalledOnce();
   expect(actions.jobs).toHaveBeenCalledOnce();
   expect(onSelectJob).not.toHaveBeenCalled();
+});
+
+it.each(['en', ...locales])('names every field a spreadsheet column can go to in %s', (language) => {
+  locale.language = language;
+  const { fields } = copy().spreadsheet;
+  expect(Object.keys(fields).sort()).toEqual([...Object.keys(SPREADSHEET_FIELD_LABELS), 'other_link'].sort());
+  if (language === 'en') expect(fields).toMatchObject(SPREADSHEET_FIELD_LABELS);
+  const t = translator();
+  for (const entityType of MIGRATION_SPREADSHEET_ENTITY_TYPES) {
+    const names = spreadsheetMappingTargets(entityType).map((target) => {
+      const label = spreadsheetFieldLabel(entityType, target.value, t as never);
+      // Only a link may go by the name of its column.
+      if (!target.link) expect(label).not.toContain('_');
+      return label;
+    });
+    expect(new Set(names).size).toBe(names.length);
+  }
 });

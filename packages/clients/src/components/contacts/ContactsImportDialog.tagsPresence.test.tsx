@@ -155,6 +155,36 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
   });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('recognizes the column names of a German file', async () => {
+    const { rows } = await importCsv(windows1252('Ansprechpartner;E-Mail;Telefon;Firmenname;Funktion\nJürgen Größe;j@example.com;+49221123;Müller GmbH;Einkauf\n'));
+    expect(rows[0]).toMatchObject({ full_name: 'Jürgen Größe', email: 'j@example.com', phone_number: '+49221123', client: 'Müller GmbH', role: 'Einkauf' });
+  });
+
+  it.each([
+    ['Name,Secondary Email,Email', 'Ada,old@x.com,ada@x.com'],
+    ['Name,Email Opt In,Email', 'Ada,yes,ada@x.com'],
+  ])('takes the address from the column "Email" of %s', async (header, row) => {
+    const { rows } = await importCsv(`${header}\n${row}\n`);
+    expect(rows).toEqual([expect.objectContaining({ full_name: 'Ada', email: 'ada@x.com' })]);
+  });
+
+  it('does not take half a name for the name', async () => {
+    render(
+      <RecordsImportClientProvider client={client}>
+        <ContactsImportDialog isOpen onClose={vi.fn()} onImportComplete={vi.fn()} />
+      </RecordsImportClientProvider>,
+    );
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), {
+        target: { files: [{ name: 'contacts.csv', arrayBuffer: async () => bytesOf('Vorname;Name;E-Mail\nAda;Lovelace;ada@example.com\n').buffer }] },
+      });
+    });
+    await waitFor(() => expect(document.getElementById('preview-import')).toBeInTheDocument());
+    const column = (label: string) => screen.getAllByText(label).find((node) => node.tagName === 'SPAN')!.parentElement!.querySelector('select')!.value;
+    expect(column('Name *')).toBe('unassigned');
+    expect(column('Email *')).toBe('E-Mail');
+  });
+
   it('sends no tags key for a mapped Tags column whose cell is blank', async () => {
     const { rows } = await importCsv('Name,Email,Tags\nAda Lovelace,ada@example.com,\n');
 

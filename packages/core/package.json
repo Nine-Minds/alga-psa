@@ -75,6 +75,10 @@
       "import": "./dist/lib/csvValues.js",
       "types": "./src/lib/csvValues.ts"
     },
+    "./germanColumnNames": {
+      "import": "./dist/lib/germanColumnNames.js",
+      "types": "./src/lib/germanColumnNames.ts"
+    },
     "./documentServingPolicy": {
       "import": "./dist/lib/documentServingPolicy.js",
       "types": "./src/lib/documentServingPolicy.ts"

@@ -34,11 +34,9 @@ import {
   validateMspManagerFiles,
   type FeedUpload,
 } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
-import {
-  MIGRATION_SPREADSHEET_ENTITY_TYPES,
-  isMigrationSourceType,
-  type MigrationSourceType,
-} from './types';
+import { validateSpreadsheetMapping } from '@alga-psa/migration-connectors/spreadsheetMapping';
+import { isSpreadsheetEntityType, type SpreadsheetEntityType } from './spreadsheetInspection';
+import { isMigrationSourceType, type MigrationSourceType } from './types';
 
 export interface CreateMigrationJobInput {
   /** File ids from completed migration-source uploads. */
@@ -48,6 +46,8 @@ export interface CreateMigrationJobInput {
   sourceAccountKey: unknown;
   /** Required for `generic`: what the spreadsheet's rows are. */
   entityType: unknown;
+  /** Only for `generic`: source column -> field, as the user confirmed it. Without one the column names decide. */
+  columnMapping?: unknown;
   /** A new connection to save and pull from (FR20). Never with `fileIds`. */
   connection?: unknown;
   /** A connection already saved for this tenant. Never with `fileIds`. */
@@ -150,9 +150,27 @@ function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], e
     return;
   }
   if (!/\.(csv|xlsx)$/.test(name)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
-  if (!(MIGRATION_SPREADSHEET_ENTITY_TYPES as readonly unknown[]).includes(entityType)) {
-    throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
+  if (!isSpreadsheetEntityType(entityType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
+}
+
+/** Far above the columns any record type has fields for, and the length of any real column name. */
+const MAX_MAPPED_COLUMNS = 500;
+const MAX_COLUMN_NAME_LENGTH = 2000;
+
+/** The confirmed mapping, checked against the fields of the record type; null when the request has none. */
+function requireColumnMapping(sourceType: MigrationSourceType, input: CreateMigrationJobInput): Record<string, string> | null {
+  const mapping = input.columnMapping;
+  if (mapping === undefined) return null;
+  const invalid = () => new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+  if (sourceType !== 'generic' || !mapping || typeof mapping !== 'object' || Array.isArray(mapping)) throw invalid();
+  const entries = Object.entries(mapping);
+  if (entries.length > MAX_MAPPED_COLUMNS
+    || !entries.every(([header, target]) => header && header.length <= MAX_COLUMN_NAME_LENGTH && typeof target === 'string')) {
+    throw invalid();
   }
+  const { invalidTargets, missingRequired } = validateSpreadsheetMapping(input.entityType as SpreadsheetEntityType, mapping as Record<string, string>);
+  if (invalidTargets.length > 0 || missingRequired.allOf.length > 0 || missingRequired.anyOf.length > 0) throw invalid();
+  return mapping as Record<string, string>;
 }
 
 export async function createMigrationJob(
@@ -169,6 +187,7 @@ export async function createMigrationJob(
   // answer the same question — where the records come from — and a request
   // carrying both has no defensible interpretation.
   if (input.connection !== undefined || input.connectionId !== undefined) {
+    if (input.columnMapping !== undefined) throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
     if (input.fileIds !== undefined && input.fileIds !== null) {
       throw new MspManagerUploadError('AMP_PULL_CONNECTION_WITH_FILES');
     }
@@ -183,6 +202,7 @@ export async function createMigrationJob(
   const excludeRecordTypes = rawTypes === undefined ? []
     : requestedPullOptions(sourceType, { excludeRecordTypes: rawTypes }).excludeRecordTypes;
   validateFileSet(sourceType, files, input.entityType, excludeRecordTypes);
+  const columnMapping = requireColumnMapping(sourceType, input);
 
   const sourceExport =
     sourceType === 'mspmanager-odata' ||
@@ -217,6 +237,7 @@ export async function createMigrationJob(
     source_account_key: accountKey,
     ...(excludeRecordTypes.length ? { pull_options: JSON.stringify({ excludeRecordTypes }) } : {}),
     entity_type: sourceType === 'generic' ? (input.entityType as string) : null,
+    ...(columnMapping ? { column_mapping: JSON.stringify(columnMapping) } : {}),
     state: 'uploaded',
   }).returning('migration_job_id'));
   const migrationJobId = inserted.migration_job_id ?? inserted;

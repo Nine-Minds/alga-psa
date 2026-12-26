@@ -21,6 +21,7 @@ import { Upload, AlertTriangle, Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { unparseCSV } from '@alga-psa/core';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { isGermanColumnName, mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
 import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
 import {
@@ -58,8 +59,23 @@ interface ImportOptionsProps {
 /** Addresses per existence check, so a large file does not become one huge query. */
 const EXISTING_CHECK_CHUNK = 1000;
 
+const GERMAN_COLUMNS = {
+  company: 'client',
+  // There is no field for half a name.
+  last_name: null,
+  full_name: 'full_name',
+  contact: 'full_name',
+  email: 'email',
+  phone: 'phone_number',
+  job_title: 'role',
+  notes: 'notes',
+  tags: 'tags'
+} as const;
+
 function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
-  return headers.map((header: string): ICSVColumnMapping => {
+  const fields = mapGermanColumns<MappableField>(headers, GERMAN_COLUMNS, (header) => {
+    // Only for the loose rules: "Firmenname" contains "name", but "Email" is also how the German "E-Mail" reads.
+    const isGerman = isGermanColumnName(header);
     const headerLower = header.toLowerCase();
     let contactField: MappableField | null = null;
 
@@ -74,16 +90,14 @@ function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
     else if (headerLower.includes('primary') && headerLower.includes('email') && headerLower.includes('type')) contactField = 'primary_email_type';
     else if (headerLower.includes('email')) contactField = 'email';
     else if (headerLower.includes('phone')) contactField = 'phone_number';
-    else if (headerLower.includes('tag')) contactField = 'tags';
+    else if (!isGerman && headerLower.includes('tag')) contactField = 'tags';
     else if (headerLower.includes('role')) contactField = 'role';
     else if (headerLower.includes('note')) contactField = 'notes';
-    else if (headerLower.includes('name')) contactField = 'full_name';
+    else if (!isGerman && headerLower.includes('name')) contactField = 'full_name';
 
-    return {
-      csvHeader: header,
-      contactField,
-    };
+    return contactField;
   });
+  return headers.map((csvHeader, index) => ({ csvHeader, contactField: fields[index] }));
 }
 
 const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({

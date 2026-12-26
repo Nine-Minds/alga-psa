@@ -9,6 +9,7 @@
       "import": "./src/index.ts"
     },
     "./recordTypeSelection": "./src/recordTypeSelection.ts",
+    "./spreadsheetMapping": "./src/csv/mappingTargets.ts",
     "./csv": {
       "types": "./src/csv/index.ts",
       "import": "./src/csv/index.ts"
