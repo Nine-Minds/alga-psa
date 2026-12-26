@@ -34,8 +34,8 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) => action(h.currentUser, { tenant: h.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
-// The shared commercial-access helpers import rbac from `lib/`, which this package's alias keeps distinct.
-vi.mock('@alga-psa/auth/lib/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
+// The shared commercial-access helpers import this file directly. Mocked by path: `lib/rbac` is not a package export.
+vi.mock('../../../auth/src/lib/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => h.createTenantKnex(...args),
   withTransaction: (...args: any[]) => h.withTransaction(...args),
