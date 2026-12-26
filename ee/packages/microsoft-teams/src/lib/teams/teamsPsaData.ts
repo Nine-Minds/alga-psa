@@ -11,9 +11,14 @@ import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seat
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import {
   TicketRecordAccessDeniedError,
+  TicketRecordNotFoundError,
   authorizeTicketRecordAccess,
   type TicketRecordRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
+import {
+  createTicketReadScope,
+  narrowTicketQueryToReadable,
+} from '@alga-psa/authorization/ticketReadAuthorization';
 import {
   User,
   computeWorkDateFields,
@@ -219,6 +224,55 @@ function isTicketAccessDeniedError(error: unknown): boolean {
   );
 }
 
+/**
+ * The per-record ticket decision (bundle, portfolio, board, assignment) for Teams actions. Coarse RBAC
+ * is checked separately by the action. Only a denial or a missing ticket is translated; any other
+ * fault propagates, so it never results in access.
+ */
+export async function authorizeTeamsTicketAccess(params: {
+  tenantId: string;
+  user: IUserWithRoles;
+  ticketId: string;
+  action: 'read' | 'update';
+  trx?: Knex | Knex.Transaction;
+  ticketRow?: TicketRecordRow;
+  message?: string;
+}): Promise<void> {
+  const trx = params.trx ?? (await createTenantKnex(params.tenantId)).knex;
+  try {
+    await authorizeTicketRecordAccess({
+      trx,
+      tenant: params.tenantId,
+      user: params.user,
+      ticketId: params.ticketId,
+      action: params.action,
+      ticketRow: params.ticketRow,
+    });
+  } catch (error) {
+    if (error instanceof TicketRecordNotFoundError) {
+      throw new NotFoundError('Ticket not found');
+    }
+    if (
+      error instanceof TicketRecordAccessDeniedError ||
+      (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+    ) {
+      throw new ForbiddenError(params.message ?? 'You do not have permission to access this ticket from Teams.');
+    }
+    throw error;
+  }
+}
+
+/** Narrows a `tickets as t` query to what the user may read. Apply before ordering and limit. */
+async function narrowTeamsTicketQuery(
+  knex: Knex,
+  tenantId: string,
+  user: IUserWithRoles,
+  query: Knex.QueryBuilder
+): Promise<void> {
+  const scope = await createTicketReadScope(knex, tenantId, user);
+  await narrowTicketQueryToReadable(knex, scope, query, 't');
+}
+
 async function lookupTeamsUserDisplayNames(
   trx: Knex | Knex.Transaction,
   tenantId: string,
@@ -421,16 +475,17 @@ export async function getTeamsTicketCreationDefaults(params: {
 export async function listAssignedOpenTeamsTickets(params: {
   tenantId: string;
   assignedToUserId: string;
+  user: IUserWithRoles;
   limit: number;
 }): Promise<TeamsTicketRecord[]> {
   const { knex } = await createTenantKnex(params.tenantId);
-  const rows = await buildTeamsTicketBaseQuery(knex, params.tenantId)
+  const query = buildTeamsTicketBaseQuery(knex, params.tenantId)
     .andWhere('t.assigned_to', params.assignedToUserId)
     .andWhere((builder: any) => {
       builder.where('stat.is_closed', false).orWhereNull('stat.is_closed');
-    })
-    .orderBy('t.entered_at', 'desc')
-    .limit(params.limit);
+    });
+  await narrowTeamsTicketQuery(knex, params.tenantId, params.user, query);
+  const rows = await query.orderBy('t.entered_at', 'desc').limit(params.limit);
 
   return rows as TeamsTicketRecord[];
 }
@@ -444,7 +499,7 @@ export async function searchTeamsTickets(params: {
 }): Promise<TeamsTicketRecord[]> {
   const { knex } = await createTenantKnex(params.tenantId);
   const searchOrigins = await canSearchTicketOrigins(knex, params.tenantId, params.user);
-  const rows = await buildTeamsTicketBaseQuery(knex, params.tenantId)
+  const query = buildTeamsTicketBaseQuery(knex, params.tenantId)
     .modify((builder: any) => {
       if (!params.includeClosed) {
         builder.where((sub: any) => {
@@ -461,9 +516,9 @@ export async function searchTeamsTickets(params: {
       if (searchOrigins) {
         builder.orWhereExists(ticketOriginSearch(knex, params.tenantId, `%${params.query}%`, true));
       }
-    })
-    .orderBy('t.entered_at', 'desc')
-    .limit(params.limit);
+    });
+  await narrowTeamsTicketQuery(knex, params.tenantId, params.user, query);
+  const rows = await query.orderBy('t.entered_at', 'desc').limit(params.limit);
 
   return rows as TeamsTicketRecord[];
 }
@@ -522,24 +577,15 @@ export async function updateTeamsTicketStatus(params: {
       throw new NotFoundError('Ticket not found');
     }
 
-    try {
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant: params.tenantId,
-        user: params.user,
-        ticketId: params.ticketId,
-        action: 'update',
-        ticketRow: ticket,
-      });
-    } catch (error) {
-      if (
-        error instanceof TicketRecordAccessDeniedError ||
-        (error instanceof Error && /permission denied|forbidden/i.test(error.message))
-      ) {
-        throw new ForbiddenError('You do not have permission to update this ticket from Teams.');
-      }
-      throw error;
-    }
+    await authorizeTeamsTicketAccess({
+      trx,
+      tenantId: params.tenantId,
+      user: params.user,
+      ticketId: params.ticketId,
+      action: 'update',
+      ticketRow: ticket,
+      message: 'You do not have permission to update this ticket from Teams.',
+    });
 
     if (!UUID_PATTERN.test(params.statusId)) {
       throw new ValidationError('Validation failed', [
@@ -880,8 +926,10 @@ export async function updateTeamsTicketAssignee(params: {
   tenantId: string;
   assigneeId: string;
   actorUserId: string;
-  user?: IUserWithRoles;
+  user: IUserWithRoles;
   onlyIfUnassigned?: boolean;
+  /** Internal note written with the assignment, under the same decision on the locked ticket. */
+  note?: string;
 }): Promise<UpdateTeamsTicketAssigneeResult> {
   const { knex } = await createTenantKnex(params.tenantId);
   return withTransaction(knex, async (trx) => {
@@ -906,52 +954,41 @@ export async function updateTeamsTicketAssignee(params: {
       throw new NotFoundError('Ticket not found');
     }
 
-    if (params.user) {
-      try {
-        await authorizeTicketRecordAccess({
-          trx,
-          tenant: params.tenantId,
-          user: params.user,
-          ticketId: params.ticketId,
-          action: 'update',
-          ticketRow: ticket,
-        });
-      } catch (error) {
-        if (
-          error instanceof TicketRecordAccessDeniedError ||
-          (error instanceof Error && /permission denied|forbidden/i.test(error.message))
-        ) {
-          throw new ForbiddenError('You do not have permission to assign this ticket from Teams.');
-        }
-        throw error;
-      }
+    await authorizeTeamsTicketAccess({
+      trx,
+      tenantId: params.tenantId,
+      user: params.user,
+      ticketId: params.ticketId,
+      action: 'update',
+      ticketRow: ticket,
+      message: 'You do not have permission to assign this ticket from Teams.',
+    });
 
-      if (!UUID_PATTERN.test(params.assigneeId)) {
-        throw new ValidationError('Select a valid active technician to assign this ticket.', [
-          {
-            path: ['assigneeId'],
-            message: 'Select a valid active technician to assign this ticket.',
-          },
-        ]);
-      }
+    if (!UUID_PATTERN.test(params.assigneeId)) {
+      throw new ValidationError('Select a valid active technician to assign this ticket.', [
+        {
+          path: ['assigneeId'],
+          message: 'Select a valid active technician to assign this ticket.',
+        },
+      ]);
+    }
 
-      const assigneeRow = (await db
-        .table('users')
-        .where({
-          user_id: params.assigneeId,
-          user_type: 'internal',
-          is_inactive: false,
-        })
-        .first('user_id')) as { user_id?: string | null } | undefined;
+    const assigneeRow = (await db
+      .table('users')
+      .where({
+        user_id: params.assigneeId,
+        user_type: 'internal',
+        is_inactive: false,
+      })
+      .first('user_id')) as { user_id?: string | null } | undefined;
 
-      if (!assigneeRow?.user_id) {
-        throw new ValidationError('The selected technician is not an active internal user in this tenant.', [
-          {
-            path: ['assigneeId'],
-            message: 'The selected technician is not an active internal user in this tenant.',
-          },
-        ]);
-      }
+    if (!assigneeRow?.user_id) {
+      throw new ValidationError('The selected technician is not an active internal user in this tenant.', [
+        {
+          path: ['assigneeId'],
+          message: 'The selected technician is not an active internal user in this tenant.',
+        },
+      ]);
     }
 
     const previousAssigneeId = normalizeOptionalString(ticket.assigned_to);
@@ -985,6 +1022,15 @@ export async function updateTeamsTicketAssignee(params: {
       });
     await finalizeResources();
     await recordAssigneeChange(params.assigneeId);
+    if (params.note) {
+      await insertTeamsTicketComment(trx, {
+        ticketId: params.ticketId,
+        tenantId: params.tenantId,
+        actorUserId: params.actorUserId,
+        commentText: params.note,
+        isInternal: true,
+      });
+    }
 
     const names = await lookupTeamsUserDisplayNames(trx, params.tenantId, [
       previousAssigneeId,
@@ -1001,11 +1047,64 @@ export async function updateTeamsTicketAssignee(params: {
   });
 }
 
+async function insertTeamsTicketComment(
+  trx: Knex.Transaction,
+  params: {
+    ticketId: string;
+    tenantId: string;
+    actorUserId: string;
+    commentText: string;
+    isInternal: boolean;
+    metadata?: Record<string, unknown>;
+  }
+): Promise<void> {
+  const db = tenantDb(trx, params.tenantId);
+
+  // comments.thread_id is NOT NULL — create the thread row first.
+  const teamsCommentId = randomUUID();
+  const teamsThreadId = randomUUID();
+  const teamsNowIso = new Date().toISOString();
+
+  await db.table('comment_threads').insert({
+    tenant: params.tenantId,
+    thread_id: teamsThreadId,
+    ticket_id: params.ticketId,
+    project_task_id: null,
+    root_comment_id: teamsCommentId,
+    is_internal: params.isInternal,
+    reply_count: 0,
+    last_activity_at: teamsNowIso,
+    created_at: teamsNowIso,
+    created_by: params.actorUserId || null,
+  });
+
+  await db.table('comments').insert({
+    comment_id: teamsCommentId,
+    thread_id: teamsThreadId,
+    ticket_id: params.ticketId,
+    note: params.commentText,
+    is_internal: params.isInternal,
+    is_resolution: false,
+    user_id: params.actorUserId,
+    tenant: params.tenantId,
+    created_at: teamsNowIso,
+    updated_at: teamsNowIso,
+    metadata: params.metadata,
+  });
+
+  await db.table('tickets')
+    .where({ ticket_id: params.ticketId })
+    .update({
+      updated_by: params.actorUserId,
+      updated_at: trx.raw('now()'),
+    });
+}
+
 export async function addTeamsTicketComment(params: {
   ticketId: string;
   tenantId: string;
   actorUserId: string;
-  user?: IUserWithRoles;
+  user: IUserWithRoles;
   commentText: string;
   isInternal: boolean;
   metadata?: Record<string, unknown>;
@@ -1031,69 +1130,19 @@ export async function addTeamsTicketComment(params: {
       throw new NotFoundError('Ticket not found');
     }
 
-    if (params.user) {
-      try {
-        await authorizeTicketRecordAccess({
-          trx,
-          tenant: params.tenantId,
-          user: params.user,
-          ticketId: params.ticketId,
-          action: 'update',
-          ticketRow: ticket,
-        });
-      } catch (error) {
-        if (
-          error instanceof TicketRecordAccessDeniedError ||
-          (error instanceof Error && /permission denied|forbidden/i.test(error.message))
-        ) {
-          throw new ForbiddenError(
-            params.isInternal
-              ? 'You do not have permission to add notes to this ticket from Teams.'
-              : 'You do not have permission to reply to this ticket from Teams.'
-          );
-        }
-        throw error;
-      }
-    }
-
-    // comments.thread_id is NOT NULL — create the thread row first.
-    const teamsCommentId = randomUUID();
-    const teamsThreadId = randomUUID();
-    const teamsNowIso = new Date().toISOString();
-
-    await db.table('comment_threads').insert({
-      tenant: params.tenantId,
-      thread_id: teamsThreadId,
-      ticket_id: params.ticketId,
-      project_task_id: null,
-      root_comment_id: teamsCommentId,
-      is_internal: params.isInternal,
-      reply_count: 0,
-      last_activity_at: teamsNowIso,
-      created_at: teamsNowIso,
-      created_by: params.actorUserId || null,
+    await authorizeTeamsTicketAccess({
+      trx,
+      tenantId: params.tenantId,
+      user: params.user,
+      ticketId: params.ticketId,
+      action: 'update',
+      ticketRow: ticket,
+      message: params.isInternal
+        ? 'You do not have permission to add notes to this ticket from Teams.'
+        : 'You do not have permission to reply to this ticket from Teams.',
     });
 
-    await db.table('comments').insert({
-      comment_id: teamsCommentId,
-      thread_id: teamsThreadId,
-      ticket_id: params.ticketId,
-      note: params.commentText,
-      is_internal: params.isInternal,
-      is_resolution: false,
-      user_id: params.actorUserId,
-      tenant: params.tenantId,
-      created_at: teamsNowIso,
-      updated_at: teamsNowIso,
-      metadata: params.metadata,
-    });
-
-    await db.table('tickets')
-      .where({ ticket_id: params.ticketId })
-      .update({
-        updated_by: params.actorUserId,
-        updated_at: trx.raw('now()'),
-      });
+    await insertTeamsTicketComment(trx, params);
   });
 }
 
@@ -1194,6 +1243,7 @@ export async function getTeamsTimeEntryById(
 export async function createTeamsTimeEntry(params: {
   tenantId: string;
   actorUserId: string;
+  user: IUserWithRoles;
   workItemType: 'ticket' | 'project_task';
   workItemId: string;
   startTime: string;
@@ -1243,6 +1293,16 @@ export async function createTeamsTimeEntry(params: {
       created_by: params.actorUserId,
       updated_by: params.actorUserId,
     };
+    if (params.workItemType === 'ticket') {
+      await authorizeTeamsTicketAccess({
+        trx,
+        tenantId: params.tenantId,
+        user: params.user,
+        ticketId: params.workItemId,
+        action: 'read',
+        message: 'You do not have permission to log time on this ticket from Teams.',
+      });
+    }
     await tenantDb(trx, params.tenantId).table('time_entries').insert(entry);
     await recalculateProjectTaskActualHoursForEntryChange(trx, params.tenantId, null, entry);
   });

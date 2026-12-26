@@ -33,6 +33,7 @@ const {
   teamsPsaDataMocks: {
     addTeamsTicketComment: vi.fn(),
     approveTeamsTimeSheet: vi.fn(),
+    authorizeTeamsTicketAccess: vi.fn(),
     createTeamsTimeEntry: vi.fn(),
     getTeamsApprovalById: vi.fn(),
     getTeamsContactById: vi.fn(),
@@ -572,7 +573,9 @@ describe('teamsActionRegistry', () => {
     expect(first.success).toBe(true);
     expect(second.success).toBe(true);
     expect(teamsPsaDataMocks.updateTeamsTicketAssignee).toHaveBeenCalledTimes(1);
-    expect(teamsPsaDataMocks.addTeamsTicketComment).toHaveBeenCalledTimes(1);
+    expect(teamsPsaDataMocks.updateTeamsTicketAssignee).toHaveBeenCalledWith(
+      expect.objectContaining({ note: 'Assigned from Teams' })
+    );
     expect(second.metadata.idempotentReplay).toBe(true);
   });
 
@@ -646,6 +649,7 @@ describe('teamsActionRegistry', () => {
       expect.objectContaining({
         tenantId: 'tenant-1',
         actorUserId: 'user-1',
+        user: expect.objectContaining({ user_id: 'user-1' }),
         workItemType: 'project_task',
         workItemId: 'task-9',
         startTime: '2026-03-07T10:00:00.000Z',
@@ -875,8 +879,9 @@ describe('teamsActionRegistry', () => {
         actorUserId: 'user-1',
         user: expect.objectContaining({ user_id: 'user-1', tenant: 'tenant-1' }),
         onlyIfUnassigned: true,
+        note: 'Claiming from Teams',
       });
-      expect(teamsPsaDataMocks.addTeamsTicketComment).toHaveBeenCalledTimes(1);
+      expect(teamsPsaDataMocks.addTeamsTicketComment).not.toHaveBeenCalled();
       expect(result).toMatchObject({
         success: true,
         wasUnassigned: true,
@@ -1233,6 +1238,39 @@ describe('teamsActionRegistry', () => {
           error: { code: 'capability_disabled' },
         });
       }
+    });
+  });
+
+  describe('record access for ticket targets', () => {
+    const addNote = () =>
+      executeTeamsAction({
+        actionId: 'add_note',
+        surface: 'bot',
+        tenantId: 'tenant-1',
+        user: buildUser(),
+        target: { entityType: 'ticket', ticketId: 'ticket-1' },
+        input: { note: 'Triage update' },
+      });
+
+    beforeEach(() => {
+      teamsPsaDataMocks.resolveTeamsTicketByReference.mockResolvedValue({ ticket_id: 'ticket-1' } as any);
+    });
+
+    it('checks an action that declares no ticket access as update', async () => {
+      await addNote();
+
+      expect(teamsPsaDataMocks.authorizeTeamsTicketAccess).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 'tenant-1', ticketId: 'ticket-1', action: 'update' })
+      );
+    });
+
+    it('does not execute when the access check fails unexpectedly', async () => {
+      teamsPsaDataMocks.authorizeTeamsTicketAccess.mockRejectedValueOnce(new Error('policy lookup failed'));
+
+      const result = await addNote();
+
+      expect(result).toMatchObject({ success: false, error: { code: 'execution_failed' } });
+      expect(teamsPsaDataMocks.addTeamsTicketComment).not.toHaveBeenCalled();
     });
   });
 });

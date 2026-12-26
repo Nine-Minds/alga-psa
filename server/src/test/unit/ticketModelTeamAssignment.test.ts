@@ -13,6 +13,12 @@ import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHo
 
 vi.mock('@alga-psa/licensing', () => ({ lockCoManagedSponsorPool: vi.fn(), releaseCoManagedSeatAllocation: vi.fn(async () => ({ seats: 2 })) }));
 vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
+// The in-memory fixture has no authorization tables; only the Teams writer asks for this decision.
+const authorizeTicketRecordAccess = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>(),
+  authorizeTicketRecordAccess,
+}));
 vi.mock('@alga-psa/co-managed/seatNotifications', () => ({ announceCoManagedSeatHandoff: vi.fn() }));
 vi.mock('@alga-psa/tickets/lib/ticketLifecycleHooks', () => ({ dispatchTicketLifecycle: vi.fn() }));
 vi.mock('@alga-psa/co-managed/seatArrangement', () => ({
@@ -466,17 +472,20 @@ describe('Microsoft Teams ticket reassignment', () => {
     const { trx, rows } = fixture();
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
     rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(90), role: 'support' });
+    rows.users = [{ user_id: nextAssignee, user_type: 'internal', is_inactive: false }];
     const before = structuredClone(rows.ticket_resources);
     vi.mocked(createTenantKnex).mockResolvedValue({ knex: trx } as any);
     vi.mocked(recordTicketAssigneeChange).mockClear();
 
     await trx.transaction(() => updateTeamsTicketAssignee({
       ticketId, tenantId: id(20), assigneeId: nextAssignee, actorUserId: lead,
+      user: { user_id: lead, user_type: 'internal' } as any,
     }));
 
     expect(rows.tickets[0]).toMatchObject({ assigned_to: nextAssignee, assigned_team_id: teamId, updated_by: lead });
     expect(rows.ticket_resources).toEqual(before.filter(row => row.additional_user_id !== nextAssignee)
       .map(row => ({ ...row, assigned_to: nextAssignee })));
     expect(prepareTicketAssigneeChange).toHaveBeenCalledExactlyOnceWith(trx, id(20), ticketId);
+    expect(authorizeTicketRecordAccess).toHaveBeenCalledWith(expect.objectContaining({ ticketId, action: 'update' }));
   });
 });
