@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EntraTenantMappingTable } from '@ee/components/settings/integrations/EntraTenantMappingTable';
 import { EntraClientsTab } from '@ee/components/settings/integrations/entra/EntraClientsTab';
+import { EntraSharedDirectoryEditorDialog } from '@ee/components/settings/integrations/entra/EntraSharedDirectoryEditorDialog';
 import type { EntraConfirmedMapping } from '@alga-psa/integrations/actions';
 
 const {
@@ -1205,6 +1206,166 @@ describe('S16 Shared Entra Directory Multi-Client Editor & Lifecycle UI (F040, F
     expect(container.textContent).toContain('Client mapping unmapped.');
     expect(container.textContent).not.toContain('Shared directory client mappings saved.');
     expect(onPersistedMappingChange).toHaveBeenCalledTimes(1);
+    assertNoRawUuidsVisible(container);
+  });
+
+  it('does not carry over stale clientName when changing a draft row to a client outside knownClients, resolves remote names, and falls back without raw UUIDs', async () => {
+    searchClientsMock.mockImplementation(async (params?: { ids?: string[] }) => {
+      const requestedIds = params?.ids ?? [];
+      if (requestedIds.includes(UUID_CLIENT_E)) {
+        return {
+          clients: [{ client_id: UUID_CLIENT_E, client_name: 'Epsilon Holdings' }],
+          total: 1,
+        };
+      }
+      return { clients: [], total: 0 };
+    });
+
+    const directory = {
+      managedTenantId: UUID_MT_SHARED,
+      displayName: 'Contoso Shared Directory',
+      primaryDomain: 'shared.contoso.test',
+      initialRows: [
+        {
+          rowKey: 'draft-1',
+          mappingId: null,
+          revision: null,
+          clientId: UUID_CLIENT_A,
+          clientName: 'Alpha Corp',
+          groupIds: [],
+          emailDomains: [],
+          upnSuffixes: [],
+          companyNames: [],
+          departments: [],
+          deactivateExcludedContacts: null,
+          clientPortalEntraProvisioningMode: 'inherit' as const,
+          clientPortalEntitlementGroupId: null,
+          clientPortalEntitlementMembershipMode: 'transitive' as const,
+          clientPortalDefaultRoleName: null,
+          clientPortalWorkflowTarget: null,
+          clientPortalWorkflowConfig: null,
+        },
+        {
+          rowKey: `mapping-${UUID_MAP_B}`,
+          mappingId: UUID_MAP_B,
+          revision: 1,
+          clientId: UUID_CLIENT_B,
+          clientName: 'Beta LLC',
+          groupIds: [],
+          emailDomains: ['beta.example'],
+          upnSuffixes: [],
+          companyNames: [],
+          departments: [],
+          deactivateExcludedContacts: null,
+          clientPortalEntraProvisioningMode: 'inherit' as const,
+          clientPortalEntitlementGroupId: null,
+          clientPortalEntitlementMembershipMode: 'transitive' as const,
+          clientPortalDefaultRoleName: null,
+          clientPortalWorkflowTarget: null,
+          clientPortalWorkflowConfig: null,
+        },
+      ],
+    };
+
+    const knownClients = [
+      { client_id: UUID_CLIENT_A, client_name: 'Alpha Corp' },
+      { client_id: UUID_CLIENT_B, client_name: 'Beta LLC' },
+    ];
+
+    const { container, rerender } = render(
+      <EntraSharedDirectoryEditorDialog
+        isOpen={false}
+        onClose={vi.fn()}
+        directory={directory}
+        knownClients={[]}
+        onSaved={vi.fn()}
+        onReload={vi.fn()}
+      />
+    );
+    // Closed dialog must never trigger client name lookups
+    expect(searchClientsMock).not.toHaveBeenCalled();
+
+    rerender(
+      <EntraSharedDirectoryEditorDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        directory={directory}
+        knownClients={knownClients}
+        onSaved={vi.fn()}
+        onReload={vi.fn()}
+      />
+    );
+
+    await screen.findByTestId('entra-shared-directory-editor-dialog');
+    const row1Card = document.getElementById('entra-shared-row-card-draft-1') as HTMLElement;
+    expect(within(row1Card).getByRole('heading').textContent).toBe('Alpha Corp');
+    expect(searchClientsMock).not.toHaveBeenCalled();
+
+    // 1. Change draft row from Alpha Corp -> UUID_CLIENT_D (not in knownClients, remote lookup returns empty)
+    fireEvent.change(document.getElementById('entra-shared-row-client-draft-1')!, {
+      target: { value: UUID_CLIENT_D },
+    });
+
+    // Heading must drop Alpha Corp immediately and fall back to readable Client 1
+    expect(within(row1Card).getByRole('heading').textContent).toBe('Client 1');
+    expect(within(row1Card).getByRole('heading').textContent).not.toContain('Alpha Corp');
+
+    await waitFor(() => {
+      expect(searchClientsMock).toHaveBeenCalledWith({ ids: [UUID_CLIENT_D] });
+    });
+    expect(within(row1Card).getByRole('heading').textContent).toBe('Client 1');
+
+    // Missing positive selector error must use Unknown client fallback, never stale Alpha Corp
+    fireEvent.click(document.getElementById('entra-shared-editor-preview')!);
+    const missingSelectorError = document.getElementById('entra-shared-editor-error')?.textContent || '';
+    expect(missingSelectorError).toContain('Unknown client');
+    expect(missingSelectorError).not.toContain('Alpha Corp');
+    expect(runEntraPreflightMock).not.toHaveBeenCalled();
+    assertNoRawUuidsVisible(container);
+
+    // Duplicate client error for unresolved UUID_CLIENT_D must also use Unknown client, never Alpha Corp
+    fireEvent.change(document.getElementById('entra-shared-row-email-domain-draft-1-input')!, {
+      target: { value: 'delta.example' },
+    });
+    fireEvent.click(document.getElementById('entra-shared-row-email-domain-draft-1-add')!);
+    fireEvent.click(document.getElementById('entra-shared-editor-add-client')!);
+    const allCards = Array.from(
+      document.querySelectorAll('[id^="entra-shared-row-card-"]')
+    ) as HTMLElement[];
+    expect(allCards).toHaveLength(3);
+    const thirdRowKey = allCards[2].id.replace('entra-shared-row-card-', '');
+    fireEvent.change(document.getElementById(`entra-shared-row-client-${thirdRowKey}`)!, {
+      target: { value: UUID_CLIENT_D },
+    });
+    fireEvent.click(document.getElementById('entra-shared-editor-preview')!);
+    const duplicateError = document.getElementById('entra-shared-editor-error')?.textContent || '';
+    expect(duplicateError).toContain('Unknown client');
+    expect(duplicateError).not.toContain('Alpha Corp');
+    assertNoRawUuidsVisible(container);
+
+    // 2. Clean up row 3 + domain on row 1, then change row 1 to UUID_CLIENT_E (remotely resolved)
+    fireEvent.click(document.getElementById(`entra-shared-row-remove-${thirdRowKey}`)!);
+    fireEvent.click(document.getElementById('entra-shared-row-email-domain-draft-1-remove-0')!);
+    fireEvent.change(document.getElementById('entra-shared-row-client-draft-1')!, {
+      target: { value: UUID_CLIENT_E },
+    });
+
+    // While lookup is pending, fallback is Client 1 (never stale Alpha Corp)
+    expect(within(row1Card).getByRole('heading').textContent).toBe('Client 1');
+    expect(within(row1Card).getByRole('heading').textContent).not.toContain('Alpha Corp');
+
+    // Once useClientNames resolves UUID_CLIENT_E, heading and validation use Epsilon Holdings
+    await waitFor(() => {
+      expect(searchClientsMock).toHaveBeenCalledWith({ ids: [UUID_CLIENT_E] });
+      expect(within(row1Card).getByRole('heading').textContent).toBe('Epsilon Holdings');
+    });
+    expect(within(row1Card).getByRole('heading').textContent).not.toContain('Alpha Corp');
+
+    fireEvent.click(document.getElementById('entra-shared-editor-preview')!);
+    const resolvedError = document.getElementById('entra-shared-editor-error')?.textContent || '';
+    expect(resolvedError).toContain('Epsilon Holdings');
+    expect(resolvedError).not.toContain('Alpha Corp');
+    expect(runEntraPreflightMock).not.toHaveBeenCalled();
     assertNoRawUuidsVisible(container);
   });
 });

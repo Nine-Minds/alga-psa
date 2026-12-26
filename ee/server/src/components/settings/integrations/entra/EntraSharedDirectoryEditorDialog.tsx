@@ -11,6 +11,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
+import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmEntraMappings,
@@ -325,6 +326,22 @@ export function EntraSharedDirectoryEditorDialog({
     return map;
   }, [entitlementGroups]);
 
+  const selectedRowClientIds = React.useMemo(
+    () =>
+      isOpen
+        ? rows
+            .map((row) => row.clientId)
+            .filter((clientId): clientId is string => Boolean(clientId))
+        : [],
+    [isOpen, rows]
+  );
+
+  const { clients: resolvedClients } = useClientNames(
+    selectedRowClientIds,
+    searchClientsForPicker,
+    knownClients
+  );
+
   const clientNameById = React.useMemo(() => {
     const map = new Map<string, string>();
     for (const client of knownClients) {
@@ -332,13 +349,18 @@ export function EntraSharedDirectoryEditorDialog({
         map.set(client.client_id, client.client_name);
       }
     }
+    for (const client of Object.values(resolvedClients)) {
+      if (client.client_id && client.client_name) {
+        map.set(client.client_id, client.client_name);
+      }
+    }
     for (const row of rows) {
-      if (row.clientId && row.clientName) {
+      if (row.clientId && row.clientName && !map.has(row.clientId)) {
         map.set(row.clientId, row.clientName);
       }
     }
     return map;
-  }, [knownClients, rows]);
+  }, [knownClients, resolvedClients, rows]);
 
   const groupKindLabel = React.useCallback(
     (kind?: EntraMappingGroupOption['kind']): string => {
@@ -395,7 +417,7 @@ export function EntraSharedDirectoryEditorDialog({
         mappingId: row.mappingId,
         managedTenantId: directory.managedTenantId,
         clientId: row.clientId,
-        clientName: row.clientName || clientNameById.get(row.clientId) || null,
+        clientName: clientNameById.get(row.clientId) || row.clientName || null,
         displayName: directory.displayName,
         primaryDomain: directory.primaryDomain,
         revision: row.revision ?? undefined,
@@ -415,8 +437,8 @@ export function EntraSharedDirectoryEditorDialog({
       }
       if (seen.has(row.clientId)) {
         const dupName =
-          row.clientName ||
           clientNameById.get(row.clientId) ||
+          row.clientName ||
           t('integrations.entra.tenantMapping.picker.unknownClient');
         return t('integrations.entra.sharedDirectory.errors.duplicateClient', {
           client: dupName,
@@ -425,8 +447,8 @@ export function EntraSharedDirectoryEditorDialog({
       seen.add(row.clientId);
       if (rows.length >= 2 && !hasPositiveSelector(row)) {
         const label =
-          row.clientName ||
           clientNameById.get(row.clientId) ||
+          row.clientName ||
           t('integrations.entra.tenantMapping.picker.unknownClient');
         return t('integrations.entra.sharedDirectory.errors.missingPositiveSelector', {
           client: label,
@@ -844,7 +866,10 @@ export function EntraSharedDirectoryEditorDialog({
                             updateRow(row.rowKey, (current) => ({
                               ...current,
                               clientId: val || null,
-                              clientName: val ? clientNameById.get(val) ?? current.clientName : null,
+                              clientName: val
+                                ? clientNameById.get(val) ??
+                                  (val === current.clientId ? current.clientName : null)
+                                : null,
                             }))
                           }
                           filterState="active"
