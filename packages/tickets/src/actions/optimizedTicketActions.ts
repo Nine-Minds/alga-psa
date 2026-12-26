@@ -1393,11 +1393,14 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           );
           tenantDb(trx, tenant).tenantJoin(commentsQuery, 'comments as c', 't.ticket_id', 'c.ticket_id');
           tenantLeftJoin(trx, tenant, commentsQuery, 'clients as comp', 't.client_id', 'comp.client_id');
+          tenantLeftJoin(trx, tenant, commentsQuery, 'ticket_bundle_mirrors as tbm', 'c.comment_id', 'tbm.child_comment_id');
           if (!narrowed) {
             commentsQuery.whereIn('t.ticket_id', [...authorizedBundleChildIds]);
           }
           return commentsQuery
             .where('c.is_internal', false)
+            .whereNull('c.deleted_at')
+            .whereNull('tbm.child_comment_id')
             .andWhere('t.master_ticket_id', ticketId)
             .orderBy('c.created_at', 'desc')
             .limit(200);
@@ -1407,6 +1410,93 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       }, EMPTY_BUNDLE_CONTEXT),
     });
     const { bundleSettings, bundleChildren, bundleMaster, isBundleChild, isBundleMaster, filteredAggregatedChildClientComments } = await bundleContextRead;
+
+    // Hydrate userMap / contactMap for aggregated child comment authors who did
+    // not also comment directly on the master ticket so Grid & Entry render their
+    // real names and avatars instead of falling back to "Unknown User".
+    if (filteredAggregatedChildClientComments.length > 0) {
+      const missingChildAuthorIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ user_id?: string | null; actor_reference_id?: string | null; actor_display_name?: string | null; actor_organization_name?: string | null }>)
+            .filter((comment) => !hasCommentCollaborationAttribution(comment))
+            .map((comment) => comment.user_id)
+            .filter((userId): userId is string => Boolean(userId))
+        )
+      ).filter((userId) => !userMap[userId]);
+      const missingChildContactIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ contact_id?: string | null }>)
+            .map((comment) => comment.contact_id)
+            .filter((contactId): contactId is string => Boolean(contactId))
+        )
+      ).filter((contactId) => !contactMap[contactId]);
+
+      type HydratedChildAuthor = {
+        user_id: string;
+        first_name?: string | null;
+        last_name?: string | null;
+        email?: string;
+        user_type?: string | null;
+        contact_id?: string | null;
+      };
+      type HydratedChildContact = {
+        contact_name_id: string;
+        full_name?: string | null;
+        email?: string | null;
+      };
+
+      const [childCommentAuthors, childCommentContacts]: [HydratedChildAuthor[], HydratedChildContact[]] = await Promise.all([
+        missingChildAuthorIds.length > 0
+          ? projectResponseUsers(tenantScopedTable(trx, 'users', tenant))
+              .whereIn('user_id', missingChildAuthorIds)
+              .then((rows) => rows.map(releasedPerson) as HydratedChildAuthor[])
+          : Promise.resolve([] as HydratedChildAuthor[]),
+        missingChildContactIds.length > 0
+          ? tenantScopedTable(trx, 'contacts', tenant)
+              .select('contact_name_id', 'full_name', 'email')
+              .whereIn('contact_name_id', missingChildContactIds) as Promise<HydratedChildContact[]>
+          : Promise.resolve([] as HydratedChildContact[]),
+      ]);
+
+      if (childCommentAuthors.length > 0) {
+        const childAuthorContactIds = Array.from(
+          new Set(
+            childCommentAuthors
+              .filter((author): author is HydratedChildAuthor & { contact_id: string } =>
+                author.user_type === 'client' && Boolean(author.contact_id)
+              )
+              .map((author) => author.contact_id)
+          )
+        );
+        const [childUserAvatarUrls, childContactAvatarUrls] = await Promise.all([
+          getEntityImageUrlsBatch('user', missingChildAuthorIds, tenant).catch(() => new Map<string, string | null>()),
+          childAuthorContactIds.length > 0
+            ? getContactAvatarUrlsBatchAction(childAuthorContactIds, tenant).catch(() => new Map<string, string | null>())
+            : Promise.resolve(new Map<string, string | null>()),
+        ]);
+        for (const author of childCommentAuthors) {
+          userMap[author.user_id] = {
+            user_id: author.user_id,
+            first_name: author.first_name || '',
+            last_name: author.last_name || '',
+            email: author.email,
+            user_type: author.user_type || 'client',
+            avatarUrl: (author.user_type === 'client' && author.contact_id
+              ? childContactAvatarUrls.get(author.contact_id)
+              : childUserAvatarUrls.get(author.user_id)) ?? null,
+          };
+        }
+      }
+
+      for (const contact of childCommentContacts) {
+        contactMap[contact.contact_name_id] = {
+          contact_id: contact.contact_name_id,
+          full_name: contact.full_name || '',
+          email: contact.email || undefined,
+          avatarUrl: null,
+        };
+      }
+    }
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {
@@ -4208,6 +4298,17 @@ export async function addTicketCommentInTransaction(
 
     await reconcileCommentAttachments(trx, tenant, newComment.comment_id!, user.user_id);
 
+  // Bundle child→master reopen: a public reply on a bundled child can
+  // reopen the closed master when reopen_on_child_reply is set. Run before
+  // applyCommentResponseState so a freshly reopened sync_updates master
+  // transitions cleanly to awaiting_internal.
+  if (!isInternal && !isScheduled) {
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
+  }
+
   // Update ticket response state based on comment visibility and author (F005-F008)
   if (!isScheduled) {
     await applyCommentResponseState(trx, {
@@ -4253,17 +4354,6 @@ export async function addTicketCommentInTransaction(
     );
   }
 
-  // Bundle child→master reopen: a public reply on a bundled child can
-  // reopen the closed master when reopen_on_child_reply is set. This
-  // mirrors the wiring in commentActions.createComment so the optimized
-  // MSP-side comment path doesn't silently skip the reopen.
-  if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
-      suppressContactNotifications,
-      suppressInternalNotifications,
-    });
-  }
-
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
   if (!isInternal && !isScheduled) {
     const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
@@ -4291,6 +4381,7 @@ export async function addTicketCommentInTransaction(
           },
           childTicketId: child.ticket_id,
           isResolution,
+          closesTicket: effectiveClosesTicket,
         });
       }
     }

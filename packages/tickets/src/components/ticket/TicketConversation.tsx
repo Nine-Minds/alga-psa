@@ -910,6 +910,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             ? threadTabState.allTabComments
             // For MSP portal, "All Comments" includes all comments
             : threadTabState.allTabComments)}
+          {!hideInternalTab && renderExternalComments()}
         </ReflectionContainer>
       )
     },

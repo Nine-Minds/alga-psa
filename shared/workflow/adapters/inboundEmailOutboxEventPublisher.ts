@@ -180,10 +180,13 @@ export class InboundEmailOutboxEventPublisher implements IEventPublisher {
   }
 
   /** Persist response-state changes in the same inbound-email transaction. */
-  async publishResponseStateChanged(payload: ResponseStateChangedPayload): Promise<void> {
+  async publishResponseStateChanged(
+    payload: ResponseStateChangedPayload,
+    options?: { eventKey?: string }
+  ): Promise<void> {
     const event = buildResponseStateChangedEvent(payload);
     await this.enqueue({
-      eventKey: 'response-state-changed',
+      eventKey: options?.eventKey ?? 'response-state-changed',
       eventType: event.eventType,
       payload: buildWorkflowPayload(event.payload, event.ctx),
     });

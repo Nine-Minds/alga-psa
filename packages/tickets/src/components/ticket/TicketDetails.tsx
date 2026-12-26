@@ -4989,6 +4989,7 @@ const handleClose = () => {
                     onAgentClick={handleAgentClick}
                     locations={locations}
                     conversations={conversations}
+                    externalComments={bundle?.isBundleMaster ? aggregatedChildClientComments : []}
                     userMap={conversationUserMap}
                     contactMap={conversationContactMap}
                     timelineRefreshKey={`${conversations.length}-${activityLogRefreshKey}-${timeEntriesRefreshKey}`}

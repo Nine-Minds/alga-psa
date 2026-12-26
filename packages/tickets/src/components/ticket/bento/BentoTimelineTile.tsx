@@ -78,12 +78,20 @@ import {
 } from './timelineHelpers';
 import { isOpenerOnlyThreadGroup } from '../../../lib/ticketOpenerComment';
 
+export type AggregatedChildClientComment = IComment & {
+  child_ticket_id?: string;
+  child_ticket_number?: string;
+  child_ticket_title?: string;
+  child_client_name?: string;
+};
+
 interface TimelineNode {
   key: string;
   lane: Lane;
   occurredAt: string;
   sortId: string;
   comment?: IComment;
+  externalComment?: AggregatedChildClientComment;
   entry?: TicketTimelineEntry;
   openerOnly?: boolean;
 }
@@ -92,6 +100,8 @@ interface BentoTimelineTileProps {
   id: string;
   ticketId: string;
   conversations: IComment[];
+  /** Read-only client replies aggregated from bundled child tickets (master view only). */
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   contactFirstName?: string | null;
@@ -373,7 +383,11 @@ function commentAccentClasses(comment: IComment | undefined): string {
 function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; accent: string } {
   const iconCls = 'h-3 w-3';
   if (node.lane === 'reply') {
-    const comment = node.comment;
+    const comment =
+      node.comment ??
+      (node.externalComment
+        ? { ...node.externalComment, is_internal: false, is_resolution: false }
+        : undefined);
     const accent = commentAccentClasses(comment);
     if (comment?.is_resolution) {
       return {
@@ -420,6 +434,7 @@ export function BentoTimelineTile({
   id,
   ticketId,
   conversations,
+  externalComments = [],
   userMap,
   contactMap,
   contactFirstName,
@@ -836,6 +851,23 @@ export function BentoTimelineTile({
       openerOnly: isOpenerOnlyThreadGroup(group),
     }));
 
+    // Standalone read-only replies aggregated from bundled child tickets.
+    // Never merged into master threadGroups or reaction fetches.
+    const externalCommentNodes: TimelineNode[] = externalComments.map((extComment, index) => {
+      const childId = extComment.child_ticket_id || 'unknown';
+      const commentId = extComment.comment_id || `${extComment.created_at || ''}-${index}`;
+      return {
+        key: `ext-comment-${childId}-${commentId}`,
+        lane: 'reply',
+        occurredAt:
+          typeof extComment.created_at === 'string'
+            ? extComment.created_at
+            : new Date(extComment.created_at as unknown as string).toISOString(),
+        sortId: `ext-${childId}-${commentId}`,
+        externalComment: extComment,
+      };
+    });
+
     // System events that only restate a reply ("message added") are dropped:
     // the reply is on the spine, and keeping them made lane counts disagree.
     const entryNodes: TimelineNode[] = systemEntries
@@ -848,8 +880,8 @@ export function BentoTimelineTile({
       entry,
     }));
 
-    return sortTimelineNodes([...commentNodes, ...entryNodes], order);
-  }, [threadGroups, systemEntries, order]);
+    return sortTimelineNodes([...commentNodes, ...externalCommentNodes, ...entryNodes], order);
+  }, [threadGroups, externalComments, systemEntries, order]);
 
   const counts = useMemo(() => laneCounts(nodes), [nodes]);
 
@@ -974,6 +1006,76 @@ export function BentoTimelineTile({
     active: hasDraft,
     enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit,
   });
+
+  const renderExternalComment = (extComment: AggregatedChildClientComment): React.ReactNode => {
+    const childTicketId = extComment.child_ticket_id ?? '';
+    const commentId = extComment.comment_id ?? 'unknown';
+    const itemIdPrefix = `${id}-external-comment-${childTicketId || 'unknown'}-${commentId}`;
+    const ticketLabel = extComment.child_ticket_number
+      ? t('conversation.ticketPrefix', 'Ticket {{number}}', { number: extComment.child_ticket_number })
+      : t('conversation.childTicket', 'Child ticket');
+    const displayComment: IComment = {
+      ...extComment,
+      is_internal: false,
+      is_resolution: false,
+    };
+
+    return (
+      <div id={itemIdPrefix} className="space-y-1">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
+          <span
+            id={`${itemIdPrefix}-badge`}
+            className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-[11px] font-medium text-[rgb(var(--color-text-600))]"
+          >
+            {t('conversation.inboundChildReplies', 'Inbound replies on child tickets (view-only)')}
+          </span>
+          {extComment.child_client_name ? (
+            <>
+              <span className="font-medium text-[rgb(var(--color-text-700))]">
+                {extComment.child_client_name}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          ) : null}
+          {childTicketId ? (
+            <a
+              id={`${itemIdPrefix}-ticket-link`}
+              href={`/msp/tickets/${childTicketId}`}
+              className="font-medium text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-400))] hover:underline"
+            >
+              {ticketLabel}
+            </a>
+          ) : (
+            <span className="font-medium text-[rgb(var(--color-text-700))]">{ticketLabel}</span>
+          )}
+          {extComment.child_ticket_title ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="truncate text-[rgb(var(--color-text-600))]">
+                {extComment.child_ticket_title}
+              </span>
+            </>
+          ) : null}
+        </div>
+        <CommentItem
+          variant="compact"
+          accentBorderClassName={commentAccentClasses(displayComment) || undefined}
+          id={`${itemIdPrefix}-item`}
+          conversation={displayComment}
+          currentUserId={null}
+          isEditing={false}
+          currentComment={null}
+          ticketId={ticketId}
+          userMap={userMap}
+          contactMap={contactMap}
+          onContentChange={() => {}}
+          onSave={() => {}}
+          onClose={() => {}}
+          canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+        />
+      </div>
+    );
+  };
 
   // A single comment card plus, when it's the active reply target, an inline
   // reply composer beneath it. Used for every node in a nested thread.
@@ -1378,7 +1480,9 @@ export function BentoTimelineTile({
                     )}
                   </div>
                   <div className="flex-1 min-w-0 pb-1.5">
-                    {node.lane === 'reply' && node.comment ? (() => {
+                    {node.lane === 'reply' && node.externalComment ? (
+                      renderExternalComment(node.externalComment)
+                    ) : node.lane === 'reply' && node.comment ? (() => {
                       const rootComment = node.comment;
                       const rootId = rootComment.comment_id ?? '';
                       const group = rootId ? groupByCommentId.get(rootId) : undefined;
