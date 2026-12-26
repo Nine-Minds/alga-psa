@@ -18,8 +18,6 @@
     "edit": "Bewerken",
     "archive": "Archiveren",
     "archived": "Gearchiveerd",
-    "save": "Opslaan",
-    "cancel": "Annuleren",
     "invalid": "Kies een unieke naam en een geldige regel.",
     "loadFailed": "Kan de betalingsvoorwaarden niet laden. Controleer de klant en het factureringsprofiel en probeer het opnieuw.",
     "failed": "De betalingsvoorwaarde kon niet worden opgeslagen.",
@@ -91,6 +89,8 @@
     "partial": "Gedeeltelijk",
     "draft": "Voorlopig",
     "finalized": "Afgerond",
+    "voided": "Geannuleerd",
+    "voidedNotPayable": "Geannuleerd – niet betaalbaar",
     "sendEmail": "Als e-mail verzenden",
     "sendEmailFailed": "Het verzenden van de factuur per e-mail is mislukt. Probeer het opnieuw.",
     "loadFailed": "Kan factuurdetails niet laden. Probeer het opnieuw.",
@@ -136,7 +136,12 @@
       "adjustment": "Aanpassing",
       "prorated": "Naar rato",
       "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen"
-    }
+    },
+    "creditAppliedAmount": "Krediet toegepast: {{amount}}",
+    "sending": "Verzenden...",
+    "preparing": "Voorbereiden...",
+    "productBadge": "Product",
+    "sendEmailShort": "E-mail verzenden"
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -222,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Offertelocatie",
       "changeButton": "Wijzigen",
-      "cancelChange": "Annuleren",
       "notSet": "Geen locatie geselecteerd",
       "groupHeading": "Locatie",
       "pickerPlaceholder": "Selecteer een locatie",
@@ -288,7 +292,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Algemene voorwaarden",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kan de offertegegevens niet laden. Mogelijk hebt u geen toegang tot deze offerte.",
+      "acceptFailed": "Kan de offerte niet accepteren. Probeer het opnieuw.",
+      "rejectFailed": "Kan de offerte niet afwijzen. Probeer het opnieuw."
     },
     "publicDecision": {
       "accepted": {
@@ -362,6 +369,10 @@
         "signIn": "Inloggen op het klantenportaal",
         "signInHint": "Hebt u al een account voor het klantenportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "enums": {
@@ -460,10 +471,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliceren",
       "back": "Terug",
-      "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
       "moreActions": "Meer acties",
-      "saving": "Opslaan…",
       "saveQuote": "Offerte opslaan",
       "saveTemplate": "Sjabloon opslaan",
       "sendToClient": "Naar klant verzenden",
@@ -493,7 +502,7 @@
       "title": "Basis",
       "subtitle": "Getoond aan de klant op het offertedocument.",
       "titleField": "Titel",
-      "descriptionField": "Beschrijving / Scope",
+      "descriptionField": "Beschrijving / scope",
       "descriptionHelp": "Een korte alinea die direct onder de titel in de pdf verschijnt.",
       "client": "Klant",
       "clientPlaceholder": "Klant selecteren",
@@ -533,7 +542,6 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "saving": "Opslaan…",
       "unsaved": "Niet-opgeslagen wijzigingen"
     },
     "sidebar": {
@@ -616,5 +624,11 @@
       "creditCard": "Creditcard"
     },
     "tenantDefault": "Standaard van de tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Onbekend begin",
+    "unknownEnd": "Onbekend einde"
   }
 }

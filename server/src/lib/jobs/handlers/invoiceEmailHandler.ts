@@ -3,6 +3,8 @@ import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
 import { PDFGenerationService, createPDFGenerationService, publishGeneratedDocumentsToClient } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
+import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
+import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getConnection } from 'server/src/lib/db/db';
@@ -95,6 +97,9 @@ export interface InvoiceEmailJobData extends Record<string, unknown> {
   deliveryMode?: AlgaPayDeliveryMode;
   communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
+  copyOverrides?: InvoiceCopyOptions;
+  /** False: only the main recipient. Absent (every older job too) means copies go out. */
+  includeCopies?: boolean;
   steps: {
     stepName: string;
     type: string;
@@ -438,6 +443,19 @@ export class InvoiceEmailHandler {
             continue;
           }
 
+          // Copies go out only with an email we send ourselves: AlgaPay takes a single address.
+          const cc = data.includeCopies === false ? [] : buildInvoiceCc(
+            (await resolveInvoiceCopyRecipients({
+              knexOrTrx: knex,
+              tenantId,
+              clientId: invoice.client_id,
+              billingProfileId: invoice.billing_profile_id ?? null,
+              toEmail: recipientEmail,
+            })).copies,
+            data.copyOverrides?.[invoiceId],
+            recipientEmail,
+          );
+
           // Prepare single-owner local delivery record (if delegated) before sending.
           let localDeliveryRecord: AlgapayDeliveryRecordRow | null = null;
           if (
@@ -553,6 +571,7 @@ export class InvoiceEmailHandler {
               mailClass: 'billing',
               senderId: data.senderId,
               to: { email: recipientEmail, name: recipientName },
+              ...(cc.length ? { cc } : {}),
               templateProcessor: new StaticTemplateProcessor(subject, html, text),
               attachments: [{ filename: `invoice_${invoice.invoice_number}.pdf`, content: buffer, contentType: 'application/pdf' }],
               entityType: 'invoice',
@@ -611,6 +630,7 @@ export class InvoiceEmailHandler {
             const emailCompleteDetails = {
               invoiceId,
               recipientEmail,
+              ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
               ...(localDeliveryRecord
                 ? {
                     deliveryOwner: 'psa',

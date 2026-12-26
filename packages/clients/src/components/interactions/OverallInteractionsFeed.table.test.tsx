@@ -289,11 +289,11 @@ describe('OverallInteractionsFeed table', () => {
     expect(screen.getByRole('button', { name: 'Reset' }).parentElement?.className).not.toContain('col-span');
   });
 
-  it('restores the Add Interaction action and opens the standalone quick-add dialog', async () => {
+  it('restores the Add interaction action and opens the standalone quick-add dialog', async () => {
     render(<OverallInteractionsFeed users={[]} contacts={[]} />);
     await screen.findByTestId('interaction-data-table');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add interaction' }));
 
     expect(screen.getByTestId('quick-add-interaction')).toBeTruthy();
   });

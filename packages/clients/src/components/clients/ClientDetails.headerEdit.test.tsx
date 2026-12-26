@@ -382,7 +382,7 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
   });
 
-  it('renders a two-tier header with compact BackNav, primary Edit details paired with heading, and clean ghost secondary toolbar actions', async () => {
+  it('renders one header row with BackNav before the logo, primary Edit details paired with heading, and clean ghost secondary toolbar actions', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
     const { container } = render(
@@ -398,6 +398,9 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(backLink.closest('[data-print-hide]')).not.toBeNull();
 
     const heading = screen.getByRole('heading', { name: 'Acme Corp' });
+    const titleRow = backLink.closest('[data-print-hide]')!.parentElement!;
+    expect(titleRow.firstElementChild).toContainElement(backLink);
+    expect(titleRow).toContainElement(heading);
     const editButton = await screen.findByRole('button', { name: 'Edit details' });
     expect(editButton).toHaveAttribute('data-variant', 'default');
     expect(editButton).toHaveAttribute('data-size', 'sm');
@@ -442,7 +445,7 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(toolbar).toContainElement(deleteButton);
   });
 
-  it('pairs Open in new tab with compact BackNav in the top strip in drawer mode', async () => {
+  it('keeps Open in new tab in the top strip and BackNav in the title row in drawer mode', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
     const { container } = render(
@@ -459,7 +462,10 @@ describe('ClientDetails header edit button and client:update gating', () => {
 
     const topStrip = openInNewTabButton.closest('[data-print-hide]');
     expect(topStrip).not.toBeNull();
-    expect(topStrip).toContainElement(backLink);
+    expect(topStrip).not.toContainElement(backLink);
+    expect(backLink.closest('[data-print-hide]')!.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Acme Corp' }),
+    );
     expect(topStrip?.className).toContain('mr-8');
 
     const toolbar = container.querySelector('[data-client-header-actions]');

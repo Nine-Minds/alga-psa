@@ -11,8 +11,8 @@ describe('ContractDetail snapshot renewal summary wiring', () => {
     expect(source).toContain('assignments.find((assignment) => assignment.client_contract_id === clientContractId) ??');
     expect(source).toContain('assignments[0] ??');
     expect(source).toContain("{t('contractDetail.headerCard.renewalHeading', { defaultValue: 'Renewal' })}");
-    expect(source).toContain("{t('renewal.labels.source', { defaultValue: 'Renewal Source' })}");
-    expect(source).toContain("{t('renewal.labels.decisionDue', { defaultValue: 'Decision Due' })}");
+    expect(source).toContain("{t('renewal.labels.source', { defaultValue: 'Renewal source' })}");
+    expect(source).toContain("{t('renewal.labels.decisionDue', { defaultValue: 'Decision due' })}");
   });
 
   it('handles ongoing contracts in the top renewal summary', () => {

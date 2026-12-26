@@ -198,7 +198,7 @@ export default function CreateTaskFromTicketDialog({
                     project_id: selectedProjectId,
                     phase_id: selectedPhaseId,
                     bill_under_project: true,
-                    status_name: defaultStatus?.custom_name || defaultStatus?.name || 'New',
+                    status_name: defaultStatus?.custom_name || defaultStatus?.name || t('taskTicketLinks.defaultNewStatus', 'New'),
                     is_closed: false
                   }
                 : undefined
@@ -216,13 +216,13 @@ export default function CreateTaskFromTicketDialog({
         id="create-task-from-ticket-button"
         onClick={() => setOpen(true)}
         icon={<ListTodo />}
-        label={t('dialogs.createTaskFromTicket.button', 'Create Task')}
+        label={t('dialogs.createTaskFromTicket.button', 'Create task')}
       />
 
       <Dialog
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={t('dialogs.createTaskFromTicket.title', 'Create Task from Ticket')}
+        title={t('dialogs.createTaskFromTicket.title', 'Create task from ticket')}
         className="max-w-lg"
         footer={
           <div className="flex justify-end gap-2">

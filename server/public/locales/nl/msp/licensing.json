@@ -174,7 +174,7 @@
     "unavailable": "De workflow-designer vereist Pro. Voer een upgrade uit om deze functie te gebruiken."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio is niet beschikbaar in deze editie. (runId: {{runId}})"
+    "unavailable": "Workflow run studio is niet beschikbaar in deze editie. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "AI-gegevensdeling",
@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licentie",
-    "eyebrow": "Appliance-licenties",
     "title": "Licentie",
     "subtitle": "Beheer het functieniveau van deze zelfgehoste appliance.",
     "notSelfHost": {
@@ -455,7 +454,7 @@
       "error": {
         "operationConflict": "Dit verzoek is al met andere gegevens verzonden. Vernieuw de pagina en begin opnieuw.",
         "trialClaimUnavailable": "Deze proefperiode is al in gebruik of is gestart voor een andere klant. Vernieuw en probeer het opnieuw.",
-        "trialSponsorNotEligible": "Deze werkruimte komt niet in aanmerking voor een Seat-proefperiode. Controleer het abonnement en de factureringsstatus van het account.",
+        "trialSponsorNotEligible": "Deze werkruimte komt niet in aanmerking voor een seat-proefperiode. Controleer het abonnement en de factureringsstatus van het account.",
         "invalidSeats": "Voer een geheel aantal plekken in, minimaal 1.",
         "invalidInvitation": "Kies een contactpersoon om uit te nodigen.",
         "contactNotFound": "Deze contactpersoon is niet meer beschikbaar. Kies een andere.",
@@ -871,7 +870,15 @@
       "target": "Record",
       "technician": "Technicus",
       "unavailable": "Niet meer beschikbaar",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beschrijving",
+        "enable_live_ticket_timer": "Live tickettimer",
+        "first_name": "Voornaam",
+        "last_name": "Achternaam",
+        "timezone": "Tijdzone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -919,7 +926,6 @@
       "role": "Rol",
       "saved": "Opgeslagen.",
       "saveError": "Opslaan mislukt. Laad opnieuw en probeer het nogmaals.",
-      "save": "Opslaan",
       "search": "Zoeken",
       "shareTitle": "Wat u deelt",
       "team": "team",
@@ -931,7 +937,21 @@
       "viewOnly": "Alleen weergeven",
       "visibility": "Zichtbaarheid van tickets",
       "whyTitle": "Waarom kan iemand dit niet zien?",
-      "readOnly": "U kunt deze configuratie bekijken maar niet wijzigen."
+      "readOnly": "U kunt deze configuratie bekijken maar niet wijzigen.",
+      "reasons": {
+        "relationship_not_active": "De samenwerking is niet actief.",
+        "workspace_unavailable": "Een van de werkruimten is niet beschikbaar.",
+        "no_staff_assignment": "Deze persoon is niet toegewezen aan de klant.",
+        "no_customer_grant": "De klant heeft dit bord niet gedeeld.",
+        "grant_dormant_escalation_only": "De klant deelt alleen afzonderlijke tickets die worden geëscaleerd; het delen van borden is niet actief.",
+        "home_permission_denied": "Deze persoon heeft niet de vereiste ticketrechten in uw werkruimte."
+      },
+      "layers": {
+        "lifecycle": "Samenwerking",
+        "staff": "Toewijzing",
+        "grant": "Toegang verleend door klant",
+        "home": "Uw rechten"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde taken",
@@ -986,7 +1006,6 @@
       "reloadLatest": "Laatste versie laden",
       "rejected": "Deze taak kon niet worden opgeslagen.",
       "saved": "Opgeslagen.",
-      "save": "Opslaan",
       "projectNotFound": "Dit project is niet beschikbaar. Het wordt mogelijk niet meer met u gedeeld."
     },
     "sla": {
@@ -1023,7 +1042,6 @@
       "note": "Overdrachtsnotitie",
       "noteAudience": "Zichtbaar voor bevoegde IT-medewerkers van beide organisaties. Deze notitie wordt niet naar aanvragers verzonden.",
       "uncertain": "Het resultaat kon niet worden bevestigd. Probeer hetzelfde verzoek opnieuw of laad de huidige status voordat u iets anders wijzigt.",
-      "saving": "Opslaan…",
       "retry": "Opnieuw proberen",
       "reload": "Huidige status laden",
       "cancel": "Annuleren",
@@ -1334,8 +1352,7 @@
     "trialSeatsNote": "Uw gratis proefplek komt erbij en telt hier niet mee."
   },
   "common": {
-    "cancel": "Annuleren",
-    "save": "Opslaan"
+    "cancel": "Annuleren"
   },
   "billingErrors": {
     "customerUnverified": "We konden het factureringsaccount van deze werkruimte niet verifiëren, daarom zijn wijzigingen in de facturering gepauzeerd. Opnieuw proberen helpt niet: ons supportteam moet het account verifiëren en koppelen.",

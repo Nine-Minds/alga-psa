@@ -407,6 +407,10 @@
           "ticket.closed",
           "ticket.comment.added",
           "ticket.response_state_changed",
+          "ticket.priority_changed",
+          "ticket.unassigned",
+          "ticket.reopened",
+          "ticket.sla_stage_breached",
           "project.created",
           "project.updated",
           "project.status_changed",
@@ -418,6 +422,11 @@
           "project.task.status_changed",
           "project.task.assigned",
           "project.task.completed",
+          "project.task.unassigned",
+          "project.task.deleted",
+          "project.task.comment.added",
+          "project.task.comment.updated",
+          "project.task.comment.deleted",
           "client.created",
           "client.updated",
           "client.deactivated",
@@ -546,14 +555,14 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Only populated on ticket.status_changed."
+            "description": "Only populated on ticket.status_changed and ticket.reopened."
           },
           "previous_status_name": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Only populated on ticket.status_changed."
+            "description": "Only populated on ticket.status_changed and ticket.reopened."
           },
           "previous_response_state": {
             "type": [
@@ -591,6 +600,36 @@
               "string",
               "null"
             ]
+          },
+          "previous_priority_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Only populated on ticket.priority_changed."
+          },
+          "previous_priority_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only populated on ticket.priority_changed."
+          },
+          "new_priority_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Only populated on ticket.priority_changed."
+          },
+          "new_priority_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only populated on ticket.priority_changed."
           },
           "client_id": {
             "type": [
@@ -637,12 +676,78 @@
               "null"
             ]
           },
+          "previous_assigned_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Only populated on ticket.unassigned. The user who was removed."
+          },
+          "previous_assigned_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only populated on ticket.unassigned."
+          },
           "assigned_team_id": {
             "type": [
               "string",
               "null"
             ],
             "format": "uuid"
+          },
+          "sla_policy_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Only populated on ticket.sla_stage_breached."
+          },
+          "sla_policy_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only populated on ticket.sla_stage_breached."
+          },
+          "sla_stage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "response",
+              "resolution",
+              "custom",
+              null
+            ],
+            "description": "Only populated on ticket.sla_stage_breached. Currently always resolution."
+          },
+          "sla_target_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Only populated on ticket.sla_stage_breached. The deadline that was missed."
+          },
+          "sla_breached_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Only populated on ticket.sla_stage_breached. When the ticket was closed."
+          },
+          "sla_overdue_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Only populated on ticket.sla_stage_breached. Seconds between the deadline and the close."
           },
           "board_id": {
             "type": [
@@ -1028,6 +1133,138 @@
             "type": "string",
             "enum": [
               "ticket.response_state_changed"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
+      "TicketPriorityChangedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.priority_changed"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
+      "TicketUnassignedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.unassigned"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
+      "TicketReopenedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.reopened"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketWebhookDataV1"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "tenant_id",
+          "data"
+        ]
+      },
+      "TicketSlaStageBreachedDeliveryV1": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "ticket.sla_stage_breached"
             ]
           },
           "occurred_at": {
@@ -13299,6 +13536,9 @@
               "null"
             ]
           },
+          "no_invoice_copies": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": [
               "string",
@@ -13337,6 +13577,7 @@
           "billing_cycle",
           "payment_terms",
           "preferred_payment_method",
+          "no_invoice_copies",
           "created_at",
           "updated_at"
         ]
@@ -13364,6 +13605,336 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ClientBillingProfile"
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientInvoiceCopyRecipientsParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "BillingProfileInvoiceCopyRecipientsParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+          }
+        },
+        "required": [
+          "id",
+          "profileId"
+        ]
+      },
+      "InvoiceCopyRecipientsApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "SetInvoiceCopyRecipientsBody": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact_name_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A contact of this client. Send this or email, not both."
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "An address that is not a contact. Send this or contact_name_id, not both."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display name for a plain address. Ignored for a contact."
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "description": "The whole list, in order. An empty list removes everybody."
+          }
+        },
+        "required": [
+          "recipients"
+        ],
+        "additionalProperties": false
+      },
+      "SetBillingProfileInvoiceCopyRecipientsBody": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact_name_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A contact of this client. Send this or email, not both."
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "An address that is not a contact. Send this or contact_name_id, not both."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display name for a plain address. Ignored for a contact."
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "description": "The whole list, in order. An empty list removes everybody."
+          },
+          "no_copies": {
+            "type": "boolean",
+            "description": "True: invoices on this profile are sent without copies; recipients must be empty. Omitted means false."
+          }
+        },
+        "required": [
+          "recipients"
+        ],
+        "additionalProperties": false
+      },
+      "InvoiceCopyRecipients": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recipient_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contact_name_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "send",
+                    "skipped"
+                  ]
+                },
+                "skip_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "inactive_contact",
+                    "invalid_email",
+                    "contact_not_on_client",
+                    "address_removed",
+                    "duplicate",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "recipient_id",
+                "contact_name_id",
+                "contact_email_address",
+                "name",
+                "email",
+                "status",
+                "skip_reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "recipients"
+        ]
+      },
+      "InvoiceCopyRecipientsEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InvoiceCopyRecipients"
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "BillingProfileInvoiceCopyRecipients": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recipient_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contact_name_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "send",
+                    "skipped"
+                  ]
+                },
+                "skip_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "inactive_contact",
+                    "invalid_email",
+                    "contact_not_on_client",
+                    "address_removed",
+                    "duplicate",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "recipient_id",
+                "contact_name_id",
+                "contact_email_address",
+                "name",
+                "email",
+                "status",
+                "skip_reason"
+              ]
+            }
+          },
+          "no_copies": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipients",
+          "no_copies"
+        ]
+      },
+      "BillingProfileInvoiceCopyRecipientsEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipients"
           },
           "meta": {
             "type": "object",
@@ -14609,7 +15180,7 @@
                   },
                   "url": {
                     "type": "string",
-                    "description": "https URL the server downloads the file from. The host must be on the workspace's allowed download hosts (managed by tenant admins under Settings > MCP Server; the ChatGPT file host is built in), otherwise the call fails with 400 FETCH_HOST_NOT_ALLOWED. Port 443 only, public addresses only, at most 3 redirects (each re-checked against the allowlist), size capped at the storage limit. Signed URLs are used once and never logged."
+                    "description": "https URL the server downloads the file from. The host must be on the workspace's allowed download hosts (managed by tenant admins under Settings > MCP server; the ChatGPT file host is built in), otherwise the call fails with 400 FETCH_HOST_NOT_ALLOWED. Port 443 only, public addresses only, at most 3 redirects (each re-checked against the allowlist), size capped at the storage limit. Signed URLs are used once and never logged."
                   }
                 },
                 "required": [
@@ -23031,6 +23602,23 @@
           "delivery_rate_max": {
             "type": "string"
           },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "mcp",
+              "mcp_user",
+              "mcp_agent",
+              "mcp_api_key",
+              "all"
+            ],
+            "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription."
+          },
+          "owner_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted."
+          },
           "query": {
             "type": "string"
           }
@@ -23050,6 +23638,15 @@
           "date_to": {
             "type": "string",
             "format": "date-time"
+          },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "mcp",
+              "all"
+            ],
+            "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
           }
         }
       },
@@ -23069,7 +23666,10 @@
               "delivered",
               "failed",
               "retrying",
-              "abandoned"
+              "abandoned",
+              "rejected",
+              "skipped_access",
+              "wait_expired"
             ]
           },
           "from_date": {
@@ -23091,7 +23691,11 @@
           "ticket.status_changed",
           "ticket.closed",
           "ticket.comment.added",
-          "ticket.response_state_changed"
+          "ticket.response_state_changed",
+          "ticket.priority_changed",
+          "ticket.unassigned",
+          "ticket.reopened",
+          "ticket.sla_stage_breached"
         ],
         "description": "Ticket-domain webhook events emitted by the eventBus subscriber."
       },
@@ -23255,6 +23859,10 @@
                     "new_response_state",
                     "priority_id",
                     "priority_name",
+                    "previous_priority_id",
+                    "previous_priority_name",
+                    "new_priority_id",
+                    "new_priority_name",
                     "client_id",
                     "client_name",
                     "contact_name_id",
@@ -23262,7 +23870,15 @@
                     "contact_email",
                     "assigned_to",
                     "assigned_to_name",
+                    "previous_assigned_to",
+                    "previous_assigned_to_name",
                     "assigned_team_id",
+                    "sla_policy_id",
+                    "sla_policy_name",
+                    "sla_stage",
+                    "sla_target_at",
+                    "sla_breached_at",
+                    "sla_overdue_seconds",
                     "board_id",
                     "board_name",
                     "category_id",
@@ -23310,6 +23926,9 @@
                     "changes",
                     "phases",
                     "task_counts",
+                    "comment",
+                    "comment_id",
+                    "previous_assigned_to",
                     "task_id",
                     "phase_id",
                     "phase_name",
@@ -23504,7 +24123,7 @@
                 }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": "object",
@@ -23819,6 +24438,10 @@
                     "new_response_state",
                     "priority_id",
                     "priority_name",
+                    "previous_priority_id",
+                    "previous_priority_name",
+                    "new_priority_id",
+                    "new_priority_name",
                     "client_id",
                     "client_name",
                     "contact_name_id",
@@ -23826,7 +24449,15 @@
                     "contact_email",
                     "assigned_to",
                     "assigned_to_name",
+                    "previous_assigned_to",
+                    "previous_assigned_to_name",
                     "assigned_team_id",
+                    "sla_policy_id",
+                    "sla_policy_name",
+                    "sla_stage",
+                    "sla_target_at",
+                    "sla_breached_at",
+                    "sla_overdue_seconds",
                     "board_id",
                     "board_name",
                     "category_id",
@@ -23874,6 +24505,9 @@
                     "changes",
                     "phases",
                     "task_counts",
+                    "comment",
+                    "comment_id",
+                    "previous_assigned_to",
                     "task_id",
                     "phase_id",
                     "phase_name",
@@ -24068,7 +24702,7 @@
                 }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": [
@@ -24130,6 +24764,40 @@
             ],
             "format": "date-time"
           },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "mcp_user",
+              "mcp_agent",
+              "mcp_api_key"
+            ],
+            "description": "Read-only. Anything but tenant is an MCP event subscription, which can only be paused, resumed or deleted."
+          },
+          "owner_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Read-only. User behind an MCP event subscription."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Read-only. When an MCP event subscription ends unless its client renews it."
+          },
+          "delivery_profile": {
+            "type": "string",
+            "enum": [
+              "alga",
+              "mcp_events"
+            ],
+            "description": "Read-only. Wire format of the deliveries."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -24159,6 +24827,10 @@
           "total_deliveries",
           "successful_deliveries",
           "failed_deliveries",
+          "owner_kind",
+          "owner_user_id",
+          "expires_at",
+          "delivery_profile",
           "created_at",
           "updated_at"
         ]
@@ -24222,7 +24894,10 @@
               "delivered",
               "failed",
               "retrying",
-              "abandoned"
+              "abandoned",
+              "rejected",
+              "skipped_access",
+              "wait_expired"
             ]
           },
           "attempt_number": {
@@ -24472,7 +25147,7 @@
           },
           "total_candidates": {
             "type": "integer",
-            "description": "All failed/abandoned non-test deliveries matching the filter, before the limit."
+            "description": "All failed, abandoned or wait_expired non-test deliveries matching the filter, before the limit."
           },
           "truncated": {
             "type": "boolean",
@@ -28636,12 +29311,12 @@
           "start_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
           },
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
           },
           "notes": {
             "type": "string"
@@ -28701,12 +29376,12 @@
           "start_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
           },
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
           },
           "notes": {
             "type": "string"
@@ -28764,12 +29439,12 @@
                 "start_time": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                  "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                 },
                 "end_time": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                  "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                 },
                 "notes": {
                   "type": "string"
@@ -28849,12 +29524,12 @@
                     "start_time": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                      "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                     },
                     "end_time": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                      "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                     },
                     "notes": {
                       "type": "string"
@@ -29554,6 +30229,84 @@
         "required": [
           "data"
         ]
+      },
+      "WorkV1TimeSheetCommentsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "time_sheet_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "is_approver": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "tenant": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "user_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "comment_id",
+                "time_sheet_id",
+                "comment",
+                "user_id",
+                "is_approver",
+                "created_at",
+                "tenant",
+                "user_name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1CreateTimeSheetCommentBody": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "comment"
+        ]
+      },
+      "WorkV1SubmitTimeSheetBody": {
+        "type": "object",
+        "properties": {
+          "submission_notes": {
+            "type": "string"
+          }
+        }
       },
       "WorkV1TimeSheetSearchQuery": {
         "type": "object",
@@ -69328,6 +70081,604 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/invoice-copy-recipients": {
+      "get": {
+        "summary": "List client invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. Billing profiles without a list of their own use this one. Requires client:read and billing:read.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:read or billing:read permission denied. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace client invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. Billing profiles without a list of their own use this one. Requires client:update and billing:update.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInvoiceCopyRecipientsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format, or a list that is refused. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:update or billing:update permission denied. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_REQUIRED: a service principal performed human work without the act-as header; ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a service user was given as assignee/resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients": {
+      "get": {
+        "summary": "List billing profile invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. An empty list with no_copies false means the profile uses the client's list. Requires client:read and billing:read.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:read or billing:read permission denied. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace billing profile invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. An empty list with no_copies false means the profile uses the client's list. Requires client:update and billing:update.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBillingProfileInvoiceCopyRecipientsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format, or a list that is refused. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:update or billing:update permission denied. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_REQUIRED: a service principal performed human work without the act-as header; ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a service user was given as assignee/resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
                 }
               }
             }
@@ -118902,7 +120253,7 @@
     "/api/v1/webhooks": {
       "get": {
         "summary": "List webhooks",
-        "description": "Lists tenant webhooks with pagination and filter query fields.",
+        "description": "Lists tenant webhooks with pagination and filter query fields. MCP event subscriptions are left out unless owner_kind or owner_user_id asks for them.",
         "tags": [
           "Webhooks"
         ],
@@ -119063,6 +120414,35 @@
             },
             "required": false,
             "name": "delivery_rate_max",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tenant",
+                "mcp",
+                "mcp_user",
+                "mcp_agent",
+                "mcp_api_key",
+                "all"
+              ],
+              "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription."
+            },
+            "required": false,
+            "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription.",
+            "name": "owner_kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted."
+            },
+            "required": false,
+            "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted.",
+            "name": "owner_user_id",
             "in": "query"
           },
           {
@@ -119358,6 +120738,21 @@
             },
             "required": false,
             "name": "date_to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tenant",
+                "mcp",
+                "all"
+              ],
+              "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
+            },
+            "required": false,
+            "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+            "name": "owner_kind",
             "in": "query"
           },
           {
@@ -121001,6 +122396,10 @@
                             "new_response_state",
                             "priority_id",
                             "priority_name",
+                            "previous_priority_id",
+                            "previous_priority_name",
+                            "new_priority_id",
+                            "new_priority_name",
                             "client_id",
                             "client_name",
                             "contact_name_id",
@@ -121008,7 +122407,15 @@
                             "contact_email",
                             "assigned_to",
                             "assigned_to_name",
+                            "previous_assigned_to",
+                            "previous_assigned_to_name",
                             "assigned_team_id",
+                            "sla_policy_id",
+                            "sla_policy_name",
+                            "sla_stage",
+                            "sla_target_at",
+                            "sla_breached_at",
+                            "sla_overdue_seconds",
                             "board_id",
                             "board_name",
                             "category_id",
@@ -121056,6 +122463,9 @@
                             "changes",
                             "phases",
                             "task_counts",
+                            "comment",
+                            "comment_id",
+                            "previous_assigned_to",
                             "task_id",
                             "phase_id",
                             "phase_name",
@@ -121250,7 +122660,7 @@
                         }
                       }
                     },
-                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
                   },
                   "payload_transformation": {
                     "type": "object",
@@ -121584,6 +122994,21 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "tenant",
+                "mcp",
+                "all"
+              ],
+              "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
+            },
+            "required": false,
+            "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+            "name": "owner_kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid",
               "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
             },
@@ -121747,7 +123172,10 @@
                 "delivered",
                 "failed",
                 "retrying",
-                "abandoned"
+                "abandoned",
+                "rejected",
+                "skipped_access",
+                "wait_expired"
               ]
             },
             "required": false,
@@ -122319,7 +123747,7 @@
     "/api/v1/webhooks/{id}/retry-failed": {
       "post": {
         "summary": "Retry failed deliveries",
-        "description": "Re-queues every failed/abandoned non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
+        "description": "Re-queues every failed, abandoned or wait_expired non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
         "tags": [
           "Webhooks"
         ],
@@ -130627,7 +132055,7 @@
       },
       "delete": {
         "summary": "Delete project task",
-        "description": "Permanently deletes a project task by task UUID. The controller resolves the task's parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. Returns 204 No Content on success.",
+        "description": "Permanently deletes a project task by task UUID. The controller resolves the task's parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. The task's comments, checklist items, resources, dependencies, ticket links and tags are deleted with it. A task with logged time entries is not deleted: the request fails with 409. Returns 204 No Content on success.",
         "tags": [
           "Projects"
         ],
@@ -130728,6 +132156,16 @@
           },
           "404": {
             "description": "Project task not found, or its parent project could not be resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Time entries are logged on the task, so it cannot be deleted. Nothing was changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -135396,7 +136834,7 @@
     "/api/v1/projects/{id}/phases/{phaseId}": {
       "delete": {
         "summary": "Delete project phase",
-        "description": "Deletes phase UUID under project UUID.",
+        "description": "Deletes phase UUID under project UUID together with its tasks and their comments, checklist items, resources, dependencies, ticket links and tags. When time is logged on any of those tasks, nothing is deleted and the request fails with 409.",
         "tags": [
           "Work Management v1"
         ],
@@ -135495,6 +136933,16 @@
           },
           "404": {
             "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Time entries are logged on tasks of the phase, so it cannot be deleted. Nothing was changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -149080,6 +150528,304 @@
         }
       }
     },
+    "/api/v1/time-sheets/{id}/comments": {
+      "get": {
+        "summary": "List time sheet comments",
+        "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "time_sheet"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments of the sheet, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1TimeSheetCommentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for time_sheet resource action. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add time sheet comment",
+        "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "time_sheet"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkV1CreateTimeSheetCommentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Create-like operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for time_sheet resource action. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_REQUIRED: a service principal performed human work without the act-as header; ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a service user was given as assignee/resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/time-sheets/{id}/entries": {
       "get": {
         "summary": "List time sheet entries",
@@ -149858,7 +151604,7 @@
     "/api/v1/time-sheets/{id}/submit": {
       "post": {
         "summary": "Submit time sheet",
-        "description": "Submits time sheet for approval via submit().",
+        "description": "Submits the time sheet for approval. Requires `time_sheet:submit`. For another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.",
         "tags": [
           "Work Management v1"
         ],
@@ -149905,7 +151651,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkV1GenericBody"
+                "$ref": "#/components/schemas/WorkV1SubmitTimeSheetBody"
               }
             }
           }
@@ -196961,6 +198707,112 @@
         }
       }
     },
+    "/api/v1/mcp/events/settings": {
+      "get": {
+        "summary": "GET v1",
+        "description": "This operation was generated automatically from the route inventory. Replace with canonical OpenAPI metadata.",
+        "tags": [
+          "mcp"
+        ],
+        "extensions": {
+          "x-generated-from": "docs/openapi/route-inventory.json",
+          "x-placeholder": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "responses": {
+          "200": {
+            "description": "Placeholder success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceholderObject"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT v1",
+        "description": "This operation was generated automatically from the route inventory. Replace with canonical OpenAPI metadata.",
+        "tags": [
+          "mcp"
+        ],
+        "extensions": {
+          "x-generated-from": "docs/openapi/route-inventory.json",
+          "x-placeholder": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "description": "Placeholder request body",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Placeholder request body",
+              "schema": {
+                "$ref": "#/components/schemas/PlaceholderObject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Placeholder success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceholderObject"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/mcp/idp-providers": {
       "get": {
         "summary": "GET v1",
@@ -205426,6 +207278,382 @@
               "description": "Signed JSON envelope.",
               "schema": {
                 "$ref": "#/components/schemas/TicketResponseStateChangedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.priority_changed": {
+      "post": {
+        "summary": "Outbound delivery: ticket.priority_changed",
+        "description": "Emitted when a ticket moves from one priority to another. `data.previous_priority_id` / `previous_priority_name` and `data.new_priority_id` / `new_priority_name` are populated. Not sent when the priority is changed from the User Activities list. A change through the REST API also sends `ticket.updated`; one made in the app may not. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.priority_changed",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketPriorityChangedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.unassigned": {
+      "post": {
+        "summary": "Outbound delivery: ticket.unassigned",
+        "description": "Emitted when the assigned user is removed and nobody replaces them; a reassignment is `ticket.assigned` only. `data.previous_assigned_to` / `previous_assigned_to_name` name the removed user. Not sent when the assignee is cleared by deactivating the user, on the asset maintenance page, or by a co-managed handoff. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.unassigned",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketUnassignedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.reopened": {
+      "post": {
+        "summary": "Outbound delivery: ticket.reopened",
+        "description": "Emitted when a closed ticket moves to an open status. `data.previous_status_id` / `previous_status_name` hold the closed status. The change also sends `ticket.status_changed`; a reopen by an email reply may send only that event. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.reopened",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketReopenedDeliveryV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint accepted the delivery (any 2xx is treated as success)."
+          },
+          "410": {
+            "description": "Endpoint indicates the resource is permanently gone; webhook will be auto-disabled."
+          }
+        }
+      }
+    },
+    "ticket.sla_stage_breached": {
+      "post": {
+        "summary": "Outbound delivery: ticket.sla_stage_breached",
+        "description": "Emitted when a ticket is closed after its SLA resolution deadline. It is not sent while the ticket is open, and not for a missed first response. `data.sla_stage` is `resolution`; the `sla_*` fields name the policy, the deadline and by how much it was missed. Delivered with HMAC-SHA256 signature header X-Alga-Signature, and the X-Alga-* metadata headers. Retried with backoff (1m, 5m, 30m, 2h, 12h) before being abandoned.",
+        "tags": [
+          "Webhooks"
+        ],
+        "extensions": {
+          "x-alga-event-type": "ticket.sla_stage_breached",
+          "x-rbac-resource": "webhook"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`."
+            },
+            "required": true,
+            "description": "`t=<unix-seconds>,v1=<hex-hmac-sha256>` over `${timestamp}.${raw_body}`.",
+            "name": "x-alga-signature",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-webhook-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-event-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEventTypeV1"
+            },
+            "required": true,
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "name": "x-alga-event-type",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "x-alga-delivery-id",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stringified attempt count, starts at 1."
+            },
+            "required": true,
+            "description": "Stringified attempt count, starts at 1.",
+            "name": "x-alga-delivery-attempt",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "description": "Signed JSON envelope.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Signed JSON envelope.",
+              "schema": {
+                "$ref": "#/components/schemas/TicketSlaStageBreachedDeliveryV1"
               }
             }
           }

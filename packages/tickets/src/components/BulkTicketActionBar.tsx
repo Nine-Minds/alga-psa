@@ -109,7 +109,7 @@ export default function BulkTicketActionBar({
   if (showMove) {
     actions.push({
       id: 'move',
-      label: t('bulk.actionBar.move', 'Move to Board'),
+      label: t('bulk.actionBar.move', 'Move to board'),
       icon: <Move className="h-4 w-4" />,
       onClick: onMove,
     });
@@ -163,7 +163,7 @@ export default function BulkTicketActionBar({
   if (showDueDate) {
     overflowActions.push({
       id: 'due-date',
-      label: t('bulk.actionBar.dueDate', 'Due Date'),
+      label: t('bulk.actionBar.dueDate', 'Due date'),
       icon: <CalendarClock className="h-4 w-4" />,
       onClick: onDueDate,
     });

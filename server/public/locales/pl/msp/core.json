@@ -137,7 +137,9 @@
     "collapseSection": "Zwiń {{section}}",
     "expandSection": "Rozwiń {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Obsługiwane przez"
+    "poweredBy": "Obsługiwane przez",
+    "version": "Wersja {{version}}",
+    "poweredByVersion": "Obsługiwane przez AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -166,7 +168,7 @@
       "timeEntry": "Ewidencja czasu",
       "billing": "Rozliczenia",
       "secrets": "Sekrety",
-      "importExport": "Import/Eksport",
+      "importExport": "Import/eksport",
       "email": "E-mail",
       "integrations": "Integracje",
       "extensions": "Rozszerzenia",
@@ -273,12 +275,13 @@
       "openJobCenter": "Otwórz centrum zadań"
     },
     "breadcrumb": {
-      "label": "Ścieżka nawigacji",
       "dashboard": "Panel",
       "home": "Strona główna"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktywny tenant {{tenant}}"
+    "tenantId": {
+      "label": "Identyfikator organizacji",
+      "copyAriaLabel": "Kopiuj identyfikator organizacji",
+      "copied": "Skopiowano"
     },
     "themeToggle": {
       "ariaLabel": "Przelacz motyw",
@@ -381,7 +384,8 @@
       "opportunity": "Nowa możliwość",
       "project": "Dodaj nowy projekt",
       "service": "Dodaj nową usługę"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Czat",
@@ -494,7 +498,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "create": "Utwórz"
     },
     "actions": {
@@ -838,7 +841,7 @@
     "boundary": {
       "disabledTitle": "Marketing nie jest włączony",
       "disabledDescription": "Moduł marketingu nie jest włączony dla tego konta.",
-      "permissionTitle": "Brak dostępu do Marketingu",
+      "permissionTitle": "Brak dostępu do marketingu",
       "permissionDescription": "Nie masz uprawnień do wyświetlania marketingu. Poproś administratora o uprawnienie odczytu marketingu.",
       "backToDashboard": "Przejdź do pulpitu"
     }
@@ -967,7 +970,6 @@
       "assignedTo": "Przypisane do",
       "timeMinutes": "Czas do zapisania (minuty)",
       "timeFromCall": "Wypełnione na podstawie rozmowy. Wpisz 0, aby nie zapisywać czasu.",
-      "save": "Zapisz",
       "saveAndClose": "Zapisz i zamknij",
       "saveFailed": "Nie udało się zapisać rozmowy.",
       "ticketExists": "Zgłoszenie {{number}} jest zapisane — naciśnij Zapisz, aby dokończyć resztę.",

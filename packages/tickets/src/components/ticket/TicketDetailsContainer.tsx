@@ -297,6 +297,7 @@ export default function TicketDetailsContainer({
       updateTicket: updateTicketWithCacheForCurrentUser,
       toastApi: toast,
       handleError,
+      t,
     });
   };
 

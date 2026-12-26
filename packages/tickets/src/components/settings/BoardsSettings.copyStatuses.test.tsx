@@ -784,7 +784,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     fireEvent.click(screen.getByTestId('board-ticket-email-sender-save'));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The SMTP sender needs confirmation.'));
-    expect(toast.success).not.toHaveBeenCalledWith('Ticket sender saved');
+    expect(toast.success).not.toHaveBeenCalledWith('ticketing.boards.emailSender.saved');
   });
 
   it('keeps the editor open after saving changes to an existing board', async () => {

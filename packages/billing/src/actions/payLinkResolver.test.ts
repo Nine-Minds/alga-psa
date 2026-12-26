@@ -4,7 +4,7 @@ vi.mock('./paymentActions', () => ({
   getPaymentService: vi.fn(),
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
-vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
+vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainForTenant: vi.fn() }));
 const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
 const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false, hasActiveLink: false }));
 vi.mock('@alga-psa/db', () => ({

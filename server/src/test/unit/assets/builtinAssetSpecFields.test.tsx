@@ -28,7 +28,7 @@ describe('shared built-in asset type options', () => {
   it('offers every built-in with spec fields plus unknown, keyed like the asset form labels', () => {
     const { result } = renderHook(() => useBuiltinAssetTypeOptions());
     expect(result.current.map((option) => option.value)).toEqual(['', ...Object.keys(BUILTIN_ASSET_SPEC_FIELDS)]);
-    expect(result.current.find((option) => option.value === 'network_device')?.label).toBe('Network Device');
+    expect(result.current.find((option) => option.value === 'network_device')?.label).toBe('Network device');
     expect(result.current[0].label).toBe('Unknown');
   });
 });
@@ -53,18 +53,18 @@ describe.each(['light', 'dark'])('shared builtin asset specs (%s theme)', (theme
       <AssetSpecSelect id="asset-os" optionGroup="os" value="" onValueChange={vi.fn()} />
       <ProductSpecs assetType="workstation" />
     </>);
-    const productOs = screen.getByLabelText('OS Type');
+    const productOs = screen.getByLabelText('OS type');
     const assetOs = document.getElementById('asset-os') as HTMLSelectElement;
     expect(Array.from((productOs as HTMLSelectElement).options).map((option) => [option.value, option.text]))
       .toEqual(Array.from(assetOs.options).map((option) => [option.value, option.text]));
     fireEvent.change(productOs, { target: { value: 'windows' } });
-    fireEvent.change(screen.getByLabelText('OS Version'), { target: { value: '11' } });
-    fireEvent.change(screen.getByLabelText('CPU Model'), { target: { value: 'Core Ultra' } });
-    fireEvent.change(screen.getByLabelText('CPU Cores'), { target: { value: '16' } });
+    fireEvent.change(screen.getByLabelText('OS version'), { target: { value: '11' } });
+    fireEvent.change(screen.getByLabelText('CPU model'), { target: { value: 'Core Ultra' } });
+    fireEvent.change(screen.getByLabelText('CPU cores'), { target: { value: '16' } });
     fireEvent.change(screen.getByLabelText('RAM (GB)'), { target: { value: '32' } });
-    fireEvent.change(screen.getByLabelText('Storage Type'), { target: { value: 'ssd' } });
-    fireEvent.change(screen.getByLabelText('Storage Capacity (GB)'), { target: { value: '1024' } });
-    fireEvent.change(screen.getByLabelText('GPU Model'), { target: { value: 'RTX 5070' } });
+    fireEvent.change(screen.getByLabelText('Storage type'), { target: { value: 'ssd' } });
+    fireEvent.change(screen.getByLabelText('Storage capacity (GB)'), { target: { value: '1024' } });
+    fireEvent.change(screen.getByLabelText('GPU model'), { target: { value: 'RTX 5070' } });
     expect(JSON.parse(screen.getByTestId('extension').textContent!)).toMatchObject({
       os_type: 'windows', os_version: '11', cpu_model: 'Core Ultra', cpu_cores: 16,
       ram_gb: 32, storage_type: 'ssd', storage_capacity_gb: 1024, gpu_model: 'RTX 5070',
@@ -73,9 +73,9 @@ describe.each(['light', 'dark'])('shared builtin asset specs (%s theme)', (theme
 
   it('keeps network capabilities boolean and power draw decimal', () => {
     render(<ProductSpecs assetType="network_device" />);
-    fireEvent.change(screen.getByLabelText('Device Type'), { target: { value: 'firewall' } });
-    fireEvent.change(screen.getByLabelText('Port Count'), { target: { value: '24' } });
-    fireEvent.change(screen.getByLabelText('Power Draw (Watts)'), { target: { value: '12.5' } });
+    fireEvent.change(screen.getByLabelText('Device type'), { target: { value: 'firewall' } });
+    fireEvent.change(screen.getByLabelText('Port count'), { target: { value: '24' } });
+    fireEvent.change(screen.getByLabelText('Power draw (watts)'), { target: { value: '12.5' } });
     fireEvent.click(screen.getByLabelText('Supports PoE'));
     expect(JSON.parse(screen.getByTestId('extension').textContent!)).toMatchObject({
       device_type: 'firewall', port_count: 24, power_draw_watts: 12.5, supports_poe: true,
@@ -85,7 +85,7 @@ describe.each(['light', 'dark'])('shared builtin asset specs (%s theme)', (theme
   it('shows the server hypervisor only for virtual machines', () => {
     render(<ProductSpecs assetType="server" />);
     expect(screen.queryByLabelText('Hypervisor')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Virtual Machine'));
+    fireEvent.click(screen.getByLabelText('Virtual machine'));
     fireEvent.change(screen.getByLabelText('Hypervisor'), { target: { value: 'Hyper-V' } });
     expect(JSON.parse(screen.getByTestId('extension').textContent!)).toMatchObject({ is_virtual: true, hypervisor: 'Hyper-V' });
   });
@@ -94,7 +94,7 @@ describe.each(['light', 'dark'])('shared builtin asset specs (%s theme)', (theme
     render(<ProductSpecs assetType="workstation" />);
     const labels = BUILTIN_ASSET_SPEC_FIELDS.workstation.map((field) => field.label);
     expect(labels[0]).toBe('Model');
-    expect(labels.indexOf('Model')).toBeLessThan(labels.indexOf('OS Type'));
+    expect(labels.indexOf('Model')).toBeLessThan(labels.indexOf('OS type'));
     fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'OptiPlex 7020' } });
     const seeds = JSON.parse(screen.getByTestId('seeds').textContent!);
     expect(seeds.base).toEqual({ model: 'OptiPlex 7020' });

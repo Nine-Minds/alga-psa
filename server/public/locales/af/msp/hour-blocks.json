@@ -16,7 +16,6 @@
     "viewDetails": "Bekyk besonderhede",
     "openMenu": "Maak kieslys oop",
     "close": "Sluit",
-    "submit": "Stoor",
     "cancel": "Kanselleer",
     "confirmVoid": "Verklaar blok ongeldig",
     "viewInvoice": "Bekyk faktuur"
@@ -31,7 +30,8 @@
     "expiration": "Vervaldatum",
     "source": "Bron",
     "actions": "Aksies",
-    "validFrom": "Geldig vanaf {{date}}"
+    "validFrom": "Geldig vanaf {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Hangende",
@@ -132,7 +132,8 @@
     "unknownUser": "Stelsel",
     "sourceContract": "Kontrak: {{contract}}",
     "remainingValue": "Waarde van oorblywende ure: {{value}}",
-    "validFrom": "Geldig vanaf {{date}}"
+    "validFrom": "Geldig vanaf {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "Die stelsel kon nie die ureblok laat verval nie.",

@@ -30,6 +30,7 @@ export * from './lib/verify-license';
 export * from './lib/license-state';
 export * from './lib/tenant-tier';
 export * from './lib/tenant-tier-access';
+export * from './lib/ticket-conversations-pro';
 export * from './lib/tenant-license-state';
 export * from './lib/hosted-psa-upgrade';
 export * from './lib/ai-gateway-auth';

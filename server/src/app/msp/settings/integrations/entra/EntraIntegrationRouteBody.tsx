@@ -19,22 +19,25 @@ export default function EntraIntegrationRouteBody(): React.JSX.Element {
   const canUseEntraSync = useTierFeature(TIER_FEATURES.ENTRA_SYNC);
   const canUseCipp = useTierFeature(TIER_FEATURES.CIPP);
 
-  return (
-    <div className="space-y-4">
-      <BackNav
-        id="entra-back-to-integrations"
-        href="/msp/settings/integrations?category=identity"
-        backTo="integrations"
-      />
+  const back = (
+    <BackNav
+      id="entra-back-to-integrations"
+      href="/msp/settings/integrations?category=identity"
+      backTo="integrations"
+    />
+  );
 
-      {canUseEntraSync ? (
-        <EntraIntegrationPage canUseCipp={canUseCipp} />
-      ) : (
+  if (canUseEntraSync) return <EntraIntegrationPage canUseCipp={canUseCipp} back={back} />;
+
+  return (
+    <div className="flex items-start gap-3">
+      {back}
+      <div className="min-w-0 flex-1">
         <FeatureUpgradeNotice
           featureName={t('integrations.entra.summary.title')}
           requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.ENTRA_SYNC]}
         />
-      )}
+      </div>
     </div>
   );
 }

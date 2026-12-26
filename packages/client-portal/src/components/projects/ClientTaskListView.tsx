@@ -210,6 +210,8 @@ export default function ClientTaskListView({
     return cols;
   }, [visibleFields, showDependencies, allowUploads, isResponsiveColumnVisible]);
 
+  const unknownStatusLabel = t('projectList.statusUnknown', { defaultValue: 'Unknown' });
+
   // Group tasks by phase and status
   const phaseGroups = useMemo(() => {
     return phases.map(phase => {
@@ -219,7 +221,7 @@ export default function ClientTaskListView({
       const statusMap = new Map<string, StatusGroup>();
 
       phaseTasks.forEach(task => {
-        const statusName = task.custom_name || task.status_name || 'Unknown';
+        const statusName = task.custom_name || task.status_name || unknownStatusLabel;
         if (!statusMap.has(statusName)) {
           statusMap.set(statusName, {
             project_status_mapping_id: task.project_status_mapping_id,
@@ -238,7 +240,7 @@ export default function ClientTaskListView({
         totalTasks: phaseTasks.length
       };
     });
-  }, [phases, tasks]);
+  }, [phases, tasks, unknownStatusLabel]);
 
   // Auto-expand statuses that have tasks
   useEffect(() => {
@@ -369,7 +371,7 @@ export default function ClientTaskListView({
               )}
               {shouldShowColumn('start_date') && (
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
-                  {t('tasks.startDate', 'Start Date')}
+                  {t('tasks.startDate', 'Start date')}
                 </th>
               )}
               {shouldShowColumn('due_date') && (
@@ -415,7 +417,11 @@ export default function ClientTaskListView({
                             <span className="text-base font-semibold text-gray-900">{phase.phase_name}</span>
                             {showTasks && (
                               <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
-                                {totalTasks} {totalTasks === 1 ? t('task', 'task') : t('tasks.title', 'tasks').toLowerCase()}
+                                {t('phases.taskCount', {
+                                  count: totalTasks,
+                                  defaultValue_one: '{{count}} task',
+                                  defaultValue_other: '{{count}} tasks',
+                                })}
                               </span>
                             )}
                           </div>
@@ -431,13 +437,13 @@ export default function ClientTaskListView({
                               {phase.start_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('startDate', 'Start')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
+                                  {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                               {phase.end_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('endDate', 'End')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
+                                  {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                             </div>
@@ -612,7 +618,7 @@ export default function ClientTaskListView({
                                           content={
                                             task.checklist_items && task.checklist_items.length > 0 ? (
                                               <div className="text-xs space-y-1 max-w-xs">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist Items')}:</div>
+                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist items')}:</div>
                                                 {task.checklist_items.map((item: { item_name: string; completed: boolean }, i: number) => (
                                                   <div key={i} className="flex items-center gap-1.5">
                                                     <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -669,7 +675,7 @@ export default function ClientTaskListView({
                                           <Tooltip
                                             content={
                                               <div className="text-xs space-y-1.5">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional Agents')}:</div>
+                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                                                 {task.additional_agents.map((agent, i) => (
                                                   <div key={i} className="flex items-center gap-2">
                                                     <UserAvatar
@@ -750,7 +756,7 @@ export default function ClientTaskListView({
               {/* Empty state for phase */}
               {showTasks && isPhaseExpanded && totalTasks === 0 && (
                 <div className="py-4 text-center text-sm text-gray-400 bg-gray-50">
-                  {t('tasks.noTasks', 'No tasks in this phase')}
+                  {t('tasks.noTasks', 'No tasks to display')}
                 </div>
               )}
             </div>

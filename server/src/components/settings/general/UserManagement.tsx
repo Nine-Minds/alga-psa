@@ -182,7 +182,7 @@ const UserManagement = (): React.JSX.Element => {
   const [invitationSettingsReadable, setInvitationSettingsReadable] = useState(true);
   const { isSolo } = useTier();
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
-  const soloMspLimitMessage = 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.';
+  const soloMspLimitMessage = t('users.messages.error.soloPlanLimit', { defaultValue: 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.' });
   // Seat state as the server's own seat checks answer it, never recomputed here.
   // An invitation also counts pending invitations, so it is refused first.
   const mspSeatLimitReached = portalType === 'msp' && seatAvailability?.inviteRefusal === 'LICENSE_LIMIT_REACHED';
@@ -1121,7 +1121,7 @@ const UserManagement = (): React.JSX.Element => {
                 ? t('users.actions.createUser')
                 : portalType === 'client'
                   ? t('users.actions.sendInvitation')
-                  : t('users.actions.sendTeamInvitation', { defaultValue: 'Send Invitation' })}
+                  : t('users.actions.sendTeamInvitation', { defaultValue: 'Send invitation' })}
           </Button>
           <Button
             id={`cancel-new-${portalType}-user-btn`}
@@ -1290,7 +1290,7 @@ const UserManagement = (): React.JSX.Element => {
               <div className="mb-4 border rounded-lg p-4 space-y-3">
                 <div>
                   <h4 className="text-sm font-medium">
-                    {t('users.invitations.title', { defaultValue: 'Pending Invitations' })}
+                    {t('users.invitations.title', { defaultValue: 'Pending invitations' })}
                   </h4>
                   <p className="text-sm text-muted-foreground">
                     {t('users.invitations.description', { defaultValue: "Invited team members who haven't set up their account yet." })}

@@ -17,8 +17,6 @@
     "refresh": "Odśwież",
     "remove": "Usuń",
     "reset": "Resetuj",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "success": "Sukces",
     "update": "Aktualizuj",
     "yes": "Tak",
@@ -158,7 +156,7 @@
       "service": "Usługa",
       "clientPlaceholder": "Filtruj według klienta",
       "servicePlaceholder": "Filtruj według usługi",
-      "allClients": "Wszyscy Klienci",
+      "allClients": "Wszyscy klienci",
       "allServices": "Wszystkie usługi"
     },
     "table": {
@@ -373,9 +371,6 @@
       "remove": "Usuń",
       "addSelectedServices": "Dodaj wybrane usługi",
       "addSelectedServicesWithCount": "Dodaj wybrane usługi ({{count}})",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj"
     },
     "navigationDialog": {
@@ -471,6 +466,7 @@
     "toast": {
       "created": "Utworzono partię eksportu księgowego",
       "executing": "Rozpoczęto wykonywanie wsadowe",
+      "copiesOmitted": "Pole kopii na fakturach QuickBooks jest pełne. Nie dodano: {{emails}}",
       "loadBatchesError": "Nie udało się załadować partii eksportu księgowego",
       "loadDetailError": "Nie udało się załadować szczegółów partii",
       "createError": "Nie udało się utworzyć partii eksportu",
@@ -530,7 +526,8 @@
     "loading": "Ładowanie podglądu szablonu...",
     "errorPrefix": "Błąd:",
     "empty": "Wybierz fakturę i szablon do podglądu.",
-    "frameTitle": "Podgląd faktury"
+    "frameTitle": "Podgląd faktury",
+    "renderFailed": "Nie udało się wyrenderować szablonu za pomocą Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -573,8 +570,7 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saveQuantity": "Zapisz ilość",
-      "saving": "Zapisywanie..."
+      "saveQuantity": "Zapisz ilość"
     },
     "errors": {
       "saveFailed": "Nie udało się zaktualizować ilości. Spróbuj ponownie."
@@ -670,7 +666,8 @@
       "otherClientLocations": "Odmowa uprawnień: brak dostępu do lokalizacji innego klienta",
       "clientPortalUnavailable": "Odmowa uprawnień: operacja niedostępna w portalu klienta",
       "resolveCurrency": "Odmowa uprawnień: nie można ustalić waluty rozliczeniowej klienta",
-      "clientBillingAccess": "Odmowa uprawnień: nie masz dostępu do rozliczeń tego klienta."
+      "clientBillingAccess": "Odmowa uprawnień: nie masz dostępu do rozliczeń tego klienta.",
+      "exportExecute": "Odmowa uprawnień: wymagane uprawnienie wykonywania eksportów księgowych"
     },
     "context": {
       "tenantNotFound": "Nie znaleziono organizacji",
@@ -816,6 +813,20 @@
       "itemNotFound": "Ta pozycja już nie istnieje.",
       "alreadyInvoiced": "Ta pozycja została już zafakturowana.",
       "contractLineNotFound": "Ta linia umowy już nie istnieje."
+    },
+    "rateReview": {
+      "previewFailed": "Nie udało się wczytać stawek do przeglądu. Spróbuj ponownie.",
+      "lineNotFound": "Nie znaleziono linii umowy lub jest ona szablonem.",
+      "linePreviewFailed": "Nie udało się sprawdzić stawki linii. Spróbuj ponownie.",
+      "applyFailed": "Nie udało się zastosować przeglądu stawek. Nie wprowadzono żadnych zmian.",
+      "resetFailed": "Nie udało się zresetować stawki linii. Nie wprowadzono żadnych zmian."
+    },
+    "rollout": {
+      "usageFailed": "Nie udało się wczytać informacji o korzystaniu z usługi. Spróbuj ponownie.",
+      "invalidRate": "Nowa stawka musi być kwotą nieujemną.",
+      "serviceNotFound": "Nie znaleziono usługi.",
+      "previewFailed": "Nie udało się wyświetlić podglądu zmiany ceny. Spróbuj ponownie.",
+      "applyFailed": "Nie udało się zapisać zmiany ceny. Nie wprowadzono żadnych zmian."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1054,7 +1065,32 @@
     },
     "errors": {
       "title": "Nie udało się wykonać czynności",
-      "generic": "Nie udało się wykonać czynności AlgaPay. Spróbuj ponownie."
+      "generic": "Nie udało się wykonać czynności AlgaPay. Spróbuj ponownie.",
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "permissionDenied": "Odmowa uprawnień: wymagany jest dostęp do rozliczeń lub operacji AlgaPay.",
+      "readPermissionDenied": "Odmowa uprawnień: wymagane uprawnienie odczytu faktur lub rozliczeń.",
+      "invalidQuery": "Nieprawidłowe parametry zapytania o operacje.",
+      "invalidInvoice": "Nieprawidłowy identyfikator faktury.",
+      "resolutionNoteRequired": "Podaj notatkę o rozwiązaniu przed rozwiązaniem tej rozbieżności.",
+      "clientScopeDenied": "Odmowa uprawnień: nie masz dostępu do tego klienta.",
+      "discrepancyAccessDenied": "Odmowa uprawnień: nie masz dostępu do tej rozbieżności.",
+      "tenantDiscrepancyAccessDenied": "Odmowa uprawnień: nie masz dostępu do rozbieżności dotyczących całej organizacji.",
+      "resolvePermissionDenied": "Odmowa uprawnień: do rozwiązywania rozbieżności wymagane jest uprawnienie aktualizacji rozliczeń lub zarządzania operacjami AlgaPay.",
+      "discrepancyNotFound": "Nie znaleziono rozbieżności w uzgodnieniu.",
+      "invoiceNotFound": "Nie znaleziono faktury.",
+      "alreadyResolved": "Ta rozbieżność w uzgodnieniu została już rozwiązana.",
+      "resolveFailed": "Nie udało się rozwiązać rozbieżności w uzgodnieniu.",
+      "refundFailed": "Nie udało się dodać zwrotu do kolejki.",
+      "refundPermissionDenied": "Odmowa uprawnień: do wykonywania zwrotów AlgaPay wymagane jest algapay:refund.",
+      "invalidRefundInput": "Podaj prawidłową dodatnią kwotę zwrotu i powód.",
+      "notDelegated": "Ta faktura nie jest delegowana do AlgaPay.",
+      "connectionUnavailable": "Połączenie z AlgaPay jest teraz niedostępne dla zwrotów.",
+      "refundsDisabled": "Zwroty nie są włączone dla tego połączenia sprzedawcy AlgaPay.",
+      "missingRefundGrant": "Połączenie z AlgaPay nie ma uprawnienia refunds:write.",
+      "paymentNotFound": "Na tej fakturze nie znaleziono rozliczonej płatności AlgaPay o tym numerze referencyjnym.",
+      "currencyMismatch": "Waluta płatności nie zgadza się z walutą faktury i wymaga ręcznej weryfikacji.",
+      "openDisputeBlocksRefund": "Nie można zwrócić płatności, gdy trwa otwarty spór.",
+      "refundExceedsRemaining": "Kwota zwrotu przekracza pozostałe saldo możliwe do zwrotu dla tej płatności."
     },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",
@@ -1085,7 +1121,8 @@
       "oldestStuck": "Najwyższy wiek:",
       "discrepancies": "Rozbieżności",
       "openReview": "otwarte do weryfikacji",
-      "quarantinedEvents": "zdarzenia w kwarantannie"
+      "quarantinedEvents": "zdarzenia w kwarantannie",
+      "sequence": "Nr sekw. {{sequence}}"
     },
     "feeLedger": {
       "title": "Osobne sumy opłat AlgaPay",
@@ -1121,7 +1158,8 @@
         "failed": "Nieudane",
         "returned": "Odrzucone",
         "disputed": "Sporne",
-        "refunded": "Zwrócone"
+        "refunded": "Zwrócone",
+        "ariaLabel": "Filtry statusu inkasa"
       },
       "status": {
         "upcoming": "Nadchodzące",
@@ -1149,6 +1187,10 @@
       "actions": {
         "refund": "Zwróć środki",
         "withdraw": "Wycofaj"
+      },
+      "methods": {
+        "achDebit": "Polecenie zapłaty ACH",
+        "card": "Karta"
       }
     },
     "payouts": {
@@ -1178,7 +1220,7 @@
       "columns": {
         "reference": "Wypłata",
         "status": "Status",
-        "arrival": "Wpływ / Wypłacono",
+        "arrival": "Wpływ / wypłacono",
         "gross": "Brutto",
         "fees": "Opłaty",
         "net": "Netto",
@@ -1200,19 +1242,37 @@
       "resolveDialogBody": "Opisz, jak konflikt został sprawdzony i rozstrzygnięty. Wcześniejsza historia oraz zapisy księgowe pozostają niezmienne.",
       "resolveNoteLabel": "Notatka z rozstrzygnięcia",
       "resolveNotePlaceholder": "np. Potwierdzono zwrot płatności w błędnej walucie w konsoli sprzedawcy",
-      "resolving": "Zapisywanie...",
       "confirmResolve": "Oznacz jako rozstrzygnięte",
       "filters": {
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte",
-        "all": "Wszystkie"
+        "all": "Wszystkie",
+        "ariaLabel": "Filtry statusu kolejki weryfikacji"
       },
       "status": {
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte"
       },
       "kinds": {
-        "all": "Wszystkie typy konfliktów"
+        "all": "Wszystkie typy konfliktów",
+        "currency": "Niezgodność waluty",
+        "identity": "Niezgodność tożsamości",
+        "balance": "Konflikt salda",
+        "overpayment": "Nadpłata",
+        "non_payable_invoice": "Faktura niepodlegająca zapłacie",
+        "reversal_mismatch": "Niezgodność wycofania płatności",
+        "payout_failed": "Wypłata nie powiodła się",
+        "dispute_opened": "Otwarto spór",
+        "other": "Inny konflikt"
+      },
+      "actions": {
+        "detected": "Wykryto",
+        "staffResolved": "Rozwiązano przez personel",
+        "disputeOpened": "Otwarto spór",
+        "disputeWon": "Wygrano spór",
+        "disputeLost": "Przegrano spór",
+        "payoutFailed": "Wypłata nie powiodła się",
+        "payoutPaid": "Wypłata zrealizowana"
       }
     },
     "refund": {
@@ -1233,24 +1293,143 @@
       "reasonPlaceholder": "np. Częściowy kredyt SLA zatwierdzony dla klienta",
       "ledgerNotice": "Pierwotne zapisy płatności są zachowywane. Zapis korygujący zwrotu zostanie zaksięgowany po potwierdzeniu rozliczenia przez AlgaPay.",
       "queued": "Żądanie zwrotu przesłano do AlgaPay.",
-      "error": "Nie udało się przesłać żądania zwrotu."
+      "error": "Nie udało się przesłać żądania zwrotu.",
+      "paymentOption": "{{paymentId}} — pozostało {{amount}}"
     }
   },
   "marketplaceIssues": {
     "accessDeniedDescription": "Nie masz uprawnień do przeglądania kolejki problemów rozliczeniowych Marketplace.",
     "actions": {
-      "refresh": "Odśwież"
+      "refresh": "Odśwież",
+      "history": "Historia ({{entries}})",
+      "map": "Zmapuj",
+      "retry": "Ponów",
+      "acknowledge": "Potwierdź",
+      "resolve": "Rozwiąż",
+      "inspectSource": "Sprawdź źródło",
+      "openContract": "Otwórz umowę"
     },
     "description": "Porównuj ilości zakupione, przypisane/zużyte i rozliczone w umowie w zgodnych okresach, naprawiaj niezmapowane pozycje i rozwiązuj blokady bez wpływu na pozostałych klientów.",
+    "empty": {
+      "issues": "Żadne wyjątki rozliczeniowe wymagające działania nie pasują do bieżących filtrów.",
+      "reviews": "Brak niezmapowanych lub niejednoznacznych pozycji wymagających przeglądu.",
+      "variances": "Brak oczekiwanych odchyleń i niewykorzystanej pojemności puli w aktywnych okresach."
+    },
     "errors": {
-      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych Marketplace."
+      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych marketplace.",
+      "historyLoadFailed": "Nie udało się załadować historii problemu.",
+      "acknowledgeFailed": "Nie udało się potwierdzić problemu.",
+      "resolveFailed": "Nie udało się rozwiązać problemu.",
+      "retryFailed": "Nie udało się ponowić uzgodnienia.",
+      "mapTargetUnknown": "Nie można ustalić celu mapowania dla tego problemu.",
+      "mapFailed": "Nie udało się zastosować naprawy mapowania."
+    },
+    "filters": {
+      "searchPlaceholder": "Szukaj według klienta, umowy, produktu lub pozycji...",
+      "statusLabel": "Filtr statusu problemu",
+      "severityLabel": "Filtr ważności problemu",
+      "openAndAcknowledged": "Otwarte i potwierdzone",
+      "openOnly": "Tylko otwarte",
+      "acknowledgedOnly": "Tylko potwierdzone",
+      "resolvedOnly": "Tylko rozwiązane",
+      "allStatuses": "Wszystkie statusy",
+      "allSeverities": "Wszystkie poziomy ważności",
+      "blockingHolds": "Blokady",
+      "warnings": "Ostrzeżenia"
+    },
+    "history": {
+      "title": "Historia problemu",
+      "titleFor": "Historia problemu — {{client}} · {{product}}",
+      "summary_one": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} raz",
+      "summary_few": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} razy",
+      "summary_many": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} razy",
+      "summary_other": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} razy",
+      "loading": "Ładowanie chronologicznej historii problemu...",
+      "actor": "Wykonane przez: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Otwarto",
+      "acknowledged": "Potwierdzono",
+      "resolved": "Rozwiązano",
+      "reopened": "Otwarto ponownie"
+    },
+    "issue": {
+      "acknowledgedBanner": "Potwierdzone przez: {{actor}}, {{date}}: „{{reason}}”",
+      "acknowledgedHeldBanner": "Potwierdzone przez: {{actor}}, {{date}}: „{{reason}}” — Blokada rozliczeń pozostaje aktywna; potwierdzenie nie uzupełnia kosztu ani nie autoryzuje wstrzymanej opłaty.",
+      "assignedUsage": "Przypisane / zużycie",
+      "billed": "Rozliczone",
+      "billingHold": "Blokada rozliczeń",
+      "contractLink": "Umowa: {{name}}",
+      "contracted": "Według umowy",
+      "derivedRate": "Stawka pochodna",
+      "draft": "Szkic {{number}}",
+      "draftWithAmount": "Szkic {{number}} ({{amount}})",
+      "firstOccurred_few": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpienia)",
+      "firstOccurred_many": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpień)",
+      "firstOccurred_one": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpienie)",
+      "firstOccurred_other": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpienia)",
+      "heldDerivedCharge": "Wstrzymana opłata pochodna",
+      "operator": "użytkownik",
+      "period": "Okres: {{start}} – {{end}}",
+      "procured": "Zakupione",
+      "reopened": "Ponownie otwarto {{times}}×",
+      "resolvedBanner": "Rozwiązane przez: {{actor}}, {{date}}: „{{reason}}”",
+      "resolvedKindBanner": "Rozwiązane ({{kind}}) przez: {{actor}}, {{date}}: „{{reason}}”",
+      "sourceEvidence": "Dane źródłowe ({{source}})",
+      "sourceFallback": "Źródło",
+      "system": "system"
+    },
+    "issueCodes": {
+      "over_allocated": "Nadmierne przypisanie",
+      "billed_quantity_variance": "Odchylenie rozliczonej ilości",
+      "conflicting_identity_claim": "Sprzeczne przypisanie tożsamości",
+      "unallocated_pool_assignment": "Nierozdzielone przypisanie z puli",
+      "missing_evidence": "Brak danych źródłowych",
+      "stale_evidence": "Nieaktualne dane źródłowe",
+      "incomplete_coverage": "Niepełne pokrycie",
+      "missing_price_evidence": "Brak danych o cenie",
+      "stale_price_evidence": "Nieaktualne dane o cenie",
+      "currency_mismatch": "Niezgodność waluty",
+      "ambiguous_cost_basis": "Niejednoznaczna podstawa kosztowa",
+      "unit_mismatch": "Niezgodność jednostki",
+      "overlapping_authority": "Nakładające się źródła nadrzędne"
     },
     "loading": "Ładowanie kolejki problemów rozliczeniowych...",
+    "mapDialog": {
+      "title": "Zmapuj pozycję",
+      "subjectTitle": "Zmapuj pozycję — {{name}}",
+      "offerTitle": "Zmapuj ofertę — {{name}}",
+      "submit": "Zapisz mapowanie i oceń ponownie",
+      "applying": "Stosowanie...",
+      "targetTypeLabel": "Typ celu mapowania",
+      "client": "Klient",
+      "sharedPool": "Współdzielona pula licencji",
+      "product": "Produkt",
+      "supplierOffer": "Oferta dostawcy",
+      "targetClient": "Klient docelowy",
+      "targetSupplierOffer": "Docelowa oferta dostawcy",
+      "targetProduct": "Produkt docelowy",
+      "selectTarget": "Wybierz cel...",
+      "noteLabel": "Notatka o rozwiązaniu (opcjonalnie)",
+      "notePlaceholder": "Zapisz, dlaczego wybrano to mapowanie...",
+      "help": "Zapisanie naprawia to mapowanie, ponownie przetwarza zachowane obserwacje i ocenia ponownie tylko powiązania i szkice objęte zmianą."
+    },
     "notices": {
       "acknowledged": "Problem potwierdzony. Aktywna blokada rozliczeń pozostaje w mocy do czasu naprawienia danych źródłowych.",
-      "mapped": "Mapowanie zaktualizowane. Ponownie oceniono {{evaluated}} powiązań i rozwiązano {{resolved}} problem(ów); pozostali klienci i szkice nie zostały zmienione.",
+      "mapped": "Mapowanie zaktualizowane. Ponownie oceniono: {{bindings}}. Usunięto: {{issues}}. Pozostali klienci i szkice nie zostały zmienione.",
+      "mappedBindings_few": "{{count}} powiązania objęte zmianą",
+      "mappedBindings_many": "{{count}} powiązań objętych zmianą",
+      "mappedBindings_one": "{{count}} powiązanie objęte zmianą",
+      "mappedBindings_other": "{{count}} powiązania objętego zmianą",
+      "mappedIssues_few": "{{count}} problemy",
+      "mappedIssues_many": "{{count}} problemów",
+      "mappedIssues_one": "{{count}} problem",
+      "mappedIssues_other": "{{count}} problemu",
       "resolved": "Problem rozwiązany i zapisany w historii audytu.",
-      "retryCleared": "Ponowienie zakończone: usunięto {{count}} problem(ów) po ponownej ocenie.",
+      "retryCleared_few": "Ponowienie zakończone: usunięto {{count}} problemy po ponownej ocenie.",
+      "retryCleared_many": "Ponowienie zakończone: usunięto {{count}} problemów po ponownej ocenie.",
+      "retryCleared_one": "Ponowienie zakończone: usunięto {{count}} problem po ponownej ocenie.",
+      "retryCleared_other": "Ponowienie zakończone: usunięto {{count}} problemu po ponownej ocenie.",
       "retryRefreshed": "Ponowienie zakończone: dane problemu zostały ponownie ocenione."
     },
     "proFeature": {
@@ -1258,11 +1437,97 @@
       "title": "Funkcja Enterprise Edition"
     },
     "readOnlyNotice": "Widok tylko do odczytu: możesz przeglądać problemy, linki do dowodów i historię audytu, ale do mapowania, ponawiania, potwierdzania i rozwiązywania wyjątków wymagane są uprawnienia edycji rozliczeń.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Potwierdź problem rozliczeniowy",
+      "resolveTitle": "Rozwiąż problem rozliczeniowy",
+      "confirmAcknowledge": "Zatwierdź potwierdzenie",
+      "confirmResolve": "Zatwierdź rozwiązanie",
+      "holdWarning": "Potwierdzenie zapisuje jedynie, że problem został sprawdzony. Nie usuwa aktywnych blokad rozliczeń, nie uzupełnia brakującego kosztu ani nie autoryzuje wstrzymanej opłaty pochodnej.",
+      "reasonLabel": "Powód (wymagany)",
+      "acknowledgePlaceholder": "Wyjaśnij, dlaczego ten wyjątek jest potwierdzany i jakie działania są jeszcze potrzebne...",
+      "resolvePlaceholder": "Wyjaśnij, jak rozwiązano ten wyjątek..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Usunięty przez uzgodnienie",
+      "mapping_repaired": "Naprawiono mapowanie",
+      "operator_resolved": "Rozwiązany przez użytkownika"
+    },
+    "reviewStatus": {
+      "unmapped": "Niezmapowane",
+      "ambiguous": "Niejednoznaczne",
+      "resolved": "Rozwiązane",
+      "dismissed": "Odrzucone"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Pozycja",
+        "kindStatus": "Rodzaj / status",
+        "sourceReason": "Źródło i powód",
+        "affected": "Umowy i szkice objęte zmianą",
+        "action": "Akcja"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Odnotowano {{times}}×",
+      "noneLinked": "Nic jeszcze nie powiązano",
+      "mappedTo": "Zmapowano na: {{target}}"
+    },
     "sections": {
       "actionable": "Wyjątki rozliczeniowe wymagające działania",
+      "actionableDescription": "Wyjątki, które blokują opłaty pochodne, wymagają uzupełnienia brakujących lub nieaktualnych danych albo wskazują na rozbieżności ilości lub cen.",
       "expectedVariances": "Oczekiwane rozbieżności i zwykła niewykorzystana pojemność puli",
-      "mappingReviews": "Niezmapowane i niejednoznaczne pozycje"
+      "expectedVariancesDescription": "Informacje o pozostałościach w pulach, zakontraktowanych minimach i przypisaniach samych kosztów. To normalne różnice operacyjne, a nie wyjątki rozliczeniowe wymagające działania ani blokady.",
+      "mappingReviews": "Niezmapowane i niejednoznaczne pozycje",
+      "mappingReviewsDescription": "Zmapuj niezmapowane lub niejednoznaczne oferty, konta, subskrypcje i pule bezpośrednio z kolejki. Ponownie oceniane są tylko powiązania i szkice objęte zmianą."
     },
-    "title": "Kolejka problemów rozliczeniowych Marketplace"
+    "severity": {
+      "blocking": "Blokujący",
+      "warning": "Ostrzeżenie"
+    },
+    "status": {
+      "open": "Otwarty",
+      "acknowledged": "Potwierdzony",
+      "resolved": "Rozwiązany"
+    },
+    "subjectKinds": {
+      "offer": "Oferta",
+      "account": "Konto",
+      "subscription_term": "Okres subskrypcji",
+      "pool": "Pula"
+    },
+    "summary": {
+      "openExceptions": "Otwarte wyjątki",
+      "blockingHolds": "Blokujące wstrzymania rozliczeń",
+      "acknowledgedHeld": "Potwierdzone (wstrzymane)",
+      "unmappedSubjects": "Niezmapowane / niejednoznaczne pozycje",
+      "expectedUnusedCapacity": "Oczekiwana niewykorzystana pojemność"
+    },
+    "title": "Kolejka problemów rozliczeniowych marketplace",
+    "varianceCodes": {
+      "expected_pool_residual": "Oczekiwana pozostałość w puli",
+      "expected_contracted_commitment": "Oczekiwane zobowiązanie umowne",
+      "expected_cost_only_attribution": "Oczekiwane przypisanie samych kosztów"
+    },
+    "variances": {
+      "columns": {
+        "item": "Klient / umowa / produkt",
+        "classification": "Klasyfikacja",
+        "quantities": "Zakupione a przypisane / pozostałość",
+        "period": "Okres",
+        "contract": "Umowa"
+      },
+      "procured": "Zakupione: {{quantity}}",
+      "assigned": "Przypisane: {{quantity}}",
+      "unusedPool": "Niewykorzystana pojemność puli: {{quantity}}"
+    }
+  },
+  "proFeature": {
+    "title": "Funkcja Pro",
+    "billingFeatures": "Zaawansowane funkcje rozliczeń wymagają planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "invoiceTemplates": "Niestandardowe szablony faktur wymagają planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "paymentProcessing": "Zaawansowane przetwarzanie płatności wymaga planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "billingReports": "Zaawansowane raporty rozliczeniowe wymagają planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "paymentProviders": "Integracja z dostawcą płatności (Stripe) jest dostępna w AlgaPSA Pro.",
+    "stripe": "Integracja płatności Stripe jest dostępna w AlgaPSA Pro.",
+    "paymentSettings": "Konfiguracja ustawień płatności jest dostępna w AlgaPSA Pro."
   }
 }

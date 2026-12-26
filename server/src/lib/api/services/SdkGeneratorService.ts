@@ -4,6 +4,8 @@
  * Supports HATEOAS link following and provides type-safe API clients
  */
 
+import { resolveAppUrl } from '@alga-psa/core/deploymentUrls';
+
 export interface SdkGenerationConfig {
   language: 'typescript' | 'javascript' | 'python' | 'java';
   packageName: string;
@@ -217,7 +219,7 @@ export class AlgaPSAClient {
 
   constructor(config: AlgaPSAClientConfig) {
     this.httpClient = new HttpClient({
-      baseUrl: config.baseUrl || 'https://algapsa.com',
+      baseUrl: config.baseUrl || '${resolveAppUrl()}',
       apiKey: config.apiKey,
       timeout: config.timeout || 30000,
       retries: config.retries || 3
@@ -1007,7 +1009,7 @@ import { AlgaPSAClient } from '${config.packageName}';
 
 const client = new AlgaPSAClient({
   apiKey: 'your-api-key-here',
-  baseUrl: 'https://algapsa.com' // optional
+  baseUrl: '${resolveAppUrl()}' // optional
 });
 
 // List teams
@@ -1072,7 +1074,7 @@ try {
 \`\`\`typescript
 const client = new AlgaPSAClient({
   apiKey: 'your-api-key',
-  baseUrl: 'https://algapsa.com',
+  baseUrl: '${resolveAppUrl()}',
   timeout: 30000,  // 30 seconds
   retries: 3       // retry failed requests 3 times
 });
@@ -1125,7 +1127,7 @@ MIT License - see LICENSE file for details.
 async function basicExample() {
   const client = new AlgaPSAClient({
     apiKey: process.env.ALGA_PSA_API_KEY!,
-    baseUrl: 'https://algapsa.com'
+    baseUrl: '${resolveAppUrl()}'
   });
 
   try {

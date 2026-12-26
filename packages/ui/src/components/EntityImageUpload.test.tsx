@@ -4,10 +4,13 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'react-hot-toast';
 import EntityImageUpload from './EntityImageUpload';
 
+const translations = vi.hoisted(() => ({ current: {} as Record<string, string> }));
+
 vi.mock('../lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
+  useTranslation: () => ({ t: (key: string, fallback?: string) => translations.current[key] ?? fallback ?? key }),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -307,7 +310,7 @@ describe('EntityImageUpload link an uploaded document', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Link Document' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link document' }));
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Pick document' }));
@@ -321,5 +324,87 @@ describe('EntityImageUpload link an uploaded document', () => {
     await waitFor(() => expect(onImageChange).toHaveBeenCalledWith(
       expect.stringContaining('/api/documents/view/linked?t='),
     ));
+  });
+});
+
+describe('EntityImageUpload edit button accessibility and theming', () => {
+  it('uses localized Change avatar label, stable id, and theme token for contact entities', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change avatar' });
+    expect(editBtn.getAttribute('id')).toBe('edit-contact-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change avatar');
+    expect(editBtn.className).toContain('text-[rgb(var(--color-text-700))]');
+    expect(editBtn.className).not.toContain('text-gray-700');
+  });
+
+  it('uses localized Change logo label and stable id for client entities', () => {
+    renderUpload('circle', {
+      entityType: 'client',
+      entityId: 'client-1',
+      entityName: 'Lotrasoft Inc.',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change logo' });
+    expect(editBtn.getAttribute('id')).toBe('edit-client-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change logo');
+  });
+
+  it('omits the edit button when canModify is false', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+      canModify: false,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Change avatar' })).toBeNull();
+  });
+});
+
+describe('EntityImageUpload success toasts', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear();
+    translations.current = {
+      'profile.imageUpload.uploadSuccess': 'Erfolgreich hochgeladen.',
+      'profile.imageUpload.deleteSuccess': 'Erfolgreich gelöscht.',
+    };
+  });
+
+  afterEach(() => {
+    translations.current = {};
+  });
+
+  it('shows the translated text after an upload, not the message of the action', async () => {
+    const uploadAction = vi.fn(async () => ({
+      success: true,
+      message: 'Avatar uploaded successfully.',
+      imageUrl: '/api/documents/view/mark',
+    }));
+    renderUpload('circle', { uploadAction });
+
+    await pickFile(new File(['png'], 'Logo.png', { type: 'image/png' }), { width: 512, height: 512 });
+
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['Erfolgreich hochgeladen.']]));
+  });
+
+  it('shows the translated text after a delete, not the message of the action', async () => {
+    const deleteAction = vi.fn(async () => ({ success: true, message: 'user image deleted successfully.' }));
+    renderUpload('circle', { deleteAction });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
+    fireEvent.click(document.querySelector('[data-automation-id="delete-client-image-button"]')!);
+    await act(async () => {
+      fireEvent.click(document.getElementById('delete-client-image-confirmation-dialog-confirm')!);
+    });
+
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['Erfolgreich gelöscht.']]));
   });
 });

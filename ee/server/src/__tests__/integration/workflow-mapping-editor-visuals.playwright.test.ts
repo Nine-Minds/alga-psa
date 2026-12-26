@@ -92,7 +92,7 @@ test('mapping editor visuals render correctly for action.call mapping panel', as
 
     const stepId = await addActionStep(page, workflowPage, 'create_ticket_from_email', 'create ticket');
 
-    const mappingLabel = page.getByText('Input Mapping');
+    const mappingLabel = page.getByText('Input mapping');
     await expect(mappingLabel).toBeVisible({ timeout: 15000 });
 
     await page.locator(`#add-mapping-${stepId}-title`).click();

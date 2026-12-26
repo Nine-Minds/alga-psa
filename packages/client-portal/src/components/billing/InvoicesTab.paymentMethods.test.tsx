@@ -27,7 +27,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
+  useTranslation: () => ({
+    t: (key: string, fallback?: string | { defaultValue?: string }) =>
+      (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? key,
+  }),
 }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: mocks.algaPayEnabled, loading: false, error: null, resolved: mocks.algaPayResolved }),
@@ -93,14 +96,14 @@ describe('InvoicesTab Pay Now controls by invoice payment method', () => {
   it.each(['check', 'bank_transfer'])('omits Pay Now from the invoice menu and details for %s', async (method) => {
     await renderInvoice(method);
 
-    expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
     expect(document.querySelector('[id^="pay-invoice-"]')).toBeNull();
   });
 
   it('retains Pay Now for Credit Card invoices in the menu and details', async () => {
     await renderInvoice('credit_card');
 
-    await waitFor(() => expect(screen.getAllByText('Pay Now')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Pay now')).toHaveLength(2));
     expect(document.querySelector('#pay-invoice-INV-001')).toBeInTheDocument();
     expect(document.querySelector('#pay-invoice-INV-001-menu-item')).toBeInTheDocument();
     expect(mocks.getContexts).not.toHaveBeenCalled();
@@ -109,7 +112,7 @@ describe('InvoicesTab Pay Now controls by invoice payment method', () => {
   it('preserves Pay Now for invoices with no payment-method snapshot', async () => {
     await renderInvoice(null);
 
-    await waitFor(() => expect(screen.getAllByText('Pay Now')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Pay now')).toHaveLength(2));
   });
 });
 
@@ -124,9 +127,9 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     mocks.getContexts.mockReturnValueOnce(new Promise((_, reject) => { rejectLookup = reject; }));
     render(<InvoicesTab formatCurrency={String} formatDate={String} />);
     await waitFor(() => expect(document.querySelector('#view-invoice-INV-001-menu-item')).toBeInTheDocument());
-    expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
     await act(async () => rejectLookup(new Error('Lookup unavailable')));
-    expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
 
     mocks.getContexts.mockResolvedValueOnce({
       'invoice-1': { delegated: false, canPay: false, autopay: null },
@@ -137,6 +140,25 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     expect(document.querySelector('[id^="pay-invoice-INV-001"]')).toBeNull();
   });
 
+  it('keeps a voided invoice closed even if its payment context is still eligible', async () => {
+    mocks.algaPayEnabled = true;
+    mocks.getClientInvoices.mockResolvedValue([{ ...invoice('credit_card'), status: 'cancelled' }]);
+    mocks.getContexts.mockResolvedValue({
+      'invoice-1': {
+        delegated: true,
+        canPay: true,
+        autopay: { active: true, exceedsCap: true, capApproved: false },
+      },
+    });
+
+    render(<InvoicesTab formatCurrency={String} formatDate={String} />);
+    await screen.findByText('invoice preview');
+    await waitFor(() => expect(mocks.getContexts).toHaveBeenCalledWith({ invoiceIds: ['invoice-1'] }));
+    expect(screen.getAllByText('Voided – not payable')).toHaveLength(2);
+    expect(document.querySelector('[id^="pay-invoice-"]')).toBeNull();
+    expect(document.querySelector('[id^="approve-algapay-invoice-"]')).toBeNull();
+  });
+
   it('ignores an older success after a newer response blocks Pay in the menu and detail', async () => {
     mocks.algaPayEnabled = true;
     let resolveOlder!: (value: unknown) => void;
@@ -145,12 +167,12 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     const ready = { delegated: true, canPay: true, autopay: null };
     mocks.getContexts.mockResolvedValueOnce({ 'invoice-1': ready });
     fireEvent.focus(window);
-    await waitFor(() => expect(screen.getAllByText('Pay Now')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Pay now')).toHaveLength(2));
 
     mocks.getContexts.mockResolvedValueOnce({ 'invoice-1': { ...ready, canPay: false } });
     fireEvent.focus(window);
     await act(async () => resolveOlder({ 'invoice-1': ready }));
-    expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
   });
 
   it('verifies 201 invoices in bounded batches and preserves the successful batch when another fails', async () => {
@@ -176,7 +198,7 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     fireEvent.focus(window);
     await waitFor(() => expect(document.querySelector('#pay-invoice-ROW-199-menu-item')).toBeInTheDocument());
     expect(mocks.getContexts.mock.calls.map(([{ invoiceIds }]) => invoiceIds.length)).toEqual([200, 1, 200, 1]);
-    expect(screen.getAllByText('Pay Now')).toHaveLength(3);
+    expect(screen.getAllByText('Pay now')).toHaveLength(3);
   });
 });
 

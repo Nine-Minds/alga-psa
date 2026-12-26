@@ -126,6 +126,13 @@ describe('read-only full-transfer preflight', () => {
     }
   });
 
+  it('still accepts a package from before document folders named their record', async () => {
+    const report = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [{ package_record_id: 'not-carried:details:document_folders', reason: 'deferred',
+      detail: 'document_folders: the records travel without additional fields.' }] }), randomUUID());
+    expect(report.notCarried).toEqual(['document_folders: the records travel without additional fields.']);
+    expect(report.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(false);
+  });
+
   it('refuses a role whose name the destination reserves, and nothing that only resembles it', async () => {
     const role = { package_record_id: 'r', source_record_id: 'r', external_identifier_namespace: 'alga:source', name: ' seat technician ', internal: 1, external: 0 };
     for (const [row, blocked] of [[role, true], [{ ...role, name: 'Technician' }, false], [{ ...role, internal: 0, external: 1 }, false]] as const) {
@@ -142,7 +149,7 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.8.0' });
+    const path = await pkg({ format_version: '2.10.0' });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

@@ -3,17 +3,44 @@ import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
-import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
-import { jsonReferenceDocuments } from '../workspaceJsonReferences';
-import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
+import '../unregisteredTables';
+import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
+import { isParentScoped } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
+import { folderRuleEntityType } from './documentTargetTypes';
+import { nativeOwnerType, settleFolder } from './documentFolders';
+import { matchSeededRow } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
+
+/** A JSON value as its native column takes it: the driver binds an array itself, and an array column refuses a JSON string. */
+export function nativeJson(value: unknown, columnType: string | undefined): unknown {
+  const document = JSON.parse(String(value));
+  if (columnType !== 'ARRAY') return JSON.stringify(document);
+  if (!Array.isArray(document)) throw new Error('Expected a list of values');
+  return document;
+}
+
+/**
+ * Packages before 2.9 do not say which purchase or period brought a contract's prepaid block, and the
+ * database takes no such block. The hours matter more: the purchase is made up from the block itself.
+ */
+export function unnamedPurchase(block: Record<string, any>): Record<string, unknown> | undefined {
+  if (block.source_type !== 'contract' || block.issuance_id || block.service_period_record_id) return undefined;
+  return { issuance_id: randomUUID(), contract_line_id: block.contract_line_id, client_contract_id: block.client_contract_id, client_id: block.client_id, trigger_kind: 'manual', status: 'invoiced',
+    due_date: String(block.valid_from ?? block.purchased_at ?? block.created_at ?? new Date().toISOString()).slice(0, 10), invoice_id: block.source_invoice_id, invoice_charge_id: block.source_invoice_charge_id,
+    block_minutes: block.total_minutes, block_price: block.purchase_amount, currency_code: block.currency_code };
+}
+
+/** Rows whose `revision_id` may be a revision of either kind, or of none any more. */
+export const NAMES_A_REVISION: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(['unit_pricing_revision_history', 'unit_adjustments', 'unit_adjustment_segments']);
 
 /** Create-only native projections of the neutral dictionary. No source IDs, credentials, execution
  * claims or provider bindings become native keys. The caller owns the transaction and identity ledger. */
@@ -24,17 +51,23 @@ class WorkspaceApplier implements EntityApplier {
     const mapping = WORKSPACE_MAPPING[this.entityType];
     const id = randomUUID();
     const transfer = context.targetPolicies?.transfer;
-    if (!transfer && AMP_BILLING_TABLES.includes(this.entityType)) throw new Error('Billing requires a fresh transfer destination');
+    const billing = AMP_BILLING_TABLES.includes(this.entityType);
+    if (!transfer && billing) throw new Error('Billing requires a fresh transfer destination');
+    const info = await trx(mapping.table).columnInfo();
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
+    const documents = jsonReferenceDocuments(this.entityType);
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
       if (field.deferred) continue;
-      // Names records that may not exist yet; written with the deferred references.
-      if (value != null && jsonReferenceDocuments(this.entityType).includes(column)) continue;
-      // A historical null must not become today's default on a transfer.
+      if (value != null && documents.includes(column)) {
+        // Names records that may not exist yet; written with the deferred references. A row nobody may change has them now.
+        if (IMMUTABLE_ENTITIES.has(this.entityType)) native[nativeColumn] = JSON.stringify(await nativeJsonDocument(trx, context, column, value));
+        continue;
+      }
+      // A historical null must not become today's default on a transfer. Several typed references can share one column.
       if (value == null) {
-        if (transfer && AMP_BILLING_TABLES.includes(this.entityType)) native[nativeColumn] = null;
+        if (transfer && billing) native[nativeColumn] ??= null;
         continue;
       }
       if (field.kind === 'reference') {
@@ -42,19 +75,30 @@ class WorkspaceApplier implements EntityApplier {
         if (!resolved) throw new Error(`Unapplied dependency: ${this.entityType}.${column}`);
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
-      // A native integer array, not a JSON document: the driver binds the array
-      // itself, and a JSON string would be refused by the column.
-      else if (field.kind === 'json' && nativeColumn === 'credit_expiration_notification_days') native[nativeColumn] = JSON.parse(String(value));
-      else if (field.kind === 'json') native[nativeColumn] = JSON.stringify(JSON.parse(String(value)));
+      else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
       else native[nativeColumn] = value;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
     if (payload.created_at != null) native.created_at = payload.created_at;
     if (payload.updated_at != null) native.updated_at = payload.updated_at;
     const own = tenantDb(trx, context.tenant);
+    const origin = AMP_SOURCE_REFERENCES[this.entityType];
+    if (origin && Object.values(origin.columns).some(column => payload[column] != null && column !== origin.columns[String(payload[origin.kindColumn])])) {
+      throw new Error(`${this.entityType} names a record of another kind than its ${origin.kindColumn}`);
+    }
+    const layouts = LAYOUT_CHOICES[this.entityType];
+    if (layouts && payload.standard_layout_code != null) {
+      native[(mapping.columns as Record<string, string>).layout_package_record_id] = await builtInLayoutId(own, layouts, payload.standard_layout_code);
+    }
     if (this.entityType === 'workspaces') {
       const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
-      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency, ...policy.defaults });
+      if (policy?.currency) {
+        const settings = { default_currency_code: policy.currency, ...policy.defaults };
+        const insert = own.table('default_billing_settings').insert({ tenant: context.tenant, ...settings });
+        // Setup may have saved these already. What names another record is restored once those records are.
+        await (context.admittedBy ? insert.onConflict('tenant').merge({ ...settings, credit_eligible_service_type_ids: null,
+          ...Object.fromEntries(Object.keys(tenantBillingDefaultReferences).map(column => [column, null])) }) : insert);
+      }
       if (policy?.taxSource) {
         // Inherited tax policy, not a provider binding: a source that priced
         // externally by default must not quietly become internal-tax billing.
@@ -71,7 +115,10 @@ class WorkspaceApplier implements EntityApplier {
           initial_value: sequence.initial_value, last_number: sequence.last_number })
           .onConflict(['tenant', 'entity_type']).merge();
       }
-      await own.table('tenants').update({ phone_number: payload.phone ?? null, industry: payload.industry ?? null });
+      const profile = { phone_number: payload.phone ?? null, industry: payload.industry ?? null };
+      await own.table('tenants').update(context.admittedBy
+        ? { phone_number: trx.raw('coalesce(?, phone_number)', [profile.phone_number]), industry: trx.raw('coalesce(?, industry)', [profile.industry]) }
+        : profile);
       return { targetEntityType: 'tenants', targetEntityId: context.tenant, matchedExisting: true };
     }
     if (this.entityType === 'checklist_rules') native.is_enabled = false;
@@ -101,6 +148,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'project_phases') { native.wbs_code = id; native.status ??= 'pending'; native.order_number ??= 0; }
     if (this.entityType === 'project_states') { native.display_order ??= 0; native.is_standard = false; }
     if (this.entityType === 'work_items') native.wbs_code = id;
+    if (this.entityType === 'document_text') { native.created_by_id ??= context.actorUserId; native.updated_by_id = native.created_by_id; }
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
@@ -121,7 +169,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'document_links' || this.entityType === 'asset_links') {
       const targetType = String(payload.target_type) as AmpEntityType;
       const target = await context.resolveReference(trx, targetType, String(payload.target_id));
-      const nativeType = linkedEntityType(targetType);
+      const nativeType = await nativeOwnerType(trx, context, targetType, String(payload.target_id));
       if (!target || !nativeType) throw new Error('Document association has no supported applied owner');
       native.entity_id = target; native.entity_type = nativeType;
     }
@@ -147,8 +195,17 @@ class WorkspaceApplier implements EntityApplier {
       } else { native.status = 'cancelled'; native.is_recurring = false; }
     }
     if (this.entityType === 'software') native.normalized_name = String(native.name).trim().toLowerCase();
+    // Spaces run together, as when a label is typed on a contact.
+    if (this.entityType === 'contact_phone_labels' || this.entityType === 'contact_email_labels') native.normalized_label = String(native.label).trim().replace(/\s+/g, ' ').toLowerCase();
     if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
+    // The revision was deleted at the source, and the column takes no empty value: the row names itself, as `reconcileTransfer` expects.
+    if (NAMES_A_REVISION.has(this.entityType)) native.revision_id ??= id;
+    const purchase = this.entityType === 'hour_blocks' ? unnamedPurchase(native) : undefined;
+    if (purchase) {
+      await own.table('contract_line_block_issuances').insert({ tenant: context.tenant, ...purchase });
+      native.issuance_id = purchase.issuance_id;
+    }
     // Hold recurring assignment generation until the operator activates the reviewed tenant.
     if (this.entityType === 'client_contracts') native.is_active = false;
     if (this.entityType === 'meeting_artifacts') native.provider_artifact_id = `amp-history:${id}`;
@@ -182,15 +239,32 @@ class WorkspaceApplier implements EntityApplier {
       native.file_name = id; native.storage_path = storagePath; native.file_size = Number(content.size);
       native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id ??= context.actorUserId; native.is_deleted = false;
     }
+    if (this.entityType === 'document_folders') {
+      const settled = await settleFolder(trx, context, id, payload, native);
+      if (settled) return settled;
+    }
+    if (context.admittedBy) {
+      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload);
+      if (settled) return settled;
+    }
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
     // business columns are inserted; schema metadata is used solely for optional timestamp support.
-    const info = await trx(mapping.table).columnInfo();
     if (!info.created_at) delete native.created_at;
     if (!info.updated_at) delete native.updated_at;
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
-    if (info.created_by && native.created_by == null) native.created_by = context.actorUserId;
-    await own.table(mapping.table).insert(this.entityType === 'projects'
+    // A record that carries its own author and has none stays without one.
+    if (info.created_by && native.created_by == null && !(billing && 'created_by' in native)) native.created_by = context.actorUserId;
+    if (isParentScoped(mapping.table)) {
+      delete native.tenant;
+      await own.insertParentScoped(mapping.table, native);
+    } else await own.table(mapping.table).insert(this.entityType === 'projects'
       ? await projectInsertWithCompletion(trx, context.tenant, native) : native);
+    if (purchase) await own.table('contract_line_block_issuances').where({ issuance_id: purchase.issuance_id }).update({ block_id: id });
+    if (this.entityType === 'quote_items' && native.image_file_id) {
+      // As the product marks a picture a quote took: it outlives the document it came from.
+      await own.table('external_files').where({ file_id: native.image_file_id })
+        .update({ metadata: trx.raw(`coalesce(metadata, '{}'::jsonb) || '{"kept_for_quotes": true}'::jsonb`) });
+    }
     if (this.entityType === 'contract_line_service_configs') {
       for (const { table, rows } of pricingRows(payload.extension_json)) {
         if (rows.length) await own.table(table).insert(rows.map(row => ({ ...row, tenant: context.tenant, config_id: id })));

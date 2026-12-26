@@ -523,6 +523,7 @@ const PHASE_DELETION_WRITES: readonly ProjectDeletionWrite[] = [
   { resource: 'task_resources' },
   { resource: 'project_task_comments' },
   { resource: 'project_task_comment_reactions' },
+  { resource: 'tag_mappings' },
   { resource: 'project_staging_lines', fields: ['task_id', 'status', 'released_at', 'released_by', 'updated_at'] },
   { resource: 'staging_containers', fields: ['task_id', 'status', 'sealed_at', 'sealed_by', 'updated_at'] },
   { resource: 'staging_container_members' },
@@ -1597,7 +1598,6 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
         const denied = await checkPermission(user, 'project', 'delete', knex);
         if (denied) return denied;
 
-        let projectIdForEvent: string | null = null;
         await withTransaction(knex, async (trx: Knex.Transaction) => {
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
@@ -1624,22 +1624,19 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
                     { resource: 'project_task_dependencies' },
                 ]);
             }
-            projectIdForEvent = projectId;
-            await ProjectModel.deletePhase(trx, tenant, phaseId);
-        });
-
-        if (projectIdForEvent) {
-            await publishEvent({
+            await ProjectModel.deletePhase(trx, tenant, phaseId, { userId: user.user_id });
+            // Queued after the deletes, so the phase is announced once its tasks are.
+            registerAfterCommit(trx, () => publishEvent({
                 eventType: 'PROJECT_PHASE_DELETED',
                 payload: {
                     tenantId: tenant,
-                    projectId: projectIdForEvent,
+                    projectId,
                     phaseId,
                     userId: user.user_id,
                     timestamp: new Date().toISOString(),
                 }
-            });
-        }
+            }), 'PROJECT_PHASE_DELETED');
+        });
     } catch (error) {
         console.error('Error deleting project phase:', error);
         const expected = projectActionErrorFrom(error);
@@ -2329,7 +2326,8 @@ export const deleteProject = withAuth(async (
         // inside the wrapper's transaction.
         await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'delete');
 
-        const result = await deleteEntityWithValidation('project', projectId, knex, tenant, async (trx, tenantId) => {
+        // withTransaction owns the commit, so each deleted task is announced after it and before the project.
+        const result = await withTransaction(knex, (outer) => deleteEntityWithValidation('project', projectId, outer, tenant, async (trx, tenantId) => {
             const phaseIds = await tenantScopedTable(trx as Knex.Transaction, 'project_phases', tenantId)
                 .where({ project_id: projectId })
                 .pluck('phase_id') as string[];
@@ -2383,8 +2381,8 @@ export const deleteProject = withAuth(async (
                 .where({ setting_name: projectKanbanHiddenStatusesKey(projectId) })
                 .delete();
 
-            await ProjectModel.delete(trx, tenantId, projectId);
-        });
+            await ProjectModel.delete(trx, tenantId, projectId, { userId: user.user_id });
+        }));
 
         const response = {
             ...result,
@@ -2764,7 +2762,7 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
                 }
                 assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_tasks', Object.keys(task).filter((field) => field !== 'wbs_code'));
             }
-            await ProjectModel.updateStructure(trx, tenant, projectId, persistenceUpdates);
+            await ProjectModel.updateStructure(trx, tenant, projectId, persistenceUpdates, { userId: user.user_id });
         });
     } catch (error) {
         console.error('Error updating project structure:', error);

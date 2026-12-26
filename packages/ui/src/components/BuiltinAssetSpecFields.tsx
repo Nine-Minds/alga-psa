@@ -23,7 +23,7 @@ export function useBuiltinAssetTypeOptions(): SelectOption[] {
     ...Object.keys(BUILTIN_ASSET_SPEC_FIELDS).map((slug) => ({
       value: slug,
       label: t(`quickAddAsset.assetTypes.${slug}`, {
-        defaultValue: slug.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' '),
+        defaultValue: slug.charAt(0).toUpperCase() + slug.slice(1).replace(/_/g, ' '),
       }),
     })),
   ], [t]);

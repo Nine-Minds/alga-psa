@@ -2,7 +2,8 @@
 
 import crypto from 'node:crypto';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex } from '@alga-psa/db';
+import { isHeldForTenantImport } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import logger from '@alga-psa/core/logger';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { z } from 'zod';
@@ -25,7 +26,18 @@ import {
 } from '@/lib/webhooks/deliveryRetry';
 import { WEBHOOK_EVENT_NAMES, disallowedEventTypes } from '@/lib/webhooks/eventRegistry';
 import { unevaluableEventFilterReason } from '@/lib/webhooks/eventFilterValidation';
-import { webhookModel, type WebhookDeliveryRecord, type WebhookRecord } from '@/lib/webhooks/webhookModel';
+import {
+  WebhookManagedExternallyError,
+  assertWebhookOperationAllowed,
+  isTenantOwnedWebhook,
+  type WebhookOwnerKind,
+} from '@/lib/webhooks/ownerGuard';
+import {
+  webhookModel,
+  type WebhookDeliveryProfileName,
+  type WebhookDeliveryRecord,
+  type WebhookRecord,
+} from '@/lib/webhooks/webhookModel';
 import { payloadFieldsByEntitySchema } from '@/lib/webhooks/payloadFields';
 
 const webhookInputSchema = z.object({
@@ -83,7 +95,27 @@ export interface WebhookSettingsView {
   healthStatus: 'healthy' | 'failing' | 'disabled';
   createdAt: string;
   updatedAt: string;
+  ownerKind: WebhookOwnerKind;
+  ownerUserId: string | null;
+  /** Names are resolved for MCP subscriptions only, and only by the read actions. */
+  ownerName: string | null;
+  connectionName: string | null;
+  expiresAt: string | null;
+  deliveryProfile: WebhookDeliveryProfileName;
+  /** Created by an MCP client: everything but pause, resume and delete is refused. */
+  isMcpManaged: boolean;
+  /** Set while the subscription is paused because its owner lost access. */
+  accessPausedAt: string | null;
+  subscriptionEvent: string | null;
 }
+
+export interface McpSubscriptionOwnerOption {
+  ownerUserId: string;
+  ownerName: string | null;
+}
+
+/** The two views of the Webhooks screen; they are never mixed. */
+type WebhookListScope = 'tenant' | 'mcp';
 
 export interface WebhookDeliveryView {
   deliveryId: string;
@@ -127,6 +159,13 @@ function deriveHealthStatus(webhook: WebhookRecord): 'healthy' | 'failing' | 'di
   return 'healthy';
 }
 
+function currentAccessPause(webhook: WebhookRecord): string | null {
+  const { access_paused_at: pausedAt, failures_counted_from: resumedAt } = webhook.subscriptionMeta ?? {};
+  if (webhook.isActive || !pausedAt) return null;
+  // Resumed since: whatever paused it now is something else.
+  return resumedAt && resumedAt > pausedAt ? null : pausedAt;
+}
+
 function mapWebhookView(webhook: WebhookRecord): WebhookSettingsView {
   return {
     webhookId: webhook.webhookId,
@@ -156,7 +195,26 @@ function mapWebhookView(webhook: WebhookRecord): WebhookSettingsView {
     healthStatus: deriveHealthStatus(webhook),
     createdAt: new Date(webhook.createdAt).toISOString(),
     updatedAt: new Date(webhook.updatedAt).toISOString(),
+    ownerKind: webhook.ownerKind ?? 'tenant',
+    ownerUserId: webhook.ownerUserId ?? null,
+    ownerName: null,
+    connectionName: null,
+    expiresAt: toIsoString(webhook.expiresAt ?? null),
+    deliveryProfile: webhook.deliveryProfile ?? 'alga',
+    isMcpManaged: !isTenantOwnedWebhook(webhook),
+    accessPausedAt: currentAccessPause(webhook),
+    subscriptionEvent: webhook.subscriptionMeta?.event_name ?? null,
   };
+}
+
+async function mapWebhookViewsWithOwners(tenant: string, webhooks: WebhookRecord[]): Promise<WebhookSettingsView[]> {
+  const views = webhooks.map(mapWebhookView);
+  if (!views.some((view) => view.isMcpManaged)) {
+    return views;
+  }
+  const { describeMcpSubscriptionOwners } = await import('@product/mcp/entry');
+  const owners = await describeMcpSubscriptionOwners(tenant, webhooks);
+  return views.map((view) => ({ ...view, ...owners[view.webhookId] }));
 }
 
 function mapDeliveryView(delivery: WebhookDeliveryRecord): WebhookDeliveryView {
@@ -184,7 +242,7 @@ function mapDeliveryView(delivery: WebhookDeliveryRecord): WebhookDeliveryView {
  * identically keeps the access model consistent and avoids an asymmetric
  * RBAC story where a non-admin could manage webhooks but not API keys.
  */
-async function getWebhookPermissionError(user: IUserWithRoles, _action: string): Promise<ActionPermissionError | null> {
+async function checkWebhookPermission(user: IUserWithRoles, _action: string): Promise<ActionPermissionError | null> {
   const roles = await getUserRoles(user.user_id);
   const isAdmin = roles.some((role) => role.role_name.toLowerCase() === 'admin');
   if (isAdmin) {
@@ -192,6 +250,23 @@ async function getWebhookPermissionError(user: IUserWithRoles, _action: string):
   }
 
   return permissionError('Permission denied: Admin access required', 'msp/profile:errors.permissions.adminRequired');
+}
+
+/** Runs a write that MCP-owned rows refuse, turning the refusal into a translated action error. */
+async function withMcpOwnerRefusal<T>(
+  run: () => T | Promise<T>,
+): Promise<{ refused: false; value: T } | { refused: true; error: ActionMessageError }> {
+  try {
+    return { refused: false, value: await run() };
+  } catch (error) {
+    if (error instanceof WebhookManagedExternallyError) {
+      return {
+        refused: true,
+        error: actionError(error.message, 'msp/profile:errors.webhooks.managedByMcp'),
+      };
+    }
+    throw error;
+  }
 }
 
 function normalizeCustomHeaders(headers: Record<string, string>): Record<string, string> {
@@ -231,20 +306,45 @@ function mergeEntityIdsIntoEventFilter(
 }
 
 export const listWebhookEvents = withAuth(async (user): Promise<string[] | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
   return [...WEBHOOK_EVENT_NAMES];
 });
 
-export const listWebhooks = withAuth(async (user): Promise<WebhookSettingsView[] | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+export const listWebhooks = withAuth(async (
+  user,
+  _ctx,
+  filters: { scope?: WebhookListScope; ownerUserId?: string } = {},
+): Promise<WebhookSettingsView[] | WebhookActionError> => {
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
-  const webhooks = await webhookModel.listByTenant(user.tenant);
-  return webhooks.map(mapWebhookView);
+  const webhooks = await webhookModel.listByTenant(user.tenant, {
+    ownerScope: filters.scope === 'mcp' ? 'mcp' : 'tenant',
+    ownerUserId: filters.ownerUserId,
+  });
+  return mapWebhookViewsWithOwners(user.tenant, webhooks);
+});
+
+/** Everyone who owns an MCP subscription, for the owner filter. */
+export const listMcpSubscriptionOwners = withAuth(async (
+  user,
+): Promise<McpSubscriptionOwnerOption[] | WebhookActionError> => {
+  const permissionFailure = await checkWebhookPermission(user, 'read');
+  if (permissionFailure) {
+    return permissionFailure;
+  }
+  const webhooks = await webhookModel.listByTenant(user.tenant, { ownerScope: 'mcp' });
+  const names = new Map<string, string | null>();
+  for (const { ownerUserId, ownerName } of await mapWebhookViewsWithOwners(user.tenant, webhooks)) {
+    if (ownerUserId) names.set(ownerUserId, names.get(ownerUserId) ?? ownerName);
+  }
+  return [...names]
+    .map(([ownerUserId, ownerName]) => ({ ownerUserId, ownerName }))
+    .sort((a, b) => (a.ownerName ?? '').localeCompare(b.ownerName ?? ''));
 });
 
 export const upsertWebhook = withAuth(async (
@@ -262,7 +362,7 @@ export const upsertWebhook = withAuth(async (
 
   const parsed = parsedInput.data;
   const action = parsed.webhookId ? 'update' : 'create';
-  const permissionFailure = await getWebhookPermissionError(user, action);
+  const permissionFailure = await checkWebhookPermission(user, action);
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -297,7 +397,8 @@ export const upsertWebhook = withAuth(async (
   }
 
   if (parsed.webhookId) {
-    const updated = await webhookModel.update(parsed.webhookId, user.tenant, {
+    const { webhookId } = parsed;
+    const update = await withMcpOwnerRefusal(() => webhookModel.update(webhookId, user.tenant, {
       name: parsed.name,
       url: parsed.url,
       eventTypes: parsed.eventTypes,
@@ -308,8 +409,12 @@ export const upsertWebhook = withAuth(async (
       verifySsl: parsed.verifySsl,
       rateLimitPerMin: parsed.rateLimitPerMin,
       isActive: parsed.isActive,
-    });
+    }));
 
+    if (update.refused === true) {
+      return update.error;
+    }
+    const updated = update.value;
     if (!updated) {
       return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
     }
@@ -349,7 +454,7 @@ export const setWebhookActiveState = withAuth(async (
   webhookId: string,
   isActive: boolean,
 ): Promise<WebhookSettingsView | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'update');
+  const permissionFailure = await checkWebhookPermission(user, 'update');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -366,7 +471,7 @@ export const deleteWebhook = withAuth(async (
   _ctx,
   webhookId: string,
 ): Promise<{ deleted: true; webhookId: string } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'delete');
+  const permissionFailure = await checkWebhookPermission(user, 'delete');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -383,15 +488,19 @@ export const rotateWebhookSecret = withAuth(async (
   _ctx,
   webhookId: string,
 ): Promise<WebhookUpsertResult> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'manage_security');
+  const permissionFailure = await checkWebhookPermission(user, 'manage_security');
   if (permissionFailure) {
     return permissionFailure;
   }
   const signingSecret = crypto.randomBytes(32).toString('base64url');
-  const updated = await webhookModel.update(webhookId, user.tenant, {
+  const rotation = await withMcpOwnerRefusal(() => webhookModel.update(webhookId, user.tenant, {
     signingSecret,
-  });
+  }));
 
+  if (rotation.refused === true) {
+    return rotation.error;
+  }
+  const updated = rotation.value;
   if (!updated) {
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
   }
@@ -415,13 +524,21 @@ export const sendWebhookTest = withAuth(async (
   errorMessage: string | null;
   testedAt: string;
 } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'test');
+  const permissionFailure = await checkWebhookPermission(user, 'test');
   if (permissionFailure) {
     return permissionFailure;
+  }
+  if (await isHeldForTenantImport((await createTenantKnex()).knex, user.tenant)) {
+    return actionError('No webhook is sent until the full import into this workspace is confirmed.', 'msp/profile:errors.webhooks.tenantImportActive');
   }
   const webhook = await webhookModel.getById(webhookId, user.tenant);
   if (!webhook) {
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
+  }
+
+  const test = await withMcpOwnerRefusal(() => assertWebhookOperationAllowed(webhook, 'test'));
+  if (test.refused === true) {
+    return test.error;
   }
 
   const signingSecret = await webhookModel.getSigningSecret(webhookId, user.tenant);
@@ -505,7 +622,7 @@ export const listWebhookDeliveries = withAuth(async (
   page: number = 1,
   limit: number = DEFAULT_DELIVERY_PAGE_SIZE,
 ): Promise<WebhookDeliveryPage | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -525,7 +642,7 @@ export const retryWebhookDelivery = withAuth(async (
   webhookId: string,
   deliveryId: string,
 ): Promise<{ queued: true; webhookId: string; deliveryId: string; eventId: string } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'retry');
+  const permissionFailure = await checkWebhookPermission(user, 'retry');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -539,7 +656,11 @@ export const retryWebhookDelivery = withAuth(async (
     return actionError('Test deliveries cannot be retried.', 'msp/profile:errors.webhooks.testNotRetryable');
   }
 
-  const enqueued = await enqueueDeliveryRetry(delivery, user.tenant);
+  const retry = await withMcpOwnerRefusal(() => enqueueDeliveryRetry(delivery, user.tenant));
+  if (retry.refused === true) {
+    return retry.error;
+  }
+  const enqueued = retry.value;
   if (!enqueued.queued) {
     return actionError('This delivery cannot be retried because the stored payload is invalid.', 'msp/profile:errors.webhooks.payloadInvalid');
   }
@@ -562,7 +683,7 @@ export const retryFailedWebhookDeliveries = withAuth(async (
   totalCandidates: number;
   truncated: boolean;
 } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'retry');
+  const permissionFailure = await checkWebhookPermission(user, 'retry');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -572,7 +693,8 @@ export const retryFailedWebhookDeliveries = withAuth(async (
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
   }
 
-  return retryFailedDeliveriesForWebhook(user.tenant, webhookId);
+  const retry = await withMcpOwnerRefusal(() => retryFailedDeliveriesForWebhook(user.tenant, webhookId));
+  return retry.refused === true ? retry.error : retry.value;
 });
 
 export const getWebhookSummary = withAuth(async (
@@ -580,7 +702,7 @@ export const getWebhookSummary = withAuth(async (
   _ctx,
   webhookId: string,
 ): Promise<WebhookSettingsView | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -589,28 +711,22 @@ export const getWebhookSummary = withAuth(async (
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
   }
 
-  return mapWebhookView(webhook);
+  const [view] = await mapWebhookViewsWithOwners(user.tenant, [webhook]);
+  return view;
 });
 
 export const getWebhookStatsSnapshot = withAuth(async (
   user,
+  _ctx,
+  scope: WebhookListScope = 'tenant',
+  ownerUserId?: string,
 ): Promise<{ total: number; active: number; autoDisabled: number } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
-  const { knex } = await createTenantKnex(user.tenant);
-  const totals = await tenantDb(knex, user.tenant).table('webhooks')
-    .select(
-      knex.raw('count(*)::int as total'),
-      knex.raw('sum(case when is_active then 1 else 0 end)::int as active'),
-      knex.raw('sum(case when auto_disabled_at is not null then 1 else 0 end)::int as auto_disabled'),
-    )
-    .first();
-
-  return {
-    total: Number(totals?.total ?? 0),
-    active: Number(totals?.active ?? 0),
-    autoDisabled: Number(totals?.auto_disabled ?? 0),
-  };
+  return webhookModel.countByOwnerScope(user.tenant, {
+    ownerScope: scope === 'mcp' ? 'mcp' : 'tenant',
+    ownerUserId,
+  });
 });

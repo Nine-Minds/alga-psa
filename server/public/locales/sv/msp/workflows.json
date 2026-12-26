@@ -424,6 +424,7 @@
       "typeMismatches": "Typavvikelser",
       "typeMismatchLine": "{{field}}: händelse {{eventType}} jämfört med arbetsflöde {{payloadType}}",
       "selectedEventWarningPrefix": "Den valda händelsen ({{selectedEventType}}) kanske inte matchar arbetsflödets utlösare ({{triggerEventName}}). ",
+      "noTriggerEvent": "ingen",
       "matchOptional": "Schemareferenserna matchar. Utlösarmappning tillämpas (valfritt).",
       "matchIdentity": "Schemareferenserna matchar. Identitetsmappning används (ingen mappning krävs).",
       "diffWillApply": "Schemareferenserna skiljer sig åt ({{eventSchemaRef}} → {{payloadSchemaRef}}). Utlösarmappning tillämpas.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "Körningen kunde inte startas",
       "launchFailedDescription": "Körningen registrerades och markerades som misslyckad. Öppna den för att se felet.",
       "genericTitle": "Körningen startade inte",
+      "missingRunId": "Servern returnerade inget körnings-ID för den startade körningen.",
       "technicalDetails": "Tekniska detaljer"
     },
     "startProgress": "Ansluter till arbetsflödesmotorn…",
@@ -556,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Händelsenamn",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Händelsenamn…",
       "correlationKeyLabel": "Korrelationsnyckel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsnyckel…",
       "statusLabel": "Status",
       "fromLabel": "Från",
       "toLabel": "Till",
@@ -724,7 +726,6 @@
     "toolbar": {
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
-      "saving": "Sparar…",
       "publish": "Publicera",
       "publishing": "Publicerar…",
       "run": "Kör",
@@ -838,8 +839,10 @@
       "statusAgeRepeatEvery": "Upprepa var (dagar)",
       "statusAgeNoActivity": "Endast om det inte har förekommit någon aktivitet (kommentarer eller ändringar av personer) under den tiden",
       "statusAgeSummary": "Körs dagligen kl. {{time}} ({{timezone}}) för varje ärende som har varit i den valda statusen under det angivna antalet dagar",
-      "saving": "Sparar…",
-      "saveSettings": "Spara inställningar"
+      "saveSettings": "Spara inställningar",
+      "eventCategoryOther": "Övrigt",
+      "eventCategoryUnknown": "Okänd händelse",
+      "unknownEventOption": "Okänd händelse ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Skrivskyddad åtkomst: stegredigering är inaktiverad.",
@@ -1121,7 +1124,7 @@
           "description": "Iterera över poster"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Hantera fel"
         },
         "control.callWorkflow": {
@@ -1328,7 +1331,8 @@
       "mapDataFromPrefix": "Mappa data från",
       "mapDataFromSuffix": "till arbetsflödets indata.",
       "viewSchema": "Visa schema",
-      "viewEffective": "Visa gällande schema"
+      "viewEffective": "Visa gällande schema",
+      "moreIssues": "+{{count}} till"
     },
     "schemaSettings": {
       "lockVersion": "Lås schemaversion",
@@ -1365,7 +1369,10 @@
       "publishedSnapshotMissing": "Publicerad ögonblicksbild av schemat saknas. Aktuellt schema från schemaregistret visas.",
       "publishedLoadFailed": "Det gick inte att läsa in det publicerade schemat.",
       "noPublishedSnapshot": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}.",
-      "noPublishedSnapshotWithRef": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Förhandsgranskningen av schemat är tillgänglig när det har lästs in.",
+      "unknownSchema": "{{schema}} (okänt)",
+      "moreFields": "+{{count}} till"
     },
     "expression": {
       "insertField": "Infoga fält",
@@ -1390,7 +1397,12 @@
       "copyPath": "Kopiera {{path}}",
       "copied": "Kopierat",
       "noPreviousSteps": "Inga tidigare steg med ”Spara resultat som” konfigurerat",
-      "globals": "Globala variabler"
+      "globals": "Globala variabler",
+      "transformedObject": "Utdata för transformerat objekt",
+      "environmentVariables": "Miljövariabler",
+      "workflowSecrets": "Arbetsflödets hemligheter",
+      "caughtErrorStep": "Fel som fångades av detta try/catch",
+      "caughtErrorOption": "error (fångat av detta try/catch)"
     },
     "logoAlt": "Arbetsflödesredigerarens logotyp",
     "nodes": {
@@ -1614,7 +1626,9 @@
       "client": "Välj kund",
       "contact": "Välj kontakt",
       "user": "Välj användare",
-      "userOrTeam": "Välj användare eller team"
+      "userOrTeam": "Välj användare eller team",
+      "field": "Välj {{field}}",
+      "users": "Välj användare"
     },
     "errors": {
       "loadTicket": "Det gick inte att läsa in ärendet",
@@ -1641,6 +1655,33 @@
       "ticket-subcategory": {
         "board_id": "Välj först en fast tavla för att läsa in underkategorialternativ.",
         "category_id": "Välj först en fast kategori för att läsa in underkategorialternativ."
+      },
+      "project-phase": {
+        "project_id": "Välj först ett fast projekt för att läsa in fasalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in fasalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in fasalternativ."
+        }
+      },
+      "project-task": {
+        "project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+        "phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+        "target_phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+          "phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+        "phase_id": "Välj först en fast fas för att läsa in statusalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+        "target_phase_id": "Välj först en fast fas för att läsa in statusalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+          "phase_id": "Välj först en fast fas för att läsa in statusalternativ."
+        }
       }
     },
     "ticketNoMatches": "Inga ärenden matchar. Prova ärendenumret (till exempel 1122) eller ord från rubriken.",
@@ -1653,7 +1694,9 @@
       "noEndDate": "Inget slutdatum",
       "warrantyEndsOn": "Garantin slutar {{date}}",
       "noWarrantyEnd": "Inget slutdatum för garantin",
-      "anyBoardStatus": "{{name}} (alla tavlor)"
+      "anyBoardStatus": "{{name}} (alla tavlor)",
+      "user": "Användare: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Visar alla kunder",
@@ -1826,7 +1869,13 @@
     "toggleLabel": "Spara utdata",
     "placeholder": "t.ex. ticketDefaults",
     "copyPathTitle": "Kopiera fullständig sökväg",
-    "accessibleAs": "Tillgängligt som:"
+    "accessibleAs": "Tillgängligt som:",
+    "validation": {
+      "reservedName": "”{{name}}” är ett reserverat variabelnamn",
+      "pointerField": "Sökvägar med JSON-pekare måste peka på ett nyttolastfält",
+      "pathShape": "Sökvägen för utdata måste vara ett variabelnamn eller en sökväg med omfång, till exempel payload.result",
+      "segmentNames": "Sökvägssegment bör börja med en bokstav och endast innehålla bokstäver, siffror och understreck"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format för AI-svar",
@@ -1879,7 +1928,17 @@
       "noCodeBlock": "Referenser kan inte infogas i kodblock. Flytta markören till ett annat block och försök igen."
     },
     "placeholder": "Skriv Markdown-text…",
-    "referenceHint": "Referenser visas som infogade etiketter och sparas som referensnoder som kan användas i arbetsflödet."
+    "referenceHint": "Referenser visas som infogade etiketter och sparas som referensnoder som kan användas i arbetsflödet.",
+    "blockTypes": {
+      "paragraph": "Stycke",
+      "heading1": "Rubrik 1",
+      "heading2": "Rubrik 2",
+      "heading3": "Rubrik 3",
+      "bulletList": "Punktlista",
+      "numberedList": "Numrerad lista",
+      "quote": "Blockcitat",
+      "codeBlock": "Kodblock"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1903,7 +1962,15 @@
     "emptyActivePrompt": "Nya steg hamnar här. Välj ett från paletten.",
     "stepCount": "({{count}} steg)",
     "stepCount_few": "({{count}} steg)",
-    "stepCount_many": "({{count}} steg)"
+    "stepCount_many": "({{count}} steg)",
+    "summary": {
+      "iterateAs": "iterera som",
+      "catchAs": "fånga som",
+      "filters": "filter: {{total}}",
+      "timeout": "tidsgräns: {{ms}} ms",
+      "waitFor": "i {{duration}}",
+      "untilExpression": "tills uttryck"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Uttrycksredigerare",
@@ -1965,12 +2032,669 @@
         }
       },
       "functionsHeading": "Funktioner",
-      "transformsPointer": "För mer krävande textbearbetning lägger du i stället till ett Transform-steg: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace och fler. Sök efter \"text\" eller \"regex\" i paletten."
+      "transformsPointer": "För mer krävande textbearbetning lägger du i stället till ett Transform-steg: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace och fler. Sök efter \"text\" eller \"regex\" i paletten.",
+      "functions": {
+        "nowIso": "Aktuell tidsstämpel som en ISO 8601-sträng.",
+        "coalesce": "Första argumentet som varken är null eller undefined, annars null.",
+        "len": "Längden på en sträng eller matris; 0 för allt annat.",
+        "toString": "Strängform av valfritt värde; tom sträng för null/undefined.",
+        "append": "Lägger till värden i en lista. Listor som inte är matriser omsluts av en matris ([] för null/undefined); matrisers element läggs till ett i taget.",
+        "contains": "Sant när text innehåller part (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "containsCI": "Sant när text finns och innehåller part, oavsett skiftläge.",
+        "notContainsCI": "Sant när text finns och inte innehåller part, oavsett skiftläge.",
+        "startsWith": "Sant när text börjar med prefix (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "endsWith": "Sant när text slutar med suffix (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "notContains": "Sant om inte text innehåller part (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element innehåller part.",
+        "notStartsWith": "Sant om inte text börjar med prefix (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element börjar med prefix.",
+        "notEndsWith": "Sant om inte text slutar med suffix (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element slutar med suffix.",
+        "lower": "Text med gemener; tom sträng för null/undefined. Använd för jämförelser utan hänsyn till skiftläge.",
+        "upper": "Text med versaler; tom sträng för null/undefined.",
+        "truncate": "Text förkortad till högst length tecken, som slutar med ”...” (eller ditt eget slut) när den har kortats. Tom sträng för null/undefined.",
+        "substring": "Del av texten från start (0 är första tecknet; negativa värden räknas från slutet), upp till length tecken. Tom sträng för null/undefined."
+      }
     },
     "preview": {
       "title": "Förhandsgranska med exempeldata",
       "emptyResult": "(tomt)",
       "cannotPreview": "Kan inte förhandsgranskas än: {{message}}"
+    },
+    "metaFields": {
+      "state": "Arbetsflödets tillstånd",
+      "traceId": "Spårnings-ID",
+      "tags": "Arbetsflödets taggar"
+    },
+    "errorFields": {
+      "message": "Vad som gick fel",
+      "code": "Felkod från åtgärden som misslyckades, t.ex. NOT_FOUND",
+      "category": "Typ av fel, t.ex. ActionError eller ValidationError",
+      "nodePath": "Vilket steg som misslyckades",
+      "at": "När det misslyckades (ISO 8601)",
+      "details": "Mer information från åtgärden som misslyckades"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Arbetsflödets indata",
+          "documentation": "Åtkomst till arbetsflödets nyttolast (utlösardata)"
+        },
+        "event": {
+          "detail": "Inkommande händelse",
+          "documentation": "Åtkomst till den inkommande utlösarhändelsen (använd event.payload för källans nyttolast)"
+        },
+        "vars": {
+          "detail": "Arbetsflödesvariabler",
+          "documentation": "Åtkomst till variabler som har angetts av tidigare steg"
+        },
+        "meta": {
+          "detail": "Arbetsflödets metadata",
+          "documentation": "Åtkomst till arbetsflödets metadata (state, traceId osv.)"
+        },
+        "error": {
+          "detail": "Fångat fel",
+          "documentation": "Åtkomst till det fångade felet i ett try/catch-block"
+        },
+        "forEachItem": {
+          "detail": "Post i forEach",
+          "documentation": "Aktuell post i forEach-iterationen"
+        },
+        "forEachIndex": {
+          "detail": "Index i forEach",
+          "documentation": "Aktuellt index i forEach-iterationen"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Booleskt sant"
+        },
+        "false": {
+          "detail": "Booleskt falskt"
+        },
+        "null": {
+          "detail": "Nullvärde"
+        },
+        "and": {
+          "detail": "Logiskt OCH",
+          "documentation": "Logisk OCH-operator: `a and b` returnerar true om båda tolkas som sanna"
+        },
+        "or": {
+          "detail": "Logiskt ELLER",
+          "documentation": "Logisk ELLER-operator: `a or b` returnerar true om något av värdena tolkas som sant"
+        },
+        "not": {
+          "detail": "Logiskt INTE",
+          "documentation": "Logisk INTE-operator: `not a` returnerar true om a tolkas som falskt"
+        },
+        "in": {
+          "detail": "Medlemskapstest",
+          "documentation": "Medlemskapsoperator: `a in b` returnerar true om a finns i arrayen b"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternärt villkorsuttryck",
+          "documentation": "Villkorsuttryck: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hjälpfunktion för första värdet som inte är null",
+          "documentation": "Returnera det första värdet som varken är null eller undefined via en hjälpfunktion som tillåts av körmiljön"
+        },
+        "append": {
+          "detail": "Lägg till värden i lista",
+          "documentation": "Lägg till ett värde eller en lista i en befintlig lista via en hjälpfunktion i körmiljön"
+        },
+        "stringTemplate": {
+          "detail": "Sammanfogning av strängar",
+          "documentation": "Sammanfoga strängar och värden"
+        },
+        "arrayIndex": {
+          "detail": "Åtkomst till arrayelement",
+          "documentation": "Åtkomst till ett element i en array via index"
+        },
+        "arrayFilter": {
+          "detail": "Filtrera array med uttryck",
+          "documentation": "Filtrera en array med ett predikatuttryck"
+        },
+        "objectConstruct": {
+          "detail": "Skapa objekt",
+          "documentation": "Skapa en ny objektliteral"
+        },
+        "dateNow": {
+          "detail": "Aktuell tidsstämpel",
+          "documentation": "Hämta aktuellt datum och klockslag som en ISO-sträng via en hjälpfunktion i körmiljön"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Värde att konvertera"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Text att söka i",
+          "part": "Text att söka efter"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Text att söka i",
+          "part": "Text att söka efter"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Text att söka i",
+          "part": "Text att söka efter"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "prefix": "Förväntad inledning"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "suffix": "Förväntad avslutning"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Text att kontrollera",
+          "part": "Text som inte får förekomma"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "prefix": "Inledning som inte får förekomma"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "suffix": "Avslutning som inte får förekomma"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Text att konvertera"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Text att konvertera"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Text att förkorta",
+          "length": "Högsta antal tecken, inklusive avslutningen",
+          "ending": "Läggs till när texten förkortas; standardvärdet är \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Källtext",
+          "start": "Första tecknet, räknat från 0; negativa värden räknas från slutet",
+          "length": "Antal tecken; resten av texten om inget anges"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lista att lägga till i",
+          "value": "Värde eller lista med värden att lägga till"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Första värdet att pröva",
+          "value2": "Reservvärde",
+          "rest": "Fler reservvärden"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Värde att mäta"
+        }
+      },
+      "string": {
+        "description": "Konverterar ett värde till en sträng",
+        "params": {
+          "value": "Värde att konvertera"
+        }
+      },
+      "length": {
+        "description": "Returnerar längden på en sträng",
+        "params": {
+          "str": "Sträng att mäta"
+        }
+      },
+      "substringBefore": {
+        "description": "Returnerar delsträngen före den första förekomsten av chars",
+        "params": {
+          "str": "Källsträngen",
+          "chars": "Avgränsare att söka efter"
+        }
+      },
+      "substringAfter": {
+        "description": "Returnerar delsträngen efter den första förekomsten av chars",
+        "params": {
+          "str": "Källsträngen",
+          "chars": "Avgränsare att söka efter"
+        }
+      },
+      "uppercase": {
+        "description": "Konverterar en sträng till versaler",
+        "params": {
+          "str": "Sträng att konvertera"
+        }
+      },
+      "lowercase": {
+        "description": "Konverterar en sträng till gemener",
+        "params": {
+          "str": "Sträng att konvertera"
+        }
+      },
+      "trim": {
+        "description": "Tar bort inledande och avslutande blanktecken",
+        "params": {
+          "str": "Sträng att ta bort blanktecken från"
+        }
+      },
+      "pad": {
+        "description": "Fyller ut en sträng till angiven bredd",
+        "params": {
+          "str": "Sträng att fylla ut",
+          "width": "Önskad bredd (negativ för utfyllnad till vänster)",
+          "char": "Utfyllnadstecken (standard: mellanslag)"
+        }
+      },
+      "split": {
+        "description": "Delar upp en sträng i en array med delsträngar",
+        "params": {
+          "str": "Sträng att dela upp",
+          "separator": "Mönstret för avgränsaren",
+          "limit": "Högsta antal uppdelningar"
+        }
+      },
+      "join": {
+        "description": "Sammanfogar arrayelement till en sträng",
+        "params": {
+          "array": "Array att sammanfoga",
+          "separator": "Avgränsare mellan element (standard: tom sträng)"
+        }
+      },
+      "replace": {
+        "description": "Ersätter förekomster av pattern med replacement",
+        "params": {
+          "str": "Källsträngen",
+          "pattern": "Mönster att söka efter",
+          "replacement": "Ersättningstexten",
+          "limit": "Högsta antal ersättningar"
+        }
+      },
+      "match": {
+        "description": "Returnerar en array med matchningar för mönstret",
+        "params": {
+          "str": "Sträng att söka i",
+          "pattern": "Mönstret för det reguljära uttrycket",
+          "limit": "Högsta antal matchningar"
+        }
+      },
+      "number": {
+        "description": "Konverterar ett värde till ett tal",
+        "params": {
+          "value": "Värde att konvertera"
+        }
+      },
+      "abs": {
+        "description": "Returnerar absolutvärdet",
+        "params": {
+          "number": "Talet"
+        }
+      },
+      "floor": {
+        "description": "Avrundar nedåt till närmaste heltal",
+        "params": {
+          "number": "Tal att avrunda"
+        }
+      },
+      "ceil": {
+        "description": "Avrundar uppåt till närmaste heltal",
+        "params": {
+          "number": "Tal att avrunda"
+        }
+      },
+      "round": {
+        "description": "Avrundar till angiven precision",
+        "params": {
+          "number": "Tal att avrunda",
+          "precision": "Antal decimaler (standard: 0)"
+        }
+      },
+      "power": {
+        "description": "Returnerar base upphöjt till exponent",
+        "params": {
+          "base": "Basen",
+          "exponent": "Exponenten"
+        }
+      },
+      "sqrt": {
+        "description": "Returnerar kvadratroten",
+        "params": {
+          "number": "Talet"
+        }
+      },
+      "random": {
+        "description": "Returnerar ett slumptal mellan 0 och 1"
+      },
+      "formatNumber": {
+        "description": "Formaterar ett tal med en formatsträng",
+        "params": {
+          "number": "Tal att formatera",
+          "picture": "Formatmönster",
+          "options": "Formateringsalternativ"
+        }
+      },
+      "count": {
+        "description": "Returnerar antalet element i en array",
+        "params": {
+          "array": "Arrayen vars element ska räknas"
+        }
+      },
+      "sum": {
+        "description": "Returnerar summan av numeriska arrayelement",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "max": {
+        "description": "Returnerar det högsta värdet i en array",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "min": {
+        "description": "Returnerar det lägsta värdet i en array",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "average": {
+        "description": "Returnerar medelvärdet av numeriska arrayelement",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "reverse": {
+        "description": "Vänder ordningen på arrayelement",
+        "params": {
+          "array": "Arrayen vars ordning ska vändas"
+        }
+      },
+      "shuffle": {
+        "description": "Blandar arrayelement slumpmässigt",
+        "params": {
+          "array": "Array att blanda"
+        }
+      },
+      "sort": {
+        "description": "Sorterar arrayelement",
+        "params": {
+          "array": "Array att sortera",
+          "function": "Jämförelsefunktion"
+        }
+      },
+      "distinct": {
+        "description": "Returnerar unika värden från en array",
+        "params": {
+          "array": "Array att ta bort dubbletter från"
+        }
+      },
+      "zip": {
+        "description": "Sammanför element från flera arrayer efter index",
+        "params": {
+          "arrays": "Arrayer att sammanföra efter index"
+        }
+      },
+      "keys": {
+        "description": "Returnerar en array med objektnycklar",
+        "params": {
+          "object": "Objektet"
+        }
+      },
+      "lookup": {
+        "description": "Returnerar värdet för en nyckel i ett objekt",
+        "params": {
+          "object": "Objekt att söka i",
+          "key": "Nyckel att slå upp"
+        }
+      },
+      "spread": {
+        "description": "Konverterar ett objekt till en array med nyckel-värdepar",
+        "params": {
+          "object": "Objekt att dela upp i nyckel-värdepar"
+        }
+      },
+      "merge": {
+        "description": "Sammanfogar en array med objekt till ett enda objekt",
+        "params": {
+          "array": "Array med objekt att sammanfoga"
+        }
+      },
+      "sift": {
+        "description": "Filtrerar objektegenskaper med en predikatfunktion",
+        "params": {
+          "object": "Objekt att filtrera",
+          "function": "Predikatfunktion"
+        }
+      },
+      "each": {
+        "description": "Tillämpar en funktion på varje nyckel-värdepar",
+        "params": {
+          "object": "Objekt att iterera över",
+          "function": "Funktion att tillämpa"
+        }
+      },
+      "boolean": {
+        "description": "Konverterar ett värde till ett booleskt värde",
+        "params": {
+          "value": "Värde att konvertera"
+        }
+      },
+      "not": {
+        "description": "Returnerar den logiska negationen av ett värde",
+        "params": {
+          "value": "Värde att negera"
+        }
+      },
+      "exists": {
+        "description": "Returnerar true om värdet finns (inte undefined)",
+        "params": {
+          "value": "Värde att kontrollera"
+        }
+      },
+      "now": {
+        "description": "Returnerar den aktuella tidsstämpeln i millisekunder eller formaterad",
+        "params": {
+          "picture": "Formatmönster",
+          "timezone": "Tidszon"
+        }
+      },
+      "millis": {
+        "description": "Returnerar aktuell tidsstämpel i millisekunder"
+      },
+      "fromMillis": {
+        "description": "Konverterar millisekunder till en formaterad datumsträng",
+        "params": {
+          "millis": "Tidsstämpel i millisekunder",
+          "picture": "Formatmönster",
+          "timezone": "Tidszon"
+        }
+      },
+      "toMillis": {
+        "description": "Konverterar en datumsträng till millisekunder",
+        "params": {
+          "timestamp": "Datumsträng att tolka",
+          "picture": "Formatmönster"
+        }
+      },
+      "map": {
+        "description": "Tillämpar en funktion på varje element och returnerar en ny array",
+        "params": {
+          "array": "Array att mappa",
+          "function": "Funktion att tillämpa"
+        }
+      },
+      "filter": {
+        "description": "Filtrerar arrayelement med en predikatfunktion",
+        "params": {
+          "array": "Array att filtrera",
+          "function": "Predikatfunktion"
+        }
+      },
+      "reduce": {
+        "description": "Reducerar en array till ett enda värde",
+        "params": {
+          "array": "Array att reducera",
+          "function": "Reduceringsfunktion",
+          "init": "Startvärde"
+        }
+      },
+      "single": {
+        "description": "Returnerar det enda matchande elementet eller utlöser ett fel",
+        "params": {
+          "array": "Array att söka i",
+          "function": "Predikatfunktion"
+        }
+      },
+      "type": {
+        "description": "Returnerar typen av ett värde som en sträng",
+        "params": {
+          "value": "Värde att kontrollera"
+        }
+      },
+      "assert": {
+        "description": "Utlöser ett fel om condition är false",
+        "params": {
+          "condition": "Villkor att kontrollera",
+          "message": "Felmeddelande"
+        }
+      },
+      "error": {
+        "description": "Utlöser ett fel med angivet meddelande",
+        "params": {
+          "message": "Felmeddelande"
+        }
+      },
+      "eval": {
+        "description": "Utvärderar en sträng med ett JSONata-uttryck",
+        "params": {
+          "expr": "Uttryck att utvärdera",
+          "context": "Utvärderingskontext"
+        }
+      },
+      "uuid": {
+        "description": "Genererar ett UUID v4"
+      },
+      "encodeUrl": {
+        "description": "URL-kodar en sträng",
+        "params": {
+          "str": "Sträng att koda"
+        }
+      },
+      "decodeUrl": {
+        "description": "URL-avkodar en sträng",
+        "params": {
+          "str": "Sträng att avkoda"
+        }
+      },
+      "base64encode": {
+        "description": "Base64-kodar en sträng",
+        "params": {
+          "str": "Sträng att koda"
+        }
+      },
+      "base64decode": {
+        "description": "Base64-avkodar en sträng",
+        "params": {
+          "str": "Base64-sträng att avkoda"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Exempel:",
+      "optional": "(valfri)",
+      "returns": "Returnerar:",
+      "parameters": "Parametrar:",
+      "properties": "Egenskaper:",
+      "payload": {
+        "summary": "Arbetsflödets indata (utlösarens nyttolast).",
+        "usage": "Åtkomst till fält med punktnotation: `payload.fieldName`",
+        "unavailable": "**payload** är inte tillgänglig i det här sammanhanget.",
+        "useEvent": "Använd `event.payload` i stället."
+      },
+      "event": {
+        "summary": "Inkommande utlösarhändelse.",
+        "usage": "Källans nyttolast finns i `event.payload`."
+      },
+      "vars": {
+        "summary": "Arbetsflödesvariabler som har angetts av tidigare steg.",
+        "usage": "Varje steg med `saveAs` skapar en variabel som är tillgänglig här."
+      },
+      "meta": {
+        "state": "Arbetsflödets aktuella tillstånd",
+        "traceId": "Spårnings-ID",
+        "summary": "Arbetsflödets metadata."
+      },
+      "error": {
+        "summary": "Felet som fångades av detta try/catch-block.",
+        "onlyInCatch": "(endast tillgängligt i catch-block)",
+        "object": "Det fångade felobjektet."
+      },
+      "forEach": {
+        "item": "Aktuell post i forEach-slingan.",
+        "index": "Aktuellt index i forEach-slingan (0-baserat)."
+      },
+      "items": "Element:",
+      "values": "Värden:",
+      "operators": {
+        "and": {
+          "summary": "Logisk OCH-operator.",
+          "usage": "`a and b` returnerar `true` om både `a` och `b` tolkas som sanna."
+        },
+        "or": {
+          "summary": "Logisk ELLER-operator.",
+          "usage": "`a or b` returnerar `true` om antingen `a` eller `b` tolkas som sant."
+        },
+        "not": {
+          "summary": "Logisk INTE-operator.",
+          "usage": "`not a` returnerar `true` om `a` tolkas som falskt."
+        },
+        "in": {
+          "summary": "Medlemskapsoperator.",
+          "usage": "`a in b` returnerar `true` om `a` finns i arrayen `b`."
+        }
+      },
+      "literals": {
+        "true": "Boolesk literal som representerar sant.",
+        "false": "Boolesk literal som representerar falskt.",
+        "null": "Null-literal som representerar avsaknad av ett värde."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Oväntad avslutande parentes ”{{bracket}}”",
+      "mismatchedBrackets": "Parenteserna matchar inte: förväntade ”{{expected}}” men hittade ”{{found}}”",
+      "unclosedBracket": "Oavslutad parentes ”{{bracket}}”",
+      "unterminatedString": "Oavslutad strängliteral",
+      "unknownFunction": "Okänd funktion ”{{name}}”",
+      "unknownFunctionSuggestion": "Okänd funktion ”{{name}}”. Menade du ”{{suggestion}}”?",
+      "unexpectedCharacter": "Oväntat tecken ”{{character}}”",
+      "unknownIdentifierSuggestion": "Okänd identifierare ”{{name}}”. Menade du ”{{suggestion}}”?",
+      "pathNotFound": "Sökvägen ”{{path}}” hittades inte i schemat"
     }
   },
   "sourceDataTree": {
@@ -2051,7 +2775,24 @@
     },
     "primitiveList": {
       "placeholder": "Ange ett värde per rad eller separera med kommatecken",
-      "helperText": "Separera med radbrytning, kommatecken eller semikolon."
+      "helperText": "Separera med radbrytning, kommatecken eller semikolon.",
+      "errors": {
+        "number": "Post {{index}} är inte ett giltigt tal",
+        "integer": "Post {{index}} måste vara ett heltal",
+        "minimum": "Post {{index}} måste vara >= {{value}}",
+        "maximum": "Post {{index}} måste vara <= {{value}}",
+        "boolean": "Post {{index}} måste vara true/false",
+        "email": "Post {{index}} är inte en giltig e-postadress",
+        "minLength_one": "Post {{index}} måste innehålla minst {{count}} tecken",
+        "minLength_other": "Post {{index}} måste innehålla minst {{count}} tecken",
+        "maxLength_one": "Post {{index}} får innehålla högst {{count}} tecken",
+        "maxLength_other": "Post {{index}} får innehålla högst {{count}} tecken",
+        "pattern": "Post {{index}} följer inte det format som krävs",
+        "minItems_one": "Minst {{count}} värde krävs",
+        "minItems_other": "Minst {{count}} värden krävs",
+        "maxItems_one": "Högst {{count}} värde tillåts",
+        "maxItems_other": "Högst {{count}} värden tillåts"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Fäll ihop {{title}}",
@@ -2124,7 +2865,14 @@
     "partialMatchSuffix": "(liknande namn: kontrollera före användning)",
     "kindMatchSuffix": "(samma typ av post)",
     "kindMatchSuffixAn": "(även {{kind}})",
-    "kindMatchSuffixA": "(även {{kind}})"
+    "kindMatchSuffixA": "(även {{kind}})",
+    "compatibility": {
+      "exact": "Exakt matchning",
+      "coercible": "Kan konverteras",
+      "incompatible": "Inkompatibla typer",
+      "unknown": "Okänd kompatibilitet",
+      "unknownType": "okänd"
+    }
   },
   "schemaReference": {
     "selectAction": "Välj en åtgärd för att visa dess indata- och utdataschema",
@@ -2146,7 +2894,8 @@
     "copyAllPaths": "Kopiera alla sökvägar",
     "copyAllPathsTitle": "Kopiera alla fältsökvägar",
     "copied": "Kopierat",
-    "pathsCopied": "{{count}} sökvägar kopierade",
+    "pathsCopied_one": "{{count}} sökväg kopierad",
+    "pathsCopied_other": "{{count}} sökvägar kopierade",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Värden: {{list}}{{suffix}}",
@@ -2242,7 +2991,6 @@
     },
     "actions": {
       "replay": "Kör om",
-      "cancel": "Avbryt",
       "refresh": "Uppdatera"
     },
     "status": {
@@ -2369,7 +3117,7 @@
       "action": "Åtgärd: {{actionId}}",
       "ifCondition": "Om-villkor",
       "forEach": "För varje",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Vänta på händelse",
       "waitForTime": "Vänta på tid",
       "humanTask": "Manuell uppgift",
@@ -2409,9 +3157,6 @@
     "lastRefreshed": "Senast uppdaterad {{time}}",
     "navigation": {
       "backToRuns": "← Tillbaka till arbetsflödeskörningar",
-      "breadcrumbLabel": "Körningens plats",
-      "workflows": "Arbetsflöden",
-      "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
       "currentRun": "Körning {{id}}"
     },
@@ -2439,8 +3184,6 @@
       "resume": "Återuppta",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "saveChanges": "Spara ändringar",
       "create": "Skapa schema",
       "rowMenu": "Schemaåtgärder för {{name}}"
     },
@@ -3245,7 +3988,7 @@
       "error": "Fångat fel",
       "workflow": "Arbetsflödeskörning"
     },
-    "chooseSpecific": "Välj en specifik {{entity}}…",
+    "chooseSpecific": "Välj en specifik post: {{entity}}…",
     "typeText": "Skriv text (infoga fält allteftersom)…",
     "enterValue": "Ange ett fast värde…",
     "tierSameName": "Samma namn",
@@ -3255,7 +3998,7 @@
     "placeholder": "Välj ett fält från tidigare steg eller utlösaren",
     "noMatches": "Inga passande fält. Välj ett fast värde eller skriv ett uttryck.",
     "groupSuggested": "Föreslagna",
-    "currentSpecific": "En specifik {{entity}}",
+    "currentSpecific": "En specifik post: {{entity}}",
     "currentText": "Text",
     "currentFixed": "Fast värde",
     "currentExpression": "Uttryck",
@@ -3359,5 +4102,30 @@
     "includeCustomFieldsCount": "Anpassade fält ({{n}})",
     "includeChecklistCount": "Checklista ({{total}} punkter: {{templates}} från mallar / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Punkter från mallar tillämpas på nytt från den aktuella mallen, så ändringar som gjorts på det här ärendet förs inte över."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Skriv payload., vars. eller meta. för automatisk komplettering"
+  },
+  "recordKinds": {
+    "asset": "tillgång",
+    "board": "tavla",
+    "client": "kund",
+    "clientLocation": "kundplats",
+    "contact": "kontakt",
+    "contract": "avtal",
+    "emailSender": "e-postavsändare",
+    "opportunity": "affärsmöjlighet",
+    "project": "projekt",
+    "projectPhase": "projektfas",
+    "projectTask": "projektuppgift",
+    "projectTaskStatus": "status för projektuppgift",
+    "role": "roll",
+    "ticket": "ärende",
+    "ticketCategory": "ärendekategori",
+    "ticketPriority": "ärendeprioritet",
+    "ticketStatus": "ärendestatus",
+    "ticketSubcategory": "ärendeunderkategori",
+    "user": "användare",
+    "userOrTeam": "användare eller team"
   }
 }

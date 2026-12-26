@@ -424,6 +424,7 @@
       "typeMismatches": "Type-inconsistenties",
       "typeMismatchLine": "{{field}}: gebeurtenis {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "De geselecteerde gebeurtenis ({{selectedEventType}}) komt mogelijk niet overeen met de trigger van deze workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "geen",
       "matchOptional": "Schemaverwijzingen komen overeen; triggerkoppeling wordt toegepast (optioneel).",
       "matchIdentity": "Schemaverwijzingen komen overeen; identiteitskoppeling wordt gebruikt (geen koppeling nodig).",
       "diffWillApply": "Schemaverwijzingen verschillen ({{eventSchemaRef}} → {{payloadSchemaRef}}); triggerkoppeling wordt toegepast.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "De uitvoering kon niet starten",
       "launchFailedDescription": "De uitvoering is vastgelegd en als mislukt gemarkeerd. Open deze om de fout te zien.",
       "genericTitle": "De uitvoering is niet gestart",
+      "missingRunId": "De server heeft geen uitvoerings-ID teruggegeven voor de gestarte uitvoering.",
       "technicalDetails": "Technische details"
     },
     "startProgress": "Verbinden met de workflow-engine…",
@@ -556,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Correlatiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Correlatiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Van",
       "toLabel": "Tot",
@@ -724,7 +726,6 @@
     "toolbar": {
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
-      "saving": "Opslaan...",
       "publish": "Publiceren",
       "publishing": "Publiceren...",
       "run": "Uitvoeren",
@@ -838,8 +839,10 @@
       "statusAgeRepeatEvery": "Herhaal elke (dagen)",
       "statusAgeNoActivity": "Alleen als er in die tijd geen activiteit is geweest (reacties of wijzigingen door personen)",
       "statusAgeSummary": "Wordt dagelijks om {{time}} ({{timezone}}) uitgevoerd voor elk ticket dat het ingestelde aantal dagen in de gekozen status staat",
-      "saving": "Opslaan...",
-      "saveSettings": "Instellingen opslaan"
+      "saveSettings": "Instellingen opslaan",
+      "eventCategoryOther": "Overig",
+      "eventCategoryUnknown": "Onbekende gebeurtenis",
+      "unknownEventOption": "Onbekende gebeurtenis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Alleen-lezentoegang: het bewerken van stappen is uitgeschakeld.",
@@ -1175,7 +1178,7 @@
           "description": "Itereren over items"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Fouten afhandelen"
         },
         "control.callWorkflow": {
@@ -1196,7 +1199,7 @@
             "description": "Itereren over items"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Fouten afhandelen"
           },
           "callWorkflow": {
@@ -1450,7 +1453,8 @@
       "mapDataFromPrefix": "Koppel gegevens uit",
       "mapDataFromSuffix": "aan de workflowinvoer.",
       "viewSchema": "Schema bekijken",
-      "viewEffective": "Effectief schema bekijken"
+      "viewEffective": "Effectief schema bekijken",
+      "moreIssues": "+{{count}} meer"
     },
     "schemaSettings": {
       "lockVersion": "Schemaversie vergrendelen",
@@ -1487,7 +1491,10 @@
       "publishedSnapshotMissing": "De momentopname van het gepubliceerde schema ontbreekt; de huidige uitvoer van het schemaregister wordt weergegeven.",
       "publishedLoadFailed": "Laden van het gepubliceerde schema mislukt.",
       "noPublishedSnapshot": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}.",
-      "noPublishedSnapshotWithRef": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Het schemavoorbeeld is beschikbaar zodra het schema is geladen.",
+      "unknownSchema": "{{schema}} (onbekend)",
+      "moreFields": "+{{count}} meer"
     },
     "expression": {
       "insertField": "Veld invoegen",
@@ -1512,7 +1519,12 @@
       "copyPath": "{{path}} kopiëren",
       "copied": "Gekopieerd!",
       "noPreviousSteps": "Geen eerdere stappen waarvoor \"Resultaat opslaan als\" is ingesteld",
-      "globals": "Globale variabelen"
+      "globals": "Globale variabelen",
+      "transformedObject": "Uitvoer van het getransformeerde object",
+      "environmentVariables": "Omgevingsvariabelen",
+      "workflowSecrets": "Workflowgeheimen",
+      "caughtErrorStep": "Fout die door deze try/catch is opgevangen",
+      "caughtErrorOption": "error (opgevangen door deze try/catch)"
     },
     "logoAlt": "Logo van de workfloweditor",
     "nodes": {
@@ -1736,7 +1748,9 @@
       "client": "Klant selecteren",
       "contact": "Contact selecteren",
       "user": "Gebruiker selecteren",
-      "userOrTeam": "Gebruiker of team selecteren"
+      "userOrTeam": "Gebruiker of team selecteren",
+      "field": "{{field}} selecteren",
+      "users": "Gebruikers selecteren"
     },
     "errors": {
       "loadTicket": "Kan ticket niet laden",
@@ -1763,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Kies eerst een vast bord om subcategorieopties te laden.",
         "category_id": "Kies eerst een vaste categorie om subcategorieopties te laden."
+      },
+      "project-phase": {
+        "project_id": "Kies eerst een vast project om faseopties te laden.",
+        "target_project_id": "Kies eerst een vast project om faseopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om faseopties te laden."
+        }
+      },
+      "project-task": {
+        "project_id": "Kies eerst een vast project om taakopties te laden.",
+        "phase_id": "Kies eerst een vaste fase om taakopties te laden.",
+        "target_project_id": "Kies eerst een vast project om taakopties te laden.",
+        "target_phase_id": "Kies eerst een vaste fase om taakopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om taakopties te laden.",
+          "phase_id": "Kies eerst een vaste fase om taakopties te laden."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Kies eerst een vast project om statusopties te laden.",
+        "phase_id": "Kies eerst een vaste fase om statusopties te laden.",
+        "target_project_id": "Kies eerst een vast project om statusopties te laden.",
+        "target_phase_id": "Kies eerst een vaste fase om statusopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om statusopties te laden.",
+          "phase_id": "Kies eerst een vaste fase om statusopties te laden."
+        }
       }
     },
     "ticketNoMatches": "Geen tickets gevonden. Probeer het ticketnummer (bijvoorbeeld 1122) of woorden uit de titel.",
@@ -1775,7 +1816,9 @@
       "noEndDate": "Geen einddatum",
       "warrantyEndsOn": "Garantie eindigt op {{date}}",
       "noWarrantyEnd": "Geen einddatum van garantie",
-      "anyBoardStatus": "{{name}} (elk bord)"
+      "anyBoardStatus": "{{name}} (elk bord)",
+      "user": "Gebruiker: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle klanten worden getoond",
@@ -1948,7 +1991,13 @@
     "toggleLabel": "Uitvoer opslaan",
     "placeholder": "bijv. ticketDefaults",
     "copyPathTitle": "Volledig pad kopiëren",
-    "accessibleAs": "Toegankelijk als:"
+    "accessibleAs": "Toegankelijk als:",
+    "validation": {
+      "reservedName": "\"{{name}}\" is een gereserveerde variabelenaam",
+      "pointerField": "Opslagpaden met een JSON-pointer moeten naar een payload-veld verwijzen",
+      "pathShape": "Het uitvoerpad moet een variabelenaam zijn of een pad met bereik, zoals payload.result",
+      "segmentNames": "Padsegmenten moeten met een letter beginnen en mogen alleen letters, cijfers en onderstrepingstekens bevatten"
+    }
   },
   "aiSchemaSection": {
     "heading": "AI-antwoordformaat",
@@ -2001,7 +2050,17 @@
       "noCodeBlock": "Referenties kunnen niet in codeblokken worden ingevoegd. Plaats de cursor in een ander blok en probeer het opnieuw."
     },
     "placeholder": "Markdown-tekst opstellen…",
-    "referenceHint": "Verwijzingen worden weergegeven als inline chips en bewaard als workflowveilige verwijzingsnodes."
+    "referenceHint": "Verwijzingen worden weergegeven als inline chips en bewaard als workflowveilige verwijzingsnodes.",
+    "blockTypes": {
+      "paragraph": "Alinea",
+      "heading1": "Kop 1",
+      "heading2": "Kop 2",
+      "heading3": "Kop 3",
+      "bulletList": "Lijst met opsommingstekens",
+      "numberedList": "Genummerde lijst",
+      "quote": "Blokcitaat",
+      "codeBlock": "Codeblok"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2025,7 +2084,15 @@
     "emptyActivePrompt": "Nieuwe stappen komen hier. Kies er een uit het palet.",
     "stepCount": "({{count}} stappen)",
     "stepCount_few": "({{count}} stappen)",
-    "stepCount_many": "({{count}} stappen)"
+    "stepCount_many": "({{count}} stappen)",
+    "summary": {
+      "iterateAs": "doorlopen als",
+      "catchAs": "opvangen als",
+      "filters": "filters: {{total}}",
+      "timeout": "time-out: {{ms}} ms",
+      "waitFor": "gedurende {{duration}}",
+      "untilExpression": "tot expressie"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Expressie-editor",
@@ -2087,12 +2154,669 @@
         }
       },
       "functionsHeading": "Functies",
-      "transformsPointer": "Voor zwaarder tekstwerk voegt u in plaats daarvan een Transform-stap toe: Tekst afkappen, Tekst samenstellen, Tekst splitsen, Regex-extractie, Regex-vervanging en meer. Zoek in het palet naar \"tekst\" of \"regex\"."
+      "transformsPointer": "Voor zwaarder tekstwerk voegt u in plaats daarvan een Transform-stap toe: Tekst afkappen, Tekst samenstellen, Tekst splitsen, Regex-extractie, Regex-vervanging en meer. Zoek in het palet naar \"tekst\" of \"regex\".",
+      "functions": {
+        "nowIso": "Huidige tijdstempel als ISO 8601-tekenreeks.",
+        "coalesce": "Eerste argument dat niet null of undefined is, anders null.",
+        "len": "Lengte van een tekenreeks of array; 0 voor al het andere.",
+        "toString": "Tekenreeksvorm van elke waarde; lege tekenreeks voor null/undefined.",
+        "append": "Voegt waarden toe aan een lijst. Lijsten die geen array zijn, worden omgezet in een array ([] voor null/undefined); elementen van arrays worden afzonderlijk toegevoegd.",
+        "contains": "Waar als text part bevat (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "containsCI": "Waar als text aanwezig is en part bevat, ongeacht hoofdletters.",
+        "notContainsCI": "Waar als text aanwezig is en part niet bevat, ongeacht hoofdletters.",
+        "startsWith": "Waar als text met prefix begint (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "endsWith": "Waar als text op suffix eindigt (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "notContains": "Waar tenzij text part bevat (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element part bevat.",
+        "notStartsWith": "Waar tenzij text met prefix begint (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element met prefix begint.",
+        "notEndsWith": "Waar tenzij text op suffix eindigt (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element op suffix eindigt.",
+        "lower": "Tekst in kleine letters; lege tekenreeks voor null/undefined. Gebruik dit voor vergelijkingen die niet hoofdlettergevoelig zijn.",
+        "upper": "Tekst in hoofdletters; lege tekenreeks voor null/undefined.",
+        "truncate": "Tekst ingekort tot maximaal length tekens, met ‘...’ (of uw eigen einde) als er is ingekort. Lege tekenreeks voor null/undefined.",
+        "substring": "Deel van de tekst vanaf start (0 is het eerste teken; negatief telt vanaf het einde), maximaal length tekens. Lege tekenreeks voor null/undefined."
+      }
     },
     "preview": {
       "title": "Voorbeeld met voorbeeldgegevens",
       "emptyResult": "(leeg)",
       "cannotPreview": "Nog geen voorbeeld mogelijk: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflowstatus",
+      "traceId": "Trace-ID",
+      "tags": "Workflowlabels"
+    },
+    "errorFields": {
+      "message": "Wat er misging",
+      "code": "Foutcode van de mislukte actie, bijv. NOT_FOUND",
+      "category": "Soort fout, bijv. ActionError of ValidationError",
+      "nodePath": "Welke stap is mislukt",
+      "at": "Wanneer het misging (ISO 8601)",
+      "details": "Extra details van de mislukte actie"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Invoergegevens van de workflow",
+          "documentation": "Toegang tot de workflowpayload (triggergegevens)"
+        },
+        "event": {
+          "detail": "Binnenkomende gebeurtenis",
+          "documentation": "Toegang tot de binnenkomende triggergebeurtenis (gebruik event.payload voor de bronpayload)"
+        },
+        "vars": {
+          "detail": "Workflowvariabelen",
+          "documentation": "Toegang tot variabelen die door eerdere stappen zijn ingesteld"
+        },
+        "meta": {
+          "detail": "Workflowmetadata",
+          "documentation": "Toegang tot workflowmetadata (state, traceId, enz.)"
+        },
+        "error": {
+          "detail": "Opgevangen fout",
+          "documentation": "Toegang tot de opgevangen fout in een try/catch-blok"
+        },
+        "forEachItem": {
+          "detail": "forEach-item",
+          "documentation": "Huidig item in de forEach-iteratie"
+        },
+        "forEachIndex": {
+          "detail": "forEach-index",
+          "documentation": "Huidige index in de forEach-iteratie"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Booleaanse waarde true"
+        },
+        "false": {
+          "detail": "Booleaanse waarde false"
+        },
+        "null": {
+          "detail": "Null-waarde"
+        },
+        "and": {
+          "detail": "Logische EN",
+          "documentation": "Logische EN-operator: `a and b` geeft true terug als beide als waar worden beschouwd"
+        },
+        "or": {
+          "detail": "Logische OF",
+          "documentation": "Logische OF-operator: `a or b` geeft true terug als minstens één van beide als waar wordt beschouwd"
+        },
+        "not": {
+          "detail": "Logische NIET",
+          "documentation": "Logische NIET-operator: `not a` geeft true terug als a als onwaar wordt beschouwd"
+        },
+        "in": {
+          "detail": "Controleren op aanwezigheid",
+          "documentation": "Operator voor aanwezigheid: `a in b` geeft true terug als a in array b voorkomt"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternaire expressie",
+          "documentation": "Voorwaardelijke expressie: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hulpfunctie voor de eerste waarde die niet null is",
+          "documentation": "Geeft de eerste waarde die niet null of undefined is terug via een door de runtime toegestane hulpfunctie"
+        },
+        "append": {
+          "detail": "Waarde(n) aan lijst toevoegen",
+          "documentation": "Voegt een waarde of lijst toe aan een bestaande lijst via een runtimehulpfunctie"
+        },
+        "stringTemplate": {
+          "detail": "Tekenreeksen samenvoegen",
+          "documentation": "Voegt tekenreeksen en waarden samen"
+        },
+        "arrayIndex": {
+          "detail": "Arrayelement opvragen",
+          "documentation": "Vraagt een element uit een array op via de index"
+        },
+        "arrayFilter": {
+          "detail": "Array filteren met expressie",
+          "documentation": "Filtert een array met een predicaatexpressie"
+        },
+        "objectConstruct": {
+          "detail": "Object samenstellen",
+          "documentation": "Maakt een nieuwe objectliteral"
+        },
+        "dateNow": {
+          "detail": "Huidige tijdstempel",
+          "documentation": "Vraagt de huidige datum en tijd op als ISO-tekenreeks via een runtimehulpfunctie"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Te converteren waarde"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Te doorzoeken tekst",
+          "part": "Te zoeken tekst"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Te doorzoeken tekst",
+          "part": "Te zoeken tekst"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Te doorzoeken tekst",
+          "part": "Te zoeken tekst"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "prefix": "Verwacht begin"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "suffix": "Verwacht einde"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Te controleren tekst",
+          "part": "Tekst die niet mag voorkomen"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "prefix": "Begin dat niet mag voorkomen"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Te controleren tekst",
+          "suffix": "Einde dat niet mag voorkomen"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Te converteren tekst"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Te converteren tekst"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "In te korten tekst",
+          "length": "Maximumaantal tekens, inclusief het toegevoegde einde",
+          "ending": "Wordt toegevoegd als de tekst wordt ingekort; standaard \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Brontekst",
+          "start": "Eerste teken, vanaf 0; negatief telt vanaf het einde",
+          "length": "Aantal tekens; de rest van de tekst indien weggelaten"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lijst waaraan wordt toegevoegd",
+          "value": "Toe te voegen waarde of lijst met waarden"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Eerste mogelijke waarde",
+          "value2": "Terugvalwaarde",
+          "rest": "Meer terugvalwaarden"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Waarde waarvan de lengte wordt bepaald"
+        }
+      },
+      "string": {
+        "description": "Converteert een waarde naar een tekenreeks",
+        "params": {
+          "value": "De te converteren waarde"
+        }
+      },
+      "length": {
+        "description": "Geeft de lengte van een tekenreeks terug",
+        "params": {
+          "str": "De tekenreeks waarvan de lengte wordt bepaald"
+        }
+      },
+      "substringBefore": {
+        "description": "Geeft de subtekenreeks vóór het eerste voorkomen van chars terug",
+        "params": {
+          "str": "De brontekenreeks",
+          "chars": "Het te zoeken scheidingsteken"
+        }
+      },
+      "substringAfter": {
+        "description": "Geeft de subtekenreeks na het eerste voorkomen van chars terug",
+        "params": {
+          "str": "De brontekenreeks",
+          "chars": "Het te zoeken scheidingsteken"
+        }
+      },
+      "uppercase": {
+        "description": "Zet een tekenreeks om in hoofdletters",
+        "params": {
+          "str": "De te converteren tekenreeks"
+        }
+      },
+      "lowercase": {
+        "description": "Zet een tekenreeks om in kleine letters",
+        "params": {
+          "str": "De te converteren tekenreeks"
+        }
+      },
+      "trim": {
+        "description": "Verwijdert witruimte aan het begin en einde",
+        "params": {
+          "str": "De tekenreeks waaruit witruimte wordt verwijderd"
+        }
+      },
+      "pad": {
+        "description": "Vult een tekenreeks aan tot de opgegeven breedte",
+        "params": {
+          "str": "De aan te vullen tekenreeks",
+          "width": "Doelbreedte (negatief om links aan te vullen)",
+          "char": "Opvulteken (standaard: spatie)"
+        }
+      },
+      "split": {
+        "description": "Splitst een tekenreeks in een array van subtekenreeksen",
+        "params": {
+          "str": "De te splitsen tekenreeks",
+          "separator": "Het scheidingspatroon",
+          "limit": "Maximumaantal splitsingen"
+        }
+      },
+      "join": {
+        "description": "Voegt arrayelementen samen tot een tekenreeks",
+        "params": {
+          "array": "De array waarvan de elementen worden samengevoegd",
+          "separator": "Scheidingsteken tussen elementen (standaard: leeg)"
+        }
+      },
+      "replace": {
+        "description": "Vervangt overeenkomsten met pattern door replacement",
+        "params": {
+          "str": "De brontekenreeks",
+          "pattern": "Het te zoeken patroon",
+          "replacement": "De vervangende tekst",
+          "limit": "Maximumaantal vervangingen"
+        }
+      },
+      "match": {
+        "description": "Geeft een array met overeenkomsten voor het patroon terug",
+        "params": {
+          "str": "De te doorzoeken tekenreeks",
+          "pattern": "Het regexpatroon",
+          "limit": "Maximumaantal overeenkomsten"
+        }
+      },
+      "number": {
+        "description": "Converteert een waarde naar een getal",
+        "params": {
+          "value": "De te converteren waarde"
+        }
+      },
+      "abs": {
+        "description": "Geeft de absolute waarde terug",
+        "params": {
+          "number": "Het getal"
+        }
+      },
+      "floor": {
+        "description": "Rondt naar beneden af op het dichtstbijzijnde gehele getal",
+        "params": {
+          "number": "Het af te ronden getal"
+        }
+      },
+      "ceil": {
+        "description": "Rondt naar boven af op het dichtstbijzijnde gehele getal",
+        "params": {
+          "number": "Het af te ronden getal"
+        }
+      },
+      "round": {
+        "description": "Rondt af op de opgegeven nauwkeurigheid",
+        "params": {
+          "number": "Het af te ronden getal",
+          "precision": "Aantal decimalen (standaard: 0)"
+        }
+      },
+      "power": {
+        "description": "Geeft base tot de macht exponent terug",
+        "params": {
+          "base": "Het grondtal",
+          "exponent": "De exponent"
+        }
+      },
+      "sqrt": {
+        "description": "Geeft de vierkantswortel terug",
+        "params": {
+          "number": "Het getal"
+        }
+      },
+      "random": {
+        "description": "Geeft een willekeurig getal tussen 0 en 1 terug"
+      },
+      "formatNumber": {
+        "description": "Maakt een getal op met een opmaakpatroon",
+        "params": {
+          "number": "Het op te maken getal",
+          "picture": "Opmaakpatroon",
+          "options": "Opmaakopties"
+        }
+      },
+      "count": {
+        "description": "Geeft het aantal elementen in een array terug",
+        "params": {
+          "array": "De array waarvan de elementen worden geteld"
+        }
+      },
+      "sum": {
+        "description": "Geeft de som van numerieke arrayelementen terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "max": {
+        "description": "Geeft de hoogste waarde in een array terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "min": {
+        "description": "Geeft de laagste waarde in een array terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "average": {
+        "description": "Geeft het gemiddelde van numerieke arrayelementen terug",
+        "params": {
+          "array": "Array met getallen"
+        }
+      },
+      "reverse": {
+        "description": "Keert de volgorde van arrayelementen om",
+        "params": {
+          "array": "De array waarvan de volgorde wordt omgekeerd"
+        }
+      },
+      "shuffle": {
+        "description": "Zet arrayelementen in willekeurige volgorde",
+        "params": {
+          "array": "De array waarvan de elementen in willekeurige volgorde worden gezet"
+        }
+      },
+      "sort": {
+        "description": "Sorteert arrayelementen",
+        "params": {
+          "array": "De te sorteren array",
+          "function": "Vergelijkingsfunctie"
+        }
+      },
+      "distinct": {
+        "description": "Geeft unieke waarden uit een array terug",
+        "params": {
+          "array": "De array waaruit duplicaten worden verwijderd"
+        }
+      },
+      "zip": {
+        "description": "Combineert elementen op dezelfde index uit meerdere arrays",
+        "params": {
+          "arrays": "Te combineren arrays"
+        }
+      },
+      "keys": {
+        "description": "Geeft een array met objectsleutels terug",
+        "params": {
+          "object": "Het object"
+        }
+      },
+      "lookup": {
+        "description": "Geeft de waarde van een sleutel in een object terug",
+        "params": {
+          "object": "Het te doorzoeken object",
+          "key": "De op te zoeken sleutel"
+        }
+      },
+      "spread": {
+        "description": "Converteert een object naar een array van sleutel-waardeparen",
+        "params": {
+          "object": "Het in sleutel-waardeparen op te splitsen object"
+        }
+      },
+      "merge": {
+        "description": "Voegt een array van objecten samen tot één object",
+        "params": {
+          "array": "Array met samen te voegen objecten"
+        }
+      },
+      "sift": {
+        "description": "Filtert objecteigenschappen met een predicaatfunctie",
+        "params": {
+          "object": "Het te filteren object",
+          "function": "Predicaatfunctie"
+        }
+      },
+      "each": {
+        "description": "Past een functie toe op elk sleutel-waardepaar",
+        "params": {
+          "object": "Het te doorlopen object",
+          "function": "Toe te passen functie"
+        }
+      },
+      "boolean": {
+        "description": "Converteert een waarde naar een booleaanse waarde",
+        "params": {
+          "value": "De te converteren waarde"
+        }
+      },
+      "not": {
+        "description": "Geeft de logische negatie van een waarde terug",
+        "params": {
+          "value": "De waarde waarvan de logische negatie wordt bepaald"
+        }
+      },
+      "exists": {
+        "description": "Geeft true terug als de waarde bestaat (niet undefined)",
+        "params": {
+          "value": "De te controleren waarde"
+        }
+      },
+      "now": {
+        "description": "Geeft de huidige tijdstempel terug in milliseconden of opgemaakt",
+        "params": {
+          "picture": "Opmaakpatroon",
+          "timezone": "Tijdzone"
+        }
+      },
+      "millis": {
+        "description": "Geeft de huidige tijdstempel in milliseconden terug"
+      },
+      "fromMillis": {
+        "description": "Converteert milliseconden naar een opgemaakte datumtekenreeks",
+        "params": {
+          "millis": "Tijdstempel in milliseconden",
+          "picture": "Opmaakpatroon",
+          "timezone": "Tijdzone"
+        }
+      },
+      "toMillis": {
+        "description": "Zet een datumtekenreeks om in milliseconden",
+        "params": {
+          "timestamp": "De te verwerken datumtekenreeks",
+          "picture": "Opmaakpatroon"
+        }
+      },
+      "map": {
+        "description": "Past een functie toe op elk element en geeft een nieuwe array terug",
+        "params": {
+          "array": "De array waarop de functie wordt toegepast",
+          "function": "Toe te passen functie"
+        }
+      },
+      "filter": {
+        "description": "Filtert arrayelementen met een predicaatfunctie",
+        "params": {
+          "array": "De te filteren array",
+          "function": "Predicaatfunctie"
+        }
+      },
+      "reduce": {
+        "description": "Reduceert een array tot één waarde",
+        "params": {
+          "array": "De te reduceren array",
+          "function": "Reductiefunctie",
+          "init": "Beginwaarde"
+        }
+      },
+      "single": {
+        "description": "Geeft het enige overeenkomende element terug of genereert een fout",
+        "params": {
+          "array": "De te doorzoeken array",
+          "function": "Predicaatfunctie"
+        }
+      },
+      "type": {
+        "description": "Geeft het type van een waarde als tekenreeks terug",
+        "params": {
+          "value": "De te controleren waarde"
+        }
+      },
+      "assert": {
+        "description": "Genereert een fout als de voorwaarde onwaar is",
+        "params": {
+          "condition": "Te controleren voorwaarde",
+          "message": "Foutmelding"
+        }
+      },
+      "error": {
+        "description": "Genereert een fout met de opgegeven melding",
+        "params": {
+          "message": "Foutmelding"
+        }
+      },
+      "eval": {
+        "description": "Evalueert een tekenreeks met een JSONata-expressie",
+        "params": {
+          "expr": "Te evalueren expressie",
+          "context": "Evaluatiecontext"
+        }
+      },
+      "uuid": {
+        "description": "Genereert een UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Codeert een tekenreeks voor gebruik in een URL",
+        "params": {
+          "str": "Te coderen tekenreeks"
+        }
+      },
+      "decodeUrl": {
+        "description": "Decodeert een URL-gecodeerde tekenreeks",
+        "params": {
+          "str": "Te decoderen tekenreeks"
+        }
+      },
+      "base64encode": {
+        "description": "Codeert een tekenreeks met Base64",
+        "params": {
+          "str": "Te coderen tekenreeks"
+        }
+      },
+      "base64decode": {
+        "description": "Decodeert een Base64-tekenreeks",
+        "params": {
+          "str": "Te decoderen Base64-tekenreeks"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Voorbeelden:",
+      "optional": "(optioneel)",
+      "returns": "Geeft terug:",
+      "parameters": "Parameters:",
+      "properties": "Eigenschappen:",
+      "payload": {
+        "summary": "Invoergegevens van de workflow (triggerpayload).",
+        "usage": "Benader velden met puntnotatie: `payload.fieldName`",
+        "unavailable": "**payload** is niet beschikbaar in deze context.",
+        "useEvent": "Gebruik in plaats daarvan `event.payload`."
+      },
+      "event": {
+        "summary": "Binnenkomende triggergebeurtenis.",
+        "usage": "De bronpayload staat in `event.payload`."
+      },
+      "vars": {
+        "summary": "Workflowvariabelen die door eerdere stappen zijn ingesteld.",
+        "usage": "Elke stap met `saveAs` maakt een variabele aan die hier beschikbaar is."
+      },
+      "meta": {
+        "state": "Huidige workflowstatus",
+        "traceId": "Trace-ID",
+        "summary": "Workflowmetadata."
+      },
+      "error": {
+        "summary": "De fout die door dit try/catch-blok is opgevangen.",
+        "onlyInCatch": "(alleen beschikbaar in catch-blokken)",
+        "object": "Het opgevangen foutobject."
+      },
+      "forEach": {
+        "item": "Huidig item in de forEach-lus.",
+        "index": "Huidige index in de forEach-lus (vanaf 0)."
+      },
+      "items": "Items:",
+      "values": "Waarden:",
+      "operators": {
+        "and": {
+          "summary": "Logische EN-operator.",
+          "usage": "`a and b` geeft `true` terug als zowel `a` als `b` als waar worden beschouwd."
+        },
+        "or": {
+          "summary": "Logische OF-operator.",
+          "usage": "`a or b` geeft `true` terug als `a` of `b` als waar wordt beschouwd."
+        },
+        "not": {
+          "summary": "Logische NIET-operator.",
+          "usage": "`not a` geeft `true` terug als `a` als onwaar wordt beschouwd."
+        },
+        "in": {
+          "summary": "Operator voor aanwezigheid.",
+          "usage": "`a in b` geeft `true` terug als `a` in array `b` voorkomt."
+        }
+      },
+      "literals": {
+        "true": "Booleaanse literal die waar aangeeft.",
+        "false": "Booleaanse literal die onwaar aangeeft.",
+        "null": "Null-literal die het ontbreken van een waarde aangeeft."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Onverwacht sluithaakje '{{bracket}}'",
+      "mismatchedBrackets": "Niet-overeenkomende haakjes: '{{expected}}' verwacht, maar '{{found}}' gevonden",
+      "unclosedBracket": "Niet-gesloten haakje '{{bracket}}'",
+      "unterminatedString": "Niet-afgesloten tekenreeksliteral",
+      "unknownFunction": "Onbekende functie '{{name}}'",
+      "unknownFunctionSuggestion": "Onbekende functie '{{name}}'. Bedoelde u '{{suggestion}}'?",
+      "unexpectedCharacter": "Onverwacht teken '{{character}}'",
+      "unknownIdentifierSuggestion": "Onbekende identifier '{{name}}'. Bedoelde u '{{suggestion}}'?",
+      "pathNotFound": "Pad '{{path}}' niet gevonden in schema"
     }
   },
   "sourceDataTree": {
@@ -2146,7 +2870,7 @@
     "askAi": {
       "ariaLabel": "Vraag AI om hulp bij transformaties",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor transformatiehulp"
+      "shortcutHint": "Open \"Snel vragen\" voor transformatiehulp"
     },
     "applySuggestions": "Suggesties toepassen ({{count}})",
     "applySuggestionTitle": "Suggestie toepassen: {{sourcePath}}",
@@ -2173,7 +2897,24 @@
     },
     "primitiveList": {
       "placeholder": "Voer één waarde per regel in of gescheiden door komma's",
-      "helperText": "Gebruik nieuwe regel, komma of puntkomma als scheidingsteken."
+      "helperText": "Gebruik nieuwe regel, komma of puntkomma als scheidingsteken.",
+      "errors": {
+        "number": "Item {{index}} is geen geldig getal",
+        "integer": "Item {{index}} moet een geheel getal zijn",
+        "minimum": "Item {{index}} moet >= {{value}} zijn",
+        "maximum": "Item {{index}} moet <= {{value}} zijn",
+        "boolean": "Item {{index}} moet true/false zijn",
+        "email": "Item {{index}} is geen geldig e-mailadres",
+        "minLength_one": "Item {{index}} moet minimaal {{count}} teken bevatten",
+        "minLength_other": "Item {{index}} moet minimaal {{count}} tekens bevatten",
+        "maxLength_one": "Item {{index}} mag maximaal {{count}} teken bevatten",
+        "maxLength_other": "Item {{index}} mag maximaal {{count}} tekens bevatten",
+        "pattern": "Item {{index}} voldoet niet aan de vereiste indeling",
+        "minItems_one": "Minimaal {{count}} waarde vereist",
+        "minItems_other": "Minimaal {{count}} waarden vereist",
+        "maxItems_one": "Maximaal {{count}} waarde toegestaan",
+        "maxItems_other": "Maximaal {{count}} waarden toegestaan"
+      }
     },
     "structuredGroup": {
       "collapseAria": "{{title}} inklappen",
@@ -2246,7 +2987,14 @@
     "partialMatchSuffix": "(vergelijkbare naam: controleer voor gebruik)",
     "kindMatchSuffix": "(zelfde soort record)",
     "kindMatchSuffixAn": "(ook een {{kind}})",
-    "kindMatchSuffixA": "(ook een {{kind}})"
+    "kindMatchSuffixA": "(ook een {{kind}})",
+    "compatibility": {
+      "exact": "Exacte overeenkomst",
+      "coercible": "Kan worden geconverteerd",
+      "incompatible": "Incompatibele typen",
+      "unknown": "Onbekende compatibiliteit",
+      "unknownType": "onbekend"
+    }
   },
   "schemaReference": {
     "selectAction": "Selecteer een actie om het invoer-/uitvoerschema ervan te zien",
@@ -2268,7 +3016,8 @@
     "copyAllPaths": "Alle paden kopiëren",
     "copyAllPathsTitle": "Alle veldpaden kopiëren",
     "copied": "Gekopieerd!",
-    "pathsCopied": "{{count}} paden gekopieerd",
+    "pathsCopied_one": "{{count}} pad gekopieerd",
+    "pathsCopied_other": "{{count}} paden gekopieerd",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Waarden: {{list}}{{suffix}}",
@@ -2364,7 +3113,6 @@
     },
     "actions": {
       "replay": "Opnieuw afspelen",
-      "cancel": "Annuleren",
       "refresh": "Vernieuwen"
     },
     "status": {
@@ -2491,7 +3239,7 @@
       "action": "Actie: {{actionId}}",
       "ifCondition": "Als-voorwaarde",
       "forEach": "Voor elk",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Wachten op gebeurtenis",
       "waitForTime": "Wachten op tijd",
       "humanTask": "Handmatige taak",
@@ -2531,9 +3279,6 @@
     "lastRefreshed": "Laatst vernieuwd {{time}}",
     "navigation": {
       "backToRuns": "← Terug naar workflow-uitvoeringen",
-      "breadcrumbLabel": "Locatie van de uitvoering",
-      "workflows": "Workflows",
-      "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
       "currentRun": "Uitvoering {{id}}"
     },
@@ -2561,8 +3306,6 @@
       "resume": "Hervatten",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "saving": "Bezig met opslaan…",
-      "saveChanges": "Wijzigingen opslaan",
       "create": "Planning maken",
       "rowMenu": "Planningsacties voor {{name}}"
     },
@@ -3367,7 +4110,7 @@
       "error": "Opgevangen fout",
       "workflow": "Workflowuitvoering"
     },
-    "chooseSpecific": "Kies een specifieke {{entity}}…",
+    "chooseSpecific": "Kies een specifiek item: {{entity}}…",
     "typeText": "Typ tekst (voeg onderweg velden in)…",
     "enterValue": "Voer een vaste waarde in…",
     "tierSameName": "Dezelfde naam",
@@ -3377,7 +4120,7 @@
     "placeholder": "Kies een veld uit eerdere stappen of de trigger",
     "noMatches": "Geen passende velden. Kies een vaste waarde of schrijf een expressie.",
     "groupSuggested": "Voorgesteld",
-    "currentSpecific": "Een specifieke {{entity}}",
+    "currentSpecific": "Een specifiek item: {{entity}}",
     "currentText": "Tekst",
     "currentFixed": "Vaste waarde",
     "currentExpression": "Expressie",
@@ -3481,5 +4224,30 @@
     "includeCustomFieldsCount": "Aangepaste velden ({{n}})",
     "includeChecklistCount": "Controlelijst ({{total}} items: {{templates}} uit sjablonen / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Items uit sjablonen worden opnieuw toegepast vanuit het huidige sjabloon, dus wijzigingen op dit ticket worden niet overgenomen."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Typ payload., vars. of meta. voor automatisch aanvullen"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "bord",
+    "client": "klant",
+    "clientLocation": "klantlocatie",
+    "contact": "contact",
+    "contract": "contract",
+    "emailSender": "e-mailafzender",
+    "opportunity": "verkoopkans",
+    "project": "project",
+    "projectPhase": "projectfase",
+    "projectTask": "projecttaak",
+    "projectTaskStatus": "projecttaakstatus",
+    "role": "rol",
+    "ticket": "ticket",
+    "ticketCategory": "ticketcategorie",
+    "ticketPriority": "ticketprioriteit",
+    "ticketStatus": "ticketstatus",
+    "ticketSubcategory": "ticketsubcategorie",
+    "user": "gebruiker",
+    "userOrTeam": "gebruiker of team"
   }
 }

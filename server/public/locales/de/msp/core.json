@@ -137,7 +137,9 @@
     "collapseSection": "{{section}} einklappen",
     "expandSection": "{{section}} ausklappen",
     "appLogoAlt": "{{appName}}-Logo",
-    "poweredBy": "Bereitgestellt von"
+    "poweredBy": "Bereitgestellt von",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Bereitgestellt von AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -273,12 +275,13 @@
       "openJobCenter": "Job-Center öffnen"
     },
     "breadcrumb": {
-      "label": "Navigationspfad",
       "dashboard": "Dashboard",
       "home": "Startseite"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiver Mandant {{tenant}}"
+    "tenantId": {
+      "label": "Mandanten-ID",
+      "copyAriaLabel": "Mandanten-ID kopieren",
+      "copied": "Kopiert"
     },
     "themeToggle": {
       "ariaLabel": "Theme umschalten",
@@ -291,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "KI zu diesem Workflow fragen",
       "title": "KI fragen",
-      "shortcutHint": "Quick Ask für Workflow-Hilfe öffnen"
+      "shortcutHint": "„Schnelle Frage“ für Workflow-Hilfe öffnen"
     },
     "stopwatch": {
       "untitled": "Ohne Titel",
@@ -381,7 +384,8 @@
       "opportunity": "Neue Gelegenheit",
       "project": "Neues Projekt hinzufügen",
       "service": "Neuen Service hinzufügen"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -494,7 +498,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "create": "Erstellen"
     },
     "actions": {
@@ -967,7 +970,6 @@
       "assignedTo": "Zugewiesen an",
       "timeMinutes": "Zu erfassende Zeit (Minuten)",
       "timeFromCall": "Aus dem Anruf vorbelegt. 0 eintragen, um keine Zeit zu erfassen.",
-      "save": "Speichern",
       "saveAndClose": "Speichern und schließen",
       "saveFailed": "Der Anruf konnte nicht gespeichert werden.",
       "ticketExists": "Ticket {{number}} ist gespeichert – zum Abschließen erneut auf Speichern klicken.",

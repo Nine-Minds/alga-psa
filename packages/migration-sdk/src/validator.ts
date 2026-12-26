@@ -13,6 +13,9 @@ import {
   AMP_POLYMORPHIC_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_CONTENT_COLUMNS,
+  AMP_28_TABLES,
+  AMP_29_TABLES,
+  AMP_SOURCE_REFERENCES,
   ampContentFields,
   parseAmpContentUri,
   AMP_WORKSPACE_TABLES,
@@ -22,6 +25,8 @@ import {
   isSupportedFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
+  tablesRequiringAmp28,
+  tablesRequiringAmp29,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -284,6 +289,8 @@ export function validateAmpPackage(
           for (const [minimum, messageCode, tables] of [
             ['2.3.0', 'AMP_23_REQUIRED', tablesRequiringAmp23(manifest.format_version)],
             ['2.7.0', 'AMP_27_REQUIRED', tablesRequiringAmp27(manifest.format_version)],
+            ['2.8.0', 'AMP_28_REQUIRED', tablesRequiringAmp28(manifest.format_version)],
+            ['2.9.0', 'AMP_29_REQUIRED', tablesRequiringAmp29(manifest.format_version)],
           ] as const) {
             for (const table of tables) {
               if (presentTables.includes(table)) diagnostics.push({
@@ -403,14 +410,20 @@ export function validateAmpPackage(
     validateAuxiliaryTables(reader, presentTables, idsByTable, limits, diagnostics);
 
     for (const [table, reference] of Object.entries(AMP_POLYMORPHIC_REFERENCES)) for (const row of entityRows[table] ?? []) {
+      if (reference.optional && row[reference.typeColumn] == null && row[reference.idColumn] == null) continue;
       const rawType = String(row[reference.typeColumn]);
       const targetTable = (reference.typeToTable?.[rawType] ?? rawType) as AmpEntityType;
-      if (!reference.targetTables.includes(targetTable) || !idsByTable[targetTable]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
+      if (!reference.targetTables.includes(targetTable) || (reference.optional ? row[reference.idColumn] == null : !idsByTable[targetTable]?.has(String(row[reference.idColumn])))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
     }
 
     for (const row of entityRows.conversation_threads ?? []) {
       const ticket = row.ticket_package_record_id != null, work = row.work_item_package_record_id != null;
       if (ticket === work || ticket && (!row.root_ticket_message_package_record_id || row.root_work_message_package_record_id) || work && (!row.root_work_message_package_record_id || row.root_ticket_message_package_record_id)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Conversation thread requires exactly one parent and its corresponding root message.', table: 'conversation_threads', recordId: String(row.package_record_id) });
+    }
+    for (const [table, { kindColumn, columns }] of Object.entries(AMP_SOURCE_REFERENCES)) for (const row of entityRows[table] ?? []) {
+      const named = columns[String(row[kindColumn])];
+      const other = Object.values(columns).find(column => column !== named && row[column] != null);
+      if (other) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `"${other}" does not belong to a record whose "${kindColumn}" is "${String(row[kindColumn])}".`, table, recordId: String(row.package_record_id), field: other });
     }
     const attachmentRows = { [Symbol.iterator]: () => presentTables.includes('attachments') ? reader.readRows('attachments') : [][Symbol.iterator]() };
     const attachmentIndex = new Map<string, number>();
@@ -636,7 +649,9 @@ function validateEntityRow(
     // that uses it. A table whose own spec declares the field as `number`
     // means it: a billing line's `quantity` is a measure (1.5 hours, half a
     // unit), not the count of discrete items `product_stock.quantity` is.
-    if (declared[field]?.kind === 'number') {
+    // The records of 2.8 and 2.9 are a tenant's own history, not an import list: a landed
+    // cost is a movement of zero items and a usage total can be zero. Only the kind was checked above.
+    if (declared[field]?.kind === 'number' || ([...AMP_28_TABLES, ...AMP_29_TABLES] as readonly string[]).includes(table)) {
       continue;
     }
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < range.min || value > range.max) {

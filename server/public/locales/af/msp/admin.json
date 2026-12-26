@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Stoor instellings",
-      "saving": "Stoor tans...",
       "reset": "Stel terug",
       "refresh": "Verfris",
       "close": "Sluit",
@@ -170,7 +168,8 @@
         "label": "Posbus vir uitgaande e-pos",
         "placeholder": "Kies ’n gekoppelde Microsoft 365-posbus",
         "none": "Voeg eers ’n Microsoft 365-verskaffer op die oortjie “Inkomende e-pos” by en magtig die verskaffer.",
-        "help": "Microsoft Graph stuur boodskappe met hierdie posbus as afsender en stoor dit in “Sent Items”. Koppel bestaande posbusse weer om die Mail.Send-toestemming te verleen."
+        "help": "Microsoft Graph stuur boodskappe met hierdie posbus as afsender en stoor dit in “Sent Items”. Koppel bestaande posbusse weer om die Mail.Send-toestemming te verleen.",
+        "loadFailed": "Die Microsoft 365-posbusse kon nie gelaai word nie."
       }
     },
     "domains": {
@@ -273,6 +272,11 @@
         "saveFailed": "Die afsender kon nie bygevoeg word nie. Gaan die adres na en probeer weer.",
         "duplicateRoute": "Daardie afsenderroete bestaan reeds.",
         "saveRoutingFailed": "Die afsenderroetering kon nie gestoor word nie. Probeer asseblief weer."
+      },
+      "status": {
+        "unverified": "Ongeverifieer",
+        "verified": "Geverifieer",
+        "failed": "Misluk"
       }
     }
   },
@@ -561,8 +565,7 @@
       "groupEmpty": "Geen toewysings vir die teikentipe “{{target}}” nie.",
       "statusActions": {
         "disable": "Deaktiveer",
-        "enable": "Aktiveer",
-        "saving": "Stoor tans..."
+        "enable": "Aktiveer"
       },
       "statusLabels": {
         "active": "aktief",
@@ -676,7 +679,6 @@
       "empty": "Geen kliënte nie. ’n Gebruiker met ’n leë portefeulje kry geen toegang tot enigiets wat onder ’n kliënteportefeuljereël val nie.",
       "removeClient": "Verwyder {{client}}",
       "save": "Stoor portefeulje",
-      "saving": "Stoor tans...",
       "saved": "Kliënteportefeulje gestoor.",
       "errors": {
         "load": "Die kliënteportefeulje kon nie gelaai word nie.",
@@ -858,7 +860,8 @@
           "pass": "Geslaag",
           "warn": "Waarskuwing",
           "fail": "Misluk",
-          "skip": "Oorgeslaan"
+          "skip": "Oorgeslaan",
+          "info": "Inligting"
         },
         "steps": {
           "edition_tier_rbac": "Uitgawe, vlak en gereedheid vir toegang",
@@ -895,7 +898,7 @@
           "notClientPortal": "Nie ’n gebruiker van die kliënteportaal nie",
           "edition": "Enterprise Edition",
           "integrationsTier": "Vlak vir integrasies",
-          "entraSyncTier": "Vlak vir Entra Sync (Pro)",
+          "entraSyncTier": "Vlak vir Entra sync (Pro)",
           "systemSettingsRead": "Leestoegang tot system_settings"
         },
         "states": {
@@ -936,8 +939,9 @@
             "other": "Ander"
           },
           "details": {
-            "completed": "Voltooi",
-            "latestSyncFailure": "Jongste mislukte sinchronisasie"
+            "latestSyncFailure": "Jongste mislukte sinchronisasie",
+            "completeYes": "Voltooi: ja",
+            "completeNo": "Voltooi: nee"
           },
           "columns": {
             "client": "Kliënt",
@@ -948,7 +952,8 @@
             "details": "Besonderhede"
           },
           "complete": "Voltooi",
-          "partial": "Gedeeltelik"
+          "partial": "Gedeeltelik",
+          "partialRun": "(gedeeltelik)"
         },
         "remedies": {
           "connectEntra": "Koppel Microsoft Entra onder Instellings > Integrasies > Entra.",
@@ -1002,6 +1007,11 @@
           "schedulePaused": "Outomatiese sinchronisasie is geaktiveer, maar die Temporal-skedule is onderbreek. Geen sinchronisasie sal begin nie.",
           "temporalWorkerUnknown": "Temporal is bereikbaar, maar daar is geen inligting oor werkprosesse wat die waglys nagaan nie. Die beskikbaarheid van werkprosesse kon dus nie bevestig word nie.",
           "managedTenantConsentMissing": "Microsoft het die aanmelding aanvaar, maar toegang tot die lys van bestuurde huurders geweier. Iemand met die rol “Global Administrator” moet administrateurstoestemming vir die aangevraagde toegangsregte verleen."
+        },
+        "connectionStatuses": {
+          "connected": "Gekoppel",
+          "disconnected": "Ontkoppel",
+          "validation_failed": "Validering het misluk"
         }
       }
     }

@@ -71,7 +71,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
   emitTiming('generateMetadata', performance.now() - metaT0);
-  return { title: t('msp.clients.detail.fallbackTitle', { defaultValue: 'Client Details' }) };
+  return { title: t('msp.clients.detail.fallbackTitle', { defaultValue: 'Client details' }) };
 }
 
 const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
@@ -102,18 +102,21 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
     // Command-center tile data: started now (NOT awaited), so the first byte is not
     // blocked. The tiles resolve these streamed promises via React use(); a failure
     // becomes a returned action error (tile shows its error, no client refetch).
-    const tileFailure = (message: string) => (): { actionError: string } => ({ actionError: message });
+    const tileFailure = (key: string, message: string) => async (): Promise<{ actionError: string }> => {
+      const { t } = await getServerTranslation(undefined, 'msp/clients');
+      return { actionError: t(key, { defaultValue: message }) };
+    };
     const initialPulse = Promise.resolve(getClientPulse(id))
-      .catch(tileFailure('Could not load the client snapshot.'));
+      .catch(tileFailure('clientCommandCenter.pulseError', 'Could not load the client snapshot.'));
     const initialTimeline = Promise.resolve(listClientTimeline(id, {
       cursor: null,
       types: isAlgaDesk ? ['ticket_opened', 'ticket_closed', 'interaction'] : undefined,
       limit: 20,
-    })).catch(tileFailure('Could not load the timeline.'));
+    })).catch(tileFailure('clientCommandCenter.timeline.error', 'Could not load the timeline.'));
     const initialSoftware = isAlgaDesk
       ? undefined
       : Promise.resolve(getClientSoftwareSummary({ clientId: id, page: 1, sortBy: 'assets', sortDir: 'desc' }))
-          .catch(tileFailure('Could not load software inventory.'));
+          .catch(tileFailure('clientCommandCenter.software.loadError', 'Could not load software inventory.'));
 
     // Landing probes & header permissions: started after critical-path settles and NOT awaited
     // before render. Every promise catches its own errors so stream rejections never crash SSR;

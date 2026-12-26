@@ -1,3 +1,5 @@
+import type { InvoiceCopyOverrides } from '@alga-psa/shared/billingClients/invoiceCopyRecipientRules';
+
 /**
  * The invoice-email job payload contract, in one place.
  *
@@ -19,6 +21,9 @@ export function isInvoicePaidReceipt(
   return status?.toLowerCase() === 'paid' && !(kind === 'reminder' && enforceCollectionSuppression);
 }
 
+/** What the sender changed about the copies, per invoice id. */
+export type InvoiceCopyOptions = Record<string, InvoiceCopyOverrides>;
+
 export type InvoiceEmailJobPayload = {
   invoiceIds: string[];
   tenantId: string;
@@ -27,6 +32,9 @@ export type InvoiceEmailJobPayload = {
   deliveryMode?: InvoiceEmailDeliveryMode;
   communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
+  copyOverrides?: InvoiceCopyOptions;
+  /** False: only the main recipient gets the email. Absent means the client's copy recipients get it too. */
+  includeCopies?: boolean;
   steps: Array<{
     stepName: string;
     type: 'pdf_generation' | 'email_sending';
@@ -43,10 +51,12 @@ export function buildInvoiceEmailJobPayload(options: {
   deliveryMode?: InvoiceEmailDeliveryMode;
   communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
+  copyOverrides?: InvoiceCopyOptions;
+  includeCopies?: boolean;
   /** Human-readable invoice label used in step names; defaults to the invoice id. */
   labelFor?: (invoiceId: string) => string;
 }): InvoiceEmailJobPayload {
-  const { tenant, userId, invoiceIds, senderId, deliveryMode, communicationKind, isResend, labelFor } = options;
+  const { tenant, userId, invoiceIds, senderId, deliveryMode, communicationKind, isResend, copyOverrides, includeCopies, labelFor } = options;
   const steps: InvoiceEmailJobPayload['steps'] = invoiceIds.flatMap((invoiceId) => {
     const label = labelFor ? labelFor(invoiceId) : `Invoice ${invoiceId}`;
     return [
@@ -71,6 +81,8 @@ export function buildInvoiceEmailJobPayload(options: {
     ...(deliveryMode ? { deliveryMode } : {}),
     ...(communicationKind ? { communicationKind } : {}),
     ...(isResend ? { isResend: true } : {}),
+    ...(copyOverrides && Object.keys(copyOverrides).length > 0 ? { copyOverrides } : {}),
+    ...(includeCopies === false ? { includeCopies: false } : {}),
     steps,
     metadata: { user_id: userId, invoice_count: invoiceIds.length, tenantId: tenant },
   };

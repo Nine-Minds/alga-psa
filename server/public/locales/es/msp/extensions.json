@@ -41,7 +41,6 @@
     "notFoundDescription": "La extensión que busca no existe o no tiene acceso a ella.",
     "nameSuffix": "Configuración de {{name}}",
     "resetToDefaults": "Restablecer valores predeterminados",
-    "saveChanges": "Guardar cambios",
     "confirmReset": "¿Está seguro de que desea restablecer toda la configuración a sus valores predeterminados?",
     "cardTitle": "Configuración de la extensión",
     "cardDescription": "Configure los ajustes de esta extensión. Estos ajustes serán utilizados por la extensión para personalizar su comportamiento.",
@@ -72,12 +71,16 @@
       "refresh": "Actualizar",
       "empty": "No hay programaciones configuradas.",
       "lastStatus": " • último: {{status}}",
-      "save": "Guardar",
       "cancel": "Cancelar",
       "edit": "Editar",
       "runNow": "Ejecutar ahora",
       "delete": "Eliminar",
-      "confirmDelete": "¿Eliminar esta programación?"
+      "confirmDelete": "¿Eliminar esta programación?",
+      "statuses": {
+        "success": "Correcto",
+        "error": "Error",
+        "skipped": "Omitido"
+      }
     },
     "secrets": {
       "title": "Valores de secretos",
@@ -88,7 +91,8 @@
       "valuePlaceholder": "Ingrese el valor del secreto",
       "storedHint": "Secreto almacenado presente. Ingrese un nuevo valor para rotarlo."
     },
-    "selectOption": "Seleccione una opción"
+    "selectOption": "Seleccione una opción",
+    "generalCategory": "General"
   },
   "communityEdition": {
     "listUnavailable": "Las extensiones no están disponibles en esta edición",
@@ -200,7 +204,9 @@
     "removeTitle": "Eliminar extensión",
     "removeMessage": "¿Está seguro de que desea eliminar esta extensión? Esta acción no se puede deshacer.",
     "confirmRemove": "Eliminar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "versionsLoadFailed": "No se pudieron cargar las versiones",
+    "loadDetailsFailed": "No se pudieron cargar los detalles de la extensión"
   },
   "detailsModal": {
     "description": "Descripción",
@@ -375,12 +381,52 @@
     "reprovisionFailed": "Error al reaprovisionar",
     "manifestReadFailed": "Error al leer el archivo de manifiesto",
     "invalidBundleExtension": "El archivo debe terminar con \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Este paquete pesa {{size}}. El límite actual es de {{limit}} por paquete."
+    "bundleTooLarge": "Este paquete pesa {{size}}. El límite actual es de {{limit}} por paquete.",
+    "loadSchedulesFailed": "No se pudieron cargar las programaciones de la extensión"
   },
   "debug": {
     "scopeToOneInstall": "Limitar a una instalación",
     "overrideTenantContext": "Anular contexto de tenant",
-    "matchRequestId": "Coincidir x-request-id / context.request_id"
+    "matchRequestId": "Coincidir x-request-id / context.request_id",
+    "title": "Consola de depuración de extensiones",
+    "description": "Salida stdout/stderr en vivo y registros estructurados transmitidos desde el ejecutor de esta extensión. Use los filtros siguientes para acotar por inquilino, instalación o un flujo de solicitud específico.",
+    "extensionId": "ID de la extensión",
+    "installIdLabel": "ID de instalación (opcional, filtro del lado del cliente)",
+    "tenantIdLabel": "ID de inquilino (opcional, anulación del administrador)",
+    "requestIdLabel": "ID de solicitud (opcional, filtro del lado del cliente)",
+    "stop": "Detener",
+    "clear": "Limpiar",
+    "empty": "Aún no hay eventos de depuración. Inicie la transmisión e invoque su extensión.",
+    "emptyHelp": "Asegúrese de que la transmisión de depuración del ejecutor esté habilitada y de que su extensión registre mediante las API de registro proporcionadas (alga.log) o stderr para los errores.",
+    "event": {
+      "truncated": "[truncado]",
+      "request": "solicitud:",
+      "tenant": "inquilino:",
+      "install": "instalación:"
+    },
+    "help": {
+      "title": "Cómo usar esta consola",
+      "runner": "Inicie el ejecutor de extensiones con la transmisión de depuración habilitada y el token de servicio configurado para que `/api/ext-debug/stream` pueda suscribirse. Si ve un error de conexión arriba, verifique que `RUNNER_BASE_URL` (o el punto de conexión configurado del ejecutor) sea accesible desde este servidor.",
+      "logging": "Use las funciones auxiliares de registro de extensiones (p. ej., `alga.log`) en lugar de imprimir secretos; los registros llegan a esta vista cuando está permitido.",
+      "requestFlow": "Para seguir un flujo de solicitud específico, copie su ID de solicitud (p. ej., `x-request-id` o `context.request_id`) en el filtro de ID de solicitud y reinicie la transmisión.",
+      "scope": "Esta consola solo muestra los registros del contexto de inquilino de quien realiza la llamada, según lo aplica el servidor; desde esta interfaz no es posible acceder a otros inquilinos."
+    },
+    "sseFallback": "Falló la conexión SSE. Se cambiará al modo de sondeo. Haga clic en \"Iniciar transmisión\" para continuar con el sondeo.",
+    "openFailed": "No se pudo abrir la transmisión de depuración: {{error}}",
+    "sseUnavailable": "SSE no disponible - se usa sondeo",
+    "selectMode": "Seleccionar modo de conexión",
+    "sseUnavailableOption": "SSE (no disponible)",
+    "polling": "Sondeo",
+    "connecting": "Conectando…",
+    "startStream": "Iniciar transmisión",
+    "showLogs": "registros",
+    "autoScroll": "desplazamiento automático",
+    "status": {
+      "polling": "sondeando",
+      "connected": "conectado",
+      "connecting": "conectando",
+      "idle": "inactivo"
+    }
   },
   "permissions": {
     "categoryHeadings": {

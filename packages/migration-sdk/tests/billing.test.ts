@@ -4,6 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  AMP_28_COLUMNS,
+  AMP_29_COLUMNS,
+  AMP_ADDITIVE_COLUMNS,
   AMP_BILLING_TABLES,
   AMP_ENTITY_REFERENCES,
   AMP_ENTITY_TABLES,
@@ -13,6 +16,9 @@ import {
   AMP_WORKSPACE_TABLES,
   isSupportedFormatVersion,
   moneyFields,
+  tablesRequiringAmp27,
+  tablesRequiringAmp28,
+  tablesRequiringAmp29,
   workspaceFields,
   type AmpEntityType,
   type AmpPackageRows,
@@ -155,9 +161,38 @@ describe('billing values in a package', () => {
   });
 });
 
-describe('format version after the billing addition', () => {
-  it('distinguishes full-fidelity transfer exports as 2.7.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.7.0');
+describe('the origin of a stock movement', () => {
+  it('refuses a movement that names a record of another kind than it says', () => {
+    const rows = workspace();
+    rows.inventory_movements![0].source_kind = 'sales_order';
+    expect(validate(rows).diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_REFERENCE', table: 'inventory_movements', field: 'purchase_order_package_record_id',
+    })]);
+  });
+
+  it('accepts a kind the format has no record for, and a movement of nothing', () => {
+    const rows = workspace();
+    Object.assign(rows.inventory_movements![0], { source_kind: 'checkout', purchase_order_package_record_id: null, quantity: 0 });
+    expect(validate(rows)).toMatchObject({ valid: true, diagnostics: [] });
+  });
+});
+
+describe('format version after the contract detail addition', () => {
+  it('writes 2.9.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.9.0');
+  });
+
+  it('keeps what each minor introduced apart', () => {
+    expect(tablesRequiringAmp27('2.6.0')).toHaveLength(46);
+    expect(tablesRequiringAmp27('2.7.0')).toEqual([]);
+    expect(tablesRequiringAmp28('2.7.0')).toHaveLength(33);
+    expect(tablesRequiringAmp28('2.8.0')).toEqual([]);
+    expect(tablesRequiringAmp29('2.8.0')).toHaveLength(23);
+    expect(tablesRequiringAmp29('2.9.0')).toEqual([]);
+    expect(AMP_BILLING_TABLES).toEqual([...tablesRequiringAmp27('2.6.0'), ...tablesRequiringAmp28('2.7.0'), ...tablesRequiringAmp29('2.8.0')]);
+    for (const [table, columns] of [...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS)]) {
+      expect(AMP_ADDITIVE_COLUMNS[table], table).toEqual(expect.arrayContaining([...columns]));
+    }
   });
 
   it('still accepts every 2.x package up to its own minor and refuses newer majors', () => {
@@ -169,7 +204,9 @@ describe('format version after the billing addition', () => {
     expect(isSupportedFormatVersion('2.5.0')).toBe(true);
     expect(isSupportedFormatVersion('2.6.0')).toBe(true);
     expect(isSupportedFormatVersion('2.7.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.8.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.8.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.9.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.10.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

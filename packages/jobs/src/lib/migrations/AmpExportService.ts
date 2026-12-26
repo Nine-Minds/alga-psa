@@ -1,4 +1,4 @@
-import { clientBillingFields, locationBillingFields } from './workspaceBillingSupport';
+import { assetOriginFields, clientBillingFields, locationBillingFields } from './workspaceBillingSupport';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
 import {
@@ -14,6 +14,7 @@ import {
   type WorkspaceExportSignals,
 } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
+import { statedId } from './transferBlockers';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
 import { randomUUID } from 'node:crypto';
 import { rm, stat } from 'node:fs/promises';
@@ -74,11 +75,11 @@ export interface AmpExportSnapshot {
  * reference data travels as names, and the output validates against the same
  * SDK validator every other producer uses.
  *
- * `products` and `vendor_products` are deliberately NOT exported: they are
- * import-only entities (distributor price lists, catalog seeds). An export
- * would have to choose between catalog rows and per-currency price rows, and
- * round-tripping them through the SKU-match semantics would be lossy. Exclusion
- * is explicit here so a reader does not mistake the omission for an oversight.
+ * `products`, `vendor_products`, `stock_locations` and `product_stock` are deliberately NOT
+ * exported: they are import-only entities (distributor price lists, catalog seeds, another
+ * system's stock), and round-tripping them through the SKU-match semantics would be lossy. A
+ * tenant's own products, vendors and stock travel as `services`, `suppliers`, `supplier_items`
+ * and the `inventory_*` entities.
  */
 export class AmpExportService {
   constructor(
@@ -159,7 +160,8 @@ export class AmpExportService {
         const records = await this.exportSnapshot(db, namespace, signals, includeBilling);
         files = await contribute(trx, records);
         const exclude = (prefix: string): WorkspaceExclude => (reason, detail, note) => {
-          const packageRecordId = `${prefix}-${records.exclusions?.length}`;
+          const position = `${prefix}-${records.exclusions?.length}`;
+          const packageRecordId = includeBilling ? statedId(note, position) : position;
           appendRow(records, 'exclusions', { package_record_id: packageRecordId, reason, detail });
           signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
         };
@@ -253,7 +255,8 @@ export class AmpExportService {
       })),
       exclusions: [
         { package_record_id: 'credential-vault-excluded', reason: 'secret', detail: 'Credential vault material and connection secrets are never exported.' },
-        { package_record_id: 'commercial-catalog-excluded', reason: 'commercial', detail: 'Products and vendor price lists are not part of workspace export.' },
+        // A tenant's own export carries them.
+        ...(includeBilling ? [] : [{ package_record_id: 'commercial-catalog-excluded', reason: 'commercial' as const, detail: 'Products and vendor price lists are not part of workspace export.' }]),
         { package_record_id: 'provider-state-excluded', reason: 'secret', detail: 'Provider credentials, bindings, attendance and provider-only recordings are excluded. Connections must be reauthorized in the target.' },
         { package_record_id: 'msp-private-stores-excluded', reason: 'msp_private', detail: 'MSP-owned private conversation stores, authorizations and cross-tenant provider state are excluded.' },
       ],
@@ -346,7 +349,7 @@ export class AmpExportService {
   ): Promise<AmpOrganizationRecord[]> {
     const query = db
       .table('clients')
-      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? [...clientBillingFields, 'billing_contact_id'] : []))
+      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? [...clientBillingFields, 'billing_contact_id', 'invoice_template_id'] : []))
       .orderBy('client_id');
     return this.readCoreRows(query, 'client_id', 'organizations', (row) => ({
       package_record_id: `org-${row.client_id}`,
@@ -358,6 +361,9 @@ export class AmpExportService {
       ...(includeBilling ? { extension_json: JSON.stringify({ billing: {
         ...Object.fromEntries(clientBillingFields.map(key => [key, key === 'credit_limit' && row[key] != null ? Number(row[key]) : row[key]])),
         billing_contact_package_record_id: row.billing_contact_id ? `contact-${row.billing_contact_id}` : null,
+        // The layout this client's invoices use. A built-in one is named by its code further on (`nameChosenLayouts`).
+        invoice_layout_package_record_id: row.invoice_template_id ? workspaceId('invoice_layouts', row.invoice_template_id) : null,
+        standard_invoice_layout_code: null,
       } }) } : {}),
       name: row.client_name,
       website: row.url || null,
@@ -566,7 +572,7 @@ export class AmpExportService {
         'attributes',
         'created_at',
         'updated_at',
-        ...(includeBilling ? ['billing_profile_id'] : [])
+        ...(includeBilling ? ['billing_profile_id', ...Object.keys(assetOriginFields)] : [])
       )
       .orderBy('asset_id');
     return this.readCoreRows(query, 'asset_id', 'assets', (row) => {
@@ -574,7 +580,7 @@ export class AmpExportService {
       const attributes = (row.attributes ?? {}) as { manufacturer?: string; model?: string };
       return {
         package_record_id: `asset-${row.asset_id}`,
-        ...(includeBilling && row.billing_profile_id ? { extension_json: JSON.stringify(billingProfileExtension(row.billing_profile_id)) } : {}),
+        ...(includeBilling ? assetExtension(row) : {}),
         source_record_id: row.asset_id,
         external_identifier_namespace: namespace,
         organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
@@ -601,6 +607,16 @@ export class AmpExportService {
 
 /** Where a record's work is billed, read back by `billingProfileReference`. */
 const billingProfileExtension = (profileId: unknown) => ({ billing_profile_package_record_id: profileId ? workspaceId('billing_profiles', profileId) : null });
+
+/** Where an asset came from: its vendor, the product it is one of and its stock unit. Read back by `assetOrigin`. */
+function assetExtension(row: Record<string, unknown>): { extension_json?: string } {
+  const extension = {
+    ...(row.billing_profile_id ? billingProfileExtension(row.billing_profile_id) : {}),
+    ...Object.fromEntries(Object.entries(assetOriginFields).filter(([column]) => row[column])
+      .map(([column, { field, target }]) => [field, workspaceId(target, row[column])])),
+  };
+  return Object.keys(extension).length ? { extension_json: JSON.stringify(extension) } : {};
+}
 
 const STAGED_ROWS_PER_TURN = 500;
 

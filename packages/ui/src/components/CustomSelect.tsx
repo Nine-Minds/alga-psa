@@ -41,6 +41,8 @@ interface CustomSelectProps {
   options: SelectOption[];
   value?: string | null;
   onValueChange: (value: string) => void;
+  /** Called when the list opens or closes, also when the user then picks the current value again. */
+  onOpenChange?: (open: boolean) => void;
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -89,6 +91,7 @@ const CustomSelect = ({
   options,
   value,
   onValueChange,
+  onOpenChange,
   placeholder,
   className = '',
   disabled = false,
@@ -103,7 +106,7 @@ const CustomSelect = ({
   showPlaceholderInDropdown = true,
   size = 'md',
   onAddNew,
-  addNewLabel = 'Add new',
+  addNewLabel,
   ...props
 }: CustomSelectProps & AutomationProps) => {
   const { t } = useTranslation();
@@ -285,6 +288,7 @@ const CustomSelect = ({
               document.body.removeAttribute('data-radix-select-just-closed');
             }, 100);
           }
+          onOpenChange?.(open);
         }}
       >
       <RadixSelect.Trigger
@@ -382,7 +386,7 @@ const CustomSelect = ({
                     data-[highlighted]:bg-[rgb(var(--color-destructive)/0.1)]
                   `, customStyles?.item)}
                 >
-                  <RadixSelect.ItemText>{t('form.clearSelection', { defaultValue: 'Clear Selection' })}</RadixSelect.ItemText>
+                  <RadixSelect.ItemText>{t('form.clearSelection', { defaultValue: 'Clear selection' })}</RadixSelect.ItemText>
                 </RadixSelect.Item>
               )}
               {normalizedOptions.map((option): React.JSX.Element => (
@@ -435,7 +439,7 @@ const CustomSelect = ({
                   }}
                 >
                   <Plus className="h-4 w-4" />
-                  {addNewLabel}
+                  {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
                 </Button>
               </>
             )}

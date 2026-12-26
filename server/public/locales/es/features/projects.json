@@ -9,7 +9,7 @@
   "onHold": "En espera",
   "timeline": "Cronograma",
   "milestones": "Hitos",
-  "phasesAndTasks": "Fases y Tareas",
+  "phasesAndTasks": "Fases y tareas",
   "kanbanView": "Kanban",
   "listView": "Lista",
   "ganttView": "Cronograma",
@@ -62,11 +62,9 @@
     "endDate": "Fecha de fin",
     "endDatePlaceholder": "Fecha de fin",
     "cancelEditing": "Cancelar edición",
-    "saveChanges": "Guardar cambios",
     "editPhase": "Editar fase",
     "deletePhase": "Eliminar fase",
     "cancel": "Cancelar",
-    "save": "Guardar",
     "taskCount_other": "{{count}} tareas",
     "startLabel": "Inicio",
     "dueLabel": "Vencimiento",
@@ -187,12 +185,10 @@
     "updateError": "Error al actualizar el proyecto",
     "unsavedTitle": "Cambios sin guardar",
     "unsavedMessage": "Tiene cambios sin guardar. ¿Seguro que quiere cancelar?",
-    "saveTitle": "Guardar cambios",
     "saveMessage": "¿Seguro que quiere guardar los cambios y cerrar el panel?",
     "continueEditing": "Seguir editando",
     "discardChanges": "Descartar cambios",
     "saveAndClose": "Guardar y cerrar",
-    "saving": "Guardando...",
     "serviceLabel": "Servicio predeterminado (para partes de tiempo)",
     "noService": "Sin servicio",
     "servicePlaceholder": "Seleccionar servicio predeterminado",
@@ -261,8 +257,6 @@
     "moveTaskFailed": "Error al mover la tarea. Inténtelo de nuevo.",
     "loading": "Cargando...",
     "loadingListView": "Cargando vista de lista...",
-    "importSuccess": "Se importaron {{phases}} fases y {{tasks}} tareas",
-    "importFailed": "Error de importación: {{error}}",
     "completionSummary": "{{completed}} / {{total}} completadas",
     "selectedPhaseCompletionHelp": "Muestra el porcentaje de tareas completadas solo de la fase seleccionada «{{phaseName}}»",
     "showStickyStatusNames": "Mostrar nombres de estado fijos",
@@ -319,7 +313,28 @@
     "timeline": "Cronograma",
     "loadingTimeline": "Cargando cronograma...",
     "bulkTagsSuccess_few": "Etiquetas añadidas a {{count}} tareas",
-    "bulkTagsSuccess_many": "Etiquetas añadidas a {{count}} tareas"
+    "bulkTagsSuccess_many": "Etiquetas añadidas a {{count}} tareas",
+    "tasksLoadFailed": "No se pudieron cargar las tareas del proyecto",
+    "checklistLabel": "Lista de verificación:",
+    "phasesLoadFailed": "No se pudieron cargar las fases del proyecto",
+    "taskMoveFailed": "Error al mover la tarea",
+    "initialDataLoadFailed": "No se pudieron cargar los datos iniciales",
+    "phaseTasksLoadFailed": "No se pudieron cargar las tareas de la fase seleccionada",
+    "taskLoadFailed": "No se pudo cargar la tarea",
+    "tasksMoveFailed": "No se pudieron mover las tareas",
+    "phaseReorderFailed": "Error al reordenar la fase",
+    "taskAddFailed": "No se pudo agregar la nueva tarea. Inténtelo de nuevo.",
+    "taskUpdateFailed": "No se pudo actualizar la tarea",
+    "taskAssigneeUpdateFailed": "No se pudo actualizar la persona asignada a la tarea. Inténtelo de nuevo.",
+    "taskUpdateFailedRetry": "No se pudo actualizar la tarea. Inténtelo de nuevo.",
+    "dependencyAddFailed": "No se pudo agregar la dependencia. Inténtelo de nuevo.",
+    "dependencyRemoveFailed": "No se pudo eliminar la dependencia. Inténtelo de nuevo.",
+    "phaseUpdateFailed": "No se pudo actualizar la fase. Inténtelo de nuevo.",
+    "phaseDeleteFailed": "No se pudo eliminar la fase. Inténtelo de nuevo.",
+    "tasksReorderFailed": "No se pudieron reordenar las tareas",
+    "taskDuplicateLoadFailed": "No se pudieron cargar los detalles de la tarea para duplicarla.",
+    "taskDuplicateFailed": "Error al duplicar la tarea.",
+    "taskDeleteFailed": "No se pudo eliminar la tarea."
   },
   "taskForm": {
     "addTitle": "Agregar tarea",
@@ -426,10 +441,6 @@
     "deleteTicketsLabel": "Eliminar tickets",
     "keepTicketsLabel": "Conservar tickets",
     "deleting": "Eliminando…",
-    "save": "Guardar",
-    "update": "Actualizar",
-    "adding": "Agregando...",
-    "updating": "Actualizando...",
     "deletedSuccess": "Tarea eliminada correctamente",
     "movedSuccess": "Tarea movida correctamente",
     "duplicatedSuccess": "¡La tarea \"{{taskName}}\" se duplicó correctamente!",
@@ -505,8 +516,6 @@
     "editDocumentTitle": "Editar documento",
     "viewDocumentTitle": "Ver documento",
     "pdfLabel": "PDF",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "downloadFile": "Descargar archivo",
     "selectFolderTitle": "Seleccionar carpeta para el nuevo documento",
     "selectFolderDescription": "Elija dónde guardar este nuevo documento"
@@ -743,18 +752,10 @@
     "largeImportConfirm": "Confirmar importación grande ({{tasks}} tareas)",
     "largeImportHelp": "Estás importando {{tasks}} tareas. El procesamiento puede tardar un momento.",
     "primaryAgent": "Agente principal",
-    "processing": "Importando fases y tareas...",
-    "importingButton": "Importando…",
-    "completeTitle": "Importación completa",
-    "completeWithIssuesTitle": "Importación completada con incidencias",
-    "createdSummary": "Se crearon {{phases}} fases y {{tasks}} tareas",
-    "successSummary": "Se crearon {{phases}} fases y {{tasks}} tareas correctamente",
-    "errorsLabel": "Errores:",
     "emptyCsvError": "El archivo CSV está vacío o no tiene filas de datos",
     "readCsvError": "Error al leer el archivo CSV",
     "requiredFieldNotMapped": "El campo obligatorio «{{fieldLabel}}» no está asignado",
     "processCsvError": "Error al procesar los datos CSV",
-    "importDataError": "Error al importar datos",
     "table": {
       "status": "Estado",
       "row": "Fila",
@@ -796,7 +797,38 @@
     "statusFallbackTooltip": "Usando el estado predeterminado de respaldo para esta fase.",
     "inPhaseBadge": "en {{phase}}",
     "taskCountLabel_few": "({{count}} tareas)",
-    "taskCountLabel_many": "({{count}} tareas)"
+    "taskCountLabel_many": "({{count}} tareas)",
+    "rowTooLarge": "Esta fila es demasiado larga para importarla. Acorte su descripción.",
+    "tooManyNewPhases": "Este archivo crearía {{phases}} fases nuevas. Una importación puede crear como máximo {{max}}. Revise la asignación de columnas o divida el archivo.",
+    "tooManyNewStatuses": "Este archivo crearía {{statuses}} estados nuevos. Una importación puede crear como máximo {{max}}. Asigne algunos a estados existentes.",
+    "otherProjectRunning": "Esta importación añade tareas a otro proyecto. Podrá iniciar una aquí cuando haya terminado.",
+    "otherProjectEnded": "Esta importación añadió tareas a otro proyecto.",
+    "openOtherProject": "Abrir ese proyecto",
+    "assigneesNotified": "Se notifica a los responsables a medida que se crean sus tareas",
+    "assigneesNotNotified": "No se notificó a los responsables",
+    "notifyAssignees": "Notificar a los responsables sobre sus nuevas tareas",
+    "notifyAssigneesOnHelp": "Personas que recibirán un correo electrónico y una notificación por cada una de sus tareas: {{people}}. Tareas: {{tasks}}.",
+    "notifyAssigneesOffHelp": "No se envían correos electrónicos ni notificaciones. Las automatizaciones y los webhooks de asignación de tareas no se ejecutan.",
+    "repeatedFile": {
+      "title": "Este parece ser el último archivo que importó",
+      "help": "Tiene el mismo nombre y el mismo número de tareas. Entiendo que todas las tareas se crearán de nuevo."
+    },
+    "rows": {
+      "nameMissing": "El nombre de la tarea es obligatorio",
+      "noStatuses": "El proyecto no tiene estados de tarea. Añada primero uno al proyecto.",
+      "statusNotInPhase": "El estado seleccionado no pertenece a la fase {{phase}}.",
+      "agentsNotAdded": "Agentes adicionales que no se pudieron añadir a la tarea: {{agents}}",
+      "imageNotPermitted": "No puede usar una imagen de esta descripción. La fila no se importó.",
+      "imageUnavailable": "Una imagen de esta descripción ya no está disponible. La fila no se importó.",
+      "assigneeInvalid": "No se puede asignar esta tarea a la persona seleccionada. Elija un usuario interno activo.",
+      "conflict": "La fila entra en conflicto con una tarea, una fase o un estado existente. Impórtela de nuevo.",
+      "referenceMissing": "Una fase, un estado, una prioridad, un servicio o un usuario de esta fila ya no existe. Importe el archivo de nuevo.",
+      "missingValueNamed": "Falta un valor obligatorio: {{field}}.",
+      "invalidValue": "Uno de los valores de esta fila no es válido.",
+      "created": "Tarea creada",
+      "nameNotConfirmed": "«{{name}}» no existe y no se confirmó su creación"
+    },
+    "unnamedStatus": "Sin nombre"
   },
   "dialogs": {
     "moveTask": {
@@ -867,12 +899,12 @@
       "openFailed": "Error al abrir la tarea",
       "task": "Tarea",
       "tasks": "Tareas",
-      "badgeCount_other": "{{count}} Tareas",
-      "badgeCount_one": "{{count}} Tarea",
+      "badgeCount_other": "{{count}} tareas",
+      "badgeCount_one": "{{count}} tarea",
       "billsToProject": "El tiempo se factura como tiempo del proyecto",
       "billsToClient": "El tiempo se factura a nivel de cliente",
-      "badgeCount_few": "{{count}} Tareas",
-      "badgeCount_many": "{{count}} Tareas"
+      "badgeCount_few": "{{count}} tareas",
+      "badgeCount_many": "{{count}} tareas"
     },
     "bulkMoveTask": {
       "title": "Mover tareas",
@@ -1037,7 +1069,17 @@
       "rename_impact_following": "Adopta este cambio de nombre de inmediato: {{columns}} columna(s) en {{projects}}.",
       "rename_impact_keeping": "Conserva el nombre «{{name}}»: {{columns}} columna(s) en {{projects}}. Estas columnas no están vinculadas a este estado de su Biblioteca de estados de tareas, por lo que esos proyectos seguirán informando el nombre anterior hasta que cambie el nombre de la columna allí.",
       "rename_impact_more": "y {{remaining}} más",
-      "rename_impact_none": "Este estado todavía no se usa como columna en ningún proyecto."
+      "rename_impact_none": "Este estado todavía no se usa como columna en ningún proyecto.",
+      "unnamed": "Estado sin nombre",
+      "icon_categories": {
+        "Status": "Estado",
+        "Progress": "Progreso",
+        "Tasks": "Tareas",
+        "Time": "Tiempo",
+        "Markers": "Marcadores",
+        "Alerts": "Alertas",
+        "Actions": "Acciones"
+      }
     }
   },
   "templates": {
@@ -1069,7 +1111,12 @@
       "replace_failed": "No se pudo reemplazar la columna de estado",
       "repair_status_columns": "Reparar columnas de estado",
       "unresolved_apply_guard": "Las columnas de estado requieren reparación ({{count}})",
-      "pending_row_hint": "Complete la columna de estado vacía antes de agregar otra."
+      "pending_row_hint": "Complete la columna de estado vacía antes de agregar otra.",
+      "add_failed": "No se pudo agregar la columna de estado",
+      "remove_failed": "No se pudo quitar la columna de estado",
+      "reorder_failed": "No se pudieron reordenar las columnas de estado",
+      "copy_failed": "No se pudieron copiar los valores predeterminados de la plantilla",
+      "revert_failed": "No se pudieron restablecer los estados de la fase"
     },
     "list": {
       "title": "Plantillas de proyecto",
@@ -1257,7 +1304,6 @@
       "editTitle": "Editar tarea",
       "addAction": "Añadir tarea",
       "updateAction": "Actualizar tarea",
-      "saving": "Guardando…",
       "saveFailed": "Error al guardar la tarea",
       "taskNameRequired": "Se requiere el nombre de la tarea",
       "taskNamePlaceholder": "Ingresar nombre de la tarea",
@@ -1297,7 +1343,8 @@
       "additionalAgentsLabel": "Agentes adicionales",
       "additionalAgentsHelp": "Miembros adicionales del equipo asignados a esta tarea",
       "assignedWhenApplied": "Este usuario se asignará cuando se aplique la plantilla",
-      "dependenciesLabel": "Dependencias"
+      "dependenciesLabel": "Dependencias",
+      "newDependency": "Nueva"
     },
     "wizard": {
       "next": "Siguiente",
@@ -1394,7 +1441,9 @@
         "estimatedHours": "Horas est.",
         "taskDetailsByPhase": "Detalles de tareas por fase",
         "readyToCreate": "Listo para crear",
-        "readyDescription": "Una vez que cree esta plantilla, podrá usarla para iniciar rápidamente nuevos proyectos con esta estructura. Haga clic en «{{action}}» para finalizar."
+        "readyDescription": "Una vez que cree esta plantilla, podrá usarla para iniciar rápidamente nuevos proyectos con esta estructura. Haga clic en «{{action}}» para finalizar.",
+        "itemCount_one": "{{count}} elemento",
+        "itemCount_other": "{{count}} elementos"
       },
       "clientPortal": {
         "title": "Visibilidad en el portal del cliente",
@@ -1463,7 +1512,8 @@
     "onHold": "En espera",
     "cancelled": "Cancelado",
     "active": "Activo",
-    "inactive": "Inactivo"
+    "inactive": "Inactivo",
+    "planning": "Planificación"
   },
   "messages": {
     "noProjects": "No se encontraron proyectos",
@@ -1539,7 +1589,13 @@
     "loading": "Cargando...",
     "empty": "Aún no hay comentarios. ¡Sé el primero en comentar!",
     "loadError": "No se pudieron cargar los comentarios.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "audiences": {
+      "requester": "Solicitante y TI",
+      "shared_it": "Compartido con los equipos de TI",
+      "organization_private": "Solo nuestra organización"
+    },
+    "deletedPlaceholder": "[eliminado]"
   },
   "clientPortal": {
     "clientsWillSee": "Los clientes verán:",
@@ -1607,7 +1663,8 @@
     "nameRequired": "El nombre del estado es obligatorio",
     "duplicateName": "Ya existe un estado con este nombre",
     "createdSuccess": "Estado \"{{name}}\" creado correctamente",
-    "createFailed": "Error al crear el estado"
+    "createFailed": "Error al crear el estado",
+    "clickToChangeColor": "Haga clic para cambiar el color"
   },
   "dependencies": {
     "dependsOn": "Depende de",
@@ -1672,8 +1729,7 @@
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "done": "Listo",
-    "edit": "Editar",
-    "save": "Guardar"
+    "edit": "Editar"
   },
   "loadError": "No se pudieron cargar los proyectos",
   "billingView": "Facturación",
@@ -1830,7 +1886,6 @@
       "date": "Fecha de activación",
       "datePlaceholder": "Seleccione una fecha",
       "add": "Añadir entrada",
-      "saving": "Guardando...",
       "created": "Entrada del calendario añadida",
       "updated": "Entrada del calendario actualizada",
       "errorDescription": "Se requiere una descripción",
@@ -1854,7 +1909,6 @@
       "thresholdsHint": "Porcentajes del límite separados por comas.",
       "noCap": "Sin límite",
       "saved": "Límite presupuestario actualizado",
-      "saving": "Guardando...",
       "errorAmount": "Introduzca un límite mayor que cero"
     },
     "generateProjectInvoice": "Generar factura del proyecto",
@@ -1877,7 +1931,6 @@
       "noRemap": "Sin reasignación",
       "saved": "Excepción de tarifa guardada",
       "deleted": "Excepción de tarifa eliminada",
-      "saving": "Guardando...",
       "errorPhase": "Seleccione una fase",
       "errorRate": "Introduzca una tarifa válida",
       "errorRequirement": "Defina una tarifa o un servicio sustituto"
@@ -1973,7 +2026,7 @@
   },
   "gantt": {
     "title": "Cronograma",
-    "taskColumn": "Fase / Tarea",
+    "taskColumn": "Fase / tarea",
     "zoomLabel": "Escala del cronograma",
     "zoomDay": "Día",
     "zoomWeek": "Semana",
@@ -2066,7 +2119,10 @@
     "notConfigured": "La búsqueda inteligente no está configurada en este servidor",
     "failedCount": "No se pudieron puntuar {{count}} proyectos",
     "unscored": "Sin puntuar",
-    "addOnRequired": "La búsqueda inteligente requiere el complemento Asistente de IA"
+    "addOnRequired": "La búsqueda inteligente requiere el complemento Asistente de IA",
+    "failed": "Error en la búsqueda inteligente",
+    "endedEarly": "La búsqueda terminó antes de puntuar todos los resultados",
+    "interrupted": "La conexión se cerró antes de que terminara la búsqueda"
   },
   "dependencyGuard": {
     "blockedTitle": "Esta tarea está bloqueada",
@@ -2274,5 +2330,11 @@
         "inventoryStock": "Necesita acceso al inventario para ver los niveles de stock."
       }
     }
-  }
+  },
+  "allOpenProjects": "Todos los proyectos abiertos",
+  "allClosedProjects": "Todos los proyectos cerrados",
+  "taskList": {
+    "clickToEdit": "Haga clic para editar"
+  },
+  "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto"
 }

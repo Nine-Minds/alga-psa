@@ -81,9 +81,6 @@
           "help": "Jours avant l'expiration pour envoyer des notifications (séparées par des virgules)"
         }
       },
-      "actions": {
-        "save": "Sauvegarder"
-      },
       "toast": {
         "updated": "Les paramètres d'expiration du crédit ont été mis à jour."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Tableau sans nom"
       },
-      "actions": {
-        "save": "Sauvegarder",
-        "saving": "Enregistrement..."
-      },
       "toast": {
         "updated": "Les paramètres d'automatisation du renouvellement ont été mis à jour."
       },
@@ -193,9 +186,6 @@
           "help": "Les nouveaux devis sont valides pendant ce nombre de jours."
         }
       },
-      "actions": {
-        "save": "Enregistrer"
-      },
       "toast": {
         "updated": "Les paramètres de devis ont été mis à jour."
       },
@@ -213,9 +203,6 @@
           "label": "Conditions de paiement",
           "help": "S’applique uniquement aux nouvelles factures. Les factures existantes et les clients ayant leurs propres conditions les conservent."
         }
-      },
-      "actions": {
-        "save": "Enregistrer"
       },
       "toast": {
         "updated": "Les conditions de paiement par défaut ont été mises à jour."
@@ -253,8 +240,7 @@
       },
       "help": "Sans taux par défaut, les nouveaux articles restent non imposables et les clients utilisent le plus ancien taux actif, s'il existe.",
       "actions": {
-        "save": "Enregistrer le taux",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer le taux"
       },
       "toast": {
         "saved": "Taux par défaut enregistré."
@@ -307,7 +293,7 @@
           "description": "Les taxes sont calculées automatiquement en fonction des taux de taxe configurés dans AlgaPSA."
         },
         "external": {
-          "label": "Externe (Pack Comptabilité)",
+          "label": "Externe (pack comptabilité)",
           "description": "Les factures sont exportées sans taxe. La taxe est calculée par votre système comptable et réimportée."
         }
       },
@@ -324,8 +310,7 @@
       "loading": "Chargement des paramètres...",
       "actions": {
         "cancel": "Annuler",
-        "save": "Enregistrer les paramètres",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer les paramètres"
       },
       "toast": {
         "saved": "Paramètres de source de taxe enregistrés avec succès."
@@ -360,10 +345,7 @@
         "add": "Ajouter une région fiscale",
         "edit": "Modifier",
         "activate": "Activer",
-        "deactivate": "Désactiver",
-        "cancel": "Annuler",
-        "save": "Enregistrer les modifications",
-        "saving": "Enregistrement..."
+        "deactivate": "Désactiver"
       },
       "toast": {
         "created": "Région fiscale créée avec succès.",
@@ -430,6 +412,12 @@
           "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer.",
           "delete": "Impossible de supprimer le taux de taxe."
         }
+      },
+      "validation": {
+        "codeRequired": "Le code de région est requis",
+        "codeMax": "Le code de région ne doit pas dépasser 10 caractères",
+        "nameRequired": "Le nom de la région est requis",
+        "nameMax": "Le nom de la région ne doit pas dépasser 100 caractères"
       }
     },
     "thresholds": {
@@ -478,8 +466,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Sauvegarder",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       },
       "delete": {
@@ -496,6 +482,12 @@
         "create": "Échec de la création de la tranche d'imposition.",
         "update": "Échec de la mise à jour de la tranche d'imposition.",
         "delete": "Échec de la suppression de la tranche d'imposition."
+      },
+      "validation": {
+        "rateMin": "Le taux doit être supérieur ou égal à 0",
+        "rateMax": "Le taux ne peut pas dépasser 100 %",
+        "minAmountMin": "Le montant minimum doit être supérieur ou égal à 0",
+        "maxAboveMin": "Le montant maximum doit être supérieur au montant minimum"
       }
     },
     "components": {
@@ -548,8 +540,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Sauvegarder",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       },
       "delete": {
@@ -565,6 +555,13 @@
         "create": "Échec de la création du composant fiscal.",
         "update": "Échec de la mise à jour du composant fiscal.",
         "delete": "Échec de la suppression du composant fiscal."
+      },
+      "validation": {
+        "rateMin": "Le taux doit être supérieur ou égal à 0",
+        "rateMax": "Le taux ne peut pas dépasser 100 %",
+        "nameRequired": "Le nom est requis",
+        "nameMax": "Le nom ne doit pas dépasser 100 caractères",
+        "sequenceMin": "L’ordre doit être au moins égal à 1"
       }
     },
     "holidays": {
@@ -591,7 +588,7 @@
           "label": "Date de fin *"
         },
         "description": {
-          "label": "Description (Facultatif)",
+          "label": "Description (facultatif)",
           "placeholder": "par exemple, soldes du Black Friday, congé fiscal du gouvernement"
         }
       },
@@ -600,8 +597,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Sauvegarder",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       },
       "delete": {
@@ -618,6 +613,12 @@
         "create": "Échec de la création d'un congé fiscal.",
         "update": "Échec de la mise à jour du congé fiscal.",
         "delete": "Échec de la suppression du congé fiscal."
+      },
+      "validation": {
+        "startDateRequired": "La date de début est requise",
+        "endDateRequired": "La date de fin est requise",
+        "descriptionMax": "La description ne doit pas dépasser 255 caractères",
+        "endAfterStart": "La date de fin doit être postérieure à la date de début"
       }
     },
     "delegation": {
@@ -746,7 +747,7 @@
         "placeholder": "par exemple, niveau de support personnalisé *"
       },
       "description": {
-        "label": "Description (Facultatif)",
+        "label": "Description (facultatif)",
         "placeholder": "Décrire ce type de service"
       },
       "billingMethod": {
@@ -763,7 +764,6 @@
     "actions": {
       "add": "Ajouter un type personnalisé",
       "importFromStandard": "Importer à partir de types de services standard",
-      "save": "Sauvegarder",
       "close": "Fermer"
     },
     "validation": {
@@ -881,8 +881,7 @@
       "delete": "Supprimer",
       "addCurrency": "+ Ajouter une devise",
       "remove": "Retirer",
-      "cancel": "Annuler",
-      "saveChanges": "Enregistrer les modifications"
+      "cancel": "Annuler"
     },
     "bulk": {
       "selectedCount": "{{count}} sélectionnés",
@@ -1125,8 +1124,7 @@
       "addCurrency": "+ Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler",
-      "create": "Créer",
-      "save": "Sauvegarder"
+      "create": "Créer"
     },
     "fields": {
       "productName": {
@@ -1250,6 +1248,18 @@
     "errors": {
       "create": "Échec de la création du produit",
       "update": "Échec de la mise à jour du produit"
+    },
+    "inventory": {
+      "settingsFailed": "Impossible de mettre à jour les paramètres de stock",
+      "trackingEnabled": "Suivi du stock activé",
+      "trackingFailed": "Impossible de mettre à jour le suivi du stock",
+      "serializationFailed": "Impossible de mettre à jour la sérialisation",
+      "kitFailed": "Impossible de mettre à jour l’indicateur de kit",
+      "createdWithError": "Produit créé, mais : {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Offres des fournisseurs",
+      "preferred": "Préféré"
     }
   },
   "clientTaxSettings": {
@@ -1298,8 +1308,7 @@
       },
       "actions": {
         "cancel": "Annuler",
-        "save": "Enregistrer le statut d'exonération fiscale",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer le statut d'exonération fiscale"
       }
     },
     "advanced": {
@@ -1352,7 +1361,6 @@
       "importWithResolutions": "Importer avec des résolutions",
       "remove": "Retirer",
       "reset": "Réinitialiser",
-      "save": "Sauvegarder",
       "update": "Mise à jour"
     },
     "columns": {
@@ -1442,7 +1450,9 @@
       "missingFieldNamed": "Un champ obligatoire du taux de taxes est manquant : {{field}}.",
       "capInvalid": "Le plafond doit être un entier positif ou nul représentable exactement, en unités minimales.",
       "capCurrencyRequired": "Choisissez une devise avant de définir ou de modifier un plafond de taxe.",
-      "currencyInvalid": "Choisissez une devise prise en charge pour le taux."
+      "currencyInvalid": "Choisissez une devise prise en charge pour le taux.",
+      "defaultMutationBlocked": "Ce taux de taxes est celui par défaut du locataire et ces modifications le rendraient non valide. Choisissez d’abord un autre taux par défaut, puis modifiez celui-ci.",
+      "defaultDeleteBlocked": "Ce taux de taxes est celui par défaut du locataire. Choisissez un autre taux par défaut dans les paramètres de facturation avant de le supprimer."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurez au moins un taux de taxes actif avant de créer les paramètres fiscaux par défaut.",
@@ -1455,11 +1465,13 @@
       "duplicate": "Un enregistrement de taxes avec ces informations existe déjà.",
       "notAllowed": "L’une des valeurs de taxes n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "missingField": "Un champ obligatoire des taxes est manquant.",
-      "missingFieldNamed": "Un champ obligatoire des taxes est manquant : {{field}}."
+      "missingFieldNamed": "Un champ obligatoire des taxes est manquant : {{field}}.",
+      "backfillPreviewRequired": "Le taux de taxes par défaut affiché dans l’aperçu est requis. Rechargez l’aperçu et réessayez."
     },
     "taxRegion": {
       "duplicateCode": "Une région fiscale portant le code « {{code}} » existe déjà.",
-      "notFoundCode": "Région fiscale portant le code « {{code}} » introuvable."
+      "notFoundCode": "Région fiscale portant le code « {{code}} » introuvable.",
+      "defaultRegionBlocked": "Cette région contient le taux de taxes par défaut du locataire. Choisissez un autre taux par défaut avant de désactiver la région."
     }
   },
   "toast": {
@@ -1497,10 +1509,6 @@
         "label": "Aperçu du prochain numéro",
         "help": "Il s'agit du numéro qui sera attribué au prochain enregistrement."
       }
-    },
-    "actions": {
-      "save": "Enregistrer les modifications",
-      "cancel": "Annuler"
     },
     "dialog": {
       "title": "Mettre à jour les paramètres de numérotation",
@@ -1667,8 +1675,7 @@
         "description": "Durée de validité du lien de paiement des e-mails de facture (de 1 heure à 30 jours). Chaque clic ouvre un nouveau paiement sécurisé tant que la facture reste impayée."
       },
       "actions": {
-        "save": "Enregistrer les paramètres",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer les paramètres"
       },
       "autopay": {
         "label": "Autoriser le prélèvement automatique",
@@ -1775,8 +1782,6 @@
       "edit": "Modifier",
       "delete": "Supprimer",
       "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement...",
       "continue": "Continuer"
     },
     "warning": {
@@ -1813,7 +1818,6 @@
     "previewFailed": "Impossible de charger l'aperçu du changement de prix.",
     "skip": "Enregistrer le prix uniquement",
     "apply": "Appliquer aux lignes héritées",
-    "applying": "Enregistrement…",
     "effectiveDate": "Date d'effet",
     "effectiveDateHint": "Par défaut, la prochaine limite de période de facturation.",
     "willChange": "Va changer",
@@ -1947,7 +1951,11 @@
         "monthly": "Variation du revenu mensuel ({{currency}}) : {{amount}}",
         "title": "Impact sur les contrats",
         "unreviewed": "Pas encore vérifié",
-        "willChange": "Sera modifié"
+        "willChange": "Sera modifié",
+        "rateLine": "{{service}} : {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}} : {{rate}} / heure (tarif par type d’utilisateur)",
+        "tierRate": "{{min}}–{{max}} unités : {{rate}} / unité (palier configuré)",
+        "alreadyInvoiced": "Déjà facturé : {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produit",
@@ -2048,16 +2056,26 @@
         "columns": {
           "product": "Produit",
           "offer": "Offre fournisseur",
-          "wholesale": "Coût d'achat (Offre)",
-          "msrp": "Prix public conseillé (Référence)",
-          "sell": "Prix de vente MSP (Catalogue)",
+          "wholesale": "Coût d'achat (offre)",
+          "msrp": "Prix public conseillé (référence)",
+          "sell": "Prix de vente MSP (catalogue)",
           "authority": "Source d'autorité"
         },
         "competingBadge": "Concurrentes : {{sources}}",
         "chooseAuthority": "Choisir la source faisant foi",
         "authorityConflictMessage": "Une ou plusieurs lignes partagent une identité d'offre fournisseur avec une observation de coût API ou relevé existante. Choisissez la source qui fait foi avant d'appliquer ; toutes les observations concurrentes restent conservées pour le rapprochement.",
         "defaultAuthorityLabel": "Appliquer la politique de source d'autorité aux lignes en conflit",
-        "rowsTitle": "Aperçu des coûts d'achat et prix de référence des offres fournisseur ({{count}} lignes)"
+        "rowsTitle_one": "Aperçu des coûts d’achat et prix de référence des offres fournisseur ({{count}} ligne)",
+        "rowsTitle_other": "Aperçu des coûts d’achat et prix de référence des offres fournisseur ({{count}} lignes)",
+        "authorityOptions": {
+          "providerApi": "L’API du fournisseur fait foi",
+          "csvImport": "L’import CSV fait foi",
+          "statement": "Le relevé fait foi",
+          "manual": "La saisie manuelle fait foi",
+          "providerApiRetainCsv": "L’API du fournisseur fait foi (conserver le CSV pour le rapprochement)",
+          "csvImportRetainApi": "L’import CSV fait foi (conserver l’API pour le rapprochement)",
+          "manualCost": "Le coût manuel fait foi"
+        }
       }
     },
     "reactivate": {
@@ -2148,12 +2166,18 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API du fournisseur",
+      "csv_import": "Import CSV",
+      "statement": "Relevé",
+      "manual": "Manuel"
+    },
     "errors": {
-      "notEnabled": "Le cœur Marketplace n'est pas activé pour ce compte.",
-      "permissionDenied": "Autorisation refusée pour la configuration du Marketplace."
+      "notEnabled": "Le cœur marketplace n'est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée pour la configuration du marketplace."
     },
     "policies": {
-      "title": "Règles de tarification Marketplace",
+      "title": "Règles de tarification marketplace",
       "description": "Règles de tarification réutilisables et horodatées pour majoration, marge brute cible, tarif fixe ou publication au catalogue.",
       "showArchived": "Afficher les règles archivées",
       "loading": "Chargement des règles de tarification...",
@@ -2196,7 +2220,11 @@
         "nextBoundary": "Prochaine borne de période de service"
       },
       "authority": {
-        "inheritOffer": "Selon l'offre"
+        "inheritOffer": "Selon l'offre",
+        "providerApi": "API du fournisseur",
+        "csvImport": "Import CSV / XLSX",
+        "statement": "Relevé de facturation",
+        "manual": "Coût manuel"
       },
       "dialog": {
         "versionTitle": "Nouvelle version pour {{name}}",
@@ -2227,10 +2255,14 @@
       "archive": {
         "title": "Archiver la règle de tarification",
         "message": "Archiver « {{name}} » ? Les décisions tarifaires historiques restent conservées."
+      },
+      "status": {
+        "active": "Active",
+        "archived": "Archivée"
       }
     },
     "product": {
-      "title": "Offres fournisseurs et tarification Marketplace",
+      "title": "Offres fournisseurs et tarification marketplace",
       "subtitle": "Associez plusieurs SKU et durées distributeurs à ce produit, choisissez l'autorité de coût en cas de conflit et prévisualisez les prix issus de règles.",
       "loading": "Chargement des offres fournisseurs et règles de tarification...",
       "actions": {
@@ -2247,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Saisissez un coût unitaire non négatif.",
+        "loadFailed": "Impossible de charger la configuration marketplace du produit.",
         "noteRequired": "Fournissez une note d'attribution expliquant le coût d'achat manuel.",
         "publishBlocked": "Publication au catalogue bloquée par un conflit de révision."
       },
@@ -2261,7 +2294,7 @@
         "authorityPolicy": "Source d'autorité",
         "authorityUnset": "Non définie",
         "recordManualCost": "Coût manuel",
-        "empty": "Aucune offre fournisseur Marketplace n'est encore liée à ce produit."
+        "empty": "Aucune offre fournisseur marketplace n'est encore liée à ce produit."
       },
       "policy": {
         "title": "Règle de tarification du produit",
@@ -2307,7 +2340,32 @@
         "effectiveDate": "Effectif à partir du",
         "note": "Note d'attribution (obligatoire)",
         "notePlaceholder": "ex. : Devis e-mail distributeur réf. #4412"
+      },
+      "costStatus": {
+        "missing": "Manquant",
+        "authority_conflict": "Conflit d’autorité",
+        "currency_conflict": "Conflit de devises"
+      },
+      "previewStatus": {
+        "ready": "Prêt",
+        "already_applied": "Déjà appliqué",
+        "noop_no_policy": "Aucun changement (aucune règle)",
+        "blocked": "Bloqué"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coût manquant",
+      "unit_mismatch": "Unité non concordante",
+      "currency_mismatch": "Devise non concordante",
+      "invalid_margin": "Marge non valide",
+      "ambiguous_authority": "Autorité ambiguë",
+      "competing_price_book": "Liste de prix concurrente",
+      "pending_manual_revision": "Révision manuelle en attente",
+      "concurrent_policy_edit": "Modification simultanée de la règle",
+      "billed_period_protected": "Période facturée protégée",
+      "shared_template_conflict": "Conflit de modèle partagé",
+      "unauthorized_auto_apply": "Révision tarifaire automatique non autorisée",
+      "ineligible_target": "Cible non éligible"
     }
   }
 }

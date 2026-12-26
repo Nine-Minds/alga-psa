@@ -120,7 +120,7 @@ export default function WarrantyAgingView() {
   if (!report) return <LoadingReport />;
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
-  const printTitle = t('reportsPage.reportCatalog.warrantyAging.title', { defaultValue: 'Warranty Aging' });
+  const printTitle = t('reportsPage.reportCatalog.warrantyAging.title', { defaultValue: 'Warranty aging' });
   const printSubtitle = t('reportsPage.warrantyAging.asOf', {
     defaultValue: 'Warranty cover remaining as of {{date}}',
     date: formatCalendarDate(report.asOf),

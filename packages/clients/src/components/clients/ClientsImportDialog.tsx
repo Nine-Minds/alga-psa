@@ -9,25 +9,27 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { ColumnDefinition } from '@alga-psa/types';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import type { IClient } from '@alga-psa/types';
 import { Upload, AlertTriangle, Check } from 'lucide-react';
-import { parseCSV } from '@alga-psa/core';
-import { checkExistingClients, importClientsFromCSV, generateClientCSVTemplate } from '@alga-psa/clients/actions';
-import type { ImportClientResult } from '@alga-psa/clients/actions';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { readDayFirstDate } from '@alga-psa/core/csvValues';
+import { checkExistingClients, generateClientCSVTemplate } from '@alga-psa/clients/actions';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
+import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
+import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
+import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
+import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
+import { CLIENT_IMPORT_FIELDS } from '../../lib/recordsImport/fields';
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate } from '../../lib/clientSince';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 
 interface ClientsImportDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onImportComplete: (results: ImportClientResult[]) => Promise<void> | void;
+  /** The background import ended; the list behind the dialog is out of date. */
+  onImportComplete: () => Promise<void> | void;
 }
 
 type MappableClientField = 
@@ -54,15 +56,9 @@ interface ICSVColumnMapping {
   clientField: MappableClientField | null;
 }
 
-interface ICSVPreviewData {
-  headers: string[];
-  rows: string[][];
-}
-
-const isReturnedActionError = (value: unknown) =>
-  isActionMessageError(value) || isActionPermissionError(value);
-
 interface ICSVValidationResult {
+  /** The row's number in the user's file, where row 1 holds the headers. */
+  rowNumber: number;
   isValid: boolean;
   errors: string[];
   warnings: string[];
@@ -75,25 +71,49 @@ interface ImportOptions {
   skipInvalid: boolean;
 }
 
+/** Names per existence check, so a large file does not become one huge query. */
+const EXISTING_CHECK_CHUNK = 1000;
+
+// English on purpose: CSV headers are matched against these labels. The screen shows
+// getFieldLabel(), which reads the translation and falls back to this table.
 const COMPANY_FIELDS: Record<MappableClientField, string> = {
-  client_name: 'Client Name *',
+  client_name: 'Client name *',
   email: 'Email',
-  phone_number: 'Phone Number',
+  phone_number: 'Phone number',
   phone_extension: 'Extension',
   website: 'Website',
-  client_type: 'Client Type',
-  is_inactive: 'Is Inactive',
+  client_type: 'Client type',
+  is_inactive: 'Is inactive',
   notes: 'Notes',
-  client_since: 'Client Since',
+  client_since: 'Client since',
   tags: 'Tags',
-  location_name: 'Location Name',
-  address_line1: 'Address Line 1',
-  address_line2: 'Address Line 2',
+  location_name: 'Location name',
+  address_line1: 'Address line 1',
+  address_line2: 'Address line 2',
   city: 'City',
-  state_province: 'State/Province',
-  postal_code: 'Postal Code',
+  state_province: 'State/province',
+  postal_code: 'Postal code',
   country: 'Country'
 } as const;
+
+function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
+  return headers.map((header): ICSVColumnMapping => {
+    const headerLower = header.toLowerCase();
+    let clientField: MappableClientField | null = null;
+
+    Object.entries(COMPANY_FIELDS).forEach(([field, label]) => {
+      if (headerLower.includes(field.toLowerCase()) || 
+          headerLower.includes(label.toLowerCase())) {
+        clientField = field as MappableClientField;
+      }
+    });
+
+    return {
+      csvHeader: header,
+      clientField
+    };
+  });
+}
 
 const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
   isOpen,
@@ -101,11 +121,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
   onImportComplete,
 }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: tCommon } = useTranslation('common');
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
-  const [step, setStep] = useState<'upload' | 'mapping' | 'preview' | 'importing' | 'complete'>('upload');
+  const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload');
   const [file, setFile] = useState<File | null>(null);
-  const [previewData, setPreviewData] = useState<ICSVPreviewData | null>(null);
-  const [fullCSVData, setFullCSVData] = useState<string[][] | null>(null);
+  const csv = useCsvFile();
+  const { contents, clear: clearCsv } = csv;
   const [columnMappings, setColumnMappings] = useState<ICSVColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ICSVValidationResult[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
@@ -117,7 +138,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
   const [existingClientsCount, setExistingClientsCount] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [showOptionalFields, setShowOptionalFields] = useState(false);
-  const [importResults, setImportResults] = useState<ImportClientResult[]>([]);
+  const run = useRecordsImport('clients', { isOpen, onFinished: () => void onImportComplete() });
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -129,29 +150,34 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
     setCurrentPage(1);
   };
 
+  const resetSteps = useCallback(() => {
+    setStep('upload');
+    setFile(null);
+    clearCsv();
+    setColumnMappings([]);
+    setValidationResults([]);
+    setErrors([]);
+    setImportOptions({
+      updateExisting: false,
+      skipInvalid: false
+    });
+    setShowUpdateConfirmation(false);
+    setExistingClientsCount(0);
+    setIsProcessing(false);
+    setShowOptionalFields(false);
+    setCurrentPage(1);
+    setPageSize(10);
+  }, [clearCsv]);
+
   // Reset state when dialog opens
   useEffect(() => {
-    if (isOpen) {
-      setStep('upload');
-      setFile(null);
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setErrors([]);
-      setImportOptions({
-        updateExisting: false,
-        skipInvalid: false
-      });
-      setShowUpdateConfirmation(false);
-      setExistingClientsCount(0);
-      setIsProcessing(false);
-      setShowOptionalFields(false);
-      setImportResults([]);
-      setCurrentPage(1);
-      setPageSize(10);
-    }
-  }, [isOpen]);
+    if (isOpen) resetSteps();
+  }, [isOpen, resetSteps]);
+
+  const getFieldLabel = useCallback(
+    (field: MappableClientField) => t(`clientsImportDialog.fields.${field}`, { defaultValue: COMPANY_FIELDS[field] }),
+    [t]
+  );
 
   const getFieldOptions = useCallback((currentMappingValue: string | null) => {
     // Get all currently mapped fields except the current one
@@ -160,48 +186,54 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       .map(m => m.clientField);
     
     return [
-      { value: 'unassigned', label: 'Select field' },
+      { value: 'unassigned', label: t('clientsImportDialog.selectField', { defaultValue: 'Select field' }) },
       ...Object.entries(COMPANY_FIELDS)
         .filter(([value]) => !mappedFields.includes(value as MappableClientField))
-        .map(([value, label]): { value: string; label: string } => ({
+        .map(([value]): { value: string; label: string } => ({
           value,
-          label,
+          label: getFieldLabel(value as MappableClientField),
         })),
     ];
-  }, [columnMappings]);
+  }, [columnMappings, getFieldLabel, t]);
 
-  const validateClientData = useCallback((mappedData: Record<string, any>): ICSVValidationResult => {
+  const validateClientData = useCallback((mappedData: Record<string, any>): Omit<ICSVValidationResult, 'rowNumber'> => {
     const errors: string[] = [];
     const warnings: string[] = [];
 
     if (!mappedData.client_name) {
-      errors.push('Client name is required');
+      errors.push(t('clientsImportDialog.clientNameRequired', { defaultValue: 'Client name is required' }));
     }
 
     if (mappedData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mappedData.email)) {
-      errors.push('Invalid email format');
+      errors.push(t('clientsImportDialog.invalidEmail', { defaultValue: 'Invalid email format' }));
     }
 
     if (mappedData.credit_limit && isNaN(Number(mappedData.credit_limit))) {
-      errors.push('Credit limit must be a number');
+      errors.push(t('clientsImportDialog.creditLimitNumber', { defaultValue: 'Credit limit must be a number' }));
     }
 
     // Same parser the import action runs, so a bad tenure date shows up in the
     // preview instead of only in the results list.
     if (mappedData.client_since && toClientSinceDate(mappedData.client_since) === undefined) {
-      errors.push(CLIENT_SINCE_FORMAT_MESSAGE);
+      errors.push(t('clientsImportDialog.rows.clientSinceInvalid', { defaultValue: CLIENT_SINCE_FORMAT_MESSAGE }));
     }
 
     if (mappedData.auto_invoice && typeof mappedData.auto_invoice !== 'boolean') {
-      warnings.push('Auto invoice should be true/false');
+      warnings.push(t('clientsImportDialog.warnings.autoInvoice', {
+        defaultValue: 'Auto invoice should be true/false',
+      }));
     }
 
     if (mappedData.is_inactive && mappedData.is_inactive.toLowerCase() !== 'true' && mappedData.is_inactive.toLowerCase() !== 'false') {
-      warnings.push('Is inactive should be true/false');
+      warnings.push(t('clientsImportDialog.warnings.isInactive', {
+        defaultValue: 'Is inactive should be true/false',
+      }));
     }
 
     if (mappedData.is_tax_exempt && typeof mappedData.is_tax_exempt !== 'boolean') {
-      warnings.push('Is tax exempt should be true/false');
+      warnings.push(t('clientsImportDialog.warnings.isTaxExempt', {
+        defaultValue: 'Is tax exempt should be true/false',
+      }));
     }
 
     return {
@@ -211,13 +243,17 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       data: {
         ...mappedData,
         client_name: mappedData.client_name,
-        is_inactive: mappedData.is_inactive ? mappedData.is_inactive.toLowerCase() === 'true' : false,
-        is_tax_exempt: mappedData.is_tax_exempt ? mappedData.is_tax_exempt.toLowerCase() === 'true' : false,
-        auto_invoice: mappedData.auto_invoice ? mappedData.auto_invoice.toLowerCase() === 'true' : false,
+        // Only a mapped column is sent: an unmapped one must not reset the stored value on an update.
+        ...(mappedData.is_inactive !== undefined && { is_inactive: mappedData.is_inactive.toLowerCase() === 'true' }),
+        ...(mappedData.is_tax_exempt !== undefined && { is_tax_exempt: mappedData.is_tax_exempt.toLowerCase() === 'true' }),
+        ...(mappedData.auto_invoice !== undefined && { auto_invoice: mappedData.auto_invoice.toLowerCase() === 'true' }),
         credit_limit: mappedData.credit_limit ? Number(mappedData.credit_limit) : undefined
       }
     };
-  }, []);
+  }, [t]);
+
+  const readErrorText = useCallback((error: unknown) => csv.errorText(error)
+    ?? tCommon('recordsImport.failure.file_unreadable', { defaultValue: 'The file could not be read.' }), [csv, tCommon]);
 
   const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
@@ -228,49 +264,30 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
     setIsProcessing(true);
 
     try {
-      const text = await uploadedFile.text();
-      const rows = parseCSV(text) as string[][];
-      
-      if (rows.length < 2) {
-        throw new Error('CSV file is empty or invalid');
-      }
-
-      const headers = rows[0];
-      const dataRows = rows.slice(1); // All data rows (excluding header)
-
-      setFullCSVData(dataRows); // Store all rows for import
-      setPreviewData({
-        headers,
-        rows: dataRows.slice(0, 5) // First 5 rows for preview only
-      });
-
-      // Auto-map columns based on header names
-      const autoMappings: ICSVColumnMapping[] = headers.map((header): ICSVColumnMapping => {
-        const headerLower = header.toLowerCase();
-        let clientField: MappableClientField | null = null;
-
-        Object.entries(COMPANY_FIELDS).forEach(([field, label]) => {
-          if (headerLower.includes(field.toLowerCase()) || 
-              headerLower.includes(label.toLowerCase())) {
-            clientField = field as MappableClientField;
-          }
-        });
-
-        return {
-          csvHeader: header,
-          clientField
-        };
-      });
-
-      setColumnMappings(autoMappings);
+      const { headers } = await csv.open(uploadedFile);
+      setColumnMappings(autoMapColumns(headers));
       setStep('mapping');
     } catch (error) {
-      console.error('Error reading client CSV file:', error);
-      setErrors(['Error reading CSV file']);
+      if (!csv.errorText(error)) console.error('Error reading client CSV file:', error);
+      setErrors([readErrorText(error)]);
     } finally {
       setIsProcessing(false);
     }
-  }, []);
+  }, [csv, readErrorText]);
+
+  const handleFormatChange = useCallback((change: Partial<CsvFormat>) => {
+    try {
+      const { headers } = csv.change(change);
+      setErrors([]);
+      // The user's own choices stay unless the columns changed.
+      setColumnMappings(prev => prev.length === headers.length && prev.every((mapping, index) => mapping.csvHeader === headers[index])
+        ? prev
+        : autoMapColumns(headers));
+      return null;
+    } catch (error) {
+      return readErrorText(error);
+    }
+  }, [csv, readErrorText]);
 
   const handleMapColumn = useCallback((csvHeader: string, value: string) => {
     setColumnMappings(prev =>
@@ -288,12 +305,15 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
 
     for (const requiredField of requiredFields) {
       if (!columnMappings.some(mapping => mapping.clientField === requiredField)) {
-        errors.push(`Required field "${COMPANY_FIELDS[requiredField]}" is not mapped`);
+        errors.push(t('clientsImportDialog.errors.requiredFieldNotMapped', {
+          field: getFieldLabel(requiredField),
+          defaultValue: 'Required field "{{field}}" is not mapped',
+        }));
       }
     }
 
     return errors;
-  }, [columnMappings]);
+  }, [columnMappings, getFieldLabel, t]);
 
   const handlePreview = useCallback(async () => {
     const mappingErrors = validateMappings();
@@ -302,13 +322,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       return;
     }
 
-    if (fullCSVData) {
+    if (contents) {
       setIsProcessing(true);
       setErrors([]);
 
       try {
-        // Process ALL rows from fullCSVData, not just preview rows
-        const results = fullCSVData.map((row): ICSVValidationResult => {
+        const results = contents.rows.map((row, rowIndex): ICSVValidationResult => {
           const mappedData: Record<string, any> = {};
           columnMappings.forEach((mapping, index) => {
             if (mapping.clientField) {
@@ -316,26 +335,40 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
             }
           });
 
-          return validateClientData(mappedData);
+          if (mappedData.client_since) {
+            mappedData.client_since = readDayFirstDate(mappedData.client_since) ?? mappedData.client_since;
+          }
+
+          return { ...validateClientData(mappedData), rowNumber: contents.rowNumbers[rowIndex] };
         });
+        contents.unevenRows.forEach((row) => results.push({
+          rowNumber: row.row,
+          isValid: false,
+          errors: [csv.unevenRowText(row)],
+          warnings: [],
+          data: {},
+        }));
+        results.sort((a, b) => a.rowNumber - b.rowNumber);
 
         // Check for existing clients
         const clientNames = results
           .filter(result => result.isValid && result.data.client_name)
           .map((result): string => result.data.client_name);
 
-        const existingClients = await checkExistingClients(clientNames);
-        if (isReturnedActionError(existingClients)) {
-          setErrors([getErrorMessage(existingClients)]);
-          return;
+        const existingClientNames = new Set<string>();
+        for (let from = 0; from < clientNames.length; from += EXISTING_CHECK_CHUNK) {
+          const existing = await checkExistingClients(clientNames.slice(from, from + EXISTING_CHECK_CHUNK));
+          if (!Array.isArray(existing)) {
+            setErrors([getErrorMessage(existing)]);
+            return;
+          }
+          existing.forEach((name) => existingClientNames.add(name.toLowerCase()));
         }
-
-        const existingClientNames = new Set(existingClients.map((c): string => c.client_name.toLowerCase()));
 
         // Mark existing clients in validation results
         const updatedResults = results.map((result): ICSVValidationResult => ({
           ...result,
-          isExisting: result.data.client_name ? existingClientNames.has(result.data.client_name.toLowerCase()) : false
+          isExisting: result.data.client_name ? existingClientNames.has(result.data.client_name.trim().toLowerCase()) : false
         }));
 
         const existingCount = updatedResults.filter(result => result.isExisting).length;
@@ -349,12 +382,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         setStep('preview');
       } catch (error) {
         console.error('Error processing client CSV data:', error);
-        setErrors(['Error processing CSV data']);
+        setErrors([t('clientsImportDialog.errors.processData', { defaultValue: 'Error processing CSV data' })]);
       } finally {
         setIsProcessing(false);
       }
     }
-  }, [fullCSVData, columnMappings, validateClientData, validateMappings]);
+  }, [contents, csv, columnMappings, validateClientData, validateMappings, t]);
 
   const handleImport = useCallback(async () => {
     if (isProcessing) return;
@@ -374,96 +407,45 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         return;
       }
 
-      const importableRows = validationResults
-        .map((result, index) => ({ result, index, client: result.data as IClient }))
-        .filter((row) => row.result.isValid);
-
+      const importableRows = validationResults.filter((result) => result.isValid);
       if (importableRows.length === 0) {
         setErrors([t('clientsImportDialog.noValidRows', { defaultValue: 'There are no valid client rows to import.' })]);
         return;
       }
 
-      const importResults = await importClientsFromCSV(
-        importableRows.map((row) => row.client),
-        importOptions.updateExisting
+      const started = await run.start(
+        serializeRecordsImportFile(CLIENT_IMPORT_FIELDS, importableRows.map((row) => row.data), importableRows.map((row) => row.rowNumber)),
+        file?.name ?? 'clients.csv',
+        importOptions.updateExisting ? 'update' : 'skip',
       );
-
-      const updatedValidationResults = validationResults.map((result) => ({
-        ...result,
-        errors: [...result.errors],
-        warnings: [...result.warnings],
-      }));
-
-      importResults.forEach((result, index) => {
-        const row = importableRows[index];
-        if (!row || result.success) {
-          return;
-        }
-
-        updatedValidationResults[row.index] = {
-          ...updatedValidationResults[row.index],
-          isValid: false,
-          errors: [...updatedValidationResults[row.index].errors, result.message],
-        };
-      });
-
-      setValidationResults(updatedValidationResults);
-      setImportResults(importResults);
-
-      const failedResults = importResults.filter((result) => !result.success);
-      if (failedResults.length > 0) {
-        setErrors([
-          t('clientsImportDialog.serverFailures', {
-            defaultValue: '{{failed}} of {{total}} clients failed to import. Review the row issues below.',
-            failed: failedResults.length,
-            total: importResults.length,
-          })
-        ]);
-        return;
-      }
-
-      await onImportComplete(importResults);
-      setStep('complete');
+      // The import has its file now; "Import another file" must not offer this one again.
+      if (started) resetSteps();
     } catch (error) {
       console.error('Error importing clients:', error);
-      setErrors(['Error importing clients']);
+      setErrors([t('clientsImportDialog.errors.importFailed', { defaultValue: 'Error importing clients' })]);
     } finally {
       setIsProcessing(false);
     }
-  }, [isProcessing, validationResults, importOptions, onImportComplete]);
+  }, [isProcessing, validationResults, importOptions, file, run, t, resetSteps]);
 
   const handleClose = useCallback(() => {
-    if (!isProcessing) {
-      setStep('upload');
-      setFile(null);
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setErrors([]);
-      setImportOptions({
-        updateExisting: false,
-        skipInvalid: false
-      });
-      setShowUpdateConfirmation(false);
-      setExistingClientsCount(0);
-      setShowOptionalFields(false);
-      setImportResults([]);
+    if (!isProcessing && !run.upload) {
+      resetSteps();
       onClose();
     }
-  }, [isProcessing, onClose]);
+  }, [isProcessing, onClose, run, resetSteps]);
 
   const footer = (
     <>
-      {step === 'mapping' && previewData && (
+      {step === 'mapping' && contents && (
         <div className="flex justify-end space-x-2">
           <Button id="mapping-back-btn" variant="outline" onClick={() => setStep('upload')} disabled={isProcessing}>
             {t('common.actions.back', { defaultValue: 'Back' })}
           </Button>
-          <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing}>
+          <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing || contents.rows.length === 0}>
             {isProcessing
               ? t('clientsImportDialog.processing', { defaultValue: 'Processing...' })
-              : t('clientsImportDialog.previewTitle', { defaultValue: 'Preview Import' })}
+              : t('clientsImportDialog.previewTitle', { defaultValue: 'Preview import' })}
           </Button>
         </div>
       )}
@@ -492,13 +474,6 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           </Button>
         </div>
       )}
-      {step === 'complete' && (
-        <div className="flex justify-end space-x-2">
-          <Button id="complete-close-btn" onClick={handleClose}>
-            {t('common.actions.close', { defaultValue: 'Close' })}
-          </Button>
-        </div>
-      )}
     </>
   );
 
@@ -507,16 +482,18 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       <Dialog
         isOpen={isOpen}
         onClose={handleClose}
-        title={t('clientsImportDialog.title', { defaultValue: 'Import Clients' })}
+        title={t('clientsImportDialog.title', { defaultValue: 'Import clients' })}
         className="max-w-5xl"
-        footer={step !== 'upload' ? footer : undefined}
+        footer={run.shown
+          ? <RecordsImportFooter idPrefix="clients" run={run} onClose={handleClose} />
+          : step !== 'upload' ? footer : undefined}
       >
         <DialogContent>
-          {errors.length > 0 && (
+          {(run.error || errors.length > 0) && (
             <Alert variant="destructive" className="mb-4">
               <AlertDescription>
                 <ul>
-                  {errors.map((error, index): React.JSX.Element => (
+                  {[...(run.error ? [run.error] : []), ...errors].map((error, index): React.JSX.Element => (
                     <li key={index}>{error}</li>
                   ))}
                 </ul>
@@ -524,17 +501,28 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
             </Alert>
           )}
 
-          {step === 'upload' && (
+          {run.shown && (
+            <RecordsImportProgress
+              idPrefix="clients"
+              run={run}
+              name={{ label: t('clientsImportDialog.clientName', { defaultValue: 'Client name' }), field: 'client_name' }}
+            />
+          )}
+
+          {!run.shown && step === 'upload' && (
             <div className="text-center p-8 border-2 border-dashed border-gray-300 rounded-lg">
               <Upload className="mx-auto h-12 w-12 text-gray-400" />
               <p className="mt-2 text-sm text-gray-600">
                 {t('clientsImportDialog.uploadDescription', { defaultValue: 'Upload a CSV file with client data' })}
               </p>
               <p className="mt-1 text-xs text-gray-500">
-                <strong>Required:</strong> client_name<br />
-                <strong>Client fields:</strong> website, client_type, is_inactive, notes, client_since (YYYY-MM-DD), tags<br />
-                <strong>Location fields:</strong> location_name, email, phone_number, phone_extension, address_line1, address_line2, city, state_province, postal_code, country<br />
-                <strong>Note:</strong> is_inactive should be 'true' or 'false' (case-insensitive)
+                <strong>{t('clientsImportDialog.required', { defaultValue: 'Required:' })}</strong> client_name<br />
+                <strong>{t('clientsImportDialog.clientFields', { defaultValue: 'Client fields:' })}</strong> website, client_type, is_inactive, notes, client_since (YYYY-MM-DD), tags<br />
+                <strong>{t('clientsImportDialog.locationFields', { defaultValue: 'Location fields:' })}</strong> location_name, email, phone_number, phone_extension, address_line1, address_line2, city, state_province, postal_code, country<br />
+                <strong>{t('clientsImportDialog.note', { defaultValue: 'Note:' })}</strong>{' '}
+                {t('clientsImportDialog.isInactiveNote', {
+                  defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",
+                })}
               </p>
               <div className="mt-4 space-y-3">
                 <Input
@@ -542,7 +530,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   type="file"
                   accept=".csv"
                   onChange={handleFileUpload}
-                  disabled={isProcessing}
+                  disabled={isProcessing || !run.ready}
                 />
                 <Button
                   id="download-template-btn"
@@ -561,29 +549,44 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   }}
                   className="w-full"
                 >
-                  {t('clientsImportDialog.downloadTemplate', { defaultValue: 'Download CSV Template' })}
+                  {t('clientsImportDialog.downloadTemplate', { defaultValue: 'Download CSV template' })}
                 </Button>
+                <PreviousRecordsImportButton idPrefix="clients" run={run} />
               </div>
             </div>
           )}
 
-          {step === 'mapping' && previewData && (
+          {!run.shown && step === 'mapping' && contents && (
             <div>
               <h3 className="text-lg font-medium mb-4">
-                {t('clientsImportDialog.mapFieldsTitle', { defaultValue: 'Map Client Fields to CSV Columns' })}
+                {t('clientsImportDialog.mapFieldsTitle', { defaultValue: 'Map client fields to CSV columns' })}
               </h3>
               <p className="text-sm text-gray-600 mb-4">
                 {t('clientsImportDialog.mapFieldsDescription', {
                   defaultValue: 'Select which CSV column contains the data for each client field. Fields marked with * are required.',
                 })}
               </p>
+              <CsvFileFormatControls
+                id="clients-import"
+                format={contents.format}
+                detected={contents.detected}
+                onChange={handleFormatChange}
+                sampleRows={contents.rows}
+                disabled={isProcessing}
+              />
+              <CsvUnevenRowsNotice
+                id="clients-import"
+                rows={contents.unevenRows}
+                hasUsableRows={contents.rows.length > 0}
+                textOf={csv.unevenRowText}
+              />
               <div className="max-h-[60vh] overflow-y-auto pr-2">
                 <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700">
-                  <span className="w-1/3">{t('clientsImportDialog.clientField', { defaultValue: 'Client Field' })}</span>
-                  <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV Column' })}</span>
+                  <span className="w-1/3">{t('clientsImportDialog.clientField', { defaultValue: 'Client field' })}</span>
+                  <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV column' })}</span>
                 </div>
                 <div className="border-t pt-4 space-y-3">
-                  {Object.entries(COMPANY_FIELDS).map(([fieldKey, fieldLabel]: [string, string]): React.JSX.Element => {
+                  {Object.entries(COMPANY_FIELDS).map(([fieldKey]: [string, string]): React.JSX.Element => {
                     const currentMapping = columnMappings.find(m => m.clientField === fieldKey);
                     const csvHeader = currentMapping?.csvHeader || 'unassigned';
                     
@@ -594,12 +597,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                     
                     return (
                       <div key={fieldKey} className="flex items-center gap-4">
-                        <span className="w-1/3 text-sm font-medium">{fieldLabel}</span>
+                        <span className="w-1/3 text-sm font-medium">{getFieldLabel(fieldKey as MappableClientField)}</span>
                         <span className="text-gray-400">←</span>
                         <CustomSelect
                           options={[
                             { value: 'unassigned', label: t('clientsImportDialog.notMapped', { defaultValue: 'Not mapped' }) },
-                            ...previewData.headers
+                            ...contents.headers
                               .filter(header => !mappedHeaders.includes(header))
                               .map(header => ({
                                 value: header,
@@ -634,14 +637,19 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               </div>
               <div className="mt-6 text-xs text-gray-500">
                 <p>{t('clientsImportDialog.requiredHelp', { defaultValue: '* Required fields must be mapped for import to proceed' })}</p>
-                <p className="mt-1">Note: is_inactive should be 'true' or 'false' (case-insensitive)</p>
+                <p className="mt-1">
+                  {t('clientsImportDialog.note', { defaultValue: 'Note:' })}{' '}
+                  {t('clientsImportDialog.isInactiveNote', {
+                    defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",
+                  })}
+                </p>
               </div>
-              {fullCSVData && fullCSVData.length > 100 && (
+              {contents.rows.length > 100 && (
                 <Alert variant="warning" className="mt-4">
                   <AlertDescription>
                     {t('clientsImportDialog.recordsMessage', {
                       defaultValue: 'You are importing {{count}} records. Processing may take a moment.',
-                      count: fullCSVData.length,
+                      count: contents.rows.length,
                     })}
                   </AlertDescription>
                 </Alert>
@@ -649,16 +657,16 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
             </div>
           )}
 
-          {step === 'preview' && validationResults.length > 0 && (
+          {!run.shown && step === 'preview' && validationResults.length > 0 && (
             <div>
               <h3 className="text-lg font-medium mb-4">
-                {t('clientsImportDialog.previewTitle', { defaultValue: 'Preview Import' })}
+                {t('clientsImportDialog.previewTitle', { defaultValue: 'Preview import' })}
               </h3>
               <Alert variant="info" className="mb-4">
                 <AlertDescription>
-                  <strong>Total records:</strong> {validationResults.length} |
-                  <strong className="ml-2">Valid:</strong> {validationResults.filter(r => r.isValid).length} |
-                  <strong className="ml-2">Invalid:</strong> {validationResults.filter(r => !r.isValid).length}
+                  <strong>{t('clientsImportDialog.totalRecords', { defaultValue: 'Total records:' })}</strong> {validationResults.length} |
+                  <strong className="ml-2">{t('clientsImportDialog.validCount', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
+                  <strong className="ml-2">{t('clientsImportDialog.invalidCount', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
                 </AlertDescription>
               </Alert>
               <div className="mb-6 space-y-4">
@@ -723,34 +731,45 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   onPageChange={setCurrentPage}
                   pageSize={pageSize}
                   onItemsPerPageChange={handlePageSizeChange}
-                  data={validationResults.map((result, index): Record<string, any> => ({
+                  data={validationResults.map((result): Record<string, any> => ({
+                    row: result.rowNumber,
                     status: result.isValid,
                     client_name: result.data.client_name,
                     email: result.data.email,
-                    exists: result.isExisting ? 'Yes' : 'No',
+                    exists: result.isExisting
+                      ? t('common.yes', { defaultValue: 'Yes' })
+                      : t('common.no', { defaultValue: 'No' }),
                     errors: result.errors,
                     warnings: result.warnings
                   }))}
                   columns={[
                     {
+                      title: tCommon('recordsImport.table.row', { defaultValue: 'Row' }),
+                      dataIndex: 'row',
+                    },
+                    {
                       title: t('clientsImportDialog.status', { defaultValue: 'Status' }),
                       dataIndex: 'status',
                       render: (value: boolean) => value ? (
                         <div className="flex justify-center">
-                          <Tooltip content="Valid - Ready to import">
+                          <Tooltip content={t('clientsImportDialog.validReady', {
+                            defaultValue: 'Valid - Ready to import',
+                          })}>
                             <Check className="h-5 w-5 text-green-500 cursor-help" />
                           </Tooltip>
                         </div>
                       ) : (
                         <div className="flex justify-center">
-                          <Tooltip content="Invalid - Has errors">
+                          <Tooltip content={t('clientsImportDialog.invalidHasErrors', {
+                            defaultValue: 'Invalid - Has errors',
+                          })}>
                             <AlertTriangle className="h-5 w-5 text-red-500 cursor-help" />
                           </Tooltip>
                         </div>
                       ),
                     },
                     {
-                      title: t('clientsImportDialog.clientName', { defaultValue: 'Client Name' }),
+                      title: t('clientsImportDialog.clientName', { defaultValue: 'Client name' }),
                       dataIndex: 'client_name',
                     },
                     {
@@ -799,74 +818,6 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
             </div>
           )}
 
-          {step === 'complete' && (() => {
-            const createdCount = importResults.filter(r => r.success && r.message === 'Client created').length;
-            const updatedCount = importResults.filter(r => r.success && r.message === 'Client updated').length;
-            const skippedCount = importResults.filter(r => r.skipped).length;
-            const failedResults = importResults.filter(r => !r.success && !r.skipped);
-
-            return (
-              <div>
-                <div className="text-center">
-                  {failedResults.length === 0 ? (
-                    <Check className="h-12 w-12 text-green-500 mx-auto mb-4" />
-                  ) : (
-                    <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
-                  )}
-                  <h3 className="text-lg font-medium mb-2">
-                    {failedResults.length === 0
-                      ? t('clientsImportDialog.importComplete', { defaultValue: 'Import Complete' })
-                      : t('clientsImportDialog.importCompleteWithErrors', { defaultValue: 'Import Completed with Errors' })}
-                  </h3>
-                  <p className="text-gray-600 mb-4">
-                    {t('clientsImportDialog.importResultSummary', {
-                      defaultValue: '{{created}} created, {{updated}} updated, {{skipped}} skipped, {{failed}} failed',
-                      created: createdCount,
-                      updated: updatedCount,
-                      skipped: skippedCount,
-                      failed: failedResults.length,
-                    })}
-                  </p>
-                </div>
-                {skippedCount > 0 && (
-                  <Alert variant="info" className="mb-4">
-                    <AlertDescription>
-                      {t('clientsImportDialog.skippedExistingMessage', {
-                        defaultValue: '{{count}} clients were skipped because they already exist. Enable "Update existing clients" to overwrite them.',
-                        count: skippedCount,
-                      })}
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {failedResults.length > 0 && (
-                  <div className="max-h-64 overflow-y-auto">
-                    <DataTable
-                      id="clients-import-failures-table"
-                      pagination={false}
-                      data={failedResults.map((result): Record<string, any> => ({
-                        client_name: result.originalData.client_name || '-',
-                        message: result.message,
-                      }))}
-                      columns={[
-                        {
-                          title: t('clientsImportDialog.clientName', { defaultValue: 'Client Name' }),
-                          dataIndex: 'client_name',
-                          width: '30%',
-                        },
-                        {
-                          title: t('clientsImportDialog.error', { defaultValue: 'Error' }),
-                          dataIndex: 'message',
-                          render: (value: string) => (
-                            <span className="text-red-600 text-sm whitespace-normal break-words">{value}</span>
-                          ),
-                        },
-                      ] as ColumnDefinition<any>[]}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })()}
         </DialogContent>
       </Dialog>
 
@@ -878,7 +829,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           setImportOptions(prev => ({ ...prev, updateExisting: true }));
           setStep('preview');
         }}
-        title={t('clientsImportDialog.updateExistingTitle', { defaultValue: 'Update Existing Clients' })}
+        title={t('clientsImportDialog.updateExistingTitle', { defaultValue: 'Update existing clients' })}
         message={t('clientsImportDialog.updateExistingMessage', {
           defaultValue: '{{count}} clients already exist. Do you want to update them with the new data?',
           count: existingClientsCount,

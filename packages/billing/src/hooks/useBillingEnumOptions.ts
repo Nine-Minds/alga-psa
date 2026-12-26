@@ -67,7 +67,7 @@ export function useContractLineTypeOptions(): LocalizedOption<ContractLineType>[
  * as its display_kind so labels can distinguish it without a new enum value.
  */
 const DERIVED_CONTRACT_LINE_KIND_LABEL_DEFAULTS: Record<string, string> = {
-  PrepaidBlock: 'Prepaid Block',
+  PrepaidBlock: 'Prepaid block',
 };
 
 export function useFormatContractLineType(): (value: string) => string {

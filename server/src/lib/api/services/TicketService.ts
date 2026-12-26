@@ -42,6 +42,7 @@ import {
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
+import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -129,7 +130,6 @@ import {
   CommentEmailRecipientsError,
   prepareCommentEmailRecipients,
   readCommentEmailRecipients,
-  stripCommentBccFromMetadata,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -2210,7 +2210,7 @@ export class TicketService extends BaseService<ITicket> {
 
         // A ticket imported already closed never passes through the close-rule
         // gates; record the bypass on boards that have gates enabled.
-        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketImportActions.ts)
+        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketRowImporter.ts)
         if (isHistorical && fullTicket.is_closed) {
           await auditCloseRulesBypassIfGated(
             trx,
@@ -2701,6 +2701,7 @@ export class TicketService extends BaseService<ITicket> {
             ticketId: ticket.ticket_id,
             closedByUserId: (ticket.closed_by as string | null | undefined) ?? context.userId,
             closedAt: (closedAt ?? new Date()).toISOString(),
+            changes: { status_id: { old: currentTicket.status_id, new: ticket.status_id } },
             suppressContactNotifications,
             suppressInternalNotifications,
           }));
@@ -3091,12 +3092,12 @@ export class TicketService extends BaseService<ITicket> {
         };
       }
 
-      // Bcc is MSP-only. The raw row is spread below, so a client-visible
-      // caller gets the metadata with the bcc list emptied before anything
-      // reads it — the mask lives here rather than at the route so no future
+      // Bcc and inbound-email provenance (senders, recipients) are MSP-only.
+      // The raw row is spread below, so a client-visible caller gets the
+      // metadata redacted before anything reads it — the mask lives here rather than at the route so no future
       // client-facing caller of this service can leak it.
       const metadata = clientVisibility
-        ? stripCommentBccFromMetadata(comment.metadata)
+        ? redactCommentMetadataForClient(comment.metadata)
         : comment.metadata;
 
       // Full branch: select('tc.*') above means ...comment already carries
@@ -3201,12 +3202,14 @@ export class TicketService extends BaseService<ITicket> {
             'parent.deleted_at',
             isHistoricalComment ? trx.raw('parent.created_at::text as parent_created_at') : 'parent.created_at as parent_created_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', apiParentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.thread_conversation_id) {
           throw new NotFoundError('Parent comment not found');
         }
         if (parent.ticket_id !== ticketId) {

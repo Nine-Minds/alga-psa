@@ -45,7 +45,7 @@
       },
       "placeholders": {
         "loadingRegions": "Regio's laden...",
-        "selectRegion": "Selecteer Belastingregio",
+        "selectRegion": "Selecteer belastingregio",
         "percentage": "Voer percentage in"
       },
       "addTitle": "Nieuw belastingtarief toevoegen",
@@ -146,11 +146,11 @@
       },
       "serviceType": {
         "label": "Servicetype",
-        "placeholder": "Selecteer Servicetype"
+        "placeholder": "Selecteer servicetype"
       },
       "billingMethod": {
         "label": "Factureringsmethode",
-        "placeholder": "Selecteer Factureringsmethode"
+        "placeholder": "Selecteer factureringsmethode"
       },
       "description": {
         "label": "Beschrijving",
@@ -264,7 +264,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "save": "Configuratie opslaan"
     },
     "title": "Serviceconfiguratie",
@@ -393,7 +392,6 @@
       "unlimited": "Onbeperkt"
     },
     "actions": {
-      "saving": "Opslaan...",
       "addTier": "Niveau toevoegen",
       "save": "Tariefniveaus opslaan"
     },
@@ -416,7 +414,7 @@
       "taxRate": {
         "label": "Belastingtarief",
         "placeholderLoading": "Tarieven laden...",
-        "placeholder": "Selecteer Belastingtarief",
+        "placeholder": "Selecteer belastingtarief",
         "help": "Selecteer 'Niet belastbaar' als deze dienst niet belast mag worden."
       }
     },
@@ -428,7 +426,6 @@
       "save": "Kan belastinginstellingen niet opslaan"
     },
     "actions": {
-      "saving": "Opslaan...",
       "save": "Belastinginstellingen opslaan"
     },
     "title": "Belastinginstellingen",

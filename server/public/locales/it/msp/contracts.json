@@ -11,10 +11,6 @@
       "refresh": "Aggiorna",
       "remove": "Rimuovere",
       "retry": "Riprova",
-      "save": "Salva",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio...",
       "view": "Visualizzazione",
       "openMenu": "Apri menu"
     },
@@ -103,7 +99,7 @@
     "labels": {
       "amount": "Importo dell'ordine di acquisto",
       "number": "Numero dell'ordine d'acquisto",
-      "required": "PO Obbligatorio"
+      "required": "PO obbligatorio"
     }
   },
   "contractDetail": {
@@ -212,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annulla",
         "confirm": "Elimina contratto",
         "deleting": "Eliminazione in corso…",
         "description": "Sei sicuro di voler eliminare questo contratto? Questa azione non può essere annullata.",
@@ -355,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × prezzo di catalogo (postazioni ricorrenti)",
       "bundleAllocation": "Ripartizione del prezzo del pacchetto — non sono postazioni fatturabili",
       "setUpRecurringSeats": "Configura postazioni ricorrenti",
-      "reportPeriodCount": "Comunica un conteggio di periodo"
+      "reportPeriodCount": "Comunica un conteggio di periodo",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Linee contrattuali",
@@ -390,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Questo servizio non ha una configurazione salvata da convertire. Aggiorna e riprova.",
-        "failed": "Non è stato possibile modificare il modo in cui questo servizio viene misurato."
+        "failed": "Non è stato possibile modificare il modo in cui questo servizio viene misurato.",
+        "boundaryLoadFailed": "Impossibile caricare la data di decorrenza."
       },
       "effectiveFrom": "Modifica della misurazione con effetto dal"
     },
@@ -486,7 +483,7 @@
       "clientLabel": "Cliente *",
       "clientPlaceholder": "Seleziona un cliente",
       "contractNameLabel": "Nome del contratto *",
-      "contractNamePlaceholder": "es., Standard MSP Services",
+      "contractNamePlaceholder": "es., Standard MSP services",
       "currencyHint": "La valuta si basa sull'impostazione della valuta predefinita del cliente.",
       "descriptionLabel": "Descrizione (opzionale)",
       "descriptionPlaceholder": "Aggiungi eventuali note aggiuntive su questo contratto...",
@@ -572,10 +569,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToUpdateContract": "Impossibile aggiornare il contratto"
     },
@@ -809,15 +802,10 @@
     },
     "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}",
     "marketplaceBinding": {
-      "openPanel": "Collegamento Marketplace, regole di prezzo e anteprima impatto"
+      "openPanel": "Collegamento marketplace, regole di prezzo e anteprima impatto"
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annulla",
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToSaveChanges": "Impossibile salvare le modifiche"
     },
@@ -965,7 +953,7 @@
     "chooseBillingModel": "Scegli un modello di fatturazione *",
     "chooseBillingModelDescription": "Seleziona il comportamento di fatturazione adatto a questa offerta.",
     "contractLineNameLabel": "Nome della linea contrattuale *",
-    "contractLineNamePlaceholder": "es. Managed Support - Gold",
+    "contractLineNamePlaceholder": "es. Managed support - Gold",
     "create": "Crea linea contrattuale",
     "creating": "Creazione in corso...",
     "defaultUnit": "unità",
@@ -1085,7 +1073,6 @@
       "actions": {
         "addSchedule": "Aggiungi pianificazione",
         "cancel": "Annulla",
-        "saving": "Salvataggio...",
         "updateSchedule": "Aggiorna pianificazione"
       },
       "durationUnits": {
@@ -1441,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Blocco prepagato",
       "noMinimum": "Nessun minimo",
-      "noRounding": "Nessun arrotondamento"
+      "noRounding": "Nessun arrotondamento",
+      "serviceTypes": {
+        "fixed": "Fisso",
+        "hourly": "Orario",
+        "usage": "Utilizzo",
+        "bucket": "Pacchetto ore",
+        "perUnit": "Per unità"
+      }
     },
     "editBasicsTitle": "Modifica nozioni di base del modello",
     "editGuidanceTitle": "Modifica indicazioni del modello",
@@ -1453,7 +1447,7 @@
       "recommendedBillingFrequencyLabel": "Frequenza di fatturazione raccomandata *",
       "recommendedBillingFrequencyPlaceholder": "Seleziona cadenza di fatturazione",
       "templateNameLabel": "Nome del modello *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle, ecc."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle, ecc."
     },
     "guidance": {
       "noCadenceProvided": "Nessuna cadenza raccomandata fornita.",
@@ -1544,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Vendi come blocco prepagato",
       "blockNeutral": "{{hours}} h / {{price}} (nella valuta del cliente)"
+    },
+    "recommendedServices": {
+      "title": "Servizi consigliati",
+      "unnamed": "Servizio senza nome"
     }
   },
   "quickStart": {
@@ -1558,7 +1556,7 @@
     },
     "bestPractices": {
       "items": {
-        "clearNames": "Utilizza nomi di contratto chiari e descrittivi (es., \"Acme Corp - MSP Services Q4 2024\")",
+        "clearNames": "Utilizza nomi di contratto chiari e descrittivi (es., \"Acme Corp - MSP services Q4 2024\")",
         "endDates": "Imposta date di fine per i contratti a termine fisso per tenere traccia delle date di rinnovo",
         "partialPeriodAdjustment": "Utilizza l'adeguamento per periodo parziale quando le date del contratto coprono solo una parte di un periodo di servizio",
         "poNumbers": "Aggiungi i numeri d'ordine d'acquisto quando richiesto dalle politiche di approvvigionamento del cliente"
@@ -1714,7 +1712,6 @@
       "skip": "Salta",
       "finish": "Completa configurazione",
       "saveDraft": "Salva come bozza",
-      "saving": "Salvataggio...",
       "completing": "Completamento..."
     },
     "simulation": {
@@ -1784,7 +1781,7 @@
     "contractName": {
       "hint": "Assegna a questo contratto un nome descrittivo.",
       "label": "Nome del contratto",
-      "placeholder": "es., Standard MSP Services, Premium Support Package"
+      "placeholder": "es., Standard MSP services, Premium support package"
     },
     "currency": {
       "hint": "Valuta per questo contratto. Predefinita sulla valuta preferita del cliente.",
@@ -1964,7 +1961,7 @@
       "addHourlyService": "Aggiungi servizio orario"
     },
     "alternateFrequencyLabel": "Frequenza di fatturazione alternativa (opzionale)",
-    "description": "Configura i servizi che vengono fatturati in base al tempo registrato. Ideale per lavori T&M (Tempo e Materiali).",
+    "description": "Configura i servizi che vengono fatturati in base al tempo registrato. Ideale per lavori T&M (tempo e materiali).",
     "emptyState": "Nessun servizio orario ancora aggiunto. Fai clic su “Aggiungi servizio orario” sopra o “Salta” se non hai bisogno della fatturazione a tempo e materiali.",
     "explainer": {
       "description": "Questi servizi vengono fatturati in base al tempo effettivamente registrato. Ogni registrazione di tempo verrà moltiplicata per la tariffa oraria per calcolare l'importo della fattura.",
@@ -2112,7 +2109,7 @@
       "disabled": "Disabilitato",
       "bucketLabel": "Pacchetto:",
       "billingFrequencyOverrideLabel": "Override della frequenza di fatturazione:",
-      "serviceQuantityRow": "{{serviceName}} (Qtà: {{quantity}})",
+      "serviceQuantityRow": "{{serviceName}} (qtà: {{quantity}})",
       "unitSingular": "unità",
       "unitsFallback": "unità",
       "hourSingular": "ora"
@@ -2313,7 +2310,7 @@
       "recommendedBillingFrequency": "Frequenza di fatturazione raccomandata *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle, ecc.",
+      "templateName": "Managed services starter, Premium support bundle, ecc.",
       "internalNotes": "Descrivi dove si applica questo modello, suggerimenti di onboarding o requisiti di approvazione.",
       "billingFrequency": "Seleziona cadenza di fatturazione"
     },
@@ -2642,7 +2639,8 @@
     "diagnostics": {
       "title": "Note della simulazione",
       "scheduleWithoutFixedFee": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. Un piano tariffario sostituisce un canone fisso, e questa linea non ne ha: i suoi servizi sono fatturati a unità o sono prodotti con prezzo individuale.",
-      "scheduleWithoutService": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. La linea non ha alcun servizio su cui fatturare il canone, quindi a quella tariffa non viene fatturato nulla."
+      "scheduleWithoutService": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. La linea non ha alcun servizio su cui fatturare il canone, quindi a quella tariffa non viene fatturato nulla.",
+      "unnamedLine": "Linea contrattuale"
     },
     "emptyScenario": {
       "description": "Questo contratto non ha righe di contratto. Aggiungi prima le righe di contratto, poi torna per simulare.",
@@ -2700,6 +2698,20 @@
         "month_other": "{{count}} mesi",
         "week_one": "{{count}} settimana",
         "week_other": "{{count}} settimane"
+      },
+      "chargeTypes": {
+        "fixed": "Addebito fisso",
+        "hourly": "Addebito orario",
+        "usage": "Addebito a consumo",
+        "bucketOverage": "Addebito per eccedenza",
+        "product": "Addebito prodotto",
+        "license": "Addebito licenza",
+        "discount": "Sconto",
+        "adjustment": "Rettifica",
+        "bucket": "Pacchetto ore",
+        "prepaidBlock": "Blocco prepagato",
+        "blockDraw": "Utilizzo del blocco",
+        "oneTime": "Una tantum"
       }
     },
     "loadFailed": "Impossibile caricare lo scenario del contratto.",
@@ -2865,7 +2877,9 @@
         "amount": "Importo",
         "rate": "Tariffa",
         "billingPeriod": "Periodo di fatturazione",
-        "timing": "Tempistica"
+        "timing": "Tempistica",
+        "minimum": "Minimo",
+        "maximum": "Massimo"
       }
     },
     "timeline": {
@@ -2924,7 +2938,9 @@
       "catchAllExists": "Questa linea ha già un pacchetto generale.",
       "invalidAfterHoursRule": "Inserire una regola fuori orario valida.",
       "scheduleLoadFailed": "Impossibile caricare le pianificazioni dell'orario lavorativo.",
-      "scheduleRequired": "Selezionare una pianificazione dell'orario lavorativo prima di applicare questa regola."
+      "scheduleRequired": "Selezionare una pianificazione dell'orario lavorativo prima di applicare questa regola.",
+      "loadFailed": "Impossibile caricare i pool di pacchetti ore",
+      "generic": "Si è verificato un errore"
     }
   },
   "wizardBucketPools": {
@@ -3072,9 +3088,7 @@
       "detach": "Scollega da questo contratto",
       "toggleActive": "Modifica lo stato dello sconto",
       "add": "Aggiungi sconto",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio…"
+      "cancel": "Annulla"
     },
     "attachment": {
       "shared": "Associazione al contratto",
@@ -3155,8 +3169,6 @@
     "actions": {
       "edit": "Modifica",
       "remove": "Rimuovi configurazione del blocco",
-      "cancel": "Annulla",
-      "save": "Salva",
       "issueNext": "Emetti il blocco successivo"
     },
     "warnings": {
@@ -3312,14 +3324,15 @@
     "bundleRateScope": "Le tariffe del pacchetto escludono i servizi con prezzo unitario. Questi servizi vengono addebitati separatamente secondo il calendario selezionato."
   },
   "marketplaceBinding": {
-    "title": "Collegamento quantità Marketplace e regole di prezzo",
+    "title": "Collegamento quantità marketplace e regole di prezzo",
     "subtitle": "Strettamente limitato a questa assegnazione di contratto cliente ({{currency}}). Autorità di quantità e regola di prezzo sono configurate in modo indipendente.",
-    "loading": "Caricamento collegamento Marketplace e controlli prezzo...",
+    "loading": "Caricamento collegamento marketplace e controlli prezzo...",
     "errors": {
       "subjectRequired": "Seleziona una mappatura di pool o abbonamento collegata per l'autorità di quantità acquisita/assegnata.",
       "policyRequired": "Seleziona una regola di prezzo riutilizzabile per la sovrascrittura della voce di contratto.",
       "fixedPriceRequired": "Inserisci un prezzo unitario fisso non negativo.",
-      "applyBlocked": "La pubblicazione del prezzo contrattuale è stata bloccata da un conflitto di revisione."
+      "applyBlocked": "La pubblicazione del prezzo contrattuale è stata bloccata da un conflitto di revisione.",
+      "loadFailed": "Impossibile caricare i controlli marketplace del contratto."
     },
     "toast": {
       "bindingSaved": "Collegamento autorità di quantità salvato per questa voce del contratto cliente.",
@@ -3338,7 +3351,16 @@
       "staleHours": "Soglia di obsolescenza (ore)",
       "effectiveStart": "Inizio validità",
       "effectiveEnd": "Fine validità (opzionale)",
-      "save": "Salva collegamento"
+      "save": "Salva collegamento",
+      "authorityOptions": {
+        "costOnly": "Solo costo (attribuzione fissa del bundle)",
+        "contracted": "Quantità da contratto",
+        "procured": "Quantità di abbonamento acquistata",
+        "assigned": "Posti del pool assegnati"
+      },
+      "subjectRequired": "Seleziona l’elemento richiesto...",
+      "subjectNone": "Nessuno",
+      "offerAuto": "Auto / eredita dal prodotto"
     },
     "pricingSection": {
       "title": "2. Controllo regole di prezzo (indipendente dalla quantità)",
@@ -3349,7 +3371,24 @@
       "costAuthority": "Sovrascrittura autorità di costo",
       "fixedRate": "Prezzo unitario fisso concordato",
       "currency": "Valuta del contratto",
-      "save": "Salva regola di prezzo"
+      "save": "Salva regola di prezzo",
+      "modeOptions": {
+        "inheritNamed": "Eredita regola del prodotto ({{policy}})",
+        "inherit": "Eredita regola del prodotto / predefinito del catalogo",
+        "contractPolicy": "Sovrascrittura con regola di prezzo della voce di contratto",
+        "fixedRate": "Sovrascrittura con tariffa fissa concordata"
+      },
+      "selectPolicy": "Seleziona regola...",
+      "policyRate": {
+        "markup": "Ricarico {{rate}}",
+        "targetMargin": "Margine target {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Usa predefinito regola",
+        "nextBoundary": "Prossima scadenza del periodo di servizio",
+        "renewalOnly": "Solo al rinnovo"
+      },
+      "costAuthorityDefault": "Usa predefinito offerta / regola"
     },
     "previewSection": {
       "periodStart": "Inizio del primo periodo idoneo",
@@ -3357,7 +3396,68 @@
       "runPreview": "Anteprima impatto sul primo periodo idoneo",
       "quantityHeading": "Riconciliazione quantità",
       "pricingHeading": "Impatto sul prezzo unitario",
-      "apply": "Attiva e applica al periodo idoneo"
+      "apply": "Attiva e applica al periodo idoneo",
+      "held": "Bloccato",
+      "authority": "Autorità:",
+      "contracted": "Da contratto:",
+      "proposed": "Proposto:",
+      "holdActive": "Blocco di fatturazione attivo per questa voce",
+      "lastGoodQuantity": "Ultima evidenza di quantità valida:",
+      "observedOn": "(osservata il {{date}})",
+      "lastGoodPrice": "Ultima evidenza di prezzo valida:",
+      "noBinding": "Nessun collegamento attivo di autorità di quantità configurato; si applica la quantità da contratto in vigore.",
+      "eligiblePeriod": "Periodo idoneo:",
+      "effectiveDate": "Data di efficacia del prezzo:",
+      "currentPrice": "Prezzo di vendita unitario attuale:",
+      "precedence": "Precedenza: {{source}}",
+      "wholesaleCost": "Costo all'ingrosso: {{cost}} ({{source}})",
+      "alreadyApplied": "Già applicato per questo periodo idoneo (applicarlo di nuovo non cambia nulla).",
+      "previewOnly": "Solo anteprima: nessuna revisione di fatturazione viene scritta finché non fai clic su \"{{action}}\"."
+    },
+    "quantityAuthority": {
+      "cost_only": "Solo costo",
+      "contracted": "Da contratto",
+      "procured": "Acquistato",
+      "assigned": "Assegnato"
+    },
+    "precedence": {
+      "catalog_default": "Predefinito del catalogo",
+      "contract_item_fixed": "Tariffa fissa della voce di contratto",
+      "contract_item_override": "Regola specifica della voce di contratto",
+      "product_policy": "Regola del prodotto"
+    },
+    "outcomes": {
+      "in_sync": "Sincronizzato",
+      "expected_unused_capacity": "Capacità inutilizzata attesa",
+      "actionable_variance": "Scostamento da gestire"
+    },
+    "previewStatus": {
+      "ready": "Pronto",
+      "already_applied": "Già applicato",
+      "noop_fixed": "Nessuna modifica (tariffa fissa)",
+      "noop_no_policy": "Nessuna modifica (nessuna regola)",
+      "noop_inherited_product_policy": "Nessuna modifica (regola del prodotto)",
+      "blocked": "Bloccato"
+    },
+    "costSources": {
+      "provider_api": "API del provider",
+      "csv_import": "Importazione CSV",
+      "statement": "Estratto conto",
+      "manual": "Manuale"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Costo mancante",
+      "unit_mismatch": "Unità non corrispondente",
+      "currency_mismatch": "Valuta non corrispondente",
+      "invalid_margin": "Margine non valido",
+      "ambiguous_authority": "Autorità ambigua",
+      "competing_price_book": "Listino prezzi in conflitto",
+      "pending_manual_revision": "Revisione manuale in sospeso",
+      "concurrent_policy_edit": "Modifica simultanea della regola",
+      "billed_period_protected": "Periodo fatturato protetto",
+      "shared_template_conflict": "Conflitto di modello condiviso",
+      "unauthorized_auto_apply": "Aggiornamento prezzi automatico non autorizzato",
+      "ineligible_target": "Destinazione non idonea"
     }
   }
 }

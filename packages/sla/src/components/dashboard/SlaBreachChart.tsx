@@ -33,7 +33,7 @@ export const SlaBreachChart: React.FC<SlaBreachChartProps> = ({
   loading
 }) => {
   const { t } = useTranslation('msp/settings');
-  const chartTitle = title ?? t('sla.dashboard.breachChart.title', { defaultValue: 'Breaches by Priority' });
+  const chartTitle = title ?? t('sla.dashboard.breachChart.title', { defaultValue: 'Breaches by priority' });
 
   if (loading) {
     return (
@@ -128,7 +128,7 @@ export const SlaBreachChart: React.FC<SlaBreachChartProps> = ({
                   if (name === 'breachRate' && props.payload) {
                     return [
                       `${value}% (${props.payload.breached}/${props.payload.total})`,
-                      t('sla.dashboard.breachChart.breachRate', { defaultValue: 'Breach Rate' })
+                      t('sla.dashboard.breachChart.breachRate', { defaultValue: 'Breach rate' })
                     ];
                   }
                   return [value, name];

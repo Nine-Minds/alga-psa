@@ -122,8 +122,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
       return null;
     }
 
-    return getRecurringServicePeriodSummary(nextInvoice, formatDate);
-  }, [formatDate, nextInvoice]);
+    return getRecurringServicePeriodSummary(nextInvoice, formatDate, t);
+  }, [formatDate, nextInvoice, t]);
   const nextInvoiceFinancialArtifactSummary = useMemo(() => {
     if (!nextInvoice || nextInvoiceServicePeriodSummary) {
       return null;
@@ -155,7 +155,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
               </p>
               {nextInvoiceServicePeriodSummary ? (
                 <p className="mt-2 text-sm text-gray-500">
-                  {t('invoice.servicePeriod', 'Service Period')}: {nextInvoiceServicePeriodSummary}
+                  {t('invoice.servicePeriod', 'Service period')}: {nextInvoiceServicePeriodSummary}
                 </p>
               ) : nextInvoiceFinancialArtifactSummary ? (
                 <p className="mt-2 text-sm text-gray-500">{nextInvoiceFinancialArtifactSummary}</p>
@@ -197,7 +197,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
     <Card className="p-6">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending Quotes')}</p>
+          <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending quotes')}</p>
           {isLoading ? (
             <>
               <Skeleton className="mt-2 h-8 w-3/4" />
@@ -237,7 +237,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           }
         }}
       >
-        {t('quotes.viewAll', 'View All Quotes')}
+        {t('quotes.viewAll', 'View all quotes')}
       </Button>
     </Card>
   ), [pendingQuotes, isLoading, formatCurrency, onViewAllQuotes, t]);

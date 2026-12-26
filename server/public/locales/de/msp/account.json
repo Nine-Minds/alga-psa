@@ -128,7 +128,22 @@
     "downgrade": "Herabstufen"
   },
   "addOns": {
-    "title": "Zusatzmodule"
+    "title": "Zusatzmodule",
+    "startCheckoutFailed": "Bezahlvorgang für {{name}} konnte nicht gestartet werden",
+    "cancelFailed": "Add-on {{name}} konnte nicht gekündigt werden",
+    "enterprise": {
+      "description": "Aktivieren Sie die Microsoft Entra-Synchronisierung für Mandantenerkennung, Kundenzuordnung, Kontaktsynchronisierung, Feldsynchronisierung und Abgleich-Workflows.",
+      "addTitle": "Enterprise hinzufügen",
+      "addBody": "Erwerben Sie das Enterprise-Add-on, um die Microsoft Entra-Synchronisierung für diesen Mandanten zu aktivieren.",
+      "activeTitle": "Enterprise-Add-on aktiv",
+      "activeBody": "Die Microsoft Entra-Synchronisierung ist für diesen Mandanten verfügbar."
+    },
+    "checkoutTitle": "Bezahlvorgang für {{name}}",
+    "checkoutBody": "Schließen Sie den Bezahlvorgang ab, um dieses Add-on für Ihren Mandanten zu aktivieren.",
+    "cancelTitle": "Add-on {{name}} kündigen?",
+    "cancelBody": "Damit wird das Abonnement für das Add-on {{name}} dieses Mandanten gekündigt.",
+    "cancelAccessNote": "Der Zugriff richtet sich weiterhin nach dem aktiven Add-on-Eintrag und kann enden, sobald Stripe die Kündigung bestätigt.",
+    "removed": "Add-on {{name}} entfernt"
   },
   "aiAssistant": {
     "statusActive": "Aktiv",
@@ -196,7 +211,14 @@
     "paidOn": "Bezahlt am {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "PDF anzeigen",
-    "noInvoices": "Keine Rechnungen gefunden"
+    "noInvoices": "Keine Rechnungen gefunden",
+    "statuses": {
+      "draft": "Entwurf",
+      "open": "Offen",
+      "paid": "Bezahlt",
+      "uncollectible": "Uneinbringlich",
+      "void": "Storniert"
+    }
   },
   "dangerZone": {
     "title": "Gefahrenzone",
@@ -312,7 +334,18 @@
     "retrying": "Erneuter Versuch...",
     "close": "Schließen",
     "previewFailed": "Upgrade-Details konnten nicht geladen werden",
-    "startFailed": "Upgrade konnte nicht gestartet werden"
+    "startFailed": "Upgrade konnte nicht gestartet werden",
+    "steps": {
+      "preflight": "Arbeitsbereich wird geprüft",
+      "backfillSeeds": "Standarddaten werden hinzugefügt",
+      "rbacDelta": "Rollen und Berechtigungen werden aktualisiert",
+      "clientBackfill": "Kunden werden aktualisiert",
+      "slaParity": "SLAs werden eingerichtet",
+      "coManaged": "Co-Managed-Zugriff wird eingerichtet",
+      "stripeSwap": "Abonnement wird aktualisiert",
+      "flip": "Umstellung auf AlgaPSA",
+      "verify": "Abschließende Prüfungen laufen"
+    }
   },
   "downgradeDialog": {
     "title": "Auf Solo herabstufen",
@@ -412,8 +445,7 @@
       "pack": "Zu kaufendes Paket",
       "selectPack": "Paket auswählen",
       "save": "Automatisches Aufladen speichern",
-      "saved": "Einstellungen für automatisches Aufladen gespeichert",
-      "saving": "Wird gespeichert…"
+      "saved": "Einstellungen für automatisches Aufladen gespeichert"
     },
     "history": {
       "title": "Nutzungsverlauf",
@@ -427,6 +459,24 @@
       "empty": "Noch keine Nutzung erfasst.",
       "loading": "Wird geladen…",
       "loadMore": "Mehr laden"
+    },
+    "status": {
+      "none": "Keines",
+      "active": "Aktiv",
+      "trialing": "In der Testphase",
+      "pastDue": "Überfällig",
+      "canceled": "Gekündigt",
+      "unpaid": "Unbezahlt"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Chat-Titel",
+      "emailReplyAck": "Bestätigung von E-Mail-Antworten",
+      "emailRuleClassifier": "E-Mail-Regelklassifizierung",
+      "opportunityDrafting": "Entwurf von Verkaufschancen",
+      "workflowInference": "Workflow-Inferenz",
+      "inventoryClassifier": "Inventarklassifizierung",
+      "documentAssist": "Dokumentassistent"
     }
   },
   "communityEdition": {

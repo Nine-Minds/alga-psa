@@ -186,6 +186,8 @@ describe('AutopayService single-attempt executor', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const email = sendEmail.mock.calls[0][0];
     expect(email.html).toContain('/pay/TOKEN');
+    // A payment link is for the payer alone: invoice copy recipients never get this notice.
+    expect(email).not.toHaveProperty('cc');
     expect(email.text).toContain('https://app.example.test/pay/TOKEN');
     expect(email.html + email.text).not.toContain('stripe.com');
   });
@@ -254,5 +256,33 @@ describe('AutopayService single-attempt executor', () => {
     await service.executeAttempt('attempt-1');
     expect(updates.find((u) => u.table === 'payment_methods')).toBeUndefined();
     expect(publishWorkflowEvent).toHaveBeenCalled();
+  });
+});
+
+describe('AutopayService profile overview', () => {
+  const overviewFor = async (user: Record<string, unknown> | undefined) => {
+    const rows: Record<string, any> = {
+      client_billing_profiles: { client_id: 'client-1' },
+      billing_profile_autopay: { is_enabled: true, authorized_by_user_id: 'user-1' },
+      users: user,
+    };
+    const table = (name: string) => {
+      const query: any = {
+        where: () => query,
+        orderBy: () => query,
+        select: async () => [],
+        limit: async () => [],
+        first: async () => rows[name],
+      };
+      return query;
+    };
+    vi.mocked(getConnection).mockResolvedValue({ table } as any);
+    const service = await AutopayService.create('tenant-1');
+    return (await service.getProfileOverview('profile-1')) as any;
+  };
+
+  it('leaves an authorizer without a name or record unnamed, so the screen can translate it', async () => {
+    expect((await overviewFor(undefined)).enrollment.authorized_by_display_name).toBeNull();
+    expect((await overviewFor({ email: 'ada@example.test' })).enrollment.authorized_by_display_name).toBe('ada@example.test');
   });
 });

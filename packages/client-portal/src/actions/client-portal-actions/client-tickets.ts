@@ -10,6 +10,7 @@ import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRu
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { mailboxOwnerReplyAuthorName } from '@alga-psa/shared/lib/tickets/mailboxOwnerReply';
 import { restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal ticket actions intentionally compose ticketing feature APIs for client-facing workflows. */
@@ -719,12 +720,16 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       }
       const authorUser = commentRow.user_id ? userMap[commentRow.user_id] : undefined;
       const authorContact = commentRow.contact_id ? contactMap[commentRow.contact_id] : undefined;
+      // A shared mailbox's reply has no user; it is named after the mailbox the client got it from.
+      const mailboxAuthorName = !commentRow.user_id && !commentRow.contact_id ? mailboxOwnerReplyAuthorName(commentRow.metadata) : null;
       const safeAuthor = projected.actor_display_name && projected.actor_organization_name
         ? { name: `${projected.actor_display_name} (${projected.actor_organization_name})`, role: 'collaborator' as const, avatarUrl: null }
         : authorUser
         ? { name: `${authorUser.first_name} ${authorUser.last_name}`.trim(), role: authorUser.user_type === 'internal' ? 'staff' as const : isInteractiveUserType(authorUser.user_type) ? 'client' as const : 'service' as const, avatarUrl: authorUser.avatarUrl }
         : authorContact
           ? { name: authorContact.full_name, role: 'contact' as const, avatarUrl: authorContact.avatarUrl }
+          : mailboxAuthorName
+          ? { name: mailboxAuthorName, role: 'staff' as const, avatarUrl: null }
           : projected.is_system_generated ? { name: 'System', role: 'system' as const, avatarUrl: null } : null;
       const commentWithoutPrivateIdentity = { ...projected };
       delete commentWithoutPrivateIdentity.user_id;
@@ -828,10 +833,21 @@ export const addClientTicketComment = withAuth(async (
       }
 
       if (parentCommentId) {
-        const parent = await tenantDb(trx, tenant).table('comments')
-          .where({ comment_id: parentCommentId, ticket_id: ticketId, is_internal: false, publish_state: 'published' })
-          .whereNull('deleted_at').forUpdate().first();
-        if (!parent) throw expectedClientTicketActionError('Parent comment not found');
+        const scopedDb = tenantDb(trx, tenant);
+        const parentQuery = scopedDb.table('comments')
+          .where({
+            'comments.comment_id': parentCommentId,
+            'comments.ticket_id': ticketId,
+            'comments.is_internal': false,
+            'comments.publish_state': 'published',
+          })
+          .whereNull('comments.deleted_at');
+        scopedDb.tenantJoin(parentQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
+        // Lock the parent comment only, never its thread.
+        const parent = await parentQuery.forUpdate('comments')
+          .first('comments.comment_id', 'thread.conversation_id as conversation_id');
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.conversation_id) throw expectedClientTicketActionError('Parent comment not found');
       }
       const commentId = await Comment.insert(trx, tenant, {
         ticket_id: ticketId,

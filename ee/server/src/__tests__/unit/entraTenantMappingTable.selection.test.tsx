@@ -219,7 +219,7 @@ describe('EntraTenantMappingTable client selection', () => {
     await screen.findByText('Auto Tenant One');
     await screen.findByText('Auto Tenant Two');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preselect Exact Matches' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preselect exact matches' }));
 
     const rowOne = screen.getByText('Auto Tenant One').closest('tr') as HTMLElement;
     const rowTwo = screen.getByText('Auto Tenant Two').closest('tr') as HTMLElement;
@@ -264,7 +264,7 @@ describe('EntraTenantMappingTable client selection', () => {
     // No tenant is pre-mapped, so nothing is looked up, and no client list is loaded for the pickers.
     expect(searchClientsMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Selected Mappings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected mappings' }));
     await waitFor(() => {
       expect(confirmEntraMappingsMock).toHaveBeenCalledWith({
         mappings: [
@@ -315,7 +315,7 @@ describe('EntraTenantMappingTable client selection', () => {
     expect(modeSelect).toBeTruthy();
     fireEvent.change(modeSelect as HTMLSelectElement, { target: { value: 'workflow_managed' } });
 
-    const confirmButton = screen.getByRole('button', { name: 'Confirm Selected Mappings' });
+    const confirmButton = screen.getByRole('button', { name: 'Confirm selected mappings' });
     fireEvent.click(confirmButton);
 
     await waitFor(() => {
@@ -522,7 +522,7 @@ describe('EntraTenantMappingTable client selection', () => {
       (row.querySelector('#entra-default-role-managed-saved-override') as HTMLInputElement).value
     ).toBe('Finance');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Selected Mappings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected mappings' }));
 
     await waitFor(() => {
       expect(confirmEntraMappingsMock).toHaveBeenCalledWith({
@@ -537,5 +537,64 @@ describe('EntraTenantMappingTable client selection', () => {
         ],
       });
     });
+  });
+
+  it('preserves persisted direct entitlement membership mode by not sending transitive on confirm', async () => {
+    getEntraMappingPreviewMock.mockResolvedValue({
+      data: {
+        autoMatched: [
+          {
+            managedTenantId: 'managed-direct-mode',
+            entraTenantId: 'entra-direct-mode',
+            displayName: 'Direct Mode Tenant',
+            primaryDomain: 'direct.example.com',
+            sourceUserCount: 6,
+            mappingState: 'mapped',
+            mappedClientId: 'client-direct',
+            existingMapping: {
+              clientId: 'client-direct',
+              mappingState: 'mapped',
+              clientPortalEntraProvisioningMode: 'built_in',
+              clientPortalEntitlementGroupId: 'group-direct',
+              clientPortalEntitlementMembershipMode: 'direct',
+              clientPortalDefaultRoleName: 'User',
+            },
+            match: {
+              clientId: 'client-direct',
+              clientName: 'Direct Client',
+              confidenceScore: 1,
+              reason: 'exact_domain',
+            },
+          },
+        ],
+        fuzzyCandidates: [],
+        unmatched: [],
+      },
+    });
+    useClientFixture([
+      { client_id: 'client-direct', client_name: 'Direct Client' },
+    ]);
+
+    render(<EntraTenantMappingTable />);
+
+    await screen.findByText('Direct Mode Tenant');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected mappings' }));
+
+    await waitFor(() => {
+      expect(confirmEntraMappingsMock).toHaveBeenCalledTimes(1);
+    });
+
+    const submittedPayload = confirmEntraMappingsMock.mock.calls[0]?.[0];
+    expect(submittedPayload?.mappings).toHaveLength(1);
+    expect(submittedPayload.mappings[0]).toMatchObject({
+      managedTenantId: 'managed-direct-mode',
+      clientId: 'client-direct',
+      mappingState: 'mapped',
+      clientPortalEntraProvisioningMode: 'built_in',
+      clientPortalEntitlementGroupId: 'group-direct',
+      clientPortalDefaultRoleName: 'User',
+    });
+    expect(submittedPayload.mappings[0].clientPortalEntitlementMembershipMode).not.toBe('transitive');
+    expect(submittedPayload.mappings[0]).not.toHaveProperty('clientPortalEntitlementMembershipMode');
   });
 });

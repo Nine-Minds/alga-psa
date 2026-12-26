@@ -37,7 +37,9 @@
       "apps": "Apps"
     },
     "licenses": "Licenties",
-    "reports": "Rapporten"
+    "reports": "Rapporten",
+    "userMenu": "Gebruikersmenu",
+    "userFallbackName": "Gebruiker"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -367,7 +369,10 @@
       "resetExpiration": "1 uur",
       "verificationExpiration": "24 uur",
       "superadminRole": "Superbeheerdersrol"
-    }
+    },
+    "clientLogoAlt": "Bedrijfslogo",
+    "logoAlt": "Logo",
+    "errorTitle": "Fout"
   },
   "account": {
     "title": "Account",
@@ -562,7 +567,8 @@
           "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
           "finalization": "Bij definitief maken",
           "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
-        }
+        },
+        "loadError": "Kan de AlgaPay-betalingsinstellingen niet laden."
       }
     }
   },
@@ -620,7 +626,7 @@
       "client": "Bedrijf",
       "address": "Adres",
       "city": "Stad",
-      "state": "Staat/Provincie",
+      "state": "Staat/provincie",
       "postalCode": "Postcode",
       "country": "Land",
       "timezone": "Tijdzone",
@@ -664,8 +670,6 @@
       "unreadCount_many": "{{count}} ongelezen meldingen"
     },
     "actions": {
-      "save": "Wijzigingen opslaan",
-      "cancel": "Annuleren",
       "edit": "Profiel bewerken",
       "uploadPhoto": "Foto uploaden",
       "removePhoto": "Foto verwijderen"
@@ -682,7 +686,9 @@
       "emailAlreadyExists": "Er bestaat al een gebruiker met dit e-mailadres",
       "reportsToSelf": "Een gebruiker kan niet aan zichzelf rapporteren",
       "reportsToCycle": "Dit zou een circulaire rapportagelijn creëren",
-      "invalidTimezone": "Kies een tijdzone op basis van een stad, zoals America/New_York."
+      "invalidTimezone": "Kies een tijdzone op basis van een stad, zoals America/New_York.",
+      "scimManagedInactive": "Deze gebruiker is inactief in de gekoppelde directory. Activeer de gebruiker eerst daar of ontkoppel het SCIM-beheer.",
+      "permissionDenied": "U hebt geen toestemming om dit profiel bij te werken"
     },
     "imageUpload": {
       "uploadAvatar": "Avatar uploaden",
@@ -720,7 +726,10 @@
       "recropError": "Het beeldmerk kon niet worden bijgewerkt.",
       "fileNameLabel": "Opgeslagen bestand",
       "changeLogo": "Logo wijzigen",
-      "changeAvatar": "Avatar wijzigen"
+      "changeAvatar": "Avatar wijzigen",
+      "logoLinked": "Logo gekoppeld",
+      "avatarLinked": "Avatar gekoppeld",
+      "linkError": "Kan document niet koppelen"
     },
     "validation": {
       "clientNameRequired": "Bedrijfsnaam is verplicht",
@@ -798,6 +807,7 @@
       "emailExists": "Er bestaat al een contact met dit e-mailadres",
       "createError": "Gebruiker kon niet worden aangemaakt",
       "deleteError": "Gebruiker kon niet worden verwijderd",
+      "updateFailed": "Gebruiker bijwerken is mislukt",
       "emailAlreadyExists": "Er bestaat al een gebruiker met dit e-mailadres",
       "reportsToSelf": "Een gebruiker kan niet aan zichzelf rapporteren",
       "reportsToCycle": "Dit zou een circulaire rapportagelijn creëren",
@@ -897,7 +907,6 @@
       "scopeSummaryOwn": "Eigen"
     },
     "messages": {
-      "saveChanges": "Wijzigingen opslaan",
       "failedToLoad": "Accountinformatie laden is mislukt",
       "updateSuccess": "Bedrijfsinstellingen succesvol bijgewerkt",
       "userAdded": "Gebruiker succesvol toegevoegd",
@@ -977,7 +986,8 @@
     },
     "card": {
       "unread": "Ongelezen",
-      "noMessage": "Geen bericht"
+      "noMessage": "Geen bericht",
+      "priority": "Prioriteit: {{priority}}"
     },
     "unreadCount_few": "{{count}} ongelezen notificaties",
     "unreadCount_many": "{{count}} ongelezen notificaties",
@@ -1035,7 +1045,8 @@
     "detailsTitle": "Asset-details",
     "createTicket": "Ticket aanmaken",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
-    "rowActionsLabel": "Rijacties"
+    "rowActionsLabel": "Rijacties",
+    "loadFailed": "Kan apparaten niet laden"
   },
   "checkouts": {
     "pageTitle": "Uitleen",
@@ -1130,8 +1141,7 @@
       "commentPlaceholder": "Laat uw provider weten waarom u weigert (optioneel)",
       "confirmAccept": "Uitrusting accepteren",
       "confirmDecline": "Uitrusting weigeren",
-      "cancel": "Annuleren",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "toast": {
       "accepted": "Bedankt, u hebt deze uitrusting geaccepteerd.",
@@ -1205,7 +1215,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Conceptofferte {{count}}",
+      "draftQuote": "Conceptofferte {{quoteId}}",
       "empty": "Geen offertes gevonden",
       "errors": {
         "loadFailed": "Offertes laden is mislukt"
@@ -1391,6 +1401,36 @@
     "roles": {
       "lastMspAdmin": "Een tenant moet ten minste één actieve MSP-Admin-gebruiker houden.",
       "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "unauthorized": "Niet geautoriseerd",
+      "billingPermissionDenied": "Geen toegang tot facturatiegegevens",
+      "invalidInput": "Ongeldig verzoek.",
+      "invalidPolicy": "Ongeldige instellingen voor automatische betaling.",
+      "profileAccessDenied": "U hebt geen toegang tot dat facturatieprofiel.",
+      "unavailable": "AlgaPay is momenteel niet beschikbaar voor dit account.",
+      "remote": "We konden uw AlgaPay-verzoek niet voltooien. Probeer het opnieuw.",
+      "failed": "We konden uw betalingsverzoek niet voltooien. Probeer het opnieuw.",
+      "notConfigured": "AlgaPay is niet geconfigureerd voor deze installatie.",
+      "profileNotFound": "Facturatieprofiel niet gevonden.",
+      "directMandateActive": "Dit facturatieprofiel gebruikt een directe machtiging voor automatische betaling. Blijf de bestaande instellingen voor directe betaling gebruiken.",
+      "directMandateInUse": "Dit facturatieprofiel gebruikt een directe machtiging voor automatische betaling.",
+      "connectionNotReadyForPayer": "De AlgaPay-verbinding is niet gereed voor selfservice door de betaler.",
+      "noPaymentMethods": "Er zijn geen online betaalmethoden ingeschakeld voor deze AlgaPay-verbinding.",
+      "autopayNotEnabled": "Automatische betaling via AlgaPay is niet ingeschakeld voor deze handelaarsverbinding.",
+      "invalidSessionUrl": "AlgaPay heeft een ongeldige URL voor de gehoste betalerssessie teruggestuurd.",
+      "connectionNotReady": "De AlgaPay-verbinding is niet gereed.",
+      "authorizationMissing": "Er bestaat geen AlgaPay-machtiging voor dit facturatieprofiel.",
+      "invoiceNotFound": "Factuur niet gevonden.",
+      "invoiceProfileNotFound": "Geen facturatieprofiel gevonden voor de factuur.",
+      "invoiceProfileAccessDenied": "U hebt geen toegang tot het facturatieprofiel van deze factuur.",
+      "invoiceNotApprovable": "De factuur komt niet in aanmerking voor goedkeuring van automatische betaling.",
+      "invoiceNoBalance": "De factuur heeft geen positief saldo dat kan worden geïnd.",
+      "invoiceNotDelegated": "De factuur is momenteel niet aan AlgaPay gedelegeerd.",
+      "invoiceAuthorizationRequired": "Er is een actieve AlgaPay-machtiging voor automatische betaling vereist om deze factuur goed te keuren.",
+      "invoiceCurrencyMismatch": "De valuta van de factuur komt niet overeen met die van de machtiging voor automatische betaling.",
+      "capNotApplicable": "Deze factuur overschrijdt het goedkeuringsmaximum voor automatische betaling van het facturatieprofiel niet."
     }
   },
   "tabs": {

@@ -84,7 +84,8 @@ export function TaskDetailsComponent({
       });
     } catch (err) {
       setError(t('taskDetails.errors.claimFailed', {
-        defaultValue: 'Failed to claim task. Please try again.',
+        defaultValue: 'Failed to claim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error claiming task:', err);
     } finally {
@@ -109,7 +110,8 @@ export function TaskDetailsComponent({
       });
     } catch (err) {
       setError(t('taskDetails.errors.unclaimFailed', {
-        defaultValue: 'Failed to unclaim task. Please try again.',
+        defaultValue: 'Failed to unclaim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error unclaiming task:', err);
     } finally {
@@ -206,7 +208,7 @@ export function TaskDetailsComponent({
           onClick={handleClaimTask}
           disabled={isActionDisabled}
         >
-          {actionInProgress === 'claim' ? <Spinner size="sm" /> : t('taskDetails.actions.claim', { defaultValue: 'Claim Task' })}
+          {actionInProgress === 'claim' ? <Spinner size="sm" /> : t('taskDetails.actions.claim', { defaultValue: 'Claim task' })}
         </Button>
       );
     }
@@ -219,7 +221,7 @@ export function TaskDetailsComponent({
           onClick={handleUnclaimTask}
           disabled={isActionDisabled}
         >
-          {actionInProgress === 'unclaim' ? <Spinner size="sm" /> : t('taskDetails.actions.unclaim', { defaultValue: 'Unclaim Task' })}
+          {actionInProgress === 'unclaim' ? <Spinner size="sm" /> : t('taskDetails.actions.unclaim', { defaultValue: 'Unclaim task' })}
         </Button>
       );
     }
@@ -297,19 +299,19 @@ export function TaskDetailsComponent({
           </div>
           {task.dueDate && (
             <div>
-              <p className="text-sm text-gray-500">{t('taskDetails.fields.dueDate', { defaultValue: 'Due Date' })}</p>
+              <p className="text-sm text-gray-500">{t('taskDetails.fields.dueDate', { defaultValue: 'Due date' })}</p>
               <p className="mt-1">{formatDate(task.dueDate)}</p>
             </div>
           )}
           {task.claimedBy && (
             <div>
-              <p className="text-sm text-gray-500">{t('taskDetails.fields.claimedBy', { defaultValue: 'Claimed By' })}</p>
+              <p className="text-sm text-gray-500">{t('taskDetails.fields.claimedBy', { defaultValue: 'Claimed by' })}</p>
               <p className="mt-1">{task.claimedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.claimedBy}</p>
             </div>
           )}
           {task.completedBy && (
             <div>
-              <p className="text-sm text-gray-500">{t('taskDetails.fields.completedBy', { defaultValue: 'Completed By' })}</p>
+              <p className="text-sm text-gray-500">{t('taskDetails.fields.completedBy', { defaultValue: 'Completed by' })}</p>
               <p className="mt-1">{task.completedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.completedBy}</p>
             </div>
           )}
@@ -326,7 +328,7 @@ export function TaskDetailsComponent({
           <TabsContent value="details">
             {task.contextData && Object.keys(task.contextData).length > 0 && (
               <div className="mt-4">
-                <h3 className="text-lg font-medium mb-2">{t('taskDetails.contextData', { defaultValue: 'Context Data' })}</h3>
+                <h3 className="text-lg font-medium mb-2">{t('taskDetails.contextData', { defaultValue: 'Context data' })}</h3>
                 <div className="bg-gray-50 p-4 rounded-md">
                   <pre className="text-sm whitespace-pre-wrap">
                     {JSON.stringify(task.contextData, null, 2)}
@@ -337,7 +339,7 @@ export function TaskDetailsComponent({
             
             {task.responseData && Object.keys(task.responseData).length > 0 && (
               <div className="mt-4">
-                <h3 className="text-lg font-medium mb-2">{t('taskDetails.responseData', { defaultValue: 'Response Data' })}</h3>
+                <h3 className="text-lg font-medium mb-2">{t('taskDetails.responseData', { defaultValue: 'Response data' })}</h3>
                 <div className="bg-gray-50 p-4 rounded-md">
                   <pre className="text-sm whitespace-pre-wrap">
                     {JSON.stringify(task.responseData, null, 2)}

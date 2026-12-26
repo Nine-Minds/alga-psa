@@ -37,11 +37,13 @@
       "apps": "Aplicativos"
     },
     "licenses": "Licenças",
-    "reports": "Relatórios"
+    "reports": "Relatórios",
+    "userMenu": "Menu do usuário",
+    "userFallbackName": "Usuário"
   },
   "sidebar": {
     "goToDashboard": "Vá para o painel",
-    "logoAlt": "Logotipo do Portal do Cliente",
+    "logoAlt": "Logotipo do portal do cliente",
     "expandSidebar": "Expandir barra lateral",
     "collapseSidebar": "Recolher barra lateral",
     "needHelp": {
@@ -87,7 +89,8 @@
     "detailsTitle": "Detalhes do recurso",
     "createTicket": "Criar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
-    "rowActionsLabel": "Ações de linha"
+    "rowActionsLabel": "Ações de linha",
+    "loadFailed": "Falha ao carregar os dispositivos"
   },
   "checkouts": {
     "pageTitle": "Empréstimos",
@@ -182,8 +185,7 @@
       "commentPlaceholder": "Diga ao seu provedor por que está recusando (opcional)",
       "confirmAccept": "Aceitar equipamento",
       "confirmDecline": "Recusar equipamento",
-      "cancel": "Cancelar",
-      "saving": "Salvando…"
+      "cancel": "Cancelar"
     },
     "toast": {
       "accepted": "Obrigado, você aceitou este equipamento.",
@@ -332,7 +334,7 @@
     "forgotPasswordPage": {
       "title": "Esqueceu sua senha?",
       "subtitle": "Não se preocupe, enviaremos instruções de redefinição.",
-      "logoAlt": "Logotipo do Portal do Cliente",
+      "logoAlt": "Logotipo do portal do cliente",
       "emailLabel": "E-mail",
       "emailPlaceholder": "Digite seu e-mail",
       "sendResetButton": "Enviar link de redefinição",
@@ -367,7 +369,7 @@
       "noTokenProvided": "Nenhum token de convite fornecido",
       "invalidOrExpiredToken": "Token de convite inválido ou expirado",
       "verificationFailed": "Falha ao verificar o token de convite",
-      "goToPortalSignIn": "Acesse o Portal Entrar",
+      "goToPortalSignIn": "Acesse o portal entrar",
       "accountInformation": "Informações da conta",
       "name": "Nome:",
       "email": "E-mail:",
@@ -527,23 +529,26 @@
       "resetExpiration": "1 hora",
       "verificationExpiration": "24 horas",
       "superadminRole": "Função de superadministrador"
-    }
+    },
+    "clientLogoAlt": "Logotipo do cliente",
+    "logoAlt": "Logotipo",
+    "errorTitle": "Erro"
   },
   "account": {
     "title": "Conta",
     "notAvailable": "N/D",
     "licenseManagement": {
       "title": "Conta",
-      "subtitle": "O gerenciamento de licenças está disponível no Portal MSP",
+      "subtitle": "O gerenciamento de licenças está disponível no portal MSP",
       "howToPurchaseTitle": "Como adquirir licenças adicionais:",
-      "step1": "Faça login no Portal MSP (se você tiver acesso de administrador)",
+      "step1": "Faça login no portal MSP (se você tiver acesso de administrador)",
       "step2": "Navegue até Configurações → Gerenciamento de conta",
       "step3": "Clique em \"Adicionar licenças\" para adquirir mais licenças",
       "step4": "Conclua o processo de checkout",
       "needHelpTitle": "Precisar de ajuda?",
       "needHelpDescription": "Somente usuários com permissões de gerenciamento de contas podem adquirir licenças. Caso não tenha acesso, entre em contato com o administrador do AlgaPSA.",
       "backToDashboard": "Voltar ao painel",
-      "goToMSPPortal": "Acesse o Portal MSP",
+      "goToMSPPortal": "Acesse o portal MSP",
       "signingOut": "Saindo..."
     },
     "services": {
@@ -722,7 +727,8 @@
           "dueDateSummary": "No vencimento (aviso de {{days}} d)",
           "finalization": "Na finalização",
           "finalizationSummary": "Na finalização (aviso de {{days}} d)"
-        }
+        },
+        "loadError": "Não foi possível carregar as configurações de pagamento do AlgaPay."
       }
     }
   },
@@ -780,7 +786,7 @@
       "client": "Cliente",
       "address": "Endereço",
       "city": "Cidade",
-      "state": "Estado/Província",
+      "state": "Estado/província",
       "postalCode": "Código postal",
       "country": "País",
       "timezone": "Fuso horário",
@@ -792,7 +798,7 @@
     "changePassword": {
       "title": "Alterar a senha",
       "current": "Senha atual",
-      "new": "Nova Senha",
+      "new": "Nova senha",
       "confirm": "Confirme a nova senha",
       "requirements": "A senha deve ter pelo menos 8 caracteres",
       "submit": "Atualizar senha",
@@ -824,8 +830,6 @@
       "unreadCount_many": "Notificações não lidas {{count}}"
     },
     "actions": {
-      "save": "Salvar alterações",
-      "cancel": "Cancelar",
       "edit": "Editar perfil",
       "uploadPhoto": "Carregar foto",
       "removePhoto": "Remover foto"
@@ -842,12 +846,14 @@
       "userNotFound": "Usuário não encontrado",
       "loadError": "Falha ao carregar perfil",
       "loading": "Carregando perfil...",
-      "avatarDescription": "Este avatar é mostrado à equipe do MSP quando eles visualizam suas informações de contato."
+      "avatarDescription": "Este avatar é mostrado à equipe do MSP quando eles visualizam suas informações de contato.",
+      "scimManagedInactive": "Este usuário está inativo no diretório conectado. Primeiro, reative-o nesse diretório ou desvincule o gerenciamento SCIM.",
+      "permissionDenied": "Você não tem permissão para atualizar este perfil"
     },
     "imageUpload": {
-      "uploadAvatar": "Carregar Avatar",
+      "uploadAvatar": "Carregar avatar",
       "uploadLogo": "Carregar logotipo",
-      "uploadingAvatar": "Carregando Avatar...",
+      "uploadingAvatar": "Carregando avatar...",
       "uploadingLogo": "Carregando logotipo...",
       "deleteAvatar": "Excluir foto do perfil",
       "deleteLogo": "Excluir logotipo do cliente",
@@ -880,7 +886,10 @@
       "recropError": "Não foi possível atualizar a marca.",
       "fileNameLabel": "Arquivo armazenado",
       "changeLogo": "Alterar logotipo",
-      "changeAvatar": "Alterar avatar"
+      "changeAvatar": "Alterar avatar",
+      "logoLinked": "Logotipo vinculado com sucesso",
+      "avatarLinked": "Avatar vinculado com sucesso",
+      "linkError": "Falha ao vincular o documento"
     },
     "validation": {
       "clientNameRequired": "O nome do cliente é obrigatório",
@@ -906,16 +915,16 @@
       "clientName": "Nome do cliente",
       "clientLocations": "Locais de clientes",
       "manageLocations": "Gerenciar locais",
-      "mainOffice": "Escritório Central",
+      "mainOffice": "Escritório central",
       "warehouse": "Armazém",
       "website": "Site",
       "industry": "Ramo de atividade",
       "companySize": "Tamanho da empresa",
       "company_size": "Tamanho da empresa",
-      "annualRevenue": "Receita Anual",
+      "annualRevenue": "Receita anual",
       "size": "Tamanho da empresa",
       "taxId": "ID fiscal",
-      "billingAddress": "Endereço de Cobrança",
+      "billingAddress": "Endereço de cobrança",
       "primaryContact": "Contato principal",
       "uploadLogo": "Carregar logotipo",
       "deleteLogo": "Excluir logotipo do cliente"
@@ -961,6 +970,7 @@
       "reportsToCycle": "Isto criaria uma cadeia circular de relatórios",
       "createError": "Falha ao criar usuário",
       "deleteError": "Falha ao excluir usuário",
+      "updateFailed": "Falha ao atualizar o usuário",
       "reportsTo": "Reporta a",
       "noManager": "Sem gestor",
       "reportsToHelp": "Um gestor pode ver os tickets, dispositivos e projetos das pessoas que se reportam a ele, quando o grupo de visibilidade dele está limitado aos próprios registros.",
@@ -1002,7 +1012,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Salvar alterações",
       "failedToLoad": "Falha ao carregar informações da conta",
       "updateSuccess": "Configurações do cliente atualizadas com sucesso",
       "userAdded": "Usuário adicionado com sucesso",
@@ -1137,7 +1146,8 @@
     },
     "card": {
       "unread": "Não lida",
-      "noMessage": "Nenhuma mensagem"
+      "noMessage": "Nenhuma mensagem",
+      "priority": "Prioridade: {{priority}}"
     },
     "unreadCount_few": "{{count}} notificações não lidas",
     "unreadCount_many": "{{count}} notificações não lidas",
@@ -1205,7 +1215,7 @@
         "status": "Status",
         "date": "Data"
       },
-      "draftQuote": "Rascunho da cotação {{count}}",
+      "draftQuote": "Rascunho da cotação {{quoteId}}",
       "empty": "Nenhuma cotação encontrada",
       "errors": {
         "loadFailed": "Falha ao carregar cotações"
@@ -1391,6 +1401,36 @@
     "roles": {
       "lastMspAdmin": "Um tenant deve manter pelo menos um usuário MSP Admin ativo.",
       "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta."
+    },
+    "algapay": {
+      "notEnabled": "O AlgaPay não está habilitado para esta conta.",
+      "unauthorized": "Não autorizado",
+      "billingPermissionDenied": "Sem autorização para acessar os dados de faturamento",
+      "invalidInput": "Solicitação inválida.",
+      "invalidPolicy": "Configurações de pagamento automático inválidas.",
+      "profileAccessDenied": "Você não tem acesso a esse perfil de faturamento.",
+      "unavailable": "O AlgaPay está indisponível para esta conta no momento.",
+      "remote": "Não foi possível concluir sua solicitação do AlgaPay. Tente novamente.",
+      "failed": "Não foi possível concluir sua solicitação de pagamento. Tente novamente.",
+      "notConfigured": "O AlgaPay não está configurado para esta instalação.",
+      "profileNotFound": "Perfil de faturamento não encontrado.",
+      "directMandateActive": "Este perfil de faturamento usa um mandato direto de pagamento automático. Continue usando os controles de pagamento direto existentes.",
+      "directMandateInUse": "Este perfil de faturamento usa um mandato direto de pagamento automático.",
+      "connectionNotReadyForPayer": "A conexão com o AlgaPay não está pronta para o autoatendimento do pagador.",
+      "noPaymentMethods": "Nenhum método de pagamento online está habilitado nesta conexão com o AlgaPay.",
+      "autopayNotEnabled": "O pagamento automático do AlgaPay não está habilitado para esta conexão de comerciante.",
+      "invalidSessionUrl": "O AlgaPay retornou uma URL inválida para a sessão hospedada do pagador.",
+      "connectionNotReady": "A conexão com o AlgaPay não está pronta.",
+      "authorizationMissing": "Não existe autorização do AlgaPay para este perfil de faturamento.",
+      "invoiceNotFound": "Fatura não encontrada.",
+      "invoiceProfileNotFound": "Perfil de faturamento não encontrado para a fatura.",
+      "invoiceProfileAccessDenied": "Você não tem acesso ao perfil de faturamento desta fatura.",
+      "invoiceNotApprovable": "A fatura não é elegível para aprovação de pagamento automático.",
+      "invoiceNoBalance": "A fatura não tem saldo positivo a cobrar.",
+      "invoiceNotDelegated": "A fatura não está delegada ao AlgaPay no momento.",
+      "invoiceAuthorizationRequired": "É necessária uma autorização de pagamento automático do AlgaPay ativa para aprovar esta fatura.",
+      "invoiceCurrencyMismatch": "A moeda da fatura não corresponde à moeda da autorização de pagamento automático.",
+      "capNotApplicable": "Esta fatura não excede o limite de aprovação de pagamento automático do perfil de faturamento."
     }
   },
   "tabs": {

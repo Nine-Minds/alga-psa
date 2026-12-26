@@ -177,3 +177,28 @@ describe('AccountingExportsTab unmapped QuickBooks prompt', () => {
     expect(mocks.execute).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('AccountingExportsTab copy recipients that did not fit', () => {
+  const executeWith = async (metadata: Record<string, unknown>) => {
+    const { default: toast, Toaster } = await import('react-hot-toast');
+    toast.remove();
+    window.matchMedia ??= (() => ({ matches: true })) as unknown as typeof window.matchMedia;
+    mocks.execute.mockReset().mockResolvedValue({ deliveredLines: [], failedDocuments: [], metadata });
+    render(<Toaster />);
+    fireEvent.click(await renderTab());
+    await screen.findByText('Batch execution started');
+  };
+
+  it('names each left-out address once', async () => {
+    await executeWith({ billEmailCcOmitted: [
+      { invoiceId: 'inv-1', emails: ['late@firm.test', 'last@firm.test'] },
+      { invoiceId: 'inv-2', emails: ['late@firm.test'] },
+    ] });
+    expect(await screen.findByText(/Not added: late@firm\.test, last@firm\.test$/)).toBeInTheDocument();
+  });
+
+  it('says nothing when every copy fitted', async () => {
+    await executeWith({ adapter: 'quickbooks_online' });
+    expect(screen.queryByText(/Not added:/)).not.toBeInTheDocument();
+  });
+});

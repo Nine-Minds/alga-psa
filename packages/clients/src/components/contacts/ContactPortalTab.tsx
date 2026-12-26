@@ -328,7 +328,7 @@ export function ContactPortalTab({
     const trimmedName = visibilityGroupName.trim();
     if (!trimmedName) {
       toast({
-        title: t('contactPortalTab.toast.validationErrorTitle', { defaultValue: 'Validation Error' }),
+        title: t('contactPortalTab.toast.validationErrorTitle', { defaultValue: 'Validation error' }),
         description: t('portal.visibilityGroups.nameRequired', { defaultValue: 'Visibility group name is required' }),
         variant: 'destructive'
       });
@@ -463,7 +463,7 @@ export function ContactPortalTab({
   const handleSendInvitation = async () => {
     if (!currentUserPermissions.canInvite) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.sendInvitePermissionDenied', { defaultValue: 'You do not have permission to send invitations' }),
         variant: "destructive"
       });
@@ -536,7 +536,7 @@ export function ContactPortalTab({
   const handleResendInvitation = async (invitationId: string) => {
     if (!currentUserPermissions.canInvite) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.sendInvitePermissionDenied', { defaultValue: 'You do not have permission to send invitations' }),
         variant: "destructive"
       });
@@ -635,7 +635,7 @@ export function ContactPortalTab({
   const handlePortalAdminToggle = async (checked: boolean) => {
     if (!currentUserPermissions.canUpdateRoles) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.updatePortalSettingsPermissionDenied', { defaultValue: 'You do not have permission to update client settings' }),
         variant: "destructive"
       });
@@ -676,7 +676,7 @@ export function ContactPortalTab({
   const handleAddRole = async () => {
     if (!currentUserPermissions.canUpdateRoles || !existingUser || !selectedRoleId) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.updateRolesPermissionDenied', { defaultValue: 'You do not have permission to update user roles' }),
         variant: "destructive"
       });
@@ -718,7 +718,7 @@ export function ContactPortalTab({
   const handleRemoveRole = async (roleId: string) => {
     if (!currentUserPermissions.canUpdateRoles || !existingUser) {
       toast({
-        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+        title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
         description: t('contactPortalTab.toast.updateRolesPermissionDenied', { defaultValue: 'You do not have permission to update user roles' }),
         variant: "destructive"
       });
@@ -759,7 +759,7 @@ export function ContactPortalTab({
   if (isLoading) {
     return (
       <SettingsTabSkeleton
-        title={t('contactPortalTab.title', { defaultValue: 'Client Portal Access' })}
+        title={t('contactPortalTab.title', { defaultValue: 'Portal access' })}
         description={t('contactPortalTab.loadingDescription', { defaultValue: 'Loading portal information...' })}
         showForm={true}
         showTable={false}
@@ -775,7 +775,7 @@ export function ContactPortalTab({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              {t('contactPortalTab.title', { defaultValue: 'Client Portal Access' })}
+              {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
             </CardTitle>
             <CardDescription>
               {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}
@@ -802,7 +802,7 @@ export function ContactPortalTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
-            {t('contactPortalTab.title', { defaultValue: 'Client Portal Access' })}
+            {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
           </CardTitle>
           <CardDescription>
             {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}
@@ -816,7 +816,7 @@ export function ContactPortalTab({
               {contact.contact_kind !== 'shared_mailbox' && <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
                   <Label htmlFor="portal-admin" className="text-base">
-                    {t('contactPortalTab.portalAdmin.label', { defaultValue: 'Portal Administrator' })}
+                    {t('contactPortalTab.portalAdmin.label', { defaultValue: 'Portal administrator' })}
                   </Label>
                   <p className="text-sm text-muted-foreground">
                     {t('contactPortalTab.portalAdmin.helper', { defaultValue: 'Invitations use Client Admin when enabled and Client User when disabled. Registration and provisioning use their assigned role.' })}
@@ -843,7 +843,7 @@ export function ContactPortalTab({
                 </Alert>
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-medium">{t('contactPortalTab.noAccess.title', { defaultValue: 'No Portal Access' })}</h4>
+                    <h4 className="text-sm font-medium">{t('contactPortalTab.noAccess.title', { defaultValue: 'No portal access' })}</h4>
                     <p className="text-sm text-muted-foreground">
                       {t('contactPortalTab.noAccess.description', { defaultValue: 'This contact does not have client portal access yet' })}
                     </p>
@@ -857,7 +857,7 @@ export function ContactPortalTab({
                       <Mail className="h-4 w-4" />
                     {isSendingInvitation
                       ? t('contactPortalTab.actions.sending', { defaultValue: 'Sending...' })
-                      : t('contactPortalTab.actions.sendInvitation', { defaultValue: 'Send Portal Invitation' })}
+                      : t('contactPortalTab.actions.sendInvitation', { defaultValue: 'Send portal invitation' })}
                     </Button>
                   </div>
                 </div>
@@ -877,7 +877,7 @@ export function ContactPortalTab({
 
                 {/* Role Management */}
                 <div className="space-y-2">
-                  <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal Roles' })}</Label>
+                  <Label>{t('contactPortalTab.roles.label', { defaultValue: 'Portal roles' })}</Label>
 
                   {/* Display current roles */}
                   <div className="space-y-2">
@@ -948,7 +948,7 @@ export function ContactPortalTab({
                         disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
                         size="sm"
                       >
-                        {t('contactPortalTab.roles.addButton', { defaultValue: 'Add Role' })}
+                        {t('contactPortalTab.roles.addButton', { defaultValue: 'Add role' })}
                       </Button>
                     )}
                   </div>
@@ -970,7 +970,7 @@ export function ContactPortalTab({
                 {/* Last Login Info */}
                 {existingUser.last_login_at && (
                   <div className="p-3 rounded-lg border bg-gray-50">
-                    <Label className="text-sm font-medium">{t('contactPortalTab.lastLogin.label', { defaultValue: 'Last Login' })}</Label>
+                    <Label className="text-sm font-medium">{t('contactPortalTab.lastLogin.label', { defaultValue: 'Last login' })}</Label>
                     <div className="mt-1 space-y-1">
                       <p className="text-sm text-muted-foreground">
                         {formatDate(existingUser.last_login_at)}
@@ -987,7 +987,7 @@ export function ContactPortalTab({
                 {/* User Status */}
                 <div className="flex items-center justify-between p-3 rounded-lg border">
                   <div>
-                    <Label htmlFor="user-status">{t('contactPortalTab.userStatus.label', { defaultValue: 'User Status' })}</Label>
+                    <Label htmlFor="user-status">{t('contactPortalTab.userStatus.label', { defaultValue: 'User status' })}</Label>
                     <p className="text-sm text-muted-foreground">
                       {existingUser.is_inactive
                         ? t('contactPortalTab.userStatus.inactive', { defaultValue: 'User is currently inactive' })
@@ -1000,7 +1000,7 @@ export function ContactPortalTab({
                     onCheckedChange={async (checked) => {
                       if (!currentUserPermissions.canUpdateRoles) {
                         toast({
-                          title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' }),
+                          title: t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' }),
                           description: t('contactPortalTab.toast.updateStatusPermissionDenied', { defaultValue: 'You do not have permission to update user status' }),
                           variant: "destructive"
                         });
@@ -1256,7 +1256,7 @@ export function ContactPortalTab({
             <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                  <h4 className="text-sm font-medium">{t('contactPortalTab.history.title', { defaultValue: 'Invitation History' })}</h4>
+                  <h4 className="text-sm font-medium">{t('contactPortalTab.history.title', { defaultValue: 'Invitation history' })}</h4>
                   <p className="text-sm text-muted-foreground">
                     {t('contactPortalTab.history.description', { defaultValue: 'Recent portal invitations sent to this contact' })}
                   </p>

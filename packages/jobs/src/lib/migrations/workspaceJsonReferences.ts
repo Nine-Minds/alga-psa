@@ -18,7 +18,30 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
   quote_activities: ['details'],
   quote_decisions: ['selections'],
   hour_block_history: ['details'],
+  return_events: ['details', 'documents'],
+  purchase_orders: ['drop_ship_address'],
+  sales_orders: ['ship_to'],
+  invoices: ['custom_field_values'],
+  invoice_charge_details: ['effective_pricing'],
+  usage_measurement_revisions: ['pricing'],
+  external_tax_imports: ['details'],
+  contract_service_defaults: ['details'],
 };
+
+/**
+ * Rows the database refuses to change after they are written, and usage prices, of which one
+ * configuration has several. Their documents are resolved while they are written.
+ */
+export const IMMUTABLE_ENTITIES: ReadonlySet<string> = new Set(['inventory_movements', 'return_events', 'usage_measurement_revisions']);
+
+/**
+ * Records of one of several types. The document does not say which, so the exporter looks the
+ * identity up; in the package it begins with its type.
+ */
+export const LOOKED_UP_TARGETS = {
+  revisionId: ['unit_pricing_revisions', 'assignment_unit_pricing_revisions'],
+  adjustmentId: ['unit_adjustment_segments', 'unit_adjustments'],
+} as const satisfies Readonly<Record<string, readonly AmpEntityType[]>>;
 
 /**
  * Every key a product writer stores an identity under; `workspaceJsonWriters.test.ts`
@@ -26,8 +49,10 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
  * `null`: an identity of something that deliberately stays behind; it is cleared.
  * `'text'`: an identifier another system issued. It names no Alga record and
  * travels as written, even when it happens to be a UUID.
+ * A list: see `LOOKED_UP_TARGETS`.
  */
-const KEYS: Readonly<Record<string, AmpEntityType | null | 'text'>> = {
+const KEYS: Readonly<Record<string, AmpEntityType | null | 'text' | readonly AmpEntityType[]>> = {
+  ...LOOKED_UP_TARGETS,
   serviceId: 'services',
   service_id: 'services',
   contract_line_id: 'contract_lines',
@@ -60,36 +85,60 @@ const KEYS: Readonly<Record<string, AmpEntityType | null | 'text'>> = {
   document_id: 'documents',
   accepted_by: 'people',
   time_entry_ids: 'time_records',
-  // Emailed links, delivery claims, materials, sales orders, quantity revisions and their mid-period adjustments are not carried.
+  ticket_id: 'tickets',
+  asset_id: 'assets',
+  client_id: 'organizations',
+  vendor_id: 'suppliers',
+  so_id: 'sales_orders',
+  salesOrderId: 'sales_orders',
+  catalogPriceId: 'service_prices',
+  config_id: 'contract_line_service_configs',
+  rolledBackBy: 'people',
+  // Emailed links, delivery claims, webhook deliveries and the custody of an asset are not carried.
   link_id: null,
   claim_id: null,
-  material_ids: null,
-  so_id: null,
-  salesOrderId: null,
-  adjustmentId: null,
-  revisionId: null,
+  custody_id: null,
+  inbound_webhook_delivery_id: null,
+  inbound_webhook_status_delivery_id: null,
+  // A rate tier kept in a price snapshot is a copy; the tier it was copied from may be gone.
+  tier_id: null,
+  tenant: null,
   // Issued by the email provider, and by the quoting tool an order came from.
   message_id: 'text',
   external_quote_id: 'text',
+  // Issued by an accounting or payment system.
+  externalInvoiceId: 'text',
+  inbound_webhook_payment_reference: 'text',
+  // Given by a manufacturer; a virtual machine's is often a UUID.
+  serial_number: 'text',
+  dead_unit_serial_number: 'text',
+  replacement_serial_number: 'text',
 };
 /** Keys whose record type is named by a sibling key. */
 const TYPED_KEYS: Readonly<Record<string, { type: string; targets: Readonly<Record<string, AmpEntityType>> }>> = {
   workItemId: { type: 'workItemType', targets: { ticket: 'tickets', project_task: 'work_items', ad_hoc: 'calendar_entries' } },
   parent_id: { type: 'parent_type', targets: { ticket: 'tickets', project: 'projects' } },
+  material_ids: { type: 'parent_type', targets: { ticket: 'ticket_materials', project: 'project_materials' } },
 };
+/** Documents that are a bare list of identities. */
+const LISTS: Readonly<Record<string, AmpEntityType>> = { credit_eligible_service_type_ids: 'service_types', documents: 'documents' };
 export const jsonReferenceKeys: ReadonlySet<string> = new Set([...Object.keys(KEYS), ...Object.keys(TYPED_KEYS)]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const jsonReferenceDocuments = (entity: string): readonly string[] => DOCUMENTS[entity] ?? [];
 
 type MapReference = (target: AmpEntityType, id: string) => string | null;
+/** Which of these types the record is of; undefined when it is of none. */
+export type LocateRecord = (targets: readonly AmpEntityType[], id: string) => AmpEntityType | undefined;
+const packagedType: LocateRecord = (targets, id) => targets.find(target => id.startsWith(`${target}:`));
 
 /** Rewrites every identity in one document. `unknown` reports one this build cannot place; it is cleared. */
-export function mapJsonReferences(column: string, document: unknown, map: MapReference, unknown?: () => void): unknown {
-  const reference = (target: AmpEntityType | null, value: unknown): unknown => {
+export function mapJsonReferences(column: string, document: unknown, map: MapReference, unknown?: () => void, locate: LocateRecord = packagedType): unknown {
+  const reference = (target: AmpEntityType | readonly AmpEntityType[] | null, value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(item => reference(target, item)).filter(item => item !== null);
     if (typeof value !== 'string') return walk(value);
-    return target ? map(target, value) : null;
+    const type = target && typeof target !== 'string' ? locate(target, value) : target;
+    return type ? map(type as AmpEntityType, value) : null;
   };
   const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(walk);
@@ -99,7 +148,7 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
         if (Object.hasOwn(TYPED_KEYS, key)) {
           const { type, targets } = TYPED_KEYS[key];
           const target = targets[String(record[type])];
-          return [key, target ? reference(target, item) : item === null ? null : (unknown?.(), null)];
+          return [key, target ? reference(target, item) : item === null ? null : (unknown?.(), Array.isArray(item) ? [] : null)];
         }
         if (!Object.hasOwn(KEYS, key)) return [key, walk(item)];
         const target = KEYS[key];
@@ -109,7 +158,7 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
     if (typeof value === 'string' && UUID.test(value)) { unknown?.(); return null; }
     return value;
   };
-  return column === 'credit_eligible_service_type_ids' ? reference('service_types', document) : walk(document);
+  return Object.hasOwn(LISTS, column) ? reference(LISTS[column], document) : walk(document);
 }
 
 /** The destination's own form of a packaged document. A record deleted at the source has no mapping and clears its link. */

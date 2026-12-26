@@ -298,7 +298,10 @@ describe('ClientPicker', () => {
       { client_id: 'individual-1', client_name: 'Ada Lovelace', client_type: 'individual', is_inactive: false },
     ];
     render(<ClientPicker id="typed" clients={clients} onSelect={vi.fn()} selectedClientId={null} />);
-    fireEvent.click(screen.getByRole('button', { name: /Select Client/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Select client/ }));
+    // Labels, not the stored codes.
+    expect(screen.getByText('Company')).toBeTruthy();
+    expect(screen.getByText('Individual')).toBeTruthy();
 
     fireEvent.change(screen.getByTestId('typed-type-filter'), { target: { value: 'company' } });
     expect(screen.getByText('Acme')).toBeTruthy();

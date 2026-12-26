@@ -424,6 +424,7 @@
       "typeMismatches": "Incompatibilidades de tipo",
       "typeMismatchLine": "{{field}}: evento {{eventType}} vs flujo de trabajo {{payloadType}}",
       "selectedEventWarningPrefix": "El evento seleccionado ({{selectedEventType}}) puede no coincidir con el disparador de este flujo de trabajo ({{triggerEventName}}). ",
+      "noTriggerEvent": "ninguno",
       "matchOptional": "Las referencias de esquema coinciden; se aplicará un mapeo de disparador (opcional).",
       "matchIdentity": "Las referencias de esquema coinciden; se usará un mapeo de identidad (sin mapeo necesario).",
       "diffWillApply": "Las referencias de esquema difieren ({{eventSchemaRef}} → {{payloadSchemaRef}}); se aplicará un mapeo de disparador.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "No se pudo iniciar la ejecución",
       "launchFailedDescription": "La ejecución se registró y se marcó como fallida. Ábrala para ver el error.",
       "genericTitle": "La ejecución no se inició",
+      "missingRunId": "El servidor no devolvió un ID de ejecución para la ejecución iniciada.",
       "technicalDetails": "Detalles técnicos"
     },
     "startProgress": "Conectando con el motor de flujos de trabajo…",
@@ -556,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Nombre del evento",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nombre del evento…",
       "correlationKeyLabel": "Clave de correlación",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Clave de correlación…",
       "statusLabel": "Estado",
       "fromLabel": "Desde",
       "toLabel": "Hasta",
@@ -724,7 +726,6 @@
     "toolbar": {
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
-      "saving": "Guardando...",
       "publish": "Publicar",
       "publishing": "Publicando...",
       "run": "Ejecutar",
@@ -838,8 +839,10 @@
       "statusAgeRepeatEvery": "Repetir cada (días)",
       "statusAgeNoActivity": "Solo si no ha habido actividad (comentarios o cambios de personas) durante ese tiempo",
       "statusAgeSummary": "Se ejecuta a diario a las {{time}} ({{timezone}}) para cada ticket que lleve el número de días indicado en el estado elegido",
-      "saving": "Guardando...",
-      "saveSettings": "Guardar configuración"
+      "saveSettings": "Guardar configuración",
+      "eventCategoryOther": "Otros",
+      "eventCategoryUnknown": "Evento desconocido",
+      "unknownEventOption": "Evento desconocido ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Acceso de solo lectura: la edición de pasos está deshabilitada.",
@@ -1175,7 +1178,7 @@
           "description": "Iterar sobre elementos"
         },
         "control.tryCatch": {
-          "label": "Intentar/Capturar",
+          "label": "Intentar/capturar",
           "description": "Gestionar errores"
         },
         "control.callWorkflow": {
@@ -1196,7 +1199,7 @@
             "description": "Iterar sobre elementos"
           },
           "tryCatch": {
-            "label": "Intentar/Capturar",
+            "label": "Intentar/capturar",
             "description": "Manejar errores"
           },
           "callWorkflow": {
@@ -1450,7 +1453,8 @@
       "mapDataFromPrefix": "Mapear datos de",
       "mapDataFromSuffix": "a la entrada del flujo de trabajo.",
       "viewSchema": "Ver esquema",
-      "viewEffective": "Ver esquema efectivo"
+      "viewEffective": "Ver esquema efectivo",
+      "moreIssues": "+{{count}} más"
     },
     "schemaSettings": {
       "lockVersion": "Bloquear versión del esquema",
@@ -1487,7 +1491,10 @@
       "publishedSnapshotMissing": "Falta la instantánea del esquema publicado; se muestra el resultado actual del registro de esquemas.",
       "publishedLoadFailed": "No se pudo cargar el esquema publicado.",
       "noPublishedSnapshot": "No hay una instantánea del esquema publicado guardada para la versión {{version}}.",
-      "noPublishedSnapshotWithRef": "No hay una instantánea del esquema publicado guardada para la versión {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "No hay una instantánea del esquema publicado guardada para la versión {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "La vista previa del esquema estará disponible cuando se haya cargado.",
+      "unknownSchema": "{{schema}} (desconocido)",
+      "moreFields": "+{{count}} más"
     },
     "expression": {
       "insertField": "Insertar campo",
@@ -1512,7 +1519,12 @@
       "copyPath": "Copiar {{path}}",
       "copied": "¡Copiado!",
       "noPreviousSteps": "No hay pasos anteriores con \"Guardar salida como\" configurado",
-      "globals": "Variables globales"
+      "globals": "Variables globales",
+      "transformedObject": "Salida del objeto transformado",
+      "environmentVariables": "Variables de entorno",
+      "workflowSecrets": "Secretos del flujo de trabajo",
+      "caughtErrorStep": "Error capturado por este bloque intentar/capturar",
+      "caughtErrorOption": "error (capturado por este bloque intentar/capturar)"
     },
     "logoAlt": "Logotipo del editor de flujos de trabajo",
     "nodes": {
@@ -1736,7 +1748,9 @@
       "client": "Seleccionar cliente",
       "contact": "Seleccionar contacto",
       "user": "Seleccionar usuario",
-      "userOrTeam": "Seleccionar usuario o equipo"
+      "userOrTeam": "Seleccionar usuario o equipo",
+      "field": "Seleccionar {{field}}",
+      "users": "Seleccionar usuarios"
     },
     "errors": {
       "loadTicket": "Error al cargar el ticket",
@@ -1763,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Elija primero un tablero fijo para cargar las opciones de subcategoría.",
         "category_id": "Elija primero una categoría fija para cargar las opciones de subcategoría."
+      },
+      "project-phase": {
+        "project_id": "Elija primero un proyecto fijo para cargar las opciones de fase.",
+        "target_project_id": "Elija primero un proyecto fijo para cargar las opciones de fase.",
+        "filters": {
+          "project_id": "Elija primero un proyecto fijo para cargar las opciones de fase."
+        }
+      },
+      "project-task": {
+        "project_id": "Elija primero un proyecto fijo para cargar las opciones de tarea.",
+        "phase_id": "Elija primero una fase fija para cargar las opciones de tarea.",
+        "target_project_id": "Elija primero un proyecto fijo para cargar las opciones de tarea.",
+        "target_phase_id": "Elija primero una fase fija para cargar las opciones de tarea.",
+        "filters": {
+          "project_id": "Elija primero un proyecto fijo para cargar las opciones de tarea.",
+          "phase_id": "Elija primero una fase fija para cargar las opciones de tarea."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Elija primero un proyecto fijo para cargar las opciones de estado.",
+        "phase_id": "Elija primero una fase fija para cargar las opciones de estado.",
+        "target_project_id": "Elija primero un proyecto fijo para cargar las opciones de estado.",
+        "target_phase_id": "Elija primero una fase fija para cargar las opciones de estado.",
+        "filters": {
+          "project_id": "Elija primero un proyecto fijo para cargar las opciones de estado.",
+          "phase_id": "Elija primero una fase fija para cargar las opciones de estado."
+        }
       }
     },
     "ticketNoMatches": "Ningún ticket coincide. Pruebe con el número de ticket (por ejemplo 1122) o palabras del título.",
@@ -1775,7 +1816,9 @@
       "noEndDate": "Sin fecha de fin",
       "warrantyEndsOn": "La garantía termina el {{date}}",
       "noWarrantyEnd": "Sin fecha de fin de garantía",
-      "anyBoardStatus": "{{name}} (cualquier tablero)"
+      "anyBoardStatus": "{{name}} (cualquier tablero)",
+      "user": "Usuario: {{name}}",
+      "team": "Equipo: {{name}}"
     },
     "clientScope": {
       "showingAll": "Mostrando todos los clientes",
@@ -1948,7 +1991,13 @@
     "toggleLabel": "Guardar salida",
     "placeholder": "p. ej. ticketDefaults",
     "copyPathTitle": "Copiar ruta completa",
-    "accessibleAs": "Accesible como:"
+    "accessibleAs": "Accesible como:",
+    "validation": {
+      "reservedName": "\"{{name}}\" es un nombre de variable reservado",
+      "pointerField": "Las rutas de guardado con puntero JSON deben apuntar a un campo de payload",
+      "pathShape": "La ruta de salida debe ser un nombre de variable o una ruta con ámbito como payload.result",
+      "segmentNames": "Los segmentos de la ruta deben comenzar con una letra y contener solo letras, números y guiones bajos"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formato de respuesta de IA",
@@ -2001,7 +2050,17 @@
       "noCodeBlock": "No se pueden insertar referencias dentro de bloques de código. Mueva el cursor a otro bloque e inténtelo de nuevo."
     },
     "placeholder": "Redacte texto en Markdown…",
-    "referenceHint": "Las referencias se muestran como fichas en línea y se guardan como nodos de referencia seguros para el flujo de trabajo."
+    "referenceHint": "Las referencias se muestran como fichas en línea y se guardan como nodos de referencia seguros para el flujo de trabajo.",
+    "blockTypes": {
+      "paragraph": "Párrafo",
+      "heading1": "Encabezado 1",
+      "heading2": "Encabezado 2",
+      "heading3": "Encabezado 3",
+      "bulletList": "Lista con viñetas",
+      "numberedList": "Lista numerada",
+      "quote": "Cita en bloque",
+      "codeBlock": "Bloque de código"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2025,7 +2084,15 @@
     "emptyActivePrompt": "Los pasos nuevos van aquí. Elija uno de la paleta.",
     "stepCount": "({{count}} pasos)",
     "stepCount_few": "({{count}} pasos)",
-    "stepCount_many": "({{count}} pasos)"
+    "stepCount_many": "({{count}} pasos)",
+    "summary": {
+      "iterateAs": "iterar como",
+      "catchAs": "capturar como",
+      "filters": "filtros: {{total}}",
+      "timeout": "tiempo límite: {{ms}} ms",
+      "waitFor": "durante {{duration}}",
+      "untilExpression": "hasta la expresión"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Editor de expresiones",
@@ -2087,12 +2154,669 @@
         }
       },
       "functionsHeading": "Funciones",
-      "transformsPointer": "Para un trabajo de texto más pesado, añada en su lugar un paso Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace y más. Busque \"text\" o \"regex\" en la paleta."
+      "transformsPointer": "Para un trabajo de texto más pesado, añada en su lugar un paso Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace y más. Busque \"text\" o \"regex\" en la paleta.",
+      "functions": {
+        "nowIso": "Marca de tiempo actual como cadena ISO 8601.",
+        "coalesce": "Primer argumento que no es null ni undefined; de lo contrario, null.",
+        "len": "Longitud de una cadena o matriz; 0 para cualquier otro valor.",
+        "toString": "Forma de cadena de cualquier valor; cadena vacía para null/undefined.",
+        "append": "Añade valores a una lista. Las listas que no son matrices se envuelven ([] para null/undefined); los elementos de las matrices se añaden uno a uno.",
+        "contains": "Verdadero cuando text incluye part (distingue mayúsculas y minúsculas). Falso cuando falta alguno de los dos.",
+        "containsCI": "Verdadero cuando text existe e incluye part, sin distinguir mayúsculas y minúsculas.",
+        "notContainsCI": "Verdadero cuando text existe y no incluye part, sin distinguir mayúsculas y minúsculas.",
+        "startsWith": "Verdadero cuando text empieza por prefix (distingue mayúsculas y minúsculas). Falso cuando falta alguno de los dos.",
+        "endsWith": "Verdadero cuando text termina en suffix (distingue mayúsculas y minúsculas). Falso cuando falta alguno de los dos.",
+        "notContains": "Verdadero salvo que text incluya part (distingue mayúsculas y minúsculas). Verdadero cuando text falta o no es una cadena. Con una lista, verdadero cuando ningún elemento incluye part.",
+        "notStartsWith": "Verdadero salvo que text empiece por prefix (distingue mayúsculas y minúsculas). Verdadero cuando text falta o no es una cadena. Con una lista, verdadero cuando ningún elemento empieza por prefix.",
+        "notEndsWith": "Verdadero salvo que text termine en suffix (distingue mayúsculas y minúsculas). Verdadero cuando text falta o no es una cadena. Con una lista, verdadero cuando ningún elemento termina en suffix.",
+        "lower": "Texto en minúsculas; cadena vacía para null/undefined. Úselo para comparaciones que no distingan mayúsculas y minúsculas.",
+        "upper": "Texto en mayúsculas; cadena vacía para null/undefined.",
+        "truncate": "Texto acortado a un máximo de length caracteres; termina en «...» (o en el final que usted indique) cuando se ha recortado. Cadena vacía para null/undefined.",
+        "substring": "Parte del texto desde start (0 es el primer carácter; los valores negativos cuentan desde el final), hasta length caracteres. Cadena vacía para null/undefined."
+      }
     },
     "preview": {
       "title": "Vista previa con datos de ejemplo",
       "emptyResult": "(vacío)",
       "cannotPreview": "Aún no se puede previsualizar: {{message}}"
+    },
+    "metaFields": {
+      "state": "Estado del flujo de trabajo",
+      "traceId": "ID de seguimiento",
+      "tags": "Etiquetas del flujo de trabajo"
+    },
+    "errorFields": {
+      "message": "Qué salió mal",
+      "code": "Código de error de la acción que falló, p. ej. NOT_FOUND",
+      "category": "Tipo de error, p. ej. ActionError o ValidationError",
+      "nodePath": "Qué paso falló",
+      "at": "Cuándo falló (ISO 8601)",
+      "details": "Detalles adicionales de la acción que falló"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Datos de entrada del flujo de trabajo",
+          "documentation": "Acceda a la carga útil del flujo de trabajo (datos del disparador)"
+        },
+        "event": {
+          "detail": "Evento entrante",
+          "documentation": "Acceda al evento disparador entrante (use event.payload para la carga útil de origen)"
+        },
+        "vars": {
+          "detail": "Variables del flujo de trabajo",
+          "documentation": "Acceda a las variables establecidas por pasos anteriores"
+        },
+        "meta": {
+          "detail": "Metadatos del flujo de trabajo",
+          "documentation": "Acceda a los metadatos del flujo de trabajo (state, traceId, etc.)"
+        },
+        "error": {
+          "detail": "Error capturado",
+          "documentation": "Acceda al error capturado en un bloque intentar/capturar"
+        },
+        "forEachItem": {
+          "detail": "Elemento de forEach",
+          "documentation": "Elemento actual de la iteración forEach"
+        },
+        "forEachIndex": {
+          "detail": "Índice de forEach",
+          "documentation": "Índice actual de la iteración forEach"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Valor booleano verdadero"
+        },
+        "false": {
+          "detail": "Valor booleano falso"
+        },
+        "null": {
+          "detail": "Valor nulo"
+        },
+        "and": {
+          "detail": "Y lógico",
+          "documentation": "Operador Y lógico: `a and b` devuelve true si ambos se evalúan como verdaderos"
+        },
+        "or": {
+          "detail": "O lógico",
+          "documentation": "Operador O lógico: `a or b` devuelve true si alguno se evalúa como verdadero"
+        },
+        "not": {
+          "detail": "NO lógico",
+          "documentation": "Operador NO lógico: `not a` devuelve true si a se evalúa como falso"
+        },
+        "in": {
+          "detail": "Prueba de pertenencia",
+          "documentation": "Operador de pertenencia: `a in b` devuelve true si a está contenido en la matriz b"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Condicional ternario",
+          "documentation": "Expresión condicional: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Función auxiliar de coalescencia de nulos",
+          "documentation": "Devuelve el primer valor que no sea null ni undefined mediante una función auxiliar permitida por el entorno de ejecución"
+        },
+        "append": {
+          "detail": "Agregar valores a una lista",
+          "documentation": "Agregue un valor o una lista a una lista existente mediante una función auxiliar del entorno de ejecución"
+        },
+        "stringTemplate": {
+          "detail": "Concatenación de cadenas",
+          "documentation": "Concatene cadenas y valores"
+        },
+        "arrayIndex": {
+          "detail": "Acceder a un elemento de una matriz",
+          "documentation": "Acceda a un elemento de una matriz por su índice"
+        },
+        "arrayFilter": {
+          "detail": "Filtrar una matriz con una expresión",
+          "documentation": "Filtre una matriz mediante una expresión de predicado"
+        },
+        "objectConstruct": {
+          "detail": "Construir un objeto",
+          "documentation": "Cree un nuevo literal de objeto"
+        },
+        "dateNow": {
+          "detail": "Marca de tiempo actual",
+          "documentation": "Obtenga la fecha y hora actuales como cadena ISO mediante una función auxiliar del entorno de ejecución"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Valor que se convertirá"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Texto en el que se buscará",
+          "part": "Texto que se buscará"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Texto en el que se buscará",
+          "part": "Texto que se buscará"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Texto en el que se buscará",
+          "part": "Texto que se buscará"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Texto que se verificará",
+          "prefix": "Inicio esperado"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Texto que se verificará",
+          "suffix": "Final esperado"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Texto que se verificará",
+          "part": "Texto que no debe aparecer"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Texto que se verificará",
+          "prefix": "Inicio que no debe aparecer"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Texto que se verificará",
+          "suffix": "Final que no debe aparecer"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Texto que se convertirá"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Texto que se convertirá"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Texto que se acortará",
+          "length": "Número máximo de caracteres, incluido el texto final",
+          "ending": "Se agrega cuando se recorta el texto; el valor predeterminado es \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Texto de origen",
+          "start": "Primer carácter, a partir de 0; los valores negativos cuentan desde el final",
+          "length": "Número de caracteres; si se omite, se incluye el resto del texto"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lista a la que se agregarán los valores",
+          "value": "Valor o lista de valores que se agregarán"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Primer valor candidato",
+          "value2": "Valor alternativo",
+          "rest": "Más valores alternativos"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Valor que se medirá"
+        }
+      },
+      "string": {
+        "description": "Convierte un valor en una cadena",
+        "params": {
+          "value": "El valor que se convertirá"
+        }
+      },
+      "length": {
+        "description": "Devuelve la longitud de una cadena",
+        "params": {
+          "str": "La cadena que se medirá"
+        }
+      },
+      "substringBefore": {
+        "description": "Devuelve la subcadena anterior a la primera aparición de chars",
+        "params": {
+          "str": "La cadena de origen",
+          "chars": "El delimitador que se buscará"
+        }
+      },
+      "substringAfter": {
+        "description": "Devuelve la subcadena posterior a la primera aparición de chars",
+        "params": {
+          "str": "La cadena de origen",
+          "chars": "El delimitador que se buscará"
+        }
+      },
+      "uppercase": {
+        "description": "Convierte una cadena a mayúsculas",
+        "params": {
+          "str": "La cadena que se convertirá"
+        }
+      },
+      "lowercase": {
+        "description": "Convierte una cadena a minúsculas",
+        "params": {
+          "str": "La cadena que se convertirá"
+        }
+      },
+      "trim": {
+        "description": "Elimina los espacios en blanco al inicio y al final",
+        "params": {
+          "str": "La cadena de la que se eliminarán los espacios en blanco"
+        }
+      },
+      "pad": {
+        "description": "Rellena una cadena hasta el ancho especificado",
+        "params": {
+          "str": "La cadena que se rellenará",
+          "width": "Ancho deseado (negativo para rellenar a la izquierda)",
+          "char": "Carácter de relleno (predeterminado: espacio)"
+        }
+      },
+      "split": {
+        "description": "Divide una cadena en una matriz de subcadenas",
+        "params": {
+          "str": "La cadena que se dividirá",
+          "separator": "El patrón separador",
+          "limit": "Número máximo de divisiones"
+        }
+      },
+      "join": {
+        "description": "Une los elementos de una matriz en una cadena",
+        "params": {
+          "array": "La matriz cuyos elementos se unirán",
+          "separator": "Separador entre elementos (predeterminado: vacío)"
+        }
+      },
+      "replace": {
+        "description": "Reemplaza las coincidencias de pattern por replacement",
+        "params": {
+          "str": "La cadena de origen",
+          "pattern": "El patrón que se buscará",
+          "replacement": "El texto de reemplazo",
+          "limit": "Número máximo de reemplazos"
+        }
+      },
+      "match": {
+        "description": "Devuelve una matriz de coincidencias del patrón",
+        "params": {
+          "str": "La cadena en la que se buscará",
+          "pattern": "El patrón de expresión regular",
+          "limit": "Número máximo de coincidencias"
+        }
+      },
+      "number": {
+        "description": "Convierte un valor en un número",
+        "params": {
+          "value": "El valor que se convertirá"
+        }
+      },
+      "abs": {
+        "description": "Devuelve el valor absoluto",
+        "params": {
+          "number": "El número"
+        }
+      },
+      "floor": {
+        "description": "Redondea hacia abajo al entero más cercano",
+        "params": {
+          "number": "El número que se redondeará"
+        }
+      },
+      "ceil": {
+        "description": "Redondea hacia arriba al entero más cercano",
+        "params": {
+          "number": "El número que se redondeará"
+        }
+      },
+      "round": {
+        "description": "Redondea con la precisión especificada",
+        "params": {
+          "number": "El número que se redondeará",
+          "precision": "Decimales (predeterminado: 0)"
+        }
+      },
+      "power": {
+        "description": "Devuelve base elevado a la potencia exponent",
+        "params": {
+          "base": "El número base",
+          "exponent": "El exponente"
+        }
+      },
+      "sqrt": {
+        "description": "Devuelve la raíz cuadrada",
+        "params": {
+          "number": "El número"
+        }
+      },
+      "random": {
+        "description": "Devuelve un número aleatorio entre 0 y 1"
+      },
+      "formatNumber": {
+        "description": "Da formato a un número mediante un patrón de formato",
+        "params": {
+          "number": "El número al que se dará formato",
+          "picture": "Patrón de formato",
+          "options": "Opciones de formato"
+        }
+      },
+      "count": {
+        "description": "Devuelve el número de elementos de una matriz",
+        "params": {
+          "array": "La matriz cuyos elementos se contarán"
+        }
+      },
+      "sum": {
+        "description": "Devuelve la suma de los elementos numéricos de una matriz",
+        "params": {
+          "array": "Matriz de números"
+        }
+      },
+      "max": {
+        "description": "Devuelve el valor máximo de una matriz",
+        "params": {
+          "array": "Matriz de números"
+        }
+      },
+      "min": {
+        "description": "Devuelve el valor mínimo de una matriz",
+        "params": {
+          "array": "Matriz de números"
+        }
+      },
+      "average": {
+        "description": "Devuelve el promedio de los elementos numéricos de una matriz",
+        "params": {
+          "array": "Matriz de números"
+        }
+      },
+      "reverse": {
+        "description": "Invierte el orden de los elementos de una matriz",
+        "params": {
+          "array": "La matriz cuyo orden se invertirá"
+        }
+      },
+      "shuffle": {
+        "description": "Mezcla aleatoriamente los elementos de una matriz",
+        "params": {
+          "array": "La matriz cuyos elementos se mezclarán"
+        }
+      },
+      "sort": {
+        "description": "Ordena los elementos de una matriz",
+        "params": {
+          "array": "La matriz que se ordenará",
+          "function": "Función de comparación"
+        }
+      },
+      "distinct": {
+        "description": "Devuelve los valores únicos de una matriz",
+        "params": {
+          "array": "La matriz de la que se eliminarán los duplicados"
+        }
+      },
+      "zip": {
+        "description": "Combina varias matrices agrupando los elementos de la misma posición",
+        "params": {
+          "arrays": "Matrices cuyos elementos se agruparán por posición"
+        }
+      },
+      "keys": {
+        "description": "Devuelve una matriz con las claves de un objeto",
+        "params": {
+          "object": "El objeto"
+        }
+      },
+      "lookup": {
+        "description": "Devuelve el valor de una clave de un objeto",
+        "params": {
+          "object": "El objeto en el que se buscará",
+          "key": "La clave que se buscará"
+        }
+      },
+      "spread": {
+        "description": "Convierte un objeto en una matriz de pares clave-valor",
+        "params": {
+          "object": "El objeto que se descompondrá en pares clave-valor"
+        }
+      },
+      "merge": {
+        "description": "Combina una matriz de objetos en un solo objeto",
+        "params": {
+          "array": "Matriz de objetos que se combinarán"
+        }
+      },
+      "sift": {
+        "description": "Filtra las propiedades de un objeto mediante una función de predicado",
+        "params": {
+          "object": "El objeto que se filtrará",
+          "function": "Función de predicado"
+        }
+      },
+      "each": {
+        "description": "Aplica una función a cada par clave-valor",
+        "params": {
+          "object": "El objeto que se recorrerá",
+          "function": "Función que se aplicará"
+        }
+      },
+      "boolean": {
+        "description": "Convierte un valor en un booleano",
+        "params": {
+          "value": "El valor que se convertirá"
+        }
+      },
+      "not": {
+        "description": "Devuelve la negación lógica de un valor",
+        "params": {
+          "value": "El valor que se negará"
+        }
+      },
+      "exists": {
+        "description": "Devuelve true si el valor existe (no es undefined)",
+        "params": {
+          "value": "El valor que se verificará"
+        }
+      },
+      "now": {
+        "description": "Devuelve la marca de tiempo actual en milisegundos o con formato",
+        "params": {
+          "picture": "Patrón de formato",
+          "timezone": "Zona horaria"
+        }
+      },
+      "millis": {
+        "description": "Devuelve la marca de tiempo actual en milisegundos"
+      },
+      "fromMillis": {
+        "description": "Convierte milisegundos en una cadena de fecha con formato",
+        "params": {
+          "millis": "Marca de tiempo en milisegundos",
+          "picture": "Patrón de formato",
+          "timezone": "Zona horaria"
+        }
+      },
+      "toMillis": {
+        "description": "Interpreta una cadena de fecha y la convierte en milisegundos",
+        "params": {
+          "timestamp": "Cadena de fecha que se interpretará",
+          "picture": "Patrón de formato"
+        }
+      },
+      "map": {
+        "description": "Aplica una función a cada elemento y devuelve una nueva matriz",
+        "params": {
+          "array": "La matriz cuyos elementos se transformarán",
+          "function": "Función que se aplicará"
+        }
+      },
+      "filter": {
+        "description": "Filtra los elementos de una matriz mediante una función de predicado",
+        "params": {
+          "array": "La matriz que se filtrará",
+          "function": "Función de predicado"
+        }
+      },
+      "reduce": {
+        "description": "Reduce una matriz a un solo valor",
+        "params": {
+          "array": "La matriz que se reducirá",
+          "function": "Función de reducción",
+          "init": "Valor inicial"
+        }
+      },
+      "single": {
+        "description": "Devuelve el único elemento que coincide o genera un error",
+        "params": {
+          "array": "La matriz en la que se buscará",
+          "function": "Función de predicado"
+        }
+      },
+      "type": {
+        "description": "Devuelve el tipo de un valor como cadena",
+        "params": {
+          "value": "El valor que se verificará"
+        }
+      },
+      "assert": {
+        "description": "Genera un error si la condición es falsa",
+        "params": {
+          "condition": "Condición que se verificará",
+          "message": "Mensaje de error"
+        }
+      },
+      "error": {
+        "description": "Genera un error con el mensaje especificado",
+        "params": {
+          "message": "Mensaje de error"
+        }
+      },
+      "eval": {
+        "description": "Evalúa una cadena de expresión JSONata",
+        "params": {
+          "expr": "Expresión que se evaluará",
+          "context": "Contexto de evaluación"
+        }
+      },
+      "uuid": {
+        "description": "Genera un UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Codifica una cadena en formato URL",
+        "params": {
+          "str": "Cadena que se codificará"
+        }
+      },
+      "decodeUrl": {
+        "description": "Decodifica una cadena codificada en formato URL",
+        "params": {
+          "str": "Cadena que se decodificará"
+        }
+      },
+      "base64encode": {
+        "description": "Codifica una cadena en Base64",
+        "params": {
+          "str": "Cadena que se codificará"
+        }
+      },
+      "base64decode": {
+        "description": "Decodifica una cadena codificada en Base64",
+        "params": {
+          "str": "Cadena Base64 que se decodificará"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Ejemplos:",
+      "optional": "(opcional)",
+      "returns": "Devuelve:",
+      "parameters": "Parámetros:",
+      "properties": "Propiedades:",
+      "payload": {
+        "summary": "Datos de entrada del flujo de trabajo (carga útil del disparador).",
+        "usage": "Acceda a los campos con la notación de punto: `payload.fieldName`",
+        "unavailable": "**payload** no está disponible en este contexto.",
+        "useEvent": "Use `event.payload` en su lugar."
+      },
+      "event": {
+        "summary": "Evento disparador entrante.",
+        "usage": "La carga útil de origen se encuentra en `event.payload`."
+      },
+      "vars": {
+        "summary": "Variables del flujo de trabajo establecidas por pasos anteriores.",
+        "usage": "Cada paso con `saveAs` crea una variable accesible aquí."
+      },
+      "meta": {
+        "state": "Estado actual del flujo de trabajo",
+        "traceId": "Identificador de seguimiento",
+        "summary": "Metadatos del flujo de trabajo."
+      },
+      "error": {
+        "summary": "El error capturado por este bloque intentar/capturar.",
+        "onlyInCatch": "(solo disponible en bloques capturar)",
+        "object": "El objeto de error capturado."
+      },
+      "forEach": {
+        "item": "Elemento actual del bucle forEach.",
+        "index": "Índice actual del bucle forEach (a partir de 0)."
+      },
+      "items": "Elementos:",
+      "values": "Valores:",
+      "operators": {
+        "and": {
+          "summary": "Operador Y lógico.",
+          "usage": "`a and b` devuelve `true` si tanto `a` como `b` se evalúan como verdaderos."
+        },
+        "or": {
+          "summary": "Operador O lógico.",
+          "usage": "`a or b` devuelve `true` si `a` o `b` se evalúa como verdadero."
+        },
+        "not": {
+          "summary": "Operador NO lógico.",
+          "usage": "`not a` devuelve `true` si `a` se evalúa como falso."
+        },
+        "in": {
+          "summary": "Operador de pertenencia.",
+          "usage": "`a in b` devuelve `true` si `a` está contenido en la matriz `b`."
+        }
+      },
+      "literals": {
+        "true": "Literal booleano que representa un valor verdadero.",
+        "false": "Literal booleano que representa un valor falso.",
+        "null": "Literal nulo que representa la ausencia de un valor."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Signo de cierre inesperado '{{bracket}}'",
+      "mismatchedBrackets": "Los signos de agrupación no coinciden: se esperaba '{{expected}}', pero se encontró '{{found}}'",
+      "unclosedBracket": "Signo de agrupación sin cerrar '{{bracket}}'",
+      "unterminatedString": "Literal de cadena sin terminar",
+      "unknownFunction": "Función desconocida '{{name}}'",
+      "unknownFunctionSuggestion": "Función desconocida '{{name}}'. ¿Quiso decir '{{suggestion}}'?",
+      "unexpectedCharacter": "Carácter inesperado '{{character}}'",
+      "unknownIdentifierSuggestion": "Identificador desconocido '{{name}}'. ¿Quiso decir '{{suggestion}}'?",
+      "pathNotFound": "No se encontró la ruta '{{path}}' en el esquema"
     }
   },
   "sourceDataTree": {
@@ -2146,7 +2870,7 @@
     "askAi": {
       "ariaLabel": "Pedir ayuda a la IA para transformaciones",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda con transformaciones"
+      "shortcutHint": "Abrir «Consulta rápida» para obtener ayuda con transformaciones"
     },
     "applySuggestions": "Aplicar sugerencias ({{count}})",
     "applySuggestionTitle": "Aplicar sugerencia: {{sourcePath}}",
@@ -2173,7 +2897,24 @@
     },
     "primitiveList": {
       "placeholder": "Introduzca un valor por línea o separados por coma",
-      "helperText": "Use saltos de línea, comas o punto y coma como separadores."
+      "helperText": "Use saltos de línea, comas o punto y coma como separadores.",
+      "errors": {
+        "number": "El elemento {{index}} no es un número válido",
+        "integer": "El elemento {{index}} debe ser un número entero",
+        "minimum": "El elemento {{index}} debe ser >= {{value}}",
+        "maximum": "El elemento {{index}} debe ser <= {{value}}",
+        "boolean": "El elemento {{index}} debe ser true/false",
+        "email": "El elemento {{index}} no es una dirección de correo electrónico válida",
+        "minLength_one": "El elemento {{index}} debe tener al menos {{count}} carácter",
+        "minLength_other": "El elemento {{index}} debe tener al menos {{count}} caracteres",
+        "maxLength_one": "El elemento {{index}} debe tener como máximo {{count}} carácter",
+        "maxLength_other": "El elemento {{index}} debe tener como máximo {{count}} caracteres",
+        "pattern": "El elemento {{index}} no cumple el formato requerido",
+        "minItems_one": "Se requiere al menos {{count}} valor",
+        "minItems_other": "Se requieren al menos {{count}} valores",
+        "maxItems_one": "Se permite como máximo {{count}} valor",
+        "maxItems_other": "Se permiten como máximo {{count}} valores"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Contraer {{title}}",
@@ -2246,7 +2987,14 @@
     "partialMatchSuffix": "(nombre similar: compruebe antes de usar)",
     "kindMatchSuffix": "(mismo tipo de registro)",
     "kindMatchSuffixAn": "(también {{kind}})",
-    "kindMatchSuffixA": "(también {{kind}})"
+    "kindMatchSuffixA": "(también {{kind}})",
+    "compatibility": {
+      "exact": "Coincidencia exacta",
+      "coercible": "Se puede convertir",
+      "incompatible": "Tipos incompatibles",
+      "unknown": "Compatibilidad desconocida",
+      "unknownType": "desconocido"
+    }
   },
   "schemaReference": {
     "selectAction": "Seleccione una acción para ver su esquema de entrada/salida",
@@ -2268,7 +3016,8 @@
     "copyAllPaths": "Copiar todas las rutas",
     "copyAllPathsTitle": "Copiar todas las rutas de campo",
     "copied": "¡Copiado!",
-    "pathsCopied": "{{count}} rutas copiadas",
+    "pathsCopied_one": "{{count}} ruta copiada",
+    "pathsCopied_other": "{{count}} rutas copiadas",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Valores: {{list}}{{suffix}}",
@@ -2364,7 +3113,6 @@
     },
     "actions": {
       "replay": "Repetir",
-      "cancel": "Cancelar",
       "refresh": "Actualizar"
     },
     "status": {
@@ -2489,9 +3237,9 @@
     },
     "stepLabels": {
       "action": "Acción: {{actionId}}",
-      "ifCondition": "Condición Si",
+      "ifCondition": "Condición si",
       "forEach": "Para cada",
-      "tryCatch": "Intentar/Capturar",
+      "tryCatch": "Intentar/capturar",
       "waitForEvent": "Esperar un evento",
       "waitForTime": "Esperar un tiempo",
       "humanTask": "Tarea humana",
@@ -2531,9 +3279,6 @@
     "lastRefreshed": "Última actualización {{time}}",
     "navigation": {
       "backToRuns": "← Volver a las ejecuciones de flujos de trabajo",
-      "breadcrumbLabel": "Ubicación de la ejecución",
-      "workflows": "Flujos de trabajo",
-      "runs": "Ejecuciones",
       "currentRunOf": "Ejecución de {{workflow}}",
       "currentRun": "Ejecución {{id}}"
     },
@@ -2561,8 +3306,6 @@
       "resume": "Reanudar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "saving": "Guardando…",
-      "saveChanges": "Guardar cambios",
       "create": "Crear programación",
       "rowMenu": "Acciones de programación para {{name}}"
     },
@@ -3367,7 +4110,7 @@
       "error": "Error capturado",
       "workflow": "Ejecución del flujo de trabajo"
     },
-    "chooseSpecific": "Elegir un {{entity}} concreto…",
+    "chooseSpecific": "Elegir un elemento concreto: {{entity}}…",
     "typeText": "Escribir texto (inserte campos sobre la marcha)…",
     "enterValue": "Introducir un valor fijo…",
     "tierSameName": "Mismo nombre",
@@ -3377,7 +4120,7 @@
     "placeholder": "Elija un campo de pasos anteriores o del disparador",
     "noMatches": "Ningún campo adecuado. Elija un valor fijo o escriba una expresión.",
     "groupSuggested": "Sugeridos",
-    "currentSpecific": "Un {{entity}} concreto",
+    "currentSpecific": "Un elemento concreto: {{entity}}",
     "currentText": "Texto",
     "currentFixed": "Valor fijo",
     "currentExpression": "Expresión",
@@ -3481,5 +4224,30 @@
     "includeCustomFieldsCount": "Campos personalizados ({{n}})",
     "includeChecklistCount": "Lista de verificación ({{total}} elementos: {{templates}} de plantillas / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Los elementos de plantillas se vuelven a aplicar desde la plantilla actual, por lo que las ediciones hechas en este ticket no se trasladan."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Escriba payload., vars. o meta. para autocompletar"
+  },
+  "recordKinds": {
+    "asset": "activo",
+    "board": "tablero",
+    "client": "cliente",
+    "clientLocation": "ubicación del cliente",
+    "contact": "contacto",
+    "contract": "contrato",
+    "emailSender": "remitente del correo electrónico",
+    "opportunity": "oportunidad",
+    "project": "proyecto",
+    "projectPhase": "fase del proyecto",
+    "projectTask": "tarea de proyecto",
+    "projectTaskStatus": "estado de tarea de proyecto",
+    "role": "rol",
+    "ticket": "ticket",
+    "ticketCategory": "categoría de ticket",
+    "ticketPriority": "prioridad de ticket",
+    "ticketStatus": "estado de ticket",
+    "ticketSubcategory": "subcategoría de ticket",
+    "user": "usuario",
+    "userOrTeam": "usuario o equipo"
   }
 }

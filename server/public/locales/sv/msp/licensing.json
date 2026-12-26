@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licens",
-    "eyebrow": "Installationslicens",
     "title": "Licens",
     "subtitle": "Hantera funktionsnivån för den här installationen med egen drift.",
     "notSelfHost": {
@@ -455,7 +454,7 @@
       "error": {
         "operationConflict": "Begäran har redan skickats med andra uppgifter. Uppdatera och börja om.",
         "trialClaimUnavailable": "Den här provperioden används redan eller startades för en annan kund. Uppdatera och försök igen.",
-        "trialSponsorNotEligible": "Den här arbetsytan är inte berättigad till en Seat-provperiod. Kontrollera kontots plan och faktureringsstatus.",
+        "trialSponsorNotEligible": "Den här arbetsytan är inte berättigad till en seat-provperiod. Kontrollera kontots plan och faktureringsstatus.",
         "invalidSeats": "Ange ett heltal för antal platser, minst 1.",
         "invalidInvitation": "Välj en kontakt att bjuda in.",
         "contactNotFound": "Den här kontakten finns inte längre. Välj en annan kontakt.",
@@ -871,7 +870,15 @@
       "target": "Post",
       "technician": "Tekniker",
       "unavailable": "Inte längre tillgänglig",
-      "userProfile": "Användarprofil"
+      "userProfile": "Användarprofil",
+      "fields": {
+        "board_name": "Tavelnamn",
+        "description": "Beskrivning",
+        "enable_live_ticket_timer": "Ärendetimer i realtid",
+        "first_name": "Förnamn",
+        "last_name": "Efternamn",
+        "timezone": "Tidszon"
+      }
     },
     "policy": {
       "access": "Åtkomst",
@@ -919,7 +926,6 @@
       "role": "Roll",
       "saved": "Sparat.",
       "saveError": "Det gick inte att spara. Läs in igen och försök på nytt.",
-      "save": "Spara",
       "search": "Sök",
       "shareTitle": "Vad du delar",
       "team": "team",
@@ -931,7 +937,21 @@
       "viewOnly": "Endast visning",
       "visibility": "Ärendesynlighet",
       "whyTitle": "Varför kan någon inte se detta?",
-      "readOnly": "Du kan se den här konfigurationen men inte ändra den."
+      "readOnly": "Du kan se den här konfigurationen men inte ändra den.",
+      "reasons": {
+        "relationship_not_active": "Relationen är inte aktiv.",
+        "workspace_unavailable": "En av arbetsytorna är inte tillgänglig.",
+        "no_staff_assignment": "Personen är inte tilldelad kunden.",
+        "no_customer_grant": "Kunden har inte delat den här tavlan.",
+        "grant_dormant_escalation_only": "Kunden delar endast enskilda ärenden som de eskalerar. Delningen av tavlor är vilande.",
+        "home_permission_denied": "Personen saknar ärendebehörighet i din arbetsyta."
+      },
+      "layers": {
+        "lifecycle": "Relation",
+        "staff": "Tilldelning",
+        "grant": "Åtkomst beviljad av kunden",
+        "home": "Dina behörigheter"
+      }
     },
     "sharedTasks": {
       "link": "Delade uppgifter",
@@ -986,7 +1006,6 @@
       "reloadLatest": "Läs in senaste versionen",
       "rejected": "Det gick inte att spara uppgiften.",
       "saved": "Sparat.",
-      "save": "Spara",
       "projectNotFound": "Det här projektet är inte tillgängligt. Det kanske inte längre delas med dig."
     },
     "sla": {
@@ -1023,7 +1042,6 @@
       "note": "Överlämningsanteckning",
       "noteAudience": "Synlig för behörig IT-personal i båda organisationerna. Anteckningen skickas inte till anmälare.",
       "uncertain": "Det gick inte att bekräfta resultatet. Försök samma begäran igen, eller ladda om för att kontrollera aktuellt ärende innan du gör en ny ändring.",
-      "saving": "Sparar…",
       "retry": "Försök igen",
       "reload": "Ladda om aktuellt tillstånd",
       "cancel": "Avbryt",
@@ -1334,8 +1352,7 @@
     "trialSeatsNote": "Din kostnadsfria provplats är extra och räknas inte här."
   },
   "common": {
-    "cancel": "Avbryt",
-    "save": "Spara"
+    "cancel": "Avbryt"
   },
   "billingErrors": {
     "customerUnverified": "Vi kunde inte verifiera faktureringskontot för den här arbetsytan, så ändringar i faktureringen är pausade. Att försöka igen hjälper inte: vårt supportteam behöver verifiera och koppla kontot.",

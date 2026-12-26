@@ -34,9 +34,12 @@ import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandl
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { GET } from '@/app/api/migrations/exports/[exportJobId]/download/route';
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
-import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { nativeJson } from '@alga-psa/jobs/lib/migrations/apply/workspaceAppliers';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { tenantDb } from '@alga-psa/db';
+import { isParentScoped, ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 import '@alga-psa/co-managed/attachmentExport';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
@@ -283,7 +286,7 @@ describe('AMP workspace replacement', () => {
         state: 'uploaded', source_file_name: 'transfer.amp', source_file_id: file!.file_id, source_file_ids: JSON.stringify([file!.file_id]) });
       await handleMigrationPrepareJob(randomUUID(), { tenantId: receivingTenant, userId, migrationJobId });
       const handoff = await db('migration_jobs').where({ tenant: receivingTenant, migration_job_id: migrationJobId }).first();
-      expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact?.sha256 });
+      expect(handoff, handoff.error).toMatchObject({ created_target: false, state: 'transfer_review', entity_type: 'workspaces', failure_code: null, package_sha256: artifact?.sha256 });
       expect(await db('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: migrationJobId })).toHaveLength(0);
       expect(publishWorkflowEvent).not.toHaveBeenCalled();
       const { productArtifactFileIds } = await import('@alga-psa/storage/productArtifacts');
@@ -291,7 +294,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.7.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.9.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
@@ -361,7 +364,10 @@ describe('AMP workspace replacement', () => {
         expect(failures.map(row => row.errors)).toEqual([]);
         expect(job.state, job.error).toBe('completed');
         expect(publishWorkflowEvent).not.toHaveBeenCalled();
-        for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength((await db(WORKSPACE_MAPPING[entity].table).where({ tenant: source })).length);
+        for (const entity of AMP_BILLING_TABLES) {
+          const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), WORKSPACE_MAPPING[entity].table);
+          expect(await rowsOf(proposedTarget), entity).toHaveLength((await rowsOf(source)).length);
+        }
         const restoredLocation = await own('client_locations').first();
         expect(restoredLocation).toMatchObject({ region_code: 'AMP', email: 'ap@example.invalid',
           is_active: false, is_default: false, is_billing_address: true });
@@ -504,12 +510,31 @@ describe('AMP workspace replacement', () => {
     for (const [entity, mapping] of Object.entries(WORKSPACE_MAPPING)) {
       const columns = await db(mapping.table).columnInfo();
       if (Object.keys(columns).length === 0) { missing.push(`${entity}: ${mapping.table}`); continue; }
-      for (const column of ['tenant', mapping.key, ...Object.values(mapping.columns)]) {
+      for (const column of [...isParentScoped(mapping.table) ? [] : ['tenant'], mapping.key, ...Object.values(mapping.columns)]) {
         if (!columns[column]) missing.push(`${entity}: ${mapping.table}.${column}`);
       }
     }
     // Handoff history is an Enterprise table; this schema is Community's.
     expect(missing.filter(item => !item.startsWith('handoff_activity:'))).toEqual([]);
+  });
+  it('writes every mapped array column as an array', async () => {
+    const arrays: string[] = [];
+    for (const [entity, mapping] of Object.entries(WORKSPACE_MAPPING)) {
+      const columns = await db(mapping.table).columnInfo();
+      for (const [field, column] of Object.entries(mapping.columns)) {
+        if (columns[column]?.type !== 'ARRAY') continue;
+        arrays.push(`${mapping.table}.${column}`);
+        expect(workspaceFields(entity as AmpWorkspaceEntity)[field].kind, `${entity}.${field}`).toBe('json');
+        const { rows: [{ type }] } = await db.raw(`SELECT format_type(atttypid, atttypmod) AS type FROM pg_attribute WHERE attrelid = ?::regclass AND attname = ?`, [mapping.table, column]);
+        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : ['in_app', 'email'];
+        // What the applier binds, against the column's own type.
+        const { rows: [stored] } = await db.raw(`SELECT ?::${type} AS value`, [nativeJson(JSON.stringify(values), columns[column].type)]);
+        expect(stored.value, `${mapping.table}.${column}`).toEqual(values);
+      }
+    }
+    expect(arrays.sort()).toEqual(['client_billing_settings.credit_expiration_notification_days', 'sla_notification_thresholds.channels']);
+    expect(nativeJson('["a"]', 'jsonb')).toBe('["a"]');
+    expect(() => nativeJson('{"a":1}', 'ARRAY')).toThrow();
   });
   it('maps tenant-owner billing projections to real migrated columns', async () => {
     for (const entity of AMP_BILLING_TABLES) {
@@ -605,8 +630,8 @@ describe('AMP workspace replacement', () => {
     expect(restoredTickets.map(row => row.title).sort()).toEqual(['Help desk request', 'Second request']);
     expect(new Set(restoredTickets.map(row => row.status_id)).size).toBe(2);
     // A transferred ticket keeps the day it was raised and the number the source showed a human;
-    // the destination allocates its own ticket_number, so the carried origin identity is the only
-    // thing left that answers to "T-1".
+    // outside a whole-tenant transfer the destination allocates its own ticket_number, so the carried
+    // origin identity is the only thing left that answers to "T-1".
     const opened = await db('tickets').where({ tenant: target, title: 'Help desk request' }).first();
     expect(new Date(opened.entered_at).toISOString()).toBe('2024-03-04T09:15:00.123Z');
     expect(opened.ticket_number).not.toBe('T-1');

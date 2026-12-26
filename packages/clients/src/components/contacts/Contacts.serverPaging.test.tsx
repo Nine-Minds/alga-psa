@@ -42,7 +42,7 @@ vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ formatDate: String }) };
 });
 
 vi.mock('@alga-psa/ui', () => ({

@@ -842,7 +842,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         aria-label={t(
                           "contractSimulator.scenario.fields.cadenceOwner",
                           {
-                            defaultValue: "Cadence owner",
+                            defaultValue: "Billing schedule",
                           },
                         )}
                         className={fieldClass}
@@ -1016,7 +1016,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         <input
                           aria-label={t(
                             "contractSimulator.scenario.fields.overtimeThreshold",
-                            { defaultValue: "Overtime threshold hours" },
+                            { defaultValue: "Overtime threshold (hours)" },
                           )}
                           type="number"
                           className={fieldClass}
@@ -1182,7 +1182,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             <select
                               aria-label={t(
                                 "contractSimulator.scenario.fields.configurationType",
-                                { defaultValue: "Configuration type" },
+                                { defaultValue: "Service billing method" },
                               )}
                               disabled={service.item_kind === "product"}
                               className={fieldClass}
@@ -1288,7 +1288,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               <input
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.roundUpMinutes",
-                                  { defaultValue: "Round up minutes" },
+                                  { defaultValue: "Round up to minutes" },
                                 )}
                                 type="number"
                                 className={fieldClass}
@@ -1414,8 +1414,12 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             {config.tiers.map((tier, tierIndex) => (
                               <div key={tierIndex}>
                                 <div className="mb-0.5 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                                  <span>Minimum</span>
-                                  <span>Maximum</span>
+                                  <span>{t("contractSimulator.scenario.columns.minimum", {
+                                    defaultValue: "Minimum",
+                                  })}</span>
+                                  <span>{t("contractSimulator.scenario.columns.maximum", {
+                                    defaultValue: "Maximum",
+                                  })}</span>
                                   <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
                                   <span className="w-3" />
                                 </div>
@@ -1733,8 +1737,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             </p>}
             {pricingSchedules.length > 0 && (
               <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective Date" })}</span>
-                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End Date" })}</span>
+                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective date" })}</span>
+                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End date" })}</span>
                 <span>{t("pricingSchedules.dialog.fields.lineFee", { defaultValue: "Fee per billing period" })}</span>
                 <span className="w-3" />
               </div>
@@ -1746,7 +1750,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               >
                 <div className="col-span-4">
                   <select
-                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies To" })}
+                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies to" })}
                     className={fieldClass}
                     value={schedule.contract_line_key ?? ""}
                     onChange={(event) => onPricingSchedulesChange(pricingSchedules.map((candidate, candidateIndex) =>

@@ -12,6 +12,7 @@
 import { collectWorkflowConditionFields } from '../workflowConditionFields';
 import type { DataContext as DataContextForConditions, JsonSchema as JsonSchemaForConditions } from '../workflowDataContext';
 import React, { useMemo } from 'react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { type DataTreeContext, type DataField } from './SourceDataTree';
 import { InputMappingEditor, type ActionInputField } from './InputMappingEditor';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -142,6 +143,7 @@ export const MappingPanel: React.FC<MappingPanelProps> = ({
   payloadRootPath = 'payload',
   expressionContextOverride
 }) => {
+  const { t } = useTranslation('msp/workflows');
   const treeContext = useMemo(
     () => convertToDataTreeContext(dataContext, payloadRootPath),
     [dataContext, payloadRootPath]
@@ -171,7 +173,7 @@ export const MappingPanel: React.FC<MappingPanelProps> = ({
 
   const expressionContext = useMemo(() => {
     const ctx =
-      expressionContextOverride ?? buildWorkflowReferenceExpressionContext(dataContext);
+      expressionContextOverride ?? buildWorkflowReferenceExpressionContext(dataContext, t);
     console.log('[MappingPanel] Built expressionContext:', {
       hasPayloadSchema: !!ctx.payloadSchema,
       payloadSchemaType: ctx.payloadSchema?.type,
@@ -181,7 +183,7 @@ export const MappingPanel: React.FC<MappingPanelProps> = ({
       dataContextHasPayloadSchema: !!dataContext.payloadSchema,
     });
     return ctx;
-  }, [dataContext, expressionContextOverride]);
+  }, [dataContext, expressionContextOverride, t]);
 
   return (
     <div className="relative" data-automation-id={`mapping-panel-${stepId}`}>

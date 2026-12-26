@@ -63,7 +63,7 @@ describe('ContactPicker', () => {
         contacts={contacts}
         value=""
         onValueChange={vi.fn()}
-        placeholder="Select Contact"
+        placeholder="Select contact"
         {...props}
       />,
     );
@@ -145,7 +145,7 @@ describe('ContactPicker', () => {
             contacts={contacts}
             value=""
             onValueChange={vi.fn()}
-            placeholder="Select Contact"
+            placeholder="Select contact"
           />
         </DialogContent>
       </Dialog>,

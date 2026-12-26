@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
-import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * Both transfer directions, each proved on its own installation.
@@ -16,7 +16,7 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type Amp
  * Direction is a deployment fact, not a code branch: the same reader, schema,
  * storage and worker run on either side. What differs is who operates the
  * destination and how the package reaches it — a hosted receiving account that
- * stops at the operator handoff, or a secure file the receiving installation's
+ * stops at its admin's review, or a secure file the receiving installation's
  * own administrator imports. Both are driven here end to end from the real
  * Settings export through the audited download, preflight, fresh provisioning,
  * the apply worker, reconciliation and activation, and the restored tenant is
@@ -97,8 +97,8 @@ async function seedSourceTenant(db: Knex, tenant: string, options: { coManagemen
     await insert('role_permissions', { role_id, permission_id: id.permission });
     await insert('user_roles', { user_id: id.user, role_id });
   }
-  await insert('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD' });
-  await insert('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid' });
+  await insert('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD', created_at: '2018-04-05T06:07:08.000Z' });
+  await insert('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid', created_at: '2019-02-03T04:05:06.000Z' });
   // The product allows a contact that belongs to no client.
   await insert('contacts', { contact_name_id: id.independentContact, full_name: 'Independent Contact', email: 'independent@example.invalid' });
   await insert('workflow_tasks', { task_id: id.workflowTask, execution_id: randomUUID(), task_definition_type: 'system', system_task_definition_task_type: 'workflow_error', title: 'Approve the quote', status: 'completed', created_by: id.user });
@@ -117,6 +117,13 @@ async function seedSourceTenant(db: Knex, tenant: string, options: { coManagemen
   await insert('projects', { project_id: id.project, project_name: 'Deployment', client_id: id.client, status: id.projectStatus, project_number: 'P-9', wbs_code: '1' });
   await insert('project_phases', { phase_id: id.phase, project_id: id.project, phase_name: 'Build', status: 'pending', order_number: 0, wbs_code: '1.1' });
   await insert('project_tasks', { task_id: id.task, phase_id: id.phase, task_name: 'Configure', wbs_code: '1.1.1' });
+  // Each record has its own /Attachments, the workspace has one, and one is left of a deleted ticket.
+  for (const [entity_type, entity_id] of [[null, null], ['ticket', id.ticket], ['project_task', id.task], ['ticket', randomUUID()]]) {
+    await insert('document_folders', { folder_id: randomUUID(), folder_path: '/Attachments', folder_name: 'Attachments', entity_type, entity_id });
+  }
+  const policy = randomUUID();
+  await insert('sla_policies', { sla_policy_id: policy, policy_name: 'Gold' });
+  await insert('sla_notification_thresholds', { threshold_id: randomUUID(), sla_policy_id: policy, threshold_percent: 90, channels: ['in_app', 'email'] });
   const content = Buffer.from(`runbook bytes for ${tenant}`);
   const storagePath = `${tenant}/uploads/${id.file}`;
   await providers[installations.roles.source].upload(Readable.from([content]), storagePath, { size: content.length, mime_type: 'text/plain' });
@@ -173,6 +180,10 @@ async function census(db: Knex, tenant: string) {
       'projects', 'project_phases', 'project_tasks', 'documents', 'external_files', 'contracts', 'client_contracts', 'contract_lines',
       'invoices', 'invoice_charges', 'invoice_payments', 'credit_tracking', 'transactions'].map(async table => [table, await count(table)]))),
     opened: new Date(ticket.entered_at).toISOString(),
+    recognised: { number: ticket.ticket_number, client: (await own('clients').first()).created_at, contact: (await own('contacts').where({ email: 'primary@example.invalid' }).first()).created_at },
+    channels: await own('sla_notification_thresholds').pluck('channels'),
+    folders: [await own('document_folders').whereNull('entity_id').pluck('folder_path'), await own('document_folders').where({ entity_type: 'ticket', entity_id: ticket.ticket_id }).pluck('folder_path'),
+      await own('document_folders').where({ entity_type: 'project_task', entity_id: (await own('project_tasks').first()).task_id }).pluck('folder_path')],
     currency: invoice.currency_code,
     totals: { total: Number(invoice.total_amount), tax: Number(invoice.tax), applied: Number(invoice.credit_applied), paid: Number(paid?.value ?? 0) },
     outstanding: Number(invoice.total_amount) - Number(invoice.credit_applied) - Number(paid?.value ?? 0),
@@ -225,13 +236,13 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         expect(record).toMatchObject({ packageId: expect.any(String), expiresAt: expect.any(String), rowCounts: { tickets: 1, invoices: 1 } });
         expect(record!.exclusions.length).toBeGreaterThan(0);
         await writeFile(path, bytes);
-        expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.7.0' } });
+        expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.9.0' } });
         expect(await sourceDb('tenant_export_downloads').where({ tenant: sourceTenant, export_job_id: exportJobId })).toHaveLength(1);
 
         installations.current = 'destination';
         if (direction.handoff === 'receiving-account') {
           // A hosted destination has an account: the admin uploads the package there and the
-          // import stops at the operator handoff without staging a single record.
+          // import stops at its admin's review without staging a single record.
           const { createUploadSession, receiveChunk, completeUploadSession } = await import('@alga-psa/documents/lib/documentUploadSessions');
           const { handleMigrationPrepareJob } = await import('@alga-psa/jobs/handlers/migrationPrepareHandler');
           const receivingTenant = randomUUID(), receivingUser = randomUUID(), uploadJob = randomUUID();
@@ -253,7 +264,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
             source_type: 'amp', state: 'uploaded', source_file_name: 'transfer.amp', source_file_id: file!.file_id, source_file_ids: JSON.stringify([file!.file_id]) });
           await handleMigrationPrepareJob(randomUUID(), { tenantId: receivingTenant, userId: receivingUser, migrationJobId: uploadJob });
           const handoff = await destinationDb('migration_jobs').where({ tenant: receivingTenant, migration_job_id: uploadJob }).first();
-          expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact.sha256 });
+          expect(handoff, handoff.error).toMatchObject({ created_target: false, state: 'transfer_review', entity_type: 'workspaces', failure_code: null, package_sha256: artifact.sha256 });
           expect(await destinationDb('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: uploadJob })).toHaveLength(0);
         }
 
@@ -287,6 +298,10 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         const after = await census(destinationDb, destinationTenant);
         expect(after.counts).toEqual(before.counts);
         expect(after.opened).toBe(before.opened);
+        expect(after.recognised).toEqual(before.recognised);
+        expect(after.channels).toEqual([['in_app', 'email']]);
+        expect(after.folders).toEqual([['/Attachments'], ['/Attachments'], ['/Attachments']]);
+        expect(await destinationDb('document_folders').where({ tenant: destinationTenant })).toHaveLength(3);
         expect(after.currency).toBe(before.currency);
         expect(after.totals).toEqual(before.totals);
         expect(after.outstanding).toBe(6000);
@@ -339,7 +354,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
             const rows = Object.fromEntries(reader.tableNames().filter(table => table !== 'amp_manifest' && !billing.has(table))
               .map(table => {
                 const edges = (AMP_ENTITY_REFERENCES[table as AmpEntityType] ?? []).filter(edge => billing.has(edge.targetTable));
-                const detached = Object.fromEntries(edges.map(edge => [edge.column, null]));
+                const detached = Object.fromEntries([...edges.map(edge => edge.column), ...AMP_28_COLUMNS[table] ?? [], ...AMP_29_COLUMNS[table] ?? []].map(column => [column, null]));
                 return [table, reader.allRows(table as AmpTable).map(row => ({ ...row, ...detached }))];
               }));
             new AmpPackageBuilder(older).write({ ...reader.manifestRows()[0], package_id: randomUUID(), format_version: '2.3.0' }, rows,

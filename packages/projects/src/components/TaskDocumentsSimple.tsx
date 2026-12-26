@@ -7,6 +7,7 @@ import type { IDocument } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
@@ -724,10 +725,10 @@ export default function TaskDocumentsSimple({
           <div className="flex justify-between items-center mb-4 pb-4 border-b border-[rgb(var(--color-border-200))]">
             <h2 className="text-lg font-semibold">
               {isCreatingNew
-                ? docT('newDocumentTitle', 'New Document')
+                ? docT('newDocumentTitle', 'New document')
                 : (isEditMode
-                  ? docT('editDocumentTitle', 'Edit Document')
-                  : docT('viewDocumentTitle', 'View Document'))}
+                  ? docT('editDocumentTitle', 'Edit document')
+                  : docT('viewDocumentTitle', 'View document'))}
             </h2>
             <div className="flex items-center gap-2">
               {selectedDocument && !selectedDocument.file_id && (
@@ -769,7 +770,7 @@ export default function TaskDocumentsSimple({
             <Input
               id="task-document-name-input"
               type="text"
-              placeholder={docT('documentNamePlaceholder', 'Document Name')}
+              placeholder={docT('documentNamePlaceholder', 'Document name')}
               value={isCreatingNew ? newDocumentName : documentName}
               onChange={(e) => {
                 if (isCreatingNew) {
@@ -805,7 +806,7 @@ export default function TaskDocumentsSimple({
                   variant="default"
                 >
                   <Download className="h-4 w-4 mr-2" />
-                  {docT('downloadFile', 'Download File')}
+                  {docT('downloadFile', 'Download file')}
                 </Button>
               </div>
             ) : isLoadingContent ? (
@@ -830,32 +831,26 @@ export default function TaskDocumentsSimple({
 
           {/* Actions */}
           {(isCreatingNew || isEditMode) && (
-            <div className="flex justify-end gap-2 pt-4 border-t border-[rgb(var(--color-border-200))]">
-              <Button
-                id="task-document-cancel-btn"
-                onClick={() => {
-                  if (isCreatingNew) {
-                    handleCloseDrawer();
-                  } else {
-                    setIsEditMode(false);
-                    setHasContentChanged(false);
-                    // Reload original content
-                    handleDocumentClick(selectedDocument!);
-                  }
-                }}
-                variant="outline"
-              >
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id="task-document-save-btn"
-                onClick={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
-                disabled={isSaving || (isCreatingNew && !newDocumentName.trim())}
-                variant="default"
-              >
-                {isSaving ? docT('saving', 'Saving...') : docT('save', 'Save')}
-              </Button>
-            </div>
+            <FormActions
+              id="task-document"
+              cancelId="task-document-cancel-btn"
+              saveId="task-document-save-btn"
+              mode={isCreatingNew ? 'create' : 'edit'}
+              isSaving={isSaving}
+              saveDisabled={isCreatingNew && !newDocumentName.trim()}
+              onCancel={() => {
+                if (isCreatingNew) {
+                  handleCloseDrawer();
+                } else {
+                  setIsEditMode(false);
+                  setHasContentChanged(false);
+                  // Reload original content
+                  handleDocumentClick(selectedDocument!);
+                }
+              }}
+              onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
+              className="pt-4 border-t border-[rgb(var(--color-border-200))]"
+            />
           )}
         </div>
       </Drawer>
@@ -865,7 +860,7 @@ export default function TaskDocumentsSimple({
         isOpen: showFolderModal,
         onClose: () => setShowFolderModal(false),
         onSelectFolder: handleFolderSelected,
-        title: docT('selectFolderTitle', 'Select Folder for New Document'),
+        title: docT('selectFolderTitle', 'Select folder for new document'),
         description: docT('selectFolderDescription', 'Choose where to save this new document'),
         entityId: isPendingMode ? undefined : taskId,
         entityType: "project_task",
@@ -879,7 +874,7 @@ export default function TaskDocumentsSimple({
             isOpen={showUnsavedChangesDialog}
             onClose={() => setShowUnsavedChangesDialog(false)}
             onConfirm={executeDrawerClose}
-            title={docT('unsavedTitle', 'Unsaved Changes')}
+            title={docT('unsavedTitle', 'Unsaved changes')}
             message={docT('unsavedMessage', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
             confirmLabel={docT('discardChanges', 'Discard changes')}
             cancelLabel={docT('continueEditing', 'Continue editing')}

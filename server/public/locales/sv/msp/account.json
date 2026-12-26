@@ -128,7 +128,22 @@
     "downgrade": "Nedgradera"
   },
   "addOns": {
-    "title": "Tillägg"
+    "title": "Tillägg",
+    "startCheckoutFailed": "Det gick inte att starta betalningen för {{name}}",
+    "cancelFailed": "Det gick inte att säga upp tillägget {{name}}",
+    "enterprise": {
+      "description": "Aktivera Microsoft Entra-synkronisering för identifiering av klientorganisationer, kundmappning, kontaktsynkronisering, fältsynkronisering och arbetsflöden för avstämning.",
+      "addTitle": "Lägg till Enterprise",
+      "addBody": "Köp tillägget Enterprise för att aktivera Microsoft Entra-synkronisering för organisationen.",
+      "activeTitle": "Tillägget Enterprise är aktivt",
+      "activeBody": "Microsoft Entra-synkronisering är tillgänglig för organisationen."
+    },
+    "checkoutTitle": "Betalning för {{name}}",
+    "checkoutBody": "Slutför betalningen för att aktivera tillägget för din organisation.",
+    "cancelTitle": "Vill du säga upp tillägget {{name}}?",
+    "cancelBody": "Detta säger upp abonnemanget på tillägget {{name}} för organisationen.",
+    "cancelAccessNote": "Åtkomsten styrs fortfarande av den aktiva tilläggsposten och kan upphöra när Stripe bekräftar uppsägningen.",
+    "removed": "Tillägget {{name}} har tagits bort"
   },
   "aiAssistant": {
     "statusActive": "Aktiv",
@@ -196,7 +211,14 @@
     "paidOn": "Betald {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Visa PDF",
-    "noInvoices": "Inga fakturor hittades"
+    "noInvoices": "Inga fakturor hittades",
+    "statuses": {
+      "draft": "Utkast",
+      "open": "Öppen",
+      "paid": "Betald",
+      "uncollectible": "Kan inte drivas in",
+      "void": "Makulerad"
+    }
   },
   "dangerZone": {
     "title": "Riskzon",
@@ -312,7 +334,18 @@
     "retrying": "Försöker igen…",
     "close": "Stäng",
     "previewFailed": "Det gick inte att ladda uppgraderingsinformationen",
-    "startFailed": "Det gick inte att starta uppgraderingen"
+    "startFailed": "Det gick inte att starta uppgraderingen",
+    "steps": {
+      "preflight": "Kontrollerar arbetsytan",
+      "backfillSeeds": "Lägger till standarddata",
+      "rbacDelta": "Uppdaterar roller och behörigheter",
+      "clientBackfill": "Uppdaterar kunder",
+      "slaParity": "Konfigurerar SLA:er",
+      "coManaged": "Konfigurerar åtkomst för samförvaltning",
+      "stripeSwap": "Uppdaterar abonnemanget",
+      "flip": "Byter till AlgaPSA",
+      "verify": "Kör de sista kontrollerna"
+    }
   },
   "downgradeDialog": {
     "title": "Nedgradera till Solo",
@@ -412,8 +445,7 @@
       "pack": "Paket att köpa",
       "selectPack": "Välj ett paket",
       "save": "Spara automatisk påfyllning",
-      "saved": "Inställningarna för automatisk påfyllning har sparats",
-      "saving": "Sparar…"
+      "saved": "Inställningarna för automatisk påfyllning har sparats"
     },
     "history": {
       "title": "Förbrukningshistorik",
@@ -427,6 +459,24 @@
       "empty": "Ingen förbrukning har registrerats ännu.",
       "loading": "Läser in…",
       "loadMore": "Läs in fler"
+    },
+    "status": {
+      "none": "Ingen",
+      "active": "Aktiv",
+      "trialing": "Provperiod",
+      "pastDue": "Betalning förfallen",
+      "canceled": "Uppsagd",
+      "unpaid": "Obetald"
+    },
+    "features": {
+      "chat": "Chatt",
+      "chatTitle": "Chattens titel",
+      "emailReplyAck": "Bekräftelse av e-postsvar",
+      "emailRuleClassifier": "Klassificering av e-postregler",
+      "opportunityDrafting": "Utkast till affärsmöjligheter",
+      "workflowInference": "Inferens i arbetsflöden",
+      "inventoryClassifier": "Lagerklassificering",
+      "documentAssist": "Dokumenthjälp"
     }
   },
   "communityEdition": {

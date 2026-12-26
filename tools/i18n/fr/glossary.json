@@ -2081,6 +2081,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})",
+      "Teams app ID URI",
+      "{{name}} (standard)",
       "true",
       "A4",
       "minutes",
@@ -2307,10 +2311,19 @@
       "Xcitium",
       "Segment",
       "Action1",
+      "Salesbuildr",
       "SHA-256",
       "Formats",
       "{{value}} h",
-      "Satisfaction"
+      "Satisfaction",
+      "Pool",
+      "Classification",
+      "Source inactive",
+      "Public",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "api",
@@ -2517,7 +2530,7 @@
       "^\\(Client\\)$",
       "^\\(?Standard\\)?$",
       "^1 service$",
-      "^Phase / Section$",
+      "^Phase / section$",
       "^Client \\*$",
       "^• (?:VPN|Wi-Fi)$"
     ],

@@ -264,7 +264,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
   return (
     <Card className="mb-4" id="draft-invoice-details-card">
       <CardHeader className="pb-4">
-        <CardTitle>{t('draftInvoiceDetails.title', { defaultValue: 'Invoice Details' })}</CardTitle>
+        <CardTitle>{t('draftInvoiceDetails.title', { defaultValue: 'Invoice details' })}</CardTitle>
         <CardDescription>
           {t('draftInvoiceDetails.description', { defaultValue: 'Edit draft invoice metadata before finalizing.' })}
         </CardDescription>
@@ -279,7 +279,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
         <div className="grid gap-4 md:grid-cols-2">
           <Input
             id="draft-invoice-number-input"
-            label={t('common.labels.invoiceNumber', { defaultValue: 'Invoice Number' })}
+            label={t('common.labels.invoiceNumber', { defaultValue: 'Invoice number' })}
             value={formState.invoiceNumber}
             onChange={(event) => {
               setFormState((current) => ({ ...current, invoiceNumber: event.target.value }));
@@ -304,12 +304,12 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
 
           <div className="space-y-1">
             <Label className="block mb-1" htmlFor="draft-invoice-date-input">
-              {t('common.labels.invoiceDate', { defaultValue: 'Invoice Date' })}
+              {t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
             </Label>
             <DatePicker
               id="draft-invoice-date-input"
-              label={t('common.labels.invoiceDate', { defaultValue: 'Invoice Date' })}
-              placeholder={t('common.labels.invoiceDate', { defaultValue: 'Invoice Date' })}
+              label={t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
+              placeholder={t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
               clearable
               className="w-full"
               value={dateFromString(formState.invoiceDate)}
@@ -321,12 +321,12 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
 
           <div className="space-y-1">
             <Label className="block mb-1" htmlFor="draft-due-date-input">
-              {t('common.labels.dueDate', { defaultValue: 'Due Date' })}
+              {t('common.labels.dueDate', { defaultValue: 'Due date' })}
             </Label>
             <DatePicker
               id="draft-due-date-input"
-              label={t('common.labels.dueDate', { defaultValue: 'Due Date' })}
-              placeholder={t('common.labels.dueDate', { defaultValue: 'Due Date' })}
+              label={t('common.labels.dueDate', { defaultValue: 'Due date' })}
+              placeholder={t('common.labels.dueDate', { defaultValue: 'Due date' })}
               clearable
               className="w-full"
               value={dateFromString(formState.dueDate)}
@@ -379,7 +379,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
                 onChange={(billingProfileId) =>
                   setFormState((current) => ({ ...current, billingProfileId }))
                 }
-                label={t('draftInvoiceDetails.labels.billingProfile', { defaultValue: 'Billing Profile' })}
+                label={t('draftInvoiceDetails.labels.billingProfile', { defaultValue: 'Billing profile' })}
                 unassignedLabel={t('draftInvoiceDetails.labels.billingProfileDefault', {
                   defaultValue: "The client's default profile",
                 })}
@@ -418,8 +418,8 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
           disabled={!hasChanges || isSaving}
         >
           {isSaving
-            ? t('draftInvoiceDetails.actions.saving', { defaultValue: 'Saving...' })
-            : t('common.actions.save', { defaultValue: 'Save' })}
+            ? t('common:actions.saving')
+            : t('common:actions.saveChanges')}
         </Button>
       </CardFooter>
     </Card>

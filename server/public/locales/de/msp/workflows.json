@@ -424,6 +424,7 @@
       "typeMismatches": "Typkonflikte",
       "typeMismatchLine": "{{field}}: Ereignis {{eventType}} vs. Workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Das gewählte Ereignis ({{selectedEventType}}) stimmt möglicherweise nicht mit dem Auslöser dieses Workflows ({{triggerEventName}}) überein. ",
+      "noTriggerEvent": "keiner",
       "matchOptional": "Schemareferenzen stimmen überein; Auslöserzuordnung wird angewendet (optional).",
       "matchIdentity": "Schemareferenzen stimmen überein; Identitätszuordnung wird verwendet (keine Zuordnung erforderlich).",
       "diffWillApply": "Schemareferenzen weichen ab ({{eventSchemaRef}} → {{payloadSchemaRef}}); Auslöserzuordnung wird angewendet.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "Die Ausführung konnte nicht gestartet werden",
       "launchFailedDescription": "Die Ausführung wurde aufgezeichnet und als fehlgeschlagen markiert. Öffnen Sie sie, um den Fehler zu sehen.",
       "genericTitle": "Die Ausführung wurde nicht gestartet",
+      "missingRunId": "Der Server hat für die gestartete Ausführung keine Ausführungs-ID zurückgegeben.",
       "technicalDetails": "Technische Details"
     },
     "startProgress": "Verbindung zur Workflow-Engine wird hergestellt…",
@@ -556,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Ereignisname",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Ereignisname…",
       "correlationKeyLabel": "Korrelationsschlüssel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsschlüssel…",
       "statusLabel": "Status",
       "fromLabel": "Von",
       "toLabel": "Bis",
@@ -724,7 +726,6 @@
     "toolbar": {
       "newWorkflow": "Neuer Workflow",
       "saveDraft": "Entwurf speichern",
-      "saving": "Wird gespeichert...",
       "publish": "Veröffentlichen",
       "publishing": "Wird veröffentlicht...",
       "run": "Ausführen",
@@ -838,8 +839,10 @@
       "statusAgeRepeatEvery": "Wiederholen alle (Tage)",
       "statusAgeNoActivity": "Nur wenn in dieser Zeit keine Aktivität (Kommentare oder Änderungen durch Personen) stattgefunden hat",
       "statusAgeSummary": "Läuft täglich um {{time}} ({{timezone}}) für jedes Ticket, das die festgelegte Anzahl von Tagen im gewählten Status war",
-      "saving": "Wird gespeichert...",
-      "saveSettings": "Einstellungen speichern"
+      "saveSettings": "Einstellungen speichern",
+      "eventCategoryOther": "Sonstige",
+      "eventCategoryUnknown": "Unbekanntes Ereignis",
+      "unknownEventOption": "Unbekanntes Ereignis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Schreibgeschützter Zugriff: Schrittbearbeitung ist deaktiviert.",
@@ -1030,6 +1033,30 @@
         "label": "Verknüpfungs-Namespaces auflisten",
         "description": "Von diesem Mandanten verwendete Workflow-Entitätsverknüpfungs-Namespaces auflisten."
       },
+      "assets.get_maintenance": {
+        "label": "Asset-Wartung abrufen",
+        "description": "Wartungsplan und Vorgang über Plan, Vorgang oder verknüpftes Ticket finden."
+      },
+      "assets.create_maintenance_ticket": {
+        "label": "Asset-Wartungsticket erstellen",
+        "description": "Ein Ticket für einen offenen Wartungsvorgang erstellen und verknüpfen."
+      },
+      "assets.complete_maintenance": {
+        "label": "Asset-Wartung abschließen",
+        "description": "Wartung dokumentieren und den nächsten Vorgang öffnen."
+      },
+      "assets.skip_maintenance": {
+        "label": "Asset-Wartung überspringen",
+        "description": "Einen Vorgang mit Begründung überspringen und den nächsten öffnen."
+      },
+      "assets.set_maintenance_paused": {
+        "label": "Asset-Wartung pausieren oder fortsetzen",
+        "description": "Einen Wartungsplan pausieren oder fortsetzen."
+      },
+      "assets.find": {
+        "label": "Assets suchen",
+        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
+      },
       "ai": {
         "infer": {
           "label": "Strukturierte Ausgabe ableiten",
@@ -1083,30 +1110,6 @@
           "label": "Verknüpfungs-Namespaces auflisten",
           "description": "Namespaces für Workflow-Entitätsverknüpfungen auflisten, die von diesem Mandanten verwendet werden."
         }
-      },
-      "assets.get_maintenance": {
-        "label": "Asset-Wartung abrufen",
-        "description": "Wartungsplan und Vorgang über Plan, Vorgang oder verknüpftes Ticket finden."
-      },
-      "assets.create_maintenance_ticket": {
-        "label": "Asset-Wartungsticket erstellen",
-        "description": "Ein Ticket für einen offenen Wartungsvorgang erstellen und verknüpfen."
-      },
-      "assets.complete_maintenance": {
-        "label": "Asset-Wartung abschließen",
-        "description": "Wartung dokumentieren und den nächsten Vorgang öffnen."
-      },
-      "assets.skip_maintenance": {
-        "label": "Asset-Wartung überspringen",
-        "description": "Einen Vorgang mit Begründung überspringen und den nächsten öffnen."
-      },
-      "assets.set_maintenance_paused": {
-        "label": "Asset-Wartung pausieren oder fortsetzen",
-        "description": "Einen Wartungsplan pausieren oder fortsetzen."
-      },
-      "assets.find": {
-        "label": "Assets suchen",
-        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
       }
     },
     "validation": {
@@ -1450,7 +1453,8 @@
       "mapDataFromPrefix": "Ordnen Sie Daten aus",
       "mapDataFromSuffix": "der Workflow-Eingabe zu.",
       "viewSchema": "Schema anzeigen",
-      "viewEffective": "Wirksames Schema anzeigen"
+      "viewEffective": "Wirksames Schema anzeigen",
+      "moreIssues": "+{{count}} weitere"
     },
     "schemaSettings": {
       "lockVersion": "Schemaversion sperren",
@@ -1487,7 +1491,10 @@
       "publishedSnapshotMissing": "Der veröffentlichte Schema-Snapshot fehlt; die aktuelle Ausgabe der Schema-Registry wird angezeigt.",
       "publishedLoadFailed": "Das veröffentlichte Schema konnte nicht geladen werden.",
       "noPublishedSnapshot": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert.",
-      "noPublishedSnapshotWithRef": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Die Schemavorschau ist verfügbar, sobald das Schema geladen ist.",
+      "unknownSchema": "{{schema}} (unbekannt)",
+      "moreFields": "+{{count}} weitere"
     },
     "expression": {
       "insertField": "Feld einfügen",
@@ -1512,7 +1519,12 @@
       "copyPath": "{{path}} kopieren",
       "copied": "Kopiert!",
       "noPreviousSteps": "Keine vorherigen Schritte mit konfigurierter Option „Ergebnis speichern als“",
-      "globals": "Globale Variablen"
+      "globals": "Globale Variablen",
+      "transformedObject": "Ausgabe des transformierten Objekts",
+      "environmentVariables": "Umgebungsvariablen",
+      "workflowSecrets": "Workflow-Geheimnisse",
+      "caughtErrorStep": "Von diesem Try/Catch abgefangener Fehler",
+      "caughtErrorOption": "error (von diesem Try/Catch abgefangen)"
     },
     "logoAlt": "Workflow-Editor-Logo",
     "nodes": {
@@ -1736,7 +1748,9 @@
       "client": "Kunde auswählen",
       "contact": "Kontakt auswählen",
       "user": "Benutzer auswählen",
-      "userOrTeam": "Benutzer oder Team auswählen"
+      "userOrTeam": "Benutzer oder Team auswählen",
+      "field": "{{field}} auswählen",
+      "users": "Benutzer auswählen"
     },
     "errors": {
       "loadTicket": "Ticket konnte nicht geladen werden",
@@ -1763,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Wählen Sie zuerst eine feste Tafel, um Unterkategorien zu laden.",
         "category_id": "Wählen Sie zuerst eine feste Kategorie, um Unterkategorien zu laden."
+      },
+      "project-phase": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden."
+        }
+      },
+      "project-task": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+        "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+        "target_phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+          "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+        "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+        "target_phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+          "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden."
+        }
       }
     },
     "ticketNoMatches": "Keine Tickets gefunden. Versuchen Sie die Ticketnummer (z. B. 1122) oder Wörter aus dem Titel.",
@@ -1775,7 +1816,9 @@
       "noEndDate": "Kein Enddatum",
       "warrantyEndsOn": "Garantie endet am {{date}}",
       "noWarrantyEnd": "Kein Garantieende",
-      "anyBoardStatus": "{{name}} (beliebiges Board)"
+      "anyBoardStatus": "{{name}} (beliebiges Board)",
+      "user": "Benutzer: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle Kunden werden angezeigt",
@@ -1948,7 +1991,13 @@
     "toggleLabel": "Ausgabe speichern",
     "placeholder": "z. B. ticketDefaults",
     "copyPathTitle": "Vollständigen Pfad kopieren",
-    "accessibleAs": "Verfügbar als:"
+    "accessibleAs": "Verfügbar als:",
+    "validation": {
+      "reservedName": "„{{name}}“ ist ein reservierter Variablenname",
+      "pointerField": "JSON-Pointer-Speicherpfade müssen auf ein Payload-Feld verweisen",
+      "pathShape": "Der Ausgabepfad muss ein Variablenname oder ein Pfad mit Bereich wie payload.result sein",
+      "segmentNames": "Pfadsegmente sollten mit einem Buchstaben beginnen und nur Buchstaben, Zahlen und Unterstriche enthalten"
+    }
   },
   "aiSchemaSection": {
     "heading": "KI-Antwortformat",
@@ -2001,7 +2050,17 @@
       "noCodeBlock": "Referenzen können nicht in Codeblöcken eingefügt werden. Bewegen Sie den Cursor in einen anderen Block und versuchen Sie es erneut."
     },
     "placeholder": "Markdown-Text verfassen…",
-    "referenceHint": "Referenzen werden als Inline-Chips dargestellt und als workflow-sichere Referenzknoten gespeichert."
+    "referenceHint": "Referenzen werden als Inline-Chips dargestellt und als workflow-sichere Referenzknoten gespeichert.",
+    "blockTypes": {
+      "paragraph": "Absatz",
+      "heading1": "Überschrift 1",
+      "heading2": "Überschrift 2",
+      "heading3": "Überschrift 3",
+      "bulletList": "Aufzählung",
+      "numberedList": "Nummerierte Liste",
+      "quote": "Blockzitat",
+      "codeBlock": "Codeblock"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2025,7 +2084,15 @@
     "emptyActivePrompt": "Neue Schritte kommen hierhin. Wählen Sie einen aus der Palette.",
     "stepCount": "({{count}} Schritte)",
     "stepCount_few": "({{count}} Schritte)",
-    "stepCount_many": "({{count}} Schritte)"
+    "stepCount_many": "({{count}} Schritte)",
+    "summary": {
+      "iterateAs": "durchlaufen als",
+      "catchAs": "abfangen als",
+      "filters": "Filter: {{total}}",
+      "timeout": "Zeitlimit: {{ms}} ms",
+      "waitFor": "für {{duration}}",
+      "untilExpression": "bis zum Ausdruck"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Ausdruckseditor",
@@ -2087,12 +2154,669 @@
         }
       },
       "functionsHeading": "Funktionen",
-      "transformsPointer": "Für aufwendigere Textverarbeitung fügen Sie stattdessen einen Transform-Schritt hinzu: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace und mehr. Suchen Sie in der Palette nach „text“ oder „regex“."
+      "transformsPointer": "Für aufwendigere Textverarbeitung fügen Sie stattdessen einen Transform-Schritt hinzu: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace und mehr. Suchen Sie in der Palette nach „text“ oder „regex“.",
+      "functions": {
+        "nowIso": "Aktueller Zeitstempel als ISO-8601-Zeichenfolge.",
+        "coalesce": "Erstes Argument, das weder null noch undefined ist, sonst null.",
+        "len": "Länge einer Zeichenfolge oder eines Arrays; 0 für alles andere.",
+        "toString": "Zeichenfolgenform eines beliebigen Werts; leere Zeichenfolge bei null/undefined.",
+        "append": "Hängt Werte an eine Liste an. Listen, die kein Array sind, werden umschlossen ([] bei null/undefined); Array-Werte werden einzeln angefügt.",
+        "contains": "Wahr, wenn text den Wert part enthält (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "containsCI": "Wahr, wenn text vorhanden ist und part enthält, ohne Beachtung der Groß-/Kleinschreibung.",
+        "notContainsCI": "Wahr, wenn text vorhanden ist und part nicht enthält, ohne Beachtung der Groß-/Kleinschreibung.",
+        "startsWith": "Wahr, wenn text mit prefix beginnt (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "endsWith": "Wahr, wenn text mit suffix endet (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "notContains": "Wahr, sofern text den Wert part nicht enthält (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element part enthält.",
+        "notStartsWith": "Wahr, sofern text nicht mit prefix beginnt (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element mit prefix beginnt.",
+        "notEndsWith": "Wahr, sofern text nicht mit suffix endet (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element mit suffix endet.",
+        "lower": "Text in Kleinbuchstaben; leere Zeichenfolge bei null/undefined. Verwenden Sie dies für Vergleiche ohne Beachtung der Groß-/Kleinschreibung.",
+        "upper": "Text in Großbuchstaben; leere Zeichenfolge bei null/undefined.",
+        "truncate": "Text, auf höchstens length Zeichen gekürzt; endet auf „...“ (oder Ihre eigene Endung), wenn er gekürzt wurde. Leere Zeichenfolge bei null/undefined.",
+        "substring": "Teil des Textes ab start (0 ist das erste Zeichen; negative Werte zählen vom Ende), höchstens length Zeichen. Leere Zeichenfolge bei null/undefined."
+      }
     },
     "preview": {
       "title": "Vorschau mit Beispieldaten",
       "emptyResult": "(leer)",
       "cannotPreview": "Noch keine Vorschau möglich: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflow-Status",
+      "traceId": "Trace-ID",
+      "tags": "Workflow-Tags"
+    },
+    "errorFields": {
+      "message": "Was schiefgelaufen ist",
+      "code": "Fehlercode der fehlgeschlagenen Aktion, z. B. NOT_FOUND",
+      "category": "Art des Fehlers, z. B. ActionError oder ValidationError",
+      "nodePath": "Welcher Schritt fehlgeschlagen ist",
+      "at": "Wann der Fehler auftrat (ISO 8601)",
+      "details": "Weitere Details der fehlgeschlagenen Aktion"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Workflow-Eingabedaten",
+          "documentation": "Zugriff auf die Workflow-Nutzdaten (Auslöserdaten)"
+        },
+        "event": {
+          "detail": "Eingehendes Ereignis",
+          "documentation": "Zugriff auf das eingehende Auslöserereignis (verwenden Sie event.payload für die Quellnutzdaten)"
+        },
+        "vars": {
+          "detail": "Workflow-Variablen",
+          "documentation": "Zugriff auf Variablen, die in vorherigen Schritten gesetzt wurden"
+        },
+        "meta": {
+          "detail": "Workflow-Metadaten",
+          "documentation": "Zugriff auf Workflow-Metadaten (state, traceId usw.)"
+        },
+        "error": {
+          "detail": "Abgefangener Fehler",
+          "documentation": "Zugriff auf den in einem Try/Catch-Block abgefangenen Fehler"
+        },
+        "forEachItem": {
+          "detail": "forEach-Element",
+          "documentation": "Aktuelles Element der forEach-Iteration"
+        },
+        "forEachIndex": {
+          "detail": "forEach-Index",
+          "documentation": "Aktueller Index der forEach-Iteration"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Boolescher Wert true"
+        },
+        "false": {
+          "detail": "Boolescher Wert false"
+        },
+        "null": {
+          "detail": "Nullwert"
+        },
+        "and": {
+          "detail": "Logisches UND",
+          "documentation": "Logischer UND-Operator: `a and b` gibt true zurück, wenn beide Werte als wahr gelten"
+        },
+        "or": {
+          "detail": "Logisches ODER",
+          "documentation": "Logischer ODER-Operator: `a or b` gibt true zurück, wenn mindestens einer der Werte als wahr gilt"
+        },
+        "not": {
+          "detail": "Logisches NICHT",
+          "documentation": "Logischer NICHT-Operator: `not a` gibt true zurück, wenn a als falsch gilt"
+        },
+        "in": {
+          "detail": "Zugehörigkeitsprüfung",
+          "documentation": "Zugehörigkeitsoperator: `a in b` gibt true zurück, wenn a im Array b enthalten ist"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternärer Bedingungsausdruck",
+          "documentation": "Bedingter Ausdruck: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hilfsfunktion für Nullwert-Ersatz",
+          "documentation": "Gibt über eine zur Laufzeit zugelassene Hilfsfunktion den ersten Wert zurück, der weder null noch undefined ist"
+        },
+        "append": {
+          "detail": "Wert(e) an Liste anhängen",
+          "documentation": "Hängt über eine Laufzeit-Hilfsfunktion einen Wert oder eine Liste an eine bestehende Liste an"
+        },
+        "stringTemplate": {
+          "detail": "Zeichenfolgenverkettung",
+          "documentation": "Zeichenfolgen und Werte verketten"
+        },
+        "arrayIndex": {
+          "detail": "Auf Array-Element zugreifen",
+          "documentation": "Über den Index auf ein Element eines Arrays zugreifen"
+        },
+        "arrayFilter": {
+          "detail": "Array mit einem Ausdruck filtern",
+          "documentation": "Array anhand eines Prädikatsausdrucks filtern"
+        },
+        "objectConstruct": {
+          "detail": "Objekt erstellen",
+          "documentation": "Neues Objektliteral erstellen"
+        },
+        "dateNow": {
+          "detail": "Aktueller Zeitstempel",
+          "documentation": "Aktuelles Datum und aktuelle Uhrzeit über eine Laufzeit-Hilfsfunktion als ISO-Zeichenfolge abrufen"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Zu durchsuchender Text",
+          "part": "Gesuchter Text"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Zu durchsuchender Text",
+          "part": "Gesuchter Text"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Zu durchsuchender Text",
+          "part": "Gesuchter Text"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "prefix": "Erwarteter Anfang"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "suffix": "Erwartetes Ende"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "part": "Text, der nicht vorkommen darf"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "prefix": "Unzulässiger Anfang"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "suffix": "Unzulässiges Ende"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Zu konvertierender Text"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Zu konvertierender Text"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Zu kürzender Text",
+          "length": "Maximale Zeichenanzahl einschließlich Endung",
+          "ending": "Wird beim Kürzen des Textes angehängt; Standard: \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Quelltext",
+          "start": "Erstes Zeichen, ab 0; negative Werte zählen vom Ende",
+          "length": "Anzahl der Zeichen; bei fehlender Angabe der restliche Text"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Liste, an die angehängt wird",
+          "value": "Anzuhängender Wert oder anzuhängende Werteliste"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Erster zu prüfender Wert",
+          "value2": "Ersatzwert",
+          "rest": "Weitere Ersatzwerte"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Wert, dessen Länge ermittelt wird"
+        }
+      },
+      "string": {
+        "description": "Konvertiert einen Wert in eine Zeichenfolge",
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "length": {
+        "description": "Gibt die Länge einer Zeichenfolge zurück",
+        "params": {
+          "str": "Zeichenfolge, deren Länge ermittelt wird"
+        }
+      },
+      "substringBefore": {
+        "description": "Gibt die Teilzeichenfolge vor dem ersten Vorkommen von chars zurück",
+        "params": {
+          "str": "Quellzeichenfolge",
+          "chars": "Gesuchtes Trennzeichen"
+        }
+      },
+      "substringAfter": {
+        "description": "Gibt die Teilzeichenfolge nach dem ersten Vorkommen von chars zurück",
+        "params": {
+          "str": "Quellzeichenfolge",
+          "chars": "Gesuchtes Trennzeichen"
+        }
+      },
+      "uppercase": {
+        "description": "Wandelt eine Zeichenfolge in Großbuchstaben um",
+        "params": {
+          "str": "Zu konvertierende Zeichenfolge"
+        }
+      },
+      "lowercase": {
+        "description": "Wandelt eine Zeichenfolge in Kleinbuchstaben um",
+        "params": {
+          "str": "Zu konvertierende Zeichenfolge"
+        }
+      },
+      "trim": {
+        "description": "Entfernt führende und nachgestellte Leerraumzeichen",
+        "params": {
+          "str": "Zeichenfolge, deren führende und nachgestellte Leerraumzeichen entfernt werden"
+        }
+      },
+      "pad": {
+        "description": "Füllt eine Zeichenfolge auf die angegebene Breite auf",
+        "params": {
+          "str": "Aufzufüllende Zeichenfolge",
+          "width": "Zielbreite (negativ zum Auffüllen von links)",
+          "char": "Füllzeichen (Standard: Leerzeichen)"
+        }
+      },
+      "split": {
+        "description": "Teilt eine Zeichenfolge in ein Array aus Teilzeichenfolgen auf",
+        "params": {
+          "str": "Aufzuteilende Zeichenfolge",
+          "separator": "Trennmuster",
+          "limit": "Maximale Anzahl der Aufteilungen"
+        }
+      },
+      "join": {
+        "description": "Verbindet Array-Elemente zu einer Zeichenfolge",
+        "params": {
+          "array": "Array, dessen Elemente verbunden werden",
+          "separator": "Trennzeichen zwischen Elementen (Standard: leer)"
+        }
+      },
+      "replace": {
+        "description": "Ersetzt Vorkommen von pattern durch replacement",
+        "params": {
+          "str": "Quellzeichenfolge",
+          "pattern": "Gesuchtes Muster",
+          "replacement": "Ersatztext",
+          "limit": "Maximale Anzahl der Ersetzungen"
+        }
+      },
+      "match": {
+        "description": "Gibt ein Array der Treffer für das Muster zurück",
+        "params": {
+          "str": "Zu durchsuchende Zeichenfolge",
+          "pattern": "Muster des regulären Ausdrucks",
+          "limit": "Maximale Anzahl der Treffer"
+        }
+      },
+      "number": {
+        "description": "Konvertiert einen Wert in eine Zahl",
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "abs": {
+        "description": "Gibt den Absolutwert zurück",
+        "params": {
+          "number": "Die Zahl"
+        }
+      },
+      "floor": {
+        "description": "Rundet auf die nächste ganze Zahl ab",
+        "params": {
+          "number": "Zu rundende Zahl"
+        }
+      },
+      "ceil": {
+        "description": "Rundet auf die nächste ganze Zahl auf",
+        "params": {
+          "number": "Zu rundende Zahl"
+        }
+      },
+      "round": {
+        "description": "Rundet auf die angegebene Genauigkeit",
+        "params": {
+          "number": "Zu rundende Zahl",
+          "precision": "Nachkommastellen (Standard: 0)"
+        }
+      },
+      "power": {
+        "description": "Gibt base hoch exponent zurück",
+        "params": {
+          "base": "Die Basiszahl",
+          "exponent": "Der Exponent"
+        }
+      },
+      "sqrt": {
+        "description": "Gibt die Quadratwurzel zurück",
+        "params": {
+          "number": "Die Zahl"
+        }
+      },
+      "random": {
+        "description": "Gibt eine Zufallszahl zwischen 0 und 1 zurück"
+      },
+      "formatNumber": {
+        "description": "Formatiert eine Zahl anhand einer Formatzeichenfolge",
+        "params": {
+          "number": "Zu formatierende Zahl",
+          "picture": "Formatmuster",
+          "options": "Formatierungsoptionen"
+        }
+      },
+      "count": {
+        "description": "Gibt die Anzahl der Elemente eines Arrays zurück",
+        "params": {
+          "array": "Array, dessen Elemente gezählt werden"
+        }
+      },
+      "sum": {
+        "description": "Gibt die Summe der numerischen Array-Elemente zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "max": {
+        "description": "Gibt den größten Wert eines Arrays zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "min": {
+        "description": "Gibt den kleinsten Wert eines Arrays zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "average": {
+        "description": "Gibt den Durchschnitt der numerischen Array-Elemente zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "reverse": {
+        "description": "Kehrt die Reihenfolge der Array-Elemente um",
+        "params": {
+          "array": "Array, dessen Reihenfolge umgekehrt wird"
+        }
+      },
+      "shuffle": {
+        "description": "Ordnet Array-Elemente zufällig neu an",
+        "params": {
+          "array": "Array, dessen Elemente zufällig neu angeordnet werden"
+        }
+      },
+      "sort": {
+        "description": "Sortiert Array-Elemente",
+        "params": {
+          "array": "Zu sortierendes Array",
+          "function": "Vergleichsfunktion"
+        }
+      },
+      "distinct": {
+        "description": "Gibt die Werte eines Arrays ohne Duplikate zurück",
+        "params": {
+          "array": "Array, dessen Duplikate entfernt werden"
+        }
+      },
+      "zip": {
+        "description": "Führt mehrere Arrays elementweise zusammen",
+        "params": {
+          "arrays": "Elementweise zusammenzuführende Arrays"
+        }
+      },
+      "keys": {
+        "description": "Gibt ein Array mit Objektschlüsseln zurück",
+        "params": {
+          "object": "Das Objekt"
+        }
+      },
+      "lookup": {
+        "description": "Gibt den Wert zu einem Schlüssel in einem Objekt zurück",
+        "params": {
+          "object": "Zu durchsuchendes Objekt",
+          "key": "Gesuchter Schlüssel"
+        }
+      },
+      "spread": {
+        "description": "Konvertiert ein Objekt in ein Array aus Schlüssel-Wert-Paaren",
+        "params": {
+          "object": "In Schlüssel-Wert-Paare aufzuteilendes Objekt"
+        }
+      },
+      "merge": {
+        "description": "Führt ein Array aus Objekten zu einem einzigen Objekt zusammen",
+        "params": {
+          "array": "Array mit zusammenzuführenden Objekten"
+        }
+      },
+      "sift": {
+        "description": "Filtert Objekteigenschaften anhand einer Prädikatsfunktion",
+        "params": {
+          "object": "Zu filterndes Objekt",
+          "function": "Prädikatsfunktion"
+        }
+      },
+      "each": {
+        "description": "Wendet eine Funktion auf jedes Schlüssel-Wert-Paar an",
+        "params": {
+          "object": "Zu durchlaufendes Objekt",
+          "function": "Anzuwendende Funktion"
+        }
+      },
+      "boolean": {
+        "description": "Konvertiert einen Wert in einen booleschen Wert",
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "not": {
+        "description": "Gibt die logische Negation eines Werts zurück",
+        "params": {
+          "value": "Zu negierender Wert"
+        }
+      },
+      "exists": {
+        "description": "Gibt true zurück, wenn der Wert vorhanden ist (nicht undefined)",
+        "params": {
+          "value": "Zu prüfender Wert"
+        }
+      },
+      "now": {
+        "description": "Gibt den aktuellen Zeitstempel in Millisekunden oder formatiert zurück",
+        "params": {
+          "picture": "Formatmuster",
+          "timezone": "Zeitzone"
+        }
+      },
+      "millis": {
+        "description": "Gibt den aktuellen Zeitstempel in Millisekunden zurück"
+      },
+      "fromMillis": {
+        "description": "Konvertiert Millisekunden in eine formatierte Datumszeichenfolge",
+        "params": {
+          "millis": "Zeitstempel in Millisekunden",
+          "picture": "Formatmuster",
+          "timezone": "Zeitzone"
+        }
+      },
+      "toMillis": {
+        "description": "Wandelt eine Datumszeichenfolge in Millisekunden um",
+        "params": {
+          "timestamp": "Zu verarbeitende Datumszeichenfolge",
+          "picture": "Formatmuster"
+        }
+      },
+      "map": {
+        "description": "Wendet eine Funktion auf jedes Element an und gibt ein neues Array zurück",
+        "params": {
+          "array": "Array, auf dessen Elemente die Funktion angewendet wird",
+          "function": "Anzuwendende Funktion"
+        }
+      },
+      "filter": {
+        "description": "Filtert Array-Elemente anhand einer Prädikatsfunktion",
+        "params": {
+          "array": "Zu filterndes Array",
+          "function": "Prädikatsfunktion"
+        }
+      },
+      "reduce": {
+        "description": "Reduziert ein Array auf einen einzelnen Wert",
+        "params": {
+          "array": "Zu reduzierendes Array",
+          "function": "Reduktionsfunktion",
+          "init": "Anfangswert"
+        }
+      },
+      "single": {
+        "description": "Gibt das einzige passende Element zurück oder löst einen Fehler aus",
+        "params": {
+          "array": "Zu durchsuchendes Array",
+          "function": "Prädikatsfunktion"
+        }
+      },
+      "type": {
+        "description": "Gibt den Typ eines Werts als Zeichenfolge zurück",
+        "params": {
+          "value": "Zu prüfender Wert"
+        }
+      },
+      "assert": {
+        "description": "Löst einen Fehler aus, wenn condition falsch ist",
+        "params": {
+          "condition": "Zu prüfende Bedingung",
+          "message": "Fehlermeldung"
+        }
+      },
+      "error": {
+        "description": "Löst einen Fehler mit der angegebenen Meldung aus",
+        "params": {
+          "message": "Fehlermeldung"
+        }
+      },
+      "eval": {
+        "description": "Wertet eine Zeichenfolge mit einem JSONata-Ausdruck aus",
+        "params": {
+          "expr": "Auszuwertender Ausdruck",
+          "context": "Auswertungskontext"
+        }
+      },
+      "uuid": {
+        "description": "Generiert eine UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Kodiert eine Zeichenfolge für URLs",
+        "params": {
+          "str": "Zu kodierende Zeichenfolge"
+        }
+      },
+      "decodeUrl": {
+        "description": "Dekodiert eine URL-kodierte Zeichenfolge",
+        "params": {
+          "str": "Zu dekodierende Zeichenfolge"
+        }
+      },
+      "base64encode": {
+        "description": "Kodiert eine Zeichenfolge mit Base64",
+        "params": {
+          "str": "Zu kodierende Zeichenfolge"
+        }
+      },
+      "base64decode": {
+        "description": "Dekodiert eine Base64-Zeichenfolge",
+        "params": {
+          "str": "Zu dekodierende Base64-Zeichenfolge"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Beispiele:",
+      "optional": "(optional)",
+      "returns": "Rückgabewert:",
+      "parameters": "Parameter:",
+      "properties": "Eigenschaften:",
+      "payload": {
+        "summary": "Workflow-Eingabedaten (Auslöser-Nutzdaten).",
+        "usage": "Greifen Sie über die Punktnotation auf Felder zu: `payload.fieldName`",
+        "unavailable": "**payload** ist in diesem Kontext nicht verfügbar.",
+        "useEvent": "Verwenden Sie stattdessen `event.payload`."
+      },
+      "event": {
+        "summary": "Eingehendes Auslöserereignis.",
+        "usage": "Die Quellnutzdaten befinden sich unter `event.payload`."
+      },
+      "vars": {
+        "summary": "Workflow-Variablen, die in vorherigen Schritten gesetzt wurden.",
+        "usage": "Jeder Schritt mit `saveAs` erstellt eine Variable, auf die Sie hier zugreifen können."
+      },
+      "meta": {
+        "state": "Aktueller Workflow-Status",
+        "traceId": "Trace-ID",
+        "summary": "Workflow-Metadaten."
+      },
+      "error": {
+        "summary": "Der von diesem Try/Catch abgefangene Fehler.",
+        "onlyInCatch": "(nur in Catch-Blöcken verfügbar)",
+        "object": "Das abgefangene Fehlerobjekt."
+      },
+      "forEach": {
+        "item": "Aktuelles Element der forEach-Schleife.",
+        "index": "Aktueller Index der forEach-Schleife (beginnend bei 0)."
+      },
+      "items": "Elemente:",
+      "values": "Werte:",
+      "operators": {
+        "and": {
+          "summary": "Logischer UND-Operator.",
+          "usage": "`a and b` gibt `true` zurück, wenn sowohl `a` als auch `b` als wahr gelten."
+        },
+        "or": {
+          "summary": "Logischer ODER-Operator.",
+          "usage": "`a or b` gibt `true` zurück, wenn mindestens einer der Werte `a` oder `b` als wahr gilt."
+        },
+        "not": {
+          "summary": "Logischer NICHT-Operator.",
+          "usage": "`not a` gibt `true` zurück, wenn `a` als falsch gilt."
+        },
+        "in": {
+          "summary": "Zugehörigkeitsoperator.",
+          "usage": "`a in b` gibt `true` zurück, wenn `a` im Array `b` enthalten ist."
+        }
+      },
+      "literals": {
+        "true": "Boolesches Literal für den Wahrheitswert wahr.",
+        "false": "Boolesches Literal für den Wahrheitswert falsch.",
+        "null": "Null-Literal, das das Fehlen eines Werts darstellt."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Unerwartete schließende Klammer '{{bracket}}'",
+      "mismatchedBrackets": "Nicht übereinstimmende Klammern: '{{expected}}' erwartet, aber '{{found}}' gefunden",
+      "unclosedBracket": "Nicht geschlossene Klammer '{{bracket}}'",
+      "unterminatedString": "Nicht abgeschlossenes Zeichenfolgenliteral",
+      "unknownFunction": "Unbekannte Funktion '{{name}}'",
+      "unknownFunctionSuggestion": "Unbekannte Funktion '{{name}}'. Meinten Sie '{{suggestion}}'?",
+      "unexpectedCharacter": "Unerwartetes Zeichen '{{character}}'",
+      "unknownIdentifierSuggestion": "Unbekannter Bezeichner '{{name}}'. Meinten Sie '{{suggestion}}'?",
+      "pathNotFound": "Pfad '{{path}}' nicht im Schema gefunden"
     }
   },
   "sourceDataTree": {
@@ -2146,7 +2870,7 @@
     "askAi": {
       "ariaLabel": "KI um Transformationshilfe bitten",
       "title": "KI fragen",
-      "shortcutHint": "Quick Ask für Transformationshilfe öffnen"
+      "shortcutHint": "„Schnelle Frage“ für Transformationshilfe öffnen"
     },
     "applySuggestions": "Vorschläge anwenden ({{count}})",
     "applySuggestionTitle": "Vorschlag anwenden: {{sourcePath}}",
@@ -2173,7 +2897,24 @@
     },
     "primitiveList": {
       "placeholder": "Ein Wert pro Zeile oder kommagetrennt eingeben",
-      "helperText": "Verwenden Sie Zeilenumbruch, Komma oder Semikolon als Trennzeichen."
+      "helperText": "Verwenden Sie Zeilenumbruch, Komma oder Semikolon als Trennzeichen.",
+      "errors": {
+        "number": "Element {{index}} ist keine gültige Zahl",
+        "integer": "Element {{index}} muss eine ganze Zahl sein",
+        "minimum": "Element {{index}} muss >= {{value}} sein",
+        "maximum": "Element {{index}} muss <= {{value}} sein",
+        "boolean": "Element {{index}} muss true/false sein",
+        "email": "Element {{index}} ist keine gültige E-Mail-Adresse",
+        "minLength_one": "Element {{index}} muss mindestens {{count}} Zeichen lang sein",
+        "minLength_other": "Element {{index}} muss mindestens {{count}} Zeichen lang sein",
+        "maxLength_one": "Element {{index}} darf höchstens {{count}} Zeichen lang sein",
+        "maxLength_other": "Element {{index}} darf höchstens {{count}} Zeichen lang sein",
+        "pattern": "Element {{index}} entspricht nicht dem erforderlichen Format",
+        "minItems_one": "Mindestens {{count}} Wert erforderlich",
+        "minItems_other": "Mindestens {{count}} Werte erforderlich",
+        "maxItems_one": "Höchstens {{count}} Wert zulässig",
+        "maxItems_other": "Höchstens {{count}} Werte zulässig"
+      }
     },
     "structuredGroup": {
       "collapseAria": "{{title}} einklappen",
@@ -2246,7 +2987,14 @@
     "partialMatchSuffix": "(ähnlicher Name: vor der Verwendung prüfen)",
     "kindMatchSuffix": "(gleiche Art von Datensatz)",
     "kindMatchSuffixAn": "(auch {{kind}})",
-    "kindMatchSuffixA": "(auch {{kind}})"
+    "kindMatchSuffixA": "(auch {{kind}})",
+    "compatibility": {
+      "exact": "Exakte Übereinstimmung",
+      "coercible": "Kann konvertiert werden",
+      "incompatible": "Inkompatible Typen",
+      "unknown": "Unbekannte Kompatibilität",
+      "unknownType": "unbekannt"
+    }
   },
   "schemaReference": {
     "selectAction": "Wählen Sie eine Aktion, um ihr Eingabe-/Ausgabeschema anzuzeigen",
@@ -2268,7 +3016,8 @@
     "copyAllPaths": "Alle Pfade kopieren",
     "copyAllPathsTitle": "Alle Feldpfade kopieren",
     "copied": "Kopiert!",
-    "pathsCopied": "{{count}} Pfade kopiert",
+    "pathsCopied_one": "{{count}} Pfad kopiert",
+    "pathsCopied_other": "{{count}} Pfade kopiert",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Werte: {{list}}{{suffix}}",
@@ -2364,7 +3113,6 @@
     },
     "actions": {
       "replay": "Wiederholen",
-      "cancel": "Abbrechen",
       "refresh": "Aktualisieren"
     },
     "status": {
@@ -2531,9 +3279,6 @@
     "lastRefreshed": "Zuletzt aktualisiert {{time}}",
     "navigation": {
       "backToRuns": "← Zurück zu den Workflow-Ausführungen",
-      "breadcrumbLabel": "Ausführungsort",
-      "workflows": "Workflows",
-      "runs": "Ausführungen",
       "currentRunOf": "Ausführung von {{workflow}}",
       "currentRun": "Ausführung {{id}}"
     },
@@ -2561,8 +3306,6 @@
       "resume": "Fortsetzen",
       "delete": "Löschen",
       "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…",
-      "saveChanges": "Änderungen speichern",
       "create": "Zeitplan erstellen",
       "rowMenu": "Zeitplan-Aktionen für {{name}}"
     },
@@ -3481,5 +4224,30 @@
     "includeCustomFieldsCount": "Benutzerdefinierte Felder ({{n}})",
     "includeChecklistCount": "Checkliste ({{total}} Elemente: {{templates}} aus Vorlagen / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Elemente aus Vorlagen werden aus der aktuellen Vorlage neu angewendet; Änderungen an diesem Ticket werden nicht übernommen."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Geben Sie payload., vars. oder meta. ein, um die Autovervollständigung zu nutzen"
+  },
+  "recordKinds": {
+    "asset": "Asset",
+    "board": "Board",
+    "client": "Kunde",
+    "clientLocation": "Kundenstandort",
+    "contact": "Kontakt",
+    "contract": "Vertrag",
+    "emailSender": "E-Mail-Absender",
+    "opportunity": "Gelegenheit",
+    "project": "Projekt",
+    "projectPhase": "Projektphase",
+    "projectTask": "Projektaufgabe",
+    "projectTaskStatus": "Status der Projektaufgabe",
+    "role": "Rolle",
+    "ticket": "Ticket",
+    "ticketCategory": "Ticketkategorie",
+    "ticketPriority": "Ticketpriorität",
+    "ticketStatus": "Ticketstatus",
+    "ticketSubcategory": "Ticketunterkategorie",
+    "user": "Benutzer",
+    "userOrTeam": "Benutzer oder Team"
   }
 }

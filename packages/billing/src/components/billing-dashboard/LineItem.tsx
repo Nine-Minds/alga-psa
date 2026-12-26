@@ -246,7 +246,7 @@ export const LineItem: React.FC<LineItemProps> = ({
     },
     {
       value: 'fixed',
-      label: t('lineItem.options.fixedAmount', { defaultValue: 'Fixed Amount' }),
+      label: t('lineItem.options.fixedAmount', { defaultValue: 'Fixed amount' }),
     },
   ];
 
@@ -379,8 +379,8 @@ export const LineItem: React.FC<LineItemProps> = ({
                 {isQuantityCredit
                   ? t('lineItem.collapsed.credit', { defaultValue: 'Credit' })
                   : editState.applies_to_item_id
-                    ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item Discount' })
-                    : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice Discount' })}
+                    ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item discount' })
+                    : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice discount' })}
               </span>
               <span className="mx-2 text-muted-foreground">|</span>
               <span className="text-muted-foreground">
@@ -403,7 +403,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           ) : (
             <>
               <span className="font-medium">
-                {selectedService?.label || t('lineItem.collapsed.selectService', { defaultValue: 'Select Service' })}
+                {selectedService?.label || t('lineItem.collapsed.selectService', { defaultValue: 'Select service' })}
               </span>
               {/* Reflect the effective per-line tax treatment, which can differ
                   from the selected service's default (an explicit override or a
@@ -412,7 +412,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                 <span className="text-xs text-muted-foreground ml-1">
                   {!!editState.tax_rate_id
                     ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
-                    : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-Taxable)' })}
+                    : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-taxable)' })}
                 </span>
               )}
               <span className="mx-2 text-muted-foreground">|</span>
@@ -570,7 +570,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           <>
             <div>
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('lineItem.fields.discountType', { defaultValue: 'Discount Type' })}
+                {t('lineItem.fields.discountType', { defaultValue: 'Discount type' })}
               </label>
               <CustomSelect
                 id='discount-type-select'
@@ -650,7 +650,7 @@ export const LineItem: React.FC<LineItemProps> = ({
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                 {isQuantityCredit
                   ? t('lineItem.fields.description', { defaultValue: 'Description' })
-                  : t('lineItem.fields.discountDescription', { defaultValue: 'Discount Description' })}
+                  : t('lineItem.fields.discountDescription', { defaultValue: 'Discount description' })}
               </label>
               <Input
                 id='discount-description-input'
@@ -662,7 +662,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                 placeholder={isQuantityCredit
                   ? t('lineItem.placeholders.creditDescription', { defaultValue: 'e.g., Goodwill credit' })
                   : t('lineItem.placeholders.discountDescription', {
-                      defaultValue: 'e.g., Early Payment Discount',
+                      defaultValue: 'e.g., Early payment discount',
                     })}
               />
             </div>
@@ -670,7 +670,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             {!isQuantityCredit && invoiceItems && invoiceItems.length > 0 && (
               <div className="col-span-2">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                  {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply Discount To' })}
+                  {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply discount to' })}
                 </label>
                 <CustomSelect
                   id='applies-to-item-select'
@@ -682,7 +682,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                   options={[
                     {
                       value: 'INVOICE',
-                      label: t('lineItem.fields.entireInvoice', { defaultValue: 'Entire Invoice' }),
+                      label: t('lineItem.fields.entireInvoice', { defaultValue: 'Entire invoice' }),
                     },
                     ...invoiceItems.map(item => ({
                       value: item.item_id,
@@ -806,7 +806,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           />
           {editState.isRemoved && (
             <p className="mt-1 text-xs text-muted-foreground">
-              This item will be removed when you save changes
+              {t('lineItem.hints.removed', { defaultValue: 'This item will be removed when you save changes' })}
             </p>
           )}
         </div>
@@ -819,8 +819,8 @@ export const LineItem: React.FC<LineItemProps> = ({
               {isQuantityCredit
                 ? t('lineItem.summary.credit', { defaultValue: 'Credit' })
                 : editState.discount_type === 'percentage'
-                  ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage Discount' })
-                  : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed Discount' })}
+                  ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage discount' })
+                  : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed discount' })}
             </span>
             <span className="mx-2">|</span>
             <span>

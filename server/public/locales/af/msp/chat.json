@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Hernoem gesprek",
       "inputLabel": "Gesprekstitel",
-      "inputPlaceholder": "Voer die gesprekstitel in",
-      "cancel": "Kanselleer",
-      "save": "Stoor"
+      "inputPlaceholder": "Voer die gesprekstitel in"
     }
   },
   "chat": {
@@ -106,7 +104,12 @@
       "autoApprovalEnabled": "Outomatiese goedkeuring is vir {{method}}-versoeke geaktiveer.",
       "reviewAndApprove": "Gaan die versoek na en keur dit goed wanneer u gereed is.",
       "completedNoDetails": "Die aksie is sonder bykomende besonderhede voltooi.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "{{count}} leesalleen-oproep uitgevoer",
+      "bundleTitle_other": "{{count}} leesalleen-oproepe uitgevoer",
+      "bundleSummary_one": "{{count}} soektog/API-oproep",
+      "bundleSummary_other": "{{count}} soektogte/API-oproepe",
+      "bundlePreview": "Alga het outomaties leesalleen-konteks ingesamel. Vou oop om elke oproep na te gaan."
     },
     "continuation": {
       "badge": "GAAN VOORT",
@@ -156,7 +159,24 @@
     "bundleMore": "+{{remaining}} meer"
   },
   "mention": {
-    "noResultsFound": "Geen resultate gevind nie"
+    "noResultsFound": "Geen resultate gevind nie",
+    "categories": {
+      "ticket": "Ondersteuningskaartjies",
+      "client": "Kliënte",
+      "contact": "Kontakpersone",
+      "project": "Projekte",
+      "asset": "Bates",
+      "user": "Gebruikers"
+    },
+    "searching": "Soek tans…",
+    "types": {
+      "ticket": "Ondersteuningskaartjie",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "project": "Projek",
+      "asset": "Bate",
+      "user": "Gebruiker"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "Oorblywende AI-krediete: {{credits}}",

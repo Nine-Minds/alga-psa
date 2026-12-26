@@ -24,3 +24,12 @@ export type {
   StripeEvent,
   WebhookDelivery,
 } from './core';
+export type {
+  StripeAccount,
+  StripeAccountController,
+  StripeAccountLink,
+  StripeAccountPresetState,
+  StripeAccountRequirements,
+  StripeCapability,
+  StripeLoginLink,
+} from './connect';

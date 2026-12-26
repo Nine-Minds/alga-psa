@@ -81,9 +81,6 @@
           "help": "Tage vor Ablauf zum Versenden von Benachrichtigungen (durch Kommas getrennt)"
         }
       },
-      "actions": {
-        "save": "Speichern"
-      },
       "toast": {
         "updated": "Die Einstellungen für den Ablauf des Guthabens wurden aktualisiert."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Unbenanntes Board"
       },
-      "actions": {
-        "save": "Speichern",
-        "saving": "Speichern..."
-      },
       "toast": {
         "updated": "Die Einstellungen für die Automatisierung der Verlängerung wurden aktualisiert."
       },
@@ -193,9 +186,6 @@
           "help": "Neue Angebote sind für diese Anzahl von Tagen gültig."
         }
       },
-      "actions": {
-        "save": "Speichern"
-      },
       "toast": {
         "updated": "Angebotseinstellungen wurden aktualisiert."
       },
@@ -213,9 +203,6 @@
           "label": "Zahlungsbedingungen",
           "help": "Gilt nur für neue Rechnungen. Bestehende Rechnungen und Kunden mit eigenen Bedingungen behalten diese."
         }
-      },
-      "actions": {
-        "save": "Speichern"
       },
       "toast": {
         "updated": "Die Standard-Zahlungsbedingungen wurden aktualisiert."
@@ -253,8 +240,7 @@
       },
       "help": "Ohne Standard bleiben neue Katalogeinträge steuerfrei; neue Kunden verwenden, falls vorhanden, den ältesten aktiven Satz.",
       "actions": {
-        "save": "Standard speichern",
-        "saving": "Wird gespeichert..."
+        "save": "Standard speichern"
       },
       "toast": {
         "saved": "Standardsteuersatz gespeichert."
@@ -324,8 +310,7 @@
       "loading": "Einstellungen werden geladen...",
       "actions": {
         "cancel": "Stornieren",
-        "save": "Einstellungen speichern",
-        "saving": "Speichern..."
+        "save": "Einstellungen speichern"
       },
       "toast": {
         "saved": "Steuerquelleneinstellungen erfolgreich gespeichert."
@@ -360,10 +345,7 @@
         "add": "Steuerregion hinzufügen",
         "edit": "Bearbeiten",
         "activate": "Aktivieren",
-        "deactivate": "Deaktivieren",
-        "cancel": "Stornieren",
-        "save": "Änderungen speichern",
-        "saving": "Speichern..."
+        "deactivate": "Deaktivieren"
       },
       "toast": {
         "created": "Steuerregion erfolgreich erstellt.",
@@ -430,6 +412,12 @@
           "validateDeletion": "Die Löschung konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
           "delete": "Der Steuersatz konnte nicht gelöscht werden."
         }
+      },
+      "validation": {
+        "codeRequired": "Regionscode ist erforderlich",
+        "codeMax": "Regionscode darf höchstens 10 Zeichen lang sein",
+        "nameRequired": "Regionsname ist erforderlich",
+        "nameMax": "Regionsname darf höchstens 100 Zeichen lang sein"
       }
     },
     "thresholds": {
@@ -478,8 +466,6 @@
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Stornieren",
-        "save": "Speichern",
-        "saving": "Speichern...",
         "deleting": "Löschen..."
       },
       "delete": {
@@ -496,6 +482,12 @@
         "create": "Steuerklasse konnte nicht erstellt werden.",
         "update": "Steuerklasse konnte nicht aktualisiert werden.",
         "delete": "Steuerklasse konnte nicht gelöscht werden."
+      },
+      "validation": {
+        "rateMin": "Der Satz muss mindestens 0 betragen",
+        "rateMax": "Der Satz darf 100 % nicht überschreiten",
+        "minAmountMin": "Der Mindestbetrag muss mindestens 0 betragen",
+        "maxAboveMin": "Der Höchstbetrag muss größer als der Mindestbetrag sein"
       }
     },
     "components": {
@@ -548,8 +540,6 @@
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Stornieren",
-        "save": "Speichern",
-        "saving": "Speichern...",
         "deleting": "Löschen..."
       },
       "delete": {
@@ -565,6 +555,13 @@
         "create": "Die Steuerkomponente konnte nicht erstellt werden.",
         "update": "Die Steuerkomponente konnte nicht aktualisiert werden.",
         "delete": "Steuerkomponente konnte nicht gelöscht werden."
+      },
+      "validation": {
+        "rateMin": "Der Satz muss mindestens 0 betragen",
+        "rateMax": "Der Satz darf 100 % nicht überschreiten",
+        "nameRequired": "Name ist erforderlich",
+        "nameMax": "Name darf höchstens 100 Zeichen lang sein",
+        "sequenceMin": "Die Reihenfolge muss mindestens 1 sein"
       }
     },
     "holidays": {
@@ -600,8 +597,6 @@
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Stornieren",
-        "save": "Speichern",
-        "saving": "Speichern...",
         "deleting": "Löschen..."
       },
       "delete": {
@@ -618,6 +613,12 @@
         "create": "Steuerbefreiung konnte nicht erstellt werden.",
         "update": "Steuerurlaub konnte nicht aktualisiert werden.",
         "delete": "Steuerurlaub konnte nicht gelöscht werden."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum ist erforderlich",
+        "endDateRequired": "Enddatum ist erforderlich",
+        "descriptionMax": "Beschreibung darf höchstens 255 Zeichen lang sein",
+        "endAfterStart": "Das Enddatum muss nach dem Startdatum liegen"
       }
     },
     "delegation": {
@@ -763,7 +764,6 @@
     "actions": {
       "add": "Benutzerdefinierten Typ hinzufügen",
       "importFromStandard": "Import aus Standarddiensttypen",
-      "save": "Speichern",
       "close": "Schließen"
     },
     "validation": {
@@ -881,8 +881,7 @@
       "delete": "Löschen",
       "addCurrency": "+ Währung hinzufügen",
       "remove": "Entfernen",
-      "cancel": "Stornieren",
-      "saveChanges": "Änderungen speichern"
+      "cancel": "Stornieren"
     },
     "bulk": {
       "selectedCount": "{{count}} ausgewählt",
@@ -1125,8 +1124,7 @@
       "addCurrency": "+ Währung hinzufügen",
       "remove": "Entfernen",
       "cancel": "Stornieren",
-      "create": "Erstellen",
-      "save": "Speichern"
+      "create": "Erstellen"
     },
     "fields": {
       "productName": {
@@ -1250,6 +1248,18 @@
     "errors": {
       "create": "Produkt konnte nicht erstellt werden",
       "update": "Das Produkt konnte nicht aktualisiert werden"
+    },
+    "inventory": {
+      "settingsFailed": "Bestandseinstellungen konnten nicht aktualisiert werden",
+      "trackingEnabled": "Bestandsverfolgung aktiviert",
+      "trackingFailed": "Bestandsverfolgung konnte nicht aktualisiert werden",
+      "serializationFailed": "Serialisierung konnte nicht aktualisiert werden",
+      "kitFailed": "Kit-Kennzeichnung konnte nicht aktualisiert werden",
+      "createdWithError": "Produkt erstellt, aber: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Lieferantenangebote",
+      "preferred": "Bevorzugt"
     }
   },
   "clientTaxSettings": {
@@ -1298,8 +1308,7 @@
       },
       "actions": {
         "cancel": "Stornieren",
-        "save": "Steuerbefreiungsstatus speichern",
-        "saving": "Speichern..."
+        "save": "Steuerbefreiungsstatus speichern"
       }
     },
     "advanced": {
@@ -1352,7 +1361,6 @@
       "importWithResolutions": "Mit Auflösungen importieren",
       "remove": "Entfernen",
       "reset": "Zurücksetzen",
-      "save": "Speichern",
       "update": "Aktualisieren"
     },
     "columns": {
@@ -1442,7 +1450,9 @@
       "missingFieldNamed": "Erforderliches Steuersatzfeld fehlt: {{field}}.",
       "capInvalid": "Die Steuerobergrenze muss eine nicht negative, sicher darstellbare ganze Zahl in kleinsten Währungseinheiten sein.",
       "capCurrencyRequired": "Wählen Sie eine Währung, bevor Sie eine Steuerobergrenze festlegen oder ändern.",
-      "currencyInvalid": "Wählen Sie eine unterstützte Währung für den Steuersatz."
+      "currencyInvalid": "Wählen Sie eine unterstützte Währung für den Steuersatz.",
+      "defaultMutationBlocked": "Dieser Steuersatz ist der Standard des Mandanten und würde durch diese Änderungen ungültig. Wählen Sie zuerst einen anderen Standard und bearbeiten Sie dann diesen Satz.",
+      "defaultDeleteBlocked": "Dieser Steuersatz ist der Standard des Mandanten. Wählen Sie in den Abrechnungseinstellungen einen anderen Standard, bevor Sie ihn löschen."
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurieren Sie mindestens einen aktiven Steuersatz, bevor Sie Standard-Steuereinstellungen erstellen.",
@@ -1455,11 +1465,13 @@
       "duplicate": "Ein Steuerdatensatz mit diesen Angaben existiert bereits.",
       "notAllowed": "Einer der Steuerwerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "missingField": "Erforderliches Steuerfeld fehlt.",
-      "missingFieldNamed": "Erforderliches Steuerfeld fehlt: {{field}}."
+      "missingFieldNamed": "Erforderliches Steuerfeld fehlt: {{field}}.",
+      "backfillPreviewRequired": "Der in der Vorschau angezeigte Standardsteuersatz ist erforderlich. Laden Sie die Vorschau neu und versuchen Sie es erneut."
     },
     "taxRegion": {
       "duplicateCode": "Eine Steuerregion mit dem Code „{{code}}“ existiert bereits.",
-      "notFoundCode": "Steuerregion mit dem Code „{{code}}“ nicht gefunden."
+      "notFoundCode": "Steuerregion mit dem Code „{{code}}“ nicht gefunden.",
+      "defaultRegionBlocked": "Diese Region enthält den Standardsteuersatz des Mandanten. Wählen Sie einen anderen Standard, bevor Sie die Region deaktivieren."
     }
   },
   "toast": {
@@ -1497,10 +1509,6 @@
         "label": "Vorschau der nächsten Nummer",
         "help": "Dies ist die Nummer, die dem nächsten Datensatz zugewiesen wird."
       }
-    },
-    "actions": {
-      "save": "Änderungen speichern",
-      "cancel": "Abbrechen"
     },
     "dialog": {
       "title": "Nummerierungseinstellungen aktualisieren",
@@ -1667,8 +1675,7 @@
         "description": "Wie lange der Zahlungslink in Rechnungs-E-Mails funktioniert (1 Stunde bis 30 Tage). Jeder Klick öffnet eine neue sichere Zahlungsseite, solange die Rechnung offen ist."
       },
       "actions": {
-        "save": "Einstellungen speichern",
-        "saving": "Wird gespeichert..."
+        "save": "Einstellungen speichern"
       },
       "autopay": {
         "label": "Automatische Zahlung zulassen",
@@ -1775,8 +1782,6 @@
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "continue": "Fortfahren"
     },
     "warning": {
@@ -1813,7 +1818,6 @@
     "previewFailed": "Die Vorschau der Preisänderung konnte nicht geladen werden.",
     "skip": "Preis nur speichern",
     "apply": "Auf vererbte Positionen anwenden",
-    "applying": "Wird gespeichert…",
     "effectiveDate": "Gültigkeitsdatum",
     "effectiveDateHint": "Standard ist die nächste Abrechnungsperiodengrenze.",
     "willChange": "Ändert sich",
@@ -1947,7 +1951,11 @@
         "monthly": "Monatliche Umsatzänderung ({{currency}}): {{amount}}",
         "title": "Auswirkung auf Verträge",
         "unreviewed": "Noch nicht geprüft",
-        "willChange": "Wird sich ändern"
+        "willChange": "Wird sich ändern",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / Stunde (Preis nach Benutzertyp)",
+        "tierRate": "{{min}}–{{max}} Einheiten: {{rate}} / Einheit (konfigurierte Preisstufe)",
+        "alreadyInvoiced": "Bereits abgerechnet: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",
@@ -2057,7 +2065,17 @@
         "chooseAuthority": "Maßgebliche Quelle auswählen",
         "authorityConflictMessage": "Mindestens eine Zeile teilt sich eine Lieferantenangebots-ID mit einer bestehenden API- oder Abrechnungskostenbeobachtung. Wählen Sie vor dem Anwenden die maßgebliche Quelle aus; alle konkurrierenden Beobachtungen bleiben für den Abgleich erhalten.",
         "defaultAuthorityLabel": "Richtlinie für maßgebliche Quelle auf Konfliktzeilen anwenden",
-        "rowsTitle": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeilen)"
+        "rowsTitle_one": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeile)",
+        "rowsTitle_other": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeilen)",
+        "authorityOptions": {
+          "providerApi": "Anbieter-API ist maßgeblich",
+          "csvImport": "CSV-Import ist maßgeblich",
+          "statement": "Abrechnungsbeleg ist maßgeblich",
+          "manual": "Manuell ist maßgeblich",
+          "providerApiRetainCsv": "Anbieter-API ist maßgeblich (CSV für den Abgleich behalten)",
+          "csvImportRetainApi": "CSV-Import ist maßgeblich (API für den Abgleich behalten)",
+          "manualCost": "Manuelle Kosten sind maßgeblich"
+        }
       }
     },
     "reactivate": {
@@ -2148,6 +2166,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Anbieter-API",
+      "csv_import": "CSV-Import",
+      "statement": "Abrechnungsbeleg",
+      "manual": "Manuell"
+    },
     "errors": {
       "notEnabled": "Der Marktplatz-Kern ist für dieses Konto nicht aktiviert.",
       "permissionDenied": "Berechtigung für die Marktplatz-Konfiguration verweigert."
@@ -2196,7 +2220,11 @@
         "nextBoundary": "Nächste Serviceperiodengrenze"
       },
       "authority": {
-        "inheritOffer": "Vom Angebot übernehmen"
+        "inheritOffer": "Vom Angebot übernehmen",
+        "providerApi": "Anbieter-API",
+        "csvImport": "CSV-/XLSX-Import",
+        "statement": "Abrechnungsbeleg",
+        "manual": "Manuelle Kosten"
       },
       "dialog": {
         "versionTitle": "Neue Version für {{name}}",
@@ -2227,6 +2255,10 @@
       "archive": {
         "title": "Preisrichtlinie archivieren",
         "message": "\"{{name}}\" archivieren? Bestehende historische Preisentscheidungen bleiben erhalten."
+      },
+      "status": {
+        "active": "Aktiv",
+        "archived": "Archiviert"
       }
     },
     "product": {
@@ -2247,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Geben Sie nicht-negative Stückkosten ein.",
+        "loadFailed": "Marktplatz-Konfiguration des Produkts konnte nicht geladen werden.",
         "noteRequired": "Geben Sie einen Zuordnungsvermerk zur Begründung der manuellen Einkaufskosten an.",
         "publishBlocked": "Katalogveröffentlichung durch Prüfkonflikt blockiert."
       },
@@ -2307,7 +2340,32 @@
         "effectiveDate": "Gültig ab",
         "note": "Zuordnungsvermerk (erforderlich)",
         "notePlaceholder": "z. B. E-Mail-Angebot des Distributors Ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Fehlt",
+        "authority_conflict": "Autoritätskonflikt",
+        "currency_conflict": "Währungskonflikt"
+      },
+      "previewStatus": {
+        "ready": "Bereit",
+        "already_applied": "Bereits angewendet",
+        "noop_no_policy": "Keine Änderung (keine Richtlinie)",
+        "blocked": "Blockiert"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Fehlende Kosten",
+      "unit_mismatch": "Abweichende Einheit",
+      "currency_mismatch": "Abweichende Währung",
+      "invalid_margin": "Ungültige Marge",
+      "ambiguous_authority": "Mehrdeutige Autorität",
+      "competing_price_book": "Konkurrierende Preisliste",
+      "pending_manual_revision": "Ausstehende manuelle Änderung",
+      "concurrent_policy_edit": "Gleichzeitige Richtlinienänderung",
+      "billed_period_protected": "Abgerechneter Zeitraum geschützt",
+      "shared_template_conflict": "Konflikt mit gemeinsamer Vorlage",
+      "unauthorized_auto_apply": "Nicht autorisierte automatische Neupreisberechnung",
+      "ineligible_target": "Nicht berechtigtes Ziel"
     }
   }
 }

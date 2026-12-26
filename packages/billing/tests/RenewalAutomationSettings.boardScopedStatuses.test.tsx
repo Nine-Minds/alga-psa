@@ -154,7 +154,7 @@ describe('RenewalAutomationSettings', () => {
     expect(screen.queryByRole('option', { name: 'In Progress' })).not.toBeInTheDocument();
 
     await act(async () => {
-      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await user.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     });
 
     expect(mockUpdateDefaultBillingSettings).toHaveBeenCalledWith(

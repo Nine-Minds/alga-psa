@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useTransition } from 'react';
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Users, Download, Upload, AlertCircle, CheckCircle2, FileUp } from 'lucide-react';
@@ -101,7 +102,7 @@ export function XeroCsvClientSyncPanel() {
     setCsvFilename(file.name);
 
     try {
-      const content = await file.text();
+      const content = decodeCsvBytes(await file.arrayBuffer()).text;
       setCsvContent(content);
 
       // Generate preview
@@ -165,7 +166,7 @@ export function XeroCsvClientSyncPanel() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Users className="h-5 w-5" />
-          {t('integrations.xero.csv.clientSync.title', { defaultValue: 'Client Sync' })}
+          {t('integrations.xero.csv.clientSync.title', { defaultValue: 'Client sync' })}
         </CardTitle>
         <CardDescription>
           {t('integrations.xero.csv.clientSync.description', { defaultValue: 'Export clients to Xero Contacts CSV or import contacts from Xero.' })}
@@ -182,7 +183,7 @@ export function XeroCsvClientSyncPanel() {
 
         {/* Export Section */}
         <div className="space-y-3">
-          <h4 className="text-sm font-medium text-foreground">{t('integrations.xero.csv.clientSync.exportClients', { defaultValue: 'Export Clients' })}</h4>
+          <h4 className="text-sm font-medium text-foreground">{t('integrations.xero.csv.clientSync.exportClients', { defaultValue: 'Export clients' })}</h4>
           <p className="text-sm text-muted-foreground">
             {t('integrations.xero.csv.clientSync.exportDescription', { defaultValue: 'Export your Alga clients to a CSV file that can be imported into Xero as Contacts.' })}
           </p>
@@ -213,7 +214,7 @@ export function XeroCsvClientSyncPanel() {
             ) : (
               <Download className="h-4 w-4" />
             )}
-            {t('integrations.xero.csv.clientSync.exportButton', { defaultValue: 'Export Clients to CSV' })}
+            {t('integrations.xero.csv.clientSync.exportButton', { defaultValue: 'Export clients to CSV' })}
           </Button>
         </div>
 
@@ -221,7 +222,7 @@ export function XeroCsvClientSyncPanel() {
 
         {/* Import Section */}
         <div className="space-y-4">
-          <h4 className="text-sm font-medium text-foreground">{t('integrations.xero.csv.clientSync.importContacts', { defaultValue: 'Import Contacts' })}</h4>
+          <h4 className="text-sm font-medium text-foreground">{t('integrations.xero.csv.clientSync.importContacts', { defaultValue: 'Import contacts' })}</h4>
           <p className="text-sm text-muted-foreground">
             {t('integrations.xero.csv.clientSync.importDescription', { defaultValue: 'Import contacts from a Xero Contacts CSV export. Existing clients can be matched and updated.' })}
           </p>
@@ -276,9 +277,9 @@ export function XeroCsvClientSyncPanel() {
                   }
                   className="w-full max-w-xs rounded-md border px-3 py-2 text-sm"
                 >
-                  <option value="name">{t('integrations.xero.csv.clientSync.matchBy.contactName', { defaultValue: 'Contact Name' })}</option>
-                  <option value="email">{t('integrations.xero.csv.clientSync.matchBy.emailAddress', { defaultValue: 'Email Address' })}</option>
-                  <option value="xero_id">{t('integrations.xero.csv.clientSync.matchBy.algaClientId', { defaultValue: 'Alga Client ID (from tracking category)' })}</option>
+                  <option value="name">{t('integrations.xero.csv.clientSync.matchBy.contactName', { defaultValue: 'Contact name' })}</option>
+                  <option value="email">{t('integrations.xero.csv.clientSync.matchBy.emailAddress', { defaultValue: 'Email address' })}</option>
+                  <option value="xero_id">{t('integrations.xero.csv.clientSync.matchBy.algaClientId', { defaultValue: 'Alga client ID (from tracking category)' })}</option>
                 </select>
               </div>
 
@@ -299,7 +300,7 @@ export function XeroCsvClientSyncPanel() {
                   disabled={!canExecuteExports}
                 >
                   <Upload className="h-4 w-4" />
-                  {t('integrations.xero.csv.clientSync.selectCsvFile', { defaultValue: 'Select CSV File' })}
+                  {t('integrations.xero.csv.clientSync.selectCsvFile', { defaultValue: 'Select CSV file' })}
                 </Button>
               </div>
             </div>
@@ -326,15 +327,15 @@ export function XeroCsvClientSyncPanel() {
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div className="p-3 bg-success/10 rounded-lg">
                   <div className="text-2xl font-bold text-success">{previewResult.toUpdate}</div>
-                  <div className="text-xs text-success/80">{t('integrations.xero.csv.clientSync.preview.toUpdate', { defaultValue: 'To Update' })}</div>
+                  <div className="text-xs text-success/80">{t('integrations.xero.csv.clientSync.preview.toUpdate', { defaultValue: 'To update' })}</div>
                 </div>
                 <div className="p-3 bg-primary/10 rounded-lg">
                   <div className="text-2xl font-bold text-primary">{previewResult.toCreate}</div>
-                  <div className="text-xs text-primary/80">{t('integrations.xero.csv.clientSync.preview.toCreate', { defaultValue: 'To Create' })}</div>
+                  <div className="text-xs text-primary/80">{t('integrations.xero.csv.clientSync.preview.toCreate', { defaultValue: 'To create' })}</div>
                 </div>
                 <div className="p-3 bg-muted rounded-lg">
                   <div className="text-2xl font-bold text-muted-foreground">{previewResult.toSkip}</div>
-                  <div className="text-xs text-muted-foreground">{t('integrations.xero.csv.clientSync.preview.toSkip', { defaultValue: 'To Skip' })}</div>
+                  <div className="text-xs text-muted-foreground">{t('integrations.xero.csv.clientSync.preview.toSkip', { defaultValue: 'To skip' })}</div>
                 </div>
               </div>
 
@@ -362,10 +363,10 @@ export function XeroCsvClientSyncPanel() {
                     <table className="w-full text-sm">
                       <thead className="bg-muted/50 sticky top-0">
                         <tr>
-                          <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.contactName', { defaultValue: 'Contact Name' })}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.contactName', { defaultValue: 'Contact name' })}</th>
                           <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.email', { defaultValue: 'Email' })}</th>
                           <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.action', { defaultValue: 'Action' })}</th>
-                          <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.matchedClient', { defaultValue: 'Matched Client' })}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('integrations.xero.csv.clientSync.preview.columns.matchedClient', { defaultValue: 'Matched client' })}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
@@ -405,7 +406,7 @@ export function XeroCsvClientSyncPanel() {
 
               <div className="flex gap-3">
                 <Button id="xero-csv-client-sync-execute-import-button" onClick={handleExecuteImport} disabled={previewResult.toUpdate + previewResult.toCreate === 0 || !canExecuteExports}>
-                  {t('integrations.xero.csv.clientSync.importContactsButton', { defaultValue: 'Import {{count}} Contacts', count: previewResult.toUpdate + previewResult.toCreate })}
+                  {t('integrations.xero.csv.clientSync.importContactsButton', { defaultValue: 'Import {{count}} contacts', count: previewResult.toUpdate + previewResult.toCreate })}
                 </Button>
                 <Button id="xero-csv-client-sync-cancel-import-button" variant="outline" onClick={handleCancelImport}>
                   {t('integrations.xero.csv.clientSync.cancel', { defaultValue: 'Cancel' })}
@@ -427,7 +428,7 @@ export function XeroCsvClientSyncPanel() {
             <div className="space-y-4">
               <Alert variant="success">
                 <CheckCircle2 className="h-4 w-4" />
-                <AlertTitle>{t('integrations.xero.csv.clientSync.importCompleteTitle', { defaultValue: 'Import Complete' })}</AlertTitle>
+                <AlertTitle>{t('integrations.xero.csv.clientSync.importCompleteTitle', { defaultValue: 'Import complete' })}</AlertTitle>
                 <AlertDescription>
                   {t('integrations.xero.csv.clientSync.importCompleteDescription', { defaultValue: 'Successfully processed {{count}} contacts.', count: importResult.totalProcessed })}
                 </AlertDescription>
@@ -472,7 +473,7 @@ export function XeroCsvClientSyncPanel() {
               )}
 
               <Button id="xero-csv-client-sync-start-new-import-button" variant="outline" onClick={handleStartNewImport}>
-                {t('integrations.xero.csv.clientSync.startNewImport', { defaultValue: 'Start New Import' })}
+                {t('integrations.xero.csv.clientSync.startNewImport', { defaultValue: 'Start new import' })}
               </Button>
             </div>
           )}
@@ -481,7 +482,7 @@ export function XeroCsvClientSyncPanel() {
         {/* Workflow Guide */}
         <div className="border-t border-border pt-4">
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
-            <h5 className="text-sm font-medium text-foreground mb-2">{t('integrations.xero.csv.clientSync.workflowTitle', { defaultValue: 'Client Sync Workflow' })}</h5>
+            <h5 className="text-sm font-medium text-foreground mb-2">{t('integrations.xero.csv.clientSync.workflowTitle', { defaultValue: 'Client sync workflow' })}</h5>
             <ol className="list-decimal pl-5 text-sm text-muted-foreground space-y-1">
               <li>{t('integrations.xero.csv.clientSync.workflow.s1', { defaultValue: 'Export clients from Alga to Xero Contacts CSV' })}</li>
               <li>{t('integrations.xero.csv.clientSync.workflow.s2', { defaultValue: 'Import the CSV into Xero (Contacts → Import)' })}</li>

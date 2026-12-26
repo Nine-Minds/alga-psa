@@ -49,6 +49,7 @@ import type {
   AiSubscriptionStatus,
   AiUsageEvent,
 } from '../../../lib/aiGateway/types';
+import { subscriptionStatusLabel } from './subscriptionStatusLabel';
 
 const AI_FEATURES: AiFeature[] = [
   'chat',
@@ -77,11 +78,21 @@ function formatFull(value: number): string {
   return fullNumberFormatter.format(value);
 }
 
-function featureLabel(feature: string): string {
-  return feature
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+type TranslateFn = ReturnType<typeof useTranslation>['t'];
+
+// A feature this build does not know is still shown, as sent.
+function featureLabel(t: TranslateFn, feature: string): string {
+  const labels: Partial<Record<string, string>> = {
+    chat: t('aiUsage.features.chat', { defaultValue: 'Chat' }),
+    'chat-title': t('aiUsage.features.chatTitle', { defaultValue: 'Chat title' }),
+    'email-reply-ack': t('aiUsage.features.emailReplyAck', { defaultValue: 'Email reply ack' }),
+    'email-rule-classifier': t('aiUsage.features.emailRuleClassifier', { defaultValue: 'Email rule classifier' }),
+    'opportunity-drafting': t('aiUsage.features.opportunityDrafting', { defaultValue: 'Opportunity drafting' }),
+    'workflow-inference': t('aiUsage.features.workflowInference', { defaultValue: 'Workflow inference' }),
+    'inventory-classifier': t('aiUsage.features.inventoryClassifier', { defaultValue: 'Inventory classifier' }),
+    'document-assist': t('aiUsage.features.documentAssist', { defaultValue: 'Document assist' }),
+  };
+  return labels[feature] ?? feature;
 }
 
 function statusBadgeVariant(
@@ -317,7 +328,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
   const featureOptions = useMemo(
     () => [
       { value: 'all', label: t('aiUsage.history.allFeatures', { defaultValue: 'All features' }) },
-      ...AI_FEATURES.map((feature) => ({ value: feature, label: featureLabel(feature) })),
+      ...AI_FEATURES.map((feature) => ({ value: feature, label: featureLabel(t, feature) })),
     ],
     [t],
   );
@@ -363,7 +374,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
             <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
               <CardDescription>
                 {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
               </CardDescription>
@@ -393,7 +404,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
             <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
               <CardDescription>
                 {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
               </CardDescription>
@@ -452,7 +463,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 <Sparkles className="h-5 w-5 text-indigo-600" />
               </div>
               <div>
-                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
                 <CardDescription>
                   {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
                 </CardDescription>
@@ -460,9 +471,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={statusBadgeVariant(summary.subscriptionStatus)}>
-                {t(`aiUsage.status.${summary.subscriptionStatus}`, {
-                  defaultValue: featureLabel(summary.subscriptionStatus),
-                })}
+                {subscriptionStatusLabel(t, summary.subscriptionStatus)}
               </Badge>
               <button
                 id="ai-usage-refresh"
@@ -694,7 +703,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 {savingAuto ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('aiUsage.autoTopup.saving', { defaultValue: 'Saving…' })}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   t('aiUsage.autoTopup.save', { defaultValue: 'Save auto top-up' })
@@ -753,7 +762,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                       <TableCell className="whitespace-nowrap">
                         {new Date(event.createdAt).toLocaleString()}
                       </TableCell>
-                      <TableCell>{featureLabel(event.feature)}</TableCell>
+                      <TableCell>{featureLabel(t, event.feature)}</TableCell>
                       <TableCell className="text-gray-500">{event.model}</TableCell>
                       <TableCell className="text-right">{formatCompact(event.totalTokens)}</TableCell>
                       <TableCell className="text-right font-medium">

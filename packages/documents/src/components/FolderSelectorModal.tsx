@@ -56,7 +56,7 @@ export default function FolderSelectorModal({
     }
     return t(`${documentKeyPrefix}${key}`, options) as string;
   };
-  const title = titleProp ?? tDoc('folderSelector.defaultTitle', 'Select Destination Folder');
+  const title = titleProp ?? tDoc('folderSelector.defaultTitle', 'Select destination folder');
   const description = descriptionProp ?? tDoc('folderSelector.defaultDescription', 'Choose where to save this document');
 
   // New folder creation state
@@ -262,7 +262,7 @@ export default function FolderSelectorModal({
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))] flex items-center gap-2">
                 <FolderPlus className="w-4 h-4 text-[rgb(var(--color-primary-600))]" />
-                {tDoc('folderSelector.createTitle', 'Create New Folder')}
+                {tDoc('folderSelector.createTitle', 'Create new folder')}
               </h4>
               <button
                 id="cancel-new-folder-btn"
@@ -316,7 +316,7 @@ export default function FolderSelectorModal({
                 onClick={handleCancelNewFolder}
                 disabled={creatingFolder}
               >
-                {tCommon('cancel', 'Cancel')}
+                {tCommon('actions.cancel', 'Cancel')}
               </Button>
               <Button
                 id="create-folder-btn"
@@ -327,7 +327,7 @@ export default function FolderSelectorModal({
               >
                 {creatingFolder
                   ? tDoc('folderSelector.creating', 'Creating...')
-                  : tDoc('folderSelector.createButton', 'Create Folder')}
+                  : tDoc('folderSelector.createButton', 'Create folder')}
               </Button>
             </div>
           </div>
@@ -362,7 +362,7 @@ export default function FolderSelectorModal({
               className="flex items-center gap-2"
             >
               <FolderPlus className="w-4 h-4" />
-              {tDoc('folderSelector.newFolderButton', 'New Folder')}
+              {tDoc('folderSelector.newFolderButton', 'New folder')}
             </Button>
           </div>
         )}
@@ -385,7 +385,7 @@ export default function FolderSelectorModal({
                 >
                   <div className="flex items-center gap-2">
                     <Home className="w-4 h-4" />
-                    <span>{tDoc('folderSelector.rootOption', 'Root (No folder)')}</span>
+                    <span>{tDoc('folderSelector.rootOption', 'Root (no folder)')}</span>
                   </div>
                 </button>
               )}

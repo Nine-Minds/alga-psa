@@ -16,7 +16,8 @@
     "textColor": "Tekstkleur",
     "preview": "Voorbeeld",
     "sampleTag": "Voorbeeldlabel",
-    "resetToDefault": "Standaardwaarden herstellen"
+    "resetToDefault": "Standaardwaarden herstellen",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Geen klant"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} reacties",
     "ariaYouReacted": ", u heeft gereageerd",
     "ariaSummary_few": "{{emoji}} {{count}} reacties",
-    "ariaSummary_many": "{{emoji}} {{count}} reacties"
+    "ariaSummary_many": "{{emoji}} {{count}} reacties",
+    "someone": "Iemand",
+    "namesAndMore_one": "{{names}} en nog {{count}}",
+    "namesAndMore_other": "{{names}} en nog {{count}}",
+    "addReaction": "Reactie toevoegen"
   },
   "credits": {
     "expiresInDaysOn_one": "Verloopt over {{count}} dag, op {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Verloopt over {{count}} dagen, op {{date}}",
     "expiresInDaysOn_many": "Verloopt over {{count}} dagen, op {{date}}",
     "expiringForClient_few": "{{count}} tegoeden van {{clientName}} verlopen binnenkort",
-    "expiringForClient_many": "{{count}} tegoeden van {{clientName}} verlopen binnenkort"
+    "expiringForClient_many": "{{count}} tegoeden van {{clientName}} verlopen binnenkort",
+    "expiringSoon": "Verloopt binnenkort",
+    "expired": "Verlopen",
+    "noExpiration": "Geen vervaldatum",
+    "noExpirationDate": "Dit tegoed heeft geen vervaldatum",
+    "expiredOn": "Verlopen op {{date}}",
+    "expiredOnUnknownDate": "Verlopen op onbekende datum",
+    "expiresOn": "Verloopt op {{date}}",
+    "expiringTitle": "Tegoeden die binnenkort verlopen",
+    "totalAmount": "Totaalbedrag:",
+    "earliestExpiration": "Vroegste vervaldatum:",
+    "expiringBetween_one": "{{count}} tegoed verloopt tussen {{start}} en {{end}}",
+    "expiringBetween_other": "{{count}} tegoeden verlopen tussen {{start}} en {{end}}",
+    "viewCredits": "Tegoeden bekijken"
   },
   "staleAction": {
     "message": "Deze pagina is verouderd. Vernieuw de pagina om live-updates en acties te herstellen."
@@ -117,7 +135,7 @@
     "duplicate": "Dupliceren",
     "openMenu": "Menu openen",
     "confirmDeletion": "Verwijderen bevestigen",
-    "saving": "Opslaan...",
+    "saving": "Opslaan…",
     "print": "Afdrukken",
     "printSelected_one": "Geselecteerde afdrukken ({{count}})",
     "printSelected_other": "Geselecteerde afdrukken ({{count}})",
@@ -140,7 +158,8 @@
     "closeDialog": "Dialoogvenster sluiten",
     "insertField": "Veld invoegen",
     "clearSearch": "Zoekopdracht wissen",
-    "exportCsv": "CSV exporteren"
+    "exportCsv": "CSV exporteren",
+    "dismiss": "Sluiten"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -148,7 +167,6 @@
   },
   "status": {
     "loading": "Bezig met laden...",
-    "saving": "Bezig met opslaan...",
     "success": "Gelukt",
     "error": "Fout",
     "warning": "Waarschuwing",
@@ -359,7 +377,7 @@
         "addressLine3": "Adresregel 3",
         "city": "Stad",
         "cityHelper": "Naam van de stad (verplicht)",
-        "stateProvince": "Staat/Provincie",
+        "stateProvince": "Staat/provincie",
         "stateProvinceHelper": "Naam van de staat of provincie",
         "postalCode": "Postcode",
         "postalCodeHelper": "Postcode of ZIP",
@@ -587,6 +605,7 @@
     "videoUnsupported": "Videoformaat ({{mimeType}}) wordt niet ondersteund voor weergave in de browser",
     "videoTagUnsupported": "Uw browser ondersteunt de videotag niet.",
     "unnamed": "Zonder titel",
+    "untitledDocument": "Naamloos document",
     "videoDownloadInfo": "De video wordt gedownload en kan worden afgespeeld met de standaardvideospeler van uw systeem.",
     "previewUnavailableNoId": "Voorbeeld niet beschikbaar (geen identificatie)",
     "previewLoadFailed": "Voorbeeld kon niet worden geladen",
@@ -613,7 +632,10 @@
       "bulkDeleteSuccess_few": "{{count}} documenten zijn succesvol verwijderd",
       "bulkDeleteSuccess_many": "{{count}} documenten zijn succesvol verwijderd",
       "moveDocumentsSuccess_few": "{{count}} documenten zijn verplaatst naar {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documenten zijn verplaatst naar {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documenten zijn verplaatst naar {{destination}}",
+      "deleteValidationFailed": "Kan de verwijdering niet valideren. Probeer het opnieuw.",
+      "openFailed": "Kan document niet openen",
+      "visibilityToggleFailed": "Kan zichtbaarheid niet bijwerken"
     },
     "empty": {
       "default": "Geen documenten gevonden",
@@ -670,7 +692,8 @@
       "showAllFolders": "Alle mappen tonen",
       "showEntityFolders": "Entiteitsmappen tonen",
       "bulkMoveDescription_few": "Selecteer de doelmap voor {{count}} documenten",
-      "bulkMoveDescription_many": "Selecteer de doelmap voor {{count}} documenten"
+      "bulkMoveDescription_many": "Selecteer de doelmap voor {{count}} documenten",
+      "createTitle": "Nieuwe map maken"
     },
     "filters": {
       "searchLabel": "Documenten zoeken",
@@ -729,8 +752,11 @@
       },
       "clientVisibilityLabel": "Zichtbaarheid voor klant",
       "entityOptions": {
-        "all": "Alle entiteiten"
-      }
+        "all": "Alle entiteiten",
+        "allTypes": "Alle entiteitstypen"
+      },
+      "show": "Filters tonen",
+      "collapse": "Filters inklappen"
     },
     "selector": {
       "title": "Documenten selecteren",
@@ -738,7 +764,6 @@
       "searchPlaceholder": "Documenten zoeken...",
       "foldersLabel": "Mappen",
       "folderHint": "in map \"{{folder}}\"",
-      "saving": "Bezig met opslaan...",
       "selectDocument": "Document selecteren",
       "associateSelected": "Selectie koppelen",
       "errors": {
@@ -841,6 +866,27 @@
     "downloadAsPdf": "Downloaden als PDF",
     "downloadAsMarkdown": "Downloaden als Markdown",
     "move": "Verplaatsen",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Projecttaak",
+      "client": "Klant",
+      "contact": "Contact",
+      "asset": "Asset",
+      "contract": "Contract",
+      "product": "Product",
+      "quote": "Offerte",
+      "opportunity": "Kans",
+      "invoice": "Factuur",
+      "salesOrder": "Verkooporder",
+      "document": "Document",
+      "user": "Gebruiker",
+      "tenant": "Tenant",
+      "team": "Team",
+      "interaction": "Interactie",
+      "project": "Project",
+      "scheduleEntry": "Planningsitem",
+      "kbArticle": "Kennisbankartikel"
+    },
     "associatedEntityPicker": {
       "allEntities": "Alle entiteiten",
       "loadingClients": "Klanten laden...",
@@ -851,8 +897,19 @@
       "typeSearchPlaceholder": "Entiteitstypen zoeken...",
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Selecteer {{entityType}}",
-      "entitySearchPlaceholder": "{{entityType}} zoeken...",
-      "noEntities": "Geen {{entityType}} gevonden"
+      "entitySearchPlaceholder": "Zoek {{entityType}}...",
+      "noEntities": "Geen {{entityType}} gevonden",
+      "entityNouns": {
+        "client": "klant",
+        "contact": "contact",
+        "ticket": "ticket",
+        "asset": "asset",
+        "projectTask": "projecttaak",
+        "contract": "contract",
+        "quote": "offerte",
+        "opportunity": "kans",
+        "product": "product"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documenten",
@@ -866,9 +923,7 @@
       "edit": "Bewerken",
       "upload": "Uploaden",
       "closePreview": "Voorbeeld sluiten",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Bezig met opslaan..."
+      "cancel": "Annuleren"
     },
     "viewMode": {
       "grid": "Raster",
@@ -885,7 +940,20 @@
       "deleteMessage": "Weet u zeker dat u \"{{name}}\" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt. Offertes die deze afbeelding al gebruiken, blijven die tonen.",
       "use": "Gebruiken als productafbeelding",
       "setFailed": "De productafbeelding kan niet worden ingesteld"
-    }
+    },
+    "page": {
+      "noCurrentUser": "Geen huidige gebruiker gevonden",
+      "initializeFailed": "Initialiseren mislukt",
+      "defaultFolders": "Standaardmappen",
+      "configureDefaultFolders": "Standaardmappen configureren"
+    },
+    "card": {
+      "userWithId": "Gebruiker {{id}}...",
+      "unknownUser": "Onbekende gebruiker",
+      "type": "Soort: {{type}}",
+      "size": "Grootte: {{size}} KB"
+    },
+    "offlineManualSave": "Offline — handmatig opslaan"
   },
   "fields": {
     "notes": "Notities",
@@ -945,7 +1013,20 @@
       "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
       "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "whatsNext": "Wat nu?",
-      "didntReceive": "E-mail niet ontvangen?"
+      "didntReceive": "E-mail niet ontvangen?",
+      "logoAlt": "Bedrijfslogo",
+      "title": "Controleer uw e-mail",
+      "subtitle": "We hebben u een link gestuurd om uw wachtwoord opnieuw in te stellen",
+      "linkNote": "Als er een account met het e-mailadres {{email}} bestaat, ontvangt u binnenkort een link om uw wachtwoord opnieuw in te stellen.",
+      "stepInbox": "Controleer uw inbox",
+      "stepLink": "Klik op de resetlink in de e-mail",
+      "stepPassword": "Stel uw nieuwe wachtwoord in",
+      "hintSpam": "Controleer uw map met spam of ongewenste e-mail",
+      "hintAddress": "Controleer of u het juiste e-mailadres hebt ingevoerd",
+      "hintExpiry": "De link verloopt over 1 uur",
+      "sending": "Verzenden...",
+      "requestAnother": "Nieuwe link aanvragen",
+      "backToSignIn": "Terug naar aanmelden"
     },
     "sso": {
       "signInWithMicrosoft": "Aanmelden met Microsoft",
@@ -973,6 +1054,16 @@
         "tooCommon": "Wachtwoord komt te vaak voor. Kies een sterker wachtwoord",
         "sequentialCharacters": "Wachtwoord mag geen opeenvolgende tekens bevatten"
       }
+    },
+    "handoff": {
+      "missingToken": "Het aanmeldtoken ontbreekt of is ongeldig. Probeer u opnieuw aan te melden.",
+      "networkIssue": "Er is een netwerkprobleem opgetreden bij het afronden van uw aanmelding.",
+      "sessionFailed": "Er kon geen sessie op dit domein worden gemaakt. Probeer u opnieuw aan te melden.",
+      "tokenExpired": "Het eenmalige toegangstoken is niet meer geldig. Ga terug naar de aanmeldpagina en probeer het opnieuw.",
+      "failedTitle": "Uw aanmelding kon niet worden afgerond",
+      "redirectHint": "U wordt doorgestuurd naar onze beveiligde aanmeldpagina om opnieuw te beginnen.",
+      "preparing": "Uw beveiligde sessie wordt voorbereid",
+      "preparingHint": "Een ogenblik geduld, dit duurt meestal maar een seconde."
     }
   },
   "share": {
@@ -985,16 +1076,22 @@
       "downloadFailed": "Download mislukt",
       "linkNotAvailable": "Link niet beschikbaar",
       "linkExpired": "Deze deellink is verlopen.",
-      "downloadLimitReached": "De downloadlimiet is bereikt."
+      "downloadLimitReached": "De downloadlimiet is bereikt.",
+      "linkRevoked": "Deze deellink is ingetrokken.",
+      "linkInvalid": "Ongeldige deellink",
+      "fileNotFound": "Bestand niet gevonden"
     },
     "downloadStarted": "Download succesvol gestart!",
     "enterPassword": "Wachtwoord invoeren",
     "downloadsUsed": "{{used}} van {{max}} downloads gebruikt",
-    "expiresAt": "Verloopt: {{date}}"
+    "expiresAt": "Verloopt: {{date}}",
+    "loginRequired": "Voor dit bestand is verificatie vereist. Meld u aan om het te downloaden.",
+    "downloading": "Downloaden...",
+    "downloadFile": "Bestand downloaden"
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Ontvangen via Klantenportaal",
+      "clientPortal": "Ontvangen via klantenportaal",
       "inboundEmail": "Ontvangen via e-mail"
     },
     "origin": {
@@ -1076,7 +1173,6 @@
         },
         "actions": {
           "create": "Sjabloon maken",
-          "save": "Wijzigingen opslaan",
           "delete": "Sjabloon verwijderen"
         }
       },
@@ -1138,7 +1234,6 @@
         },
         "actions": {
           "create": "Trigger maken",
-          "save": "Wijzigingen opslaan",
           "delete": "Trigger verwijderen"
         },
         "triggerTypes": {
@@ -1386,7 +1481,6 @@
     "inactive": "Inactief",
     "loading": "Bezig met laden...",
     "error": "Er is een fout opgetreden",
-    "save": "Opslaan",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
     "edit": "Bewerken",
@@ -1425,8 +1519,7 @@
     "deleteCommentConfirmation": "Weet u zeker dat u dit commentaar wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "update": "Bijwerken",
     "create": "Aanmaken",
-    "replyComment": "Reageren op opmerking",
-    "saving": "Opslaan..."
+    "replyComment": "Reageren op opmerking"
   },
   "enums": {
     "locale": {
@@ -1451,7 +1544,17 @@
       "messages": "Berichten",
       "projects": "Projecten",
       "system": "Systeem",
-      "appointments": "Afspraken"
+      "appointments": "Afspraken",
+      "assets": "Assets",
+      "inventory": "Voorraad",
+      "opportunities": "Verkoopkansen",
+      "quotes": "Offertes",
+      "sla": "SLA",
+      "schedule": "Planning",
+      "workflow": "Workflow",
+      "co-managed": "Gezamenlijk beheer",
+      "prepaid-alerts": "Prepaid-meldingen",
+      "rmm-alerts": "RMM-meldingen"
     },
     "theme": {
       "light": "Licht",
@@ -1467,7 +1570,10 @@
     "noResults": "Geen resultaten gevonden",
     "searchPlaceholder": "Zoeken...",
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
-    "selected": "Geselecteerd"
+    "selected": "Geselecteerd",
+    "selectedOption": "{{label}} geselecteerd",
+    "useCustomValue": "Gebruik \"{{value}}\"",
+    "addNew": "Nieuw toevoegen"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant toevoegen",
@@ -1498,7 +1604,28 @@
     "boards": "Borden",
     "inactiveSuffix": "(Inactief)",
     "searchClients": "Klanten zoeken...",
-    "noClientsFound": "Geen klanten gevonden."
+    "noClientsFound": "Geen klanten gevonden.",
+    "hasActiveContract": "Heeft een actief contract",
+    "selectClient": "Klant selecteren",
+    "activeClients": "Actieve klanten",
+    "inactiveClients": "Inactieve klanten",
+    "allClients": "Alle klanten",
+    "allClientTypes": "Alle typen",
+    "companies": "Bedrijven",
+    "individuals": "Individuen",
+    "clientType": "Type",
+    "selectContact": "Contact selecteren",
+    "none": "Geen",
+    "searchContacts": "Contacten zoeken...",
+    "contacts": "Contacten",
+    "noContactsFound": "Geen contacten gevonden",
+    "selectUsers": "Selecteer gebruikers...",
+    "teams": "Teams",
+    "team": "Team",
+    "unknownLead": "Onbekende teamleider",
+    "teamMembersAndLead_one": "{{count}} lid · Teamleider: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} leden · Teamleider: {{lead}}",
+    "clearAll": "Alles wissen"
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",
@@ -1567,6 +1694,10 @@
       "templateNotFoundDetail": "Het sjabloon dat u zoekt, bestaat niet of is verwijderd.",
       "teamLeadAccessDetail": "Om urenstaten voor uw teamleden goed te keuren, moet u teamleider zijn.",
       "teamsTabEnableHint": "Vraag een PSA-beheerder om de Teams-integratie voor deze tenant in te schakelen voordat u het tabblad opnieuw opent.",
+      "ssoSettingsLoadFailed": "Er is een onverwachte fout opgetreden bij het laden van de SSO-instellingen",
+      "ssoAccountsLoadFailed": "Kan uw gekoppelde SSO-accounts niet laden. Probeer het opnieuw.",
+      "teamsProOnly": "De Microsoft Teams-integratie is alleen beschikbaar in Pro.",
+      "withMessage": "Fout: {{message}}",
       "teamsSetupNotFinished": "Teams-configuratie niet voltooid",
       "teamsSetupNotFinishedHint": "Vraag een PSA-beheerder om de Teams-configuratie te voltooien en open daarna het persoonlijke tabblad opnieuw.",
       "teamsTabAdminHint": "Vraag een PSA-beheerder om de Teams-configuratie te voltooien en open daarna het tabblad opnieuw."
@@ -1588,7 +1719,8 @@
       "editAsset": "Asset bewerken",
       "slaSettings": "SLA-instellingen",
       "documentEditor": "Documenteditor",
-      "accountManagement": "Accountbeheer"
+      "accountManagement": "Accountbeheer",
+      "activityFeedFor": "Activiteitenfeed van {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Aangemeld als {{name}}",
@@ -1657,10 +1789,18 @@
       "finished": "De configuratie is voltooid. U kunt dit venster sluiten.",
       "notFinished": "De configuratie is niet voltooid. Ga terug naar AlgaPSA om de fout te bekijken.",
       "returnLink": "Terug naar AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op."
     }
   },
   "feedback": {
-    "providePlaceholder": "Geef feedback"
+    "providePlaceholder": "Geef feedback",
+    "sent": "Bedankt voor uw feedback. Uw bericht is verzonden.",
+    "sendFailed": "Fout bij het verzenden van feedback. Probeer het opnieuw.",
+    "thumbUp": "Duim omhoog",
+    "thumbDown": "Duim omlaag",
+    "send": "Verzenden"
   },
   "presence": {
     "noOneElseEditing": "Niemand anders is aan het bewerken",
@@ -1669,7 +1809,8 @@
       "remoteValue": "Externe waarde:",
       "keepYours": "Eigen behouden",
       "takeTheirs": "Externe gebruiken"
-    }
+    },
+    "unnamedUser": "Gebruiker"
   },
   "labels": {
     "printColumns": "Afdrukkolommen",
@@ -1786,7 +1927,8 @@
       "range_few": "{{first}}–{{last}} van {{count}} items",
       "range_many": "{{first}}–{{last}} van {{count}} items",
       "perPage": "{{count}} per pagina"
-    }
+    },
+    "resizeColumn": "Breedte van kolom {{column}} wijzigen"
   },
   "richTextEditorSkeleton": {
     "loading": "Editor laden…"
@@ -1935,7 +2077,9 @@
     "errors": {
       "providerRequired": "useTags moet binnen een TagProvider worden gebruikt"
     },
-    "empty": "Geen labels gevonden"
+    "empty": "Geen labels gevonden",
+    "moreCount_one": "+{{count}} meer",
+    "moreCount_other": "+{{count}} meer"
   },
   "statusDialog": {
     "nameRequired": "De statusnaam is verplicht",
@@ -1988,7 +2132,8 @@
       "noUsername": "geen gebruikersnaam",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "vermelding"
-    }
+    },
+    "placeholder": "Begin met typen..."
   },
   "emailPreferences": {
     "loading": "E-mailvoorkeuren laden…",
@@ -2026,7 +2171,6 @@
       "setDefault": "Als mijn standaard instellen",
       "clearDefault": "Mijn standaard wissen",
       "copyLink": "Link kopiëren",
-      "saveChanges": "Wijzigingen opslaan",
       "saveChangesTo": "Wijzigingen opslaan in \"{{name}}\"",
       "saveAsNew": "Opslaan als nieuwe weergave…",
       "discardChanges": "Wijzigingen negeren"
@@ -2380,6 +2524,92 @@
       "exit": "Focusmodus verlaten"
     }
   },
+  "recordsImport": {
+    "rowFailed": "Deze rij kon door een onverwachte fout niet worden geïmporteerd.",
+    "rowNotPermitted": "U hebt geen toestemming om deze rij te importeren.",
+    "rowNotProcessed": "Niet geïmporteerd: de import eindigde vóór deze rij.",
+    "tagsNotPermitted": "U hebt geen toestemming om deze tags te wijzigen. De rij is niet geïmporteerd.",
+    "tagsNotSaved": "De tags konden niet worden opgeslagen.",
+    "startFailed": "De import kon niet worden gestart. Probeer het opnieuw.",
+    "stopFailed": "De import kon niet worden gestopt. Probeer het opnieuw.",
+    "statusUnavailable": "De voortgang kon niet worden geladen. Dit heeft geen invloed op de import zelf.",
+    "resultsUnavailable": "De resultaten konden niet worden geladen. Probeer het opnieuw.",
+    "uploading": "Bestand wordt geüpload...",
+    "uploadingHint": "Houd deze pagina open totdat het bestand is geüpload.",
+    "preparing": "Bestand wordt gelezen...",
+    "queued": "Wacht op start: {{total}} rijen",
+    "running": "Importeren: {{done}} van {{total}} rijen",
+    "stopping": "Wordt gestopt...",
+    "backgroundHint": "U kunt dit venster sluiten of de pagina verlaten. De import gaat door en als u dit venster opnieuw opent, ziet u de voortgang.",
+    "stop": "Import stoppen",
+    "completed": "Import voltooid",
+    "completedWithErrors": "Import voltooid met fouten",
+    "cancelled": "Import gestopt",
+    "failed": "De import kon niet worden voltooid",
+    "summary": "{{created}} aangemaakt, {{updated}} bijgewerkt, {{skipped}} bestonden al, {{failed}} mislukt",
+    "notProcessed": "Niet verwerkte rijen: {{rows}}",
+    "skippedHint": "Records die al bestaan, zijn niet gewijzigd. Als u ze wilt wijzigen, importeert u het bestand opnieuw met het bijwerken van bestaande records ingeschakeld.",
+    "resultsExpired": "De rijdetails van deze import worden niet meer bewaard.",
+    "another": "Nog een bestand importeren",
+    "showPrevious": "Resultaten van de laatste import tonen",
+    "onlyProblems": "Alleen rijen tonen die aandacht nodig hebben",
+    "noRows": "Geen rijen om te tonen.",
+    "failure": {
+      "requester_unavailable": "De gebruiker die de import startte, is niet meer actief.",
+      "permission_denied": "De gebruiker die de import startte, mag deze records niet meer importeren.",
+      "interrupted": "De import is te vaak onderbroken. Importeer de resterende rijen opnieuw.",
+      "unsupported": "Dit type import wordt niet ondersteund.",
+      "file_unreadable": "Het bestand kon niet worden gelezen.",
+      "too_many_rows": "Een bestand mag maximaal 100.000 rijen bevatten.",
+      "row_too_large": "Een rij in dit bestand is te groot om te importeren."
+    },
+    "errors": {
+      "permission": "U hebt geen toestemming om deze records te importeren.",
+      "not_found": "Deze import bestaat niet meer.",
+      "already_running": "Er loopt nog een andere import van dit type. Wacht tot deze is voltooid.",
+      "file_too_large": "Dit bestand is te groot om te importeren. Splits het op in kleinere bestanden."
+    },
+    "table": {
+      "row": "Rij",
+      "status": "Status",
+      "imported": "Geïmporteerd",
+      "notImported": "Niet geïmporteerd",
+      "message": "Bericht"
+    }
+  },
+  "csvFile": {
+    "format": {
+      "encoding": "Tekstcodering",
+      "delimiter": "Kolomscheidingsteken",
+      "decimalMark": "Decimaalteken",
+      "comma": "Komma (,)",
+      "semicolon": "Puntkomma (;)",
+      "tab": "Tabteken",
+      "pipe": "Verticale streep (|)",
+      "decimalPoint": "Punt (12.50)",
+      "decimalComma": "Komma (12,50)",
+      "detected": "{{name}} – gedetecteerd",
+      "help": "Wijzig dit als letters er verkeerd uitzien of de kolommen niet kloppen.",
+      "sample": "Voorbeeldrij:"
+    },
+    "unevenRows": {
+      "heading": "Rijen met een verkeerd aantal kolommen, die worden weggelaten: {{rows}}",
+      "none": "Geen enkele rij heeft evenveel kolommen als de koprij, dus er kan niets worden geïmporteerd. Controleer het kolomscheidingsteken of corrigeer het bestand.",
+      "more": "…en nog {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" kan een decimaal getal of duizendtallen betekenen en wordt daarom niet geïmporteerd. Wijzig het decimaalteken of corrigeer het bestand.",
+      "unusableAmount": "{{column}}: \"{{value}}\" is geen bruikbaar bedrag en wordt daarom niet geïmporteerd. Controleer het decimaalteken of corrigeer het bestand.",
+      "ambiguousDate": "{{column}}: bij \"{{value}}\" is niet duidelijk welk getal de dag is en welk de maand. De waarde wordt daarom niet geïmporteerd. Schrijf de datum als 2026-12-24 of 24.12.2026."
+    },
+    "errors": {
+      "empty": "Dit bestand is leeg of heeft geen rijen onder de koprij.",
+      "noHeader": "Dit bestand heeft geen koprij. De eerste rij moet de kolomnamen bevatten.",
+      "columnCount": "Rij {{row}} heeft een verkeerd aantal kolommen: {{found}} in plaats van {{expected}}.",
+      "unclosedQuote": "Een aanhalingsteken in rij {{row}} is niet goed gesloten.",
+      "encoding": "De tekstcodering van dit bestand kon niet worden gelezen. Sla het op als \"CSV UTF-8\" en probeer het opnieuw."
+    }
+  },
   "backTo": {
     "previous": "Terug",
     "tickets": "Terug naar tickets",
@@ -2445,5 +2675,9 @@
     "workflowEvents": "Terug naar gebeurtenissen",
     "deadLetter": "Terug naar dead-letter",
     "tasks": "Terug naar taken"
+  },
+  "treeSelect": {
+    "includeCategory": "Categorie opnemen",
+    "excludeCategory": "Categorie uitsluiten"
   }
 }

@@ -95,9 +95,6 @@
           "help": "Dagar före utgångsdatum då aviseringar ska skickas (kommaseparerade)"
         }
       },
-      "actions": {
-        "save": "Spara"
-      },
       "toast": {
         "updated": "Inställningarna för tillgodohavandens giltighetstid har uppdaterats."
       },
@@ -171,10 +168,6 @@
       "states": {
         "unnamedBoard": "Tavla utan namn"
       },
-      "actions": {
-        "save": "Spara",
-        "saving": "Sparar…"
-      },
       "toast": {
         "updated": "Inställningarna för automatisering av förnyelser har uppdaterats."
       },
@@ -193,9 +186,6 @@
           "help": "Nya offerter är giltiga i så många dagar."
         }
       },
-      "actions": {
-        "save": "Spara"
-      },
       "toast": {
         "updated": "Offertinställningarna har uppdaterats."
       },
@@ -213,9 +203,6 @@
           "label": "Betalningsvillkor",
           "help": "Gäller endast nya fakturor. Befintliga fakturor och kunder med egna villkor behåller sina."
         }
-      },
-      "actions": {
-        "save": "Spara"
       },
       "toast": {
         "updated": "Standardbetalningsvillkoren har uppdaterats."
@@ -253,8 +240,7 @@
       },
       "help": "När ingen standard är angiven förblir nya katalogposter skattefria och nya kunder får den äldsta aktiva skattesatsen om det finns någon.",
       "actions": {
-        "save": "Spara standard",
-        "saving": "Sparar…"
+        "save": "Spara standard"
       },
       "toast": {
         "saved": "Standardskattesatsen har sparats."
@@ -324,8 +310,7 @@
       "loading": "Läser in inställningar…",
       "actions": {
         "cancel": "Avbryt",
-        "save": "Spara inställningar",
-        "saving": "Sparar…"
+        "save": "Spara inställningar"
       },
       "toast": {
         "saved": "Inställningarna för skatteberäkningskälla har sparats."
@@ -360,10 +345,7 @@
         "add": "Lägg till skatteregion",
         "edit": "Redigera",
         "activate": "Aktivera",
-        "deactivate": "Inaktivera",
-        "cancel": "Avbryt",
-        "save": "Spara ändringar",
-        "saving": "Sparar…"
+        "deactivate": "Inaktivera"
       },
       "toast": {
         "created": "Skatteregionen har skapats.",
@@ -430,6 +412,12 @@
           "validateDeletion": "Det gick inte att validera raderingen. Försök igen.",
           "delete": "Det gick inte att radera skattesatsen."
         }
+      },
+      "validation": {
+        "codeRequired": "Regionkod krävs",
+        "codeMax": "Regionkoden får innehålla högst 10 tecken",
+        "nameRequired": "Regionnamn krävs",
+        "nameMax": "Regionnamnet får innehålla högst 100 tecken"
       }
     },
     "thresholds": {
@@ -478,8 +466,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -496,6 +482,12 @@
         "create": "Det gick inte att skapa skatteintervallet.",
         "update": "Det gick inte att uppdatera skatteintervallet.",
         "delete": "Det gick inte att radera skatteintervallet."
+      },
+      "validation": {
+        "rateMin": "Skattesatsen måste vara 0 eller högre",
+        "rateMax": "Skattesatsen får inte överstiga 100 %",
+        "minAmountMin": "Minimibeloppet måste vara 0 eller högre",
+        "maxAboveMin": "Maxbeloppet måste vara högre än minimibeloppet"
       }
     },
     "components": {
@@ -548,8 +540,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -565,6 +555,13 @@
         "create": "Det gick inte att skapa skattekomponenten.",
         "update": "Det gick inte att uppdatera skattekomponenten.",
         "delete": "Det gick inte att radera skattekomponenten."
+      },
+      "validation": {
+        "rateMin": "Skattesatsen måste vara 0 eller högre",
+        "rateMax": "Skattesatsen får inte överstiga 100 %",
+        "nameRequired": "Namn krävs",
+        "nameMax": "Namnet får innehålla högst 100 tecken",
+        "sequenceMin": "Ordningsnumret måste vara minst 1"
       }
     },
     "holidays": {
@@ -600,8 +597,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -618,6 +613,12 @@
         "create": "Det gick inte att skapa skattebefrielseperioden.",
         "update": "Det gick inte att uppdatera skattebefrielseperioden.",
         "delete": "Det gick inte att radera skattebefrielseperioden."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum krävs",
+        "endDateRequired": "Slutdatum krävs",
+        "descriptionMax": "Beskrivningen får innehålla högst 255 tecken",
+        "endAfterStart": "Slutdatumet måste infalla efter startdatumet"
       }
     },
     "delegation": {
@@ -763,7 +764,6 @@
     "actions": {
       "add": "Lägg till anpassad typ",
       "importFromStandard": "Importera från standardtjänstetyper",
-      "save": "Spara",
       "close": "Stäng"
     },
     "validation": {
@@ -881,8 +881,7 @@
       "delete": "Radera",
       "addCurrency": "+ Lägg till valuta",
       "remove": "Ta bort",
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar"
+      "cancel": "Avbryt"
     },
     "bulk": {
       "selectedCount": "Markerade: {{count}}",
@@ -1125,8 +1124,7 @@
       "addCurrency": "+ Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
-      "create": "Skapa",
-      "save": "Spara"
+      "create": "Skapa"
     },
     "fields": {
       "productName": {
@@ -1250,6 +1248,18 @@
     "errors": {
       "create": "Det gick inte att skapa produkten",
       "update": "Det gick inte att uppdatera produkten"
+    },
+    "inventory": {
+      "settingsFailed": "Det gick inte att uppdatera lagerinställningarna",
+      "trackingEnabled": "Lagerspårning aktiverad",
+      "trackingFailed": "Det gick inte att uppdatera lagerspårningen",
+      "serializationFailed": "Det gick inte att uppdatera serienummerspårningen",
+      "kitFailed": "Det gick inte att uppdatera paketmarkeringen",
+      "createdWithError": "Produkten skapades, men: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Leverantörserbjudanden",
+      "preferred": "Föredragen"
     }
   },
   "clientTaxSettings": {
@@ -1298,8 +1308,7 @@
       },
       "actions": {
         "cancel": "Avbryt",
-        "save": "Spara skattebefrielsestatus",
-        "saving": "Sparar…"
+        "save": "Spara skattebefrielsestatus"
       }
     },
     "advanced": {
@@ -1352,7 +1361,6 @@
       "importWithResolutions": "Importera med valda lösningar",
       "remove": "Ta bort",
       "reset": "Återställ",
-      "save": "Spara",
       "update": "Uppdatera"
     },
     "columns": {
@@ -1442,7 +1450,9 @@
       "missingFieldNamed": "Ett obligatoriskt fält för skattesatsen saknas: {{field}}.",
       "capInvalid": "Skattetaket måste vara ett icke-negativt heltal inom det säkra heltalsintervallet, angivet i valutans minsta enhet.",
       "capCurrencyRequired": "Välj en valuta för skattesatsen innan du anger eller ändrar ett skattetak.",
-      "currencyInvalid": "Välj en valuta som stöds för skattesatsen."
+      "currencyInvalid": "Välj en valuta som stöds för skattesatsen.",
+      "defaultMutationBlocked": "Den här skattesatsen är organisationens standard och skulle bli ogiltig av ändringarna. Välj först en annan standard och redigera sedan skattesatsen.",
+      "defaultDeleteBlocked": "Den här skattesatsen är organisationens standard. Välj en annan standard i faktureringsinställningarna innan du raderar den."
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurera minst en aktiv skattesats innan du skapar standardskatteinställningar.",
@@ -1455,11 +1465,13 @@
       "duplicate": "Det finns redan en skattepost med de uppgifterna.",
       "notAllowed": "Ett av skattevärdena är inte tillåtet. Granska formuläret och försök igen.",
       "missingField": "Ett obligatoriskt skattefält saknas.",
-      "missingFieldNamed": "Ett obligatoriskt skattefält saknas: {{field}}."
+      "missingFieldNamed": "Ett obligatoriskt skattefält saknas: {{field}}.",
+      "backfillPreviewRequired": "Standardskattesatsen från förhandsgranskningen krävs. Ladda om förhandsgranskningen och försök igen."
     },
     "taxRegion": {
       "duplicateCode": "Det finns redan en skatteregion med koden ”{{code}}”.",
-      "notFoundCode": "Skatteregionen med koden ”{{code}}” hittades inte."
+      "notFoundCode": "Skatteregionen med koden ”{{code}}” hittades inte.",
+      "defaultRegionBlocked": "Den här regionen innehåller organisationens standardskattesats. Välj en annan standard innan du inaktiverar regionen."
     }
   },
   "toast": {
@@ -1497,10 +1509,6 @@
         "label": "Förhandsgranskning av nästa nummer",
         "help": "Det här numret tilldelas nästa post."
       }
-    },
-    "actions": {
-      "save": "Spara ändringar",
-      "cancel": "Avbryt"
     },
     "dialog": {
       "title": "Uppdatera numreringsinställningar",
@@ -1667,8 +1675,7 @@
         "description": "Hur länge betalningslänken i fakturamejl fungerar (1 timme till 30 dagar). Varje klick öppnar en ny säker betalning så länge fakturan är obetald."
       },
       "actions": {
-        "save": "Spara inställningar",
-        "saving": "Sparar…"
+        "save": "Spara inställningar"
       },
       "autopay": {
         "label": "Tillåt automatisk betalning",
@@ -1775,8 +1782,6 @@
       "edit": "Redigera",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…",
       "continue": "Fortsätt"
     },
     "warning": {
@@ -1813,7 +1818,6 @@
     "previewFailed": "Det gick inte att läsa in förhandsgranskningen av prisändringen.",
     "skip": "Spara endast priset",
     "apply": "Tillämpa på rader med ärvd taxa",
-    "applying": "Sparar…",
     "effectiveDate": "Giltighetsdatum",
     "effectiveDateHint": "Nästa faktureringsperiods startdatum används som standard.",
     "willChange": "Kommer att ändras",
@@ -1947,7 +1951,11 @@
         "monthly": "Förändring av månadsintäkt ({{currency}}): {{amount}}",
         "title": "Påverkan på avtal",
         "unreviewed": "Inte granskade ännu",
-        "willChange": "Kommer att ändras"
+        "willChange": "Kommer att ändras",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / timme (pris per användartyp)",
+        "tierRate": "{{min}}–{{max}} enheter: {{rate}} / enhet (konfigurerad prisnivå)",
+        "alreadyInvoiced": "Redan fakturerat: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",
@@ -2048,16 +2056,26 @@
         "columns": {
           "product": "Produkt",
           "offer": "Leverantörserbjudande",
-          "wholesale": "Inköpskostnad (Erbjudande)",
-          "msrp": "Rekommenderat pris (Endast ref.)",
-          "sell": "MSP-försäljningspris (Katalog)",
+          "wholesale": "Inköpskostnad (erbjudande)",
+          "msrp": "Rekommenderat pris (endast ref.)",
+          "sell": "MSP-försäljningspris (katalog)",
           "authority": "Styrande källa"
         },
         "competingBadge": "Konkurrerande: {{sources}}",
         "chooseAuthority": "Välj styrande källa",
         "authorityConflictMessage": "En eller flera rader delar leverantörserbjudandets identitet med en befintlig API- eller kontoutdragskostnad. Välj vilken källa som styr innan du verkställer; alla konkurrerande observationer bevaras för avstämning.",
         "defaultAuthorityLabel": "Tillämpa policy för styrande källa på konfliktrader",
-        "rowsTitle": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)"
+        "rowsTitle_one": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rad)",
+        "rowsTitle_other": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)",
+        "authorityOptions": {
+          "providerApi": "Leverantörens API styr",
+          "csvImport": "CSV-import styr",
+          "statement": "Kontoutdrag styr",
+          "manual": "Manuellt värde styr",
+          "providerApiRetainCsv": "Leverantörens API styr (behåll CSV för avstämning)",
+          "csvImportRetainApi": "CSV-import styr (behåll API för avstämning)",
+          "manualCost": "Manuell kostnad styr"
+        }
       }
     },
     "reactivate": {
@@ -2148,6 +2166,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Leverantörens API",
+      "csv_import": "CSV-import",
+      "statement": "Kontoutdrag",
+      "manual": "Manuell"
+    },
     "errors": {
       "notEnabled": "Marknadsplatskärnan är inte aktiverad för det här kontot.",
       "permissionDenied": "Åtkomst nekad för konfiguration av marknadsplats."
@@ -2196,7 +2220,11 @@
         "nextBoundary": "Nästa tjänsteperiodsgräns"
       },
       "authority": {
-        "inheritOffer": "Från erbjudande"
+        "inheritOffer": "Från erbjudande",
+        "providerApi": "Leverantörens API",
+        "csvImport": "CSV-/XLSX-import",
+        "statement": "Faktureringsutdrag",
+        "manual": "Manuell kostnad"
       },
       "dialog": {
         "versionTitle": "Ny version för {{name}}",
@@ -2227,6 +2255,10 @@
       "archive": {
         "title": "Arkivera prispolicy",
         "message": "Arkivera \"{{name}}\"? Befintliga historiska prisbeslut behålls."
+      },
+      "status": {
+        "active": "Aktiv",
+        "archived": "Arkiverad"
       }
     },
     "product": {
@@ -2247,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Ange en icke-negativ enhetskostnad.",
+        "loadFailed": "Det gick inte att läsa in produktens marknadsplatskonfiguration.",
         "noteRequired": "Ange en förklarande kommentar för den manuella inköpskostnaden.",
         "publishBlocked": "Katalogpublicering blockerad av en granskningskonflikt."
       },
@@ -2307,7 +2340,32 @@
         "effectiveDate": "Gäller från",
         "note": "Förklaringsanteckning (krävs)",
         "notePlaceholder": "t.ex. Offert via e-post från distributör ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Saknas",
+        "authority_conflict": "Auktoritetskonflikt",
+        "currency_conflict": "Valutakonflikt"
+      },
+      "previewStatus": {
+        "ready": "Klart",
+        "already_applied": "Redan tillämpat",
+        "noop_no_policy": "Ingen ändring (ingen policy)",
+        "blocked": "Blockerat"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Kostnad saknas",
+      "unit_mismatch": "Enheten stämmer inte",
+      "currency_mismatch": "Valutan stämmer inte",
+      "invalid_margin": "Ogiltig marginal",
+      "ambiguous_authority": "Tvetydig auktoritet",
+      "competing_price_book": "Konkurrerande prislista",
+      "pending_manual_revision": "Väntande manuell ändring",
+      "concurrent_policy_edit": "Samtidig policyredigering",
+      "billed_period_protected": "Fakturerad period är skyddad",
+      "shared_template_conflict": "Konflikt med delad mall",
+      "unauthorized_auto_apply": "Obehörig automatisk omprissättning",
+      "ineligible_target": "Målet är inte berättigat"
     }
   }
 }

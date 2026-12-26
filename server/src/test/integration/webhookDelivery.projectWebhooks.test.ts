@@ -53,7 +53,6 @@ vi.mock('@/lib/db/db', () => ({
 vi.mock('@/lib/eventBus/subscribers/webhook/webhookTicketPayload', () => ({
   buildTicketWebhookPayload: (...args: unknown[]) =>
     ticketPayloadState.buildTicketWebhookPayloadMock(...args),
-  clearTicketWebhookPayloadCache: vi.fn(),
   fetchTicketCommentsForWebhook: (...args: unknown[]) =>
     ticketPayloadState.fetchTicketCommentsForWebhookMock(...args),
 }));
@@ -217,6 +216,28 @@ describe('project webhook delivery integration fixtures', () => {
         },
       },
     });
+  });
+
+  it.each([
+    ['PROJECT_TASK_DELETED', 'project.task.deleted'],
+    ['PROJECT_TASK_UNASSIGNED', 'project.task.unassigned'],
+    ['PROJECT_TASK_COMMENT_UPDATED', 'project.task.comment.updated'],
+    ['PROJECT_TASK_COMMENT_DELETED', 'project.task.comment.deleted'],
+  ])('delivers %s once, as %s', async (eventType, publicName) => {
+    projectPayloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue({ project_id: 'project-1', task_id: 'task-1', task_name: 'Draft plan' });
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'project-task-webhook', eventFilter: { entity_ids: ['task-1'] }, payloadFields: null },
+    ]);
+
+    await getHandler(eventType)({
+      id: `event-${eventType}`,
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType,
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1', taskCommentId: 'comment-1' },
+    });
+
+    expect(queueState.enqueueMock).toHaveBeenCalledTimes(1);
+    expect(queueState.enqueueMock.mock.calls[0][0]).toMatchObject({ eventType: publicName, payload: { task_id: 'task-1', task_name: 'Draft plan' } });
   });
 
   it('delivers ticket.updated tag-only payloads with changes.tags', async () => {

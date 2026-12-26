@@ -80,9 +80,9 @@ export function ActivitiesTableFilters({
   const { t } = useTranslation('msp/user-activities');
   const ACTIVITY_TYPE_OPTIONS = [
     { value: ActivityType.SCHEDULE, label: t('filters.activityTypeOptions.schedule', { defaultValue: 'Schedule' }) },
-    { value: ActivityType.PROJECT_TASK, label: t('filters.activityTypeOptions.projectTask', { defaultValue: 'Project Tasks' }) },
+    { value: ActivityType.PROJECT_TASK, label: t('filters.activityTypeOptions.projectTask', { defaultValue: 'Project tasks' }) },
     { value: ActivityType.TICKET, label: t('filters.activityTypeOptions.ticket', { defaultValue: 'Tickets' }) },
-    { value: ActivityType.WORKFLOW_TASK, label: t('filters.activityTypeOptions.workflowTask', { defaultValue: 'Workflow Tasks' }) },
+    { value: ActivityType.WORKFLOW_TASK, label: t('filters.activityTypeOptions.workflowTask', { defaultValue: 'Workflow tasks' }) },
   ];
   // Derived from props so it follows filters that change from outside (view switches, late
   // preference hydration) instead of going stale as seeded-once local state.
@@ -692,7 +692,7 @@ export function ActivitiesTableFilters({
               onFilterStateChange={setClientFilterState}
               clientTypeFilter={clientClientTypeFilter}
               onClientTypeFilterChange={setClientClientTypeFilter}
-              placeholder={t('filters.placeholders.allClients', { defaultValue: 'All Clients' })}
+              placeholder={t('filters.placeholders.allClients', { defaultValue: 'All clients' })}
               fitContent={false}
               className="min-w-0 flex-1"
               triggerButtonClassName="h-9"
@@ -723,7 +723,7 @@ export function ActivitiesTableFilters({
               value={selectedPriorityId}
               onValueChange={handlePriorityChange}
               options={[
-                { value: 'all', label: t('filters.placeholders.allPriorities', { defaultValue: 'All Priorities' }) },
+                { value: 'all', label: t('filters.placeholders.allPriorities', { defaultValue: 'All priorities' }) },
                 ...priorities.map((p) => ({
                   value: p.priority_id,
                   label: (
@@ -738,7 +738,7 @@ export function ActivitiesTableFilters({
                   textValue: p.priority_name,
                 })),
               ]}
-              placeholder={t('filters.placeholders.selectPriority', { defaultValue: 'Select Priority...' })}
+              placeholder={t('filters.placeholders.selectPriority', { defaultValue: 'Select priority...' })}
               size="sm"
             />
           </div>
@@ -792,7 +792,7 @@ export function ActivitiesTableFilters({
                     options={boardTreeOptions}
                     value=""
                     onValueChange={handleBoardToggle}
-                    placeholder={boardFilterLabel || t('filters.placeholders.allBoards', { defaultValue: 'All Boards' })}
+                    placeholder={boardFilterLabel || t('filters.placeholders.allBoards', { defaultValue: 'All boards' })}
                     multiSelect
                     showExclude
                     showReset
@@ -811,7 +811,7 @@ export function ActivitiesTableFilters({
                     options={ticketStatusTreeOptions}
                     value=""
                     onValueChange={handleTicketStatusToggle}
-                    placeholder={statusFilterLabel || t('filters.placeholders.allStatuses', { defaultValue: 'All Statuses' })}
+                    placeholder={statusFilterLabel || t('filters.placeholders.allStatuses', { defaultValue: 'All statuses' })}
                     multiSelect
                     showExclude
                     showReset
@@ -854,7 +854,7 @@ export function ActivitiesTableFilters({
                     options={projectTreeOptions}
                     value=""
                     onValueChange={handleProjectTreeToggle}
-                    placeholder={projectFilterLabel || t('filters.placeholders.allProjects', { defaultValue: 'All Projects' })}
+                    placeholder={projectFilterLabel || t('filters.placeholders.allProjects', { defaultValue: 'All projects' })}
                     multiSelect
                     showExclude
                     showReset

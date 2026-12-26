@@ -273,7 +273,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
   };
 
   const billingProfileColumn: ColumnDefinition<DetailedClientContract> = {
-    title: t('clientContractAssignment.billingProfile', { defaultValue: 'Billing Profile' }),
+    title: t('clientContractAssignment.billingProfile', { defaultValue: 'Billing profile' }),
     dataIndex: 'billing_profile_id',
     render: (_value, record) => (
       <CustomSelect
@@ -294,7 +294,9 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
           },
           ...billingProfiles.map((profile) => ({
             value: profile.billing_profile_id,
-            label: profile.is_default ? `${profile.name} (default)` : profile.name,
+            label: profile.is_default
+              ? t('clientContractAssignment.billingProfileDefault', { name: profile.name, defaultValue: '{{name}} (default)' })
+              : profile.name,
           })),
         ]}
         size="sm"
@@ -304,7 +306,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
 
   const contractColumns: ColumnDefinition<DetailedClientContract>[] = [
     {
-      title: t('clientContractAssignment.contractName', { defaultValue: 'Contract Name' }),
+      title: t('clientContractAssignment.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
       render: (value, record) => (
         <button
@@ -328,12 +330,12 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
       render: (value) => value || t('clientContractAssignment.noDescription', { defaultValue: 'No description' }),
     },
     {
-      title: t('clientContractAssignment.startDate', { defaultValue: 'Start Date' }),
+      title: t('clientContractAssignment.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
       render: (value) => formatDateOrOngoing(value),
     },
     {
-      title: t('clientContractAssignment.endDate', { defaultValue: 'End Date' }),
+      title: t('clientContractAssignment.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
       render: (value) => formatDateOrOngoing(value),
     },
@@ -376,7 +378,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
       },
     },
     {
-      title: t('clientContractAssignment.contractLines', { defaultValue: 'Contract Lines' }),
+      title: t('clientContractAssignment.contractLines', { defaultValue: 'Contract lines' }),
       dataIndex: 'contract_line_names',
       render: (contractLineNames: string[] | undefined) => {
         if (!contractLineNames || contractLineNames.length === 0) {
@@ -486,7 +488,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
                 disabled={!renderContractQuickAdd}
               >
                 <Plus className="h-4 w-4" />
-                {t('clientContractAssignment.quickAdd', { defaultValue: 'Quick Add' })}
+                {t('clientContractAssignment.quickAdd', { defaultValue: 'Quick add' })}
               </Button>
               <Button
                 id="create-contract-button"
@@ -495,7 +497,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
                 disabled={!renderContractWizard}
               >
                 <Wand2 className="h-4 w-4" />
-                {t('clientContractAssignment.createContract', { defaultValue: 'Create Contract' })}
+                {t('clientContractAssignment.createContract', { defaultValue: 'Create contract' })}
               </Button>
             </div>
           </>

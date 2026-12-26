@@ -30,8 +30,8 @@ history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own ru
 
 | Card | Delivers | Waits for | Status | PR |
 |---|---|---|---|---|
-| 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | open: PR 1 in review, PR 2 after it merges | Branch `feature/csv_imports_background_jobs` |
-| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | open | |
+| 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | converted with PR 2, which is stacked on PR 1. Both are in review | Branches `feature/csv_imports_background_jobs` and `feature/client_contact_import_dialogs` |
+| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | Tickets converted, in review and stacked on card 1. Project tasks converted, stacked on tickets. Stock balances converted, stacked on project tasks | Branches `feature/tickets_csv_background_import`, `feature/project_tasks_csv_import` and `feature/opening_stock_records_import` |
 | 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
 | 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
 | 5. Jobs that still run in the web process | Invoice ZIP and email, Hudu and the co-managed export made native; operator dump streamed; tenant export verified | Card 3, `feature/amp_export` | open | |
@@ -44,11 +44,11 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 
 | Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
 |---|---|---|---|---|---|---|
-| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
-| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
-| Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | Convert | 2 | open | |
-| Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
-| Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
+| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | The dialog starts a records import. `importClientsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
+| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | The dialog starts a records import. `importContactsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
+| Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | The dialog starts a records import. `importTickets` is gone. At most 100,000 rows instead of 5,000. The preview still loads every client and contact of the tenant for matching | 2 | converted | Tickets PR of card 2 (number follows when it opens) |
+| Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | The dialog starts a records import. `importPhasesAndTasks` is gone. At most 100,000 rows, 500 new phases and 200 new statuses. Assignees are told only when the user asks for it | 2 | converted | Project tasks PR of card 2 (number follows when it opens) |
+| Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction, 5,000 rows | Web request | The dialog starts a records import. `applyOpeningBalanceImport` is gone. At most 100,000 rows. A repeat of the same batch label or serial number is skipped. The preview still runs in the web request: 0.4 seconds for 20,000 rows | 2 | converted | Stock balances PR of card 2 (number follows when it opens) |
 | CSV tax import, validate and rollback (`ApiCSVAccountingController.ts:265, 384, 481`) | Route limit, one transaction | Web request | Convert | 4 | open | |
 | Xero CSV clients and taxes (`xeroCsvActions.ts:209, 319`) | 26 MB; the client import is one transaction | Web request | Convert | 4 | open | |
 | External tax batch (`externalTaxImportActions.ts:38`) | Every pending invoice, one provider call at a time | Web request | Convert | 4 | open | |
@@ -125,10 +125,142 @@ start to finish. Event-loop delay was sampled every 10 ms, so each figure includ
 **Not shown by these runs.** Events sent in the moment of a kill: Redis had already trimmed them from the stream. The recovery
 suite checks the same thing with an interruption between two rows: 70 rows, 70 events.
 
-## What PR 2 still does
+## Card 1, PR 2 evidence
 
-- An upload purpose for these files, and thin server actions around `recordsImport/service.ts`.
-- Both dialogs and a shared progress view on those actions, with the translations for `common:recordsImport.*` and the two new
-  messages `nameAmbiguous` and `importClientAmbiguous`.
-- Removes `importClientsFromCSV` and `importContactsFromCSV`. Until then their row code exists twice.
-- The earlier version of the dialogs and progress view is in commit `74f4904e11` of this branch.
+PR 2 moves both dialogs to the engine, with an upload purpose, thin server actions and a progress view that knows no record
+type. The old in-request import is gone. It also fixes the engine defects listed in
+[PR_BODY_PR2.md](PR_BODY_PR2.md).
+
+**Community, pg-boss in the web process, 20,000 rows.** Measured on 2026-12-18 after the engine fixes, with
+`RECORDS_IMPORT_MEASURE_ROWS=20000` and `recordsImportCommunity.integration.test.ts`. This starts the import through the engine's
+service, not through the dialog.
+
+| Rows | Created | Updated | Skipped | Failed | Seconds | Event-loop delay p99 | Max |
+|---|---|---|---|---|---|---|---|
+| 20,000 | 20,000 | 0 | 0 | 0 | 245 | 12 ms | 38.8 ms |
+
+**20,000 rows through the Clients dialog, in both editions.** Measured on 2026-12-19 with
+`RECORDS_IMPORT_ROWS=20000` and `records-import-dialogs.playwright.test.ts`, against the development web server and, for
+Enterprise, the built Temporal worker. Of every 1,000 rows one repeats an earlier name in capitals and one names a country that
+does not exist. The counts on screen equal the file's, and the database holds 19,960 clients with 19,960 different names.
+
+| Edition | Rows | Created | Updated | Already existed | Failed | Uploaded and started | Ended after |
+|---|---|---|---|---|---|---|---|
+| Community, pg-boss in the web process | 20,000 | 19,960 | 0 | 20 | 20 | 414 ms | 251 s |
+| Enterprise, Temporal worker | 20,000 | 19,960 | 0 | 20 | 20 | 426 ms | 222 s |
+
+**Both dialogs in a headless browser.** The same spec passes in both editions without retries: a small file, a file with a bad
+row, update-existing off and on, closing and reopening during an import, a new page load, stopping, and a user who may create but
+not update.
+
+**Not run.** The two migrations on a Citus database.
+
+## Card 2, tickets evidence
+
+The Tickets dialog starts a records import. The engine, the progress view, the upload and the server actions are unchanged.
+
+**20,000 rows against the file.** Measured on 2026-12-21 with `RECORDS_IMPORT_MEASURE_ROWS=20000` and
+`ticketsRecordsImport.integration.test.ts`, on a laptop that other work kept busy. The case takes a CSV through the dialog's own
+functions (matching, resolving, building the file), then through upload, preparation and apply to a PostgreSQL database. Both
+jobs are delivered by the test, not by pg-boss or Temporal. Of every 1,000 rows one belongs to a client that the user skips, which
+is therefore not sent, and one names a team without a lead.
+
+| Rows in the CSV | Sent | Created | Updated | Skipped | Failed | Seconds |
+|---|---|---|---|---|---|---|
+| 20,000 | 19,980 | 19,960 | 0 | 0 | 20 | 428 |
+
+The database holds 19,960 tickets with as many different titles and ticket numbers, 50 new contacts for the 50 names in the
+file, and the one new status that two thirds of the rows name.
+
+**Enterprise worker.** It builds with the ticket code, and `verify-migration-build.mjs` finds no server action and no Next.js
+module in it.
+
+**Citus.** The whole suite, creating each new name once included, also passes on a single-node Citus 12.1 with the combined Community and
+Enterprise migrations. That run used 1,000 rows for the case above.
+
+**Not run.** The dialog in a browser, and 20,000 rows under pg-boss and in the Temporal worker. The spec for all of it is
+`tickets-import-dialog.playwright.test.ts`; `RECORDS_IMPORT_ROWS=20000` makes its last case the large one.
+
+## Card 2, project tasks evidence
+
+The dialog starts a records import. The engine got one optional field, `importAction`, because adding tasks takes `project:update`.
+The progress view, the upload and the server actions are unchanged. Everything below was measured on 2026-12-24, on a laptop that
+other work kept busy, with containers that belonged to this card alone.
+
+**20,000 rows against the file.** `RECORDS_IMPORT_MEASURE_ROWS=20000` and `projectTasksRecordsImport.integration.test.ts`. The case
+takes a CSV through the dialog's own functions, then through upload, preparation and apply to a PostgreSQL database. The test
+delivers both jobs itself. Of every 1,000 rows one has no task name and is not sent. The rows are spread over 10 phases.
+
+| Rows in the CSV | Sent | Created | Updated | Skipped | Failed | Seconds |
+|---|---|---|---|---|---|---|
+| 20,000 | 19,980 | 19,980 | 0 | 0 | 0 | 573 |
+
+The database holds 19,980 tasks with as many different names and task codes, 9 new phases, and one new status.
+
+**The dialog in a headless browser, in both editions.** `project-tasks-import-dialog.playwright.test.ts` passes without retries
+against the development web server and, for Enterprise, the built Temporal worker: a row that fails, a new phase and status, the
+repeated-file question, closing and reopening, an import of another project, stopping, and the tick box both ways. The assignee
+has no in-app notification after a silent import and one per task after a notifying one. `RECORDS_IMPORT_ROWS=20000` makes the
+last case the large one. Of every 1,000 rows one uses an image that does not exist. The counts on screen equal the file's and the
+database's.
+
+| Edition | Rows | Created | Failed | Uploaded and started | Ended after |
+|---|---|---|---|---|---|
+| Community, pg-boss in the web process | 20,000 | 19,980 | 20 | 919 ms | 564 s |
+| Enterprise, Temporal worker | 20,000 | 19,980 | 20 | 910 ms | 406 s |
+
+**Task codes.** `generateNextWbsCode` reads every task code of the phase for each new task, so its cost grows with the square of the
+tasks in one phase. The runs above had at most 2,000 tasks per phase. One very large phase was not measured.
+
+**Enterprise worker.** It builds with the project code, and `verify-migration-build.mjs` finds no server action and no Next.js
+module in it.
+
+**Citus.** The new suite and the engine suite pass on a single-node Citus 12.1 with the combined Community and Enterprise
+migrations. That run used 1,000 rows for the case above.
+
+**Not run.** Emails: the browser runs had email turned off.
+
+## Card 2, opening stock balances evidence
+
+The dialog starts a records import. The engine, the upload and the server actions are unchanged. The progress view got one optional
+property, `skippedHint`, for a record type without "update existing". Everything below was measured on 2026-12-24, on a laptop that
+other work kept busy, with containers that belonged to this card alone.
+
+**20,000 rows against the file, twice.** `RECORDS_IMPORT_MEASURE_ROWS=20000` and `openingStockRecordsImport.integration.test.ts`.
+The case takes a CSV through the preview and the dialog's own functions, then through upload, preparation and apply to a
+PostgreSQL database. The test delivers both jobs itself. Half of the rows are quantities of 50 products on 200 shelves, half are
+units of 20 products with serial numbers. Of every 1,000 rows one names no known product. The preview lists it, and it is not
+sent.
+
+| Run | Rows in the CSV | Sent | Created | Updated | Skipped | Failed | Seconds |
+|---|---|---|---|---|---|---|---|
+| First | 20,000 | 19,980 | 19,980 | 0 | 0 | 0 | 201 |
+| Same file again | 20,000 | 19,980 | 0 | 0 | 19,980 | 0 | 196 |
+
+After each run the quantities on hand equal the sum of the file's quantities, the units equal its serial numbers, there is one
+movement per row sent, and the average cost of every product equals the cost in the file.
+
+**Nothing is added twice.** The same suite covers the file imported again by the same and by another user, both writing at once,
+the job delivered again after its end, an interruption in the middle of a row, a lost permission followed by a new run, and a
+balance that the old import wrote.
+
+**A corrected file.** The preview refuses every line of a repeated product and location, so importing the valid rows, correcting the
+file and importing it again ends with the right totals. A skipped row with another quantity than the one imported gives both. The
+suite covers this and passes on PostgreSQL.
+
+**Average cost.** A row with a cost moves the average over all stock on hand, with the formula for stock received by hand. The suite
+imports 100 without a cost and 20 at 4.00, uses the 100 up, and imports 10 at 6.00 under the same label. The average is then 4.67, the
+same as for the same stock received by hand. It also checks this for a balance that the old import wrote.
+
+The times above are from the final code. The Citus and worker build runs below came before the cases for a corrected file and for
+the average cost, and were not repeated.
+
+**Enterprise worker.** It builds with the inventory code, and `verify-migration-build.mjs` finds no server action and no Next.js
+module in it.
+
+**Citus.** The new suite passes on a single-node Citus 12.1 with the combined Community and Enterprise migrations and the stock
+tables distributed. That run used 1,000 rows for the case above.
+
+**Not run.** The dialog in a browser, and 20,000 rows under pg-boss and in the Temporal worker: this card had no running app. The
+spec for all of it is `opening-stock-import-dialog.playwright.test.ts`; `RECORDS_IMPORT_ROWS=20000` makes its last case the
+large one. It has not been executed yet.

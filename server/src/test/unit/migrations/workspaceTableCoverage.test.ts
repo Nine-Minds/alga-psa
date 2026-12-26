@@ -5,8 +5,8 @@ import { TENANT_TABLE_MANIFEST } from '@alga-psa/db/tenantTableManifest';
 import { tenantTableMetadata } from '../../../../../packages/db/src/lib/tenantTableMetadata';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { pricingTables } from '@alga-psa/jobs/lib/migrations/workspacePricing';
-import { UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { REMAINDERS, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import reviewed from './fixtures/tablesNotDeclaredByTransfer.json';
 
 // Read, not imported: server must not depend on the Temporal worker, which depends on it.
@@ -31,6 +31,19 @@ describe('a tenant transfer accounts for every tenant table', () => {
     expect([...known].filter(table => !carried.has(table) && !declared.has(table) && !outside.has(table)).sort()).toEqual([]);
   });
 
+  // What still stops a complete transfer. An area leaves this list when the format carries it.
+  it('says why each area of money is not carried yet', () => {
+    expect(Object.fromEntries(Object.entries(BLOCKING_AREAS).map(([area, { reason }]) => [area, reason]))).toEqual({
+      price_list_drafts: 'stays behind; apply or discard the price book at the source, or import its file again here',
+      contract_templates: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy',
+      marketplace_pricing: 'planned for AMP 2.11; needs a way to bind the connections made at the destination',
+    });
+  });
+
+  it('carries every table of an area it calls carried', () => {
+    for (const [area, { tables }] of Object.entries(RETIRED_AREAS)) expect(tables.filter(table => !carried.has(table)), area).toEqual([]);
+  });
+
   it('makes one decision per table and names none that is gone', () => {
     expect([...declared, ...outside].filter(table => carried.has(table))).toEqual([]);
     expect([...declared].filter(table => outside.has(table))).toEqual([]);
@@ -40,13 +53,13 @@ describe('a tenant transfer accounts for every tenant table', () => {
   // tenantDb refuses a table without registered metadata, which would fail every export.
   it('can read each table it declares', () => {
     expect([...declared].filter(table => !tenantTableMetadata[table])).toEqual([]);
-    expect(Object.keys(UNCARRIED_PARENT_SCOPED_TABLES).filter(table => !declared.has(table))).toEqual([]);
   });
 
   it('never both carries a field and reports it left behind', () => {
-    for (const [entity, { details }] of Object.entries(UNCARRIED_DETAILS)) {
+    for (const [entity, { table, details }] of Object.entries(UNCARRIED_DETAILS)) {
       const mapped = new Set<string>(Object.values(WORKSPACE_MAPPING[entity as keyof typeof WORKSPACE_MAPPING]?.columns ?? {}));
-      expect(Object.values(details).flat().filter(column => mapped.has(column)), entity).toEqual([]);
+      // Part of such a column can travel; `REMAINDERS` says which part is left.
+      expect(Object.values(details).flat().filter(column => mapped.has(column) && !REMAINDERS[`${table}.${column}`]), entity).toEqual([]);
       expect(Object.keys(details).filter(detail => !Object.hasOwn(UNCARRIED_DETAIL_LABELS, detail)), entity).toEqual([]);
     }
   });

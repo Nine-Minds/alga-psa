@@ -2,6 +2,7 @@ import type { IScheduleEntry, IHoliday, IRecurrencePattern, ScheduleOccurrenceEx
 import * as rrulePkg from 'rrule';
 import type { Frequency, Weekday } from 'rrule';
 import { toCalendarDateString } from '@alga-psa/core';
+import { iterateRRuleBounded, RecurrencePeriodLimitError } from './boundedRRuleIterator';
 
 type RRuleConstructor = typeof import('rrule').RRule;
 
@@ -27,7 +28,7 @@ function formatDateString(date: Date, utc = false): string {
   const year = utc ? date.getUTCFullYear() : date.getFullYear();
   const month = String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0');
   const day = String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${String(year).padStart(4, '0')}-${month}-${day}`;
 }
 
 /**
@@ -187,6 +188,42 @@ export interface GenerateOccurrencesOptions {
   holidays?: IHoliday[];
   /** Include the master date when the caller materializes the whole series virtually. */
   includeMaster?: boolean;
+  /** Maximum matching dates materialized for this recurrence. */
+  maxOccurrences?: number;
+  /** Shared request budget for candidate periods and historical calendar counting, including empty periods. */
+  workBudget?: RecurrenceWorkBudget;
+}
+
+export interface RecurrenceWorkBudget { remaining: number }
+
+export const MAX_CALENDAR_WINDOW_MS = 366 * 24 * 60 * 60 * 1000;
+export const MAX_CALENDAR_RECURRENCE_WORK = 10000;
+/** Enough for every daily period in a supported window plus boundary work. */
+export const MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER = 512;
+export const DEFAULT_MAX_RECURRENCE_OCCURRENCES = 10000;
+
+export function validateCalendarRange(start: Date | string, end: Date | string): { start: Date; end: Date } {
+  const startDate = new Date(start), endDate = new Date(end);
+  const startTime = startDate.getTime(), endTime = endDate.getTime();
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime || endTime - startTime > MAX_CALENDAR_WINDOW_MS) {
+    throw new Error('Calendar range must be finite, ordered, and no longer than 366 days.');
+  }
+  return { start: startDate, end: endDate };
+}
+
+export class RecurrenceOccurrenceLimitError extends Error {
+  constructor(readonly maxOccurrences: number, readonly occurrencesVisited: number) {
+    super('The recurrence exceeds this request\'s work or result limit.');
+    this.name = 'RecurrenceOccurrenceLimitError';
+  }
+}
+
+/** A schedule read hit a configured candidate, assignee, holiday, or output cap. */
+export class ScheduleReadLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ScheduleReadLimitError';
+  }
 }
 
 function resolveSeriesTimeZone(allDay: boolean, zone?: string): string | undefined {
@@ -570,17 +607,63 @@ export function generateOccurrences(
   options?: GenerateOccurrencesOptions
 ): Date[] {
   try {
+    const maxOccurrences = options?.maxOccurrences ?? DEFAULT_MAX_RECURRENCE_OCCURRENCES;
+    const workBudget = options?.workBudget;
+    if (!Number.isSafeInteger(maxOccurrences) || maxOccurrences < 0 || (workBudget && (!Number.isSafeInteger(workBudget.remaining) || workBudget.remaining < 0))) {
+      throw new RecurrenceOccurrenceLimitError(maxOccurrences, 0);
+    }
+    if (!entry.recurrence_pattern) {
+      if (maxOccurrences < 1) throw new RecurrenceOccurrenceLimitError(maxOccurrences, 0);
+      return [new Date(entry.scheduled_start)];
+    }
     const series = compileScheduleRecurrence(entry);
     if (!series || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
       return [new Date(entry.scheduled_start)];
     }
-    const fromDay = series.dayOf(start);
-    if (series.until && series.until < fromDay) return [];
-    return series.rule.between(fromDay, series.dayOf(end), true).flatMap((day) => {
+    const recurrenceWork = workBudget ?? { remaining: maxOccurrences };
+    const rangeStart = series.dayOf(start);
+    const rangeEnd = series.dayOf(end);
+    if (series.until && series.until < rangeStart) return [];
+
+    // The upstream callback is invoked only for dates surviving BY* filters.
+    // Iterate with a period charge so even empty/sparse rules stop within the
+    // request-wide work budget.
+    const baseOccurrences: Date[] = [];
+    const visitLimit = maxOccurrences;
+    if (visitLimit === 0 || recurrenceWork.remaining === 0) throw new RecurrenceOccurrenceLimitError(visitLimit, 0);
+    let occurrencesVisited = 0, traversalExceeded = false;
+    const result = {
+      accept(date: Date) {
+        if (date > rangeEnd) return false;
+        occurrencesVisited++;
+        if (occurrencesVisited > visitLimit) {
+          traversalExceeded = true;
+          return false;
+        }
+        if (date >= rangeStart) baseOccurrences.push(date);
+        return true;
+      },
+      getValue: () => baseOccurrences,
+    };
+    try {
+      iterateRRuleBounded(series.rule.options, result, () => {
+        if (recurrenceWork.remaining <= 0) {
+          traversalExceeded = true;
+          throw new RecurrencePeriodLimitError();
+        }
+        recurrenceWork.remaining--;
+      }, rangeStart);
+    } catch (error) {
+      if (!(error instanceof RecurrencePeriodLimitError)) throw error;
+    }
+    if (traversalExceeded) throw new RecurrenceOccurrenceLimitError(visitLimit, occurrencesVisited);
+
+    return baseOccurrences.flatMap((day) => {
       const occurrence = series.occurrence(day, options);
       return occurrence ? [occurrence] : [];
     });
   } catch (error) {
+    if (error instanceof RecurrenceOccurrenceLimitError) throw error;
     console.error('[generateOccurrences] Unexpected error:', error);
     return [new Date(entry.scheduled_start)];
   }

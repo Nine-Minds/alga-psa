@@ -11,6 +11,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listRecurringTicketDefinitions } from '../../actions/recurringTicketActions';
 import type { RecurringDefinitionListItem } from '../../lib/recurring/types';
@@ -98,27 +99,29 @@ export function RecurringTicketsPage() {
 
   return (
     <div id="recurring-tickets-page" className="space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t('recurring.list.title', 'Recurring tickets')}</h1>
-        <div className="flex items-center gap-3">
-          <div className="w-44">
-            <CustomSelect
-              id="recurring-tickets-filter"
-              value={filter}
-              onValueChange={(value) => setFilter(value as Filter)}
-              options={FILTERS.map((value) => ({
-                value,
-                label: t(`recurring.list.filter.${value}`, value),
-              }))}
-            />
-          </div>
-          {permissions.create && (
-            <Button id="recurring-tickets-new" type="button" onClick={openNew}>
-              {t('recurring.list.new', 'New recurring ticket')}
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title={t('recurring.list.title', 'Recurring tickets')}
+        actions={
+          <>
+            <div className="w-44">
+              <CustomSelect
+                id="recurring-tickets-filter"
+                value={filter}
+                onValueChange={(value) => setFilter(value as Filter)}
+                options={FILTERS.map((value) => ({
+                  value,
+                  label: t(`recurring.list.filter.${value}`, value),
+                }))}
+              />
+            </div>
+            {permissions.create && (
+              <Button id="recurring-tickets-new" type="button" onClick={openNew}>
+                {t('recurring.list.new', 'New recurring ticket')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {error && <Alert id="recurring-tickets-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 

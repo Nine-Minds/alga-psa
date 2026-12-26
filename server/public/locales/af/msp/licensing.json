@@ -174,7 +174,7 @@
     "unavailable": "Die werkvloeiontwerper vereis Pro. Gradeer op om toegang tot hierdie funksie te kry."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
+    "unavailable": "Workflow run studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Datadeling vir AI",
@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Lisensie",
-    "eyebrow": "Toestellisensiëring",
     "title": "Lisensie",
     "subtitle": "Bestuur die funksievlak van hierdie toestel wat u self huisves.",
     "notSelfHost": {
@@ -871,7 +870,15 @@
       "target": "Rekord",
       "technician": "Tegnikus",
       "unavailable": "Nie meer beskikbaar nie",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beskrywing",
+        "enable_live_ticket_timer": "Regstreekse tydhouer vir ondersteuningskaartjies",
+        "first_name": "Voornaam",
+        "last_name": "Van",
+        "timezone": "Tydsone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -919,7 +926,6 @@
       "role": "Rol",
       "saved": "Gestoor.",
       "saveError": "Die wysigings kon nie gestoor word nie. Herlaai en probeer weer.",
-      "save": "Stoor",
       "search": "Soek",
       "shareTitle": "Wat u deel",
       "team": "span",
@@ -931,7 +937,21 @@
       "viewOnly": "Slegs bekyk",
       "visibility": "Sigbaarheid van ondersteuningskaartjies",
       "whyTitle": "Waarom kan iemand dit nie sien nie?",
-      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie."
+      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie.",
+      "reasons": {
+        "relationship_not_active": "Die verhouding is nie aktief nie.",
+        "workspace_unavailable": "Een van die werkruimtes is nie beskikbaar nie.",
+        "no_staff_assignment": "Hierdie persoon is nie aan die kliënt toegewys nie.",
+        "no_customer_grant": "Die kliënt het nie hierdie bord gedeel nie.",
+        "grant_dormant_escalation_only": "Die kliënt deel slegs individuele ondersteuningskaartjies wat hulle eskaleer. Bordtoegang is tans sonder uitwerking.",
+        "home_permission_denied": "Hierdie persoon het nie die nodige toestemming vir ondersteuningskaartjies in u werkruimte nie."
+      },
+      "layers": {
+        "lifecycle": "Verhouding",
+        "staff": "Toewysing",
+        "grant": "Toegang deur kliënt verleen",
+        "home": "U toestemmings"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde take",
@@ -986,8 +1006,7 @@
       "conflict": "Hierdie taak het verander sedert u dit oopgemaak het. U wysiging is dus nie gestoor nie.",
       "reloadLatest": "Herlaai jongste weergawe",
       "rejected": "Hierdie taak kon nie gestoor word nie.",
-      "saved": "Gestoor.",
-      "save": "Stoor"
+      "saved": "Gestoor."
     },
     "section": {
       "title": "Gesamentlike bestuur",
@@ -1008,7 +1027,6 @@
       "note": "Oorhandigingsnota",
       "noteAudience": "Sigbaar vir gemagtigde IT-personeel in albei organisasies. Hierdie nota word nie aan versoekers gestuur nie.",
       "uncertain": "Die resultaat kon nie bevestig word nie. Probeer dieselfde versoek weer of herlaai om die huidige ondersteuningskaartjie na te gaan voordat u nog ’n wysiging aanbring.",
-      "saving": "Word gestoor…",
       "retry": "Probeer weer",
       "reload": "Herlaai huidige toestand",
       "cancel": "Kanselleer",
@@ -1334,8 +1352,7 @@
     "trialSeatsNote": "U plek vir die gratis proeftydperk is ekstra en word nie hier meegetel nie."
   },
   "common": {
-    "cancel": "Kanselleer",
-    "save": "Stoor"
+    "cancel": "Kanselleer"
   },
   "billingErrors": {
     "customerUnverified": "Ons kon nie die faktureringsrekening van hierdie werkruimte verifieer nie, dus is faktureringsveranderinge onderbreek. Om weer te probeer sal nie help nie: ons ondersteuningspan moet die rekening verifieer en koppel.",

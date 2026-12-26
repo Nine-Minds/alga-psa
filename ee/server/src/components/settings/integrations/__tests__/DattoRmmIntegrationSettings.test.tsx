@@ -93,7 +93,7 @@ const summary = (isActive: boolean) => ({
   },
 });
 
-const saveButton = () => screen.getAllByRole('button', { name: 'Save' })[0];
+const saveButton = () => screen.getAllByRole('button', { name: 'common:actions.saveChanges' })[0];
 const resolveSwitch = () => screen.getByRole('switch', { name: /Resolve the Datto alert when its ticket closes/ });
 const softwareSwitch = () => screen.getByRole('switch', { name: /Ingest software during device sync/ });
 

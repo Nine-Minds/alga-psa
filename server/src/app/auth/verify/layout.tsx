@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.verify.layout.title', { defaultValue: 'Verify Email' }),
+    title: t('auth.verify.layout.title', { defaultValue: 'Verify email' }),
     description: t('auth.verify.layout.description', { defaultValue: 'Verify your email address to complete registration' }),
   };
 }

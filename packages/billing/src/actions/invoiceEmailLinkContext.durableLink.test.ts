@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getPaymentService: vi.fn(),
-  getPortalDomainStatusForTenant: vi.fn(),
+  getPortalDomainForTenant: vi.fn(),
   getOrCreatePaymentLink: vi.fn(),
   delegation: null as null | Record<string, unknown>,
 }));
@@ -12,7 +12,7 @@ vi.mock('./paymentActions', () => ({
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({
-  getPortalDomainStatusForTenant: mocks.getPortalDomainStatusForTenant,
+  getPortalDomainForTenant: mocks.getPortalDomainForTenant,
 }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
@@ -56,7 +56,7 @@ describe('getInvoiceEmailLinkContext — durable /pay link', () => {
     delete process.env.NEXT_PUBLIC_BASE_URL;
     mocks.getOrCreatePaymentLink.mockReset();
     mocks.delegation = null;
-    mocks.getPortalDomainStatusForTenant.mockReset().mockResolvedValue({ status: 'none' });
+    mocks.getPortalDomainForTenant.mockReset().mockResolvedValue({ status: 'none' });
     mocks.getPaymentService.mockReset().mockResolvedValue(service());
   });
 
@@ -80,7 +80,7 @@ describe('getInvoiceEmailLinkContext — durable /pay link', () => {
   });
 
   it('uses the tenant vanity domain first, like the portal URL', async () => {
-    mocks.getPortalDomainStatusForTenant.mockResolvedValue({ status: 'active', domain: 'pay.acme.test' });
+    mocks.getPortalDomainForTenant.mockResolvedValue({ status: 'active', domain: 'pay.acme.test' });
     const context = await getInvoiceEmailLinkContext(TENANT_ID, invoice);
     expect(new URL(context.paymentUrl!).origin).toBe('https://pay.acme.test');
     expect(new URL(context.portalUrl!).origin).toBe('https://pay.acme.test');

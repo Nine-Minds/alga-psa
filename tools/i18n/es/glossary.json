@@ -2243,6 +2243,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "true",
       "A4",
       ", ",
@@ -2449,9 +2450,14 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Action1",
+      "Salesbuildr",
       "{{kilobytes}} KB",
       "SHA-256",
-      "{{value}} h"
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN"
     ],
     "caseInsensitive": [
       "api",

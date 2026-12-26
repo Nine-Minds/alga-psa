@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   claimed: new Set<string>(),
   sendError: null as null | Error,
   sent: [] as any[],
+  copies: [] as any[],
 }));
 
 vi.mock('../../index', () => ({ getEventBus: () => ({ subscribe: vi.fn(), unsubscribe: vi.fn() }) }));
@@ -55,6 +56,10 @@ vi.mock('@alga-psa/billing/services', () => ({
   resolveInvoiceBillingRecipient: async () => ({
     clientId: 'c-1', clientName: 'Acme', recipientEmail: state.recipientEmail, recipientName: 'AP', recipientSource: 'billing_email',
   }),
+}));
+vi.mock('@alga-psa/shared/billingClients/invoiceCopyRecipients', async () => ({
+  ...(await import('@alga-psa/shared/billingClients/invoiceCopyRecipientRules')),
+  resolveInvoiceCopyRecipients: async () => ({ source: 'client', copies: state.copies }),
 }));
 vi.mock('@alga-psa/billing/actions/invoiceEmailLinkContext', () => ({
   buildPortalInvoiceUrl: async () => state.portalUrl,
@@ -104,6 +109,7 @@ describe('paymentConfirmationSubscriber', () => {
     state.claimed.clear();
     state.sendError = null;
     state.sent = [];
+    state.copies = [];
   });
 
   it('sends the localized payment-received email when enabled and provenance is online_payment', async () => {
@@ -113,6 +119,20 @@ describe('paymentConfirmationSubscriber', () => {
       template: 'payment-received', to: 'billing@acme.test', locale: 'fr', tenantId: TENANT, recipientClientId: 'c-1',
     });
     expect(state.sent[0].context.invoice).toMatchObject({ number: 'INV-1', clientName: 'Acme', paymentMethod: 'stripe' });
+  });
+
+  it('copies the client\'s invoice copy recipients, and adds nothing when there are none', async () => {
+    await handlePaymentRecordedEvent(event('manual'));
+    expect(state.sent[0]).not.toHaveProperty('cc');
+
+    state.claimed.clear();
+    state.copies = [
+      { recipientId: 'r1', email: 'accountant@acme.test', name: 'Accountant', status: 'send' },
+      { recipientId: 'r2', email: 'gone@acme.test', name: null, status: 'skipped', skipReason: 'inactive_contact' },
+    ];
+    await handlePaymentRecordedEvent(event('manual'));
+    expect(state.sent[1]).toMatchObject({ to: 'billing@acme.test', cc: [{ email: 'accountant@acme.test', name: 'Accountant' }] });
+    expect(state.sent[1].cc).toHaveLength(1);
   });
 
   it('sends for manual provenance', async () => {

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import type { TFunction } from 'i18next';
 import { Archive, Plus, RefreshCw, Layers } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -45,6 +46,33 @@ import {
 } from './marketplaceFormatting';
 
 const COST_AUTHORITY_NONE = '__none__';
+
+// Stored codes stay untouched; an unknown code is shown as it is.
+function costAuthorityLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'provider_api':
+      return t('marketplace.policies.authority.providerApi', { defaultValue: 'Provider API' });
+    case 'csv_import':
+      return t('marketplace.policies.authority.csvImport', { defaultValue: 'CSV / XLSX import' });
+    case 'statement':
+      return t('marketplace.policies.authority.statement', { defaultValue: 'Billing statement' });
+    case 'manual':
+      return t('marketplace.policies.authority.manual', { defaultValue: 'Manual cost' });
+    default:
+      return value;
+  }
+}
+
+function policyStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'active':
+      return t('marketplace.policies.status.active', { defaultValue: 'Active' });
+    case 'archived':
+      return t('marketplace.policies.status.archived', { defaultValue: 'Archived' });
+    default:
+      return value;
+  }
+}
 
 interface PolicyDraft {
   displayName: string;
@@ -321,7 +349,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff?.cost_authority_policy ? (
-            <Badge variant="secondary">{eff.cost_authority_policy}</Badge>
+            <Badge variant="secondary">{costAuthorityLabel(t, eff.cost_authority_policy)}</Badge>
           ) : (
             <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('marketplace.policies.authority.inheritOffer', { defaultValue: 'From offer' })}
@@ -345,7 +373,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         render: (_: unknown, row) => (
           <div className="flex items-center gap-1.5">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
-              {row.policy.status}
+              {policyStatusLabel(t, row.policy.status)}
             </Badge>
             {row.effectiveVersion?.auto_apply && (
               <Badge variant="info">{t('marketplace.policies.autoApply', { defaultValue: 'Auto-apply' })}</Badge>
@@ -406,7 +434,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         }
       >
         {saving
-          ? t('common:actions.saving', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : dialogMode === 'version'
             ? t('marketplace.policies.actions.saveVersion', { defaultValue: 'Append version' })
             : t('marketplace.policies.actions.createPolicy', { defaultValue: 'Create policy' })}
@@ -418,7 +446,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
-          <CardTitle>{t('marketplace.policies.title', { defaultValue: 'Marketplace Pricing Policies' })}</CardTitle>
+          <CardTitle>{t('marketplace.policies.title', { defaultValue: 'Marketplace pricing policies' })}</CardTitle>
           <CardDescription>
             {t('marketplace.policies.description', {
               defaultValue:
@@ -643,12 +671,12 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                     options={[
                       {
                         value: COST_AUTHORITY_NONE,
-                        label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'Use offer policy' }),
+                        label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'From offer' }),
                       },
-                      { value: 'provider_api', label: 'Provider API' },
-                      { value: 'csv_import', label: 'CSV / XLSX Import' },
-                      { value: 'statement', label: 'Billing Statement' },
-                      { value: 'manual', label: 'Manual Cost' },
+                      { value: 'provider_api', label: costAuthorityLabel(t, 'provider_api') },
+                      { value: 'csv_import', label: costAuthorityLabel(t, 'csv_import') },
+                      { value: 'statement', label: costAuthorityLabel(t, 'statement') },
+                      { value: 'manual', label: costAuthorityLabel(t, 'manual') },
                     ]}
                   />
                 </div>

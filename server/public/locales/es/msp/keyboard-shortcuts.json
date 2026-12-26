@@ -56,7 +56,10 @@
     "hint": "Pase el cursor sobre una tecla para previsualizar y haga clic para reasignar. Active las capas de modificadores arriba para ver los atajos con prefijo.",
     "modified": "Modificado",
     "notSet": "Sin asignar",
-    "modHint": "mod se resuelve como {{modKey}} en este dispositivo"
+    "modHint": "mod se resuelve como {{modKey}} en este dispositivo",
+    "layers": {
+      "plain": "Sin modificadores"
+    }
   },
   "help": {
     "title": "Atajos de teclado",
@@ -127,7 +130,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Pregunta rápida a IA",
+        "label": "Consulta rápida a la IA",
         "description": "Iniciar una consulta rápida del asistente de IA."
       }
     },
@@ -432,5 +435,10 @@
       "recordPrompt": "Grabar macro: presione un registro",
       "playPrompt": "Reproducir macro: presione un registro"
     }
+  },
+  "profiles": {
+    "default": "Predeterminado",
+    "vim": "Estilo Vim",
+    "emacs": "Estilo Emacs"
   }
 }

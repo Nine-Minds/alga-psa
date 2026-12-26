@@ -52,7 +52,9 @@
       "apps": "Anwendungen"
     },
     "licenses": "Lizenzen",
-    "reports": "Berichte"
+    "reports": "Berichte",
+    "userMenu": "Benutzermenü",
+    "userFallbackName": "Benutzer"
   },
   "sidebar": {
     "goToDashboard": "Zum Dashboard",
@@ -102,7 +104,8 @@
     "detailsTitle": "Asset-Details",
     "createTicket": "Ticket erstellen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
-    "rowActionsLabel": "Zeilenaktionen"
+    "rowActionsLabel": "Zeilenaktionen",
+    "loadFailed": "Geräte konnten nicht geladen werden"
   },
   "checkouts": {
     "pageTitle": "Ausleihen",
@@ -197,8 +200,7 @@
       "commentPlaceholder": "Teilen Sie Ihrem Anbieter mit, warum Sie ablehnen (optional)",
       "confirmAccept": "Ausrüstung annehmen",
       "confirmDecline": "Ausrüstung ablehnen",
-      "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…"
+      "cancel": "Abbrechen"
     },
     "toast": {
       "accepted": "Danke, Sie haben diese Ausrüstung angenommen.",
@@ -542,7 +544,10 @@
       "resetExpiration": "1 Stunde",
       "verificationExpiration": "24 Stunden",
       "superadminRole": "Superadministratorrolle"
-    }
+    },
+    "clientLogoAlt": "Unternehmenslogo",
+    "logoAlt": "Logo",
+    "errorTitle": "Fehler"
   },
   "account": {
     "title": "Konto",
@@ -737,7 +742,8 @@
           "dueDateSummary": "Am Fälligkeitsdatum ({{days}} Tage Vorlauf)",
           "finalization": "Bei Abschluss",
           "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
-        }
+        },
+        "loadError": "AlgaPay-Zahlungseinstellungen konnten nicht geladen werden."
       }
     }
   },
@@ -837,8 +843,6 @@
       "internalPreferences": "Intern"
     },
     "actions": {
-      "save": "Änderungen speichern",
-      "cancel": "Abbrechen",
       "edit": "Profil bearbeiten",
       "uploadPhoto": "Foto hochladen",
       "removePhoto": "Foto entfernen"
@@ -855,7 +859,9 @@
       "userNotFound": "Benutzer nicht gefunden",
       "loadError": "Profil konnte nicht geladen werden",
       "loading": "Profil wird geladen...",
-      "avatarDescription": "Dieser Avatar wird dem MSP-Team angezeigt, wenn es Ihre Kontaktinformationen ansieht."
+      "avatarDescription": "Dieser Avatar wird dem MSP-Team angezeigt, wenn es Ihre Kontaktinformationen ansieht.",
+      "scimManagedInactive": "Dieser Benutzer ist im verbundenen Verzeichnis inaktiv. Reaktivieren Sie ihn zuerst dort oder heben Sie die SCIM-Verwaltung auf.",
+      "permissionDenied": "Sie haben keine Berechtigung, dieses Profil zu aktualisieren"
     },
     "imageUpload": {
       "uploadAvatar": "Avatar hochladen",
@@ -893,7 +899,10 @@
       "recropError": "Das Zeichen konnte nicht aktualisiert werden.",
       "fileNameLabel": "Gespeicherte Datei",
       "changeLogo": "Logo ändern",
-      "changeAvatar": "Avatar ändern"
+      "changeAvatar": "Avatar ändern",
+      "logoLinked": "Logo erfolgreich verknüpft",
+      "avatarLinked": "Avatar erfolgreich verknüpft",
+      "linkError": "Dokument konnte nicht verknüpft werden"
     },
     "validation": {
       "clientNameRequired": "Firmenname ist erforderlich",
@@ -974,6 +983,7 @@
       "reportsToCycle": "Dies würde eine zirkuläre Berichtskette erzeugen",
       "createError": "Benutzer konnte nicht erstellt werden",
       "deleteError": "Benutzer konnte nicht gelöscht werden",
+      "updateFailed": "Benutzer konnte nicht aktualisiert werden",
       "reportsTo": "Berichtet an",
       "noManager": "Keine Führungskraft",
       "reportsToHelp": "Eine Führungskraft sieht die Tickets, Geräte und Projekte der ihr unterstellten Personen, wenn ihre Sichtbarkeitsgruppe auf die eigenen Datensätze beschränkt ist.",
@@ -1015,7 +1025,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Änderungen speichern",
       "failedToLoad": "Kontoinformationen konnten nicht geladen werden",
       "updateSuccess": "Unternehmenseinstellungen erfolgreich aktualisiert",
       "userAdded": "Benutzer erfolgreich hinzugefügt",
@@ -1150,7 +1159,8 @@
     },
     "card": {
       "unread": "Ungelesen",
-      "noMessage": "Keine Nachricht"
+      "noMessage": "Keine Nachricht",
+      "priority": "Priorität: {{priority}}"
     },
     "reconnectingToServer": "Verbindung zum Server wird wiederhergestellt...",
     "refresh": "Aktualisieren",
@@ -1216,7 +1226,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Angebotsentwurf {{count}}",
+      "draftQuote": "Angebotsentwurf {{quoteId}}",
       "empty": "Keine Angebote gefunden",
       "errors": {
         "loadFailed": "Angebote konnten nicht geladen werden"
@@ -1402,6 +1412,36 @@
     "roles": {
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "unauthorized": "Nicht autorisiert",
+      "billingPermissionDenied": "Kein Zugriff auf Abrechnungsdaten",
+      "invalidInput": "Ungültige Anfrage.",
+      "invalidPolicy": "Ungültige Einstellungen für automatische Zahlungen.",
+      "profileAccessDenied": "Sie haben keinen Zugriff auf dieses Abrechnungsprofil.",
+      "unavailable": "AlgaPay ist für dieses Konto derzeit nicht verfügbar.",
+      "remote": "Ihre AlgaPay-Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "failed": "Ihre Zahlungsanfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "notConfigured": "AlgaPay ist für diese Installation nicht konfiguriert.",
+      "profileNotFound": "Abrechnungsprofil nicht gefunden.",
+      "directMandateActive": "Dieses Abrechnungsprofil verwendet ein direktes Mandat für automatische Zahlungen. Verwenden Sie weiterhin die vorhandenen Einstellungen für direkte Zahlungen.",
+      "directMandateInUse": "Dieses Abrechnungsprofil verwendet ein direktes Mandat für automatische Zahlungen.",
+      "connectionNotReadyForPayer": "Die AlgaPay-Verbindung ist noch nicht für die Selbstverwaltung durch Zahler bereit.",
+      "noPaymentMethods": "Für diese AlgaPay-Verbindung sind keine Online-Zahlungsmethoden aktiviert.",
+      "autopayNotEnabled": "Automatische Zahlungen über AlgaPay sind für diese Händlerverbindung nicht aktiviert.",
+      "invalidSessionUrl": "AlgaPay hat eine ungültige URL für die gehostete Zahlersitzung zurückgegeben.",
+      "connectionNotReady": "Die AlgaPay-Verbindung ist nicht bereit.",
+      "authorizationMissing": "Für dieses Abrechnungsprofil gibt es keine AlgaPay-Autorisierung.",
+      "invoiceNotFound": "Rechnung nicht gefunden.",
+      "invoiceProfileNotFound": "Für die Rechnung wurde kein Abrechnungsprofil gefunden.",
+      "invoiceProfileAccessDenied": "Sie haben keinen Zugriff auf das Abrechnungsprofil dieser Rechnung.",
+      "invoiceNotApprovable": "Die Rechnung kann nicht für die automatische Zahlung genehmigt werden.",
+      "invoiceNoBalance": "Die Rechnung hat keinen einziehbaren positiven Saldo.",
+      "invoiceNotDelegated": "Die Rechnung ist derzeit nicht an AlgaPay delegiert.",
+      "invoiceAuthorizationRequired": "Um diese Rechnung zu genehmigen, ist eine aktive AlgaPay-Autorisierung für automatische Zahlungen erforderlich.",
+      "invoiceCurrencyMismatch": "Die Rechnungswährung stimmt nicht mit der Währung der Autorisierung für automatische Zahlungen überein.",
+      "capNotApplicable": "Diese Rechnung überschreitet das Genehmigungslimit des Abrechnungsprofils für automatische Zahlungen nicht."
     }
   },
   "reports": {

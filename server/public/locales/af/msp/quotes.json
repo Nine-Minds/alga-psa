@@ -19,7 +19,6 @@
       "requestChanges": "Versoek wysigings",
       "resend": "Stuur weer",
       "revise": "Hersien",
-      "save": "Stoor",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "send": "Stuur",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Word gegenereer...",
       "loading": "Word gelaai...",
-      "saving": "Word gestoor...",
       "sending": "Word gestuur..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Waglys vir goedkeuring",
       "closed": "Gesluit ({{count}})",
       "sent": "Gestuur ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktief",
+      "sent": "Gestuur",
+      "closed": "Gesluit"
     },
     "filters": {
       "allClients": "Alle kliënte",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Skakel om na faktuur",
       "createNewRevision": "Skep nuwe weergawe",
       "sendQuote": "Stuur kwotasie",
-      "saving": "Word gestoor…",
       "saveTemplate": "Stoor sjabloon",
       "saveQuote": "Stoor kwotasie",
       "requestApproval": "Versoek goedkeuring",
@@ -246,7 +248,8 @@
       "save": "Die kwotasie kon nie gestoor word nie.",
       "saveFailed": "Die kwotasie kon nie gestoor word nie.",
       "workflowAction": "Kon nie {{action}} nie.",
-      "removeItem": "Die kwotasie-item kon nie verwyder word nie."
+      "removeItem": "Die kwotasie-item kon nie verwyder word nie.",
+      "loadSenders": "Kon nie die afsenderadresse laai nie."
     },
     "loading": "Kwotasievorm word gelaai...",
     "notices": {
@@ -267,7 +270,8 @@
     "validation": {
       "clientRequired": "’n Kliënt word vereis.",
       "titleRequired": "’n Titel word vereis tensy u die kwotasie uit ’n sjabloon skep.",
-      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees.",
+      "unnamedItem": "hierdie item"
     },
     "header": {
       "editTemplate": "Wysig kwotasiesjabloon",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Kwotasietotaal"
     },
     "breadcrumb": {
-      "billing": "Rekeningadministrasie",
-      "quoteTemplates": "Kwotasiesjablone",
-      "quotes": "Kwotasies",
-      "newQuote": "Nuwe kwotasie"
+      "newQuote": "Nuwe kwotasie",
+      "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",
@@ -362,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
-      "unsaved": "Wysigings wat nog nie gestoor is nie"
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "justNow": "nou net",
+      "minutesAgo_one": "{{count}} min gelede",
+      "minutesAgo_other": "{{count}} min gelede",
+      "hoursAgo_one": "{{count}} h gelede",
+      "hoursAgo_other": "{{count}} h gelede"
     },
     "sidebar": {
       "quoteTotal": "Kwotasietotaal",
@@ -514,6 +520,37 @@
         "description": "Kwotasie via e-posskakel bekyk",
         "descriptionWithRecipient": "Kwotasie deur {{email}} via e-posskakel bekyk",
         "type": "Via e-posskakel bekyk"
+      },
+      "types": {
+        "created": "Geskep",
+        "updated": "Bygewerk",
+        "createdRevision": "Hersiening geskep",
+        "createdFromQuote": "Uit ’n kwotasie geskep",
+        "duplicated": "Gedupliseer",
+        "statusChanged": "Status verander",
+        "superseded": "Vervang",
+        "sent": "Gestuur",
+        "resent": "Weer gestuur",
+        "reminderSent": "Herinnering gestuur",
+        "approvalSubmitted": "Vir goedkeuring ingedien",
+        "approved": "Goedgekeur",
+        "changesRequested": "Wysigings versoek",
+        "accepted": "Aanvaar",
+        "rejected": "Afgekeur",
+        "cancelled": "Gekanselleer",
+        "expired": "Verval",
+        "converted": "Omgeskakel",
+        "convertedToContract": "Na kontrak omgeskakel",
+        "convertedToInvoice": "Na faktuur omgeskakel",
+        "convertedToSalesOrder": "Na verkoopsbestelling omgeskakel",
+        "convertedInvoiceDeleted": "Omgeskakelde faktuur uitgevee",
+        "addedAsMaterials": "As materiaal bygevoeg",
+        "signerConfirmationClaimed": "Ondertekenaarsbevestiging aan die gang",
+        "signerConfirmationSent": "Ondertekenaarsbevestiging gestuur",
+        "signerConfirmationFailed": "Ondertekenaarsbevestiging het misluk",
+        "imagesLeftOut": "Prente weggelaat",
+        "viewed": "Bekyk",
+        "contractDeleted": "Omgeskakelde kontrak uitgevee"
       }
     }
   },
@@ -554,7 +591,9 @@
       "service": "diens",
       "setPrice": "Voer prys in",
       "taxable": "Belasbaar",
-      "ungroupedItems": "Ongegroepeerde items"
+      "ungroupedItems": "Ongegroepeerde items",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items"
     },
     "placeholders": {
       "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",
@@ -859,7 +898,16 @@
       "shape": "Berei data voor",
       "renderFailed": "Die inhoud kon nie weergegee word nie.",
       "shapeFailed": "Datavoorbereiding het misluk.",
-      "shapingFailed": "Datavoorbereiding het misluk."
+      "shapingFailed": "Datavoorbereiding het misluk.",
+      "severities": {
+        "error": "Fout"
+      },
+      "statuses": {
+        "idle": "Wag tans",
+        "running": "Aan die gang",
+        "success": "Sukses",
+        "error": "Fout"
+      }
     },
     "tabs": {
       "code": "Kode",

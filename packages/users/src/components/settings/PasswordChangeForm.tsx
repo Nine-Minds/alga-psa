@@ -133,7 +133,7 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
     <Card className={className}>
       <CardHeader>
         <CardTitle>{t('profile.changePassword.title', {
-          defaultValue: 'Change Password',
+          defaultValue: 'Change password',
         })}</CardTitle>
       </CardHeader>
       <CardContent>
@@ -143,7 +143,7 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
         <form onSubmit={handleChangePassword} className="space-y-4">
           <div>
             <Label htmlFor="currentPassword">{t('profile.changePassword.current', {
-              defaultValue: 'Current Password',
+              defaultValue: 'Current password',
             })}</Label>
             <div className="relative">
               <Input
@@ -170,7 +170,7 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
           </div>
           <div>
             <Label htmlFor="newPassword">{t('profile.changePassword.new', {
-              defaultValue: 'New Password',
+              defaultValue: 'New password',
             })}</Label>
             <div className="relative">
               <Input
@@ -197,7 +197,7 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
           </div>
           <div>
             <Label htmlFor="confirmPassword">{t('profile.changePassword.confirm', {
-              defaultValue: 'Confirm New Password',
+              defaultValue: 'Confirm new password',
             })}</Label>
             <div className="relative">
               <Input
@@ -230,7 +230,7 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
           )}
           <Button id="change-password-button" type="submit" variant="default">
             {t('profile.changePassword.submit', {
-              defaultValue: 'Change Password',
+              defaultValue: 'Change password',
             })}
           </Button>
         </form>

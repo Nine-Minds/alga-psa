@@ -377,6 +377,12 @@ function failureCode(code: string | undefined): MigrationFailureCode {
   switch (code) {
     case 'package_rejected':
       return 'package_rejected';
+    case 'csv_empty':
+    case 'csv_no_header':
+    case 'csv_column_count':
+    case 'csv_unclosed_quote':
+    case 'csv_encoding':
+      return code;
     // The thread's own refusal when its heap ceiling is not in effect.
     case 'memory_limit':
       return 'memory_limit';

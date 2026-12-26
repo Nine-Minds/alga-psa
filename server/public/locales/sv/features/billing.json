@@ -18,8 +18,6 @@
     "edit": "Redigera",
     "archive": "Arkivera",
     "archived": "Arkiverat",
-    "save": "Spara",
-    "cancel": "Avbryt",
     "invalid": "Välj ett unikt namn och en giltig regel.",
     "loadFailed": "Det gick inte att läsa in betalningsvillkoren. Kontrollera kunden och faktureringsprofilen och försök igen.",
     "failed": "Det gick inte att spara betalningsvillkoret.",
@@ -78,6 +76,8 @@
     "partial": "Delbetald",
     "draft": "Utkast",
     "finalized": "Fastställd",
+    "voided": "Makulerad",
+    "voidedNotPayable": "Makulerad – kan inte betalas",
     "sendEmail": "Skicka via e-post",
     "sendEmailFailed": "Det gick inte att skicka fakturan via e-post. Försök igen.",
     "loadFailed": "Det gick inte att läsa in fakturadetaljerna. Försök igen.",
@@ -123,7 +123,12 @@
       "adjustment": "Justering",
       "prorated": "Proportionellt",
       "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar"
-    }
+    },
+    "creditAppliedAmount": "Använt tillgodohavande: {{amount}}",
+    "sending": "Skickar…",
+    "preparing": "Förbereder…",
+    "productBadge": "Produkt",
+    "sendEmailShort": "Skicka e-post"
   },
   "invoices": {
     "locations": {
@@ -222,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Offertens plats",
       "changeButton": "Ändra",
-      "cancelChange": "Avbryt",
       "notSet": "Ingen plats vald",
       "groupHeading": "Plats",
       "pickerPlaceholder": "Välj en plats",
@@ -288,7 +292,10 @@
       "tax": "Moms",
       "termsAndConditions": "Allmänna villkor",
       "total": "Totalt",
-      "validUntil": "Giltig till"
+      "validUntil": "Giltig till",
+      "loadFailed": "Det gick inte att läsa in offertuppgifterna. Du kanske inte har åtkomst till offerten.",
+      "acceptFailed": "Det gick inte att godkänna offerten. Försök igen.",
+      "rejectFailed": "Det gick inte att avböja offerten. Försök igen."
     },
     "publicDecision": {
       "accepted": {
@@ -362,6 +369,10 @@
         "signIn": "Logga in på kundportalen",
         "signInHint": "Har du redan ett konto i kundportalen?"
       }
+    },
+    "document": {
+      "notAvailable": "Ej tillgängligt",
+      "invalidDate": "Ogiltigt datum"
     }
   },
   "quoteForm": {
@@ -390,10 +401,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicera",
       "back": "Tillbaka",
-      "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
       "moreActions": "Fler åtgärder",
-      "saving": "Sparar…",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "sendToClient": "Skicka till kund",
@@ -463,7 +472,6 @@
     },
     "footer": {
       "savedAgo": "Ändringarna har sparats · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {
@@ -616,5 +624,11 @@
       "creditCard": "Kreditkort"
     },
     "tenantDefault": "Hyresgästens standard ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Saknas",
+    "invalidDate": "Ogiltigt datum",
+    "unknownStart": "Okänd start",
+    "unknownEnd": "Okänt slut"
   }
 }

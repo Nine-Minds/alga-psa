@@ -1,6 +1,6 @@
 {
   "messages": {
-    "noPermissionAccount": "Nie masz uprawnień do dostępu do Zarządzania Kontem",
+    "noPermissionAccount": "Nie masz uprawnień do dostępu do Zarządzania kontem",
     "noPermissionPayment": "Nie masz uprawnień do aktualizowania metod płatności",
     "noPermissionCancel": "Nie masz uprawnień do anulowania subskrypcji",
     "noPermissionLicenses": "Nie masz uprawnień do zarządzania licencjami",
@@ -50,24 +50,24 @@
     "clientServiceSummary": "Podsumowanie usług klienta",
     "integrations": "Integracje — połącz kalendarz, Microsoft Teams, Entra i inne usługi zewnętrzne",
     "extensions": "Rozszerzenia — instaluj i zarządzaj rozszerzeniami z marketplace w swoim obszarze roboczym",
-    "sso": "Logowanie Jednokrotne — skonfiguruj SSO i dostawców tożsamości OAuth dla swojego zespołu",
-    "advancedAssets": "Zaawansowane Zasoby — odblokuj odkrywanie zasobów powiązanych z RMM i bogatsze mechanizmy kontroli zasobów",
-    "clientPortalAdmin": "Administracja Portalem Klienta — zarządzaj zaawansowanym brandingiem i administracją portalu klienta",
-    "workflowDesigner": "Projektant Workflow — twórz i utrzymuj niestandardowe automatyzacje workflow",
-    "mobileAccess": "Dostęp Mobilny — zaloguj się z aplikacji mobilnej AlgaPSA",
-    "entraSync": "Microsoft Entra Sync — automatycznie wykrywaj tenanty i synchronizuj kontakty z Entra ID",
+    "sso": "Logowanie jednokrotne — skonfiguruj SSO i dostawców tożsamości OAuth dla swojego zespołu",
+    "advancedAssets": "Zaawansowane zasoby — odblokuj odkrywanie zasobów powiązanych z RMM i bogatsze mechanizmy kontroli zasobów",
+    "clientPortalAdmin": "Administracja portalem klienta — zarządzaj zaawansowanym brandingiem i administracją portalu klienta",
+    "workflowDesigner": "Projektant workflow — twórz i utrzymuj niestandardowe automatyzacje workflow",
+    "mobileAccess": "Dostęp mobilny — zaloguj się z aplikacji mobilnej AlgaPSA",
+    "entraSync": "Microsoft Entra sync — automatycznie wykrywaj tenanty i synchronizuj kontakty z Entra ID",
     "cipp": "Integracja CIPP — połącz swoją instancję CIPP do zarządzania wielotenantowego Entra",
     "teamsIntegration": "Microsoft Teams — integracja spotkań i bot Teams do powiadomień o zgłoszeniach",
-    "advancedAuthorizationBundles": "Zaawansowane Pakiety Autoryzacji — twórz i zarządzaj wielokrotnego użytku pakietami zawężającymi ABAC",
+    "advancedAuthorizationBundles": "Zaawansowane pakiety autoryzacji — twórz i zarządzaj wielokrotnego użytku pakietami zawężającymi ABAC",
     "scimProvisioning": "Inicjowanie obsługi użytkowników SCIM — synchronizuj aktywację użytkowników z dostawcą tożsamości",
     "pbxTelephony": "Telefonia PBX — połącz centralę 3CX, aby rozpoznawać dzwoniących i rejestrować połączenia"
   },
   "summary": {
-    "licensesUsed": "Wykorzystane Licencje",
+    "licensesUsed": "Wykorzystane licencje",
     "perYear": "Rocznie",
     "perMonth": "Miesięcznie",
     "status": "Status",
-    "nextBilling": "Następne Rozliczenie"
+    "nextBilling": "Następne rozliczenie"
   },
   "iapBanner": {
     "upgradePendingTitle": "Twoja aktualizacja oczekuje",
@@ -78,28 +78,28 @@
     "appleManagedBody": "Twoja subskrypcja jest zarządzana przez Apple. Bieżący okres rozliczeniowy kończy się {{date}}. Możesz w każdej chwili przejść na większy plan — dostosujemy nowe rozliczenia do Twojego okresu Apple, więc nigdy nie zapłacisz za oba naraz."
   },
   "paymentFailure": {
-    "title": "Płatność Nieudana",
+    "title": "Płatność nieudana",
     "body": "Twoja ostatnia płatność nie powiodła się. Zaktualizuj metodę płatności, aby uniknąć przerwy w usłudze.",
-    "updatePaymentMethod": "Zaktualizuj Metodę Płatności"
+    "updatePaymentMethod": "Zaktualizuj metodę płatności"
   },
   "soloProTrial": {
-    "title": "Okres Próbny Pro",
+    "title": "Okres próbny Pro",
     "trialActive": "Okres próbny aktywny",
     "trialEnds": "Okres próbny kończy się {{date}}",
     "proFeaturesActive": "Funkcje Pro są aktywne",
     "billingBody": "W trakcie okresu próbnego nadal jesteś rozliczany według Solo. Przejdź na płatne Pro przed {{date}}, aby zachować dostęp do Pro po wygaśnięciu okresu próbnego.",
-    "switchToPaidPro": "Przełącz na Płatne Pro"
+    "switchToPaidPro": "Przełącz na płatne Pro"
   },
   "trialStatus": {
-    "title": "Status Okresu Próbnego",
+    "title": "Status okresu próbnego",
     "trialStarted": "Okres próbny rozpoczęty",
     "trialEnds": "Okres próbny kończy się {{date}}",
-    "proTrial": "Okres Próbny Pro",
+    "proTrial": "Okres próbny Pro",
     "cardChargeBody": "Twoja karta zostanie obciążona {{date}}. Anuluj w dowolnym momencie przed tą datą."
   },
   "planTier": {
-    "sectionTitle": "Plan i Poziom",
-    "currentTier": "Bieżący Poziom",
+    "sectionTitle": "Plan i poziom",
+    "currentTier": "Bieżący poziom",
     "tierDescription": "Twój poziom subskrypcji określa, które funkcje są dostępne",
     "soloNotice": "Twój plan Solo obejmuje podstawowe funkcje PSA, projektanta workflow i dostęp mobilny. Przejdź na Pro, aby uzyskać zaawansowane integracje i współpracę zespołową.",
     "misconfigured": "Twój plan nie jest prawidłowo skonfigurowany. Skontaktuj się z pomocą techniczną.",
@@ -128,7 +128,22 @@
     "downgrade": "Obniż"
   },
   "addOns": {
-    "title": "Dodatki"
+    "title": "Dodatki",
+    "startCheckoutFailed": "Nie udało się rozpocząć płatności za {{name}}",
+    "cancelFailed": "Nie udało się anulować dodatku {{name}}",
+    "enterprise": {
+      "description": "Aktywuj synchronizację Microsoft Entra na potrzeby wykrywania organizacji, mapowania klientów, synchronizacji kontaktów, synchronizacji pól i workflow uzgadniania.",
+      "addTitle": "Dodaj Enterprise",
+      "addBody": "Kup dodatek Enterprise, aby aktywować synchronizację Microsoft Entra dla tej organizacji.",
+      "activeTitle": "Dodatek Enterprise aktywny",
+      "activeBody": "Synchronizacja Microsoft Entra jest dostępna dla tej organizacji."
+    },
+    "checkoutTitle": "Płatność za {{name}}",
+    "checkoutBody": "Dokończ płatność, aby aktywować ten dodatek dla swojej organizacji.",
+    "cancelTitle": "Anulować dodatek {{name}}?",
+    "cancelBody": "Spowoduje to anulowanie subskrypcji dodatku {{name}} dla tej organizacji.",
+    "cancelAccessNote": "Dostęp nadal zależy od aktywnego wpisu dodatku i może się zakończyć, gdy Stripe potwierdzi anulowanie.",
+    "removed": "Usunięto dodatek {{name}}"
   },
   "aiAssistant": {
     "statusActive": "Aktywny",
@@ -146,7 +161,7 @@
     "addButton": "Dodaj AI Assistant"
   },
   "scheduledChanges": {
-    "title": "Zaplanowana Zmiana Licencji",
+    "title": "Zaplanowana zmiana licencji",
     "body": "Twoja liczba licencji zmieni się z <strong>{{current}}</strong> na <strong>{{scheduled}}</strong> dnia <strong>{{date}}</strong>.",
     "currentMonthlyCost": "Bieżący koszt miesięczny:",
     "newMonthlyCost": "Nowy koszt miesięczny:",
@@ -155,53 +170,60 @@
   "primaryActions": {
     "needMoreUsersTitle": "Potrzebujesz więcej użytkowników?",
     "needMoreUsersBody": "Solo to plan dla jednego użytkownika. Przejdź na Pro, aby dodać członków zespołu i zarządzać licencjami.",
-    "addLicenses": "Dodaj Licencje",
-    "removeLicenses": "Usuń Licencje"
+    "addLicenses": "Dodaj licencje",
+    "removeLicenses": "Usuń licencje"
   },
   "licenseDetails": {
-    "sectionTitle": "Szczegóły Licencji",
-    "currentPlan": "Bieżący Plan",
+    "sectionTitle": "Szczegóły licencji",
+    "currentPlan": "Bieżący plan",
     "planLabel": "Plan {{plan}}",
-    "totalLicenses": "Łączna Liczba Licencji",
+    "totalLicenses": "Łączna liczba licencji",
     "unlimited": "Bez ograniczeń",
-    "activeUsers": "Aktywni Użytkownicy",
+    "activeUsers": "Aktywni użytkownicy",
     "available": "Dostępne",
-    "pricePerLicense": "Cena za Licencję",
+    "pricePerLicense": "Cena za licencję",
     "pricePerMonth": "${{amount}}/miesiąc",
-    "currentMonthlyTotal": "Bieżąca Suma Miesięczna",
-    "contactSales": "Skontaktuj się z Działem Sprzedaży"
+    "currentMonthlyTotal": "Bieżąca suma miesięczna",
+    "contactSales": "Skontaktuj się z działem sprzedaży"
   },
   "paymentInfo": {
-    "sectionTitle": "Informacje o Płatności",
-    "currentPaymentMethod": "Bieżąca Metoda Płatności",
+    "sectionTitle": "Informacje o płatności",
+    "currentPaymentMethod": "Bieżąca metoda płatności",
     "expires": "Wygasa {{month}}/{{year}}",
-    "billingEmail": "Email Rozliczeniowy",
-    "updatePaymentMethod": "Zaktualizuj Metodę Płatności"
+    "billingEmail": "Email rozliczeniowy",
+    "updatePaymentMethod": "Zaktualizuj metodę płatności"
   },
   "subscriptionDetails": {
-    "sectionTitle": "Szczegóły Subskrypcji",
-    "subscriptionStatus": "Status Subskrypcji",
-    "billingCycle": "Cykl Rozliczeniowy",
+    "sectionTitle": "Szczegóły subskrypcji",
+    "subscriptionStatus": "Status subskrypcji",
+    "billingCycle": "Cykl rozliczeniowy",
     "annual": "Roczny",
     "monthly": "Miesięczny",
-    "switchToMonthly": "Przełącz na Miesięczny",
-    "switchToAnnual": "Przełącz na Roczny",
-    "currentPeriod": "Bieżący Okres",
-    "nextBillingDate": "Data Następnego Rozliczenia",
-    "annualAmount": "Kwota Roczna",
-    "monthlyAmount": "Kwota Miesięczna"
+    "switchToMonthly": "Przełącz na miesięczny",
+    "switchToAnnual": "Przełącz na roczny",
+    "currentPeriod": "Bieżący okres",
+    "nextBillingDate": "Data następnego rozliczenia",
+    "annualAmount": "Kwota roczna",
+    "monthlyAmount": "Kwota miesięczna"
   },
   "invoices": {
-    "sectionTitle": "Ostatnie Faktury",
+    "sectionTitle": "Ostatnie faktury",
     "paidOn": "Opłacono {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Wyświetl PDF",
-    "noInvoices": "Nie znaleziono faktur"
+    "noInvoices": "Nie znaleziono faktur",
+    "statuses": {
+      "draft": "Wersja robocza",
+      "open": "Otwarta",
+      "paid": "Opłacona",
+      "uncollectible": "Nieściągalna",
+      "void": "Unieważniona"
+    }
   },
   "dangerZone": {
-    "title": "Strefa Niebezpieczna",
+    "title": "Strefa niebezpieczna",
     "body": "Anulowanie subskrypcji wyłączy dostęp dla wszystkich użytkowników na koniec bieżącego okresu rozliczeniowego.",
-    "cancelSubscription": "Anuluj Subskrypcję",
+    "cancelSubscription": "Anuluj subskrypcję",
     "scheduledBody": "Subskrypcja zakończy się {{date}}. Do tego czasu wszyscy mogą nadal korzystać z AlgaPSA."
   },
   "aiCheckoutDialog": {
@@ -235,10 +257,10 @@
     "body2": "Jeśli chcesz kontynuować aktualizację później, możesz ją rozpocząć ponownie w dowolnym momencie."
   },
   "intervalSwitchDialog": {
-    "titleAnnual": "Przełącz na Rozliczenia Roczne",
-    "titleMonthly": "Przełącz na Rozliczenia Miesięczne",
+    "titleAnnual": "Przełącz na rozliczenia roczne",
+    "titleMonthly": "Przełącz na rozliczenia miesięczne",
     "switching": "Przełączanie...",
-    "confirm": "Potwierdź Przełączenie",
+    "confirm": "Potwierdź przełączenie",
     "toAnnualIntro": "Przełącz na rozliczenia roczne i zaoszczędź na subskrypcji.",
     "currentMonthlyTotal": "Bieżąca suma miesięczna",
     "annualTotal": "Suma roczna",
@@ -256,14 +278,14 @@
   "cancelAiDialog": {
     "title": "Anuluj AI Assistant",
     "cancelling": "Anulowanie...",
-    "confirm": "Potwierdź Anulowanie",
+    "confirm": "Potwierdź anulowanie",
     "body1": "Zamierzasz anulować dodatek <strong>AI Assistant</strong>.",
     "body2": "Czat AI, asystent dokumentów i inne funkcje AI dostępne tylko w dodatku zostaną wyłączone po usunięciu dodatku z subskrypcji."
   },
   "upgradeDialog": {
     "title": "Przejdź na {{tier}}",
     "upgrading": "Aktualizowanie...",
-    "confirm": "Potwierdź Aktualizację",
+    "confirm": "Potwierdź aktualizację",
     "intro": "Zamierzasz przejść na plan <strong>{{tier}}</strong>.",
     "currentMonthlyTotal": "Bieżąca suma miesięczna",
     "baseFee": "Opłata podstawowa {{tier}}",
@@ -294,7 +316,7 @@
     "dueTodayLabel": "Proporcjonalna kwota należna dzisiaj",
     "dueTodayUnknown": "Zostanie wyświetlona przy potwierdzeniu",
     "prorationFallback": "Dokładna proporcjonalna kwota zostanie wyświetlona przy potwierdzeniu w Stripe.",
-    "confirm": "Potwierdź Aktualizację",
+    "confirm": "Potwierdź aktualizację",
     "confirming": "Rozpoczynanie aktualizacji...",
     "cancel": "Anuluj",
     "inProgressTitle": "Aktualizowanie do AlgaPSA...",
@@ -312,12 +334,23 @@
     "retrying": "Ponawianie próby...",
     "close": "Zamknij",
     "previewFailed": "Nie udało się załadować szczegółów aktualizacji",
-    "startFailed": "Nie udało się rozpocząć aktualizacji"
+    "startFailed": "Nie udało się rozpocząć aktualizacji",
+    "steps": {
+      "preflight": "Sprawdzanie obszaru roboczego",
+      "backfillSeeds": "Dodawanie danych domyślnych",
+      "rbacDelta": "Aktualizowanie ról i uprawnień",
+      "clientBackfill": "Aktualizowanie klientów",
+      "slaParity": "Konfigurowanie umów SLA",
+      "coManaged": "Konfigurowanie dostępu współzarządzanego",
+      "stripeSwap": "Aktualizowanie subskrypcji",
+      "flip": "Przełączanie na AlgaPSA",
+      "verify": "Trwa końcowa weryfikacja"
+    }
   },
   "downgradeDialog": {
     "title": "Obniż do Solo",
     "downgrading": "Obniżanie...",
-    "confirm": "Potwierdź Obniżenie",
+    "confirm": "Potwierdź obniżenie",
     "intro": "Zamierzasz obniżyć do planu <strong>Solo</strong>.",
     "currentActiveUsers": "Aktywni użytkownicy obecnie",
     "targetTier": "Docelowy poziom",
@@ -327,9 +360,9 @@
     "footer": "Integracje, zarządzana poczta, projektowanie workflow i dostęp mobilny nie będą już dostępne po obniżeniu."
   },
   "soloProTrialDialog": {
-    "title": "Rozpocznij 30-dniowy Okres Próbny Pro",
+    "title": "Rozpocznij 30-dniowy okres próbny Pro",
     "starting": "Rozpoczynanie...",
-    "confirm": "Rozpocznij Okres Próbny Pro",
+    "confirm": "Rozpocznij okres próbny Pro",
     "intro": "Zamierzasz rozpocząć <strong>30-dniowy bezpłatny okres próbny</strong> funkcji Pro.",
     "trialPeriod": "Okres próbny",
     "thirtyDays": "30 dni",
@@ -340,8 +373,8 @@
     "infoBox": "Funkcje dostępne tylko w Pro odblokują się natychmiast. Ten okres próbny jest dostępny tylko po zakończeniu początkowego okresu próbnego Solo."
   },
   "cancellationModal": {
-    "title": "Anuluj Subskrypcję",
-    "keepSubscription": "Zachowaj Subskrypcję",
+    "title": "Anuluj subskrypcję",
+    "keepSubscription": "Zachowaj subskrypcję",
     "canceling": "Anulowanie...",
     "beforeYouCancelBody": "Subskrypcja zakończy się {{date}}. Do tego czasu wszyscy mogą nadal korzystać z AlgaPSA.",
     "currentBillingPeriod": "koniec bieżącego okresu rozliczeniowego",
@@ -412,8 +445,7 @@
       "pack": "Pakiet do zakupu",
       "selectPack": "Wybierz pakiet",
       "save": "Zapisz automatyczne doładowanie",
-      "saved": "Zapisano ustawienia automatycznego doładowania",
-      "saving": "Zapisywanie…"
+      "saved": "Zapisano ustawienia automatycznego doładowania"
     },
     "history": {
       "title": "Historia użycia",
@@ -427,6 +459,24 @@
       "empty": "Nie zarejestrowano jeszcze użycia.",
       "loading": "Ładowanie…",
       "loadMore": "Załaduj więcej"
+    },
+    "status": {
+      "none": "Brak",
+      "active": "Aktywna",
+      "trialing": "W okresie próbnym",
+      "pastDue": "Zaległa",
+      "canceled": "Anulowana",
+      "unpaid": "Nieopłacona"
+    },
+    "features": {
+      "chat": "Czat",
+      "chatTitle": "Tytuł czatu",
+      "emailReplyAck": "Potwierdzenie odpowiedzi e-mail",
+      "emailRuleClassifier": "Klasyfikator reguł e-mail",
+      "opportunityDrafting": "Tworzenie szans sprzedaży",
+      "workflowInference": "Wnioskowanie w workflow",
+      "inventoryClassifier": "Klasyfikator magazynu",
+      "documentAssist": "Asystent dokumentów"
     }
   },
   "communityEdition": {

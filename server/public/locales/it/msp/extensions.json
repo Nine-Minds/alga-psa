@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Servono i log delle estensioni?",
-      "debugConsole": "Apri console di debug demo Service Proxy"
+      "debugConsole": "Apri console di debug demo Service proxy"
     },
     "loading": {
       "extensions": "Caricamento estensioni...",
@@ -41,7 +41,6 @@
     "notFoundDescription": "L'estensione che stai cercando non esiste o non hai accesso ad essa.",
     "nameSuffix": "Impostazioni di {{name}}",
     "resetToDefaults": "Ripristina valori predefiniti",
-    "saveChanges": "Salva modifiche",
     "confirmReset": "Vuoi davvero ripristinare tutte le impostazioni ai valori predefiniti?",
     "cardTitle": "Impostazioni estensione",
     "cardDescription": "Configura le impostazioni per questa estensione. Queste impostazioni saranno utilizzate dall'estensione per personalizzarne il comportamento.",
@@ -72,12 +71,16 @@
       "refresh": "Aggiorna",
       "empty": "Nessuna pianificazione configurata.",
       "lastStatus": " • ultimo: {{status}}",
-      "save": "Salva",
       "cancel": "Annulla",
       "edit": "Modifica",
       "runNow": "Esegui ora",
       "delete": "Elimina",
-      "confirmDelete": "Eliminare questa pianificazione?"
+      "confirmDelete": "Eliminare questa pianificazione?",
+      "statuses": {
+        "success": "Riuscito",
+        "error": "Errore",
+        "skipped": "Ignorato"
+      }
     },
     "secrets": {
       "title": "Valori segreti",
@@ -88,7 +91,8 @@
       "valuePlaceholder": "Inserisci valore segreto",
       "storedHint": "Segreto memorizzato presente. Inserisci un nuovo valore per ruotarlo."
     },
-    "selectOption": "Seleziona un'opzione"
+    "selectOption": "Seleziona un'opzione",
+    "generalCategory": "Generale"
   },
   "communityEdition": {
     "listUnavailable": "Le estensioni non sono disponibili in questa edizione",
@@ -200,7 +204,9 @@
     "removeTitle": "Rimuovi estensione",
     "removeMessage": "Vuoi davvero rimuovere questa estensione? Questa azione non può essere annullata.",
     "confirmRemove": "Rimuovi",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "versionsLoadFailed": "Impossibile caricare le versioni",
+    "loadDetailsFailed": "Impossibile caricare i dettagli dell'estensione"
   },
   "detailsModal": {
     "description": "Descrizione",
@@ -375,12 +381,52 @@
     "reprovisionFailed": "Riprovisionamento non riuscito",
     "manifestReadFailed": "Impossibile leggere il file manifest",
     "invalidBundleExtension": "Il file deve terminare con \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Questo pacchetto è di {{size}}. Il limite attuale è di {{limit}} per pacchetto."
+    "bundleTooLarge": "Questo pacchetto è di {{size}}. Il limite attuale è di {{limit}} per pacchetto.",
+    "loadSchedulesFailed": "Impossibile caricare le pianificazioni dell'estensione"
   },
   "debug": {
     "scopeToOneInstall": "Limita a un'installazione",
     "overrideTenantContext": "Sovrascrivi il contesto tenant",
-    "matchRequestId": "Corrispondi x-request-id / context.request_id"
+    "matchRequestId": "Corrispondi x-request-id / context.request_id",
+    "title": "Console di debug delle estensioni",
+    "description": "Output stdout/stderr in tempo reale e log strutturati trasmessi dal runner per questa estensione. Usa i filtri qui sotto per limitare a tenant, installazione o uno specifico flusso di richiesta.",
+    "extensionId": "ID estensione",
+    "installIdLabel": "ID installazione (facoltativo, filtro lato client)",
+    "tenantIdLabel": "ID tenant (facoltativo, sostituzione dell'amministratore)",
+    "requestIdLabel": "ID richiesta (facoltativo, filtro lato client)",
+    "stop": "Interrompi",
+    "clear": "Cancella",
+    "empty": "Ancora nessun evento di debug. Avvia lo stream e richiama la tua estensione.",
+    "emptyHelp": "Assicurati che lo stream di debug del runner sia attivo e che la tua estensione registri i log tramite le API di logging fornite (alga.log) o stderr per gli errori.",
+    "event": {
+      "truncated": "[troncato]",
+      "request": "richiesta:",
+      "tenant": "tenant:",
+      "install": "installazione:"
+    },
+    "help": {
+      "title": "Come usare questa console",
+      "runner": "Avvia il runner delle estensioni con lo stream di debug attivo e il token di servizio configurato, in modo che `/api/ext-debug/stream` possa sottoscriverlo. Se qui sopra vedi un errore di connessione, verifica che `RUNNER_BASE_URL` (o l'endpoint del runner configurato) sia raggiungibile da questo server.",
+      "logging": "Usa le funzioni di logging delle estensioni (ad es. `alga.log`) invece di stampare segreti; i log arrivano in questa vista quando consentito.",
+      "requestFlow": "Per seguire uno specifico flusso di richiesta, copia il relativo ID richiesta (ad es. `x-request-id` o `context.request_id`) nel filtro ID richiesta e riavvia lo stream.",
+      "scope": "Questa console mostra solo i log del contesto tenant del chiamante, come imposto dal server; da questa interfaccia non è possibile accedere ad altri tenant."
+    },
+    "sseFallback": "Connessione SSE non riuscita. Passaggio alla modalità polling. Fai clic su \"Avvia stream\" per continuare con il polling.",
+    "openFailed": "Impossibile aprire lo stream di debug: {{error}}",
+    "sseUnavailable": "SSE non disponibile - polling in uso",
+    "selectMode": "Seleziona modalità di connessione",
+    "sseUnavailableOption": "SSE (non disponibile)",
+    "polling": "Polling",
+    "connecting": "Connessione…",
+    "startStream": "Avvia stream",
+    "showLogs": "log",
+    "autoScroll": "scorrimento automatico",
+    "status": {
+      "polling": "polling in corso",
+      "connected": "connesso",
+      "connecting": "connessione in corso",
+      "idle": "inattivo"
+    }
   },
   "permissions": {
     "categoryHeadings": {

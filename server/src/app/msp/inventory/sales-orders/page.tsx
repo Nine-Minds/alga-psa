@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.inventory.salesOrders.title', { defaultValue: 'Sales Orders' }),
+    title: t('msp.inventory.salesOrders.title', { defaultValue: 'Sales orders' }),
   };
 }
 

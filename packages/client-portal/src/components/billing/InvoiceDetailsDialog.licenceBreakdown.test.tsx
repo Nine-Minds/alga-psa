@@ -230,8 +230,8 @@ describe('InvoiceDetailsDialog optional licence breakdown (S18 F036)', () => {
       '[data-automation-id="invoice-licence-breakdown-section"]'
     ) as HTMLElement;
 
-    expect(within(section).getByText('Licence Breakdown')).toBeInTheDocument();
-    expect(within(section).getByText(/Billing Period: 2026-01-27 - 2026-02-26/)).toBeInTheDocument();
+    expect(within(section).getByText('Licence breakdown')).toBeInTheDocument();
+    expect(within(section).getByText(/Billing period: 2026-01-27 - 2026-02-26/)).toBeInTheDocument();
 
     const row0 = section.querySelector('[data-automation-id="invoice-licence-breakdown-row-0"]') as HTMLElement;
     const row1 = section.querySelector('[data-automation-id="invoice-licence-breakdown-row-1"]') as HTMLElement;

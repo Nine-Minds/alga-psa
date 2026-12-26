@@ -137,7 +137,7 @@ describe('SoftwareInventoryTab', () => {
     expect(await screen.findByText('Google Chrome')).toBeInTheDocument();
     expect(screen.getByText('125.0')).toBeInTheDocument();
     expect(getAssetSoftware).toHaveBeenCalledWith({ asset_id: 'a1', search: undefined, category: undefined, page: 1, limit: 50 });
-    expect(screen.getByText('Total Items: 1')).toBeInTheDocument();
+    expect(screen.getByText('Total items: 1')).toBeInTheDocument();
   });
 
   it('applies the ?software= drill filter server-side on first load', async () => {

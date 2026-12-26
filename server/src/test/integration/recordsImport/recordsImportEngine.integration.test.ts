@@ -117,6 +117,20 @@ describe('records imports and the migration engine', () => {
     expect(results).toMatchObject([{ outcome: 'updated', name: 'Alpha' }, { outcome: 'failed', message: { text: 'Name is required' } }]);
   });
 
+  it('asks for the action its record type names, create unless it says otherwise', async () => {
+    const parts = { ...boards, recordType: 'board_parts', importAction: 'update' } satisfies RecordsImportDefinition;
+    registerRecordsImportType(parts);
+    const [updater, creator] = [await createUser(db, tenant), await createUser(db, tenant)];
+    await grantUserPermissions(db, tenant, updater, [{ resource: 'ticket', action: 'update' }]);
+    await grantUserPermissions(db, tenant, creator, [{ resource: 'ticket', action: 'create' }]);
+    const start = (recordType: string, user: string) => runImport(db, { tenant, userId: user, recordType, rows: [{ name: `${recordType} by right` }] });
+
+    expect((await start('board_parts', updater)).counts).toMatchObject({ created: 1, failed: 0 });
+    expect((await start('boards', creator)).counts).toMatchObject({ created: 1, failed: 0 });
+    await expect(start('board_parts', creator)).rejects.toMatchObject({ code: 'permission' });
+    await expect(start('boards', updater)).rejects.toMatchObject({ code: 'permission' });
+  });
+
   it('opens a records import from no generic migration action, report or download', async () => {
     const id = await queueImport(db, { tenant, userId, recordType: 'contacts', rows: [{ full_name: 'Private', email: 'private@x.example' }] });
     const job = () => db('migration_jobs').where({ tenant, migration_job_id: id }).first();

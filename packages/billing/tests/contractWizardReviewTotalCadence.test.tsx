@@ -84,7 +84,7 @@ describe('Review step total cadence', () => {
     expect(await screen.findByText('A$1,723.92')).toBeInTheDocument();
     expect(screen.getByText('per year')).toBeInTheDocument();
     expect(screen.getByText('about A$143.66 a month')).toBeInTheDocument();
-    expect(screen.getByText('Estimated Total')).toBeInTheDocument();
+    expect(screen.getByText('Estimated total')).toBeInTheDocument();
     expect(screen.queryByText('per month')).not.toBeInTheDocument();
   });
 
@@ -103,12 +103,12 @@ describe('Review step total cadence', () => {
     expect(screen.getByTestId('review-total-row-annually')).toHaveTextContent('A$1,723.92 per year');
     // legacy calculateTotalMonthly: 45000 + round(172392 / 12) = 59366
     expect(screen.getByText('about A$593.66 a month')).toBeInTheDocument();
-    expect(screen.getByText('Estimated Total by Billing Frequency')).toBeInTheDocument();
+    expect(screen.getByText('Estimated total by billing frequency')).toBeInTheDocument();
   });
 
   it('monthly-only contract renders as before', () => {
     render(<ReviewContractStep data={build({ fixed_lines: [fixedLine(undefined, 45000)] })} />);
-    expect(screen.getByText('Estimated Monthly Total')).toBeInTheDocument();
+    expect(screen.getByText('Estimated monthly total')).toBeInTheDocument();
     expect(screen.getByText('A$450.00')).toBeInTheDocument();
     expect(screen.getByText('per month')).toBeInTheDocument();
     expect(screen.queryByText(/a month$/)).not.toBeInTheDocument();

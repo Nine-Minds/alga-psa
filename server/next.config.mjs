@@ -307,6 +307,8 @@ const nextConfig = {
       '@alga-psa/ee-microsoft-teams/': isEE ? '../ee/packages/microsoft-teams/src/' : '../packages/ee/src/',
       '@alga-psa/ee-threecx': isEE ? '../ee/packages/threecx/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-threecx/': isEE ? '../ee/packages/threecx/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-salesbuildr': isEE ? '../ee/packages/salesbuildr/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-salesbuildr/': isEE ? '../ee/packages/salesbuildr/src/' : '../packages/ee/src/',
       '@alga-psa/ee-yeastar': isEE ? '../ee/packages/yeastar/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-yeastar/': isEE ? '../ee/packages/yeastar/src/' : '../packages/ee/src/',
       '@alga-psa/ee-zoom-phone': isEE ? '../ee/packages/zoom-phone/src/index.ts' : '../packages/ee/src/index.ts',
@@ -587,24 +589,8 @@ const nextConfig = {
     // regressed cold builds by +21 s. transpilePackages stays as a hint
     // that turbopack actually uses for fast-path resolution.
   ],
-  // Rewrites required for PostHog
-  async rewrites() {
-    return [
-      {
-        source: '/ingest/static/:path*',
-        destination: 'https://us-assets.i.posthog.com/static/:path*',
-      },
-      {
-        source: '/ingest/:path*',
-        destination: 'https://us.i.posthog.com/:path*',
-      },
-      {
-        source: '/ingest/decide',
-        destination: 'https://us.i.posthog.com/decide',
-      },
-    ];
-  },
-  // This is required to support PostHog trailing slash API requests
+  // Added for a PostHog proxy that no longer exists. Kept because removing it
+  // would start redirecting every URL that ends in a slash.
   skipTrailingSlashRedirect: true,
   webpack: (config, { isServer, dev }) => {
     if (dev && isServer) {
@@ -737,6 +723,9 @@ const nextConfig = {
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-threecx': isEE
         ? path.join(__dirname, '../ee/packages/threecx/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-salesbuildr': isEE
+        ? path.join(__dirname, '../ee/packages/salesbuildr/src')
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-zoom-phone': isEE
         ? path.join(__dirname, '../ee/packages/zoom-phone/src')

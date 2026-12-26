@@ -45,7 +45,7 @@ describe('AlgaDesk onboarding wizard product steps', () => {
     );
 
     expect(source).toContain("onboardingWizard.shell.algadeskTitle");
-    expect(source).toContain('Set Up AlgaDesk');
+    expect(source).toContain('Set up AlgaDesk');
     expect(source).toContain('Configure your help desk workspace, clients, and ticketing defaults.');
   });
 

@@ -2590,6 +2590,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "true",
       ".",
       ", ",
@@ -2762,11 +2763,22 @@
       "{{devices}}; {{contacts}}.",
       "Online",
       "Action1",
+      "Salesbuildr",
       "{{kilobytes}} KB",
       "SHA-256",
       "mx.example.net",
       "{{value}} / 5",
-      "{{value}} h"
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Pool",
+      "Link",
+      "{{count}} item",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "tenant:",
+      "logs",
+      "Item · {{name}}"
     ],
     "caseInsensitive": [
       "api",

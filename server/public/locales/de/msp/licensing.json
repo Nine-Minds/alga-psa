@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Lizenz",
-    "eyebrow": "Appliance-Lizenzierung",
     "title": "Lizenz",
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {
@@ -871,7 +870,15 @@
       "target": "Datensatz",
       "technician": "Techniker",
       "unavailable": "Nicht mehr verfügbar",
-      "userProfile": "Benutzerprofil"
+      "userProfile": "Benutzerprofil",
+      "fields": {
+        "board_name": "Board-Name",
+        "description": "Beschreibung",
+        "enable_live_ticket_timer": "Live-Ticket-Timer",
+        "first_name": "Vorname",
+        "last_name": "Nachname",
+        "timezone": "Zeitzone"
+      }
     },
     "policy": {
       "access": "Zugriff",
@@ -919,7 +926,6 @@
       "role": "Rolle",
       "saved": "Gespeichert.",
       "saveError": "Speichern fehlgeschlagen. Laden Sie neu und versuchen Sie es erneut.",
-      "save": "Speichern",
       "search": "Suchen",
       "shareTitle": "Was Sie teilen",
       "team": "Team",
@@ -931,7 +937,21 @@
       "viewOnly": "Nur Ansicht",
       "visibility": "Ticket-Sichtbarkeit",
       "whyTitle": "Warum kann jemand dies nicht sehen?",
-      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern."
+      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern.",
+      "reasons": {
+        "relationship_not_active": "Die Beziehung ist nicht aktiv.",
+        "workspace_unavailable": "Einer der Workspaces ist nicht verfügbar.",
+        "no_staff_assignment": "Diese Person ist dem Kunden nicht zugewiesen.",
+        "no_customer_grant": "Der Kunde hat dieses Board nicht geteilt.",
+        "grant_dormant_escalation_only": "Der Kunde teilt nur einzelne Tickets, die er eskaliert; die Board-Freigabe ruht.",
+        "home_permission_denied": "Dieser Person fehlt die Ticket-Berechtigung in Ihrem Workspace."
+      },
+      "layers": {
+        "lifecycle": "Beziehung",
+        "staff": "Zuweisung",
+        "grant": "Freigabe durch den Kunden",
+        "home": "Ihre Berechtigungen"
+      }
     },
     "sharedTasks": {
       "link": "Geteilte Aufgaben",
@@ -986,7 +1006,6 @@
       "reloadLatest": "Neueste Version laden",
       "rejected": "Diese Aufgabe konnte nicht gespeichert werden.",
       "saved": "Gespeichert.",
-      "save": "Speichern",
       "projectNotFound": "Dieses Projekt ist nicht verfügbar. Es wird möglicherweise nicht mehr mit Ihnen geteilt."
     },
     "sla": {
@@ -1023,7 +1042,6 @@
       "note": "Übergabenotiz",
       "noteAudience": "Für berechtigte IT-Mitarbeitende beider Organisationen sichtbar. Diese Notiz wird nicht an Anfragende gesendet.",
       "uncertain": "Das Ergebnis konnte nicht bestätigt werden. Wiederholen Sie dieselbe Anfrage oder laden Sie den aktuellen Stand, bevor Sie weitere Änderungen vornehmen.",
-      "saving": "Wird gespeichert…",
       "retry": "Erneut versuchen",
       "reload": "Aktuellen Stand laden",
       "cancel": "Abbrechen",
@@ -1334,8 +1352,7 @@
     "trialSeatsNote": "Ihr Platz aus der kostenlosen Testversion kommt hinzu und wird hier nicht gezählt."
   },
   "common": {
-    "cancel": "Abbrechen",
-    "save": "Speichern"
+    "cancel": "Abbrechen"
   },
   "billingErrors": {
     "customerUnverified": "Wir konnten das Abrechnungskonto dieses Arbeitsbereichs nicht verifizieren, daher sind Änderungen an der Abrechnung ausgesetzt. Ein erneuter Versuch hilft nicht: Unser Support-Team muss das Konto prüfen und verknüpfen.",

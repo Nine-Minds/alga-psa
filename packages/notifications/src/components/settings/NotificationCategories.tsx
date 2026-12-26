@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
 import { ColumnDefinition } from "@alga-psa/types";
@@ -442,7 +443,7 @@ function NotificationCategoriesContent({
       },
     },
     {
-      title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for Users'),
+      title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -569,34 +570,33 @@ function NotificationCategoriesContent({
           </p>
           <ul className="text-sm text-gray-600 mt-2 ml-4 list-disc space-y-1">
             <li><strong>{t('notifications.categoriesUi.help.enabledLabel', 'Enabled:')}</strong> {t('notifications.categoriesUi.help.enabledDescription', 'Controls whether this notification type is active')}</li>
-            <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for Users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
+            <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
           </ul>
         </div>
         {hasUnsavedChanges && (
-          <div className="flex gap-2">
+          <FormActions
+            id="notification-changes"
+            saveId="save-notification-changes"
+            mode="edit"
+            isSaving={isSaving}
+            onSave={handleSave}
+          >
             <Button
               id="discard-notification-changes"
               variant="outline"
               onClick={() => setShowDiscardDialog(true)}
               disabled={isSaving}
             >
-              {t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
+              {t('notifications.categoriesUi.actions.discardChanges', 'Discard changes')}
             </Button>
-            <Button
-              id="save-notification-changes"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving ? t('notifications.categoriesUi.actions.saving', 'Saving...') : t('notifications.categoriesUi.actions.saveChanges', 'Save Changes')}
-            </Button>
-          </div>
+          </FormActions>
         )}
       </div>
 
       {hasUnsavedChanges && (
         <Alert variant="info">
           <AlertDescription>
-            {t('notifications.categoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+            {t('notifications.categoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save changes" to apply them.')}
           </AlertDescription>
         </Alert>
       )}
@@ -625,9 +625,9 @@ function NotificationCategoriesContent({
         isOpen={showDiscardDialog}
         onClose={() => setShowDiscardDialog(false)}
         onConfirm={handleDiscard}
-        title={t('notifications.categoriesUi.discardDialog.title', 'Discard Changes?')}
+        title={t('notifications.categoriesUi.discardDialog.title', 'Discard changes?')}
         message={t('notifications.categoriesUi.discardDialog.message', 'Are you sure you want to discard all unsaved changes? This action cannot be undone.')}
-        confirmLabel={t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
+        confirmLabel={t('notifications.categoriesUi.actions.discardChanges', 'Discard changes')}
         cancelLabel={t('notifications.categoriesUi.actions.cancel', 'Cancel')}
       />
     </div>

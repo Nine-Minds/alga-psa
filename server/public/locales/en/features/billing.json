@@ -18,8 +18,6 @@
     "edit": "Edit",
     "archive": "Archive",
     "archived": "Archived",
-    "save": "Save",
-    "cancel": "Cancel",
     "invalid": "Choose a unique name and a valid rule.",
     "loadFailed": "Could not load payment terms. Check the client and billing profile, then try again.",
     "failed": "Could not save the payment term.",
@@ -46,27 +44,27 @@
   "title": "Billing",
   "overview": "Overview",
   "tabs": {
-    "hoursByService": "Hours by Service",
+    "hoursByService": "Hours by service",
     "invoices": "Invoices",
     "overview": "Overview",
     "quotes": "Quotes",
-    "usageMetrics": "Usage Metrics",
+    "usageMetrics": "Usage metrics",
     "segments": "By segment"
   },
-  "currentContractLine": "Current Contract Line",
-  "nextInvoice": "Next Invoice",
-  "viewContractLineDetails": "View Contract Line Details",
-  "viewAllInvoices": "View All Invoices",
+  "currentContractLine": "Current contract line",
+  "nextInvoice": "Next invoice",
+  "viewContractLineDetails": "View contract line details",
+  "viewAllInvoices": "View all invoices",
   "failedToLoad": "Failed to load invoices. Please try again.",
   "externalCreditNotice": "Your account has a credit balance on file with our billing team. Recent invoices may show as open until that credit is applied.",
   "payments": "Payments",
-  "contractLines": "Service Contract Lines",
-  "usage": "Usage Metrics",
-  "hoursByService": "Hours by Service",
+  "contractLines": "Service contract lines",
+  "usage": "Usage metrics",
+  "hoursByService": "Hours by service",
   "invoice": {
     "number": "Invoice #",
-    "date": "Invoice Date",
-    "dueDate": "Due Date",
+    "date": "Invoice date",
+    "dueDate": "Due date",
     "dueDateText": "Due {{date}}",
     "noDueDate": "No due date",
     "allPaid": "All invoices paid",
@@ -78,30 +76,32 @@
     "partial": "Partial",
     "draft": "Draft",
     "finalized": "Finalized",
-    "sendEmail": "Send as Email",
+    "voided": "Voided",
+    "voidedNotPayable": "Voided – not payable",
+    "sendEmail": "Send as email",
     "sendEmailFailed": "Failed to send invoice email. Please try again.",
     "loadFailed": "Failed to load invoice details. Please try again.",
     "downloadFailed": "Failed to download PDF. Please try again.",
     "download": "Download PDF",
-    "view": "View Details",
-    "pay": "Pay Now",
-    "paymentHistory": "Payment History",
-    "details": "Invoice Details",
-    "lineItems": "Line Items",
+    "view": "View details",
+    "pay": "Pay now",
+    "paymentHistory": "Payment history",
+    "details": "Invoice details",
+    "lineItems": "Line items",
     "description": "Description",
     "quantity": "Quantity",
-    "unitPrice": "Unit Price",
+    "unitPrice": "Unit price",
     "total": "Total",
     "noLineItems": "No line items available",
     "subtotal": "Subtotal",
     "tax": "Tax",
-    "taxBreakdown": "Tax Breakdown",
-    "manualInvoice": "Manual Invoice",
+    "taxBreakdown": "Tax breakdown",
+    "manualInvoice": "Manual invoice",
     "credits": "Credits",
     "currency": "Currency",
     "financialArtifactSummary": "Financial-only invoice. Recurring service periods appear only on recurring detail lines.",
-    "servicePeriod": "Service Period",
-    "servicePeriods": "Service Periods",
+    "servicePeriod": "Service period",
+    "servicePeriods": "Service periods",
     "financialOnlyLine": "Financial-only line. No recurring service period.",
     "downloadStarted": "Preparing PDF download...",
     "downloadComplete": "PDF downloaded successfully.",
@@ -110,20 +110,25 @@
     "advanceTiming": "Advance",
     "arrearsTiming": "Arrears",
     "paymentSummaryServicePeriods": "Payment settles the invoice balance for these recurring service periods. Open the invoice details below for the full line-by-line breakdown.",
-    "creditNote": "Credit Note",
+    "creditNote": "Credit note",
     "prepayment": "Prepayment",
     "licenceBreakdown": {
-      "title": "Licence Breakdown",
-      "billingPeriod": "Billing Period",
+      "title": "Licence breakdown",
+      "billingPeriod": "Billing period",
       "product": "Product",
-      "serviceDates": "Service Dates",
+      "serviceDates": "Service dates",
       "quantity": "Quantity",
-      "unitPrice": "Unit Price",
+      "unitPrice": "Unit price",
       "total": "Total",
       "adjustment": "Adjustment",
       "prorated": "Prorated",
       "proratedDays": "Prorated · {{coveredDays}}/{{periodDays}} days"
-    }
+    },
+    "creditAppliedAmount": "Credit applied: {{amount}}",
+    "sending": "Sending...",
+    "preparing": "Preparing...",
+    "productBadge": "Product",
+    "sendEmailShort": "Send email"
   },
   "invoices": {
     "locations": {
@@ -146,15 +151,15 @@
     "biweekly": "Bi-weekly"
   },
   "contractLine": {
-    "detailsTitle": "Contract Line Details",
-    "name": "Contract Line Name",
-    "frequency": "Billing Frequency",
-    "startDate": "Start Date",
-    "endDate": "End Date",
+    "detailsTitle": "Contract line details",
+    "name": "Contract line name",
+    "frequency": "Billing frequency",
+    "startDate": "Start date",
+    "endDate": "End date",
     "noEndDate": "No end date",
     "status": "Status",
-    "customRate": "Custom Rate",
-    "serviceCategory": "Service Category",
+    "customRate": "Custom rate",
+    "serviceCategory": "Service category",
     "statusDescription": "This contract line is currently {{status}} and will {{expiry}}.",
     "expiresOn": "expire on {{date}}",
     "noExpiry": "not expire",
@@ -164,12 +169,12 @@
     "cadenceOwnerClient": "Client billing schedule",
     "billingTimingAdvance": "Advance",
     "billingTimingArrears": "Arrears",
-    "cadenceOwner": "Cadence Owner",
-    "billingTiming": "Billing Timing"
+    "cadenceOwner": "Cadence owner",
+    "billingTiming": "Billing timing"
   },
   "payment": {
-    "method": "Payment Method",
-    "date": "Payment Date",
+    "method": "Payment method",
+    "date": "Payment date",
     "amount": "Amount",
     "reference": "Reference",
     "status": "Status"
@@ -177,10 +182,10 @@
   "bucket": {
     "allServices": "All services",
     "pool": "Bucket pool",
-    "title": "Service Hours",
-    "remaining": "Remaining Hours",
-    "used": "Used Hours",
-    "total": "Total Hours",
+    "title": "Service hours",
+    "remaining": "Remaining hours",
+    "used": "Used hours",
+    "total": "Total hours",
     "usage": "Usage",
     "overage": "Overage",
     "noContractLineTitle": "No bucket contract lines available",
@@ -200,7 +205,7 @@
     "paymentFailed": "Payment failed. Please try again."
   },
   "paymentUnavailable": {
-    "title": "Payment Unavailable",
+    "title": "Payment unavailable",
     "notConfigured": "Online payment is not available for this invoice.",
     "creationFailed": "We could not start the payment. Please try again.",
     "alreadyPaid": "This invoice has already been paid.",
@@ -215,14 +220,13 @@
     "provisioningPending": "Your payment link is still being prepared. Please try again in a moment."
   },
   "quotes": {
-    "pendingQuotes": "Pending Quotes",
+    "pendingQuotes": "Pending quotes",
     "awaitingResponse": "{{count}} quote(s) awaiting your response",
     "noPending": "No pending quotes",
-    "viewAll": "View All Quotes",
+    "viewAll": "View all quotes",
     "locations": {
       "primaryLocationHeading": "Quote location",
       "changeButton": "Change",
-      "cancelChange": "Cancel",
       "notSet": "No location selected",
       "groupHeading": "Location",
       "pickerPlaceholder": "Select a location",
@@ -240,7 +244,7 @@
       "accept": "Accept",
       "acceptHint": "Accepting confirms this quote. The MSP will proceed accordingly.",
       "acceptHintOptional": "Accepting sends your optional-item selections to the MSP for review.",
-      "acceptQuote": "Accept Quote",
+      "acceptQuote": "Accept quote",
       "acceptedBanner": "Quote accepted.",
       "acceptedBannerOptional": "Quote accepted. Your selected optional items have been shared with the MSP.",
       "cancel": "Cancel",
@@ -264,31 +268,34 @@
       "unnumberedTitle": "Quote",
       "include": "Include",
       "included": "Included",
-      "lineItems": "Line Items",
+      "lineItems": "Line items",
       "loading": "Loading quote...",
       "notFound": "Quote not found",
       "notes": "Notes",
       "optional": "Optional",
       "optionalLockedHint": "Optional item selections are locked once the quote is no longer awaiting your response.",
       "optionalToggleHint": "Toggle optional items to preview your preferred quote total before responding.",
-      "poNumber": "PO Number",
+      "poNumber": "PO number",
       "previewUnavailable": "A live preview is unavailable for this quote, so the totals shown are the current saved totals. Your selections are still sent when you accept.",
-      "quoteDate": "Quote Date",
+      "quoteDate": "Quote date",
       "readyToRespond": "Ready to respond?",
       "reject": "Reject",
       "rejectCommentRequired": "Please add a short comment before rejecting this quote.",
       "rejectPlaceholder": "Tell the MSP what needs to change",
       "rejectPrompt": "If this quote doesn't work for you, leave a comment so the MSP can revise it.",
-      "rejectQuote": "Reject Quote",
+      "rejectQuote": "Reject quote",
       "rejectedBanner": "Quote rejected.",
       "rejectedBannerWithReason": "Quote rejected: {{reason}}",
-      "scopeOfWork": "Scope of Work",
+      "scopeOfWork": "Scope of work",
       "submitting": "Submitting...",
       "subtotal": "Subtotal",
       "tax": "Tax",
-      "termsAndConditions": "Terms & Conditions",
+      "termsAndConditions": "Terms & conditions",
       "total": "Total",
-      "validUntil": "Valid Until"
+      "validUntil": "Valid until",
+      "loadFailed": "Failed to load quote details. You may not have access to this quote.",
+      "acceptFailed": "Failed to accept the quote. Please try again.",
+      "rejectFailed": "Failed to reject the quote. Please try again."
     },
     "publicDecision": {
       "accepted": {
@@ -362,6 +369,10 @@
         "signIn": "Sign in to the client portal",
         "signInHint": "Already have a client portal account?"
       }
+    },
+    "document": {
+      "notAvailable": "N/A",
+      "invalidDate": "Invalid date"
     }
   },
   "quoteForm": {
@@ -370,14 +381,14 @@
     "breadcrumb": {
       "billing": "Billing",
       "quotes": "Quotes",
-      "quoteTemplates": "Quote Templates",
+      "quoteTemplates": "Quote templates",
       "newQuote": "New quote"
     },
     "header": {
-      "editQuote": "Edit Quote",
-      "newQuote": "New Quote",
-      "editTemplate": "Edit Quote Template",
-      "newTemplate": "New Quote Template",
+      "editQuote": "Edit quote",
+      "newQuote": "New quote",
+      "editTemplate": "Edit quote template",
+      "newTemplate": "New quote template",
       "quoteTotalLabel": "Quote total",
       "version": "v{{version}}"
     },
@@ -390,10 +401,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicate",
       "back": "Back",
-      "cancel": "Cancel",
       "previewPdf": "Preview PDF",
       "moreActions": "More actions",
-      "saving": "Saving…",
       "saveQuote": "Save quote",
       "saveTemplate": "Save template",
       "sendToClient": "Send to client",
@@ -410,20 +419,20 @@
       "cancelQuote": "Cancel quote"
     },
     "banners": {
-      "acceptedTitle": "Quote Accepted",
+      "acceptedTitle": "Quote accepted",
       "acceptedBy": "Accepted by: {{name}}",
       "acceptedOn": "Accepted on: {{date}}",
-      "rejectedTitle": "Quote Rejected",
+      "rejectedTitle": "Quote rejected",
       "rejectedOn": "Rejected on: {{date}}",
       "rejectedReason": "Reason: {{reason}}",
-      "convertedTitle": "Quote Converted",
+      "convertedTitle": "Quote converted",
       "convertedDescription": "This quote has been converted to a contract and/or invoice."
     },
     "essentials": {
       "title": "Essentials",
       "subtitle": "Shown to the client on the quote document.",
       "titleField": "Title",
-      "descriptionField": "Description / Scope",
+      "descriptionField": "Description / scope",
       "descriptionHelp": "A short paragraph that appears just under the title on the PDF.",
       "client": "Client",
       "clientPlaceholder": "Select client",
@@ -448,8 +457,8 @@
     "clientFacing": {
       "title": "Client-facing text",
       "subtitle": "Appears on the PDF, below the totals.",
-      "notes": "Notes to client (Optional)",
-      "terms": "Terms & conditions (Optional)"
+      "notes": "Notes to client (optional)",
+      "terms": "Terms & conditions (optional)"
     },
     "moreDetails": {
       "title": "More details",
@@ -463,7 +472,6 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "saving": "Saving…",
       "unsaved": "Unsaved changes"
     },
     "sidebar": {
@@ -486,21 +494,21 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Weekly",
-      "bi-weekly": "Bi-Weekly",
+      "bi-weekly": "Bi-weekly",
       "monthly": "Monthly",
       "quarterly": "Quarterly",
-      "semi-annually": "Semi-Annually",
+      "semi-annually": "Semi-annually",
       "annually": "Annually"
     },
     "contractLineType": {
       "Fixed": "Fixed",
       "Hourly": "Hourly",
-      "Usage": "Usage Based",
-      "PrepaidBlock": "Prepaid Block"
+      "Usage": "Usage based",
+      "PrepaidBlock": "Prepaid block"
     },
     "quoteStatus": {
       "draft": "Draft",
-      "pending_approval": "Pending Approval",
+      "pending_approval": "Pending approval",
       "approved": "Approved",
       "sent": "Sent",
       "accepted": "Accepted",
@@ -532,7 +540,7 @@
       "cancelled": "Cancelled",
       "pending": "Pending",
       "prepayment": "Prepayment",
-      "partially_applied": "Partially Applied"
+      "partially_applied": "Partially applied"
     },
     "invoiceStatusDescription": {
       "draft": "Work-in-progress invoices that have not been sent to the customer",
@@ -554,13 +562,13 @@
     }
   },
   "credits": {
-    "availableCredit": "Available Credit",
+    "availableCredit": "Available credit",
     "appliedAutomatically": "Applied automatically to your next invoice.",
     "credit": "Credit",
     "expires": "Expires {{date}}",
     "history": {
       "viewHistory": "View history",
-      "title": "Credit History",
+      "title": "Credit history",
       "empty": "No credit activity yet",
       "issued": "Issued",
       "issuedWithInvoice": "Issued — prepayment #{{invoice}}",
@@ -580,7 +588,7 @@
     "viewBilling": "View billing"
   },
   "hourBlocks": {
-    "title": "Prepaid Hour Blocks",
+    "title": "Prepaid hour blocks",
     "blockLabel": "{{service}} block",
     "expiringSoon": "Expires in {{days}}d",
     "hoursLeft": "{{hours}}h left",
@@ -596,7 +604,7 @@
     "overPrepaidBlock": "{{name}} (over prepaid block)"
   },
   "bucketUsage": {
-    "contractLine": "Bucket Contract Line",
+    "contractLine": "Bucket contract line",
     "usage": "Usage",
     "hoursUsed": "{{hours}} hours used",
     "hoursTotal": "{{hours}} hours total",
@@ -604,17 +612,23 @@
   },
   "paymentPreferences": {
     "paymentTerms": {
-      "dueOnReceipt": "Due on Receipt",
+      "dueOnReceipt": "Due on receipt",
       "net14": "Net 14",
       "net15": "Net 15",
       "net30": "Net 30",
       "net7": "Net 7"
     },
     "paymentMethods": {
-      "bankTransfer": "Bank Transfer",
+      "bankTransfer": "Bank transfer",
       "check": "Check",
-      "creditCard": "Credit Card"
+      "creditCard": "Credit card"
     },
     "tenantDefault": "Tenant default ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/A",
+    "invalidDate": "Invalid date",
+    "unknownStart": "Unknown start",
+    "unknownEnd": "Unknown end"
   }
 }

@@ -15,6 +15,7 @@ import { PrintableSummary, type PrintableSummaryMetric } from '@alga-psa/ui/comp
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
 import { formatLicenseDate } from '../licenses/licenseUiUtils';
 import {
@@ -32,21 +33,22 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
   const { statuses: assetStatuses } = useAssetStatusRegistry();
 
   const { holder, summary, assets, license_seats: licenseSeats, accessories, components } = equipment;
+  const typeLabel = useAssetTypeLabel(assets.map((row) => row.asset_type));
 
   const holderKindLabel = useMemo(() => {
     switch (holder.holder_kind) {
       case 'contact':
         return t('holderEquipment.sheet.holderKinds.contact', { defaultValue: 'Contact' });
       case 'user':
-        return t('holderEquipment.sheet.holderKinds.user', { defaultValue: 'MSP User' });
+        return t('holderEquipment.sheet.holderKinds.user', { defaultValue: 'MSP user' });
       case 'location':
-        return t('holderEquipment.sheet.holderKinds.location', { defaultValue: 'Client Location' });
+        return t('holderEquipment.sheet.holderKinds.location', { defaultValue: 'Client location' });
     }
   }, [holder.holder_kind, t]);
 
   const headerFields: PrintableDetailField[] = useMemo(() => [
     {
-      label: t('holderEquipment.sheet.fields.holderType', { defaultValue: 'Holder Type' }),
+      label: t('holderEquipment.sheet.fields.holderType', { defaultValue: 'Holder type' }),
       value: holderKindLabel,
     },
     ...(holder.client_name
@@ -114,17 +116,17 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     },
     {
       key: 'asset_tag',
-      header: t('holderEquipment.sheet.columns.assetTag', { defaultValue: 'Asset Tag' }),
+      header: t('holderEquipment.sheet.columns.assetTag', { defaultValue: 'Asset tag' }),
       render: (row) => row.asset_tag || dash,
     },
     {
       key: 'asset_type',
       header: t('holderEquipment.sheet.columns.type', { defaultValue: 'Type' }),
-      render: (row) => row.asset_type || dash,
+      render: (row) => typeLabel(row.asset_type) || dash,
     },
     {
       key: 'serial_number',
-      header: t('holderEquipment.sheet.columns.serialNumber', { defaultValue: 'Serial Number' }),
+      header: t('holderEquipment.sheet.columns.serialNumber', { defaultValue: 'Serial number' }),
       render: (row) => row.serial_number || dash,
     },
     {
@@ -134,12 +136,12 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     },
     {
       key: 'checked_out_at',
-      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked Out' }),
+      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked out' }),
       render: (row) => formatCheckoutInstant(row.checked_out_at) ?? dash,
     },
     {
       key: 'expected_checkin_at',
-      header: t('holderEquipment.sheet.columns.dueDate', { defaultValue: 'Due Date' }),
+      header: t('holderEquipment.sheet.columns.dueDate', { defaultValue: 'Due date' }),
       render: (row) => {
         const formatted = formatExpectedCheckinDate(row.expected_checkin_at);
         if (!formatted) return dash;
@@ -154,7 +156,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
       header: t('holderEquipment.sheet.columns.notes', { defaultValue: 'Notes' }),
       render: (row) => row.checkout_note || dash,
     },
-  ], [assetStatuses, t]);
+  ], [assetStatuses, t, typeLabel]);
 
   const licenseColumns: PrintableTableColumn<HolderHeldLicenseSeat>[] = useMemo(() => [
     {
@@ -174,12 +176,12 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     },
     {
       key: 'checked_out_at',
-      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked Out' }),
+      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked out' }),
       render: (row) => formatCheckoutInstant(row.checked_out_at) ?? dash,
     },
     {
       key: 'held_via',
-      header: t('holderEquipment.sheet.columns.heldVia', { defaultValue: 'Held Via' }),
+      header: t('holderEquipment.sheet.columns.heldVia', { defaultValue: 'Held via' }),
       render: (row) =>
         row.held_via_asset_name
           ?? t('holderEquipment.sheet.direct', { defaultValue: 'Direct' }),
@@ -199,17 +201,17 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     },
     {
       key: 'origin_stock_location_name',
-      header: t('holderEquipment.sheet.columns.originLocation', { defaultValue: 'Origin Location' }),
+      header: t('holderEquipment.sheet.columns.originLocation', { defaultValue: 'Origin location' }),
       render: (row) => row.origin_stock_location_name || dash,
     },
     {
       key: 'checked_out_at',
-      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked Out' }),
+      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked out' }),
       render: (row) => formatCheckoutInstant(row.checked_out_at) ?? dash,
     },
     {
       key: 'expected_checkin_at',
-      header: t('holderEquipment.sheet.columns.dueDate', { defaultValue: 'Due Date' }),
+      header: t('holderEquipment.sheet.columns.dueDate', { defaultValue: 'Due date' }),
       render: (row) => {
         const formatted = formatExpectedCheckinDate(row.expected_checkin_at);
         if (!formatted) return dash;
@@ -234,7 +236,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     },
     {
       key: 'parent_asset',
-      header: t('holderEquipment.sheet.columns.installedInAsset', { defaultValue: 'Installed In Asset' }),
+      header: t('holderEquipment.sheet.columns.installedInAsset', { defaultValue: 'Installed in asset' }),
       render: (row) =>
         row.parent_asset_tag
           ? `${row.parent_asset_name} (${row.parent_asset_tag})`
@@ -242,7 +244,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     },
     {
       key: 'checked_out_at',
-      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked Out' }),
+      header: t('holderEquipment.sheet.columns.checkedOut', { defaultValue: 'Checked out' }),
       render: (row) => formatCheckoutInstant(row.checked_out_at) ?? dash,
     },
   ], [t]);
@@ -279,7 +281,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
       >
         <PrintableDetailHeader
           title={t('holderEquipment.sheet.title', {
-            defaultValue: 'Equipment Held — {{name}}',
+            defaultValue: 'Equipment held — {{name}}',
             name: holder.holder_name,
           })}
           subtitle={holderKindLabel}
@@ -320,7 +322,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
 
         <PrintableTable
           title={t('holderEquipment.sheet.sections.components', {
-            defaultValue: 'Components (Installed in Held Assets)',
+            defaultValue: 'Components (installed in held assets)',
           })}
           rows={components}
           columns={componentColumns}

@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licencja",
-    "eyebrow": "Licencjonowanie urządzenia",
     "title": "Licencja",
     "subtitle": "Zarządzaj poziomem funkcji tego urządzenia hostowanego samodzielnie.",
     "notSelfHost": {
@@ -455,7 +454,7 @@
       "error": {
         "operationConflict": "To żądanie zostało już wysłane z innymi danymi. Odśwież i zacznij od nowa.",
         "trialClaimUnavailable": "Ten okres próbny jest już używany lub został rozpoczęty dla innego klienta. Odśwież i spróbuj ponownie.",
-        "trialSponsorNotEligible": "Ten obszar roboczy nie kwalifikuje się do okresu próbnego Seat. Sprawdź plan i status rozliczeń konta.",
+        "trialSponsorNotEligible": "Ten obszar roboczy nie kwalifikuje się do okresu próbnego seat. Sprawdź plan i status rozliczeń konta.",
         "invalidSeats": "Wpisz liczbę całkowitą stanowisk, co najmniej 1.",
         "invalidInvitation": "Wybierz kontakt do zaproszenia.",
         "contactNotFound": "Ten kontakt nie jest już dostępny. Wybierz inny kontakt.",
@@ -877,7 +876,15 @@
       "target": "Rekord",
       "technician": "Technik",
       "unavailable": "Już niedostępne",
-      "userProfile": "Profil użytkownika"
+      "userProfile": "Profil użytkownika",
+      "fields": {
+        "board_name": "Nazwa tablicy",
+        "description": "Opis",
+        "enable_live_ticket_timer": "Licznik czasu zgłoszenia na żywo",
+        "first_name": "Imię",
+        "last_name": "Nazwisko",
+        "timezone": "Strefa czasowa"
+      }
     },
     "policy": {
       "access": "Dostęp",
@@ -925,7 +932,6 @@
       "role": "Rola",
       "saved": "Zapisano.",
       "saveError": "Nie udało się zapisać. Wczytaj ponownie i spróbuj jeszcze raz.",
-      "save": "Zapisz",
       "search": "Szukaj",
       "shareTitle": "Co udostępniasz",
       "team": "zespół",
@@ -937,7 +943,21 @@
       "viewOnly": "Tylko podgląd",
       "visibility": "Widoczność zgłoszeń",
       "whyTitle": "Dlaczego ktoś nie może tego zobaczyć?",
-      "readOnly": "Możesz wyświetlić tę konfigurację, ale nie możesz jej zmienić."
+      "readOnly": "Możesz wyświetlić tę konfigurację, ale nie możesz jej zmienić.",
+      "reasons": {
+        "relationship_not_active": "Współpraca nie jest aktywna.",
+        "workspace_unavailable": "Jeden z obszarów roboczych jest niedostępny.",
+        "no_staff_assignment": "Ta osoba nie jest przypisana do klienta.",
+        "no_customer_grant": "Klient nie udostępnił tej tablicy.",
+        "grant_dormant_escalation_only": "Klient udostępnia tylko pojedyncze zgłoszenia, które eskaluje; udostępnianie tablic jest nieaktywne.",
+        "home_permission_denied": "Ta osoba nie ma uprawnienia do zgłoszeń w Twoim obszarze roboczym."
+      },
+      "layers": {
+        "lifecycle": "Współpraca",
+        "staff": "Przypisanie",
+        "grant": "Dostęp przyznany przez klienta",
+        "home": "Twoje uprawnienia"
+      }
     },
     "sharedTasks": {
       "link": "Udostępnione zadania",
@@ -992,7 +1012,6 @@
       "reloadLatest": "Wczytaj najnowszą wersję",
       "rejected": "Nie udało się zapisać tego zadania.",
       "saved": "Zapisano.",
-      "save": "Zapisz",
       "projectNotFound": "Ten projekt jest niedostępny. Możliwe, że nie jest już Ci udostępniany."
     },
     "sla": {
@@ -1029,7 +1048,6 @@
       "note": "Notatka przekazania",
       "noteAudience": "Widoczna dla uprawnionego personelu IT obu organizacji. Ta notatka nie jest wysyłana do zgłaszających.",
       "uncertain": "Nie udało się potwierdzić wyniku. Ponów to samo żądanie lub wczytaj aktualny stan przed kolejną zmianą.",
-      "saving": "Zapisywanie…",
       "retry": "Ponów",
       "reload": "Wczytaj aktualny stan",
       "cancel": "Anuluj",
@@ -1356,8 +1374,7 @@
     "trialSeatsNote": "Stanowisko z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
   },
   "common": {
-    "cancel": "Anuluj",
-    "save": "Zapisz"
+    "cancel": "Anuluj"
   },
   "billingErrors": {
     "customerUnverified": "Nie udało się zweryfikować konta rozliczeniowego tego obszaru roboczego, dlatego zmiany w rozliczeniach są wstrzymane. Ponowna próba nie pomoże: nasz zespół wsparcia musi zweryfikować i połączyć konto.",

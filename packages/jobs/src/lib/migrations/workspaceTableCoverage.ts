@@ -1,26 +1,13 @@
 import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
-import { registerTenantTables, tenantDb } from '@alga-psa/db';
+import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS, type UncarriedDetail } from './uncarriedRecords';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
+import { notCarriedId } from './transferBlockers';
+import { ownRows } from './ownRows';
+import './unregisteredTables';
 import type { WorkspaceExclude } from './workspaceExport';
-
-/** Tax rules without a tenant column of their own: the tenant is the rate's. They are absent from the tenant table manifest. */
-export const UNCARRIED_PARENT_SCOPED_TABLES: Readonly<Record<string, string>> = {
-  tax_holidays: 'tax_rate_id',
-  tax_rate_thresholds: 'tax_rate_id',
-  composite_tax_mappings: 'composite_tax_id',
-};
-
-// Their own modules query these without tenantDb, so the shared registry lacks them.
-registerTenantTables(Object.fromEntries(['vendor_bills', 'vendor_bill_lines', 'staging_containers', 'staging_container_members',
-  'document_templates', 'document_template_assignments'].map(table => [table, { scope: 'tenant' as const }])));
-
-/** Billing columns on records whose other fields do travel, and that have no AMP field. */
-const UNCARRIED_BILLING_COLUMNS: Readonly<Record<string, { table: string; columns: readonly string[] }>> = {
-  organizations: { table: 'clients', columns: ['invoice_template_id'] },
-};
 
 /** A row the product writes for every tenant is not this tenant's own data. */
 const OWN_ROWS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
@@ -54,9 +41,9 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
     bundle: ['master_ticket_id', 'duplicated_from_ticket_id'], response_state: ['response_state'],
     additional_fields: ['attributes', 'url', 'source', 'ticket_origin'],
   } },
-  ticket_comments: { table: 'comments', details: { resolution: ['is_resolution'] } },
+  ticket_comments: { table: 'comments', details: { resolution: ['is_resolution'], scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: {
-    purchase: ['purchase_cost', 'order_number', 'vendor_id', 'service_id'],
+    purchase: ['purchase_cost', 'order_number'],
     holder: ['ownership', 'holder_id', 'last_audited_at', 'requestable'], additional_fields: ['location'],
   } },
   people: { table: 'users', details: { profile: ['reports_to', 'phone_extension', 'date_of_birth', 'rate'] } },
@@ -76,7 +63,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
     start_date: ['start_date'], team: ['assigned_team_id'], additional_fields: ['task_type_key', 'description_rich_text'],
   } },
   time_sheets: { table: 'time_sheets', details: { additional_fields: ['approved_by'] } },
-  calendar_entries: { table: 'schedule_entries', details: { additional_fields: ['is_all_day', 'calendar_id'] } },
+  calendar_entries: { table: 'schedule_entries', details: { work_link: ['work_item_type'], additional_fields: ['is_all_day', 'calendar_id'] } },
   interactions: { table: 'interactions', details: { additional_fields: ['duration', 'status_id', 'tags', 'opportunity_id'] } },
   appointments: { table: 'appointment_requests', details: { additional_fields: [
     'approved_by_user_id', 'approved_at', 'declined_reason', 'requester_phone', 'preferred_assigned_user_id', 'company_name'] } },
@@ -91,11 +78,15 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   time_change_requests: { table: 'time_entry_change_requests', details: { additional_fields: ['handled_by'] } },
   availability: { table: 'availability_settings', details: { settings: [
     'config_json', 'allow_without_contract', 'max_appointments_per_day', 'advance_booking_days', 'service_id', 'minimum_notice_hours'] } },
+  // Copy recipients are declared as records; this is the switch that turns them off for one profile.
+  billing_profiles: { table: 'client_billing_profiles', details: { settings: ['no_invoice_copies'] } },
   // Opportunities stay at the source, and so does a quote's link to one.
   quotes: { table: 'quotes', details: { opportunity: ['opportunity_id'] } },
+  // Check-outs, loans and the custody of an asset stay at the source; what they did to the stock travels.
+  inventory_movements: { table: 'stock_movements', details: { check_out: ['source_doc_id'] } },
+  returns: { table: 'rma_cases', details: { check_out: ['custody_id'] } },
   // How a generated PDF was rendered. The file itself travels.
   documents: { table: 'documents', details: { additional_fields: ['source_template_id', 'source_template_version', 'rendered_locale'] } },
-  document_folders: { table: 'document_folders', details: { additional_fields: ['entity_id', 'entity_type'] } },
   document_links: { table: 'document_associations', details: { settings: ['is_entity_logo', 'entity_logo_variant'] } },
   interaction_kinds: { table: 'interaction_types', details: { settings: ['color', 'display_order', 'is_request'] } },
   service_types: { table: 'service_types', details: { settings: ['order_number'] } },
@@ -108,17 +99,25 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   asset_printers: { table: 'printer_assets', details: { additional_fields: ['supported_paper_types', 'monthly_duty_cycle'] } },
 };
 
-/** Documents part of which travels: only what is left of one counts. */
-const REMAINDERS: Readonly<Record<string, string>> = {
+/** Columns part of which travels: only what is left of one counts. */
+export const REMAINDERS: Readonly<Record<string, string>> = {
+  'comments.publish_state': "publish_state = 'scheduled'",
   'clients.properties': "jsonb_strip_nulls(properties::jsonb - 'phone') not in ('{}'::jsonb, 'null'::jsonb)",
+  // Tickets and project tasks are linked by an AMP reference; an ad-hoc entry has nothing to link.
+  'schedule_entries.work_item_type': "work_item_id is not null and lower(work_item_type) not in ('ticket', 'project_task', 'project task', 'ad_hoc')",
+  // Every other origin is an AMP reference.
+  'stock_movements.source_doc_id': "source_doc_id is not null and source_doc_type in ('checkout', 'loan')",
   'tickets.attributes': "jsonb_strip_nulls(attributes::jsonb - 'description' - 'source_category') not in ('{}'::jsonb, 'null'::jsonb)",
 };
 
-/** Identifies a declaration the reader accepts when its operator does; preflight refuses any other omission. */
-export const notCarriedId = (kind: 'records' | 'details', name: string): string => `not-carried:${kind}:${name}`;
+/** Declarations the operator's preflight accepts when its operator does; it refuses any other omission. */
 export const ACCEPTABLE_EXCLUSIONS: ReadonlySet<string> = new Set([
-  ...Object.keys(ACCEPTABLE_AREAS).map(area => notCarriedId('records', area)),
+  ...[...RECORD_AREAS].map(area => notCarriedId('records', area)),
   ...Object.keys(UNCARRIED_DETAILS).map(entity => notCarriedId('details', entity)),
+  // Folders whose record is gone or stays behind.
+  notCarriedId('records', 'document_folders'),
+  // Written until folders named their record. Such packages, and transfers admitted with one, are still valid.
+  notCarriedId('details', 'document_folders'),
 ]);
 
 /** Native columns a billing record is restored without on purpose. Any other one that holds a value is declared. */
@@ -134,10 +133,19 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   financial_transactions: ['metadata', 'accounting_export_batch_id'], // the financial links inside metadata travel separately
   recurring_periods: ['schedule_key', 'source_run_key'],
   usage_records: ['request_id'],
+  usage_period_totals: ['request_id'],
+  unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
+  assignment_unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
+  // The low-balance alert that asked for the block.
+  prepaid_block_issuances: ['alert_id'],
   // The emailed link that was used; its token is never exported.
   quote_decisions: ['link_id'],
-  // Product rows are declared as a whole by the product catalog exclusion.
-  services: ['item_kind'],
+};
+
+/** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
+export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
+  template_contract_id: 'contract_template',
+  refund_origin_leg_id: 'refund_origin',
 };
 
 /** Columns of a carried billing record that have no AMP field, are not left behind on purpose and are not an acceptable detail. */
@@ -151,11 +159,8 @@ export function uncarriedBillingColumns(entity: AmpWorkspaceEntity, columns: rea
 /** Declare every table and column of this tenant that holds data the package cannot carry. */
 export async function declareUncarriedData(trx: Knex.Transaction, tenant: string, exclude: WorkspaceExclude): Promise<void> {
   const own = tenantDb(trx, tenant);
-  const rates: string[] = await own.table('tax_rates').pluck('tax_rate_id');
   const holdsRows = async (table: string) => {
     if (!await trx.schema.hasTable(table)) return false;
-    const parent = UNCARRIED_PARENT_SCOPED_TABLES[table];
-    if (parent) return rates.length > 0 && Boolean(await own.parentScopedTable(table).whereIn(parent, rates).first(parent));
     return Boolean(await own.table(table).where(OWN_ROWS[table] ?? {}).first(trx.raw('1 as held')));
   };
   const heldTables = async (area: string, tables: readonly string[]) => {
@@ -168,10 +173,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
   for (const [area, { label, tables }] of Object.entries(BLOCKING_AREAS)) {
     if (!await heldTables(area, tables)) continue;
     exclude('deferred', `${label}: this format does not carry these records, which prevents a complete transfer.`,
-      { code: area === 'usage_totals' ? 'USAGE_HISTORY_UNSUPPORTED' : 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area });
-  }
-  for (const [entity, { table, columns }] of Object.entries(UNCARRIED_BILLING_COLUMNS)) {
-    await declareBillingColumns(entity, table, columns);
+      { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area });
   }
   for (const entity of [...AMP_BILLING_TABLES, 'services', 'time_records'] as AmpWorkspaceEntity[]) {
     const { table } = WORKSPACE_MAPPING[entity];
@@ -190,8 +192,11 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
   }
 
   async function declareBillingColumns(entity: string, table: string, columns: readonly string[]) {
-    if (!(await heldColumns(entity, table, columns)).length) return;
-    exclude('deferred', `${entity} holds billing details this format does not carry.`, { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity });
+    const held = await heldColumns(entity, table, columns);
+    if (!held.length) return;
+    const names = [...new Set(held.map(column => BILLING_DETAIL_OF[column] ?? 'additional_fields'))];
+    exclude('deferred', `${entity}: the billing records travel without ${names.map(name => UNCARRIED_DETAIL_LABELS[name]).join(', ')}.`,
+      { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, fields: names.join(',') });
   }
 
   /** Columns in which some row says more than the schema's own default. */
@@ -200,9 +205,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     const info = await trx(table).columnInfo();
     const columns = wanted.filter(column => info[column]);
     if (!columns.length) return [];
-    const query = own.table(table);
-    // A product's own fields stay behind with the product, which is declared once.
-    if (entity === 'services') query.where({ item_kind: 'service' });
+    const query = ownRows(own, table);
     // A deleted comment is not exported, so nothing of it is missing.
     if (entity === 'ticket_comments') query.whereNull('deleted_at');
     const row = await query.select(columns.map((column, index) => {

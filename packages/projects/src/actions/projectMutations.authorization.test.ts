@@ -25,7 +25,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: { transaction: state.deleteTransaction } }),
-  withTransaction: async (_db: unknown, work: (trx: unknown) => unknown) => work({}),
+  withTransaction: async (_db: unknown, work: (trx: unknown) => unknown) => work({ transaction: state.deleteTransaction }),
   registerAfterCommit: () => undefined,
   tenantDb: () => ({
     table: () => ({

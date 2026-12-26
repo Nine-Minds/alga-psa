@@ -1,7 +1,6 @@
 import { predicateReferencesValue, type PredicateNode } from '@alga-psa/predicates';
 import type { EntityDeletionConfig } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { isCapabilityServed } from '../../lib/capability';
 import { releaseClientMemberships } from './clientDeletionGuard';
 import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementClientGuard';
 
@@ -86,9 +85,8 @@ export const countLiveCoManagedEscalationsForBoard = async (
   trx: Knex | Knex.Transaction,
   options: { tenant: string; entityId: string }
 ): Promise<number> => {
-  // Neutrality: a tenant that does not participate in co-managed IT pays no
-  // co-managed statement here (the capability verdict is cached per tenant).
-  if (!(await isCapabilityServed('co-managed', options.tenant))) return 0;
+  // Not gated on the co-managed capability: these rows outlive its rollout state,
+  // and a zero here lets the board be removed from under them.
   if (!(await trx.schema.hasTable('co_managed_provisioning_operations')) ||
       !(await trx.schema.hasTable('co_managed_allocations'))) return 0;
   const result = await tenantScopedTable(trx, options.tenant, 'co_managed_provisioning_operations')
@@ -111,9 +109,8 @@ export const countCoManagedBoardScopes = async (
   trx: Knex | Knex.Transaction,
   options: { tenant: string; entityId: string }
 ): Promise<number> => {
-  // Neutrality: a tenant that does not participate in co-managed IT pays no
-  // co-managed statement here (the capability verdict is cached per tenant).
-  if (!(await isCapabilityServed('co-managed', options.tenant))) return 0;
+  // Not gated on the co-managed capability: these rows outlive its rollout state,
+  // and a zero here lets the board be removed from under them.
   if (!(await trx.schema.hasTable('co_management_relationships')) ||
       !(await trx.schema.hasTable('co_management_board_scopes'))) return 0;
   const live = await tenantScopedTable(trx, options.tenant, 'co_management_relationships')
@@ -590,6 +587,14 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         table: 'co_managed_seat_arrangements',
         label: 'co-managed IT seat arrangement',
         countQuery: countLiveCoManagedSeatArrangementsForClient
+      },
+      // Removed with the client, never a reason to refuse. Listed only when something else blocks.
+      {
+        type: 'invoice_copy_recipient',
+        table: 'client_invoice_copy_recipients',
+        foreignKey: 'client_id',
+        label: 'invoice copy recipient',
+        blocking: false
       }
     ]
   },
@@ -630,6 +635,14 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         table: 'assets',
         foreignKey: 'contact_name_id',
         label: 'assigned asset',
+        blocking: false
+      },
+      // Removed with the contact, so their copies of the client's invoices stop.
+      {
+        type: 'invoice_copy_recipient',
+        table: 'client_invoice_copy_recipients',
+        foreignKey: 'contact_name_id',
+        label: 'invoice copy recipient',
         blocking: false
       }
     ]

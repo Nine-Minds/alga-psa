@@ -12,7 +12,7 @@ import { generateInvoiceNumber } from './invoiceGeneration';
 import { Knex } from 'knex';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import type { CreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
-import { getAvailableCredit } from '../lib/creditBalance';
+import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility, scopeCreditsToInvoice } from '../lib/creditBalance';
 import { deriveInvoiceStatus } from '../lib/balanceDue';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
@@ -1063,33 +1063,12 @@ export async function applyCreditToInvoiceInternal(
         // that feeds the transaction's `balance_after` is also read only
         // after this lock is held (see below).
         const now = new Date().toISOString();
-        const eligibleCreditEntries = () => {
-            const query = tenantScopedTable(trx, tenant, 'credit_tracking')
-                .where({
-                    client_id: invoiceClientId,
-                    tenant,
-                    is_expired: false,
-                    currency_code: invoiceCurrency // Only get credits in the same currency
-                })
-                .where(function() {
-                    this.whereNull('expiration_date')
-                        .orWhere('expiration_date', '>', now);
-                })
-                .where('remaining_amount', '>', 0);
-            if (invoiceBillingProfileId) {
-                query.where(function () {
-                    this.where('billing_profile_id', invoiceBillingProfileId)
-                        // Credit issued before profiles existed belongs to the
-                        // client as a whole and stays spendable on any of its
-                        // invoices — narrowing it would strand money a client
-                        // already holds. Everything issued since carries a profile.
-                        .orWhereNull('billing_profile_id');
-                });
-            }
-            return query;
-        };
-        await lockCreditRowsInCanonicalOrder(eligibleCreditEntries()).select('credit_id');
-        let creditEntries = await eligibleCreditEntries().orderBy(creditOrderBy);
+        const eligibleCreditEntries = tenantScopedTable(trx, tenant, 'credit_tracking')
+            .where({ client_id: invoiceClientId, tenant });
+        scopeCreditsToInvoice(eligibleCreditEntries, trx, tenant, invoice, now);
+
+        await lockCreditRowsInCanonicalOrder(eligibleCreditEntries.clone()).select('credit_id');
+        let creditEntries = await eligibleCreditEntries.clone().orderBy(creditOrderBy);
 
         if (creditEntries.length === 0) {
             // Check if there are credits in other currencies
@@ -1124,7 +1103,8 @@ export async function applyCreditToInvoiceInternal(
         // totalAppliedAmount` is the true post-application balance. Scoped to
         // the invoice's billing profile (F111/D7): sibling profiles' credit
         // never counts toward this profile's balance.
-        const availableCredit = await getAvailableCredit(trx, tenant, invoiceClientId, invoiceCurrency, invoiceBillingProfileId);
+        const balance = await eligibleCreditEntries.clone().sum({ total: 'credit_tracking.remaining_amount' }).first();
+        const availableCredit = Number(balance?.total ?? 0);
 
         const invoiceProjectId = invoice.project_id ?? null;
         if (invoiceProjectId) {
@@ -1202,7 +1182,7 @@ export async function applyCreditToInvoiceInternal(
             .map((credit) => String(credit.credit_id))
             .sort();
         const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
-            tenantScopedTable(trx, tenant, 'credit_tracking').whereIn('credit_id', candidateCreditIds)
+            eligibleCreditEntries.clone().whereIn('credit_id', candidateCreditIds)
         ).select('credit_id', 'remaining_amount');
         const lockedRemainingByCreditId = new Map<string, number>(
             lockedCreditRows.map((row) => [String(row.credit_id), Number(row.remaining_amount)])
@@ -1621,7 +1601,8 @@ export const listClientCredits = withAuth(async (
     includeExpired: boolean = false,
     page: number = 1,
     pageSize: number = 20,
-    status?: 'active' | 'expiring_soon' | 'depleted' | 'expired'
+    status?: 'active' | 'expiring_soon' | 'depleted' | 'expired',
+    targetInvoiceId?: string,
 ): Promise<{
     credits: ICreditTracking[],
     total: number,
@@ -1649,6 +1630,14 @@ export const listClientCredits = withAuth(async (
 
         if (clientId) {
             baseQuery.where('credit_tracking.client_id', clientId);
+        }
+
+        if (targetInvoiceId) {
+            const invoice = await findCreditTargetInvoice(trx, tenant, clientId, targetInvoiceId);
+            if (!invoice) throw new Error(`Invoice ${targetInvoiceId} not found`);
+            restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
+        } else if (!includeExpired) {
+            restrictRefundCreditEligibility(baseQuery, trx, tenant);
         }
 
         // Filter by expiration status if needed

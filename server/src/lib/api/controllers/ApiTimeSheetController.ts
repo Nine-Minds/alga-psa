@@ -325,21 +325,23 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasApiContextPermission(
+        const hasSubmitPermission = await hasApiContextPermission(
           apiAuthContext,
           'time_sheet',
-          'update',
+          'submit',
           db
         );
 
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update time sheets');
+        if (!hasSubmitPermission) {
+          throw new ForbiddenError('Permission denied: Cannot submit time sheets');
         }
 
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const submitIndex = pathParts.findIndex(part => part === 'submit');
-        const id = pathParts[submitIndex - 1];
+        const params = await (req as any).params;
+        const parsedId = uuidSchema.safeParse(params?.id);
+        if (!parsedId.success) {
+          throw new ValidationError('Invalid time sheet id', parsedId.error.issues);
+        }
+        const id = parsedId.data;
 
         // Parse and validate request body
         const body = await req.json();
@@ -356,7 +358,8 @@ export class ApiTimeSheetController extends ApiBaseController {
         // Submit time sheet within tenant context
         const timeSheet = await runWithTenant(tenantId!, async () => {
           return await this.timeSheetService.submitTimeSheet(id, submitData, {
-            userId: user.user_id,
+            userId: apiAuthContext.userId,
+            viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
             user,
             tenant: tenantId!,
           });
@@ -684,77 +687,14 @@ export class ApiTimeSheetController extends ApiBaseController {
   }
 
   /**
-   * Get time sheet comments
+   * Get the comments of one time sheet (GET /time-sheets/{id}/comments)
    */
   getComments() {
-    return async (req: NextRequest): Promise<NextResponse> => {
-      try {
-        // Authenticate
-        const apiKey = req.headers.get('x-api-key');
-        
-        if (!apiKey) {
-          throw new UnauthorizedError('API key required');
-        }
-
-        // Extract tenant ID
-        let tenantId = req.headers.get('x-tenant-id');
-        let keyRecord;
-
-        if (tenantId) {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
-        } else {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
-          if (keyRecord) {
-            tenantId = keyRecord.tenant;
-          }
-        }
-        
-        if (!keyRecord) {
-          throw new UnauthorizedError('Invalid API key');
-        }
-
-        // Get user
-        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
-    const user = apiAuthContext.user;
-
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
-
-        // Check permissions
-        const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasApiContextPermission(
-          apiAuthContext,
-          'time_sheet',
-          'read',
-          db
-        );
-
-        if (!hasReadPermission) {
-          throw new ForbiddenError('Permission denied: Cannot read time sheet comments');
-        }
-
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const commentsIndex = pathParts.findIndex(part => part === 'comments');
-        const id = pathParts[commentsIndex - 1];
-
-        // Get comments within tenant context
-        const comments = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.getTimeSheetComments(id, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
-        });
-
-        return createSuccessResponse(comments);
-      } catch (error) {
-        return handleApiError(error);
-      }
-    };
+    return this.perSheetRead((id, ctx) => this.timeSheetService.getCommentsForCaller(id, ctx));
   }
 
   /**
-   * Add comment to time sheet
+   * Add a comment to one time sheet (POST /time-sheets/{id}/comments)
    */
   addComment() {
     return async (req: NextRequest): Promise<NextResponse> => {
@@ -789,23 +729,25 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
-        // Check permissions
+        // Commenting on one's own sheet needs no more than reading it; the service gates everyone else.
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasApiContextPermission(
+        const hasReadPermission = await hasApiContextPermission(
           apiAuthContext,
           'time_sheet',
-          'update',
+          'read',
           db
         );
 
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update time sheets');
+        if (!hasReadPermission) {
+          throw new ForbiddenError('Permission denied: Cannot read time sheets');
         }
 
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const commentsIndex = pathParts.findIndex(part => part === 'comments');
-        const id = pathParts[commentsIndex - 1];
+        const params = await (req as any).params;
+        const parsedId = uuidSchema.safeParse(params?.id);
+        if (!parsedId.success) {
+          throw new ValidationError('Invalid time sheet id', parsedId.error.issues);
+        }
+        const id = parsedId.data;
 
         // Parse and validate request body
         const body = await req.json();
@@ -822,7 +764,8 @@ export class ApiTimeSheetController extends ApiBaseController {
         // Add comment within tenant context
         const comment = await runWithTenant(tenantId!, async () => {
           return await this.timeSheetService.addComment(id, commentData, {
-            userId: user.user_id,
+            userId: apiAuthContext.userId,
+            viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
             user,
             tenant: tenantId!,
           });

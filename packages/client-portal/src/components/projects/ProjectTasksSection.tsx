@@ -65,7 +65,7 @@ export default function ProjectTasksSection({
         }
       } catch (err) {
         console.error('Error fetching project tasks:', err);
-        setError('Failed to load project tasks');
+        setError(t('projectDetail.tasksLoadFailed', { defaultValue: 'Failed to load project tasks' }));
       } finally {
         setLoading(false);
       }
@@ -190,7 +190,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('assigned_to') && task.assigned_to_name && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.assignedTo', 'Assigned To')}:
+                                {t('tasks.assignedTo', 'Assigned to')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.assigned_to_name}</span>
                             </div>
@@ -200,7 +200,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('start_date') && task.start_date && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.startDate', 'Start Date')}:
+                                {t('tasks.startDate', 'Start date')}:
                               </span>{' '}
                               <span className="text-gray-600">
                                 {format(new Date(task.start_date), 'PPP', { locale: dateLocale })}
@@ -212,7 +212,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('due_date') && task.due_date && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.dueDate', 'Due Date')}:
+                                {t('tasks.dueDate', 'Due date')}:
                               </span>{' '}
                               <span className="text-gray-600">
                                 {format(new Date(task.due_date), 'PPP', { locale: dateLocale })}
@@ -224,7 +224,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('estimated_hours') && task.estimated_hours != null && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.estimatedHours', 'Estimated Hours')}:
+                                {t('tasks.estimatedHours', 'Estimated hours')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.estimated_hours}</span>
                             </div>
@@ -234,7 +234,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('actual_hours') && task.actual_hours != null && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('fields.hoursLogged', 'Actual Hours')}:
+                                {t('fields.hoursLogged', 'Hours logged')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.actual_hours}</span>
                             </div>
@@ -254,7 +254,7 @@ export default function ProjectTasksSection({
                           {showServices && task.service_name && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.services', 'Service')}:
+                                {t('tasks.services', 'Services')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.service_name}</span>
                             </div>
@@ -265,7 +265,9 @@ export default function ProjectTasksSection({
                            task.checklist_total !== undefined &&
                            task.checklist_total > 0 && (
                             <div>
-                              <span className="font-medium text-gray-700">Checklist:</span>{' '}
+                              <span className="font-medium text-gray-700">{t('projectDetail.checklistLabel', {
+                                defaultValue: 'Checklist:',
+                              })}</span>{' '}
                               <span className="text-gray-600">
                                 {task.checklist_completed}/{task.checklist_total}
                               </span>

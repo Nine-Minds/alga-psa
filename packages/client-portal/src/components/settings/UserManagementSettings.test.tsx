@@ -35,6 +35,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     t: (key: string, fallback?: string | { defaultValue?: string }) =>
       typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key,
   }),
+  useFormatters: () => ({
+    formatDate: (date: Date, options?: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('de', options).format(date),
+  }),
 }));
 
 // Leaf UI only: Radix dropdown portals are awkward in jsdom. The real DataTable is used.
@@ -155,6 +159,13 @@ describe('UserManagementSettings actions column', () => {
     expect(within(actionsCell).queryByText(ROLE_NAME)).toBeNull();
     // Roles text still renders in its own column.
     await waitFor(() => expect(screen.getByText(ROLE_NAME)).toBeTruthy());
+  });
+
+  it('writes the last login date in the language of the user', async () => {
+    getClientUsersForClientMock.mockResolvedValue([{ ...user, last_login_at: '2026-05-05T12:00:00.000Z' }]);
+    render(<UserManagementSettings />);
+
+    expect(await screen.findByText('5. Mai 2026')).toBeTruthy();
   });
 
   it('opens ClientUserDetails with the Reports-to select from the Edit menu item', async () => {

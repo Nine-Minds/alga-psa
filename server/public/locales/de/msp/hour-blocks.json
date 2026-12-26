@@ -16,7 +16,6 @@
     "viewDetails": "Details anzeigen",
     "openMenu": "Menü öffnen",
     "close": "Schließen",
-    "submit": "Speichern",
     "cancel": "Abbrechen",
     "confirmVoid": "Block stornieren",
     "viewInvoice": "Rechnung anzeigen"
@@ -31,7 +30,8 @@
     "expiration": "Ablaufdatum",
     "source": "Quelle",
     "actions": "Aktionen",
-    "validFrom": "Gültig ab {{date}}"
+    "validFrom": "Gültig ab {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} Std."
   },
   "status": {
     "pending": "Ausstehend",
@@ -132,7 +132,8 @@
     "unknownUser": "System",
     "sourceContract": "Vertrag: {{contract}}",
     "remainingValue": "Wert der verbleibenden Stunden: {{value}}",
-    "validFrom": "Gültig ab {{date}}"
+    "validFrom": "Gültig ab {{date}}",
+    "hours": "{{hours}} Std."
   },
   "expire": {
     "error": "Der Stundenblock konnte nicht als verfallen markiert werden.",

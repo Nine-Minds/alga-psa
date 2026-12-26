@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Behöver du tilläggsloggar?",
-      "debugConsole": "Öppna felsökningskonsolen för Service Proxy Demo"
+      "debugConsole": "Öppna felsökningskonsolen för Service proxy demo"
     },
     "loading": {
       "extensions": "Läser in tillägg…",
@@ -41,7 +41,6 @@
     "notFoundDescription": "Tillägget du söker finns inte eller så har du inte åtkomst till det.",
     "nameSuffix": "Inställningar för {{name}}",
     "resetToDefaults": "Återställ till standardvärden",
-    "saveChanges": "Spara ändringar",
     "confirmReset": "Är du säker på att du vill återställa alla inställningar till standardvärdena?",
     "cardTitle": "Tilläggsinställningar",
     "cardDescription": "Konfigurera inställningar för det här tillägget. Tillägget använder inställningarna för att anpassa sitt beteende.",
@@ -72,12 +71,16 @@
       "refresh": "Uppdatera",
       "empty": "Inga scheman har konfigurerats.",
       "lastStatus": " • senast: {{status}}",
-      "save": "Spara",
       "cancel": "Avbryt",
       "edit": "Redigera",
       "runNow": "Kör nu",
       "delete": "Radera",
-      "confirmDelete": "Radera det här schemat?"
+      "confirmDelete": "Radera det här schemat?",
+      "statuses": {
+        "success": "Lyckades",
+        "error": "Fel",
+        "skipped": "Överhoppad"
+      }
     },
     "secrets": {
       "title": "Hemliga värden",
@@ -88,7 +91,8 @@
       "valuePlaceholder": "Ange hemligt värde",
       "storedHint": "En lagrad hemlighet finns. Ange ett nytt värde för att rotera den."
     },
-    "selectOption": "Välj ett alternativ"
+    "selectOption": "Välj ett alternativ",
+    "generalCategory": "Allmänt"
   },
   "communityEdition": {
     "listUnavailable": "Tillägg är inte tillgängliga i den här utgåvan",
@@ -200,7 +204,9 @@
     "removeTitle": "Ta bort tillägg",
     "removeMessage": "Är du säker på att du vill ta bort det här tillägget? Åtgärden kan inte ångras.",
     "confirmRemove": "Ta bort",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "versionsLoadFailed": "Det gick inte att läsa in versionerna",
+    "loadDetailsFailed": "Det gick inte att läsa in tilläggets uppgifter"
   },
   "detailsModal": {
     "description": "Beskrivning",
@@ -375,12 +381,52 @@
     "reprovisionFailed": "Det gick inte att etablera på nytt",
     "manifestReadFailed": "Det gick inte att läsa manifestfilen",
     "invalidBundleExtension": "Filnamnet måste sluta med ”.tar.zst”: {{filename}}",
-    "bundleTooLarge": "Det här paketet är {{size}}. Den nuvarande gränsen är {{limit}} per paket."
+    "bundleTooLarge": "Det här paketet är {{size}}. Den nuvarande gränsen är {{limit}} per paket.",
+    "loadSchedulesFailed": "Det gick inte att läsa in tilläggets scheman"
   },
   "debug": {
     "scopeToOneInstall": "Begränsa till en installation",
     "overrideTenantContext": "Åsidosätt organisationskontext",
-    "matchRequestId": "Matcha x-request-id / context.request_id"
+    "matchRequestId": "Matcha x-request-id / context.request_id",
+    "title": "Felsökningskonsol för tillägg",
+    "description": "Direktsänd stdout/stderr och strukturerade loggar som strömmas från körmiljön för det här tillägget. Använd filtren nedan för att avgränsa till en organisation, en installation eller ett visst anropsflöde.",
+    "extensionId": "Tilläggs-ID",
+    "installIdLabel": "Installations-ID (valfritt, filter på klientsidan)",
+    "tenantIdLabel": "Organisations-ID (valfritt, åsidosättning av administratör)",
+    "requestIdLabel": "Anrops-ID (valfritt, filter på klientsidan)",
+    "stop": "Stoppa",
+    "clear": "Rensa",
+    "empty": "Inga felsökningshändelser ännu. Starta strömmen och anropa ditt tillägg.",
+    "emptyHelp": "Kontrollera att körmiljöns felsökningsström är aktiverad och att tillägget loggar via de tillhandahållna loggnings-API:erna (alga.log) eller stderr för fel.",
+    "event": {
+      "truncated": "[avkortad]",
+      "request": "anrop:",
+      "tenant": "organisation:",
+      "install": "installation:"
+    },
+    "help": {
+      "title": "Så använder du konsolen",
+      "runner": "Starta körmiljön för tillägg med felsökningsströmmen aktiverad och tjänsttoken konfigurerad så att `/api/ext-debug/stream` kan prenumerera. Om du ser ett anslutningsfel ovan kontrollerar du att `RUNNER_BASE_URL` (eller den konfigurerade slutpunkten för körmiljön) kan nås från den här servern.",
+      "logging": "Använd tilläggens loggningsfunktioner (t.ex. `alga.log`) i stället för att skriva ut hemligheter. Loggar visas här när det är tillåtet.",
+      "requestFlow": "Om du vill följa ett visst anropsflöde kopierar du dess anrops-ID (t.ex. `x-request-id` eller `context.request_id`) till filtret för anrops-ID och startar om strömmen.",
+      "scope": "Konsolen visar endast loggar för anroparens organisation, vilket servern upprätthåller. Det går inte att komma åt andra organisationer härifrån."
+    },
+    "sseFallback": "SSE-anslutningen misslyckades. Växlar till avsökningsläge. Klicka på ”Starta ström” för att fortsätta med avsökning.",
+    "openFailed": "Det gick inte att öppna felsökningsströmmen: {{error}}",
+    "sseUnavailable": "SSE är inte tillgängligt - använder avsökning",
+    "selectMode": "Välj anslutningsläge",
+    "sseUnavailableOption": "SSE (inte tillgängligt)",
+    "polling": "Avsökning",
+    "connecting": "Ansluter…",
+    "startStream": "Starta ström",
+    "showLogs": "loggar",
+    "autoScroll": "automatisk rullning",
+    "status": {
+      "polling": "avsöker",
+      "connected": "ansluten",
+      "connecting": "ansluter",
+      "idle": "inaktiv"
+    }
   },
   "permissions": {
     "categoryHeadings": {

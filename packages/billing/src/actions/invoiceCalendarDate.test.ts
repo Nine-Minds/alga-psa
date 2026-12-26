@@ -43,6 +43,7 @@ vi.mock('@alga-psa/db', () => ({
         whereNull: () => query,
         tenantJoin: () => query,
         select: () => query,
+        orderBy: () => query,
         forUpdate: () => query,
         update: async () => 1,
         then: (resolve: (value: any) => unknown) => Promise.resolve(
@@ -94,7 +95,7 @@ vi.mock('./invoiceQueries', () => ({
   getInvoiceForRendering: vi.fn(async (invoiceId: string) => mocks.invoiceById.get(invoiceId)),
 }));
 vi.mock('../../../tenancy/src/lib/portalDomainStatus', () => ({
-  getPortalDomainStatusForTenant: vi.fn(async () => ({ status: 'none' })),
+  getPortalDomainForTenant: vi.fn(async () => ({ status: 'none' })),
 }));
 // Use the real portal URL helper (its only dependency, the domain status lookup, is mocked above).
 vi.mock('@alga-psa/tenancy/server', async () => import('../../../tenancy/src/lib/tenantPortalUrl'));

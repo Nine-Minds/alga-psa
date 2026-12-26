@@ -19,7 +19,6 @@
       "requestChanges": "Wijzigingen aanvragen",
       "resend": "Opnieuw verzenden",
       "revise": "Herzien",
-      "save": "Redden",
       "saveQuote": "Offerte opslaan",
       "saveTemplate": "Sjabloon opslaan",
       "send": "Versturen",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genereren...",
       "loading": "Laden...",
-      "saving": "Opslaan...",
       "sending": "Verzenden..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Goedkeuringswachtrij",
       "closed": "Gesloten ({{count}})",
       "sent": "Verzonden ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Actief",
+      "sent": "Verzonden",
+      "closed": "Gesloten"
     },
     "filters": {
       "allClients": "Alle klanten",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Converteren naar factuur",
       "createNewRevision": "Nieuwe revisie maken",
       "sendQuote": "Offerte verzenden",
-      "saving": "Opslaan…",
       "saveTemplate": "Sjabloon opslaan",
       "saveQuote": "Offerte opslaan",
       "requestApproval": "Goedkeuring aanvragen",
@@ -246,7 +248,8 @@
       "save": "Kan offerte niet opslaan",
       "saveFailed": "Het opslaan van de offerte is mislukt",
       "workflowAction": "Kan {{action}} niet gebruiken",
-      "removeItem": "Offerteartikel verwijderen mislukt"
+      "removeItem": "Offerteartikel verwijderen mislukt",
+      "loadSenders": "Kan afzenderadressen niet laden."
     },
     "loading": "Offerteformulier laden...",
     "notices": {
@@ -267,7 +270,8 @@
     "validation": {
       "clientRequired": "Klant is vereist",
       "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt",
-      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is."
+      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is.",
+      "unnamedItem": "dit item"
     },
     "header": {
       "editTemplate": "Offertesjabloon bewerken",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Offertetotaal"
     },
     "breadcrumb": {
-      "billing": "Facturering",
-      "quoteTemplates": "Offertesjablonen",
-      "quotes": "Offertes",
-      "newQuote": "Nieuwe offerte"
+      "newQuote": "Nieuwe offerte",
+      "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",
@@ -303,7 +305,7 @@
       "title": "Basis",
       "subtitle": "Getoond aan de klant op het offertedocument.",
       "titleField": "Titel",
-      "descriptionField": "Beschrijving / Scope",
+      "descriptionField": "Beschrijving / scope",
       "descriptionHelp": "Een korte alinea die direct onder de titel in de pdf verschijnt.",
       "client": "Klant",
       "clientPlaceholder": "Klant selecteren",
@@ -362,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "saving": "Opslaan…",
-      "unsaved": "Niet-opgeslagen wijzigingen"
+      "unsaved": "Niet-opgeslagen wijzigingen",
+      "justNow": "zojuist",
+      "minutesAgo_one": "{{count}} min geleden",
+      "minutesAgo_other": "{{count}} min geleden",
+      "hoursAgo_one": "{{count}} uur geleden",
+      "hoursAgo_other": "{{count}} uur geleden"
     },
     "sidebar": {
       "quoteTotal": "Offertetotaal",
@@ -514,6 +520,37 @@
         "description": "Offerte bekeken via e-maillink",
         "descriptionWithRecipient": "Offerte bekeken door {{email}} via e-maillink",
         "type": "Bekeken via e-maillink"
+      },
+      "types": {
+        "created": "Aangemaakt",
+        "updated": "Bijgewerkt",
+        "createdRevision": "Herziening aangemaakt",
+        "createdFromQuote": "Aangemaakt op basis van een offerte",
+        "duplicated": "Gedupliceerd",
+        "statusChanged": "Status gewijzigd",
+        "superseded": "Vervangen",
+        "sent": "Verzonden",
+        "resent": "Opnieuw verzonden",
+        "reminderSent": "Herinnering verzonden",
+        "approvalSubmitted": "Ingediend ter goedkeuring",
+        "approved": "Goedgekeurd",
+        "changesRequested": "Wijzigingen aangevraagd",
+        "accepted": "Geaccepteerd",
+        "rejected": "Afgewezen",
+        "cancelled": "Geannuleerd",
+        "expired": "Verlopen",
+        "converted": "Geconverteerd",
+        "convertedToContract": "Geconverteerd naar contract",
+        "convertedToInvoice": "Geconverteerd naar factuur",
+        "convertedToSalesOrder": "Geconverteerd naar verkooporder",
+        "convertedInvoiceDeleted": "Geconverteerde factuur verwijderd",
+        "addedAsMaterials": "Toegevoegd als materialen",
+        "signerConfirmationClaimed": "Bevestiging aan ondertekenaar wordt verzonden",
+        "signerConfirmationSent": "Bevestiging aan ondertekenaar verzonden",
+        "signerConfirmationFailed": "Bevestiging aan ondertekenaar mislukt",
+        "imagesLeftOut": "Afbeeldingen weggelaten",
+        "viewed": "Bekeken",
+        "contractDeleted": "Geconverteerd contract verwijderd"
       }
     }
   },
@@ -548,13 +585,15 @@
       "itemCountOther": "{{count}} artikelen",
       "noPriceInCurrency": "Geen prijs in {{currencyCode}}",
       "optional": "Optioneel",
-      "phaseSection": "Fase / Sectie",
+      "phaseSection": "Fase / sectie",
       "preselected": "Vooraf geselecteerd",
       "recurring": "Terugkerend",
       "service": "dienst",
       "setPrice": "Prijs instellen",
       "taxable": "Belastbaar",
-      "ungroupedItems": "Niet-gegroepeerde items"
+      "ungroupedItems": "Niet-gegroepeerde items",
+      "itemCount_one": "{{count}} artikel",
+      "itemCount_other": "{{count}} artikelen"
     },
     "placeholders": {
       "phaseSection": "bijv. Ontdekking, uitrol, doorlopend",
@@ -663,7 +702,7 @@
       "invoiceItems": "Factuurartikelen",
       "itemMappingPreview": "Voorbeeld van itemtoewijzing",
       "onSalesOrder": "Op verkooporder {{soNumber}}",
-      "quoteTotal": "Offerte Totaal",
+      "quoteTotal": "Offerte totaal",
       "salesOrderItems": "Verkooporderregels",
       "statusAfterConversion": "Status na conversie",
       "willBecomeContractLines": "Worden contractregels",
@@ -859,7 +898,16 @@
       "shape": "Vorm",
       "renderFailed": "Renderen mislukt.",
       "shapeFailed": "Shape mislukt.",
-      "shapingFailed": "Shaping mislukt."
+      "shapingFailed": "Shaping mislukt.",
+      "severities": {
+        "error": "Fout"
+      },
+      "statuses": {
+        "idle": "Wacht",
+        "running": "Bezig",
+        "success": "Geslaagd",
+        "error": "Fout"
+      }
     },
     "tabs": {
       "code": "Code",

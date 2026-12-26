@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "Nie udało się wczytać danych wpisu ad hoc",
       "failedToLoadInteractionData": "Nie udało się wczytać danych interakcji",
       "failedToLoadAppointmentRequestData": "Nie udało się wczytać danych prośby o wizytę",
-      "failedToLoadOpportunityStepData": "Nie udało się załadować danych kroku okazji"
+      "failedToLoadOpportunityStepData": "Nie udało się załadować danych kroku okazji",
+      "scheduleResultsTruncated": "Wyniki kalendarza są niepełne. Otwórz kalendarz, aby znaleźć ten wpis."
     },
     "errors": {
       "loadUsers": "Nie udało się wczytać użytkowników. Odśwież stronę i spróbuj ponownie.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Zadanie zostało pomyślnie zaktualizowane",
       "scheduleEntryUpdated": "Wpis harmonogramu został pomyślnie zaktualizowany",
       "scheduleEntryCreated": "Wpis harmonogramu został pomyślnie utworzony"
-    }
+    },
+    "scheduleResultsTruncated": "Dostępne są kolejne aktywności harmonogramu. Wczytaj następną stronę, aby je wyświetlić.",
+    "loadMore": "Wczytaj więcej",
+    "loading": "Ładowanie…"
   },
   "events": {
     "actions": {
@@ -136,14 +140,16 @@
       "unassigned": "Nieprzypisane",
       "unknownAgent": "Nieznany pracownik",
       "untitled": "Bez tytułu",
-      "thisScheduleEntry": "ten wpis harmonogramu"
+      "thisScheduleEntry": "ten wpis harmonogramu",
+      "untitledEvent": "Wydarzenie bez tytułu"
     },
     "tooltip": {
       "privateEvent": "Zajęty\nStart: {{start}}\nKoniec: {{end}}",
       "eventDetails": "{{title}}\nPrzypisano do: {{assigned}}\nStart: {{start}}\nKoniec: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Nie udało się sprawdzić usunięcia. Spróbuj ponownie."
+      "validateDeletion": "Nie udało się sprawdzić usunięcia. Spróbuj ponownie.",
+      "deleteUnavailable": "Usuwanie jest niedostępne."
     }
   },
   "badges": {

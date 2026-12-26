@@ -57,6 +57,29 @@ export type ClientPortalAlgaPayActionError = ActionMessageError | ActionPermissi
 
 const KEY = 'client-portal:errors.algapay';
 
+// The payer service reuses one code for several refusals, so its keys follow the message.
+const PAYER_REFUSAL_KEYS: Record<string, string> = {
+  'AlgaPay is not configured for this installation.': 'notConfigured',
+  'Billing profile not found.': 'profileNotFound',
+  'This billing profile uses a direct auto-pay mandate. Keep using existing direct payment controls.': 'directMandateActive',
+  'This billing profile uses a direct auto-pay mandate.': 'directMandateInUse',
+  'AlgaPay connection is not ready for payer self-service.': 'connectionNotReadyForPayer',
+  'No online payment methods are enabled on this AlgaPay connection.': 'noPaymentMethods',
+  'AlgaPay auto-pay is not enabled for this merchant connection.': 'autopayNotEnabled',
+  'AlgaPay returned an invalid hosted payer session URL.': 'invalidSessionUrl',
+  'AlgaPay connection is not ready.': 'connectionNotReady',
+  'No AlgaPay authorization exists for this billing profile.': 'authorizationMissing',
+  'Invoice not found.': 'invoiceNotFound',
+  'Billing profile not found for invoice.': 'invoiceProfileNotFound',
+  'You do not have access to the billing profile for this invoice.': 'invoiceProfileAccessDenied',
+  'Invoice is not eligible for automatic payment approval.': 'invoiceNotApprovable',
+  'Invoice has no positive collectible balance.': 'invoiceNoBalance',
+  'Invoice is not actively delegated to AlgaPay.': 'invoiceNotDelegated',
+  'An active AlgaPay auto-pay authorization is required to approve this invoice.': 'invoiceAuthorizationRequired',
+  'Invoice currency does not match the auto-pay authorization currency.': 'invoiceCurrencyMismatch',
+  'This invoice does not exceed the billing profile auto-pay approval cap.': 'capNotApplicable',
+};
+
 const startSessionInputSchema = z
   .object({
     billingProfileId: z.string().uuid(),
@@ -92,10 +115,11 @@ const approveInvoiceInputSchema = z
 
 function mapServiceError(error: unknown): ClientPortalAlgaPayActionError {
   if (error instanceof AlgaPayPayerServiceError) {
-    return actionError(error.message, `${KEY}.${error.code}`);
+    const refusalKey = PAYER_REFUSAL_KEYS[error.message];
+    return actionError(error.message, refusalKey && `${KEY}.${refusalKey}`);
   }
   if (error instanceof AlgaPayConnectionError) {
-    return actionError('AlgaPay is currently unavailable for this account.', `${KEY}.${error.code}`);
+    return actionError('AlgaPay is currently unavailable for this account.', `${KEY}.unavailable`);
   }
   if (error instanceof AlgaPayError) {
     console.error('[clientAlgaPayActions] remote error', { code: error.code, status: error.status });
@@ -215,7 +239,7 @@ export const updateClientPortalAlgaPayPolicyAction = withAuth(
 
     const parsed = updatePolicyInputSchema.safeParse(input);
     if (!parsed.success) {
-      return actionError('Invalid auto-pay policy settings.', `${KEY}.invalidInput`);
+      return actionError('Invalid auto-pay policy settings.', `${KEY}.invalidPolicy`);
     }
     if (authz.permittedProfiles && !authz.permittedProfiles.has(parsed.data.billingProfileId)) {
       return permissionError(

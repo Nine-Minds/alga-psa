@@ -93,9 +93,8 @@
         "metadataLabel": "Métadonnées (JSON)",
         "metadataPlaceholder": "Métadonnées optionnelles au format JSON",
         "noKindOptions": "Aucun enregistrement utilisable de ce type n'a été trouvé dans l'organisation connectée.",
-        "realmIdLabel": "ID du Realm",
+        "realmIdLabel": "ID du realm",
         "saveMapping": "Enregistrer le mappage",
-        "saving": "Enregistrement…",
         "selectPlaceholder": "Sélectionner {{field}}..."
       },
       "manager": {
@@ -170,10 +169,193 @@
       "modules": {
         "tabs": {
           "clients": "Clients",
-          "itemsServices": "Articles / Services",
+          "itemsServices": "Articles / services",
           "taxCodes": "Codes fiscaux",
           "paymentTerms": "Conditions de paiement",
           "discounts": "Remises"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Ajouter un mappage de client",
+            "externalColumn": "Client QuickBooks",
+            "addTitle": "Ajouter un mappage de client QuickBooks",
+            "editTitle": "Modifier le mappage de client QuickBooks",
+            "deleteTitle": "Supprimer le mappage de client"
+          },
+          "itemsServices": {
+            "addButton": "Ajouter un mappage d’article",
+            "externalColumn": "Article QuickBooks",
+            "addTitle": "Ajouter un mappage d’article QuickBooks",
+            "editTitle": "Modifier le mappage d’article QuickBooks",
+            "deleteTitle": "Supprimer le mappage d’article"
+          },
+          "discounts": {
+            "description": "Choisissez l’article QuickBooks auquel imputer les remises automatiques sur les contrats. Les lignes de remise ne sont associées à aucun service Alga et nécessitent donc leur propre article.",
+            "addButton": "Ajouter un mappage de remise",
+            "externalColumn": "Article QuickBooks",
+            "addTitle": "Ajouter un mappage de remise QuickBooks",
+            "editTitle": "Modifier le mappage de remise QuickBooks",
+            "externalField": "Nom de l’article QuickBooks",
+            "helpText": "Saisissez le nom de l’article QuickBooks sous lequel exporter les lignes de remise.",
+            "deleteTitle": "Supprimer le mappage de remise"
+          },
+          "taxCodes": {
+            "addButton": "Ajouter un mappage de code fiscal",
+            "externalColumn": "Code fiscal QuickBooks",
+            "addTitle": "Ajouter un mappage de code fiscal QuickBooks",
+            "editTitle": "Modifier le mappage de code fiscal QuickBooks",
+            "deleteTitle": "Supprimer le mappage de code fiscal"
+          },
+          "paymentTerms": {
+            "addButton": "Ajouter un mappage de conditions de paiement",
+            "externalColumn": "Conditions de paiement QuickBooks",
+            "addTitle": "Ajouter un mappage de conditions de paiement QuickBooks",
+            "editTitle": "Modifier le mappage de conditions de paiement QuickBooks",
+            "deleteTitle": "Supprimer le mappage de conditions de paiement"
+          }
+        },
+        "alga": {
+          "client": "Client Alga",
+          "service": "Service Alga",
+          "discount": "Remise Alga",
+          "taxRegion": "Région fiscale Alga",
+          "paymentTerm": "Conditions de paiement Alga",
+          "automaticDiscounts": "Remises automatiques sur les contrats",
+          "product": "[Produit] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Associez les clients Alga aux noms de contacts Xero. Le nom du contact apparaît dans la colonne « ContactName » de l’export CSV.",
+            "addButton": "Ajouter un mappage de client",
+            "externalColumn": "Contact Xero",
+            "addTitle": "Ajouter un mappage de contact Xero",
+            "editTitle": "Modifier le mappage de contact Xero",
+            "externalField": "Nom du contact Xero",
+            "helpText": "Saisissez le nom exact du contact tel qu’il apparaît dans Xero.",
+            "deleteTitle": "Supprimer le mappage de client"
+          },
+          "itemsServices": {
+            "description": "Associez les services Alga aux codes d’articles d’inventaire Xero. Le code de l’article apparaît dans la colonne « InventoryItemCode » de l’export CSV.",
+            "addButton": "Ajouter un mappage d’article",
+            "externalColumn": "Article Xero",
+            "addTitle": "Ajouter un mappage d’article Xero",
+            "editTitle": "Modifier le mappage d’article Xero",
+            "externalField": "Code d’article Xero",
+            "helpText": "Saisissez le code d’article Xero (disponible dans Products and Services).",
+            "deleteTitle": "Supprimer le mappage d’article"
+          },
+          "discounts": {
+            "description": "Choisissez le code d’article Xero auquel imputer les remises automatiques sur les contrats. Les lignes de remise ne sont associées à aucun service Alga et nécessitent donc leur propre article.",
+            "addButton": "Ajouter un mappage de remise",
+            "externalColumn": "Article Xero",
+            "addTitle": "Ajouter un mappage de remise Xero",
+            "editTitle": "Modifier le mappage de remise Xero",
+            "externalField": "Code d’article Xero",
+            "helpText": "Saisissez le code d’article Xero sous lequel exporter les lignes de remise.",
+            "deleteTitle": "Supprimer le mappage de remise"
+          },
+          "taxCodes": {
+            "description": "Associez les régions fiscales Alga aux types de taxe Xero. Le type de taxe apparaît dans la colonne « TaxType » de l’export CSV. Vous trouverez les types de taxe dans Xero sous Settings → Tax Rates.",
+            "addButton": "Ajouter un mappage de code fiscal",
+            "externalColumn": "Type de taxe Xero",
+            "addTitle": "Ajouter un mappage de type de taxe Xero",
+            "editTitle": "Modifier le mappage de type de taxe Xero",
+            "helpText": "Saisissez le code du type de taxe Xero (par exemple, OUTPUT2, ZERORATEDINPUT, TAX001). Vous trouverez ces codes sous Settings → Tax Rates dans Xero.",
+            "deleteTitle": "Supprimer le mappage de code fiscal"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Associez les services Alga aux articles QuickBooks. Les articles sont chargés en direct depuis l’entreprise QuickBooks connectée.",
+            "addButton": "Ajouter un mappage d’article",
+            "externalColumn": "Article QuickBooks",
+            "addTitle": "Ajouter un mappage d’article QuickBooks live",
+            "editTitle": "Modifier le mappage d’article QuickBooks live",
+            "helpText": "Choisissez l’article QuickBooks à utiliser lors de l’exportation de ce service.",
+            "deleteTitle": "Supprimer le mappage d’article"
+          },
+          "taxCodes": {
+            "description": "Associez les régions fiscales Alga aux codes fiscaux de l’entreprise QuickBooks connectée.",
+            "addButton": "Ajouter un mappage de code fiscal",
+            "externalColumn": "Code fiscal QuickBooks",
+            "addTitle": "Ajouter un mappage de taxes QuickBooks live",
+            "editTitle": "Modifier le mappage de taxes QuickBooks live",
+            "helpText": "Sélectionnez le code fiscal QuickBooks à exporter pour cette région fiscale Alga.",
+            "deleteTitle": "Supprimer le mappage de code fiscal"
+          },
+          "paymentTerms": {
+            "description": "Associez les conditions de paiement Alga à celles de l’entreprise QuickBooks connectée.",
+            "addButton": "Ajouter un mappage de conditions de paiement",
+            "externalColumn": "Conditions de paiement QuickBooks",
+            "addTitle": "Ajouter un mappage de conditions de paiement QuickBooks live",
+            "editTitle": "Modifier le mappage de conditions de paiement QuickBooks live",
+            "helpText": "Sélectionnez les conditions de paiement QuickBooks correspondant à ces conditions de paiement Alga.",
+            "deleteTitle": "Supprimer le mappage de conditions de paiement"
+          },
+          "discounts": {
+            "description": "Choisissez l’article QuickBooks auquel imputer les remises automatiques sur les contrats. Les lignes de remise ne sont associées à aucun service Alga et nécessitent donc leur propre article.",
+            "addButton": "Ajouter un mappage de remise",
+            "externalColumn": "Article QuickBooks",
+            "addTitle": "Ajouter un mappage de remise QuickBooks live",
+            "editTitle": "Modifier le mappage de remise QuickBooks live",
+            "helpText": "Sélectionnez l’article QuickBooks sous lequel exporter les lignes de remise.",
+            "deleteTitle": "Supprimer le mappage de remise"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Associez chaque service Alga à une cible Xero. « Article Xero » transmet le code d’article (ItemCode) de votre catalogue Products and Services. « Compte de produits Xero » s’adresse aux organisations qui facturent sans articles : les lignes sont transmises avec le code de compte (AccountCode) uniquement. Les codes d’article et les codes de compte sont des concepts distincts dans Xero : une valeur comme 200 peut exister dans les deux catalogues. Choisissez donc explicitement le type de cible. Les catégories de suivi peuvent être référencées dans les métadonnées JSON sous `tracking`.",
+            "addButton": "Ajouter un mappage de service",
+            "externalColumn": "Cible Xero",
+            "addTitle": "Ajouter un mappage de service Xero live",
+            "editTitle": "Modifier le mappage de service Xero live",
+            "externalField": "Article ou compte Xero",
+            "helpText": "Le code d’article et le code de compte sont des concepts distincts dans Xero : un article provient de Products and Services, tandis qu’un compte de produits provient du plan comptable. Choisissez d’abord le type de cible, puis sélectionnez l’enregistrement. Les métadonnées JSON facultatives peuvent inclure {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} ; les mappages d’articles peuvent aussi définir {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Supprimer le mappage de service",
+            "invalidNotice": "Ce mappage ne correspond plus à un enregistrement utilisable dans l’organisation Xero connectée. Sélectionnez un article Xero valide ou basculez explicitement le mappage vers un compte de produits Xero : la conversion ne sera pas automatique."
+          },
+          "discounts": {
+            "description": "Choisissez où imputer les remises automatiques sur les contrats dans Xero. Les lignes de remise ne sont associées à aucun service Alga et nécessitent donc leur propre article ou compte de produits Xero.",
+            "addButton": "Ajouter un mappage de remise",
+            "externalColumn": "Cible Xero",
+            "addTitle": "Ajouter un mappage de remise Xero live",
+            "editTitle": "Modifier le mappage de remise Xero live",
+            "helpText": "Sélectionnez l’article ou le compte de produits Xero sous lequel exporter les lignes de remise.",
+            "deleteTitle": "Supprimer le mappage de remise",
+            "invalidNotice": "Ce mappage ne correspond plus à un enregistrement utilisable dans l’organisation Xero connectée. Sélectionnez un article ou un compte de produits Xero valide."
+          },
+          "taxCodes": {
+            "description": "Associez les régions fiscales Alga aux types de taxe de l’organisation Xero par défaut connectée.",
+            "addButton": "Ajouter un mappage de code fiscal",
+            "externalColumn": "Type de taxe Xero",
+            "addTitle": "Ajouter un mappage de taxes Xero live",
+            "editTitle": "Modifier le mappage de taxes Xero live",
+            "helpText": "Sélectionnez le type de taxe Xero à exporter pour cette région fiscale Alga.",
+            "deleteTitle": "Supprimer le mappage de code fiscal"
+          },
+          "target": {
+            "label": "Associer à",
+            "item": "Article Xero",
+            "account": "Compte de produits Xero",
+            "itemOption": "Article · {{name}}",
+            "accountOption": "Compte de produits · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Supprimer le mappage pour {{algaName}} ↔ {{externalName}} ?",
+          "algaOnly": "Supprimer le mappage pour {{algaName}} ?",
+          "externalOnly": "Supprimer le mappage ↔ {{externalName}} ?",
+          "unnamed": "Supprimer le mappage ?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Supprimer le mappage pour {{algaName}} ↔ {{externalName}} ? Cette action est irréversible.",
+          "algaOnly": "Supprimer le mappage pour {{algaName}} ? Cette action est irréversible.",
+          "externalOnly": "Supprimer le mappage ↔ {{externalName}} ? Cette action est irréversible.",
+          "unnamed": "Supprimer le mappage ? Cette action est irréversible."
+        },
+        "deleteDiscountMessage": {
+          "named": "Supprimer le mappage de remise ↔ {{externalName}} ? Les factures comportant des remises automatiques ne pourront pas être exportées tant qu’un nouveau mappage n’aura pas été ajouté.",
+          "unnamed": "Supprimer le mappage de remise ? Les factures comportant des remises automatiques ne pourront pas être exportées tant qu’un nouveau mappage n’aura pas été ajouté."
         }
       },
       "adjustmentMappings": {
@@ -375,7 +557,7 @@
           "errorsTitle": "Erreurs ({{count}})",
           "matched": "Rapproché",
           "matchedInvoices": "Factures rapprochées",
-          "notPendingDescription": "Ces factures ont été créées avec un calcul fiscal interne. Pour importer des taxes depuis Xero, les factures doivent être configurées avec la source fiscale « Pending External » à l'export.",
+          "notPendingDescription": "Ces factures ont été créées avec un calcul fiscal interne. Pour importer des taxes depuis Xero, les factures doivent être configurées avec la source fiscale « Pending external » à l'export.",
           "notPendingSkip": "{{count}} facture(s) n'ont pas de taxe externe en attente et seront ignorées.",
           "notPendingTitle": "{{count}} facture(s) n'utilisent pas de calcul fiscal externe.",
           "showingFirst20": "Affichage des 20 premières lignes sur {{count}}",
@@ -748,7 +930,6 @@
           "saveFailed": "Impossible d'enregistrer la planification.",
           "saved": "Planification enregistrée.",
           "savedPending": "Réglage enregistré. La planification sera mise à jour lors de la prochaine réconciliation du worker.",
-          "saving": "Enregistrement…",
           "title": "Synchronisation automatique"
         },
         "sideRail": {
@@ -789,7 +970,9 @@
         "pendingCreate": "Les nouveaux clients approuvés ({{count}}) seront créés par cette synchronisation explicite. Les synchronisations planifiées ne peuvent pas les créer.",
         "previewPrompt": "Prévisualisez les changements pour ce client avant toute écriture.",
         "remainingStarted": "Synchronisation lancée pour les {{count}} clients restants.",
-        "started": "Synchronisation lancée pour {{client}}."
+        "started": "Synchronisation lancée pour {{client}}.",
+        "unnamedClient": "Client mappé",
+        "sharedDirectoryContext": "Annuaire partagé · {{count}} clients"
       },
       "preflight": {
         "buckets": {
@@ -822,7 +1005,134 @@
         "showNames": "Afficher les noms",
         "summary": "{{count}} identités vérifiées à {{time}}. Rien n'a été modifié.",
         "summaryNoTime": "{{count}} identités vérifiées. Rien n'a été modifié.",
-        "title": "Ce que cette synchronisation ferait"
+        "title": "Ce que cette synchronisation ferait",
+        "unnamedPerson": "Utilisateur d'annuaire",
+        "unnamedClient": "Client mappé",
+        "sharedDirectoryBadge": "Annuaire partagé · {{count}} clients",
+        "clientIdentityCount": "{{count}} identités",
+        "showDetails": "Afficher les détails",
+        "hideDetails": "Masquer les détails",
+        "incompleteSnapshotNotice": "La lecture de l'annuaire était incomplète. Les décisions d'attribution concernées ont été reportées et aucun contact ne sera désactivé à partir de données manquantes.",
+        "reasons": {
+          "noMatchingRule": "Ne correspond à aucune règle client",
+          "guestUser": "Compte invité",
+          "unlicensed": "Aucune licence Microsoft",
+          "excludedGroup": "Dans un groupe exclu",
+          "notInIncludeGroup": "Absent du groupe requis",
+          "excludedPattern": "Correspond au motif d'exclusion",
+          "accountDisabled": "Désactivé dans Entra",
+          "accountDeleted": "Supprimé dans Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Tous les utilisateurs éligibles",
+          "group": "Groupe : {{value}}",
+          "unnamedGroupOne": "Groupe d'annuaire configuré",
+          "unnamedGroupMany": "{{count}} groupes d'annuaire configurés",
+          "emailDomain": "Domaine e-mail : {{value}}",
+          "upnSuffix": "Suffixe UPN : {{value}}",
+          "department": "Service : {{value}}",
+          "companyName": "Société : {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Accès au portail source révoqué",
+          "sourcePortalInviteRevokedOne": "1 invitation portail en attente révoquée",
+          "sourcePortalInviteRevokedMany": "{{count}} invitations portail en attente révoquées",
+          "destPortalEnable": "Accès au portail de destination activé",
+          "destPortalEnableWithRole": "Accès au portail de destination activé ({{role}})",
+          "destPortalDeny": "Accès au portail de destination refusé",
+          "destPortalDenyMissingGroup": "Accès au portail de destination refusé (absent de {{group}})",
+          "destPortalWorkflow": "Portail de destination géré par workflow",
+          "destPortalDisabled": "Provisionnement du portail de destination désactivé",
+          "destPortalUnknown": "Accès au portail de destination évalué lors de la synchronisation",
+          "withdrawCoManagedInvitation": "Invitation cogérée en attente retirée",
+          "revokeCoManagedSeat": "Poste cogéré actif révoqué",
+          "legacySeatReviewOne": "1 poste cogéré hérité sans lien signalé pour vérification manuelle (laissé intact)",
+          "legacySeatReviewMany": "{{count}} postes cogérés hérités sans lien signalés pour vérification manuelle (laissés intacts)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Arrivées et retours",
+            "description": "Nouveaux contacts créés, contacts existants liés ou contacts inactifs réactivés pour ce client.",
+            "createdCount": "{{count}} nouveaux",
+            "linkedCount": "{{count}} liés",
+            "returnedCount": "{{count}} retours",
+            "actionCreate": "Nouveau contact",
+            "actionLink": "Lier un existant",
+            "actionReturn": "Contact de retour"
+          },
+          "updates": {
+            "label": "Mises à jour",
+            "description": "Déjà liés à ce client avec des champs synchronisés à mettre à jour."
+          },
+          "transfers": {
+            "label": "Transferts",
+            "description": "Utilisateurs changeant de client. Les deux côtés du transfert ainsi que les conséquences sur le portail, les invitations et les postes cogérés sont indiqués ci-dessous.",
+            "incomingCount": "{{count}} entrants",
+            "outgoingCount": "{{count}} sortants"
+          },
+          "exclusions": {
+            "label": "Utilisateurs exclus",
+            "description": "Contacts précédemment liés ne correspondant plus à ce client ou exclus par les règles de filtrage.",
+            "deactivatedCount": "{{count}} désactivés",
+            "retainedCount": "{{count}} maintenus actifs"
+          },
+          "departures": {
+            "label": "Départs",
+            "description": "Contacts liés dont le compte Microsoft est désactivé ou supprimé."
+          },
+          "unchanged": {
+            "label": "Inchangés",
+            "description": "Déjà liés à ce client sans changement synchronisé."
+          },
+          "ambiguous": {
+            "label": "Décision requise",
+            "description": "Identités retenues pour examen en raison de plusieurs contacts correspondants ou de règles client qui se chevauchent."
+          },
+          "ownershipConflictBadge": "Conflit d'attribution",
+          "localAmbiguousBadge": "Plusieurs contacts correspondants",
+          "priorOwnerHeld": "L'attribution actuelle pour {{client}} est conservée sans modification."
+        },
+        "transfers": {
+          "sourceDeactivate": "Source ({{client}}) : le contact sera marqué inactif.",
+          "sourceRetain": "Source ({{client}}) : le contact restera actif selon la politique du client.",
+          "destCreate": "Destination ({{client}}) : un nouveau contact sera créé.",
+          "destLink": "Destination ({{client}}) : un contact existant sera lié.",
+          "destAmbiguous": "Destination ({{client}}) : plusieurs contacts trouvés ; transfert mis en attente de décision.",
+          "destBlocked": "Destination ({{client}}) : transfert bloqué."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Désactivé selon la politique",
+          "retainedBadge": "Maintenu actif pour examen"
+        },
+        "departures": {
+          "disabledBadge": "Désactivé dans Entra",
+          "deletedBadge": "Supprimé dans Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Conflits d'attribution ({{count}})",
+          "conflictsDescription": "Ces utilisateurs correspondent aux règles de plusieurs clients. Aucun changement d'attribution ni nouvel accès ne sera appliqué tant que les règles ne sont pas clarifiées.",
+          "unassignedTitle": "Utilisateurs non attribués ({{count}})",
+          "deferredTitle": "Reportés en raison de données d'annuaire incomplètes ({{count}})",
+          "deferredDescription": "Des données requises étaient indisponibles lors de cette lecture. Les utilisateurs concernés sont reportés sans déduire de départs."
+        },
+        "accessConsequences": {
+          "title": "Conséquences sur les postes et invitations cogérés",
+          "withdrawInvitations": "Invitations cogérées en attente à retirer : {{count}}",
+          "revokeSeats": "Postes cogérés actifs à révoquer : {{count}}",
+          "legacyReviews": "Postes cogérés hérités sans lien signalés pour examen manuel (laissés intacts) : {{count}}",
+          "stateInvited": "Invitation en attente",
+          "stateActive": "Poste actif"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Appartenance aux groupes indisponible",
+          "incomplete_directory_read": "Lecture incomplète de l’annuaire",
+          "incomplete_delta": "Synchronisation différentielle incomplète",
+          "incomplete_user_facts": "Informations utilisateur incomplètes",
+          "unavailable_attribute": "Attribut utilisateur indisponible",
+          "unknown_eligibility_group": "Groupe d’éligibilité indisponible",
+          "fresh_read_required": "Nouvelle lecture de l’annuaire requise",
+          "fallback": "Données d’annuaire incomplètes"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -852,28 +1162,115 @@
         "success": {
           "dismissed": "{{identity}} ignoré. Il ne reviendra pas à la prochaine synchronisation.",
           "resolvedExisting": "Élément de file {{queueItemId}} résolu vers le contact existant {{contactNameId}}.",
-          "resolvedNew": "Élément de file {{queueItemId}} résolu en créant le contact {{contactNameId}}."
+          "resolvedNew": "Élément de file {{queueItemId}} résolu en créant le contact {{contactNameId}}.",
+          "resolvedExistingNamed": "{{identity}} a été lié à {{contact}}.",
+          "resolvedNewNamed": "Un nouveau contact a été créé pour {{identity}}."
         },
-        "title": "File de correspondances ambiguës"
+        "title": "File de correspondances ambiguës",
+        "unnamedPerson": "Utilisateur d'annuaire",
+        "unnamedClient": "Client mappé",
+        "selectedContactFallback": "contact sélectionné",
+        "scopedToNamedClient": "Les options de contact existant sont limitées à {{client}}.",
+        "filters": {
+          "all": "Tout ({{count}})",
+          "conflicts": "Conflits d'attribution ({{count}})",
+          "access": "Accès non résolus ({{count}})",
+          "incomplete": "Réconciliations incomplètes ({{count}})",
+          "matches": "Correspondances de contact ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Conflits d'attribution ({{count}})",
+            "description": "Ces utilisateurs correspondent aux règles de plusieurs clients. L'attribution existante reste inchangée jusqu'à la mise à jour des règles ou des groupes."
+          },
+          "unresolvedAccess": {
+            "title": "Éléments d'accès non résolus ({{count}})"
+          },
+          "incomplete": {
+            "title": "Réconciliations incomplètes ({{count}})",
+            "description": "Actions inter-services sur le portail et les postes cogérés encore en attente ou nécessitant une intervention."
+          },
+          "ambiguousMatches": {
+            "title": "Correspondances ambiguës de contact ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Conflit d'attribution",
+          "priorOwnerHeld": "L'attribution existante pour {{client}} est conservée sans modification.",
+          "competingClients": "Clients en conflit et règles correspondantes",
+          "correction": "Ajustez les règles de partitionnement qui se chevauchent ou mettez à jour les groupes/attributs de l'utilisateur, puis relancez l'aperçu et la synchronisation. Cet élément disparaît automatiquement dès que l'attribution est unique."
+        },
+        "legacySeats": {
+          "badge": "Poste cogéré hérité",
+          "stateActive": "Poste actif",
+          "stateInvited": "Invitation en attente",
+          "untouchedReason": "Laissé intact car ce poste hérité n'a pas de lien contact vérifié. La synchronisation Entra ne révoque jamais de poste uniquement par adresse e-mail.",
+          "correction": "Vérifiez cet utilisateur dans les paramètres d'informatique cogérée et liez le poste à un contact ou révoquez l'accès manuellement."
+        },
+        "portalConflicts": {
+          "badge": "Conflit d'identité portail",
+          "sources": {
+            "entraSync": "Synchronisation Entra",
+            "microsoftSignIn": "Connexion Microsoft"
+          },
+          "reasons": {
+            "emailConflict": "L'adresse e-mail est déjà utilisée par un autre compte.",
+            "oauthLinkConflict": "L'identité de connexion Microsoft est déjà liée à un autre compte.",
+            "contactConflict": "Plusieurs comptes portail sont liés à ce contact.",
+            "roleConflict": "Le rôle portail client par défaut configuré n'a pas pu être résolu.",
+            "signInConflict": "Les informations de connexion Microsoft ne correspondent pas au contact client lié."
+          },
+          "correction": "Vérifiez le compte utilisateur existant et les paramètres du portail client pour résoudre le conflit, puis synchronisez à nouveau ou demandez une nouvelle connexion."
+        },
+        "retainedExclusion": {
+          "badge": "Contact exclu maintenu actif",
+          "explanation": "Ce contact ne correspond plus au périmètre Entra du client, mais est resté actif selon la politique d'exclusion.",
+          "correction": "Désactivez le contact manuellement si nécessaire, mettez à jour les règles du client ou ignorez cet avis."
+        },
+        "triggers": {
+          "transfer": "Transfert",
+          "departure": "Départ",
+          "exclusion": "Hors périmètre",
+          "overlap": "Conflit d'attribution",
+          "join": "Arrivée",
+          "return": "Retour",
+          "sameOwner": "Mise à jour"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Vérification manuelle requise",
+          "statusInProgress": "En cours",
+          "statusRetrying": "Nouvelle tentative",
+          "statusPending": "En attente",
+          "phaseBlock": "Bloquer l'ancien accès",
+          "phaseEnable": "Activer le nouvel accès",
+          "attempts": "Tentative {{count}} sur {{max}}",
+          "waitingOnBlockPhase": "En attente de la fin de révocation de l'accès source avant d'activer l'accès de destination.",
+          "nextActionManual": "Les tentatives automatiques sont épuisées. Examinez l'erreur, corrigez la cause sous-jacente puis relancez la synchronisation.",
+          "nextActionAutomatic": "La réconciliation sera retentée automatiquement lors de la prochaine synchronisation.",
+          "effects": {
+            "portalAccess": "Réconciliation de l'accès au portail client",
+            "coManagedSeat": "Réconciliation du poste cogéré",
+            "pendingLinkPromotion": "Promotion en attente du lien contact"
+          }
+        }
       },
       "settings": {
         "actions": {
           "cancel": "Annuler",
           "disconnect": "Déconnecter",
-          "hideReviewRemap": "Masquer Vérifier / Remapper",
+          "hideReviewRemap": "Masquer Vérifier / remapper",
           "reconnect": "Reconnecter {{connectionType}}",
           "reconnecting": "Reconnexion…",
           "refresh": "Actualiser",
           "resetFieldSync": "Réinitialiser",
           "reviewMappings": "Vérifier les mappages",
-          "reviewRemap": "Vérifier / Remapper",
+          "reviewRemap": "Vérifier / remapper",
           "runDiscovery": "Exécuter la découverte",
           "runDiscoveryAgain": "Réexécuter la découverte",
           "runDiscoveryRunning": "Découverte en cours…",
           "runInitialSync": "Exécuter la synchronisation initiale",
           "runInitialSyncRunning": "Démarrage de la synchronisation initiale…",
           "saveFieldSync": "Enregistrer les contrôles de synchronisation des champs",
-          "savingFieldSync": "Enregistrement…",
           "syncAll": "Synchroniser tous les tenants maintenant",
           "syncAllStarting": "Démarrage…"
         },
@@ -1001,7 +1398,6 @@
           "save": "Enregistrer les règles",
           "saveFailed": "Impossible d'enregistrer les règles de champ.",
           "saved": "Règles de champ enregistrées.",
-          "saving": "Enregistrement…",
           "title": "Règles de champs"
         },
         "guidedStep": {
@@ -1236,7 +1632,7 @@
             "link": "liaison",
             "match": "correspondance"
           },
-          "stats": "créés {{created}}, liés {{linked}}, mis à jour {{updated}}, ambigus {{ambiguous}}, désactivés {{inactivated}}",
+          "stats": "créés {{created}}, liés {{linked}}, mis à jour {{updated}}, ambigus {{ambiguous}}, désactivés {{inactivated}}, ignorés {{skipped}}",
           "summaryFailed": "Contacts en échec : {{count}}",
           "summarySkipped": "Résultats de provisionnement ignorés : {{count}}",
           "tenantHeader": "Locataire {{tenant}} · {{status}}",
@@ -1256,11 +1652,24 @@
           "tenants": "Tenants : {{processed}}/{{total}} · Succès : {{success}} · Échecs : {{failed}}",
           "timing": "Démarré {{started}} · Terminé {{completed}}"
         },
-        "title": "Exécutions de synchronisation récentes"
+        "title": "Exécutions de synchronisation récentes",
+        "runTypes": {
+          "initial": "Synchronisation initiale",
+          "allTenants": "Tous les locataires",
+          "singleTenant": "Un seul locataire",
+          "preflight": "Vérification préalable"
+        },
+        "statuses": {
+          "queued": "En file d’attente",
+          "running": "En cours",
+          "completed": "Terminée",
+          "partial": "Partiellement terminée",
+          "failed": "Échouée",
+          "skipped": "Ignorée"
+        }
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Annuler",
           "confirmSelected": "Confirmer les mappages sélectionnés",
           "confirming": "Confirmation…",
           "import": "Importer comme nouveau client",
@@ -1351,7 +1760,6 @@
         "invalidPattern": "Expression régulière non valide.",
         "addPattern": "Ajouter un motif",
         "remove": "Supprimer",
-        "saving": "Enregistrement…",
         "saveFailed": "Impossible d’enregistrer le filtre d’importation.",
         "broadGroupWarning": "Ce filtre inclut ou exclut un groupe large comme « Tous les utilisateurs ». Vérifiez son impact avant l’enregistrement.",
         "deactivateExcludedContacts": "Désactiver les contacts liés exclus par ce filtre",
@@ -1382,8 +1790,6 @@
           "refresh": "Actualiser",
           "resetProviders": "Réinitialiser les fournisseurs Google",
           "resetting": "Réinitialisation…",
-          "save": "Enregistrer",
-          "saving": "Enregistrement…",
           "disconnectProviders": "Déconnecter les fournisseurs Google"
         },
         "afterSaveNotice": "Après l'enregistrement, rendez-vous dans les intégrations E-mail entrant et Calendrier et ré-autorisez les fournisseurs. Les fournisseurs Google existants ne sont pas migrés.",
@@ -1404,8 +1810,8 @@
           "calendarClientId": "ID client OAuth de Calendar",
           "calendarClientSecret": "Secret client OAuth de Calendar",
           "enterSecret": "Saisir le client secret",
-          "gmailClientId": "Gmail OAuth Client ID",
-          "gmailClientSecret": "Gmail OAuth Client Secret",
+          "gmailClientId": "Gmail OAuth client ID",
+          "gmailClientSecret": "Gmail OAuth client secret",
           "sectionTitle": "Application OAuth",
           "shareApp": "Utiliser la même application OAuth pour Gmail et Calendar",
           "shareAppHelp": "Recommandé. Vous pouvez toujours autoriser des comptes Google distincts par intégration.",
@@ -1499,7 +1905,6 @@
           "import": "Importer",
           "importing": "Importation...",
           "save": "Enregistrer les mappages",
-          "saving": "Enregistrement...",
           "discard": "Abandonner"
         },
         "counters": {
@@ -1600,7 +2005,6 @@
           "refresh": "Actualiser les entreprises",
           "refreshing": "Actualisation...",
           "save": "Enregistrer les mappages",
-          "saving": "Enregistrement...",
           "discard": "Abandonner"
         },
         "counters": {
@@ -1676,8 +2080,7 @@
         },
         "excludeOption": "Ne pas importer",
         "buttons": {
-          "save": "Enregistrer le mappage des modèles",
-          "saving": "Enregistrement..."
+          "save": "Enregistrer le mappage des modèles"
         },
         "success": {
           "saved": "Mappage des modèles d'actifs enregistré."
@@ -1812,7 +2215,6 @@
           "suggest": "Proposer depuis le modèle",
           "suggesting": "Proposition en cours...",
           "save": "Enregistrer la synchronisation des contacts",
-          "saving": "Enregistrement...",
           "run": "Synchroniser les contacts maintenant",
           "running": "Synchronisation...",
           "clear": "Dissocier",
@@ -1870,7 +2272,6 @@
         },
         "buttons": {
           "save": "Enregistrer la synchronisation de la base de connaissances",
-          "saving": "Enregistrement...",
           "run": "Synchroniser la base de connaissances maintenant",
           "running": "Synchronisation...",
           "clear": "Dissocier",
@@ -1934,7 +2335,7 @@
         "complete": {
           "consentDone": "Votre administrateur Microsoft 365 a donné son approbation. Vous pouvez maintenant connecter une boîte aux lettres.",
           "consentPending": "Un administrateur Microsoft 365 de votre organisation doit approuver l'accès avant que les boîtes aux lettres puissent se connecter.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft est prêt",
           "waiting": "En attente de l'approbation de l'administrateur"
         },
@@ -1954,9 +2355,9 @@
           "platform": "Impossible de configurer l'application Microsoft de la plateforme.",
           "popupBlocked": "Autorisez les fenêtres contextuelles pour ce site, puis réessayez.",
           "popupClosed": "La fenêtre Microsoft a été fermée avant la fin de la configuration. Réessayez ou choisissez une autre option de configuration.",
-          "tenantRequired": "Saisissez votre Tenant ID Microsoft ou votre domaine vérifié.",
+          "tenantRequired": "Saisissez votre tenant ID Microsoft ou votre domaine vérifié.",
           "manual": "Impossible de configurer l'application Microsoft.",
-          "manualRequired": "Saisissez le nom d'affichage, l'ID client, le secret client et le Tenant ID Microsoft.",
+          "manualRequired": "Saisissez le nom d'affichage, l'ID client, le secret client et le tenant ID Microsoft.",
           "pendingProfileMissing": "L'application Microsoft en attente est introuvable.",
           "approvalLink": "Impossible de créer le lien d'approbation Microsoft.",
           "consentDenied": "La connexion à Microsoft ou le consentement administrateur a été refusé. Choisissez une autre option de configuration ou réessayez.",
@@ -2031,7 +2432,6 @@
           "boundProfileLabel": "Profil lié",
           "createFirst": "Créez d'abord un profil",
           "needsAttention": "Nécessite une attention",
-          "saving": "Enregistrement…",
           "selectProfile": "Sélectionner un profil",
           "unbound": "Non lié",
           "noCapablePlaceholder": "No enabled profile"
@@ -2094,8 +2494,6 @@
           "displayName": "Nom affiché",
           "displayNamePlaceholder": "Tenant de production Acme",
           "editTitle": "Modifier le profil Microsoft",
-          "saveChanges": "Enregistrer les modifications",
-          "saving": "Enregistrement…",
           "setDefault": "Définir ce profil comme profil Microsoft par défaut",
           "setDefaultHelp": "Les profils par défaut restent disponibles pour les workflows de gestion de profil et les métadonnées sûres pour la migration, mais pas pour le routage de consommateur.",
           "storedSecretHint": "Secret enregistré : {{secret}}. Laissez ce champ vide pour le conserver inchangé.",
@@ -2136,7 +2534,7 @@
           "mspSsoTitle": "Guide MSP SSO",
           "notConfigured": "Non configuré",
           "redirectUri": "URI de redirection",
-          "requiresBaseUrl": "Nécessite une URL de base et un Client ID",
+          "requiresBaseUrl": "Nécessite une URL de base et un client ID",
           "scopes": "Étendues",
           "teamsBotRedirect": "Redirect URI du bot personnel",
           "teamsMessageRedirect": "Redirect URI de message extension",
@@ -2171,9 +2569,9 @@
         },
         "readiness": {
           "archived": "Les profils archivés ne peuvent pas être utilisés pour de nouvelles liaisons Microsoft.",
-          "clientIdMissing": "Le Client ID est manquant.",
+          "clientIdMissing": "Le client ID est manquant.",
           "clientSecretMissing": "Le client secret n'a pas été configuré.",
-          "tenantIdMissing": "Ajoutez un Tenant ID Microsoft.",
+          "tenantIdMissing": "Ajoutez un tenant ID Microsoft.",
           "adminConsentPending": "Demandez à un administrateur Microsoft 365 d'approuver l'accès à l'e-mail."
         },
         "statusBadges": {
@@ -2204,10 +2602,10 @@
           "setDefaultFailedTitle": "Impossible de définir le profil par défaut"
         },
         "validation": {
-          "clientIdRequired": "Le Microsoft OAuth Client ID est requis",
-          "clientSecretRequired": "Le Microsoft OAuth Client Secret est requis",
+          "clientIdRequired": "Le Microsoft OAuth client ID est requis",
+          "clientSecretRequired": "Le Microsoft OAuth client secret est requis",
           "displayNameRequired": "Le nom affiché du profil Microsoft est requis",
-          "tenantIdRequired": "Le Tenant ID Microsoft est obligatoire"
+          "tenantIdRequired": "Le tenant ID Microsoft est obligatoire"
         },
         "disconnectDialog": {
           "cancel": "Garder les fournisseurs connectés",
@@ -2232,7 +2630,6 @@
           "reconnect": "Reconnecter QuickBooks",
           "refresh": "Actualiser",
           "saveCredentials": "Enregistrer les identifiants QuickBooks",
-          "saving": "Enregistrement…",
           "retryDisconnect": "Réessayer la déconnexion",
           "forceFinalizeDisconnect": "Finaliser de force"
         },
@@ -2397,7 +2794,6 @@
         "depositAccount": "Compte de dépôt",
         "makeDefault": "Définir par défaut",
         "noDefault": "Aucun par défaut",
-        "saving": "Enregistrement…",
         "undepositedFunds": "Fonds non déposés (par défaut)",
         "catalogLoadError": "Échec du chargement des options de configuration de la synchronisation QuickBooks.",
         "healthCardTitleProvider": "État de synchronisation {{provider}}",
@@ -2486,7 +2882,8 @@
           "unmappedTax": "Code fiscal non associé",
           "skuConflict": "Conflit de SKU",
           "nameCollision": "Nom déjà associé",
-          "categorySkipped": "Catégorie (non importée)"
+          "categorySkipped": "Catégorie (non importée)",
+          "sharedItemMapping": "Partagé par plusieurs services"
         },
         "result": {
           "summary": "Importation terminée — créations : {{created}}, mises à jour : {{updated}}, liaisons : {{linked}}, éléments ignorés : {{skipped}}.",
@@ -2495,6 +2892,24 @@
         "errors": {
           "previewFailed": "Impossible de charger l’aperçu de l’importation.",
           "executeFailed": "L’importation a échoué."
+        },
+        "fields": {
+          "serviceName": "Nom",
+          "defaultRate": "Tarif",
+          "sku": "SKU",
+          "description": "Description",
+          "cost": "Coût",
+          "isActive": "Actif"
+        },
+        "values": {
+          "yes": "Oui",
+          "no": "Non"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Article en stock",
+          "nonInventory": "Article hors stock",
+          "category": "Catégorie"
         }
       },
       "taxCodes": {
@@ -2504,6 +2919,75 @@
         "pseudo": {
           "nonTaxable": "NON — non taxable",
           "taxable": "TAX — taxable (Automated Sales Tax choisit le taux)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Vérifiez vos clients Alga et associez-les à leurs équivalents QuickBooks. Les correspondances exactes peuvent être acceptées en bloc ; les correspondances approximatives doivent être confirmées une par une ; les autres peuvent être associées manuellement ou créées dans QuickBooks à la demande."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Impossible de charger les correspondances historiques.",
+            "backfillFailed": "Échec du rattrapage.",
+            "linkFailed": "Impossible d’associer les factures."
+          },
+          "description": "Rapprochez les factures QuickBooks historiques des factures Alga par numéro de document et par total. Les factures correspondantes sont associées — et non exportées — afin que votre comptabilité reste propre. L’absence de correspondance est normale si vos numéros de facture Alga diffèrent de ceux de QuickBooks.",
+          "windowStart": "Début de la période historique (facultatif)",
+          "load": "Charger les correspondances",
+          "reload": "Recharger",
+          "confidentTitle": "Correspondances fiables ({{count}})",
+          "linked_one": "{{count}} facture associée",
+          "linked_other": "{{count}} factures associées",
+          "linking": "Association en cours…",
+          "linkAll": "Tout associer ({{count}})",
+          "noConfident": "Aucune correspondance fiable trouvée. C’est normal si les numéros de facture diffèrent entre Alga et QuickBooks.",
+          "columns": {
+            "algaNumber": "N° Alga",
+            "qboNumber": "N° de doc. QBO",
+            "total": "Total",
+            "reason": "Motif"
+          },
+          "backfillLabel": "Rattraper le statut de paiement des factures associées (recommandé)",
+          "backfilling": "Rattrapage du statut de paiement…",
+          "backfillComplete_one": "Rattrapage des paiements terminé : {{applied}} appliqués, {{alreadyPaid}} déjà payés, {{count}} erreur.",
+          "backfillComplete_other": "Rattrapage des paiements terminé : {{applied}} appliqués, {{alreadyPaid}} déjà payés, {{count}} erreurs.",
+          "reviewTitle": "À vérifier ({{count}}) — non associées automatiquement",
+          "reviewDescription": "Ces candidats ont des correspondances ambiguës. Vérifiez-les manuellement dans QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Plusieurs factures QuickBooks utilisent ce numéro",
+            "totalMismatch": "Les totaux ne correspondent pas",
+            "customerMismatch": "Les clients ne correspondent pas",
+            "other": "Vérification manuelle nécessaire"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Impossible de terminer l’assistant.",
+          "description": "Définissez une date limite de mise en service. Seules les factures finalisées à cette date ou après seront exportées automatiquement vers QuickBooks. Les factures antérieures restent en export manuel uniquement.",
+          "startDate": "Date de début de la synchronisation automatique",
+          "startDateHelp": "Seules les factures finalisées à cette date ou après seront exportées automatiquement.",
+          "enableAutoSync": "Activer la synchronisation automatique",
+          "enableAutoSyncHelp": "Lorsque cette option est activée, les factures, les paiements et les crédits sont synchronisés avec QuickBooks toutes les 15 minutes, dès maintenant. Laissez-la désactivée pour vérifier d’abord les paramètres — vous pouvez l’activer à tout moment depuis le panneau des paramètres QuickBooks.",
+          "complete": "Terminer la configuration"
+        },
+        "done": {
+          "title": "Configuration terminée",
+          "description": "Votre intégration QuickBooks est configurée. Les mappages de clients, les associations de factures historiques et la date limite de mise en service sont tous définis.",
+          "rerun": "Relancer l’assistant"
+        },
+        "steps": {
+          "customers": "Clients",
+          "history": "Historique",
+          "items": "Produits et services",
+          "goLive": "Mise en service"
+        },
+        "title": "Assistant de rapprochement QuickBooks",
+        "description": "Mappez les clients, associez les factures historiques et définissez votre date limite de mise en service.",
+        "entry": {
+          "title": "Lancer l’assistant de rapprochement",
+          "description": "Mappez les clients, associez les factures historiques et définissez votre date limite de mise en service avant la première synchronisation.",
+          "run": "Lancer l’assistant de configuration",
+          "completed": "Assistant de rapprochement terminé le {{date}}",
+          "rerun": "Relancer l’assistant de rapprochement"
         }
       }
     },
@@ -2525,8 +3009,7 @@
           "moveUp": "Monter",
           "savePolling": "Enregistrer les paramètres d’interrogation",
           "saveRule": "Enregistrer la règle",
-          "saveWindow": "Enregistrer la fenêtre",
-          "saving": "Enregistrement…"
+          "saveWindow": "Enregistrer la fenêtre"
         },
         "days": {
           "sun": "Dim.",
@@ -2744,12 +3227,11 @@
           "title": "Identifiants API",
           "saved": "Identifiants enregistrés",
           "clientIdLabel": "ID client",
-          "clientIdPlaceholder": "Saisissez votre Client ID NinjaOne",
+          "clientIdPlaceholder": "Saisissez votre client ID NinjaOne",
           "clientSecretLabel": "Secret client",
-          "clientSecretPlaceholder": "Saisissez votre Client Secret NinjaOne",
+          "clientSecretPlaceholder": "Saisissez votre client secret NinjaOne",
           "clientSecretUpdatePlaceholder": "Saisissez un nouveau secret pour mettre à jour",
           "secretMaskedLabel": "Secret",
-          "saving": "Enregistrement...",
           "save": "Enregistrer les identifiants"
         },
         "region": {
@@ -2779,8 +3261,8 @@
           "connectFailedWithDetail": "Échec de la connexion NinjaOne : {{detail}}",
           "disconnectSuccess": "Connexion NinjaOne déconnectée avec succès.",
           "credentialsSaved": "Identifiants API NinjaOne enregistrés avec succès.",
-          "orgSyncSuccess": "Synchronisation des organisations terminée. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}",
-          "deviceSyncSuccess": "Synchronisation des appareils terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}"
+          "orgSyncSuccess": "Synchronisation des organisations terminée. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}",
+          "deviceSyncSuccess": "Synchronisation des appareils terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}"
         },
         "errors": {
           "loadStatus": "Échec du chargement du statut de connexion NinjaOne.",
@@ -2860,8 +3342,6 @@
           "ingestSoftware": "Ingérer les logiciels",
           "ingesting": "Ingestion...",
           "refresh": "Actualiser",
-          "save": "Enregistrer",
-          "saving": "Enregistrement...",
           "syncAlerts": "Synchroniser les alertes",
           "syncClients": "Synchroniser les clients",
           "syncDevices": "Synchroniser les appareils",
@@ -2947,13 +3427,13 @@
           "notConfigured": "Statut : Non configuré"
         },
         "success": {
-          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}, Échecs : {{failed}}",
+          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}, échecs : {{failed}}",
           "connection": "Connexion réussie.",
-          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}, Supprimés : {{deleted}}, Échecs : {{failed}}",
+          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}, supprimés : {{deleted}}, échecs : {{failed}}",
           "disconnected": "Déconnecté.",
-          "orgSyncCompleted": "Synchronisation des organisations terminée. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}, Échecs : {{failed}}",
+          "orgSyncCompleted": "Synchronisation des organisations terminée. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}, échecs : {{failed}}",
           "saved": "Configuration Tactical RMM enregistrée.",
-          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, Installés/Mis à jour : {{created}}, Actifs mis à jour : {{updated}}, Échecs : {{failed}}"
+          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, installés/mis à jour : {{created}}, actifs mis à jour : {{updated}}, échecs : {{failed}}"
         },
         "tacticalIdLabel": "ID Tactical : {{id}}",
         "title": "Tactical RMM",
@@ -3052,13 +3532,13 @@
         "success": {
           "saved": "Configuration Datto RMM enregistrée. Lancez « Tester la connexion » pour l’activer.",
           "unnamedAccount": "votre compte",
-          "connection": "Connexion réussie. Compte : {{account}}. Sites : {{sites}}, Appareils : {{devices}}.",
+          "connection": "Connexion réussie. Compte : {{account}}. Sites : {{sites}}, appareils : {{devices}}.",
           "disconnected": "Déconnecté.",
-          "siteSyncCompleted": "Synchronisation des sites terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}, Échecs : {{failed}}",
-          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}, Échecs : {{failed}}",
-          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}, Échecs : {{failed}}",
-          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, Installés/Mis à jour : {{created}}, Actifs mis à jour : {{updated}}, Échecs : {{failed}}",
-          "clientsCreated": "{{created}} clients créés et {{linked}} clients existants associés. Ignorés : {{skipped}}, Échecs : {{failed}}"
+          "siteSyncCompleted": "Synchronisation des sites terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}, échecs : {{failed}}",
+          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}, échecs : {{failed}}",
+          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}, échecs : {{failed}}",
+          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, installés/mis à jour : {{created}}, actifs mis à jour : {{updated}}, échecs : {{failed}}",
+          "clientsCreated": "{{created}} clients créés et {{linked}} clients existants associés. Ignorés : {{skipped}}, échecs : {{failed}}"
         },
         "mappings": {
           "site": "Site Datto",
@@ -3106,8 +3586,6 @@
         "actions": {
           "disconnect": "Déconnecter",
           "refresh": "Actualiser",
-          "saving": "Enregistrement...",
-          "save": "Enregistrer",
           "testing": "Test en cours...",
           "testConnection": "Tester la connexion",
           "disconnecting": "Déconnexion...",
@@ -3262,8 +3740,8 @@
           "configurationSaved": "Configuration Tanium enregistrée.",
           "connectionTestSucceeded": "Test de connexion Tanium réussi.",
           "disconnected": "Intégration Tanium déconnectée.",
-          "inventorySyncCompleted": "Synchronisation de l'inventaire terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}",
-          "scopeDiscoveryCompleted": "Découverte des portées terminée. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}"
+          "inventorySyncCompleted": "Synchronisation de l'inventaire terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}",
+          "scopeDiscoveryCompleted": "Découverte des portées terminée. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}"
         },
         "sync": {
           "description": "Découvrez les portées depuis les groupes d'ordinateurs Tanium, mappez-les aux clients, puis exécutez la synchronisation de l'inventaire.",
@@ -3574,8 +4052,7 @@
           "ingestEscalationsHelp": "Les escalades utilisent les mêmes paramètres de tableau, de catégorie, de correspondance des priorités et de fermeture automatique que les incidents. Une escalade qui concerne plusieurs organisations crée un ticket par organisation.",
           "closedStatus": "Statut de fermeture",
           "selectStatus": "Sélectionner un statut",
-          "save": "Enregistrer la configuration du routage",
-          "saving": "Enregistrement…"
+          "save": "Enregistrer la configuration du routage"
         },
         "messages": {
           "connected": "Connexion au compte Huntress « {{account}} » établie. Terminez la configuration du routage ci-dessous pour lancer la création des tickets.",
@@ -3641,8 +4118,7 @@
         "lastAnySyncNever": "Aucune synchronisation d'appareils, de quelque type que ce soit, n'a encore été exécutée.",
         "lastSyncError": "La dernière synchronisation a échoué : {{error}}",
         "actions": {
-          "save": "Enregistrer la planification",
-          "saving": "Enregistrement..."
+          "save": "Enregistrer la planification"
         },
         "success": {
           "saved": "Planification de la synchronisation des appareils enregistrée. Le planificateur l'applique en quelques minutes."
@@ -3658,7 +4134,7 @@
           "suggest": "Suggérer",
           "auto": "Attribution automatique"
         },
-        "updateFailed": "Impossible de mettre à jour le mode Personnes"
+        "updateFailed": "Impossible de mettre à jour le mode personnes"
       },
       "signedInUsers": {
         "title": "Utilisateurs connectés",
@@ -3943,7 +4419,6 @@
           "resetChallenge": "Réinitialiser le défi",
           "revoke": "Révoquer",
           "saveDomains": "Enregistrer les domaines",
-          "saving": "Enregistrement…",
           "verify": "Vérifier"
         },
         "addDomainLabel": "Ajouter un domaine de connexion",
@@ -3954,7 +4429,7 @@
           "rejected": "Rejeté",
           "revoked": "Révoqué",
           "verified": "Vérifié",
-          "verifiedLegacy": "Vérifié (Legacy)"
+          "verifiedLegacy": "Vérifié (legacy)"
         },
         "descriptionCe": "Enregistrez des domaines consultatifs pour la découverte du SSO de connexion MSP. La vérification de propriété n'est pas imposée dans l'édition Community, et les domaines non gérés basculent vers les fournisseurs au niveau application de Nine Minds.",
         "descriptionEe": "Gérez le cycle de vie des revendications de domaine pour la découverte des fournisseurs SSO de connexion MSP. Les domaines non revendiqués ou non éligibles basculent vers les fournisseurs au niveau application de Nine Minds.",
@@ -4031,9 +4506,7 @@
             "description": "Autoriser les actions rapides de réponse visibles par le client.",
             "label": "Répondre au contact"
           },
-          "saveChanges": "Enregistrer les modifications",
           "saveDraft": "Enregistrer le brouillon",
-          "saving": "Enregistrement...",
           "teamsActive": "Teams actif",
           "changeStatus": {
             "label": "Changer le statut",
@@ -4080,7 +4553,7 @@
           },
           "needsAction": "Action requise",
           "profileReady": {
-            "completed": "Le profil sélectionné possède un Client ID, un Tenant ID et du matériel de secret enregistré.",
+            "completed": "Le profil sélectionné possède un client ID, un tenant ID et du matériel de secret enregistré.",
             "label": "Profil prêt pour l'installation Teams",
             "pending": "Aucun profil Teams sélectionné n'est encore prêt."
           },
@@ -4105,7 +4578,7 @@
           "personalTab": "Onglet personnel",
           "redirectUris": "URI de redirection",
           "requiredScopes": "Scopes requis",
-          "teamsAppIdUri": "Teams App ID URI",
+          "teamsAppIdUri": "Teams app ID URI",
           "unavailable": "Indisponible"
         },
         "installStatus": {
@@ -4586,8 +5059,8 @@
           "dateFormat": "Format de date",
           "dateFormatHelp": "Faites correspondre ceci aux paramètres régionaux de votre Xero.",
           "dateFormatOptions": {
-            "dmy": "JJ/MM/AAAA (Jour/Mois/Année)",
-            "mdy": "MM/JJ/AAAA (Mois/Jour/Année)"
+            "dmy": "JJ/MM/AAAA (jour/mois/année)",
+            "mdy": "MM/JJ/AAAA (mois/jour/année)"
           },
           "defaultCurrency": "Devise par défaut",
           "defaultCurrencyHelp": "Laissez vide pour utiliser la devise de la facture.",
@@ -4673,7 +5146,6 @@
           "reconnect": "Reconnecter Xero",
           "refresh": "Actualiser",
           "saveCredentials": "Enregistrer les identifiants Xero",
-          "saving": "Enregistrement…",
           "retryDisconnect": "Réessayer la déconnexion",
           "forceFinalizeDisconnect": "Finaliser de force",
           "disconnectAll": "Déconnecter toutes les organisations Xero",
@@ -4734,7 +5206,7 @@
           "load": "Échec du chargement des paramètres Xero.",
           "saveCredentials": "Échec de l'enregistrement des identifiants Xero."
         },
-        "howItWorksDescription": "Enregistrez ici un Xero Client ID et un Client Secret propres au tenant, terminez le flux OAuth Xero et AlgaPSA utilisera l'organisation Xero sélectionnée comme organisation par défaut pour les exports et la synchronisation live.",
+        "howItWorksDescription": "Enregistrez ici un Xero client ID et un client secret propres au tenant, terminez le flux OAuth Xero et AlgaPSA utilisera l'organisation Xero sélectionnée comme organisation par défaut pour les exports et la synchronisation live.",
         "howItWorksTitle": "Comment fonctionne Xero live dans cette version",
         "loading": "Chargement des paramètres Xero…",
         "mapping": {
@@ -4860,7 +5332,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "telephony": {
       "status": {
@@ -5168,6 +5640,173 @@
           "nonInventory": "Pièce hors stock",
           "inventory": "Pièce en stock"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "L’intégration Salesbuildr est disponible dans Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA envoie les clients, les contacts, les produits avec leurs prix et les niveaux de stock à votre compte Salesbuildr. Rien n’est relu, sauf pour rapprocher les enregistrements.",
+      "loading": "Chargement des paramètres Salesbuildr...",
+      "connection": {
+        "active": "Connecté",
+        "inactive": "Non connecté",
+        "host": "Adresse Salesbuildr",
+        "hostHelp": "Votre adresse Salesbuildr, par exemple https://yourcompany.salesbuildr.com, ou https://yourcompany.eu1-salesbuildr.com pour les comptes UE. Vous pouvez aussi coller l’adresse de l’API se terminant par /public-api.",
+        "apiKey": "Clé API",
+        "apiKeyStored": "Une clé est enregistrée. Saisissez-en une nouvelle pour la remplacer.",
+        "apiKeyHelp": "Créez une clé d’API publique dans Salesbuildr. Elle est enregistrée comme secret et n’est plus jamais affichée.",
+        "saved": "Connexion enregistrée. Testez-la pour activer l’intégration.",
+        "test": "Tester la connexion",
+        "tested": "Connecté. AlgaPSA recherche maintenant les enregistrements correspondants.",
+        "disconnect": "Déconnecter",
+        "disconnected": "Salesbuildr est déconnecté.",
+        "disconnectTitle": "Déconnecter Salesbuildr ?",
+        "disconnectMessage": "La clé API est supprimée et la synchronisation s’arrête. Les enregistrements dans Salesbuildr restent inchangés et les liens sont conservés au cas où vous reconnecteriez le même compte."
+      },
+      "phases": {
+        "client": "Entreprises",
+        "contact": "Contacts",
+        "service": "Produits",
+        "stock": "Stock"
+      },
+      "status": {
+        "title": "État de la synchronisation",
+        "running": "Une synchronisation est en cours ou va commencer.",
+        "lastRun": "Dernière exécution {{time}} : {{result}}",
+        "never": "Aucune synchronisation n’a encore été exécutée.",
+        "syncNow": "Synchroniser maintenant",
+        "queued": "La synchronisation va commencer dans un instant.",
+        "partialHelp": "La dernière exécution s’est arrêtée avant la fin, le plus souvent à cause de la limite de requêtes de Salesbuildr. La suivante reprend là où elle s’est arrêtée.",
+        "states": {
+          "idle": "non démarrée",
+          "running": "en cours",
+          "completed": "terminée",
+          "partial": "terminée en partie",
+          "failed": "échouée"
+        },
+        "outcomes": {
+          "ok": "Terminé",
+          "partial": "Terminé en partie",
+          "failed": "Échec",
+          "skipped": "Non exécuté"
+        },
+        "columns": {
+          "type": "Type",
+          "result": "Résultat",
+          "checked": "Vérifiés",
+          "sent": "Envoyés",
+          "attention": "À traiter",
+          "finished": "Fin"
+        }
+      },
+      "setup": {
+        "help": "Vérifiez d’abord les correspondances ci-dessous. Rien n’est créé ni modifié dans Salesbuildr tant que vous n’avez pas terminé la configuration.",
+        "finish": "Terminer la configuration",
+        "finished": "La configuration est terminée. La première synchronisation complète va commencer dans un instant.",
+        "finishTitle": "Terminer la configuration et lancer la synchronisation ?",
+        "finishMessage": "AlgaPSA va créer de nouveaux enregistrements dans Salesbuildr ({{create}}) et mettre à jour ceux que vous avez liés. Les correspondances encore à vérifier ({{review}}) ne sont pas envoyées tant que vous n’avez pas décidé."
+      },
+      "settings": {
+        "title": "Paramètres de synchronisation",
+        "description": "Ce qui est envoyé à Salesbuildr, et à quelle fréquence.",
+        "interval": "Synchroniser toutes les",
+        "intervalOption": "{{minutes}} min",
+        "defaultCategory": "Catégorie Salesbuildr par défaut",
+        "defaultCategoryHelp": "Salesbuildr exige une catégorie pour chaque nouveau produit. Chargez la liste pour en choisir une et, si vous le souhaitez, une autre pour chaque catégorie AlgaPSA.",
+        "noCategory": "Aucune catégorie par défaut",
+        "useDefault": "Utiliser la catégorie par défaut",
+        "loadCategories": "Charger les catégories",
+        "includeServices": "Envoyer aussi les services",
+        "includeServicesHelp": "Les services sont envoyés comme des produits. Les services au forfait sont marqués comme mensuels.",
+        "stock": "Envoyer les niveaux de stock",
+        "stockHelp": "Pour les produits dont le stock est suivi. Le stock réservé ou retenu n’est pas compté, pas plus que le stock conservé pour un client.",
+        "mode": "Mode d’envoi du stock",
+        "modeTotal": "Un total pour les emplacements sélectionnés",
+        "modePerLocation": "Séparément pour chaque emplacement",
+        "locationIdsHelp": "Salesbuildr ne liste pas ses emplacements : demandez à Salesbuildr l’ID de chacun. Les emplacements sans ID ne sont pas envoyés.",
+        "locationIdPlaceholder": "ID d’emplacement Salesbuildr",
+        "save": "Enregistrer les paramètres",
+        "saved": "Paramètres enregistrés."
+      },
+      "records": {
+        "title": "Association des enregistrements",
+        "description": "Comment les enregistrements AlgaPSA sont liés à Salesbuildr. Les changements prennent effet à la prochaine synchronisation.",
+        "counts": "Liés : {{linked}} · En attente d’envoi : {{pending}} · À vérifier : {{review}} · Problèmes : {{failed}} · Exclus : {{excluded}}",
+        "search": "Rechercher par nom",
+        "empty": "Aucun enregistrement correspondant.",
+        "companyNumberNote": "Salesbuildr exige un numéro d’entreprise et n’affiche pas le numéro actuel. Lier une entreprise remplace son numéro par un numéro d’AlgaPSA.",
+        "confirmAll": "Confirmer toutes les correspondances uniques",
+        "confirmedCount": "Correspondances confirmées : {{confirmed}}.",
+        "saved": "Enregistré. Prend effet à la prochaine synchronisation.",
+        "filters": {
+          "all": "Tous les enregistrements",
+          "review": "À vérifier",
+          "pending": "En attente d’envoi",
+          "linked": "Liés",
+          "attention": "À traiter",
+          "excluded": "Exclus"
+        },
+        "columns": {
+          "name": "Enregistrement AlgaPSA",
+          "match": "Enregistrement Salesbuildr",
+          "status": "Statut",
+          "actions": "Actions"
+        },
+        "statuses": {
+          "proposed": "Correspondance à vérifier",
+          "create": "Sera créé",
+          "confirmed": "Sera lié",
+          "excluded": "Exclu",
+          "synced": "Synchronisé",
+          "error": "Problème",
+          "inactive": "Inactif dans Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmer",
+          "create": "Créer dans Salesbuildr",
+          "exclude": "Exclure",
+          "include": "Inclure de nouveau",
+          "change": "En choisir un autre",
+          "retry": "Réessayer"
+        },
+        "issues": {
+          "no_price": "Aucun prix ne s’applique aujourd’hui dans votre devise par défaut : le produit n’est pas proposé.",
+          "no_category": "Choisissez une catégorie Salesbuildr par défaut avant que ce produit puisse être créé."
+        },
+        "stockIssues": {
+          "no_cost": "Le stock n’est pas envoyé : le produit n’a pas de coût dans votre devise par défaut.",
+          "rejected": "Salesbuildr a refusé la mise à jour du stock. Elle sera retentée à la prochaine synchronisation."
+        },
+        "dialog": {
+          "title": "Lier {{name}}",
+          "help": "Recherchez dans Salesbuildr et choisissez l’enregistrement auquel celui-ci doit être lié.",
+          "search": "Rechercher dans Salesbuildr",
+          "noResults": "Aucun résultat.",
+          "select": "Lier"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr n’est pas encore configuré.",
+        "invalid_host": "Saisissez une adresse comme https://yourcompany.salesbuildr.com ou https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Ces paramètres ne sont pas valides. Vérifiez qu’au moins un emplacement de stock est sélectionné.",
+        "missing_api_key": "Saisissez la clé API Salesbuildr. Une autre adresse nécessite sa propre clé.",
+        "unauthorized": "Salesbuildr a refusé la clé API.",
+        "forbidden": "Vous n’avez pas l’autorisation de faire cela, ou la clé API n’a pas l’accès nécessaire.",
+        "not_found": "L’enregistrement n’existe plus dans Salesbuildr.",
+        "rate_limited": "Salesbuildr limite les requêtes. Réessayez dans quelques minutes.",
+        "rejected": "Salesbuildr a refusé l’enregistrement.",
+        "unavailable": "Salesbuildr est injoignable.",
+        "address_refused": "L’adresse Salesbuildr ne mène pas à une adresse internet publique.",
+        "bad_response": "Salesbuildr a envoyé une réponse qu’AlgaPSA n’a pas pu lire.",
+        "conflict": "Cet enregistrement Salesbuildr est déjà lié à un autre enregistrement.",
+        "already_running": "Une synchronisation est encore en cours. Réessayez quand elle sera terminée.",
+        "configuration_changed": "La connexion a changé pendant le test. Testez-la de nouveau.",
+        "inactive": "Testez d’abord la connexion.",
+        "tier": "Salesbuildr nécessite le forfait Pro.",
+        "cancelled": "La requête a été annulée.",
+        "internal": "Une erreur s’est produite. Réessayez."
       }
     }
   },

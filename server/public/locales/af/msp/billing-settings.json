@@ -95,9 +95,6 @@
           "help": "Dui aan hoeveel dae voor die vervaldatum kennisgewings gestuur moet word. Skei die getalle met kommas."
         }
       },
-      "actions": {
-        "save": "Stoor"
-      },
       "toast": {
         "updated": "Die instellings vir kredietverval is bygewerk."
       },
@@ -171,10 +168,6 @@
       "states": {
         "unnamedBoard": "Bord sonder naam"
       },
-      "actions": {
-        "save": "Stoor",
-        "saving": "Word gestoor..."
-      },
       "toast": {
         "updated": "Die instellings vir die outomatisering van hernuwings is bygewerk."
       },
@@ -193,9 +186,6 @@
           "help": "Nuwe kwotasies is vir soveel dae geldig."
         }
       },
-      "actions": {
-        "save": "Stoor"
-      },
       "toast": {
         "updated": "Die kwotasie-instellings is bygewerk."
       },
@@ -213,9 +203,6 @@
           "label": "Betalingsvoorwaardes",
           "help": "Dit geld slegs vir nuwe fakture. Bestaande fakture en kliënte met hul eie voorwaardes behou dié voorwaardes."
         }
-      },
-      "actions": {
-        "save": "Stoor"
       },
       "toast": {
         "updated": "Die verstekbetalingsvoorwaardes is bygewerk."
@@ -253,8 +240,7 @@
       },
       "help": "As u geen verstek kies nie, bly nuwe katalogusitems onbelasbaar. Nuwe kliënte gebruik dan die oudste aktiewe tarief indien daar een is.",
       "actions": {
-        "save": "Stoor verstek",
-        "saving": "Word gestoor..."
+        "save": "Stoor verstek"
       },
       "toast": {
         "saved": "Die verstekbelastingtarief is gestoor."
@@ -324,8 +310,7 @@
       "loading": "Instellings word gelaai...",
       "actions": {
         "cancel": "Kanselleer",
-        "save": "Stoor instellings",
-        "saving": "Word gestoor..."
+        "save": "Stoor instellings"
       },
       "toast": {
         "saved": "Die instellings vir die belastingbron is suksesvol gestoor."
@@ -360,10 +345,7 @@
         "add": "Voeg belastingstreek by",
         "edit": "Wysig",
         "activate": "Aktiveer",
-        "deactivate": "Deaktiveer",
-        "cancel": "Kanselleer",
-        "save": "Stoor wysigings",
-        "saving": "Word gestoor..."
+        "deactivate": "Deaktiveer"
       },
       "toast": {
         "created": "Die belastingstreek is suksesvol geskep.",
@@ -430,6 +412,12 @@
           "validateDeletion": "Daar kon nie bevestig word of skrapping moontlik is nie. Probeer weer.",
           "delete": "Die belastingtarief kon nie geskrap word nie."
         }
+      },
+      "validation": {
+        "codeRequired": "’n Streekkode word vereis.",
+        "codeMax": "Die streekkode mag hoogstens 10 karakters bevat.",
+        "nameRequired": "’n Streeknaam word vereis.",
+        "nameMax": "Die streeknaam mag hoogstens 100 karakters bevat."
       }
     },
     "thresholds": {
@@ -478,8 +466,6 @@
         "edit": "Wysig",
         "delete": "Skrap",
         "cancel": "Kanselleer",
-        "save": "Stoor",
-        "saving": "Word gestoor...",
         "deleting": "Word geskrap..."
       },
       "delete": {
@@ -496,6 +482,12 @@
         "create": "Die belastingkerf kon nie geskep word nie.",
         "update": "Die belastingkerf kon nie bygewerk word nie.",
         "delete": "Die belastingkerf kon nie geskrap word nie."
+      },
+      "validation": {
+        "rateMin": "Die koers moet 0 of hoër wees.",
+        "rateMax": "Die koers mag nie 100% oorskry nie.",
+        "minAmountMin": "Die minimum bedrag moet 0 of hoër wees.",
+        "maxAboveMin": "Die maksimum bedrag moet hoër as die minimum bedrag wees."
       }
     },
     "components": {
@@ -548,8 +540,6 @@
         "edit": "Wysig",
         "delete": "Skrap",
         "cancel": "Kanselleer",
-        "save": "Stoor",
-        "saving": "Word gestoor...",
         "deleting": "Word geskrap..."
       },
       "delete": {
@@ -565,6 +555,13 @@
         "create": "Die belastingkomponent kon nie geskep word nie.",
         "update": "Die belastingkomponent kon nie bygewerk word nie.",
         "delete": "Die belastingkomponent kon nie geskrap word nie."
+      },
+      "validation": {
+        "rateMin": "Die koers moet 0 of hoër wees.",
+        "rateMax": "Die koers mag nie 100% oorskry nie.",
+        "nameRequired": "’n Naam word vereis.",
+        "nameMax": "Die naam mag hoogstens 100 karakters bevat.",
+        "sequenceMin": "Die volgorde moet minstens 1 wees."
       }
     },
     "holidays": {
@@ -600,8 +597,6 @@
         "edit": "Wysig",
         "delete": "Skrap",
         "cancel": "Kanselleer",
-        "save": "Stoor",
-        "saving": "Word gestoor...",
         "deleting": "Word geskrap..."
       },
       "delete": {
@@ -618,6 +613,12 @@
         "create": "Die tydelike belastingvrystelling kon nie geskep word nie.",
         "update": "Die tydelike belastingvrystelling kon nie bygewerk word nie.",
         "delete": "Die tydelike belastingvrystelling kon nie geskrap word nie."
+      },
+      "validation": {
+        "startDateRequired": "’n Begindatum word vereis.",
+        "endDateRequired": "’n Einddatum word vereis.",
+        "descriptionMax": "Die beskrywing mag hoogstens 255 karakters bevat.",
+        "endAfterStart": "Die einddatum moet ná die begindatum wees."
       }
     },
     "delegation": {
@@ -763,7 +764,6 @@
     "actions": {
       "add": "Voeg pasgemaakte tipe by",
       "importFromStandard": "Voer standaarddienstipes in",
-      "save": "Stoor",
       "close": "Sluit"
     },
     "validation": {
@@ -881,8 +881,7 @@
       "delete": "Skrap",
       "addCurrency": "+ Voeg geldeenheid by",
       "remove": "Verwyder",
-      "cancel": "Kanselleer",
-      "saveChanges": "Stoor wysigings"
+      "cancel": "Kanselleer"
     },
     "bulk": {
       "selectedCount": "{{count}} gekies",
@@ -1125,8 +1124,7 @@
       "addCurrency": "+ Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer",
-      "create": "Skep",
-      "save": "Stoor"
+      "create": "Skep"
     },
     "fields": {
       "productName": {
@@ -1250,6 +1248,18 @@
     "errors": {
       "create": "Die produk kon nie geskep word nie.",
       "update": "Die produk kon nie bygewerk word nie."
+    },
+    "inventory": {
+      "settingsFailed": "Kon nie die voorraadinstellings bywerk nie.",
+      "trackingEnabled": "Voorraadopsporing is geaktiveer",
+      "trackingFailed": "Kon nie die voorraadopsporing bywerk nie.",
+      "serializationFailed": "Kon nie die reeksnommeropsporing bywerk nie.",
+      "kitFailed": "Kon nie die stelmerker bywerk nie.",
+      "createdWithError": "Die produk is geskep, maar: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Verskafferaanbiedinge",
+      "preferred": "Voorkeur"
     }
   },
   "clientTaxSettings": {
@@ -1298,8 +1308,7 @@
       },
       "actions": {
         "cancel": "Kanselleer",
-        "save": "Stoor belastingvrystellingstatus",
-        "saving": "Word gestoor..."
+        "save": "Stoor belastingvrystellingstatus"
       }
     },
     "advanced": {
@@ -1352,7 +1361,6 @@
       "importWithResolutions": "Voer met gekose oplossings in",
       "remove": "Verwyder",
       "reset": "Stel terug",
-      "save": "Stoor",
       "update": "Werk by"
     },
     "columns": {
@@ -1442,7 +1450,9 @@
       "missingFieldNamed": "’n Verpligte veld vir die belastingtarief ontbreek: {{field}}.",
       "capInvalid": "Gee die belastingperk in die kleinste eenheid van die geldeenheid aan. Gebruik nul of ’n positiewe heelgetal binne die veilige bereik.",
       "capCurrencyRequired": "Kies ’n geldeenheid vir die tarief voordat u ’n belastingperk instel of verander.",
-      "currencyInvalid": "Kies ’n ondersteunde geldeenheid vir die tarief."
+      "currencyInvalid": "Kies ’n ondersteunde geldeenheid vir die tarief.",
+      "defaultMutationBlocked": "Hierdie belastingtarief is die huurder se verstek en sou deur hierdie veranderinge ongeldig word. Kies eers ’n ander verstek en wysig dan hierdie tarief.",
+      "defaultDeleteBlocked": "Hierdie belastingtarief is die huurder se verstek. Kies ’n ander verstek in die instellings vir rekeningadministrasie voordat u dit skrap."
     },
     "tax": {
       "defaultRequiresActiveRate": "Stel minstens een aktiewe belastingtarief op voordat u verstekbelastinginstellings skep.",
@@ -1455,11 +1465,13 @@
       "duplicate": "’n Belastingrekord met daardie besonderhede bestaan reeds.",
       "notAllowed": "Een van die belastingwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
       "missingField": "’n Verpligte belastingveld ontbreek.",
-      "missingFieldNamed": "’n Verpligte belastingveld ontbreek: {{field}}."
+      "missingFieldNamed": "’n Verpligte belastingveld ontbreek: {{field}}.",
+      "backfillPreviewRequired": "Die verstekbelastingtarief in die voorskou word vereis. Herlaai die voorskou en probeer weer."
     },
     "taxRegion": {
       "duplicateCode": "’n Belastingstreek met die kode “{{code}}” bestaan reeds.",
-      "notFoundCode": "Geen belastingstreek met die kode “{{code}}” is gevind nie."
+      "notFoundCode": "Geen belastingstreek met die kode “{{code}}” is gevind nie.",
+      "defaultRegionBlocked": "Hierdie streek bevat die huurder se verstekbelastingtarief. Kies ’n ander verstek voordat u die streek deaktiveer."
     }
   },
   "toast": {
@@ -1497,10 +1509,6 @@
         "label": "Voorskou van volgende nommer",
         "help": "Hierdie nommer sal aan die volgende rekord toegewys word."
       }
-    },
-    "actions": {
-      "save": "Stoor wysigings",
-      "cancel": "Kanselleer"
     },
     "dialog": {
       "title": "Werk nommeringsinstellings by",
@@ -1667,8 +1675,7 @@
         "description": "Hoe lank die betalingskakel in e-posboodskappe met fakture geldig bly (1 uur tot 30 dae). Solank die faktuur onbetaald is, maak elke klik ’n nuwe, veilige betaalblad oop."
       },
       "actions": {
-        "save": "Stoor instellings",
-        "saving": "Word gestoor..."
+        "save": "Stoor instellings"
       },
       "autopay": {
         "label": "Laat outomatiese betaling toe",
@@ -1706,7 +1713,7 @@
         "secretKeyLabel": "Geheime sleutel",
         "secretKeyPlaceholder": "sk_live_... of sk_test_...",
         "secretKeyHelpPrefix": "U kry dit in u",
-        "secretKeyHelpLink": "Stripe Dashboard → API Keys",
+        "secretKeyHelpLink": "Stripe Dashboard → API keys",
         "publishableKeyLabel": "Publiseerbare sleutel",
         "publishableKeyPlaceholder": "pk_live_... of pk_test_...",
         "connecting": "Word gekoppel...",
@@ -1775,8 +1782,6 @@
       "edit": "Wysig",
       "delete": "Skrap",
       "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Word gestoor...",
       "continue": "Gaan voort"
     },
     "warning": {
@@ -1813,7 +1818,6 @@
     "previewFailed": "Die voorskou van die prysverandering kon nie gelaai word nie.",
     "skip": "Stoor net die prys",
     "apply": "Pas toe waar die prys geërf word",
-    "applying": "Word gestoor…",
     "effectiveDate": "Ingangsdatum",
     "effectiveDateHint": "By verstek is dit die begin van die volgende faktureringstydperk.",
     "willChange": "Sal verander",
@@ -1947,7 +1951,11 @@
         "monthly": "Verandering in maandelikse inkomste ({{currency}}): {{amount}}",
         "title": "Uitwerking op kontrakte",
         "unreviewed": "Nog nie nagegaan nie",
-        "willChange": "Sal verander"
+        "willChange": "Sal verander",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / uur (tarief per gebruikertipe)",
+        "tierRate": "{{min}}–{{max}} eenhede: {{rate}} / eenheid (gekonfigureerde vlak)",
+        "alreadyInvoiced": "Reeds gefaktureer: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produk",
@@ -2048,16 +2056,26 @@
         "columns": {
           "product": "Produk",
           "offer": "Verskafferaanbod",
-          "wholesale": "Groothandelkoste (Aanbod)",
-          "msrp": "Voorgestelde kleinhandelprys (Slegs verwysing)",
-          "sell": "MSP-verkoopprys (Katalogus)",
+          "wholesale": "Groothandelkoste (aanbod)",
+          "msrp": "Voorgestelde kleinhandelprys (slegs verwysing)",
+          "sell": "MSP-verkoopprys (katalogus)",
           "authority": "Bron van gesag"
         },
         "competingBadge": "Mededingend: {{sources}}",
         "chooseAuthority": "Kies geldende bron",
         "authorityConflictMessage": "Een of meer rye deel 'n verskafferaanbod-identiteit met 'n bestaande API- of staatkoste-waarneming. Kies watter bron voorrang geniet voordat u toepas; alle mededingende waarnemings bly behoue vir versoening.",
         "defaultAuthorityLabel": "Pas bron-van-gesag-beleid toe op botsende rye",
-        "rowsTitle": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} rye)"
+        "rowsTitle_one": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} ry)",
+        "rowsTitle_other": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} rye)",
+        "authorityOptions": {
+          "providerApi": "Verskaffer-API geld",
+          "csvImport": "CSV-invoer geld",
+          "statement": "Staat geld",
+          "manual": "Handmatig geld",
+          "providerApiRetainCsv": "Verskaffer-API geld (behou CSV vir versoening)",
+          "csvImportRetainApi": "CSV-invoer geld (behou API vir versoening)",
+          "manualCost": "Handmatige koste geld"
+        }
       }
     },
     "reactivate": {
@@ -2148,6 +2166,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Verskaffer-API",
+      "csv_import": "CSV-invoer",
+      "statement": "Staat",
+      "manual": "Handmatig"
+    },
     "errors": {
       "notEnabled": "Markplek-kern is nie vir hierdie rekening geaktiveer nie.",
       "permissionDenied": "Toestemming geweier vir markplek-konfigurasie."
@@ -2196,7 +2220,11 @@
         "nextBoundary": "Volgende diensperiode-grens"
       },
       "authority": {
-        "inheritOffer": "Van aanbod"
+        "inheritOffer": "Van aanbod",
+        "providerApi": "Verskaffer-API",
+        "csvImport": "CSV- / XLSX-invoer",
+        "statement": "Faktureringstaat",
+        "manual": "Handmatige koste"
       },
       "dialog": {
         "versionTitle": "Nuwe weergawe vir {{name}}",
@@ -2227,6 +2255,10 @@
       "archive": {
         "title": "Argiveer prysbeleid",
         "message": "Argiveer \"{{name}}\"? Bestaande historiese prysbesluite bly behoue."
+      },
+      "status": {
+        "active": "Aktief",
+        "archived": "Geargiveer"
       }
     },
     "product": {
@@ -2247,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Voer 'n nie-negatiewe eenheidskoste in.",
+        "loadFailed": "Kon nie die produk se markplekopstelling laai nie.",
         "noteRequired": "Verskaf 'n toeskrywingsnota wat die handmatige groothandelkoste verduidelik.",
         "publishBlocked": "Kataloguspublikasie geblokkeer weens 'n hersieningskonflik."
       },
@@ -2307,7 +2340,32 @@
         "effectiveDate": "Geldig vanaf",
         "note": "Toeskrywingsnota (verpligtend)",
         "notePlaceholder": "bv. Verspreider se e-poskwotasie verw. #4412"
+      },
+      "costStatus": {
+        "missing": "Ontbreek",
+        "authority_conflict": "Gesagskonflik",
+        "currency_conflict": "Geldeenheidskonflik"
+      },
+      "previewStatus": {
+        "ready": "Gereed",
+        "already_applied": "Reeds toegepas",
+        "noop_no_policy": "Geen verandering nie (geen beleid)",
+        "blocked": "Geblokkeer"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Ontbrekende koste",
+      "unit_mismatch": "Eenheid stem nie ooreen nie",
+      "currency_mismatch": "Geldeenheid stem nie ooreen nie",
+      "invalid_margin": "Ongeldige marge",
+      "ambiguous_authority": "Dubbelsinnige gesag",
+      "competing_price_book": "Mededingende prysboek",
+      "pending_manual_revision": "Hangende handmatige hersiening",
+      "concurrent_policy_edit": "Gelyktydige beleidswysiging",
+      "billed_period_protected": "Gefaktureerde tydperk beskerm",
+      "shared_template_conflict": "Konflik met gedeelde sjabloon",
+      "unauthorized_auto_apply": "Ongemagtigde outomatiese herprysing",
+      "ineligible_target": "Ongeldige teiken"
     }
   }
 }

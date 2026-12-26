@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Avbryt",
-      "save": "Spara",
       "create": "Skapa"
     },
     "actions": {
@@ -489,7 +488,9 @@
     "collapseSection": "Fäll ihop {{section}}",
     "expandSection": "Expandera {{section}}",
     "appLogoAlt": "Logotyp för {{appName}}",
-    "poweredBy": "Drivs av"
+    "poweredBy": "Drivs av",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Drivs av AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -540,7 +541,7 @@
     "quickAsk": {
       "ariaLabel": "Fråga AI om det här arbetsflödet",
       "title": "Fråga AI",
-      "shortcutHint": "Öppna Fråga AI för vägledning om arbetsflöden"
+      "shortcutHint": "Öppna snabbfråga för vägledning om arbetsflöden"
     },
     "quickCreate": {
       "ariaLabel": "Öppna snabbregistrering",
@@ -630,12 +631,13 @@
       "openJobCenter": "Öppna jobbcentret"
     },
     "breadcrumb": {
-      "label": "Navigeringssökväg",
       "dashboard": "Översikt",
       "home": "Hem"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiv organisation {{tenant}}"
+    "tenantId": {
+      "label": "Organisations-ID",
+      "copyAriaLabel": "Kopiera organisations-ID",
+      "copied": "Kopierad"
     },
     "themeToggle": {
       "ariaLabel": "Växla tema",
@@ -733,7 +735,8 @@
       "opportunity": "Ny affärsmöjlighet",
       "project": "Lägg till nytt projekt",
       "service": "Lägg till ny tjänst"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Chatt",
@@ -967,7 +970,6 @@
       "assignedTo": "Tilldelad till",
       "timeMinutes": "Tid att logga (minuter)",
       "timeFromCall": "Förifyllt från samtalet. Ange 0 för att inte logga någon tid.",
-      "save": "Spara",
       "saveAndClose": "Spara och stäng",
       "saveFailed": "Samtalet kunde inte sparas.",
       "ticketExists": "Ärende {{number}} är sparat — tryck på Spara för att slutföra resten.",

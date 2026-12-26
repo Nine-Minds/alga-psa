@@ -182,6 +182,30 @@ describe('AccountingMappingModuleView bulk grid', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
+  it('saves the stored label, not the translated option name', async () => {
+    const result = loadResult();
+    loadMock.mockResolvedValue({
+      ...result,
+      externalEntities: result.externalEntities.map((option) =>
+        option.id === 'item:M365-BASIC'
+          ? { ...option, name: 'Artikel · M365 Basic (M365-BASIC)', storedName: option.name }
+          : option
+      )
+    });
+    createManyMock.mockImplementation(async (_ctx: unknown, inputs: any[]) =>
+      inputs.map((i) => ({ algaEntityId: i.algaEntityId, ok: true }))
+    );
+    await openBulk();
+    expect(screen.getByText('Artikel · M365 Basic (M365-BASIC)')).toBeInTheDocument();
+    fireEvent.click(saveAll());
+
+    await waitFor(() => expect(createManyMock).toHaveBeenCalledTimes(1));
+    const inputs = createManyMock.mock.calls[0][1];
+    expect(inputs.find((i: any) => i.algaEntityId === 'svc-basic').metadata).toEqual({
+      externalDisplayName: 'Item · M365 Basic (M365-BASIC)'
+    });
+  });
+
   it('keeps item:200 and account:200 distinct and sends the picked kind-prefixed id', async () => {
     createManyMock.mockImplementation(async (_ctx: unknown, inputs: any[]) =>
       inputs.map((i) => ({ algaEntityId: i.algaEntityId, ok: true }))

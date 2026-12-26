@@ -47,7 +47,7 @@ import {
   migrationEntityLabel,
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationSourceTypeLabel,
   migrationUploadErrorCopy,
 } from './migrationUi';
@@ -181,7 +181,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
               </TableHeader>
               <TableBody>
                 {jobs.map((job) => {
-                  const badge = migrationOutcomeBadge(job.state, job.entityCounts, t);
+                  const badge = migrationJobBadge(job, t);
                   return (
                     <TableRow
                       key={job.migrationJobId}
@@ -301,7 +301,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
   const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
-  const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
+  const [uploadError, setUploadError] = useState<(MigrationDisplayError & { file?: string }) | null>(null);
   const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
   // The Connect half: what the sources with a puller declare, the operator's
@@ -446,6 +446,12 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   const handleUpload = useCallback(async () => {
     if (selected.length === 0) return;
+    // Storage takes no file without bytes, so the converter never gets to say this one is empty.
+    const empty = selected.find((file) => file.size === 0 && file.name.toLowerCase().endsWith('.csv'));
+    if (empty) {
+      setUploadError({ ...migrationUploadErrorCopy('AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
+      return;
+    }
     if (maxFileSize !== null) {
       const tooLarge = selected.find((file) => file.size > maxFileSize);
       if (tooLarge) {
@@ -609,7 +615,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             <p className="text-xs text-muted-foreground">
               {limitMegabytes === null
                 ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
-                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
+                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
             </p>
           </div>
           {spreadsheetSelected && (
@@ -832,7 +838,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           {/* One error line for both halves of the dialog. */}
           {uploadError && (
             <Alert variant="destructive">
-              <AlertDescription>{migrationDisplayErrorMessage(uploadError, t)}</AlertDescription>
+              <AlertDescription>
+                {uploadError.file ? `${uploadError.file}: ` : ''}
+                {migrationDisplayErrorMessage(uploadError, t)}
+              </AlertDescription>
             </Alert>
           )}
         </div>

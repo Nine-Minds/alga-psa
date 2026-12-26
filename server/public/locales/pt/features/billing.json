@@ -18,8 +18,6 @@
     "edit": "Editar",
     "archive": "Arquivar",
     "archived": "Arquivada",
-    "save": "Guardar",
-    "cancel": "Cancelar",
     "invalid": "Escolha um nome único e uma regra válida.",
     "loadFailed": "Não foi possível carregar as condições de pagamento. Verifique o cliente e o perfil de faturação e tente novamente.",
     "failed": "Não foi possível guardar a condição de pagamento.",
@@ -78,6 +76,8 @@
     "partial": "Parcial",
     "draft": "Rascunho",
     "finalized": "Finalizado",
+    "voided": "Anulada",
+    "voidedNotPayable": "Anulada – não pagável",
     "sendEmail": "Enviar como e-mail",
     "sendEmailFailed": "Falha ao enviar e-mail de fatura. Por favor, tente novamente.",
     "loadFailed": "Falha ao carregar detalhes da fatura. Por favor, tente novamente.",
@@ -123,7 +123,12 @@
       "adjustment": "Ajuste",
       "prorated": "Proporcional",
       "proratedDays": "Proporcional · {{coveredDays}}/{{periodDays}} dias"
-    }
+    },
+    "creditAppliedAmount": "Crédito aplicado: {{amount}}",
+    "sending": "Enviando...",
+    "preparing": "Preparando...",
+    "productBadge": "Produto",
+    "sendEmailShort": "Enviar e-mail"
   },
   "invoices": {
     "locations": {
@@ -169,7 +174,7 @@
   },
   "payment": {
     "method": "Método de pagamento",
-    "date": "Data de Pagamento",
+    "date": "Data de pagamento",
     "amount": "Quantia",
     "reference": "Referência",
     "status": "Status"
@@ -177,7 +182,7 @@
   "bucket": {
     "allServices": "Todos os serviços",
     "pool": "Pacote de horas",
-    "title": "Horário de Atendimento",
+    "title": "Horário de atendimento",
     "remaining": "Horas restantes",
     "used": "Horas usadas",
     "total": "Total de horas",
@@ -222,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Localização da cotação",
       "changeButton": "Mudar",
-      "cancelChange": "Cancelar",
       "notSet": "Nenhum local selecionado",
       "groupHeading": "Localização",
       "pickerPlaceholder": "Selecione um local",
@@ -288,7 +292,10 @@
       "tax": "Imposto",
       "termsAndConditions": "Termos e condições",
       "total": "Total",
-      "validUntil": "Válido até"
+      "validUntil": "Válido até",
+      "loadFailed": "Falha ao carregar os detalhes da cotação. Talvez você não tenha acesso a esta cotação.",
+      "acceptFailed": "Falha ao aceitar a cotação. Tente novamente.",
+      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente."
     },
     "publicDecision": {
       "accepted": {
@@ -362,6 +369,10 @@
         "signIn": "Entrar no portal do cliente",
         "signInHint": "Já tem uma conta no portal do cliente?"
       }
+    },
+    "document": {
+      "notAvailable": "N / D",
+      "invalidDate": "Data inválida"
     }
   },
   "quoteForm": {
@@ -390,10 +401,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicado",
       "back": "Voltar",
-      "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
       "moreActions": "Mais ações",
-      "saving": "Salvando…",
       "saveQuote": "Salvar cotação",
       "saveTemplate": "Salvar modelo",
       "sendToClient": "Enviar para o cliente",
@@ -423,7 +432,7 @@
       "title": "Fundamentos",
       "subtitle": "Mostrado ao cliente no documento de cotação.",
       "titleField": "Título",
-      "descriptionField": "Descrição/Escopo",
+      "descriptionField": "Descrição/escopo",
       "descriptionHelp": "Um pequeno parágrafo que aparece logo abaixo do título do PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Selecione o cliente",
@@ -463,7 +472,6 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "saving": "Salvando…",
       "unsaved": "Alterações não salvas"
     },
     "sidebar": {
@@ -532,7 +540,7 @@
       "cancelled": "Cancelado",
       "pending": "Pendente",
       "prepayment": "Pré-pagamento",
-      "partially_applied": "Parcialmente Aplicado"
+      "partially_applied": "Parcialmente aplicado"
     },
     "invoiceStatusDescription": {
       "draft": "Faturas de trabalho em andamento que não foram enviadas ao cliente",
@@ -611,10 +619,16 @@
       "net7": "Líquido 7"
     },
     "paymentMethods": {
-      "bankTransfer": "Transferência Bancária",
+      "bankTransfer": "Transferência bancária",
       "check": "Verificar",
       "creditCard": "Cartão de crédito"
     },
     "tenantDefault": "Padrão do inquilino ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data inválida",
+    "unknownStart": "Início desconhecido",
+    "unknownEnd": "Fim desconhecido"
   }
 }

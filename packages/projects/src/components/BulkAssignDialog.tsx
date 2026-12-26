@@ -74,7 +74,7 @@ export default function BulkAssignDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('dialogs.bulkAssign.title', 'Assign Tasks')}
+      title={t('dialogs.bulkAssign.title', 'Assign tasks')}
       className="max-w-md"
     >
       <DialogContent>
@@ -113,7 +113,7 @@ export default function BulkAssignDialog({
           <Button id="confirm-bulk-assign-button" onClick={handleConfirm} disabled={isSubmitting}>
             {isSubmitting
               ? t('dialogs.bulkAssign.assigning', 'Assigning...')
-              : t('dialogs.bulkAssign.confirm', 'Assign Tasks')}
+              : t('dialogs.bulkAssign.confirm', 'Assign tasks')}
           </Button>
         </div>
       </DialogContent>

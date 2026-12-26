@@ -18,6 +18,7 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> | string) => {
       if (typeof opts === 'string') return opts;

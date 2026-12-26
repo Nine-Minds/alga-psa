@@ -91,7 +91,7 @@ export function Microsoft365DiagnosticsDialog({
   };
 
   const title = provider?.providerType === 'microsoft'
-    ? t('microsoft365.title.microsoft', { defaultValue: 'Microsoft 365 Diagnostics' })
+    ? t('microsoft365.title.microsoft', { defaultValue: 'Microsoft 365 diagnostics' })
     : t('microsoft365.title.default', { defaultValue: 'Diagnostics' });
 
   const renderStatusBadge = (status: Microsoft365DiagnosticsStep['status']) => {
@@ -197,7 +197,7 @@ export function Microsoft365DiagnosticsDialog({
                 <Copy className="h-4 w-4 mr-2" />
                 {copied
                   ? t('microsoft365.actions.copied', { defaultValue: 'Copied' })
-                  : t('microsoft365.actions.copySupportBundle', { defaultValue: 'Copy Support Bundle' })}
+                  : t('microsoft365.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
               </Button>
             </div>
 

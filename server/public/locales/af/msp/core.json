@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "create": "Skep"
     },
     "actions": {
@@ -489,7 +488,9 @@
     "collapseSection": "Vou {{section}} in",
     "expandSection": "Vou {{section}} uit",
     "appLogoAlt": "Logo van {{appName}}",
-    "poweredBy": "Aangedryf deur"
+    "poweredBy": "Aangedryf deur",
+    "version": "Weergawe {{version}}",
+    "poweredByVersion": "Aangedryf deur AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -540,7 +541,7 @@
     "quickAsk": {
       "ariaLabel": "Vra AI oor hierdie werkvloei",
       "title": "Vra AI",
-      "shortcutHint": "Maak “Vra AI” oop vir hulp met die werkvloei"
+      "shortcutHint": "Maak “Vinnige vraag” oop vir hulp met die werkvloei"
     },
     "quickCreate": {
       "ariaLabel": "Maak “Skep vinnig” oop",
@@ -630,12 +631,13 @@
       "openJobCenter": "Maak die sentrum vir agtergrondtake oop"
     },
     "breadcrumb": {
-      "label": "Navigasiepad",
       "dashboard": "Kontrolepaneel",
       "home": "Tuis"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiewe huurder {{tenant}}"
+    "tenantId": {
+      "label": "Huurder-ID",
+      "copyAriaLabel": "Kopieer huurder-ID",
+      "copied": "Gekopieer"
     },
     "themeToggle": {
       "ariaLabel": "Wissel tema",
@@ -733,7 +735,8 @@
       "opportunity": "Nuwe verkoopsgeleentheid",
       "project": "Voeg nuwe projek by",
       "service": "Voeg nuwe diens by"
-    }
+    },
+    "contactFallbackName": "Kontakpersoon"
   },
   "rightSidebar": {
     "title": "Klets",
@@ -967,7 +970,6 @@
       "assignedTo": "Toegewys aan",
       "timeMinutes": "Tyd om aan te teken (minute)",
       "timeFromCall": "Voorafingevul vanaf die oproep. Stel op 0 om niks aan te teken nie.",
-      "save": "Stoor",
       "saveAndClose": "Stoor en maak toe",
       "saveFailed": "Die oproep kon nie gestoor word nie.",
       "ticketExists": "Ondersteuningskaartjie {{number}} is gestoor — druk Stoor om die res te voltooi.",

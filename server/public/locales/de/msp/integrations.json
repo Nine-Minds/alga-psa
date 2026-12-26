@@ -95,7 +95,6 @@
         "noKindOptions": "In der verbundenen Organisation wurden keine verwendbaren Datensätze dieses Typs gefunden.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Zuordnung speichern",
-        "saving": "Wird gespeichert…",
         "selectPlaceholder": "{{field}} auswählen..."
       },
       "manager": {
@@ -174,6 +173,189 @@
           "taxCodes": "Steuercodes",
           "paymentTerms": "Zahlungsbedingungen",
           "discounts": "Rabatte"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Kundenzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Kunde",
+            "addTitle": "QuickBooks-Kundenzuordnung hinzufügen",
+            "editTitle": "QuickBooks-Kundenzuordnung bearbeiten",
+            "deleteTitle": "Kundenzuordnung löschen"
+          },
+          "itemsServices": {
+            "addButton": "Artikelzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "QuickBooks-Artikelzuordnung hinzufügen",
+            "editTitle": "QuickBooks-Artikelzuordnung bearbeiten",
+            "deleteTitle": "Artikelzuordnung löschen"
+          },
+          "discounts": {
+            "description": "Wählen Sie den QuickBooks-Artikel, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "QuickBooks-Rabattzuordnung hinzufügen",
+            "editTitle": "QuickBooks-Rabattzuordnung bearbeiten",
+            "externalField": "QuickBooks-Artikelname",
+            "helpText": "Geben Sie den QuickBooks-Artikelnamen ein, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen"
+          },
+          "taxCodes": {
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Steuercode",
+            "addTitle": "QuickBooks-Steuercodezuordnung hinzufügen",
+            "editTitle": "QuickBooks-Steuercodezuordnung bearbeiten",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          },
+          "paymentTerms": {
+            "addButton": "Zahlungsbedingung zuordnen",
+            "externalColumn": "QuickBooks-Zahlungsbedingung",
+            "addTitle": "Zuordnung von QuickBooks-Zahlungsbedingungen hinzufügen",
+            "editTitle": "Zuordnung von QuickBooks-Zahlungsbedingungen bearbeiten",
+            "deleteTitle": "Zuordnung von Zahlungsbedingungen löschen"
+          }
+        },
+        "alga": {
+          "client": "Alga-Kunde",
+          "service": "Alga-Dienst",
+          "discount": "Alga-Rabatt",
+          "taxRegion": "Alga-Steuerregion",
+          "paymentTerm": "Alga-Zahlungsbedingung",
+          "automaticDiscounts": "Automatische Vertragsrabatte",
+          "product": "[Produkt] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Ordnen Sie Alga-Kunden den Kontaktnamen in Xero zu. Der Kontaktname erscheint in der Spalte „ContactName“ des CSV-Exports.",
+            "addButton": "Kundenzuordnung hinzufügen",
+            "externalColumn": "Xero-Kontakt",
+            "addTitle": "Xero-Kontaktzuordnung hinzufügen",
+            "editTitle": "Xero-Kontaktzuordnung bearbeiten",
+            "externalField": "Xero-Kontaktname",
+            "helpText": "Geben Sie den Kontaktnamen genau so ein, wie er in Xero angezeigt wird.",
+            "deleteTitle": "Kundenzuordnung löschen"
+          },
+          "itemsServices": {
+            "description": "Ordnen Sie Alga-Dienste den Bestandsartikelcodes in Xero zu. Der Artikelcode erscheint in der Spalte „InventoryItemCode“ des CSV-Exports.",
+            "addButton": "Artikelzuordnung hinzufügen",
+            "externalColumn": "Xero-Artikel",
+            "addTitle": "Xero-Artikelzuordnung hinzufügen",
+            "editTitle": "Xero-Artikelzuordnung bearbeiten",
+            "externalField": "Xero-Artikelcode",
+            "helpText": "Geben Sie den Artikelcode aus Xero ein (unter „Products and Services“).",
+            "deleteTitle": "Artikelzuordnung löschen"
+          },
+          "discounts": {
+            "description": "Wählen Sie den Xero-Artikelcode, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "Xero-Artikel",
+            "addTitle": "Xero-Rabattzuordnung hinzufügen",
+            "editTitle": "Xero-Rabattzuordnung bearbeiten",
+            "externalField": "Xero-Artikelcode",
+            "helpText": "Geben Sie den Artikelcode aus Xero ein, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen"
+          },
+          "taxCodes": {
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten in Xero zu. Die Steuerart erscheint in der Spalte „TaxType“ des CSV-Exports. Sie finden die Steuerarten in Xero unter „Settings → Tax Rates“.",
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "Xero-Steuerart",
+            "addTitle": "Xero-Steuerartzuordnung hinzufügen",
+            "editTitle": "Xero-Steuerartzuordnung bearbeiten",
+            "helpText": "Geben Sie den Steuerartcode aus Xero ein (z. B. OUTPUT2, ZERORATEDINPUT, TAX001). Sie finden diese Codes in Xero unter „Settings → Tax Rates“.",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Ordnen Sie Alga-Dienste den Artikeln in QuickBooks zu. Die Artikel werden direkt aus dem verbundenen QuickBooks-Unternehmen geladen.",
+            "addButton": "Artikelzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "Live-QuickBooks-Artikelzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Artikelzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Artikel, der beim Export dieses Dienstes verwendet werden soll.",
+            "deleteTitle": "Artikelzuordnung löschen"
+          },
+          "taxCodes": {
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuercodes aus dem verbundenen QuickBooks-Unternehmen zu.",
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Steuercode",
+            "addTitle": "Live-QuickBooks-Steuerzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Steuerzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Steuercode, der für diese Alga-Steuerregion exportiert werden soll.",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          },
+          "paymentTerms": {
+            "description": "Ordnen Sie Alga-Zahlungsbedingungen den Zahlungsbedingungen aus dem verbundenen QuickBooks-Unternehmen zu.",
+            "addButton": "Zahlungsbedingung zuordnen",
+            "externalColumn": "QuickBooks-Zahlungsbedingung",
+            "addTitle": "Live-Zuordnung von QuickBooks-Zahlungsbedingungen hinzufügen",
+            "editTitle": "Live-Zuordnung von QuickBooks-Zahlungsbedingungen bearbeiten",
+            "helpText": "Wählen Sie die QuickBooks-Zahlungsbedingung, die dieser Alga-Zahlungsbedingung entspricht.",
+            "deleteTitle": "Zuordnung von Zahlungsbedingungen löschen"
+          },
+          "discounts": {
+            "description": "Wählen Sie den QuickBooks-Artikel, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "QuickBooks-Artikel",
+            "addTitle": "Live-QuickBooks-Rabattzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Rabattzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Artikel, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Ordnen Sie jeden Alga-Dienst einem Xero-Ziel zu. „Xero-Artikel“ übermittelt den Artikelcode (ItemCode) aus Ihrem Katalog „Products and Services“. „Xero-Erlöskonto“ ist für Organisationen vorgesehen, die Rechnungen ohne Artikel erstellen: Positionen werden nur mit dem Kontocode (AccountCode) übermittelt. Artikelcodes und Kontocodes sind unterschiedliche Konzepte in Xero – ein Wert wie 200 kann in beiden Katalogen vorkommen. Wählen Sie daher den Zieltyp ausdrücklich aus. Tracking-Kategorien können im Metadaten-JSON als `tracking` referenziert werden.",
+            "addButton": "Dienstzuordnung hinzufügen",
+            "externalColumn": "Xero-Ziel",
+            "addTitle": "Live-Xero-Dienstzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Dienstzuordnung bearbeiten",
+            "externalField": "Xero-Artikel oder -Konto",
+            "helpText": "Xero-Artikelcodes und -Kontocodes sind unterschiedliche Konzepte: Ein Artikel stammt aus „Products and Services“, ein Erlöskonto hingegen aus dem Kontenplan. Wählen Sie zuerst den Zieltyp und dann den Datensatz. Das optionale Metadaten-JSON kann {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} enthalten; bei Artikelzuordnungen kann zusätzlich {\"accountCode\":\"200\"} festgelegt werden.",
+            "deleteTitle": "Dienstzuordnung löschen",
+            "invalidNotice": "Diese Zuordnung entspricht keinem verwendbaren Datensatz mehr in der verbundenen Xero-Organisation. Wählen Sie einen gültigen Xero-Artikel oder stellen Sie die Zuordnung ausdrücklich auf ein Xero-Erlöskonto um. Sie wird nicht automatisch umgewandelt."
+          },
+          "discounts": {
+            "description": "Wählen Sie, wohin automatische Vertragsrabatte in Xero gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Xero-Artikel oder ein eigenes Erlöskonto.",
+            "addButton": "Rabattzuordnung hinzufügen",
+            "externalColumn": "Xero-Ziel",
+            "addTitle": "Live-Xero-Rabattzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Rabattzuordnung bearbeiten",
+            "helpText": "Wählen Sie den Xero-Artikel oder das Erlöskonto, unter dem Rabattpositionen exportiert werden sollen.",
+            "deleteTitle": "Rabattzuordnung löschen",
+            "invalidNotice": "Diese Zuordnung entspricht keinem verwendbaren Datensatz mehr in der verbundenen Xero-Organisation. Wählen Sie einen gültigen Xero-Artikel oder ein gültiges Erlöskonto."
+          },
+          "taxCodes": {
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten aus der verbundenen Xero-Standardorganisation zu.",
+            "addButton": "Steuercodezuordnung hinzufügen",
+            "externalColumn": "Xero-Steuerart",
+            "addTitle": "Live-Xero-Steuerzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Steuerzuordnung bearbeiten",
+            "helpText": "Wählen Sie die Xero-Steuerart, die für diese Alga-Steuerregion exportiert werden soll.",
+            "deleteTitle": "Steuercodezuordnung löschen"
+          },
+          "target": {
+            "label": "Zuordnen zu",
+            "item": "Xero-Artikel",
+            "account": "Xero-Erlöskonto",
+            "itemOption": "Artikel · {{name}}",
+            "accountOption": "Erlöskonto · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Zuordnung für {{algaName}} ↔ {{externalName}} löschen?",
+          "algaOnly": "Zuordnung für {{algaName}} löschen?",
+          "externalOnly": "Zuordnung ↔ {{externalName}} löschen?",
+          "unnamed": "Zuordnung löschen?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Zuordnung für {{algaName}} ↔ {{externalName}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "algaOnly": "Zuordnung für {{algaName}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "externalOnly": "Zuordnung ↔ {{externalName}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "unnamed": "Zuordnung löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+        },
+        "deleteDiscountMessage": {
+          "named": "Rabattzuordnung ↔ {{externalName}} löschen? Rechnungen mit automatischen Rabatten können erst wieder exportiert werden, wenn eine neue Zuordnung hinzugefügt wurde.",
+          "unnamed": "Rabattzuordnung löschen? Rechnungen mit automatischen Rabatten können erst wieder exportiert werden, wenn eine neue Zuordnung hinzugefügt wurde."
         }
       },
       "adjustmentMappings": {
@@ -748,7 +930,6 @@
           "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
           "saved": "Zeitplan gespeichert.",
           "savedPending": "Einstellung gespeichert. Der Zeitplan wird beim nächsten Abgleich des Workers aktualisiert.",
-          "saving": "Wird gespeichert…",
           "title": "Automatische Synchronisierung"
         },
         "sideRail": {
@@ -789,7 +970,9 @@
         "pendingCreate": "Genehmigte neue Kunden ({{count}}) werden durch diese explizite Synchronisierung erstellt. Geplante Synchronisierungen können sie nicht erstellen.",
         "previewPrompt": "Sehen Sie sich die Änderungen für diesen Kunden an, bevor etwas geschrieben wird.",
         "remainingStarted": "Synchronisierung für die übrigen {{count}} Clients gestartet.",
-        "started": "Synchronisierung für {{client}} gestartet."
+        "started": "Synchronisierung für {{client}} gestartet.",
+        "unnamedClient": "Zugeordneter Kunde",
+        "sharedDirectoryContext": "Gemeinsames Verzeichnis · {{count}} Kunden"
       },
       "preflight": {
         "buckets": {
@@ -822,7 +1005,134 @@
         "showNames": "Namen anzeigen",
         "summary": "{{count}} Identitäten um {{time}} geprüft. Es wurde nichts geändert.",
         "summaryNoTime": "{{count}} Identitäten geprüft. Nichts wurde geändert.",
-        "title": "Was diese Synchronisierung tun würde"
+        "title": "Was diese Synchronisierung tun würde",
+        "unnamedPerson": "Verzeichnisbenutzer",
+        "unnamedClient": "Zugeordneter Kunde",
+        "sharedDirectoryBadge": "Gemeinsames Verzeichnis · {{count}} Kunden",
+        "clientIdentityCount": "{{count}} Identitäten",
+        "showDetails": "Details anzeigen",
+        "hideDetails": "Details ausblenden",
+        "incompleteSnapshotNotice": "Der Verzeichnisabruf war unvollständig. Betroffene Zuordnungsentscheidungen wurden zurückgestellt und aufgrund fehlender Daten werden keine Kontakte deaktiviert.",
+        "reasons": {
+          "noMatchingRule": "Entspricht keinen Kundenregeln",
+          "guestUser": "Gastkonto",
+          "unlicensed": "Keine Microsoft-Lizenz",
+          "excludedGroup": "In ausgeschlossener Gruppe",
+          "notInIncludeGroup": "Nicht in erforderlicher Gruppe",
+          "excludedPattern": "Entspricht Ausschlussmuster",
+          "accountDisabled": "In Entra deaktiviert",
+          "accountDeleted": "In Entra gelöscht"
+        },
+        "criteria": {
+          "allEligibleUsers": "Alle berechtigten Benutzer",
+          "group": "Gruppe: {{value}}",
+          "unnamedGroupOne": "Konfigurierte Verzeichnisgruppe",
+          "unnamedGroupMany": "{{count}} konfigurierte Verzeichnisgruppen",
+          "emailDomain": "E-Mail-Domäne: {{value}}",
+          "upnSuffix": "UPN-Suffix: {{value}}",
+          "department": "Abteilung: {{value}}",
+          "companyName": "Unternehmen: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Quell-Portalzugriff wird widerrufen",
+          "sourcePortalInviteRevokedOne": "1 ausstehende Portaleinladung wird widerrufen",
+          "sourcePortalInviteRevokedMany": "{{count}} ausstehende Portaleinladungen werden widerrufen",
+          "destPortalEnable": "Ziel-Portalzugriff wird aktiviert",
+          "destPortalEnableWithRole": "Ziel-Portalzugriff wird aktiviert ({{role}})",
+          "destPortalDeny": "Ziel-Portalzugriff wird verweigert",
+          "destPortalDenyMissingGroup": "Ziel-Portalzugriff wird verweigert (nicht in {{group}})",
+          "destPortalWorkflow": "Zielportal wird per Workflow verwaltet",
+          "destPortalDisabled": "Ziel-Portalbereitstellung deaktiviert",
+          "destPortalUnknown": "Ziel-Portalzugriff wird bei Synchronisierung ausgewertet",
+          "withdrawCoManagedInvitation": "Ausstehende Co-Managed-Einladung wird zurückgezogen",
+          "revokeCoManagedSeat": "Aktiver Co-Managed-Platz wird entzogen",
+          "legacySeatReviewOne": "1 unverknüpfter Legacy-Co-Managed-Platz zur manuellen Prüfung markiert (unverändert belassen)",
+          "legacySeatReviewMany": "{{count}} unverknüpfte Legacy-Co-Managed-Plätze zur manuellen Prüfung markiert (unverändert belassen)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Beitritte & Rückkehrer",
+            "description": "Neue Kontakte werden erstellt, vorhandene verknüpft oder zurückkehrende inaktive Kontakte in diesem Kunden reaktiviert.",
+            "createdCount": "{{count}} neu",
+            "linkedCount": "{{count}} verknüpft",
+            "returnedCount": "{{count}} zurückgekehrt",
+            "actionCreate": "Neuer Kontakt",
+            "actionLink": "Vorhandenen verknüpfen",
+            "actionReturn": "Zurückkehrender Kontakt"
+          },
+          "updates": {
+            "label": "Aktualisierungen",
+            "description": "Bereits mit diesem Kunden verknüpft; synchronisierte Kontaktfelder werden aktualisiert."
+          },
+          "transfers": {
+            "label": "Übertragungen",
+            "description": "Verzeichnisbenutzer, die zwischen Kunden wechseln. Beide Seiten des Wechsels sowie Portal-, Einladungs- und Co-Managed-Folgen werden unten angezeigt.",
+            "incomingCount": "{{count}} eingehend",
+            "outgoingCount": "{{count}} ausgehend"
+          },
+          "exclusions": {
+            "label": "Ausschlüsse",
+            "description": "Zuvor verknüpfte Kontakte, die diesem Kunden nicht mehr entsprechen oder durch Verzeichnisfilter ausgeschlossen wurden.",
+            "deactivatedCount": "{{count}} deaktiviert",
+            "retainedCount": "{{count}} aktiv belassen"
+          },
+          "departures": {
+            "label": "Abgänge",
+            "description": "Verknüpfte Kontakte, deren Microsoft-Konten deaktiviert oder gelöscht wurden."
+          },
+          "unchanged": {
+            "label": "Unverändert",
+            "description": "Bereits mit diesem Kunden verknüpft, ohne synchronisierte Änderungen."
+          },
+          "ambiguous": {
+            "label": "Entscheidung erforderlich",
+            "description": "Identitäten, die aufgrund mehrerer passender Kontakte oder überlappender Kundenregeln zur Prüfung zurückgehalten werden."
+          },
+          "ownershipConflictBadge": "Zuordnungskonflikt",
+          "localAmbiguousBadge": "Mehrere passende Kontakte",
+          "priorOwnerHeld": "Aktuelle Zuordnung für {{client}} bleibt unverändert."
+        },
+        "transfers": {
+          "sourceDeactivate": "Quelle ({{client}}): Kontakt wird als inaktiv markiert.",
+          "sourceRetain": "Quelle ({{client}}): Kontakt bleibt gemäß Kundenrichtlinie aktiv.",
+          "destCreate": "Ziel ({{client}}): Neuer Kontakt wird erstellt.",
+          "destLink": "Ziel ({{client}}): Vorhandener Kontakt wird verknüpft.",
+          "destAmbiguous": "Ziel ({{client}}): Mehrere passende Kontakte gefunden; Übertragung zur Entscheidung zurückgehalten.",
+          "destBlocked": "Ziel ({{client}}): Übertragung blockiert."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Gemäß Richtlinie deaktiviert",
+          "retainedBadge": "Zur Prüfung aktiv belassen"
+        },
+        "departures": {
+          "disabledBadge": "In Entra deaktiviert",
+          "deletedBadge": "In Entra gelöscht"
+        },
+        "directorySections": {
+          "conflictsTitle": "Zuordnungskonflikte ({{count}})",
+          "conflictsDescription": "Diese Benutzer erfüllen Regeln mehrerer Kunden. Bis zur Bereinigung der Regeln erfolgen keine Zuordnungsänderungen oder neue Zugriffsrechte.",
+          "unassignedTitle": "Nicht zugeordnete Benutzer ({{count}})",
+          "deferredTitle": "Zurückgestellt wegen unvollständiger Verzeichnisdaten ({{count}})",
+          "deferredDescription": "Erforderliche Verzeichnisdaten waren bei diesem Abruf nicht verfügbar. Betroffene Benutzer wurden ohne abgeleitete Abgänge zurückgestellt."
+        },
+        "accessConsequences": {
+          "title": "Folgen für Co-Managed-Plätze und Einladungen",
+          "withdrawInvitations": "Zurückzuziehende ausstehende Co-Managed-Einladungen: {{count}}",
+          "revokeSeats": "Zu entziehende aktive Co-Managed-Plätze: {{count}}",
+          "legacyReviews": "Unverknüpfte Legacy-Co-Managed-Plätze zur manuellen Prüfung (unverändert belassen): {{count}}",
+          "stateInvited": "Ausstehende Einladung",
+          "stateActive": "Aktiver Platz"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Gruppenmitgliedschaft nicht verfügbar",
+          "incomplete_directory_read": "Unvollständiger Verzeichnisabruf",
+          "incomplete_delta": "Unvollständige Delta-Synchronisierung",
+          "incomplete_user_facts": "Unvollständige Benutzerdaten",
+          "unavailable_attribute": "Benutzerattribut nicht verfügbar",
+          "unknown_eligibility_group": "Berechtigungsgruppe nicht verfügbar",
+          "fresh_read_required": "Neuer Verzeichnisabruf erforderlich",
+          "fallback": "Unvollständige Verzeichnisdaten"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -852,9 +1162,97 @@
         "success": {
           "dismissed": "{{identity}} verworfen. Es kommt bei der nächsten Synchronisierung nicht zurück.",
           "resolvedExisting": "Warteschlangenelement {{queueItemId}} auf bestehenden Kontakt {{contactNameId}} aufgelöst.",
-          "resolvedNew": "Warteschlangenelement {{queueItemId}} durch Erstellen des Kontakts {{contactNameId}} aufgelöst."
+          "resolvedNew": "Warteschlangenelement {{queueItemId}} durch Erstellen des Kontakts {{contactNameId}} aufgelöst.",
+          "resolvedExistingNamed": "{{identity}} wurde mit {{contact}} verknüpft.",
+          "resolvedNewNamed": "Für {{identity}} wurde ein neuer Kontakt erstellt."
         },
-        "title": "Warteschlange für mehrdeutige Übereinstimmungen"
+        "title": "Warteschlange für mehrdeutige Übereinstimmungen",
+        "unnamedPerson": "Verzeichnisbenutzer",
+        "unnamedClient": "Zugeordneter Kunde",
+        "selectedContactFallback": "ausgewählter Kontakt",
+        "scopedToNamedClient": "Die Auswahl vorhandener Kontakte ist auf {{client}} beschränkt.",
+        "filters": {
+          "all": "Alle ({{count}})",
+          "conflicts": "Zuordnungskonflikte ({{count}})",
+          "access": "Ungeklärter Zugriff ({{count}})",
+          "incomplete": "Unvollständige Abgleiche ({{count}})",
+          "matches": "Kontaktzuordnungen ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Zuordnungskonflikte ({{count}})",
+            "description": "Diese Verzeichnisbenutzer erfüllten Regeln mehrerer Kunden. Die bestehende Zuordnung bleibt unverändert, bis Regeln oder Gruppenmitgliedschaften aktualisiert werden."
+          },
+          "unresolvedAccess": {
+            "title": "Ungeklärte Zugriffseinträge ({{count}})"
+          },
+          "incomplete": {
+            "title": "Unvollständige Abgleiche ({{count}})",
+            "description": "Übergreifende Portal- und Co-Managed-Aktionen, die noch ausstehen oder eine Prüfung erfordern."
+          },
+          "ambiguousMatches": {
+            "title": "Mehrdeutige Kontaktzuordnungen ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Zuordnungskonflikt",
+          "priorOwnerHeld": "Bestehende Zuordnung für {{client}} bleibt unverändert.",
+          "competingClients": "Konkurrierende Kunden und erfüllte Regeln",
+          "correction": "Passen Sie die überlappenden Kunden-Partitionsregeln oder die Gruppenmitgliedschaft bzw. Attribute des Benutzers an und führen Sie Vorschau und Synchronisierung erneut aus. Der Eintrag wird automatisch bereinigt, sobald die Zuordnung eindeutig ist."
+        },
+        "legacySeats": {
+          "badge": "Legacy-Co-Managed-Platz",
+          "stateActive": "Aktiver Platz",
+          "stateInvited": "Ausstehende Einladung",
+          "untouchedReason": "Unverändert belassen, da dieser Legacy-Platz keine verifizierte Kontaktverknüpfung besitzt. Die Entra-Synchronisierung entzieht Plätze niemals anhand der E-Mail-Adresse.",
+          "correction": "Prüfen Sie diesen Benutzer in den Co-Managed-IT-Einstellungen und verknüpfen Sie den Platz mit einem Kontakt oder entziehen Sie den Zugriff manuell."
+        },
+        "portalConflicts": {
+          "badge": "Portal-Identitätskonflikt",
+          "sources": {
+            "entraSync": "Entra-Synchronisierung",
+            "microsoftSignIn": "Microsoft-Anmeldung"
+          },
+          "reasons": {
+            "emailConflict": "Die E-Mail-Adresse wird bereits von einem anderen Konto verwendet.",
+            "oauthLinkConflict": "Die Microsoft-Anmeldeidentität ist bereits mit einem anderen Konto verknüpft.",
+            "contactConflict": "Mehrere Portalkonten sind mit diesem Kontakt verknüpft.",
+            "roleConflict": "Die konfigurierte Standard-Portalrolle konnte nicht aufgelöst werden.",
+            "signInConflict": "Die Microsoft-Anmeldedaten stimmen nicht mit dem verknüpften Kundenkontakt überein."
+          },
+          "correction": "Prüfen Sie das vorhandene Benutzerkonto und die Kundenportal-Einstellungen, um den Konflikt zu beheben, und synchronisieren Sie erneut oder lassen Sie den Benutzer die Anmeldung wiederholen."
+        },
+        "retainedExclusion": {
+          "badge": "Ausgeschlossener Kontakt aktiv belassen",
+          "explanation": "Dieser Kontakt entspricht nicht mehr dem Entra-Synchronisierungsbereich des Kunden, blieb aber gemäß Ausschlussrichtlinie aktiv.",
+          "correction": "Deaktivieren Sie den Kontakt manuell, wenn er nicht mehr aktiv sein soll, aktualisieren Sie die Kundenregeln oder verwerfen Sie diesen Hinweis."
+        },
+        "triggers": {
+          "transfer": "Übertragung",
+          "departure": "Abgang",
+          "exclusion": "Ausschluss",
+          "overlap": "Zuordnungskonflikt",
+          "join": "Beitritt",
+          "return": "Rückkehr",
+          "sameOwner": "Aktualisierung"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Manuelle Prüfung erforderlich",
+          "statusInProgress": "In Bearbeitung",
+          "statusRetrying": "Wiederholung läuft",
+          "statusPending": "Ausstehend",
+          "phaseBlock": "Alten Zugriff sperren",
+          "phaseEnable": "Neuen Zugriff aktivieren",
+          "attempts": "Versuch {{count}} von {{max}}",
+          "waitingOnBlockPhase": "Wartet auf den Abschluss der Quellzugriffs-Sperrung, bevor der Zielzugriff aktiviert wird.",
+          "nextActionManual": "Automatische Wiederholungen sind erschöpft. Prüfen Sie den Fehler, beheben Sie die Ursache und starten Sie die Synchronisierung erneut.",
+          "nextActionAutomatic": "Der Abgleich wird beim nächsten Synchronisierungslauf automatisch erneut versucht.",
+          "effects": {
+            "portalAccess": "Abgleich des Kundenportal-Zugriffs",
+            "coManagedSeat": "Abgleich des Co-Managed-Platzes",
+            "pendingLinkPromotion": "Ausstehende Aktivierung der Kontaktverknüpfung"
+          }
+        }
       },
       "settings": {
         "actions": {
@@ -873,7 +1271,6 @@
           "runInitialSync": "Initiale Synchronisation ausführen",
           "runInitialSyncRunning": "Initiale Synchronisation wird gestartet…",
           "saveFieldSync": "Feldsynchronisationssteuerung speichern",
-          "savingFieldSync": "Wird gespeichert…",
           "syncAll": "Alle Mandanten jetzt synchronisieren",
           "syncAllStarting": "Wird gestartet…"
         },
@@ -1001,7 +1398,6 @@
           "save": "Regeln speichern",
           "saveFailed": "Die Feldregeln konnten nicht gespeichert werden.",
           "saved": "Feldregeln gespeichert.",
-          "saving": "Wird gespeichert…",
           "title": "Feldregeln"
         },
         "guidedStep": {
@@ -1236,7 +1632,7 @@
             "link": "Verknüpfung",
             "match": "Zuordnung"
           },
-          "stats": "erstellt {{created}}, verknüpft {{linked}}, aktualisiert {{updated}}, mehrdeutig {{ambiguous}}, deaktiviert {{inactivated}}",
+          "stats": "erstellt {{created}}, verknüpft {{linked}}, aktualisiert {{updated}}, mehrdeutig {{ambiguous}}, deaktiviert {{inactivated}}, übersprungen {{skipped}}",
           "summaryFailed": "Kontakte mit Fehlern: {{count}}",
           "summarySkipped": "Übersprungene Bereitstellungsergebnisse: {{count}}",
           "tenantHeader": "Mandant {{tenant}} · {{status}}",
@@ -1256,11 +1652,24 @@
           "tenants": "Mandanten: {{processed}}/{{total}} · Erfolgreich: {{success}} · Fehlgeschlagen: {{failed}}",
           "timing": "Gestartet {{started}} · Abgeschlossen {{completed}}"
         },
-        "title": "Letzte Sync-Läufe"
+        "title": "Letzte Sync-Läufe",
+        "runTypes": {
+          "initial": "Erstsynchronisierung",
+          "allTenants": "Alle Mandanten",
+          "singleTenant": "Einzelner Mandant",
+          "preflight": "Vorprüfung"
+        },
+        "statuses": {
+          "queued": "In Warteschlange",
+          "running": "Läuft",
+          "completed": "Abgeschlossen",
+          "partial": "Teilweise abgeschlossen",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Übersprungen"
+        }
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Abbrechen",
           "confirmSelected": "Ausgewählte Zuordnungen bestätigen",
           "confirming": "Wird bestätigt…",
           "import": "Als neuen Kunden importieren",
@@ -1351,7 +1760,6 @@
         "invalidPattern": "Ungültiger regulärer Ausdruck.",
         "addPattern": "Muster hinzufügen",
         "remove": "Entfernen",
-        "saving": "Wird gespeichert…",
         "saveFailed": "Importfilter konnte nicht gespeichert werden.",
         "broadGroupWarning": "Dieser Filter schließt eine breite Gruppe wie „Alle Benutzer“ ein oder aus. Prüfen Sie die Auswirkungen vor dem Speichern.",
         "deactivateExcludedContacts": "Verknüpfte Kontakte deaktivieren, die durch diesen Filter ausgeschlossen werden",
@@ -1382,8 +1790,6 @@
           "refresh": "Aktualisieren",
           "resetProviders": "Google-Provider zurücksetzen",
           "resetting": "Wird zurückgesetzt…",
-          "save": "Speichern",
-          "saving": "Speichern…",
           "disconnectProviders": "Google-Anbieter trennen"
         },
         "afterSaveNotice": "Gehen Sie nach dem Speichern zu den Integrationen für eingehende E-Mails und Kalender und autorisieren Sie die Provider erneut. Bestehende Google-Provider werden nicht migriert.",
@@ -1499,7 +1905,6 @@
           "import": "Importieren",
           "importing": "Wird importiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1600,7 +2005,6 @@
           "refresh": "Unternehmen aktualisieren",
           "refreshing": "Wird aktualisiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1676,8 +2080,7 @@
         },
         "excludeOption": "Nicht importieren",
         "buttons": {
-          "save": "Layout-Zuordnung speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Layout-Zuordnung speichern"
         },
         "success": {
           "saved": "Asset-Layout-Zuordnung gespeichert."
@@ -1812,7 +2215,6 @@
           "suggest": "Aus Layout vorschlagen",
           "suggesting": "Wird vorgeschlagen...",
           "save": "Kontaktsynchronisierung speichern",
-          "saving": "Wird gespeichert...",
           "run": "Kontakte jetzt synchronisieren",
           "running": "Wird synchronisiert...",
           "clear": "Verknüpfung lösen",
@@ -1870,7 +2272,6 @@
         },
         "buttons": {
           "save": "Wissensdatenbank-Synchronisierung speichern",
-          "saving": "Wird gespeichert...",
           "run": "Wissensdatenbank jetzt synchronisieren",
           "running": "Wird synchronisiert...",
           "clear": "Verknüpfung lösen",
@@ -2031,7 +2432,6 @@
           "boundProfileLabel": "Gebundenes Profil",
           "createFirst": "Erstellen Sie zuerst ein Profil",
           "needsAttention": "Erfordert Aufmerksamkeit",
-          "saving": "Speichern…",
           "selectProfile": "Profil auswählen",
           "unbound": "Nicht gebunden",
           "noCapablePlaceholder": "No enabled profile"
@@ -2094,8 +2494,6 @@
           "displayName": "Anzeigename",
           "displayNamePlaceholder": "Acme Produktionsmandant",
           "editTitle": "Microsoft-Profil bearbeiten",
-          "saveChanges": "Änderungen speichern",
-          "saving": "Speichern…",
           "setDefault": "Dieses Profil als Standard-Microsoft-Profil festlegen",
           "setDefaultHelp": "Standardprofile stehen für Profilverwaltungs-Workflows und migrations­sichere Metadaten zur Verfügung, jedoch nicht für das Consumer-Routing.",
           "storedSecretHint": "Gespeichertes Secret: {{secret}}. Lassen Sie dieses Feld leer, um es unverändert zu lassen.",
@@ -2232,7 +2630,6 @@
           "reconnect": "QuickBooks erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "QuickBooks-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen"
         },
@@ -2397,7 +2794,6 @@
         "depositAccount": "Einzahlungskonto",
         "makeDefault": "Als Standard festlegen",
         "noDefault": "Kein Standard",
-        "saving": "Speichern…",
         "undepositedFunds": "Nicht eingezahlte Mittel (Standard)",
         "catalogLoadError": "Die Konfigurationsoptionen für die QuickBooks-Synchronisierung konnten nicht geladen werden.",
         "healthCardTitleProvider": "{{provider}}-Synchronisierungsstatus",
@@ -2486,7 +2882,8 @@
           "unmappedTax": "Steuercode nicht zugeordnet",
           "skuConflict": "SKU-Konflikt",
           "nameCollision": "Name bereits zugeordnet",
-          "categorySkipped": "Kategorie (nicht importiert)"
+          "categorySkipped": "Kategorie (nicht importiert)",
+          "sharedItemMapping": "Von mehreren Diensten gemeinsam genutzt"
         },
         "result": {
           "summary": "Import abgeschlossen: {{created}} erstellt, {{updated}} aktualisiert, {{linked}} verknüpft, {{skipped}} übersprungen.",
@@ -2495,6 +2892,24 @@
         "errors": {
           "previewFailed": "Die Importvorschau konnte nicht geladen werden.",
           "executeFailed": "Der Import ist fehlgeschlagen."
+        },
+        "fields": {
+          "serviceName": "Name",
+          "defaultRate": "Satz",
+          "sku": "SKU",
+          "description": "Beschreibung",
+          "cost": "Kosten",
+          "isActive": "Aktiv"
+        },
+        "values": {
+          "yes": "Ja",
+          "no": "Nein"
+        },
+        "itemTypes": {
+          "service": "Dienst",
+          "inventory": "Lagerartikel",
+          "nonInventory": "Nicht-Lagerartikel",
+          "category": "Kategorie"
         }
       },
       "taxCodes": {
@@ -2504,6 +2919,75 @@
         "pseudo": {
           "nonTaxable": "NON — nicht steuerpflichtig",
           "taxable": "TAX — steuerpflichtig (Automated Sales Tax bestimmt den Satz)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Prüfen Sie Ihre Alga-Kunden und verknüpfen Sie sie mit den entsprechenden QuickBooks-Kunden. Exakte Treffer können gesammelt übernommen werden; ungefähre Treffer müssen einzeln bestätigt werden; alles andere kann manuell verknüpft oder bei Bedarf in QuickBooks erstellt werden."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Historische Treffer konnten nicht geladen werden.",
+            "backfillFailed": "Backfill fehlgeschlagen.",
+            "linkFailed": "Rechnungen konnten nicht verknüpft werden."
+          },
+          "description": "Gleichen Sie historische QuickBooks-Rechnungen anhand von Belegnummer und Gesamtbetrag mit Alga-Rechnungen ab. Gefundene Rechnungen werden verknüpft — nicht exportiert —, damit Ihre Bücher sauber bleiben. Keine Treffer sind ein normales Ergebnis, wenn Ihre Alga-Rechnungsnummern von denen in QuickBooks abweichen.",
+          "windowStart": "Beginn des Verlaufszeitraums (optional)",
+          "load": "Treffer laden",
+          "reload": "Neu laden",
+          "confidentTitle": "Sichere Treffer ({{count}})",
+          "linked_one": "{{count}} Rechnung verknüpft",
+          "linked_other": "{{count}} Rechnungen verknüpft",
+          "linking": "Wird verknüpft…",
+          "linkAll": "Alle {{count}} verknüpfen",
+          "noConfident": "Keine sicheren Treffer gefunden. Das ist normal, wenn sich die Rechnungsnummern in Alga und QuickBooks unterscheiden.",
+          "columns": {
+            "algaNumber": "Alga-Nr.",
+            "qboNumber": "QBO-Belegnr.",
+            "total": "Gesamt",
+            "reason": "Grund"
+          },
+          "backfillLabel": "Zahlungsstatus verknüpfter Rechnungen nachladen (empfohlen)",
+          "backfilling": "Zahlungsstatus wird nachgeladen…",
+          "backfillComplete_one": "Zahlungsstatus nachgeladen: {{applied}} angerechnet, {{alreadyPaid}} bereits bezahlt, {{count}} Fehler.",
+          "backfillComplete_other": "Zahlungsstatus nachgeladen: {{applied}} angerechnet, {{alreadyPaid}} bereits bezahlt, {{count}} Fehler.",
+          "reviewTitle": "Prüfung erforderlich ({{count}}) — nicht automatisch verknüpft",
+          "reviewDescription": "Diese Kandidaten haben mehrdeutige Treffer. Prüfen Sie sie manuell in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Mehrere QuickBooks-Rechnungen verwenden diese Nummer",
+            "totalMismatch": "Summen stimmen nicht überein",
+            "customerMismatch": "Kunden stimmen nicht überein",
+            "other": "Manuelle Prüfung erforderlich"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Der Assistent konnte nicht abgeschlossen werden.",
+          "description": "Legen Sie einen Stichtag für den Go-live fest. Nur Rechnungen, die an oder nach diesem Datum finalisiert werden, werden automatisch nach QuickBooks exportiert. Frühere Rechnungen werden weiterhin nur manuell exportiert.",
+          "startDate": "Startdatum der automatischen Synchronisierung",
+          "startDateHelp": "Nur Rechnungen, die an oder nach diesem Datum finalisiert werden, werden automatisch exportiert.",
+          "enableAutoSync": "Automatische Synchronisierung aktivieren",
+          "enableAutoSyncHelp": "Wenn aktiviert, werden Rechnungen, Zahlungen und Gutschriften ab sofort alle 15 Minuten mit QuickBooks synchronisiert. Lassen Sie die Option deaktiviert, um zuerst die Einstellungen zu prüfen — Sie können sie jederzeit im QuickBooks-Einstellungsbereich einschalten.",
+          "complete": "Einrichtung abschließen"
+        },
+        "done": {
+          "title": "Einrichtung abgeschlossen",
+          "description": "Ihre QuickBooks-Integration ist konfiguriert. Kundenzuordnungen, Verknüpfungen historischer Rechnungen und Ihr Go-live-Stichtag sind eingerichtet.",
+          "rerun": "Assistent erneut ausführen"
+        },
+        "steps": {
+          "customers": "Kunden",
+          "history": "Verlauf",
+          "items": "Produkte und Services",
+          "goLive": "Go-live"
+        },
+        "title": "QuickBooks-Abgleichassistent",
+        "description": "Ordnen Sie Kunden zu, verknüpfen Sie historische Rechnungen und legen Sie Ihren Go-live-Stichtag fest.",
+        "entry": {
+          "title": "Abgleichassistenten ausführen",
+          "description": "Ordnen Sie vor der ersten Synchronisierung Kunden zu, verknüpfen Sie historische Rechnungen und legen Sie Ihren Go-live-Stichtag fest.",
+          "run": "Einrichtungsassistenten ausführen",
+          "completed": "Abgleichassistent abgeschlossen am {{date}}",
+          "rerun": "Abgleichassistenten erneut ausführen"
         }
       }
     },
@@ -2525,8 +3009,7 @@
           "moveUp": "Nach oben verschieben",
           "savePolling": "Abfrageeinstellungen speichern",
           "saveRule": "Regel speichern",
-          "saveWindow": "Fenster speichern",
-          "saving": "Wird gespeichert…"
+          "saveWindow": "Fenster speichern"
         },
         "days": {
           "sun": "So",
@@ -2749,7 +3232,6 @@
           "clientSecretPlaceholder": "Geben Sie Ihr NinjaOne Client Secret ein",
           "clientSecretUpdatePlaceholder": "Neues Secret eingeben, um zu aktualisieren",
           "secretMaskedLabel": "Schlüssel",
-          "saving": "Wird gespeichert...",
           "save": "Anmeldedaten speichern"
         },
         "region": {
@@ -2860,8 +3342,6 @@
           "ingestSoftware": "Software erfassen",
           "ingesting": "Wird erfasst...",
           "refresh": "Aktualisieren",
-          "save": "Speichern",
-          "saving": "Speichern...",
           "syncAlerts": "Alarme synchronisieren",
           "syncClients": "Kunden synchronisieren",
           "syncDevices": "Geräte synchronisieren",
@@ -3106,8 +3586,6 @@
         "actions": {
           "disconnect": "Trennen",
           "refresh": "Aktualisieren",
-          "saving": "Speichern...",
-          "save": "Speichern",
           "testing": "Wird getestet...",
           "testConnection": "Verbindung testen",
           "disconnecting": "Wird getrennt...",
@@ -3574,8 +4052,7 @@
           "ingestEscalationsHelp": "Eskalationen verwenden dieselben Board-, Kategorie-, Prioritätszuordnungs- und Auto-Schließen-Einstellungen wie Vorfälle. Eine Eskalation, die mehrere Organisationen betrifft, erstellt ein Ticket pro Organisation.",
           "closedStatus": "Status für geschlossene Tickets",
           "selectStatus": "Status auswählen",
-          "save": "Routing-Konfiguration speichern",
-          "saving": "Wird gespeichert…"
+          "save": "Routing-Konfiguration speichern"
         },
         "messages": {
           "connected": "Mit dem Huntress-Konto \"{{account}}\" verbunden. Vervollständigen Sie die Routing-Konfiguration unten, um mit der Ticketerstellung zu beginnen.",
@@ -3641,8 +4118,7 @@
         "lastAnySyncNever": "Es wurde noch keine Gerätesynchronisierung jeglicher Art ausgeführt.",
         "lastSyncError": "Die letzte Synchronisierung ist fehlgeschlagen: {{error}}",
         "actions": {
-          "save": "Synchronisierungszeitplan speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Synchronisierungszeitplan speichern"
         },
         "success": {
           "saved": "Zeitplan für die Gerätesynchronisierung gespeichert. Der Scheduler wendet ihn innerhalb weniger Minuten an."
@@ -3943,7 +4419,6 @@
           "resetChallenge": "Challenge zurücksetzen",
           "revoke": "Widerrufen",
           "saveDomains": "Domänen speichern",
-          "saving": "Speichern…",
           "verify": "Verifizieren"
         },
         "addDomainLabel": "Anmeldedomäne hinzufügen",
@@ -4031,9 +4506,7 @@
             "description": "Für Kunden sichtbare Antwort-Schnellaktionen zulassen.",
             "label": "Auf Kontakt antworten"
           },
-          "saveChanges": "Änderungen speichern",
           "saveDraft": "Entwurf speichern",
-          "saving": "Speichern...",
           "teamsActive": "Teams aktiv",
           "changeStatus": {
             "label": "Status ändern",
@@ -4673,7 +5146,6 @@
           "reconnect": "Xero erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "Xero-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen",
           "disconnectAll": "Alle Xero-Organisationen trennen",
@@ -5168,6 +5640,173 @@
           "nonInventory": "Nicht-Lagerartikel",
           "inventory": "Lagerartikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Die Salesbuildr-Integration ist in der Enterprise Edition verfügbar."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sendet Kunden, Kontakte, Produkte mit Preisen und Bestände an Ihr Salesbuildr-Konto. Außer zum Abgleich von Datensätzen wird nichts zurückgelesen.",
+      "loading": "Salesbuildr-Einstellungen werden geladen...",
+      "connection": {
+        "active": "Verbunden",
+        "inactive": "Nicht verbunden",
+        "host": "Salesbuildr-Adresse",
+        "hostHelp": "Ihre Salesbuildr-Adresse, zum Beispiel https://yourcompany.salesbuildr.com, oder https://yourcompany.eu1-salesbuildr.com für EU-Konten. Sie können auch die API-Adresse einfügen, die auf /public-api endet.",
+        "apiKey": "API-Schlüssel",
+        "apiKeyStored": "Ein Schlüssel ist gespeichert. Geben Sie einen neuen ein, um ihn zu ersetzen.",
+        "apiKeyHelp": "Erstellen Sie in Salesbuildr einen Schlüssel für die öffentliche API. Er wird als Geheimnis gespeichert und nie wieder angezeigt.",
+        "saved": "Verbindung gespeichert. Testen Sie sie, um die Integration einzuschalten.",
+        "test": "Verbindung testen",
+        "tested": "Verbunden. AlgaPSA sucht jetzt nach passenden Datensätzen.",
+        "disconnect": "Trennen",
+        "disconnected": "Die Verbindung zu Salesbuildr ist getrennt.",
+        "disconnectTitle": "Verbindung zu Salesbuildr trennen?",
+        "disconnectMessage": "Der API-Schlüssel wird gelöscht und die Synchronisierung endet. Datensätze in Salesbuildr bleiben unverändert. Die Verknüpfungen bleiben erhalten, falls Sie dasselbe Konto erneut verbinden."
+      },
+      "phases": {
+        "client": "Firmen",
+        "contact": "Kontakte",
+        "service": "Produkte",
+        "stock": "Bestand"
+      },
+      "status": {
+        "title": "Synchronisierungsstatus",
+        "running": "Eine Synchronisierung läuft oder beginnt in Kürze.",
+        "lastRun": "Letzter Lauf {{time}}: {{result}}",
+        "never": "Es wurde noch keine Synchronisierung ausgeführt.",
+        "syncNow": "Jetzt synchronisieren",
+        "queued": "Die Synchronisierung beginnt in Kürze.",
+        "partialHelp": "Der letzte Lauf wurde vorzeitig beendet, meist wegen des Anfragelimits von Salesbuildr. Der nächste Lauf setzt dort fort.",
+        "states": {
+          "idle": "nicht gestartet",
+          "running": "läuft",
+          "completed": "abgeschlossen",
+          "partial": "teilweise abgeschlossen",
+          "failed": "fehlgeschlagen"
+        },
+        "outcomes": {
+          "ok": "Abgeschlossen",
+          "partial": "Teilweise abgeschlossen",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Nicht ausgeführt"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Ergebnis",
+          "checked": "Geprüft",
+          "sent": "Gesendet",
+          "attention": "Zu prüfen",
+          "finished": "Beendet"
+        }
+      },
+      "setup": {
+        "help": "Prüfen Sie zuerst die Treffer unten. In Salesbuildr wird nichts erstellt oder geändert, bis Sie die Einrichtung abschließen.",
+        "finish": "Einrichtung abschließen",
+        "finished": "Die Einrichtung ist abgeschlossen. Die erste vollständige Synchronisierung beginnt in Kürze.",
+        "finishTitle": "Einrichtung abschließen und synchronisieren?",
+        "finishMessage": "AlgaPSA erstellt neue Datensätze in Salesbuildr ({{create}}) und aktualisiert die verknüpften. Noch nicht geprüfte Treffer ({{review}}) werden erst gesendet, wenn Sie entschieden haben."
+      },
+      "settings": {
+        "title": "Synchronisierungseinstellungen",
+        "description": "Was an Salesbuildr gesendet wird und wie oft.",
+        "interval": "Synchronisieren alle",
+        "intervalOption": "{{minutes}} Minuten",
+        "defaultCategory": "Standardkategorie in Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr benötigt für jedes neue Produkt eine Kategorie. Laden Sie die Liste, um eine auszuwählen, und optional eine andere je AlgaPSA-Kategorie.",
+        "noCategory": "Keine Standardkategorie",
+        "useDefault": "Standardkategorie verwenden",
+        "loadCategories": "Kategorien laden",
+        "includeServices": "Auch Dienste senden",
+        "includeServicesHelp": "Dienste werden als Produkte gesendet. Dienste mit Festpreis werden als monatlich gekennzeichnet.",
+        "stock": "Bestände senden",
+        "stockHelp": "Für Produkte mit Bestandsführung. Reservierter und zurückgehaltener Bestand zählt nicht, ebenso wenig Bestand, der für einen Kunden gelagert wird.",
+        "mode": "So wird der Bestand gesendet",
+        "modeTotal": "Eine Summe für die ausgewählten Standorte",
+        "modePerLocation": "Getrennt für jeden Standort",
+        "locationIdsHelp": "Salesbuildr listet seine Standorte nicht auf. Fragen Sie Salesbuildr nach der ID jedes Standorts. Standorte ohne ID werden nicht gesendet.",
+        "locationIdPlaceholder": "Standort-ID in Salesbuildr",
+        "save": "Einstellungen speichern",
+        "saved": "Einstellungen gespeichert."
+      },
+      "records": {
+        "title": "Datensatzzuordnung",
+        "description": "Wie AlgaPSA-Datensätze mit Salesbuildr verknüpft sind. Änderungen gelten ab der nächsten Synchronisierung.",
+        "counts": "Verknüpft: {{linked}} · Wartet auf Versand: {{pending}} · Zu prüfen: {{review}} · Probleme: {{failed}} · Ausgeschlossen: {{excluded}}",
+        "search": "Nach Name suchen",
+        "empty": "Keine passenden Datensätze.",
+        "companyNumberNote": "Salesbuildr verlangt eine Firmennummer und zeigt die aktuelle nicht an. Beim Verknüpfen einer Firma wird ihre Nummer durch eine aus AlgaPSA ersetzt.",
+        "confirmAll": "Alle eindeutigen Treffer bestätigen",
+        "confirmedCount": "Bestätigte Treffer: {{confirmed}}.",
+        "saved": "Gespeichert. Gilt ab der nächsten Synchronisierung.",
+        "filters": {
+          "all": "Alle Datensätze",
+          "review": "Zu prüfen",
+          "pending": "Wartet auf Versand",
+          "linked": "Verknüpft",
+          "attention": "Probleme",
+          "excluded": "Ausgeschlossen"
+        },
+        "columns": {
+          "name": "AlgaPSA-Datensatz",
+          "match": "Salesbuildr-Datensatz",
+          "status": "Status",
+          "actions": "Aktionen"
+        },
+        "statuses": {
+          "proposed": "Treffer prüfen",
+          "create": "Wird erstellt",
+          "confirmed": "Wird verknüpft",
+          "excluded": "Ausgeschlossen",
+          "synced": "Synchronisiert",
+          "error": "Mit Problem",
+          "inactive": "In Salesbuildr inaktiv"
+        },
+        "actions": {
+          "confirm": "Bestätigen",
+          "create": "In Salesbuildr erstellen",
+          "exclude": "Ausschließen",
+          "include": "Wieder einschließen",
+          "change": "Anderen auswählen",
+          "retry": "Erneut versuchen"
+        },
+        "issues": {
+          "no_price": "Heute gilt kein Preis in Ihrer Standardwährung, daher wird das Produkt nicht angeboten.",
+          "no_category": "Wählen Sie eine Standardkategorie in Salesbuildr, bevor dieses Produkt erstellt werden kann."
+        },
+        "stockIssues": {
+          "no_cost": "Der Bestand wird nicht gesendet: Das Produkt hat keine Kosten in Ihrer Standardwährung.",
+          "rejected": "Salesbuildr hat die Bestandsaktualisierung abgelehnt. Sie wird bei der nächsten Synchronisierung erneut versucht."
+        },
+        "dialog": {
+          "title": "{{name}} verknüpfen",
+          "help": "Suchen Sie in Salesbuildr und wählen Sie den Datensatz, mit dem dieser verknüpft werden soll.",
+          "search": "In Salesbuildr suchen",
+          "noResults": "Nichts gefunden.",
+          "select": "Verknüpfen"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr ist noch nicht eingerichtet.",
+        "invalid_host": "Geben Sie eine Adresse wie https://yourcompany.salesbuildr.com oder https://yourcompany.eu1-salesbuildr.com ein.",
+        "invalid_settings": "Diese Einstellungen sind ungültig. Prüfen Sie, ob mindestens ein Lagerstandort ausgewählt ist.",
+        "missing_api_key": "Geben Sie den Salesbuildr-API-Schlüssel ein. Eine andere Adresse benötigt einen eigenen Schlüssel.",
+        "unauthorized": "Salesbuildr hat den API-Schlüssel abgelehnt.",
+        "forbidden": "Sie haben dafür keine Berechtigung, oder dem API-Schlüssel fehlt der Zugriff.",
+        "not_found": "Der Datensatz ist in Salesbuildr nicht mehr vorhanden.",
+        "rate_limited": "Salesbuildr begrenzt die Anfragen. Versuchen Sie es in einigen Minuten erneut.",
+        "rejected": "Salesbuildr hat den Datensatz abgelehnt.",
+        "unavailable": "Salesbuildr war nicht erreichbar.",
+        "address_refused": "Die Salesbuildr-Adresse führt nicht zu einer öffentlichen Internetadresse.",
+        "bad_response": "Salesbuildr hat eine Antwort gesendet, die AlgaPSA nicht lesen konnte.",
+        "conflict": "Dieser Salesbuildr-Datensatz ist bereits mit einem anderen Datensatz verknüpft.",
+        "already_running": "Eine Synchronisierung läuft noch. Versuchen Sie es erneut, wenn sie beendet ist.",
+        "configuration_changed": "Die Verbindung wurde während des Tests geändert. Testen Sie sie erneut.",
+        "inactive": "Testen Sie zuerst die Verbindung.",
+        "tier": "Für Salesbuildr ist der Pro-Tarif erforderlich.",
+        "cancelled": "Die Anfrage wurde abgebrochen.",
+        "internal": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
       }
     }
   },

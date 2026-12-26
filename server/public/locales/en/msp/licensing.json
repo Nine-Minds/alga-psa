@@ -1,28 +1,28 @@
 {
   "reduceModal": {
-    "title": "Reduce Licenses",
+    "title": "Reduce licenses",
     "enterpriseOnly": "This feature is only available in Pro."
   },
   "purchaseForm": {
-    "title": "License Purchase",
+    "title": "License purchase",
     "enterpriseOnlyHosted": "License purchasing is available in Pro for hosted deployments.",
     "communityEditionUnlimited": "Self-hosted Community Edition has unlimited users at no additional cost."
   },
   "purchasePage": {
-    "title": "Purchase Licenses",
+    "title": "Purchase licenses",
     "description": "Add more user licenses to your AlgaPSA account",
     "communityEditionDescription": "Self-hosted Community Edition has unlimited users with no license restrictions or additional costs."
   },
   "purchaseSuccess": {
     "unlimitedLicenses": "Unlimited",
-    "metaTitle": "Purchase Success",
-    "scheduledTitle": "Change Scheduled Successfully!",
-    "updatedTitle": "Update Successful!",
+    "metaTitle": "Purchase success",
+    "scheduledTitle": "Change scheduled successfully!",
+    "updatedTitle": "Update successful!",
     "scheduledDescription": "Your license change has been scheduled and will take effect at the end of your current billing period.",
     "updatedDescription": "Your license update has been processed successfully!",
     "loadingSubscriptionDetails": "Loading subscription details...",
     "updatingLicenseCount": "Updating license count...",
-    "licenseInformation": "License Information",
+    "licenseInformation": "License information",
     "youNowHave": "You now have",
     "totalLicenses": "total licenses",
     "changeEffective": "Change effective",
@@ -34,17 +34,17 @@
     },
     "updatedSteps": {
       "activeReady": "Your licenses are now active and ready to use",
-      "createUsers": "You can create new users immediately from User Management",
+      "createUsers": "You can create new users immediately from User management",
       "invoiceProrated": "Your next invoice will include the prorated charges"
     },
-    "sessionDetails": "Session Details (for support)",
+    "sessionDetails": "Session details (for support)",
     "sessionId": "Session ID:",
-    "goToAccountManagement": "Go to Account Management",
+    "goToAccountManagement": "Go to Account management",
     "enterpriseOnly": "This feature is available in Pro only.",
     "backToUsers": "Back to Users"
   },
   "subscriptionForm": {
-    "title": "Manage License Subscription",
+    "title": "Manage license subscription",
     "errors": {
       "loadPricing": "Failed to load pricing",
       "loadLicenseInformation": "Failed to load license information",
@@ -53,32 +53,32 @@
       "missingCheckoutSessionData": "Missing checkout session data"
     },
     "checkout": {
-      "title": "Complete Your Purchase",
+      "title": "Complete your purchase",
       "summary": "You are purchasing {{quantity}} {{licenseLabel}} at {{price}} per license per {{interval}}.",
       "total": "Total: {{total}}/{{interval}}",
       "cancel": "Cancel"
     },
     "confirmation": {
-      "title": "Confirm License Update",
+      "title": "Confirm license update",
       "increaseDescription": "Review the details of your license increase before confirming.",
-      "currentMonthlyCost": "Current Monthly Cost",
-      "currentLicenseCount": "Current License Count",
-      "newMonthlyCost": "New Monthly Cost",
-      "newLicenseCount": "New License Count",
-      "monthlyIncrease": "Monthly Increase",
-      "paymentMethod": "Payment Method",
+      "currentMonthlyCost": "Current monthly cost",
+      "currentLicenseCount": "Current license count",
+      "newMonthlyCost": "New monthly cost",
+      "newLicenseCount": "New license count",
+      "monthlyIncrease": "Monthly increase",
+      "paymentMethod": "Payment method",
       "changePaymentMethod": "Change",
       "immediateChargeTitle": "Immediate charge",
       "immediateChargeDescription": "You will be charged {{amountDue}} now for the prorated amount.",
       "prorationDescription": "Proration: {{amount}} for the remainder of this billing period",
       "cancel": "Cancel",
-      "confirmPayNow": "Confirm & Pay Now",
+      "confirmPayNow": "Confirm & pay now",
       "confirm": "Confirm",
       "trialTitle": "No charge during your trial",
       "trialDescription": "Your trial continues as before. Billing starts at {{amount}} on {{date}}."
     },
     "usage": {
-      "title": "Current License Usage",
+      "title": "Current license usage",
       "licensesUsed": "licenses used"
     },
     "fields": {
@@ -93,13 +93,13 @@
       "newTotal": "New total:"
     },
     "actions": {
-      "creatingCheckout": "Creating Checkout...",
+      "creatingCheckout": "Creating checkout...",
       "addLicenses": "Add {{count}} {{licenseLabel}}"
     },
     "info": {
       "increasingImmediate": "Increasing licenses: Immediate access with prorated charge",
       "billedMonthly": "Licenses are billed monthly and can be canceled anytime",
-      "addsToTotal": "Licenses are added to your current total. To reduce licenses, visit Account Management."
+      "addsToTotal": "Licenses are added to your current total. To reduce licenses, visit Account management."
     },
     "solo": {
       "title": "Solo includes one user",
@@ -113,25 +113,25 @@
     }
   },
   "removalModal": {
-    "title": "Remove Licenses",
+    "title": "Remove licenses",
     "description": "Remove licenses from your account. Changes will take effect at the end of your current billing period.",
     "stats": {
-      "currentLicenses": "Current Licenses",
-      "activeUsers": "Active Users"
+      "currentLicenses": "Current licenses",
+      "activeUsers": "Active users"
     },
     "fields": {
-      "newLicenseCount": "New License Count",
+      "newLicenseCount": "New license count",
       "minimum": "Minimum: {{count}} (to accommodate all active users)"
     },
     "validation": {
       "positiveInteger": "License quantity must be a positive integer (minimum 1)",
-      "useAddFlow": "Use the \"Add Licenses\" flow to increase licenses",
+      "useAddFlow": "Use the \"Add licenses\" flow to increase licenses",
       "deactivateUsers": "You have {{activeUsers}} active users. Please deactivate {{usersToDeactivate}} {{userLabel}} first."
     },
     "actions": {
-      "goToUserManagement": "Go to User Management",
-      "reviewRemoval": "Review Removal",
-      "confirmRemoval": "Confirm Removal"
+      "goToUserManagement": "Go to User management",
+      "reviewRemoval": "Review removal",
+      "confirmRemoval": "Confirm removal"
     },
     "scheduled": {
       "title": "Removal will be scheduled",
@@ -140,11 +140,11 @@
     },
     "confirmation": {
       "description": "Please review and confirm your license removal:",
-      "currentMonthlyCost": "Current Monthly Cost",
-      "currentLicenseCount": "Current License Count",
-      "newMonthlyCost": "New Monthly Cost",
-      "newLicenseCount": "New License Count",
-      "monthlySavings": "Monthly Savings",
+      "currentMonthlyCost": "Current monthly cost",
+      "currentLicenseCount": "Current license count",
+      "newMonthlyCost": "New monthly cost",
+      "newLicenseCount": "New license count",
+      "monthlySavings": "Monthly savings",
       "creditNotice": "Changes will take effect at the end of your current billing period. You'll receive a prorated credit on your next invoice."
     },
     "errors": {
@@ -170,11 +170,11 @@
     }
   },
   "workflowDesigner": {
-    "enterpriseHeading": "Pro Feature",
+    "enterpriseHeading": "Pro feature",
     "unavailable": "Workflow designer requires Pro. Please upgrade to access this feature."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio is not available in this edition. (runId: {{runId}})"
+    "unavailable": "Workflow run studio is not available in this edition. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "AI data sharing",
@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "License",
-    "eyebrow": "Appliance licensing",
     "title": "License",
     "subtitle": "Manage the feature tier for this self-hosted appliance.",
     "notSelfHost": {
@@ -455,7 +454,7 @@
       "error": {
         "operationConflict": "This request was already sent with different details. Refresh and start again.",
         "trialClaimUnavailable": "This trial is already in use or was started for another client. Refresh and try again.",
-        "trialSponsorNotEligible": "This workspace is not eligible for a Seat trial. Check the account's plan and billing status.",
+        "trialSponsorNotEligible": "This workspace is not eligible for a seat trial. Check the account's plan and billing status.",
         "invalidSeats": "Enter a whole number of seats, at least 1.",
         "invalidInvitation": "Choose a contact to invite.",
         "contactNotFound": "This contact is no longer available. Choose another contact.",
@@ -630,7 +629,7 @@
       "inconsistentHint": "A co-managed setup for this client points to a workspace record that belongs to a different client. Nothing can be managed or set up here until support corrects the record.",
       "invitation": "Administrator invitation",
       "notEnabled": "Co-managed IT not enabled",
-      "notEnabledTrialEnables": "Co-managed IT is not enabled yet. Starting the free 15-day Seat trial enables it for this client.",
+      "notEnabledTrialEnables": "Co-managed IT is not enabled yet. Starting the free 15-day seat trial enables it for this client.",
       "progress": "Setup progress",
       "provisioningHint": "Reserved seats stay held until setup completes or cleanup is acknowledged.",
       "relationship": "Relationship",
@@ -777,7 +776,7 @@
     "refreshStatus": "Refresh status",
     "previewError": "Could not price this change. Refresh and try again.",
     "billingCustomerUnlinked": "We could not verify a Stripe billing account for this workspace. Contact support to have it linked.",
-    "proSubscriptionRequired": "Co-managed seats require a current Pro subscription. Check your subscription in Account Management.",
+    "proSubscriptionRequired": "Co-managed seats require a current Pro subscription. Check your subscription in Account management.",
     "offerPaused": "New seat purchases are paused. Contact your account manager for an update.",
     "offerMisconfigured": "The co-managed seat offer is not configured correctly. Contact support for help.",
     "offerTemporarilyUnavailable": "Pricing is temporarily unavailable. Please try again shortly.",
@@ -818,7 +817,7 @@
       "description": "See who can access what, and manage delegated administration.",
       "effective": "Effective access",
       "empty": "There are no co-managed workspaces to administer.",
-      "heading": "Co-Managed Administration",
+      "heading": "Co-managed administration",
       "loadError": "Could not load co-managed workspaces.",
       "workspace": "Workspace"
     },
@@ -828,7 +827,7 @@
       "description": "Tickets your co-managed customers have shared with you.",
       "empty": "No customer tickets are shared with you right now.",
       "entered": "Entered",
-      "heading": "Customer Tickets",
+      "heading": "Customer tickets",
       "loadError": "Could not load customer tickets.",
       "next": "Next",
       "number": "Ticket",
@@ -836,7 +835,7 @@
       "priority": "Priority",
       "status": "Status",
       "titleColumn": "Title",
-      "title": "Customer Tickets",
+      "title": "Customer tickets",
       "view": "View",
       "columns": "Columns",
       "density": "Density",
@@ -846,7 +845,7 @@
       "share": "Share",
       "clearSignal": "Clear",
       "unavailable": "This view is not available for your account yet.",
-      "allTickets": "All Tickets",
+      "allTickets": "All tickets",
       "signals": {
         "escalatedUnassigned": "Escalated, unassigned",
         "awaitingReply": "Awaiting your reply"
@@ -871,7 +870,15 @@
       "target": "Record",
       "technician": "Technician",
       "unavailable": "No longer available",
-      "userProfile": "User profile"
+      "userProfile": "User profile",
+      "fields": {
+        "board_name": "Board name",
+        "description": "Description",
+        "enable_live_ticket_timer": "Live ticket timer",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "timezone": "Time zone"
+      }
     },
     "policy": {
       "access": "Access",
@@ -919,7 +926,6 @@
       "role": "Role",
       "saved": "Saved.",
       "saveError": "Could not save. Reload and try again.",
-      "save": "Save",
       "search": "Search",
       "shareTitle": "What you share",
       "team": "team",
@@ -931,10 +937,24 @@
       "viewOnly": "View only",
       "visibility": "Ticket visibility",
       "whyTitle": "Why can't someone see this?",
-      "readOnly": "You can view this configuration but not change it."
+      "readOnly": "You can view this configuration but not change it.",
+      "reasons": {
+        "relationship_not_active": "The relationship is not active.",
+        "workspace_unavailable": "One of the workspaces is unavailable.",
+        "no_staff_assignment": "This person is not assigned to the customer.",
+        "no_customer_grant": "The customer has not shared this board.",
+        "grant_dormant_escalation_only": "The customer only shares individual tickets they escalate; board sharing is dormant.",
+        "home_permission_denied": "This person lacks the ticket permission in your workspace."
+      },
+      "layers": {
+        "lifecycle": "Relationship",
+        "staff": "Assignment",
+        "grant": "Customer grant",
+        "home": "Your permissions"
+      }
     },
     "sharedTasks": {
-      "link": "Shared Tasks",
+      "link": "Shared tasks",
       "task": "Task",
       "project": "Project",
       "organization": "Organization",
@@ -946,7 +966,7 @@
       "filterMe": "Assigned to me",
       "filterTeams": "Assigned to my teams",
       "filterAny": "All shared tasks",
-      "heading": "Shared Tasks",
+      "heading": "Shared tasks",
       "description": "Tasks on projects your co-managed customers have shared with you.",
       "loadError": "Could not load shared tasks.",
       "filter": "Show",
@@ -980,14 +1000,13 @@
       "changeUpdated": "{{field}} updated",
       "history": "History",
       "historyError": "Could not load the history.",
-      "historyEmpty": "No changes have been made from Shared Tasks yet.",
+      "historyEmpty": "No changes have been made from Shared tasks yet.",
       "taskHeading": "Shared task",
       "noReference": "You can edit this task once it is assigned to you or your team. If you cannot assign it, it is not available to you.",
       "conflict": "This task changed since you opened it, so your edit was not saved.",
       "reloadLatest": "Reload latest",
       "rejected": "This task could not be saved.",
-      "saved": "Saved.",
-      "save": "Save"
+      "saved": "Saved."
     },
     "section": {
       "title": "Co-managed",
@@ -1008,7 +1027,6 @@
       "note": "Handoff note",
       "noteAudience": "Visible to authorized IT staff in both organizations. This note is not sent to requesters.",
       "uncertain": "The result could not be confirmed. Retry the same request, or reload to check the current ticket before making another change.",
-      "saving": "Saving…",
       "retry": "Retry",
       "reload": "Reload current state",
       "cancel": "Cancel",
@@ -1334,8 +1352,7 @@
     "trialSeatsNote": "Your free-trial seat is extra and not counted here."
   },
   "common": {
-    "cancel": "Cancel",
-    "save": "Save"
+    "cancel": "Cancel"
   },
   "billingErrors": {
     "customerUnverified": "We could not verify the billing account for this workspace, so billing changes are paused. Trying again will not help: our support team needs to verify and link the account.",

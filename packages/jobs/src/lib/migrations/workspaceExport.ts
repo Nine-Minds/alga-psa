@@ -1,7 +1,10 @@
 import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
-import { declareUncarriedData, notCarriedId } from './workspaceTableCoverage';
-import { jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
+import { declareUncarriedData } from './workspaceTableCoverage';
+import { notCarriedId, statedId } from './transferBlockers';
+import { LOOKED_UP_TARGETS, jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
+import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
+import { ownRows } from './ownRows';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { readPricing } from './workspacePricing';
@@ -15,14 +18,14 @@ export {
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
 import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
-import { withoutProducts } from './exportMemory';
+import { LAYOUT_CHOICES, builtInLayoutCodes } from './layoutChoices';
 
 export const workspaceId = (entity: string, id: unknown): string => {
   const prefix: Record<string, string> = { organizations: 'org-', contacts: 'contact-', locations: 'loc-', tickets: 'ticket-', ticket_comments: 'comment-', assets: 'asset-' };
@@ -215,6 +218,8 @@ export type WorkspaceExclusionCode =
   | 'CONTENT_TOO_LARGE'
   /** The record travels; one text value was cut at the format's limit. */
   | 'TEXT_SHORTENED'
+  /** Folders of a record that is gone or that is not in the export. */
+  | 'FOLDER_OWNER_UNAVAILABLE'
   /** A business area AMP has no entity for; `entity` names the area. */
   | 'RECORDS_NOT_CARRIED'
   /** The records travel; `fields` lists the kinds of detail they travel without. */
@@ -242,7 +247,8 @@ export interface WorkspaceExportSignals {
 const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
   services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
-    'available_from_package_record_id', 'available_from', 'available_requested_active', 'sku', 'unit_code', 'cost_minor', 'cost_currency_code'],
+    'available_from_package_record_id', 'available_from', 'available_requested_active', 'sku', 'unit_code', 'cost_minor', 'cost_currency_code',
+    ...AMP_28_COLUMNS.services],
   // The work-item kinds a transfer needs stay behind too.
   time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'work_item_kind', 'calendar_entry_package_record_id',
     'interaction_package_record_id', 'unresolved_reason', 'acknowledged_at', 'acknowledged_by_package_record_id'],
@@ -250,6 +256,7 @@ const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   project_phases: ['service_package_record_id'],
   work_items: ['service_package_record_id'],
   project_ticket_links: ['bill_under_project'],
+  document_folders: ['target_type', 'target_id'],
 };
 
 export class WorkspaceExportCancelledError extends Error {
@@ -332,8 +339,11 @@ export async function exportWorkspaceRecords(
     const position = nextExclusion++;
     const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded'
       : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded'
+      : note.code === 'FOLDER_OWNER_UNAVAILABLE' ? notCarriedId('records', 'document_folders')
       : note.code === 'RECORDS_NOT_CARRIED' ? notCarriedId('records', note.entity!)
-      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!) : `workspace-exclusion-${position}`;
+      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!)
+      // The co-managed package keeps the ids it has always had.
+      : profile.includeBilling ? statedId(note, position) : `workspace-exclusion-${position}`;
     appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
@@ -341,10 +351,8 @@ export async function exportWorkspaceRecords(
   if (profile.includeBilling) {
     // Nothing of the tenant's own business data may go missing unsaid, least of all a balance.
     await declareUncarriedData(trx, tenant, exclude);
-    if (!await own.table('service_catalog').where({ item_kind: 'product' }).first('service_id')) {
-      rows.exclusions = rows.exclusions?.filter(row => row.package_record_id !== 'commercial-catalog-excluded');
-    }
   }
+  const recordTypes = new RecordTypes(own);
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -376,10 +384,8 @@ export async function exportWorkspaceRecords(
       exclude('deferred', `${entity}: this installation does not store some details of this record type, so they were left out.`, { code: 'FIELDS_NOT_PROVISIONED', entity });
     }
     for (const column of missing) columns.delete(column);
-    let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
+    let query = ownRows(own, mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'files') query = query.where({ is_deleted: false });
-    // The co-managed package keeps the catalog rows it has always had.
-    if (profile.includeBilling) query = withoutProducts(query, own, entity);
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
     }
@@ -409,9 +415,13 @@ export async function exportWorkspaceRecords(
     const contentColumns = ampContentFields(entity);
     let oversizedContent = 0;
     const documents = jsonReferenceDocuments(entity);
+    const origin = AMP_SOURCE_REFERENCES[entity], originColumns = new Set(Object.values(origin?.columns ?? {}));
     let unplacedReferences = 0;
+    const lookedUp = lookedUpColumns(entity), linksToNothing = new Map<string, number>();
+    await recordTypes.load([...lookedUp.values()].flatMap(link => link.targets));
+    if (documents.length) await recordTypes.load(Object.values(LOOKED_UP_TARGETS).flat());
     output[entity] = native.map(source => {
-      const sourceIdentity = identity.map(column => String(source[column])).join(':');
+      const sourceIdentity = identity.map(column => info[column]?.type === 'date' ? calendarDateFromSqlDate(source[column]) : String(source[column])).join(':');
       const row: Record<string, unknown> = {
         package_record_id: workspaceId(entity, sourceIdentity), source_record_id: sourceIdentity,
         external_identifier_namespace: `alga:${tenant}`,
@@ -451,10 +461,19 @@ export async function exportWorkspaceRecords(
             : false;
           if (!edge) value = null;
         }
+        if (originColumns.has(column) && origin!.columns[String(source[mapping.columns[origin!.kindColumn as keyof typeof mapping.columns]])] !== column) value = null;
+        const link = lookedUp.get(nativeColumn);
+        if (link && value != null) {
+          const type = recordTypes.of(link.targets, String(value));
+          // A manual adjustment gives a reference of its own; any other names one of our records, which may have been deleted.
+          const named = !type && link.name && (entity !== 'invoice_charges' || !['discount', 'contract_change'].includes(source.adjustment_source_kind));
+          if (!type && !named && column === link.first) linksToNothing.set(nativeColumn, (linksToNothing.get(nativeColumn) ?? 0) + 1);
+          if (field.kind === 'reference' ? field.target !== type : !named) value = null;
+        }
         if (value == null) row[column] = null;
         else if (field.kind === 'reference') row[column] = workspaceId(field.target!, value);
         else if (documents.includes(column)) {
-          row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }));
+          row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }, recordTypes.of));
         } else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
         else if (field.kind === 'flag') row[column] = value ? 1 : 0;
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
@@ -477,13 +496,14 @@ export async function exportWorkspaceRecords(
       if (entity === 'project_states' && !row.name && source.standard_status_id) row.name = standardNames.get(source.standard_status_id) ?? null;
       return row;
     });
+    for (const [column, count] of linksToNothing) logger.info('[tenant_export] links to deleted records were dropped', { entity, column, count });
     if (oversizedContent > 0) {
       exclude('deferred', `${oversizedContent} ${entity} content field(s) exceeded the AMP content limit and were left out; the records themselves travel.`,
         { code: 'CONTENT_TOO_LARGE', entity, count: oversizedContent });
     }
     if (unplacedReferences > 0) {
       exclude('deferred', `${unplacedReferences} identities inside ${entity} documents are of a kind this format does not know; they were cleared.`,
-        { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, count: unplacedReferences });
+        { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, count: unplacedReferences, fields: 'record_links' });
     }
     if (entity === 'workflow_history') {
       // People precede workflow history in the catalog. The name stays readable
@@ -534,6 +554,10 @@ export async function exportWorkspaceRecords(
       }
     }
   }
+  if (profile.includeBilling) {
+    await nameChosenLayouts(own, output);
+    dropLinksToDeletedRecords(output);
+  }
   if (profile.includeBilling) withholdManagedRoles(rows, await own.table('roles').whereNotNull('managed_by').pluck('role_id'), exclude);
   // Asset attributes are user-defined business fields, not an opaque dump of native storage.
   // Only keys declared by the exported inventory type schema travel in AMP's custom-field form.
@@ -566,17 +590,21 @@ export async function exportWorkspaceRecords(
     }
     output[entity] = [...(output[entity] ?? []), restored];
   }
-  const sheets = new Set((output.time_records ?? []).map(row => row.sheet_package_record_id).filter(Boolean));
-  output.time_sheets = (output.time_sheets ?? []).filter(row => sheets.has(row.package_record_id));
-  const periods = new Set(output.time_sheets.map(row => row.period_package_record_id));
-  output.time_periods = (output.time_periods ?? []).filter(row => periods.has(row.package_record_id));
+  // The co-managed package only has the sheets and periods its time records need. A tenant's own
+  // export has all of them: a period set up ahead, or a sheet without time, is its data too.
+  if (!profile.includeBilling) {
+    const sheets = new Set((output.time_records ?? []).map(row => row.sheet_package_record_id).filter(Boolean));
+    output.time_sheets = (output.time_sheets ?? []).filter(row => sheets.has(row.package_record_id));
+    const periods = new Set(output.time_sheets.map(row => row.period_package_record_id));
+    output.time_periods = (output.time_periods ?? []).filter(row => periods.has(row.package_record_id));
+  }
 
   // A filed invoice, quote or contract travels with its record. Without the billing
   // domain it stays behind, and so do private, draft and unclassified files.
   const documents = await own.table('documents').select('document_id', 'file_id', 'thumbnail_file_id', 'preview_file_id', 'source_template_id');
   const associations = await own.table('document_associations').select('document_id', 'entity_type', 'entity_id');
   const blocked = new Set(documents.filter(row => !profile.includeBilling && row.source_template_id != null).map(row => String(row.document_id)));
-  const commercialKinds = ['product', 'products', 'vendor_product', 'vendor_products', 'billing_plan', ...(profile.includeBilling ? [] : ['invoice', 'contract'])];
+  const commercialKinds = ['billing_plan', ...(profile.includeBilling ? [] : ['product', 'products', 'vendor_product', 'vendor_products', 'invoice', 'contract'])];
   for (const link of associations) {
     const kind = String(link.entity_type);
     if (commercialKinds.includes(kind) || (!DOCUMENT_TARGET_TYPES[kind] && !profile.includeRestrictedDocuments)) blocked.add(String(link.document_id));
@@ -588,7 +616,7 @@ export async function exportWorkspaceRecords(
   }
   const blockedFiles = new Set(documents.filter(row => blocked.has(String(row.document_id))).flatMap(row => [row.file_id, row.thumbnail_file_id, row.preview_file_id]).filter(Boolean).map(String));
   // A picture kept for a quote outlives its product document, so no document row would block it.
-  for (const fileId of await own.table('external_files').whereRaw("metadata->>'kept_for_quotes' = 'true'").pluck('file_id')) blockedFiles.add(String(fileId));
+  if (!profile.includeBilling) for (const fileId of await own.table('external_files').whereRaw("metadata->>'kept_for_quotes' = 'true'").pluck('file_id')) blockedFiles.add(String(fileId));
   // A file shared with an admitted document is still legitimate workspace content.
   for (const row of documents) if (!blocked.has(String(row.document_id))) for (const id of [row.file_id, row.thumbnail_file_id, row.preview_file_id]) blockedFiles.delete(String(id));
   output.documents = (output.documents ?? []).filter(row => !blocked.has(String(row.source_record_id)));
@@ -644,6 +672,98 @@ export async function exportWorkspaceRecords(
   for (const linkEntity of ['document_links', 'asset_links']) {
     output[linkEntity] = (output[linkEntity] ?? []).filter(row => remaining.get(String(row.target_type))?.has(String(row.target_id)));
   }
+  if (profile.includeBilling) nameFolderOwners(output, remaining, exclude);
+}
+
+/** Replaces the id of a chosen built-in layout, which only this installation knows, with its code. */
+async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Record<string, Record<string, unknown>[]>): Promise<void> {
+  const byCode = async (layouts: Parameters<typeof builtInLayoutCodes>[1]) =>
+    new Map([...await builtInLayoutCodes(own, layouts)].map(([id, code]) => [workspaceId(layouts, id), code]));
+  for (const [entity, layouts] of Object.entries(LAYOUT_CHOICES)) {
+    const codes = await byCode(layouts);
+    for (const row of output[entity] ?? []) {
+      row.standard_layout_code = codes.get(String(row.layout_package_record_id)) ?? null;
+      if (row.standard_layout_code) row.layout_package_record_id = null;
+    }
+  }
+  // A client keeps its layout with the rest of its billing defaults.
+  const codes = await byCode('invoice_layouts'), layouts = new Set((output.invoice_layouts ?? []).map(row => String(row.package_record_id)));
+  for (const client of output.organizations ?? []) {
+    const extension = JSON.parse(String(client.extension_json)), chosen = extension.billing.invoice_layout_package_record_id;
+    if (!chosen) continue;
+    extension.billing.standard_invoice_layout_code = codes.get(chosen) ?? null;
+    if (!layouts.has(chosen)) extension.billing.invoice_layout_package_record_id = null;
+    client.extension_json = JSON.stringify(extension);
+  }
+}
+
+/**
+ * The product lets a user delete a material whose movements stay, the document a quote took its
+ * picture from, or a layout a quote chose, and keeps the id. Every record of the tenant is in the
+ * output at this point, so an id without one points at nothing: there is no value to carry or to
+ * declare. The kind of a movement's origin still travels. An assignment, such as a client's own
+ * layout or the discount of a contract line, is nothing without both its sides: it is left out.
+ *
+ * Deleting a contract, a line of it or a client's assignment also leaves its dated prices and usage
+ * behind. Billing finds them only through what was deleted, so they are left out too. Two stay, to be
+ * declared where a missing parent is: one that an invoice here was made from, and an amount that lost
+ * only its configuration, which is billed by its line.
+ */
+function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown>[]>): void {
+  const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
+    ...[...AMP_28_TABLES, ...AMP_29_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
+    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
+  ];
+  const ids = new Map<string, Set<string>>();
+  const known = (entity: string) => {
+    if (!ids.has(entity)) ids.set(entity, new Set((output[entity] ?? []).map(row => String(row.package_record_id))));
+    return ids.get(entity)!;
+  };
+  const line = { contract_line_package_record_id: 'contract_lines' } as const, configuration = { configuration_package_record_id: 'contract_line_service_configs' } as const;
+  const assignment = { client_contract_package_record_id: 'client_contracts' } as const, client = { organization_package_record_id: 'organizations' } as const;
+  const joined: ReadonlyArray<[AmpEntityType, Readonly<Record<string, AmpEntityType>>]> = [
+    ['invoice_layout_assignments', { organization_package_record_id: 'organizations' }],
+    ['quote_layout_assignments', { organization_package_record_id: 'organizations' }],
+    ['contract_line_discounts', { discount_package_record_id: 'discounts', contract_line_package_record_id: 'contract_lines' }],
+    ['portal_billing_profile_access', { person_package_record_id: 'people', billing_profile_package_record_id: 'billing_profiles' }],
+    ['unit_pricing_revisions', { ...line, ...configuration }],
+    ['assignment_unit_pricing_revisions', { ...line, ...assignment, ...configuration }],
+    ['unit_pricing_revision_history', { ...line, ...assignment, ...configuration }],
+    ['usage_measurement_revisions', configuration],
+    ['unit_adjustments', { ...line, ...assignment, ...client }],
+    ['unit_adjustment_segments', { ...line, ...assignment, ...client }],
+    ['usage_period_totals', { ...line, ...client }],
+  ];
+  const invoiced = (row: Record<string, unknown>) => [row.invoice_package_record_id, row.settled_invoice_package_record_id].some(id => id != null && known('invoices').has(String(id)));
+  for (const [entity, sides] of joined) {
+    const rows = output[entity] ?? [];
+    output[entity] = rows.filter(row => Object.entries(sides).every(([column, side]) => row[column] == null || known(side).has(String(row[column]))) || invoiced(row));
+    const count = rows.length - output[entity].length;
+    if (count) logger.info('[tenant_export] leftovers of deleted records were left out', { entity, count });
+  }
+  for (const [entity, applies] of introduced) {
+    for (const { column, targetTable, required } of AMP_ENTITY_REFERENCES[entity]) {
+      if (required || !applies(column)) continue;
+      let count = 0;
+      for (const row of output[entity] ?? []) if (row[column] != null && !known(targetTable).has(String(row[column]))) { row[column] = null; count += 1; }
+      if (count) logger.info('[tenant_export] links to deleted records were dropped', { entity, column, count });
+    }
+  }
+}
+
+/** A folder belongs to one record, and names it as a document link does. One whose record stays behind has nowhere to go. */
+function nameFolderOwners(output: Record<string, Record<string, unknown>[]>, included: ReadonlyMap<string, ReadonlySet<string>>, exclude: WorkspaceExclude): void {
+  const folders = output.document_folders ?? [];
+  const kept = folders.flatMap((row): Record<string, unknown>[] => {
+    if (row.target_id == null) return [{ ...row, target_type: null }];
+    const target = TENANT_OWNER_DOCUMENT_TARGET_TYPES[String(row.target_type)];
+    const id = target && workspaceId(target, row.target_id);
+    return id && included.get(target)?.has(id) ? [{ ...row, target_type: target, target_id: id }] : [];
+  });
+  const left = folders.length - kept.length;
+  if (left) exclude('deferred', `${left} document folder(s) of records that are not in this export were left out.`, { code: 'FOLDER_OWNER_UNAVAILABLE', count: left });
+  const ids = new Set(kept.map(row => row.package_record_id));
+  output.document_folders = kept.map(row => ids.has(row.parent_package_record_id) ? row : { ...row, parent_package_record_id: null });
 }
 
 export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: WorkspaceExclude): void {

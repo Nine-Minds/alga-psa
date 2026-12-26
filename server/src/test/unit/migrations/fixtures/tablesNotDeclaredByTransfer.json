@@ -138,9 +138,6 @@
     "quote_decision_notification_deliveries",
     "usage_period_total_requests"
   ],
-  "Declared with the product catalog": [
-    "vendor_products"
-  ],
   "Personal display preferences": [
     "canned_response_favorites",
     "client_portal_notice_dismissals",
@@ -233,14 +230,17 @@
     "email_providers",
     "email_reply_tokens",
     "entra_client_tenant_mappings",
+    "entra_contact_link_transitions",
     "entra_contact_links",
     "entra_contact_reconciliation_queue",
+    "entra_legacy_co_managed_seat_reviews",
     "entra_managed_tenant_user_filters",
     "entra_managed_tenants",
     "entra_partner_connections",
     "entra_sync_run_tenants",
     "entra_sync_runs",
     "entra_sync_settings",
+    "entra_transition_pending_effects",
     "ext_storage_schemas",
     "extension_event_subscription",
     "extension_permissions",
@@ -271,6 +271,7 @@
     "provider_events",
     "rmm_integrations",
     "rmm_organization_mappings",
+    "salesbuildr_integrations",
     "scim_connections",
     "scim_operations",
     "scim_unresolved_identities",

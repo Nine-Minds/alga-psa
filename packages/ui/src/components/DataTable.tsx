@@ -365,17 +365,17 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   );
   const { t } = useTranslation('common');
   const defaultItemsPerPageOptions = useMemo(() => [
-    { value: '10', label: t('pagination.itemsPerPageOption', { count: 10, defaultValue: '10 per page' }) },
-    { value: '25', label: t('pagination.itemsPerPageOption', { count: 25, defaultValue: '25 per page' }) },
-    { value: '50', label: t('pagination.itemsPerPageOption', { count: 50, defaultValue: '50 per page' }) },
-    { value: '100', label: t('pagination.itemsPerPageOption', { count: 100, defaultValue: '100 per page' }) },
+    { value: '10', label: t('pagination.itemsPerPageOption', { count: 10, defaultValue: '{{count}} items/page' }) },
+    { value: '25', label: t('pagination.itemsPerPageOption', { count: 25, defaultValue: '{{count}} items/page' }) },
+    { value: '50', label: t('pagination.itemsPerPageOption', { count: 50, defaultValue: '{{count}} items/page' }) },
+    { value: '100', label: t('pagination.itemsPerPageOption', { count: 100, defaultValue: '{{count}} items/page' }) },
   ], [t]);
   const pageSizeOptions = useMemo(() => {
     const options = [...(itemsPerPageOptions || defaultItemsPerPageOptions)];
     if (!options.some(option => Number(option.value) === pageSize)) {
       options.push({
         value: String(pageSize),
-        label: t('pagination.itemsPerPageOption', { count: pageSize, defaultValue: `${pageSize} per page` }),
+        label: t('pagination.itemsPerPageOption', { count: pageSize, defaultValue: '{{count}} items/page' }),
       });
     }
     return options.sort((a, b) => Number(a.value) - Number(b.value));
@@ -954,7 +954,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${typeof colDef?.title === 'string' ? colDef.title : columnId} column`}
+                            aria-label={t('dataTable.resizeColumn', {
+                              defaultValue: 'Resize {{column}} column',
+                              column: typeof colDef?.title === 'string' ? colDef.title : columnId,
+                            })}
                             onClick={(event) => {
                               event.preventDefault();
                               event.stopPropagation();

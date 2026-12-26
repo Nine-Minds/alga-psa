@@ -148,8 +148,13 @@ export class MigrationReportService {
       return base;
     });
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first('price_book_published_at');
+    const noteOf = (row: CatalogPriceReportRow, packageRecordId: string): string | null => {
+      const cost = planByRecord.get(packageRecordId)?.refusedCost;
+      return cost ? [row.message, `Cost "${cost.text}" was not imported.`].filter(Boolean).join(' ') : row.message;
+    };
     return rows.map((row, index) => ({
       ...row,
+      message: noteOf(row, staged[index].package_record_id),
       published: Boolean(job?.price_book_published_at) && row.newRateMinor != null &&
         latest.get(staged[index].migration_staged_record_id)?.action === 'created',
     })).sort((a, b) => a.sourceRow - b.sourceRow || (a.currency ?? '').localeCompare(b.currency ?? ''));

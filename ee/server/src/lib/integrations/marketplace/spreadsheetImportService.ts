@@ -62,6 +62,8 @@ export interface MarketplaceSpreadsheetSellPriceInput {
 
 export interface MarketplaceSpreadsheetRowInput {
   sourceRow: number;
+  /** Absent in jobs saved when `sourceRow` still counted the rows with data. */
+  dataRow?: number;
   itemRef: string | null;
   sku: string | null;
   name: string | null;
@@ -80,6 +82,7 @@ export interface MarketplaceSpreadsheetRowInput {
   wholesaleCurrencyError: string | null;
   suggestedRetail: string | null;
   suggestedRetailRaw: string | null;
+  suggestedRetailError?: string | null;
   suggestedRetailCurrency: string | null;
   sellPrices: MarketplaceSpreadsheetSellPriceInput[];
 }
@@ -98,6 +101,12 @@ export interface MarketplaceSpreadsheetJobConfig {
 }
 
 export type MarketplaceSpreadsheetMatchStatus = 'matched' | 'unmatched' | 'ambiguous';
+
+/** An amount as typed that is not imported, so that the browser can say so in the user's language. */
+export interface MarketplaceRefusedAmount {
+  text: string;
+  reason: string;
+}
 
 export interface MarketplaceSpreadsheetPreviewRow {
   sourceRow: number;
@@ -130,6 +139,10 @@ export interface MarketplaceSpreadsheetPreviewRow {
   competingSources: MarketplaceCostSourceKind[];
   requiresAuthorityChoice: boolean;
   validationError: string | null;
+  /** Set when this is what `validationError` says. */
+  refusedWholesaleCost?: MarketplaceRefusedAmount;
+  /** Only for reference, so the row is imported without it. */
+  refusedSuggestedRetail?: MarketplaceRefusedAmount;
 }
 
 export interface MarketplaceSpreadsheetPreviewSummary {
@@ -187,7 +200,7 @@ function slugifyKeySegment(value: string | null | undefined, fallback: string): 
 
 function deriveCsvOfferKey(row: MarketplaceSpreadsheetRowInput, matchedSku: string | null): string {
   const vendorPart = slugifyKeySegment(row.vendorName, 'default-vendor');
-  const codePart = slugifyKeySegment(row.offerCode ?? row.sku ?? matchedSku ?? row.name, `row-${row.sourceRow}`);
+  const codePart = slugifyKeySegment(row.offerCode ?? row.sku ?? matchedSku ?? row.name, `row-${row.dataRow ?? row.sourceRow}`);
   const termPart = slugifyKeySegment(
     [row.commitmentTerm, row.billingTerm].filter(Boolean).join('_'),
     'standard'
@@ -344,10 +357,12 @@ export async function previewMarketplaceSpreadsheetImport(
     if (hasWholesale) wholesaleRows += 1;
 
     let validationError: string | null = null;
+    let refusedWholesaleCost: MarketplaceRefusedAmount | undefined;
     if (row.effectiveDateError) {
       validationError = `Invalid effective date (${row.effectiveDateError}).`;
     } else if (row.wholesaleCostError) {
       validationError = `Invalid wholesale cost "${row.wholesaleCostRaw ?? ''}" (${row.wholesaleCostError}).`;
+      refusedWholesaleCost = { text: row.wholesaleCostRaw ?? '', reason: row.wholesaleCostError };
     } else if (row.wholesaleCurrencyError) {
       validationError = `Invalid or missing wholesale currency (${row.wholesaleCurrencyError}).`;
     } else if (matchStatus === 'ambiguous') {
@@ -466,6 +481,10 @@ export async function previewMarketplaceSpreadsheetImport(
       competingSources,
       requiresAuthorityChoice,
       validationError,
+      ...(refusedWholesaleCost ? { refusedWholesaleCost } : {}),
+      ...(row.suggestedRetailError
+        ? { refusedSuggestedRetail: { text: row.suggestedRetailRaw ?? '', reason: row.suggestedRetailError } }
+        : {}),
     });
   }
 

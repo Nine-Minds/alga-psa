@@ -11,7 +11,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // EE server actions
 import { extFinalizeUpload, extAbortUpload, extUploadProxy, extGetUploadLimit } from '../../../lib/actions/extBundleActions';
@@ -37,12 +37,13 @@ type ApiError = {
   details?: unknown;
 };
 
-const formatBundleBytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
 
 export default function InstallerPanel() {
   const { t } = useTranslation('msp/extensions');
+  const { formatNumber } = useFormatters();
+  const formatBundleBytes = (bytes: number) =>
+    `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
   // Core UI state (minimal)
   const [file, setFile] = useState<File | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -249,11 +250,15 @@ export default function InstallerPanel() {
           version: fin.version.version,
         });
         if (!installResult?.success) {
-          throw new Error('Extension finalized, but install did not complete');
+          throw new Error(t('installer.installCompleteError', {
+            defaultValue: 'Extension finalized, but install did not complete',
+          }));
         }
       } catch (installErr: any) {
         setError({
-          error: installErr?.message ?? 'Extension finalized, but install did not complete',
+          error: installErr?.message ?? t('installer.installCompleteError', {
+            defaultValue: 'Extension finalized, but install did not complete',
+          }),
           code: installErr?.code,
           details: installErr?.details,
         });

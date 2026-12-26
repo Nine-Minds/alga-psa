@@ -137,7 +137,9 @@
     "collapseSection": "Contraer {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo de {{appName}}",
-    "poweredBy": "Con tecnología de"
+    "poweredBy": "Con tecnología de",
+    "version": "Versión {{version}}",
+    "poweredByVersion": "Con tecnología de AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -166,7 +168,7 @@
       "timeEntry": "Registro de tiempo",
       "billing": "Facturación",
       "secrets": "Secretos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
       "extensions": "Extensiones",
@@ -273,12 +275,13 @@
       "openJobCenter": "Abrir centro de trabajos"
     },
     "breadcrumb": {
-      "label": "Ruta de navegación",
       "dashboard": "Panel de control",
       "home": "Inicio"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant activo {{tenant}}"
+    "tenantId": {
+      "label": "ID de inquilino",
+      "copyAriaLabel": "Copiar ID de inquilino",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Cambiar tema",
@@ -291,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Preguntar a la IA sobre este flujo de trabajo",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda sobre el flujo de trabajo"
+      "shortcutHint": "Abrir «Consulta rápida» para obtener ayuda sobre el flujo de trabajo"
     },
     "stopwatch": {
       "untitled": "Sin título",
@@ -381,7 +384,8 @@
       "opportunity": "Nueva oportunidad",
       "project": "Agregar proyecto",
       "service": "Agregar servicio"
-    }
+    },
+    "contactFallbackName": "Contacto"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -494,7 +498,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Guardar",
       "create": "Crear"
     },
     "actions": {
@@ -838,7 +841,7 @@
     "boundary": {
       "disabledTitle": "Marketing no está habilitado",
       "disabledDescription": "El módulo de marketing no está habilitado para esta cuenta.",
-      "permissionTitle": "Sin acceso a Marketing",
+      "permissionTitle": "Sin acceso a marketing",
       "permissionDescription": "No tiene permiso para ver marketing. Pida a un administrador el permiso de lectura de marketing.",
       "backToDashboard": "Ir al panel"
     }
@@ -967,7 +970,6 @@
       "assignedTo": "Asignado a",
       "timeMinutes": "Tiempo a registrar (minutos)",
       "timeFromCall": "Rellenado a partir de la llamada. Indique 0 para no registrar tiempo.",
-      "save": "Guardar",
       "saveAndClose": "Guardar y cerrar",
       "saveFailed": "No se ha podido guardar la llamada.",
       "ticketExists": "El ticket {{number}} está guardado: pulse Guardar para completar el resto.",

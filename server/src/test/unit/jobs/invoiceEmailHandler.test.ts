@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   getInvoiceForRendering: vi.fn(),
   // Shared billing-recipient resolver and invoice-email link context
   resolveInvoiceBillingRecipient: vi.fn(),
+  resolveInvoiceCopyRecipients: vi.fn(),
   getInvoiceEmailLinkContext: vi.fn(),
   algaPayFlag: vi.fn(async () => false),
   getCollection: vi.fn(),
@@ -61,6 +62,11 @@ vi.mock('@alga-psa/billing/services', () => ({
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
   resolveInvoiceBillingRecipient: mocks.resolveInvoiceBillingRecipient,
+}));
+
+vi.mock('@alga-psa/shared/billingClients/invoiceCopyRecipients', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/billingClients/invoiceCopyRecipients')>()),
+  resolveInvoiceCopyRecipients: mocks.resolveInvoiceCopyRecipients,
 }));
 
 vi.mock('@alga-psa/email', () => ({
@@ -215,6 +221,7 @@ describe('InvoiceEmailHandler', () => {
       recipientName: 'Acme Corp',
       recipientSource: 'billing_location',
     });
+    mocks.resolveInvoiceCopyRecipients.mockResolvedValue({ source: 'client', copies: [] });
     mocks.getInvoiceEmailLinkContext.mockResolvedValue({
       paymentUrl: 'https://pay.example/invoice-1',
       portalUrl: 'https://portal.example/client-portal/billing?tab=invoices&invoiceId=invoice-1',
@@ -273,6 +280,61 @@ describe('InvoiceEmailHandler', () => {
         InvoiceEmailHandler.handle('pg-1', buildJobData({ metadata: { tenantId: TENANT } as any })),
       ).rejects.toThrow('requires user_id in job data');
       expect(mocks.getUserWithRoles).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('copies', () => {
+    const copy = (recipientId: string, email: string, skipReason?: string) => ({
+      recipientId, kind: 'address', contactNameId: null, name: null, email,
+      status: skipReason ? 'skipped' : 'send', ...(skipReason ? { skipReason } : {}),
+    });
+    const sent = () => mocks.sendInvoiceEmail.mock.calls[0][0];
+
+    beforeEach(() => {
+      mocks.resolveInvoiceCopyRecipients.mockResolvedValue({
+        source: 'client',
+        copies: [copy('r1', 'accountant@acme.test'), copy('r2', 'owner@acme.test'), copy('r3', 'gone@acme.test', 'inactive_contact')],
+      });
+    });
+
+    it('sends one message with the list as Cc, which an automatic top-up invoice gets too', async () => {
+      await InvoiceEmailHandler.handle('pg-1', buildJobData());
+
+      expect(mocks.resolveInvoiceCopyRecipients).toHaveBeenCalledWith(expect.objectContaining({
+        tenantId: TENANT, clientId: 'client-1', billingProfileId: null, toEmail: 'location@acme.test',
+      }));
+      expect(mocks.sendInvoiceEmail).toHaveBeenCalledTimes(1);
+      expect(sent().to).toEqual({ email: 'location@acme.test', name: 'Acme Corp' });
+      expect(sent().cc).toEqual([{ email: 'accountant@acme.test' }, { email: 'owner@acme.test' }]);
+      expect(mocks.updateJobDetailRecord).toHaveBeenCalledWith('email-detail-1', 'completed', expect.objectContaining({
+        ccEmails: ['accountant@acme.test', 'owner@acme.test'],
+      }));
+    });
+
+    it('honours what the sender dropped and added when scheduling', async () => {
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({
+        copyOverrides: { 'invoice-1': { excludeRecipientIds: ['r2'], extra: [{ email: 'once@acme.test' }] } },
+      }));
+      expect(sent().cc).toEqual([{ email: 'accountant@acme.test' }, { email: 'once@acme.test' }]);
+    });
+
+    it('sends no copies for a client portal resend', async () => {
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({ includeCopies: false }));
+      expect(sent()).not.toHaveProperty('cc');
+    });
+
+    it('sends the same message as before when nobody is on the list', async () => {
+      mocks.resolveInvoiceCopyRecipients.mockResolvedValue({ source: 'client', copies: [] });
+      await InvoiceEmailHandler.handle('pg-1', buildJobData());
+      expect(Object.keys(sent()).sort()).toEqual([
+        'attachments', 'entityId', 'entityType', 'mailClass', 'senderId', 'templateProcessor', 'tenantId', 'to', 'userId',
+      ]);
+    });
+
+    it('does not send to the copies alone when there is no main recipient', async () => {
+      mocks.resolveInvoiceBillingRecipient.mockResolvedValue({ recipientEmail: '', recipientName: '', recipientSource: 'none' });
+      await expect(InvoiceEmailHandler.handle('pg-1', buildJobData())).rejects.toThrow('No valid email address found');
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
     });
   });
 

@@ -52,7 +52,9 @@
       "apps": "Appar"
     },
     "licenses": "Licenser",
-    "reports": "Rapporter"
+    "reports": "Rapporter",
+    "userMenu": "Användarmeny",
+    "userFallbackName": "Användare"
   },
   "sidebar": {
     "goToDashboard": "Gå till översikten",
@@ -102,7 +104,8 @@
     "detailsTitle": "Enhetsdetaljer",
     "createTicket": "Skapa ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
-    "rowActionsLabel": "Radåtgärder"
+    "rowActionsLabel": "Radåtgärder",
+    "loadFailed": "Det gick inte att läsa in enheterna"
   },
   "checkouts": {
     "pageTitle": "Utlåningar",
@@ -197,8 +200,7 @@
       "commentPlaceholder": "Berätta för din IT-leverantör varför du avböjer (valfritt)",
       "confirmAccept": "Godkänn utrustning",
       "confirmDecline": "Avböj utrustning",
-      "cancel": "Avbryt",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "toast": {
       "accepted": "Tack, du har godkänt den här utrustningen.",
@@ -542,7 +544,10 @@
       "resetExpiration": "1 timme",
       "verificationExpiration": "24 timmar",
       "superadminRole": "Superadministratörsroll"
-    }
+    },
+    "clientLogoAlt": "Kundlogotyp",
+    "logoAlt": "Logotyp",
+    "errorTitle": "Fel"
   },
   "account": {
     "title": "Konto",
@@ -737,7 +742,8 @@
           "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
           "finalization": "Vid fastställande",
           "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
-        }
+        },
+        "loadError": "Det gick inte att läsa in betalningsinställningarna för AlgaPay."
       }
     }
   },
@@ -839,8 +845,6 @@
       "unreadCount_many": "{{count}} olästa aviseringar"
     },
     "actions": {
-      "save": "Spara ändringar",
-      "cancel": "Avbryt",
       "edit": "Redigera profil",
       "uploadPhoto": "Ladda upp foto",
       "removePhoto": "Ta bort foto"
@@ -857,7 +861,9 @@
       "userNotFound": "Användaren hittades inte",
       "loadError": "Det gick inte att läsa in profilen",
       "loading": "Läser in profil…",
-      "avatarDescription": "Den här profilbilden visas för leverantörens personal när de tittar på dina kontaktuppgifter."
+      "avatarDescription": "Den här profilbilden visas för leverantörens personal när de tittar på dina kontaktuppgifter.",
+      "scimManagedInactive": "Den här användaren är inaktiv i den anslutna katalogen. Återaktivera användaren där först eller koppla bort SCIM-hanteringen.",
+      "permissionDenied": "Du har inte behörighet att uppdatera den här profilen"
     },
     "imageUpload": {
       "uploadAvatar": "Ladda upp profilbild",
@@ -895,7 +901,10 @@
       "recropError": "Det gick inte att uppdatera logotypen.",
       "fileNameLabel": "Sparad fil",
       "changeLogo": "Byt logotyp",
-      "changeAvatar": "Byt profilbild"
+      "changeAvatar": "Byt profilbild",
+      "logoLinked": "Logotypen har länkats",
+      "avatarLinked": "Profilbilden har länkats",
+      "linkError": "Det gick inte att länka dokumentet"
     },
     "validation": {
       "clientNameRequired": "Kundnamn krävs",
@@ -976,6 +985,7 @@
       "reportsToCycle": "Detta skulle skapa en cirkulär chefshierarki",
       "createError": "Det gick inte att skapa användaren",
       "deleteError": "Det gick inte att radera användaren",
+      "updateFailed": "Det gick inte att uppdatera användaren",
       "reportsTo": "Rapporterar till",
       "noManager": "Ingen chef",
       "reportsToHelp": "En chef kan se ärenden, enheter och projekt för personer som rapporterar till dem när deras synlighetsgrupp är begränsad till egna poster.",
@@ -1017,7 +1027,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Spara ändringar",
       "failedToLoad": "Det gick inte att läsa in kontouppgifterna",
       "updateSuccess": "Kundinställningarna har uppdaterats",
       "userAdded": "Användaren har lagts till",
@@ -1152,7 +1161,8 @@
     },
     "card": {
       "unread": "Oläst",
-      "noMessage": "Inget meddelande"
+      "noMessage": "Inget meddelande",
+      "priority": "Prioritet: {{priority}}"
     },
     "unreadCount_few": "{{count}} olästa aviseringar",
     "unreadCount_many": "{{count}} olästa aviseringar",
@@ -1220,7 +1230,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Utkast {{count}}",
+      "draftQuote": "Utkast {{quoteId}}",
       "empty": "Inga offerter hittades",
       "errors": {
         "loadFailed": "Det gick inte att läsa in offerterna"
@@ -1406,6 +1416,36 @@
     "roles": {
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "unauthorized": "Behörighet saknas",
+      "billingPermissionDenied": "Du har inte behörighet att komma åt faktureringsuppgifter",
+      "invalidInput": "Ogiltig begäran.",
+      "invalidPolicy": "Ogiltiga inställningar för automatisk betalning.",
+      "profileAccessDenied": "Du har inte tillgång till den faktureringsprofilen.",
+      "unavailable": "AlgaPay är för närvarande inte tillgängligt för det här kontot.",
+      "remote": "Det gick inte att slutföra din AlgaPay-begäran. Försök igen.",
+      "failed": "Det gick inte att slutföra din betalningsbegäran. Försök igen.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "profileNotFound": "Faktureringsprofilen hittades inte.",
+      "directMandateActive": "Den här faktureringsprofilen använder ett direkt medgivande för automatisk betalning. Fortsätt att använda de befintliga inställningarna för direktbetalning.",
+      "directMandateInUse": "Den här faktureringsprofilen använder ett direkt medgivande för automatisk betalning.",
+      "connectionNotReadyForPayer": "Anslutningen till AlgaPay är inte redo för betalarens självbetjäning.",
+      "noPaymentMethods": "Inga onlinebetalningsmetoder är aktiverade för den här AlgaPay-anslutningen.",
+      "autopayNotEnabled": "Automatisk betalning via AlgaPay är inte aktiverad för den här handlaranslutningen.",
+      "invalidSessionUrl": "AlgaPay returnerade en ogiltig URL för betalarens värdbaserade session.",
+      "connectionNotReady": "Anslutningen till AlgaPay är inte redo.",
+      "authorizationMissing": "Det finns ingen AlgaPay-behörighet för den här faktureringsprofilen.",
+      "invoiceNotFound": "Fakturan hittades inte.",
+      "invoiceProfileNotFound": "Ingen faktureringsprofil hittades för fakturan.",
+      "invoiceProfileAccessDenied": "Du har inte tillgång till fakturans faktureringsprofil.",
+      "invoiceNotApprovable": "Fakturan kan inte godkännas för automatisk betalning.",
+      "invoiceNoBalance": "Fakturan har inget positivt saldo att ta betalt för.",
+      "invoiceNotDelegated": "Fakturan är för närvarande inte delegerad till AlgaPay.",
+      "invoiceAuthorizationRequired": "En aktiv AlgaPay-behörighet för automatisk betalning krävs för att godkänna fakturan.",
+      "invoiceCurrencyMismatch": "Fakturans valuta stämmer inte med valutan i behörigheten för automatisk betalning.",
+      "capNotApplicable": "Fakturan överskrider inte faktureringsprofilens maxbelopp för automatisk betalning."
     }
   },
   "reports": {
