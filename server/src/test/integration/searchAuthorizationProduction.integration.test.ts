@@ -19,6 +19,8 @@ const helpers = TestContext.createHelpers();
 const HOOK_TIMEOUT = 900_000;
 const SEARCH_TABLE = `search_authz_prod_${randomUUID().replaceAll('-', '')}`;
 const SEARCH_INDEX = { sql: `(SELECT * FROM ${SEARCH_TABLE}) s`, bindings: [] };
+/** A word only the private comment's index row holds. */
+const PRIVATE_WORD = 'walrusnote';
 
 describe('production ticket search authorization on PostgreSQL', () => {
   let ctx: TestContext;
@@ -143,8 +145,8 @@ describe('production ticket search authorization on PostgreSQL', () => {
       url: `/search/${row.object_type}/${row.object_id}`,
       source_updated_at: '2026-01-01T00:00:00.000Z',
       metadata: JSON.stringify({}),
-      body: 'needle source',
-      search_vector: db.raw("to_tsvector('english', 'needle source')"),
+      body: row.object_id === privateComment ? `needle source ${PRIVATE_WORD}` : 'needle source',
+      search_vector: db.raw("to_tsvector('english', ?)", [row.object_id === privateComment ? `needle source ${PRIVATE_WORD}` : 'needle source']),
     })));
   }, HOOK_TIMEOUT);
 
@@ -176,12 +178,26 @@ describe('production ticket search authorization on PostgreSQL', () => {
   it('enforces requester audience and portal client scope in compiled PostgreSQL search', async () => {
     await runWithTenant(ctx.tenantId, async () => {
       const portalPrincipal = await resolveSearchAclPrincipal(db, portalUser, { mode: 'scoped', clientIds: [allowedClient] });
-      const result = await runAppSearch(db, ctx.tenantId, portalUser, {
-        query: 'needle', types: ['ticket', 'ticket_comment'] as any, limit: 10,
-      }, SEARCH_INDEX);
-      expect(result.results.map(({ id }) => id)).toEqual(expect.arrayContaining([allowedTicket, publicComment]));
-      expect(result.results.map(({ id }) => id)).not.toEqual(expect.arrayContaining([deniedTicket, privateComment, scheduledComment, deletedComment, deniedParentComment, deletedParentComment, foreignTenantComment]));
-      expect(result.totalCount).toBe(2);
+      const assertFound = async (reader: any, query: string, ticketIds: string[], commentIds: string[]) => {
+        const input = { query, types: ['ticket', 'ticket_comment'] as const };
+        const results = await Promise.all([
+          runAppSearch(db, ctx.tenantId, reader, { ...input, types: [...input.types], limit: 10 }, SEARCH_INDEX),
+          runAppTypeahead(db, ctx.tenantId, reader, { ...input, types: [...input.types] }, SEARCH_INDEX),
+        ]);
+        for (const result of results) {
+          expect(result.results.map(({ id }) => id).sort()).toEqual([...ticketIds, ...commentIds].sort());
+          expect(result.groups.ticket).toBe(ticketIds.length);
+          expect(result.groups.ticket_comment).toBe(commentIds.length);
+          expect(result.totalCount).toBe(ticketIds.length + commentIds.length);
+          expect(result.nextCursor).toBeUndefined();
+        }
+      };
+      await assertFound(portalUser, 'needle', [allowedTicket], [publicComment]);
+      // The private comment's index row is marked public; only the live check keeps it out of the counts.
+      await expect(db(SEARCH_TABLE).where({ object_id: privateComment }).first('is_internal_only'))
+        .resolves.toEqual({ is_internal_only: false });
+      await assertFound(portalUser, PRIVATE_WORD, [], []);
+      await assertFound(ctx.user, PRIVATE_WORD, [], [privateComment]);
     });
   }, 60_000);
 
