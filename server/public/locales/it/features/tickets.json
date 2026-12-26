@@ -3437,6 +3437,8 @@
       "subcategory": "sottocategoria",
       "client": "cliente",
       "contact": "contatto",
+      "location": "sede",
+      "billingProfile": "profilo di fatturazione",
       "dueDate": "scadenza",
       "responseState": "stato risposta",
       "closedAt": "data di chiusura",

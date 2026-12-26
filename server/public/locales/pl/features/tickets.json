@@ -3459,6 +3459,8 @@
       "subcategory": "podkategoria",
       "client": "klient",
       "contact": "kontakt",
+      "location": "lokalizacja",
+      "billingProfile": "profil rozliczeniowy",
       "dueDate": "termin",
       "responseState": "stan odpowiedzi",
       "closedAt": "data zamknięcia",

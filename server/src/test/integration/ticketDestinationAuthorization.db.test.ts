@@ -1,0 +1,366 @@
+/**
+ * Destination authorization when a ticket changes client, on real Postgres with real authorization bundles.
+ *
+ * Nothing about permissions is mocked: the restricted user is a real internal user with `ticket:read` and
+ * `ticket:update`, kept to clients A and C by a published bundle. Only the session is injected, so each write is the
+ * function the screen or the REST route calls: `updateTicketWithCache`, `updateTicket` and `TicketService.update`.
+ *
+ * A refused write must leave the ticket row, the audit log and the published events untouched.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+
+const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
+const session = vi.hoisted(() => ({ user: null as any }));
+/** Every event a write publishes, whichever publisher it uses. */
+const events = vi.hoisted(() => ({ published: [] as unknown[] }));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: dbRef.knex, tenant: dbRef.tenant })),
+  getConnection: vi.fn(async () => dbRef.knex),
+}));
+
+vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/tenant')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: dbRef.knex, tenant: dbRef.tenant })),
+}));
+
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: (action: any) => (...args: any[]) => action(session.user, { tenant: dbRef.tenant }, ...args),
+  withOptionalAuth: (action: any) => (...args: any[]) => action(session.user, { tenant: dbRef.tenant }, ...args),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => {
+  const record = async (event: unknown) => { events.published.push(event); };
+  return {
+    publishEvent: vi.fn(record),
+    publishWorkflowEvent: vi.fn(record),
+    publishNonCatalogWorkflowEvent: vi.fn(record),
+    publishStoredWorkflowEvent: vi.fn(record),
+    publishBuiltWorkflowPayload: vi.fn(record),
+    publishNonCatalogEventByName: vi.fn(record),
+    publishUnregisteredEventType: vi.fn(record),
+  };
+});
+
+vi.mock('@alga-psa/event-bus', () => ({
+  getEventBus: vi.fn(() => ({ publish: vi.fn(async (event: unknown) => { events.published.push(event); }) })),
+  ServerEventPublisher: class {},
+}));
+
+vi.mock('@alga-psa/analytics', () => ({
+  captureAnalytics: vi.fn(),
+  ServerAnalyticsTracker: class {},
+  analytics: { capture: vi.fn() },
+}));
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+vi.mock('../../../../packages/tickets/src/lib/liveUpdates', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  publishTicketUpdate: vi.fn(async (event: unknown) => { events.published.push(event); }),
+}));
+
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { tenantDb } from '@alga-psa/db';
+import { updateTicketWithCache } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
+import { updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
+import { TicketService } from '../../lib/api/services/TicketService';
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
+import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from './helpers/closeRulesFixture';
+
+const HOOK_TIMEOUT = 240_000;
+
+let db: Knex;
+let fixture: CloseRulesFixture;
+let mspUser: any;
+/** Kept to clients A (the fixture's) and C by a bundle on `client` and `ticket`. */
+let restricted: any;
+/** Kept to the fixture's board by a bundle; no client rule. */
+let boardRestricted: any;
+let outsideBoard: { boardId: string; statusId: string };
+
+type Party = { clientId: string; contactId: string; locationId: string; profileId: string };
+let A: Party;
+/** In the same tenant, outside the restricted user's bundle. */
+let B: Party;
+/** Inside the bundle. */
+let C: Party;
+
+const tenant = () => fixture.tenantId;
+const table = (name: string) => tenantDb(db, tenant()).table(name);
+const ticketRow = (ticketId: string) => table('tickets').where({ ticket_id: ticketId }).first();
+const auditRows = (ticketId: string) => table('ticket_audit_logs').where({ ticket_id: ticketId }).orderBy('occurred_at');
+
+async function principal(userId: string): Promise<any> {
+  return table('users').where({ user_id: userId }).first();
+}
+
+async function insertParty(label: string, clientId: string, contactId: string): Promise<Party> {
+  const [locationId, profileId] = [randomUUID(), randomUUID()];
+  await table('client_locations').insert({ tenant: tenant(), location_id: locationId, client_id: clientId,
+    location_name: `${label} office`, address_line1: '1 Test Street', city: 'Testville', country_code: 'US', country_name: 'United States' });
+  await table('client_billing_profiles').insert({ tenant: tenant(), billing_profile_id: profileId, client_id: clientId,
+    name: `${label} profile`, is_default: true });
+  return { clientId, contactId, locationId, profileId };
+}
+
+async function insertOtherClient(label: string): Promise<Party> {
+  const [clientId, contactId] = [randomUUID(), randomUUID()];
+  const client = await table('clients').where({ client_id: fixture.clientId }).first();
+  await table('clients').insert({ ...client, client_id: clientId, client_name: `Destination ${label} ${clientId.slice(0, 8)}` });
+  const contact = await table('contacts').where({ contact_name_id: fixture.contactId }).first();
+  await table('contacts').insert({ ...contact, contact_name_id: contactId, client_id: clientId,
+    full_name: `${label} contact`, email: `destination-${contactId.slice(0, 8)}@example.com` });
+  return insertParty(label, clientId, contactId);
+}
+
+async function insertTicketWriter(): Promise<any> {
+  const [roleId, userId] = [randomUUID(), randomUUID()];
+  await table('roles').insert({ tenant: tenant(), role_id: roleId, role_name: `Destination writer ${roleId.slice(0, 8)}`, msp: true, client: false });
+  for (const action of ['read', 'update']) {
+    const permission = await table('permissions').where({ resource: 'ticket', action, msp: true }).first();
+    await table('role_permissions').insert({ tenant: tenant(), role_id: roleId, permission_id: permission.permission_id });
+  }
+  await table('users').insert({ tenant: tenant(), user_id: userId, username: `dest-${userId.slice(0, 8)}`, first_name: 'Restricted',
+    last_name: 'Writer', hashed_password: 'not-used', user_type: 'internal', email: `dest-${userId.slice(0, 8)}@example.com` });
+  await table('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: roleId });
+  return principal(userId);
+}
+
+async function restrict(user: any, rules: Array<{ resourceType: string; action: string; templateKey: string; config: object }>) {
+  const { bundleId, revisionId } = await createAuthorizationBundle(db, { tenant: tenant(), name: `Destination ${randomUUID()}`,
+    actorUserId: mspUser.user_id });
+  for (const rule of rules) {
+    await upsertBundleRule(db, { tenant: tenant(), bundleId, revisionId, ...rule, actorUserId: mspUser.user_id } as any);
+  }
+  await publishBundleRevision(db as any, { tenant: tenant(), bundleId, revisionId, actorUserId: mspUser.user_id });
+  await createBundleAssignment(db, { tenant: tenant(), bundleId, targetType: 'user', targetId: user.user_id, actorUserId: mspUser.user_id });
+}
+
+/** A ticket of client A with A's contact, location and billing profile. */
+const ticketOfA = (overrides: Record<string, unknown> = {}) =>
+  insertTicket(db, fixture, { location_id: A.locationId, billing_profile_id: A.profileId, ...overrides });
+
+async function linkAsset(ticketId: string, clientId: string, ownership: 'client' | 'msp') {
+  const assetId = randomUUID();
+  const now = new Date().toISOString();
+  await insertTestAssets(db, [{ tenant: tenant(), asset_id: assetId, asset_type: 'workstation', client_id: clientId,
+    asset_tag: `DST-${assetId.slice(0, 8)}`, name: 'Destination PC', status: 'active', ownership, created_at: now, updated_at: now }]);
+  await table('asset_associations').insert({ tenant: tenant(), asset_id: assetId, entity_id: ticketId, entity_type: 'ticket',
+    relationship_type: 'affected', created_by: mspUser.user_id });
+}
+
+type Outcome = { ok: boolean; message: string; status?: number };
+type Writer = (user: any, ticketId: string, patch: Record<string, unknown>) => Promise<Outcome>;
+
+async function run(user: any, request: () => Promise<any>): Promise<Outcome> {
+  session.user = user;
+  try {
+    const result = await request();
+    return result === 'success' ? { ok: true, message: '' } : { ok: false, message: JSON.stringify(result) };
+  } catch (error: any) {
+    return { ok: false, status: error?.statusCode, message: `${error?.message} ${JSON.stringify(error?.details ?? '')}` };
+  } finally {
+    session.user = null;
+  }
+}
+
+const writers: Record<string, Writer> = {
+  updateTicketWithCache: (user, ticketId, patch) => run(user, () => updateTicketWithCache(ticketId, patch as any)),
+  updateTicket: (user, ticketId, patch) => run(user, () => updateTicket(ticketId, patch as any)),
+  'TicketService.update': (user, ticketId, patch) => run(user, async () => {
+    await new TicketService().update(ticketId, patch as any, { tenant: tenant(), userId: user.user_id, user } as any);
+    return 'success';
+  }),
+};
+
+beforeAll(async () => {
+  db = await createTestDbConnection({ databaseName: 'ticket_destination_authz_test' });
+  dbRef.knex = db;
+  const admin = await tenantDb(db, '__test_discovery__')
+    .unscoped('users as u', 'test discovery of the seeded MSP administrator for ticket destination authorization')
+    .join('user_roles as ur', function () { this.on('ur.tenant', 'u.tenant').andOn('ur.user_id', 'u.user_id'); })
+    .join('roles as r', function () { this.on('r.tenant', 'ur.tenant').andOn('r.role_id', 'ur.role_id'); })
+    .where({ 'u.user_type': 'internal', 'r.role_name': 'Admin', 'r.msp': true })
+    .select('u.tenant', 'u.user_id')
+    .first();
+  dbRef.tenant = admin.tenant;
+  fixture = await createCloseRulesFixture(db, admin.tenant, admin.user_id);
+  mspUser = await principal(admin.user_id);
+
+  A = await insertParty('A', fixture.clientId, fixture.contactId);
+  B = await insertOtherClient('B');
+  C = await insertOtherClient('C');
+
+  outsideBoard = { boardId: randomUUID(), statusId: randomUUID() };
+  await table('boards').insert({ tenant: tenant(), board_id: outsideBoard.boardId, board_name: `Outside ${outsideBoard.boardId.slice(0, 8)}`,
+    is_default: false, is_inactive: false, display_order: 999 });
+  await table('statuses').insert({ tenant: tenant(), status_id: outsideBoard.statusId, board_id: outsideBoard.boardId, name: 'Open',
+    status_type: 'ticket', is_closed: false, is_default: true, order_number: 10, created_by: mspUser.user_id });
+
+  restricted = await insertTicketWriter();
+  await restrict(restricted, [['client', 'read'], ['ticket', 'read'], ['ticket', 'update']].map(([resourceType, action]) => ({
+    resourceType, action, templateKey: 'selected_clients', config: { selectedClientIds: [A.clientId, C.clientId] },
+  })));
+  boardRestricted = await insertTicketWriter();
+  await restrict(boardRestricted, ['read', 'update'].map((action) => ({
+    resourceType: 'ticket', action, templateKey: 'selected_boards', config: { selectedBoardIds: [fixture.boardId] },
+  })));
+}, HOOK_TIMEOUT);
+
+afterAll(async () => {
+  await db?.destroy().catch(() => undefined);
+});
+
+describe.each(Object.entries(writers))('ticket destination authorization through %s', (via, write) => {
+  async function expectRefused(user: any, ticketId: string, patch: Record<string, unknown>, message: RegExp, status: number) {
+    const before = { ticket: await ticketRow(ticketId), audit: await auditRows(ticketId) };
+    events.published.length = 0;
+    const outcome = await write(user, ticketId, patch);
+    expect(outcome.ok, JSON.stringify(outcome)).toBe(false);
+    expect(outcome.message).toMatch(message);
+    if (via === 'TicketService.update') expect(outcome.status).toBe(status);
+    expect(await ticketRow(ticketId)).toEqual(before.ticket);
+    expect(await auditRows(ticketId)).toEqual(before.audit);
+    expect(events.published).toEqual([]);
+    return outcome;
+  }
+
+  async function expectSaved(user: any, ticketId: string, patch: Record<string, unknown>) {
+    const outcome = await write(user, ticketId, patch);
+    expect(outcome.ok, JSON.stringify(outcome)).toBe(true);
+  }
+
+  it('REGRESSION: refuses a restricted user moving a ticket to a client outside their bundle', async () => {
+    const ticketId = await ticketOfA();
+    const outcome = await expectRefused(restricted, ticketId, { client_id: B.clientId }, /Permission denied/, 403);
+    expect(outcome.message).not.toContain(B.clientId);
+  }, HOOK_TIMEOUT);
+
+  it('saves nothing else from a refused move', async () => {
+    const ticketId = await ticketOfA();
+    await expectRefused(restricted, ticketId, { client_id: B.clientId, title: 'Moved away' }, /Permission denied/, 403);
+  }, HOOK_TIMEOUT);
+
+  it('refuses a consistent destination that is out of scope', async () => {
+    const ticketId = await ticketOfA();
+    await expectRefused(restricted, ticketId, { client_id: B.clientId, contact_name_id: B.contactId }, /Permission denied/, 403);
+  }, HOOK_TIMEOUT);
+
+  it('refuses the out-of-scope move before saying anything about linked assets', async () => {
+    const ticketId = await ticketOfA();
+    await linkAsset(ticketId, A.clientId, 'client');
+    const outcome = await expectRefused(restricted, ticketId, { client_id: B.clientId }, /Permission denied/, 403);
+    expect(outcome.message).not.toMatch(/asset/i);
+  }, HOOK_TIMEOUT);
+
+  it.each([
+    ['contact_name_id', () => B.contactId, /Invalid contact/],
+    ['location_id', () => B.locationId, /Invalid location/],
+    ['billing_profile_id', () => B.profileId, /Invalid billing profile/],
+  ] as const)('refuses another client\'s %s with the client unchanged', async (field, value, message) => {
+    const ticketId = await ticketOfA();
+    for (const user of [restricted, mspUser]) {
+      await expectRefused(user, ticketId, { [field]: value() }, message, 400);
+    }
+  }, HOOK_TIMEOUT);
+
+  it('refuses a client change while a client-owned asset of the old client is linked', async () => {
+    const ticketId = await ticketOfA();
+    await linkAsset(ticketId, A.clientId, 'client');
+    await expectRefused(mspUser, ticketId, { client_id: B.clientId }, /Invalid asset: 1 linked asset belongs to another client/, 400);
+  }, HOOK_TIMEOUT);
+
+  it('lets the restricted user move a ticket to a client in their bundle', async () => {
+    const ticketId = await ticketOfA();
+    await expectSaved(restricted, ticketId, { client_id: C.clientId });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: C.clientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+  }, HOOK_TIMEOUT);
+
+  it('lets the restricted user edit the title and re-send the unchanged client', async () => {
+    const ticketId = await ticketOfA();
+    await expectSaved(restricted, ticketId, { title: 'Renamed', client_id: A.clientId });
+    expect(await ticketRow(ticketId)).toMatchObject({ title: 'Renamed', client_id: A.clientId, contact_name_id: A.contactId,
+      location_id: A.locationId, billing_profile_id: A.profileId });
+  }, HOOK_TIMEOUT);
+
+  it('clears the old contact, location and billing profile on a move, and audits each', async () => {
+    const ticketId = await ticketOfA();
+    events.published.length = 0;
+    await expectSaved(mspUser, ticketId, { client_id: B.clientId });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: B.clientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+    const [activity] = (await auditRows(ticketId)).filter((row: any) => row.changes?.client_id);
+    expect(activity.changes).toMatchObject({
+      client_id: { old: A.clientId, new: B.clientId },
+      contact_name_id: { old: A.contactId, new: null },
+      location_id: { old: A.locationId, new: null, oldLabel: 'A office' },
+      billing_profile_id: { old: A.profileId, new: null, oldLabel: 'A profile' },
+    });
+    expect(events.published.length).toBeGreaterThan(0);
+  }, HOOK_TIMEOUT);
+
+  it('adds no timeline entry for location and billing profile on an edit that keeps the client', async () => {
+    const ticketId = await ticketOfA();
+    await expectSaved(mspUser, ticketId, { location_id: null, title: 'Location dropped' });
+    for (const row of await auditRows(ticketId)) expect(row.changes).not.toHaveProperty('location_id');
+  }, HOOK_TIMEOUT);
+
+  it('keeps a supplied contact and location that belong to the destination', async () => {
+    const ticketId = await ticketOfA();
+    await expectSaved(mspUser, ticketId, { client_id: B.clientId, contact_name_id: B.contactId, location_id: B.locationId });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: B.clientId, contact_name_id: B.contactId, location_id: B.locationId,
+      billing_profile_id: null });
+  }, HOOK_TIMEOUT);
+
+  it('allows a move when the only linked asset is MSP-owned', async () => {
+    const ticketId = await ticketOfA();
+    await linkAsset(ticketId, A.clientId, 'msp');
+    await expectSaved(mspUser, ticketId, { client_id: B.clientId });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: B.clientId });
+  }, HOOK_TIMEOUT);
+
+  it('accepts a title edit on a ticket that already has a mismatched contact', async () => {
+    const ticketId = await ticketOfA({ contact_name_id: B.contactId });
+    await expectSaved(restricted, ticketId, { title: 'Still editable' });
+    expect(await ticketRow(ticketId)).toMatchObject({ title: 'Still editable', contact_name_id: B.contactId });
+  }, HOOK_TIMEOUT);
+
+  it('leaves a board move outside the actor\'s scope as it was', async () => {
+    const ticketId = await ticketOfA();
+    await expectSaved(boardRestricted, ticketId, { board_id: outsideBoard.boardId, status_id: outsideBoard.statusId });
+    expect(await ticketRow(ticketId)).toMatchObject({ board_id: outsideBoard.boardId });
+  }, HOOK_TIMEOUT);
+
+  it('judges the row it will write when the ticket moves out of scope while it waits for the lock', async () => {
+    const ticketId = await ticketOfA({ contact_name_id: null });
+    const mover = await db.transaction();
+    let pending: Promise<Outcome>;
+    try {
+      await mover('tickets').where({ tenant: tenant(), ticket_id: ticketId }).forUpdate().first();
+      events.published.length = 0;
+      pending = write(restricted, ticketId, { contact_name_id: A.contactId });
+      await vi.waitFor(async () => {
+        const { rows } = await db.raw(
+          "select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+        );
+        expect(rows[0].waiting).toBeGreaterThan(0);
+      }, { timeout: 30_000, interval: 50 });
+      await mover('tickets').where({ tenant: tenant(), ticket_id: ticketId })
+        .update({ client_id: B.clientId, location_id: null, billing_profile_id: null });
+      await mover.commit();
+    } finally {
+      if (!mover.isCompleted()) await mover.rollback();
+    }
+    const outcome = await pending;
+    expect(outcome.ok, JSON.stringify(outcome)).toBe(false);
+    expect(outcome.message).toMatch(/Permission denied/);
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: B.clientId, contact_name_id: null });
+    expect(await auditRows(ticketId)).toEqual([]);
+    expect(events.published).toEqual([]);
+  }, HOOK_TIMEOUT);
+});
