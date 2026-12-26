@@ -48,6 +48,7 @@ import {
 import { ItilStandardsService } from '../../../../packages/tickets/src/services/itilStandardsService';
 import PriorityModel from '../../../../packages/reference-data/src/models/priority';
 import { createPriority, updatePriority } from '../../../../packages/reference-data/src/actions/priorityActions';
+import { importReferenceData } from '../../../../packages/reference-data/src/actions/referenceDataActions';
 
 const HOOK_TIMEOUT = 180_000;
 
@@ -588,24 +589,51 @@ describe('shared board field rules (integration)', () => {
       expect(rows.map((row: any) => row.itil_priority_level)).toEqual([1, 2, 3, 4, 5]);
     });
 
-    it('T028: a tenant priority named like an ITIL one is reported, not flagged', async () => {
+    it('T028: an existing unflagged tenant priority matching an ITIL name is adopted in place', async () => {
       const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
       const standard = await db('standard_priorities')
         .where({ is_itil_standard: true, item_type: 'ticket' })
         .orderBy('itil_priority_level', 'asc')
         .first();
       expect(standard).toBeTruthy();
-      const collision = await insertOwnPriority(fixture, standard.priority_name, 7);
+      const existingId = await insertOwnPriority(fixture, standard.priority_name, 7);
 
-      await expect(
-        db.transaction(async (trx) => {
-          await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
-        })
-      ).rejects.toThrow(new RegExp(standard.priority_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      await db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+        // Repeating remains idempotent after adoption.
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+      });
 
-      const row = await tt(fixture.tenantId, 'priorities').where({ priority_id: collision }).first();
-      expect(row.is_from_itil_standard).toBe(false);
-      expect(row.itil_priority_level).toBeNull();
+      const adopted = await tt(fixture.tenantId, 'priorities').where({ priority_id: existingId }).first();
+      expect(adopted.is_from_itil_standard).toBe(true);
+      expect(adopted.itil_priority_level).toBe(standard.itil_priority_level);
+
+      const allItil = await tt(fixture.tenantId, 'priorities')
+        .where({ is_from_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      expect(allItil.map((row: any) => row.itil_priority_level)).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('importing standard ticket priorities preserves ITIL metadata so subsequent ITIL seeding succeeds', async () => {
+      const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+
+      const imported: any = await importReferenceData('priorities', undefined, { item_type: 'ticket' });
+      expect(imported.skipped).toEqual([]);
+      expect(imported.imported.length).toBeGreaterThanOrEqual(5);
+
+      const importedItil = await tt(fixture.tenantId, 'priorities')
+        .where({ is_from_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      expect(importedItil.map((row: any) => row.itil_priority_level)).toEqual([1, 2, 3, 4, 5]);
+
+      await db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+      });
+
+      const afterSeed = await tt(fixture.tenantId, 'priorities')
+        .where({ is_from_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      expect(afterSeed.map((row: any) => row.priority_id)).toEqual(importedItil.map((row: any) => row.priority_id));
     });
   });
 

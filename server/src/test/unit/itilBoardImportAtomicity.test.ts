@@ -35,11 +35,12 @@ beforeEach(async () => {
       inbound_reply_reopen_enabled integer, inbound_reply_reopen_cutoff_hours integer,
       inbound_reply_reopen_status_id text, inbound_reply_ai_ack_suppression_enabled integer,
       client_portal_visible integer, is_pinned integer, enable_live_ticket_timer integer);
-    CREATE TABLE standard_priorities (priority_name text, item_type text, itil_priority_level integer,
+    CREATE TABLE standard_priorities (priority_id text, priority_name text, item_type text, itil_priority_level integer,
       is_itil_standard integer, order_number integer, color text);
     CREATE TABLE priorities (tenant text, priority_id text, priority_name text, item_type text,
       is_from_itil_standard integer, itil_priority_level integer, order_number integer,
       color text, created_by text, created_at text, updated_at text);
+    CREATE TABLE standard_categories (id text, category_name text, parent_category_uuid text, display_order integer, is_itil_standard integer);
     CREATE TABLE standard_statuses (item_type text, display_order integer, name text);
     CREATE TABLE statuses (tenant text, board_id text, status_id text, status_type text);
     CREATE TABLE categories (tenant text, board_id text, category_id text);
@@ -53,8 +54,8 @@ beforeEach(async () => {
     { id: 'itil', board_name: 'ITIL import', display_order: 2, category_type: 'itil', priority_type: 'itil' },
   ]);
   await fixture.db('standard_priorities').insert([
-    { priority_name: 'Routine', item_type: 'ticket', itil_priority_level: 3, is_itil_standard: true, order_number: 3, color: '#00ff00' },
-    { priority_name: 'Critical', item_type: 'ticket', itil_priority_level: 1, is_itil_standard: true, order_number: 1, color: '#ff0000' },
+    { priority_id: 'std-routine', priority_name: 'Routine', item_type: 'ticket', itil_priority_level: 3, is_itil_standard: true, order_number: 3, color: '#00ff00' },
+    { priority_id: 'std-critical', priority_name: 'Critical', item_type: 'ticket', itil_priority_level: 1, is_itil_standard: true, order_number: 1, color: '#ff0000' },
   ]);
   await fixture.db('priorities').insert({ tenant, priority_id: 'custom-priority', priority_name: 'Critical', item_type: 'ticket', is_from_itil_standard: false, order_number: 1 });
 });
@@ -76,16 +77,47 @@ async function expectRollback() {
   expect(published).not.toHaveBeenCalled();
 }
 
-it.each([['itil'], ['custom', 'itil']])('T294: rolls back the import on an ITIL priority-name collision (%j)', async (...ids) => {
-  // The actual importer, registered lifecycle, transaction wrapper and ITIL seeder run here.
-  // Routine is seeded before Critical collides; the batch also exercises a preceding board
-  // whose complete lifecycle already queued BOARD_CREATED before the failing item starts.
-  await expect(importReferenceData('boards', ids)).rejects.toMatchObject({
-    code: 'BOARD_LIFECYCLE_REFUSED',
-    messageKey: 'features/tickets:errors.board.itilPriorityNameCollision',
-    messageParams: { priority: 'Critical' },
-  });
-  await expectRollback();
+it.each([['itil'], ['custom', 'itil']])('T294: adopts existing unflagged matching priority during ITIL board import (%j)', async (...ids) => {
+  // Pre-fix tenants may already have an unflagged priority named Critical.
+  // Importing ITIL boards adopts it in place instead of throwing a name collision.
+  registerItilSlaConfigurationHook(async () => ({ created: false }));
+  const result: any = await importReferenceData('boards', ids);
+  expect(result.skipped).toEqual([]);
+  expect(result.imported).toHaveLength(ids.length);
+
+  const itilBoard = await fixture.db('boards').where({ tenant, priority_type: 'itil' }).first();
+  expect(itilBoard).toBeTruthy();
+  const priorities = await fixture.db('priorities')
+    .where({ tenant, item_type: 'ticket' })
+    .orderBy('itil_priority_level', 'asc');
+  expect(priorities.map((row: any) => ({
+    priority_name: row.priority_name,
+    is_from_itil_standard: Boolean(row.is_from_itil_standard),
+    itil_priority_level: row.itil_priority_level,
+  }))).toEqual([
+    { priority_name: 'Critical', is_from_itil_standard: true, itil_priority_level: 1 },
+    { priority_name: 'Routine', is_from_itil_standard: true, itil_priority_level: 3 },
+  ]);
+  expect(priorities.find((row: any) => row.priority_name === 'Critical')?.priority_id).toBe('custom-priority');
+  expect(itilBoard.default_priority_id).toBe(priorities.find((row: any) => row.itil_priority_level === 3)?.priority_id);
+});
+
+it('onboarding sequence: importing standard priorities then ITIL standard boards succeeds with valid ITIL priorities', async () => {
+  await fixture.db('priorities').where({ tenant }).delete();
+  registerItilSlaConfigurationHook(async () => ({ created: false }));
+
+  const priorityResult: any = await importReferenceData('priorities', undefined, { item_type: 'ticket' });
+  expect(priorityResult.skipped).toEqual([]);
+  expect(priorityResult.imported).toHaveLength(2);
+  expect(priorityResult.imported.every((row: any) => Boolean(row.is_from_itil_standard))).toBe(true);
+
+  const boardResult: any = await importReferenceData('boards', ['itil']);
+  expect(boardResult.skipped).toEqual([]);
+  expect(boardResult.imported).toHaveLength(1);
+
+  const itilBoard = await fixture.db('boards').where({ tenant, priority_type: 'itil' }).first();
+  const mediumPriority = await fixture.db('priorities').where({ tenant, itil_priority_level: 3 }).first();
+  expect(itilBoard.default_priority_id).toBe(mediumPriority.priority_id);
 });
 
 it('T294: rolls back board, seeded priorities and partial SLA setup on a later failure', async () => {
