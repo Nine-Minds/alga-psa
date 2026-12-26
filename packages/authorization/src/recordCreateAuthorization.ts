@@ -203,16 +203,70 @@ async function candidateTicket(
 }
 
 /**
+ * The client a portal user belongs to. A session user carries it; a user loaded from the database does not, and is
+ * resolved through an active client user and contact, with the same rules as `resolveAssociationUser` in
+ * `shared/lib/documentAssociationTargetAuthorization.ts` (`shared` depends on this package, so it is not imported).
+ */
+async function portalClientId(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+): Promise<string | null> {
+  if (user.clientId) return user.clientId;
+  if (!user.user_id) return null;
+  const db = tenantDb(conn, tenant);
+  const query = db.table('users as u');
+  db.tenantJoin(query, 'contacts as c', 'u.contact_id', 'c.contact_name_id');
+  const contact = await query
+    .where({ 'u.user_id': user.user_id, 'u.user_type': 'client', 'u.is_inactive': false, 'c.is_inactive': false })
+    .select('c.client_id')
+    .first();
+  return contact?.client_id ?? null;
+}
+
+/**
+ * Whether every client-owned target belongs to the portal user's own client. A missing record and a record with no
+ * client are refused. A contract with no `owner_client_id` is the exception: its clients are its assignments, which
+ * the target check (`assertAuthorizedAssociationTarget`) reads, so only that check decides it.
+ */
+async function arePortalTargetsOwned(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+  targets: readonly DocumentAssociationTarget[],
+): Promise<boolean> {
+  const owned = targets.filter(({ entityType }) => clientResolvers.has('document_entity', entityType));
+  if (owned.length === 0) return true;
+  const clientId = await portalClientId(conn, tenant, user);
+  if (!clientId) return false;
+  for (const { entityType, entityId } of owned) {
+    if (entityType === 'contract') {
+      // Read the row itself: the resolver answers null for both a missing contract and an unset owner.
+      const contract = await tenantDb(conn, tenant).table('contracts')
+        .where({ contract_id: entityId }).first('owner_client_id');
+      if (!contract || (contract.owner_client_id && contract.owner_client_id !== clientId)) return false;
+    } else if (await clientResolvers.resolveClient(conn, tenant, 'document_entity', entityType, entityId) !== clientId) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Whether the subject may associate a document with each of `targets`. The candidate document association
  * belongs to the client of the entity it points at (S4 `document_entity` resolver). A kind with no client
  * path (user, team, tenant, a parent document, ...) is not client-owned and is not narrowed by client scope.
  * A client-owned kind whose entity is missing or has no client has no resolvable client: a narrowed subject
- * is refused.
+ * is refused. A client-portal principal is held to its own client (`arePortalTargetsOwned`).
  */
 export async function isDocumentAssociationCreateAllowed(
   conn: Knex | Knex.Transaction,
   input: { tenant: string; user: SubjectUserInput; targets: readonly DocumentAssociationTarget[]; requestCache?: AuthorizationRequestCache }
 ): Promise<boolean> {
+  // `authorizeRecordCreate` allows every portal principal, so their ownership rule is decided here.
+  if (isClientUserType(input.user.user_type)) {
+    return arePortalTargetsOwned(conn, input.tenant, input.user, input.targets);
+  }
   const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
   for (const { entityType, entityId } of input.targets) {
     if (!clientResolvers.has('document_entity', entityType)) continue;

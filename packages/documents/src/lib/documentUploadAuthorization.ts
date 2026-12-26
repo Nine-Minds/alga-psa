@@ -17,6 +17,10 @@ export interface DocumentUploadAuthorizationOptions extends DocumentUploadTarget
 }
 
 /**
+ * A named target is always authorized: `document:create` alone never permits attaching to a record. The check is
+ * `assertAuthorizedAssociationTarget` (existence, target update permission, the portal user's own client, record
+ * scope), reached through `canUploadDocument`; do not add a path that returns before it.
+ *
  * Resolves with `null` when `user` may upload to the target, or the same permission error
  * `uploadDocument` has always returned. A comment-attachment draft the user may not write to
  * throws `Permission denied: Cannot attach files to this ticket` (an authorization throw, which
@@ -44,7 +48,7 @@ export async function assertDocumentUploadAllowed(
     }
   }
 
-  // The target gate also checks that a project task exists and that its owning project allows the update.
+  // Mandatory for every target: it refuses a missing record, another client's record and a missing update grant.
   if (!await canUploadDocument(user, options)) {
     return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
   }
