@@ -49,7 +49,8 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       if (attempt.processingStartedAt) {
         const reconciled = await activities.reconcileAutopayAttempt({ ...input, attemptId: attempt.attemptId });
         if (reconciled.status === 'succeeded' || reconciled.status === 'failed' || reconciled.status === 'requires_action' || reconciled.status === 'cancelled') return;
-        reconciledBeforeExecute = { status: 'processing', processingStartedAt: attempt.processingStartedAt };
+        reconciledBeforeExecute = { status: 'processing', processingStartedAt: attempt.processingStartedAt,
+          ...('recoveryPending' in reconciled && reconciled.recoveryPending && { recoveryPending: true }) };
       } else {
         await activities.cancelAutopayAttempt({ ...input, attemptId: attempt.attemptId });
         return;

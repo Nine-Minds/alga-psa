@@ -74,7 +74,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
-function autopayIntentEvidence(tenant: string, request: ChargeSavedPaymentMethodRequest, id: string) {
+function autopayIntentEvidence(tenant: string, request: Pick<ChargeSavedPaymentMethodRequest, 'amount' | 'currency' | 'customerId' | 'paymentMethodId' | 'invoiceId' | 'clientId' | 'billingProfileId' | 'attemptId'>, id: string) {
   return {
     id, status: 'succeeded', amount_received: request.amount, amount: request.amount,
     currency: request.currency.toLowerCase(), customer: request.customerId, payment_method: request.paymentMethodId,
@@ -5471,6 +5471,315 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         }
         expect(directPayment.charge).toHaveBeenCalledTimes(1);
         expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      },
+    );
+
+    async function interruptedLegacyAutopay(recover = true, amount = 50_000) {
+      vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+      const fixture = await seedHeldDirectInvoice();
+      const { tenant, invoiceId, invoice, profileId, paymentMethodId, remoteConnectionId } = fixture;
+      const startedAt = new Date();
+      const attemptId = randomUUID();
+      const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId });
+      const attempt = () => attempts().where({ attempt_id: attemptId }).first();
+      const unmarked = { submission_pending: null, submission_reservation: null };
+      const clientId = (await invoice.clone().first()).client_id;
+      await attempts().insert({
+        tenant, invoice_id: invoiceId, attempt_id: attemptId, billing_profile_id: profileId,
+        payment_method_id: paymentMethodId, attempt_number: 1, scheduled_for: startedAt,
+        created_at: startedAt, updated_at: startedAt, status: 'processing',
+        amount, currency: 'USD', provider_type: 'stripe',
+        idempotency_key: `autopay:${tenant}:${invoiceId}:${attemptId}`,
+      });
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
+      const service = await PaymentService.create(tenant);
+      const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+      await db.raw(`
+        CREATE FUNCTION interrupt_legacy_credit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'T022 interrupted legacy credit allocation'; END; $$;
+        CREATE TRIGGER interrupt_legacy_credit AFTER INSERT ON credit_allocations
+        FOR EACH ROW EXECUTE FUNCTION interrupt_legacy_credit();
+      `);
+      try {
+        await makeEngine().runTenantSync(tenant);
+        expect(await allocations()).toHaveLength(0);
+        expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+          status: 'held_for_credit', last_error_code: 'automatic_credit_resolution_failed',
+        });
+        expect(await attempt()).toMatchObject({ ...unmarked, status: 'processing', payment_intent_id: null });
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      } finally {
+        await db.raw('DROP TRIGGER interrupt_legacy_credit ON credit_allocations; DROP FUNCTION interrupt_legacy_credit()');
+      }
+      host.clock.advance(120_000);
+      if (recover) {
+        await makeEngine().runTenantSync(tenant);
+        expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+          status: 'cancelled', last_error_code: 'direct_collection_before_publish',
+        });
+        expect((await allocations()).map((row) => Number(row.amount))).toEqual([5_000]);
+        expect(Number((await invoice.clone().first()).total_amount)).toBe(50_000);
+        expect(Number((await invoice.clone().first()).credit_applied)).toBe(5_000);
+      }
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      directPayment.retrieveIntent.mockResolvedValue(null);
+      vi.setSystemTime(new Date(startedAt.getTime() + 73 * 3_600_000));
+      const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+      const adapter = new StripePaymentProvider(tenant);
+      const list = vi.fn(async (_query: { starting_after?: string }) => ({ has_more: false, data: [] as unknown[] }));
+      const retrieve = vi.fn();
+      const customer = vi.fn(async () => ({ id: 'cus_t022', created: 1 }));
+      Object.assign(adapter, {
+        getAutopayProviderScope: async () => 'test-account-scope',
+        stripe: { customers: { retrieve: customer }, paymentIntents: { list, retrieve } },
+      });
+      directPayment.observeReservedIntent.mockImplementation(adapter.observeReservedAutopayIntent.bind(adapter));
+      const request = { invoiceId, clientId, attemptId, billingProfileId: profileId!, amount,
+        currency: 'USD', customerId: 'cus_t022', paymentMethodId: `pm_${paymentMethodId}` };
+      const evidence = (id: string) => ({
+        ...autopayIntentEvidence(tenant, request, id), created: Math.floor(startedAt.getTime() / 1000),
+      });
+      return { ...fixture, service, attemptId, attempt, attempts, startedAt, unmarked, list, retrieve, customer,
+        evidence, worker: () => AutopayService.create(tenant) };
+    }
+
+    function legacyAutopayDelivery(tenant: string, type: string, intent: object) {
+      const secret = 'whsec_t022_' + tenant;
+      const eventId = `evt_${randomUUID()}`;
+      vi.stubEnv(`TENANT_${tenant}_stripe_payment_webhook_secret`, secret);
+      const body = JSON.stringify({ id: eventId, object: 'event', type, data: { object: intent } });
+      return {
+        eventId,
+        async deliver() {
+          const { POST } = await import('../../app/api/webhooks/stripe/payments/[tenantId]/route');
+          const request = new NextRequest(`http://localhost/api/webhooks/stripe/payments/${tenant}`, {
+            method: 'POST', body,
+            headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) },
+          });
+          expect((await POST(request, { params: Promise.resolve({ tenantId: tenant }) })).status).toBe(200);
+        },
+      };
+    }
+
+    async function expectLegacyCheckout(tenant: string, invoiceId: string, service: Awaited<ReturnType<typeof interruptedLegacyAutopay>>['service'], amount: number) {
+      const session = 'cs_legacy_absent';
+      const url = 'https://checkout.stripe.com/legacy-absent';
+      directPayment.reserveLink.mockResolvedValue({ id: session, status: 'open', url });
+      directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, session, amount, url));
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: session });
+      expect(Number((await db('invoice_payment_links').where({ tenant, invoice_id: invoiceId, external_link_id: session }).first()).amount)).toBe(amount);
+      expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ line_items: [{ price_data: { unit_amount: amount, currency: 'USD' } }] }),
+        expect.any(String), false, expect.any(Function),
+      );
+      expect(directPayment.charge).not.toHaveBeenCalled();
+    }
+
+    it.each([false, true])('T022 legacy recovery releases conclusive absence at hour 73 after flag rollback (partial payment %s)', async (partial) => {
+      const { tenant, invoiceId, service, attemptId, attempt, attempts, unmarked, worker, list } = await interruptedLegacyAutopay();
+      const fresh = await worker();
+      expect(await fresh.listAutopayReconcileWork()).toContainEqual({ invoiceId, hasOpenAttempt: true, resumeProtectedAttempt: true });
+      expect(await fresh.prepareInvoiceAutopay(invoiceId, true)).toMatchObject({ attemptId, processingStartedAt: expect.any(String) });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      if (partial) {
+        const { recordExternalPayment } = await import('@alga-psa/billing/services/accountingSync/recordExternalPayment');
+        expect(await recordExternalPayment(db, tenant, {
+          invoiceId, amount: 15_000, provider: 'check', referenceNumber: 't022-partial',
+          currency: 'USD', source: 'online_payment',
+        })).toMatchObject({ success: true });
+      }
+      expect(await fresh.reconcileAttempt(attemptId, true)).toEqual({ status: 'cancelled', reason: 'no_intent_found' });
+      expect(await fresh.reconcileAttempt(attemptId, true)).toEqual({ status: 'cancelled', reason: 'no_intent_found' });
+      await expect(fresh.createRetryAttempt(attemptId, new Date().toISOString())).rejects.toThrow(/closed recovered/);
+      await fresh.finishAutopayWithFallback(invoiceId, attemptId, 'cancelled');
+      expect(vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event)
+        .filter((event) => event.eventType === 'PAYMENT_FAILED' && event.ctx.tenantId === tenant)).toHaveLength(0);
+      expect(await attempts()).toHaveLength(1);
+      expect(await attempt()).toMatchObject({ ...unmarked, status: 'cancelled', payment_intent_id: null });
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(directPayment.retrieveIntent).not.toHaveBeenCalled();
+      await expectCheckoutLedger(tenant, invoiceId, partial ? [15_000] : []);
+      await expectLegacyCheckout(tenant, invoiceId, service, partial ? 30_000 : 45_000);
+    });
+
+    it.each(['too early', 'no absence signal', 'credit held', 'ownership error', 'missing customer', 'reassigned customer', 'wrong Stripe account'] as const)(
+      'T022 legacy recovery requires age, explicit absence, scope and readable ownership (%s)',
+      async (scenario) => {
+        const { tenant, invoiceId, service, attemptId, attempt, startedAt, unmarked, worker, list, customer, paymentMethodId } =
+          await interruptedLegacyAutopay(scenario !== 'credit held');
+        await db('payment_provider_configs').where({ tenant }).update({ settings: { autopayEnabled: false } });
+        if (scenario === 'too early') vi.setSystemTime(new Date(startedAt.getTime() + 72 * 3_600_000 - 1));
+        if (scenario === 'missing customer') await db('payment_methods').where({ tenant, payment_method_id: paymentMethodId })
+          .update({ external_customer_id: null });
+        if (scenario === 'reassigned customer') {
+          await db('payment_methods').where({ tenant, payment_method_id: paymentMethodId })
+            .update({ external_customer_id: 'cus_reassigned', updated_at: new Date(startedAt.getTime() + 1) });
+          customer.mockResolvedValueOnce({ id: 'cus_reassigned', created: 1 });
+        }
+        if (scenario === 'wrong Stripe account') customer.mockResolvedValueOnce({ id: 'cus_other', created: 1 });
+        ownershipFault.enabled = scenario === 'ownership error';
+        try {
+          const fresh = await worker();
+          expect(await fresh.prepareInvoiceAutopay(invoiceId, true)).toMatchObject({ attemptId });
+          expect(await fresh.reconcileAttempt(attemptId, scenario !== 'no absence signal'))
+            .toMatchObject({ status: 'unresolved', recoveryPending: true });
+          await fresh.finishAutopayWithFallback(invoiceId, attemptId, 'no_intent_found');
+          await fresh.finishAutopayWithFallback(invoiceId, undefined, 'no_intent_found');
+          if (scenario === 'ownership error') {
+            await expect(service.getOrCreatePaymentLink(invoiceId)).rejects.toThrow(/collection ownership/);
+          } else {
+            expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          }
+          expect(directPayment.reserveLink).not.toHaveBeenCalled();
+          expect(await attempt()).toMatchObject({ ...unmarked, status: 'processing', payment_intent_id: null });
+          const read = scenario === 'too early' || scenario === 'no absence signal';
+          expect(list).toHaveBeenCalledTimes(read ? 1 : 0);
+          expect(directPayment.charge).not.toHaveBeenCalled();
+        } finally {
+          ownershipFault.enabled = false;
+        }
+      },
+    );
+
+    it.each(['later-page success', 'processing then settlement', 'webhook only', 'stale decline'] as const)(
+      'T022 legacy recovery posts matching Stripe success once (%s)',
+      async (scenario) => {
+        const { tenant, invoiceId, service, attemptId, attempt, unmarked, worker, list, retrieve, evidence } = await interruptedLegacyAutopay(true, 45_000);
+        const intent = evidence('pi_legacy_matching');
+        const delivered = legacyAutopayDelivery(tenant, 'payment_intent.succeeded', intent);
+        const fresh = await worker();
+        if (scenario === 'webhook only') {
+          await delivered.deliver();
+          expect(await attempt()).toMatchObject({ ...unmarked, status: 'processing', payment_intent_id: null });
+          expect(await db('payment_webhook_events').where({ tenant, external_event_id: delivered.eventId }).first())
+            .toMatchObject({ processed: true, event_data: { data: { object: { id: intent.id } } } });
+          expect(await fresh.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          retrieve.mockResolvedValue(intent);
+        } else if (scenario === 'later-page success') {
+          const unrelated = { ...intent, id: 'pi_legacy_other', metadata: { invoice_id: randomUUID() } };
+          list.mockResolvedValueOnce({ has_more: true, data: [unrelated] })
+            .mockResolvedValueOnce({ has_more: false, data: [intent] });
+        } else {
+          const processing = { ...intent, status: 'processing', amount_received: 0 };
+          list.mockResolvedValue({ has_more: false, data: [processing] });
+          expect(await fresh.executeAttempt(attemptId)).toMatchObject({ status: 'processing', recoveryPending: true });
+          expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+          if (scenario === 'stale decline') {
+            const declined = { ...processing, status: 'requires_payment_method', last_payment_error: { code: 'card_declined' } };
+            await legacyAutopayDelivery(tenant, 'payment_intent.payment_failed', declined).deliver();
+          }
+          expect(await attempt()).toMatchObject({ ...unmarked, status: 'processing', payment_intent_id: null });
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          list.mockResolvedValue({ has_more: false, data: [intent] });
+        }
+
+        expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'succeeded' });
+        expect(await fresh.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'succeeded' });
+        await delivered.deliver();
+        await delivered.deliver();
+        expect(await attempt()).toMatchObject({ ...unmarked, status: 'succeeded', payment_intent_id: intent.id });
+        await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+        expect(await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'payment' })).toHaveLength(1);
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        if (scenario === 'later-page success') {
+          expect(list.mock.calls.map(([query]) => query.starting_after)).toEqual([undefined, 'pi_legacy_other']);
+        }
+      },
+    );
+
+    it.each(['provider error', 'lost page', 'malformed', 'later-page conflict', 'unidentified', 'interrupted write', 'Checkout processing', 'Checkout unpaid ledger'] as const)(
+      'T022 legacy recovery retains uncertain evidence (%s)',
+      async (scenario) => {
+        const { tenant, invoiceId, service, attemptId, attempt, unmarked, worker, list, evidence } = await interruptedLegacyAutopay();
+        const observed = evidence('pi_legacy_observed');
+        const unrelated = { ...observed, id: 'pi_legacy_prior_page', metadata: { invoice_id: randomUUID() } };
+        if (scenario === 'provider error') list.mockRejectedValueOnce(new Error('Synthetic Stripe unavailable'));
+        if (scenario === 'lost page') list.mockResolvedValueOnce({ has_more: true, data: [unrelated] }).mockRejectedValueOnce(new Error('Synthetic Stripe page lost'));
+        if (scenario === 'malformed') list.mockResolvedValueOnce({ has_more: true, data: [] });
+        if (scenario === 'later-page conflict') list.mockResolvedValueOnce({ has_more: true, data: [observed] })
+          .mockResolvedValueOnce({ has_more: false, data: [{ ...observed, id: 'pi_legacy_competing' }] });
+        if (scenario === 'unidentified') list.mockResolvedValueOnce({ has_more: false, data: [{ ...observed, id: undefined }] });
+        if (scenario.startsWith('Checkout')) {
+          const { tenant_id, invoice_id } = observed.metadata;
+          list.mockResolvedValueOnce({ has_more: false, data: [{ ...observed, metadata: { tenant_id, invoice_id },
+            ...(scenario === 'Checkout processing' && { status: 'processing', amount_received: 0 }) }] });
+        }
+        const interrupted = scenario === 'interrupted write';
+        if (interrupted) {
+          list.mockResolvedValueOnce({ has_more: true, data: [unrelated] })
+            .mockResolvedValueOnce({ has_more: false, data: [observed] });
+          await db.raw(`
+            CREATE FUNCTION interrupt_legacy_observation() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'T022 interrupted legacy observation'; END; $$;
+            CREATE TRIGGER interrupt_legacy_observation BEFORE INSERT OR UPDATE ON payment_webhook_events
+            FOR EACH ROW WHEN (NEW.event_type = 'psa.autopay.history_read' AND
+              (NEW.event_data->'payment_intent_ids' @> '["pi_legacy_observed"]'::jsonb OR NEW.processing_status = 'failed'))
+            EXECUTE FUNCTION interrupt_legacy_observation();
+          `);
+        }
+        const fresh = await worker();
+        try {
+          expect(await fresh.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+          if (interrupted) expect(await attempt()).toMatchObject({ failure_code: 'stripe_observation_unrecorded' });
+        } finally {
+          if (interrupted) await db.raw('DROP TRIGGER interrupt_legacy_observation ON payment_webhook_events; DROP FUNCTION interrupt_legacy_observation()');
+        }
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        if (scenario !== 'provider error' && scenario !== 'lost page') {
+          expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        }
+        expect(await attempt()).toMatchObject({ ...unmarked, status: 'processing', payment_intent_id: null });
+        if (scenario === 'later-page conflict') {
+          const history = await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId, event_type: 'psa.autopay.history_read' });
+          expect(history.flatMap((row) => row.event_data.payment_intent_ids)).toEqual([observed.id, 'pi_legacy_competing']);
+        }
+        expect(directPayment.charge).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['live reader', 'bound intent', 'submission marker', 'signed delivery'] as const)(
+      'T022 legacy recovery rejects stale absence after a concurrent %s',
+      async (scenario) => {
+        const { tenant, invoiceId, service, attemptId, attempt, attempts, unmarked, worker, list, evidence } = await interruptedLegacyAutopay(true, 45_000);
+        const observed = evidence('pi_legacy_concurrent');
+        let entered!: () => void;
+        let release!: () => void;
+        const enteredHistory = new Promise<void>((resolve) => { entered = resolve; });
+        const releaseHistory = new Promise<void>((resolve) => { release = resolve; });
+        list.mockImplementationOnce(async () => {
+          entered();
+          await releaseHistory;
+          return { has_more: false, data: scenario === 'live reader' ? [observed] : [] };
+        });
+        const reader = (await worker()).reconcileAttempt(attemptId, true);
+        await enteredHistory;
+        try {
+          if (scenario === 'live reader') {
+            expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+          } else if (scenario === 'bound intent') {
+            await attempts().update({ payment_intent_id: observed.id });
+          } else if (scenario === 'submission marker') {
+            await attempts().update({ submission_pending: false });
+          } else {
+            await legacyAutopayDelivery(tenant, 'payment_intent.succeeded', observed).deliver();
+          }
+        } finally {
+          release();
+          await reader;
+        }
+        expect(await attempt()).toMatchObject({
+          ...unmarked, status: scenario === 'live reader' ? 'succeeded' : 'processing',
+          payment_intent_id: scenario === 'live reader' || scenario === 'bound intent' ? observed.id : null,
+          ...(scenario === 'submission marker' && { submission_pending: false }),
+        });
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(directPayment.charge).not.toHaveBeenCalled();
       },
     );
 

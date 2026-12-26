@@ -1191,6 +1191,7 @@ export async function applyCreditToInvoiceInternal(
             tenant,
             invoiceId,
             mutationKind: 'credit_apply',
+            initialCreditResolution: Boolean(resolution),
             totalAmount: Number(invoice.total_amount),
             creditApplied: alreadyAppliedCredit + plannedAppliedAmount,
             totalPaid: Number(paymentTotal?.total ?? 0),

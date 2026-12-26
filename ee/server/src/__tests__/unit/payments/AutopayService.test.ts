@@ -58,11 +58,16 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent', attemptStatus 
   const updates: Array<{ table: string; where: Record<string, any>[]; values: Record<string, any> }> = [];
   const knex: any = {
     fn: { now: () => new Date() },
+    raw: (sql: string) => sql,
     table(name: string) {
       const scopedWhere: Record<string, any>[] = [];
       const query: any = {
         where: (clause: Record<string, any>) => { whereClauses.push(clause); scopedWhere.push(clause); return query; },
         whereIn: () => query,
+        modify: (configure: (builder: typeof query) => void) => {
+          configure(query);
+          return query;
+        },
         whereNotNull: (column: string) => {
           if (rows[name]?.[column] == null) query.first = async () => undefined;
           return query;
@@ -104,15 +109,15 @@ describe('AutopayService single-attempt executor', () => {
   });
 
   it('leaves a recovered attempt with a known intent for reconciliation without using the current enrolled card', async () => {
-    vi.mocked(resolveInvoiceCollectionOwner).mockResolvedValueOnce({
-      owner: 'direct', reason: 'pinned-direct', initialCreditResolved: true,
-    });
+    const ownership = { owner: 'direct', reason: 'pinned-direct', initialCreditResolved: true } as const;
+    vi.mocked(resolveInvoiceCollectionOwner).mockResolvedValueOnce(ownership).mockResolvedValueOnce(ownership);
     const { knex, attempt, updates } = makeKnex();
     Object.assign(attempt, { payment_intent_id: 'pi-previous' });
     vi.mocked(getConnection).mockResolvedValue(knex);
     const service = await AutopayService.create('tenant-1');
-    await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+    await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing', recoveryPending: true });
     expect(stripeCharge).not.toHaveBeenCalled();
+    expect(retrieveAttemptPaymentIntent).not.toHaveBeenCalled();
     expect(updates).toEqual([]);
   });
 

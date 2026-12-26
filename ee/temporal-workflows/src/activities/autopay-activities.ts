@@ -62,7 +62,7 @@ export async function listAutopayReconcileWork() {
   }).orWhereExists(function (this: any) {
     this.select(knex.raw('1')).from('invoice_autopay_attempts as aa')
       .whereRaw('aa.tenant = tenants.tenant')
-      .where({ 'aa.status': 'processing' }).whereNotNull('aa.submission_pending');
+      .where({ 'aa.status': 'processing' });
   }).select('tenant');
   const results = await Promise.all(tenants.map(async ({ tenant }: { tenant: string }) =>
     await isHeldForTenantImport(knex, tenant) ? []

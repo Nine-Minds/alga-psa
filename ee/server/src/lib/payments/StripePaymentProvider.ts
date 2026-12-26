@@ -133,6 +133,16 @@ export type AutopaySubmissionReservation = {
   existingPaymentIds?: string[];
 };
 
+export type LegacyAutopayHistory = {
+  providerScope: string;
+  createdAt: string;
+  processingStartedAt: string;
+  request: Pick<ChargeSavedPaymentMethodRequest,
+    'attemptId' | 'invoiceId' | 'amount' | 'currency' | 'customerId' | 'paymentMethodId' | 'clientId' | 'billingProfileId'>;
+};
+
+export type AutopayHistoryScope = AutopaySubmissionReservation | LegacyAutopayHistory;
+
 export type AutopayCheckoutEvidence = Pick<Stripe.PaymentIntent, 'id' | 'status' | 'currency' | 'amount_received'> & {
   // Receipts written before nonterminal Checkout recovery have no amount.
   amount?: number;
@@ -302,21 +312,34 @@ export class StripePaymentProvider implements PaymentProvider {
   }
 
   async observeReservedAutopayIntent(
-    reservation: AutopaySubmissionReservation,
+    scope: AutopayHistoryScope,
     intentId: string | null,
     isResolvedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
     capturePage?: (intents: Stripe.PaymentIntent[], unidentifiedEvidence?: boolean, checkout?: AutopayCheckoutEvidence[]) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
-    if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
+    if (!scope.providerScope || await this.getAutopayProviderScope() !== scope.providerScope) return undefined;
     const stripe = await this.getStripe();
+    const legacy = 'createdAt' in scope;
+    const startedAt = Date.parse(legacy ? scope.createdAt : scope.reservedAt);
+    if (!Number.isFinite(startedAt)) return undefined;
+    const { attemptId, invoiceId, amount, currency, customerId } = scope.request;
 
-    // Stripe Search can lag. Exhaust the original customer's submission window
-    // so a later page can supply the matching intent or contradict the result.
-    const reservedAt = Date.parse(reservation.reservedAt);
-    if (!Number.isFinite(reservedAt)) return undefined;
+    // A legacy attempt has no recorded account or submission deadline.
+    // Prove the original customer exists on this account and scan from the
+    // earliest persisted attempt timestamp without a reservation cutoff.
+    if (legacy) {
+      const processingStartedAt = Date.parse(scope.processingStartedAt);
+      if (!Number.isFinite(processingStartedAt) || startedAt > processingStartedAt) return undefined;
+      const customer = await stripe.customers.retrieve(customerId);
+      if (!customer || customer.deleted || customer.id !== customerId || !('created' in customer) ||
+          !Number.isSafeInteger(customer.created) || customer.created <= 0 ||
+          customer.created > Math.floor(processingStartedAt / 1000)) return undefined;
+    }
     const day = 24 * 60 * 60 * 1000;
-    const created = { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) };
-    const { attemptId, invoiceId, amount, currency, customerId } = reservation.request;
+    const created = {
+      gte: Math.floor((startedAt - day) / 1000),
+      ...(legacy ? {} : { lte: Math.ceil((startedAt + 2 * day) / 1000) }),
+    };
     const seen = new Set<string>();
     const usableId = (intent: Stripe.PaymentIntent) => typeof intent?.id === 'string' && /^pi_.+/.test(intent.id);
     const identifiesAttempt = (intent: Stripe.PaymentIntent) => intent?.metadata?.autopay_attempt_id === attemptId;
@@ -326,8 +349,8 @@ export class StripePaymentProvider implements PaymentProvider {
         Number.isSafeInteger(intent.amount) && intent.amount >= 0 &&
         intent.metadata != null && typeof intent.metadata === 'object' && !Array.isArray(intent.metadata) &&
         typeof intent.currency === 'string' &&
-        /^[a-z]{3}$/i.test(intent.currency) && (intent.created === undefined ||
-          (Number.isSafeInteger(intent.created) && intent.created >= created.gte && intent.created <= created.lte));
+        /^[a-z]{3}$/i.test(intent.currency) && ((!legacy && intent.created === undefined) ||
+          (Number.isSafeInteger(intent.created) && intent.created >= created.gte && (created.lte === undefined || intent.created <= created.lte)));
     };
     const attributableCheckout = (intent: Stripe.PaymentIntent) => validEntry(intent) &&
       intent.metadata.invoice_id === invoiceId && !intent.metadata.autopay_attempt_id &&
@@ -338,6 +361,8 @@ export class StripePaymentProvider implements PaymentProvider {
       (intent.status !== 'canceled' || intent.amount_received === 0);
     if (intentId) {
       const intent = await stripe.paymentIntents.retrieve(intentId);
+      if (legacy && (!validEntry(intent) || intent.id !== intentId)) return undefined;
+      if (legacy && await capturePage?.([intent]) === false) return undefined;
       return validEntry(intent) ? intent : undefined;
     }
 
@@ -388,7 +413,7 @@ export class StripePaymentProvider implements PaymentProvider {
         const terminalFailure = intent.status === 'canceled' || intent.status === 'requires_payment_method';
         const ambiguous = (attributedInvoice === invoiceId && (!metadata.autopay_attempt_id || !terminalFailure))
           || (!attributedInvoice && !terminalFailure &&
-            intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase());
+            (legacy || (intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase())));
         if (ambiguous && attributableCheckout(intent)) {
           if (!await isResolvedCheckout?.(intent)) inconclusive = true;
         } else if (ambiguous && (metadata.autopay_attempt_id || (intent.status !== 'succeeded' && intent.status !== 'canceled') ||

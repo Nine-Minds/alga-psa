@@ -1807,7 +1807,19 @@ export class PaymentService {
     let result: WebhookProcessingResult | undefined;
     try {
       if (!existingEvent) {
-        await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events').insert(eventRecord as any);
+        if (event.provider === 'stripe' && event.autopayAttemptId &&
+            (event.eventType === 'payment_intent.succeeded' || event.eventType === 'payment_intent.payment_failed')) {
+          await this.knex.transaction(async (trx) => {
+            const db = tenantDb(trx, this.tenantId);
+            const attempt = await db.table('invoice_autopay_attempts').where({ attempt_id: event.autopayAttemptId }).first('invoice_id');
+            // Serialize new evidence with the invoice-locked absence decision
+            // using the stored invoice even when delivery metadata conflicts.
+            if (attempt) await db.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
+            await db.table<IPaymentWebhookEvent>('payment_webhook_events').insert(eventRecord as any);
+          });
+        } else {
+          await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events').insert(eventRecord as any);
+        }
       } else {
         await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
           .where({ event_id: existingEvent.event_id, processed: false })
@@ -1897,10 +1909,12 @@ export class PaymentService {
       return { success: true, paymentRecorded: false };
     }
     if (event.autopayAttemptId && (event.eventType === 'payment_intent.succeeded' || event.eventType === 'payment_intent.payment_failed')) {
+      const autopay = await AutopayService.create(this.tenantId);
+      if (await autopay.reconcileLegacyProviderEvent(event)) return { success: true };
       const result = event.eventType === 'payment_intent.succeeded'
         ? await this.handlePaymentSucceeded(event)
         : await this.handlePaymentFailed(event);
-      if (result.success) await (await AutopayService.create(this.tenantId)).handleProviderEvent(event);
+      if (result.success) await autopay.handleProviderEvent(event);
       return result;
     }
 

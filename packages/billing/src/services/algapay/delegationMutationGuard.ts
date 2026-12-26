@@ -105,6 +105,8 @@ export interface AlgaPayDelegationMutationGuardInput {
   tenant: string;
   invoiceId: string;
   mutationKind: AlgaPayInvoiceMutationKind;
+  /** The worker is resolving the locked initial publication hold. */
+  initialCreditResolution?: boolean;
   /** Post-mutation (or current) invoice total in integer minor units. */
   totalAmount?: number;
   /** Post-mutation (or current) applied credit in integer minor units. */
@@ -857,7 +859,17 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
               to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links`,
     );
     const directDebit = tables?.has_attempts && await tenantDb(trx, tenant).table('invoice_autopay_attempts')
-      .where({ invoice_id: invoiceId, status: 'processing' }).first('attempt_id');
+      .where({ invoice_id: invoiceId, status: 'processing' })
+      .modify((attempt) => {
+        if (!input.initialCreditResolution || !isHeldForCredit || recoveredCredit) return;
+        // The recovered invoice retains the existing processing hold. Only
+        // initial automatic drawdown can proceed past an unmarked attempt.
+        attempt.where((marked) => marked.whereNotNull('payment_intent_id')
+          // Missing columns on a pre-migration schema leave the old hold intact.
+          .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_pending' IS DISTINCT FROM 'null'::jsonb")
+          .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_reservation' IS DISTINCT FROM 'null'::jsonb")
+          .orWhereNot({ provider_type: 'stripe' }).orWhere({ failure_code: 'stripe_observation_unrecorded' }));
+      }).first('attempt_id');
     const checkout = tables?.has_links && await listOutstandingInvoicePaymentLinks(trx, tenant, invoiceId).first('link.link_id');
     if (directDebit || checkout) {
       return {
