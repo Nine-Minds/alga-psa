@@ -160,8 +160,8 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
         onFocus={(event) => {
           if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
         }}
-        // As tall as the first line of a page title, so the two line up.
-        className={cn('h-8 w-8 shrink-0 p-0', className)}
+        // As tall as the other controls of its row; a title beside it has the same minimum height.
+        className={cn('h-control w-control shrink-0 p-0', className)}
         data-back-nav
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />

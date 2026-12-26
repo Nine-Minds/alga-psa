@@ -35,13 +35,13 @@ const SettingsTabSkeleton = ({
           <div className="flex items-end gap-3">
             <div className="space-y-2">
               <div className="h-5 skeleton-fill rounded w-20"></div>
-              <div className="h-10 skeleton-fill rounded w-40"></div>
+              <div className="h-control skeleton-fill rounded w-40"></div>
             </div>
             <div className="space-y-2">
               <div className="h-5 skeleton-fill rounded w-20"></div>
-              <div className="h-10 skeleton-fill rounded w-40"></div>
+              <div className="h-control skeleton-fill rounded w-40"></div>
             </div>
-            <div className="h-10 skeleton-fill rounded w-24"></div>
+            <div className="h-control skeleton-fill rounded w-24"></div>
           </div>
         </div>
       )}
@@ -52,7 +52,7 @@ const SettingsTabSkeleton = ({
           <div className="space-y-2">
             <div className="h-5 skeleton-fill rounded w-32"></div>
             <div className="h-24 skeleton-fill rounded w-full"></div>
-            <div className="h-9 skeleton-fill rounded w-28"></div>
+            <div className="h-control skeleton-fill rounded w-28"></div>
           </div>
         </div>
       )}
@@ -95,14 +95,14 @@ const SettingsTabSkeleton = ({
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="space-y-2">
                 <div className="h-4 skeleton-fill rounded w-24"></div>
-                <div className="h-10 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
             ))}
           </div>
           
           <div className="flex justify-end space-x-2 pt-4">
-            <div className="h-9 skeleton-fill rounded w-20"></div>
-            <div className="h-9 skeleton-fill rounded w-24"></div>
+            <div className="h-control skeleton-fill rounded w-20"></div>
+            <div className="h-control skeleton-fill rounded w-24"></div>
           </div>
         </div>
       )}
@@ -141,7 +141,7 @@ const SettingsTabSkeleton = ({
                 <span className="block h-4 skeleton-fill rounded w-64 mt-2"></span>
               </CardDescription>
             </div>
-            <div className="h-9 skeleton-fill rounded w-24"></div>
+            <div className="h-control skeleton-fill rounded w-24"></div>
           </div>
         </CardHeader>
         

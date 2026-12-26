@@ -65,8 +65,8 @@ export function SettingsTab({ tabId, children }: SettingsTabProps): React.JSX.El
       dialogTitle={t('unsavedChanges.title')}
       dialogMessage={t('unsavedChanges.message')}
     >
-      <div className="h-full overflow-y-auto p-6">
-        <PageHeader className="mb-6" title={meta ? t(meta.labelKey, { defaultValue: meta.title }) : t('page.title')} />
+      <div className="h-full overflow-y-auto px-page-edge pt-page-top pb-page-edge">
+        <PageHeader className="mb-page-head" title={meta ? t(meta.labelKey, { defaultValue: meta.title }) : t('page.title')} />
         {body}
       </div>
     </UnsavedChangesProvider>

@@ -2594,7 +2594,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         id="automatic-invoices-filter-charge"
                         value={chargeFilter}
                         onChange={(event) => setChargeFilter(event.target.value as RecurringChargeTypeKey | '')}
-                        className="rounded-md border border-border bg-card px-2 py-1 text-sm font-medium text-foreground focus:outline-none"
+                        className="rounded-md border border-border bg-card px-2 h-control text-sm font-medium text-foreground focus:outline-none"
                       >
                         <option value="">{t('automaticInvoices.filters.any', { defaultValue: 'any' })}</option>
                         {availableChargeTypes.map((type) => (
@@ -2614,7 +2614,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         id="automatic-invoices-filter-currency"
                         value={currencyFilter}
                         onChange={(event) => setCurrencyFilter(event.target.value)}
-                        className="rounded-md border border-border bg-card px-2 py-1 text-sm font-medium text-foreground focus:outline-none"
+                        className="rounded-md border border-border bg-card px-2 h-control text-sm font-medium text-foreground focus:outline-none"
                       >
                         <option value="">{t('automaticInvoices.filters.any', { defaultValue: 'any' })}</option>
                         {availableCurrencies.map((code) => (

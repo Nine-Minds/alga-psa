@@ -220,8 +220,8 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
   }, [activeTabContent, hasFeature]);
 
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <PageHeader className="mb-6" title={t('page.title')} />
+    <div className="h-full overflow-y-auto px-page-edge pt-page-top pb-page-edge">
+      <PageHeader className="mb-page-head" title={t('page.title')} />
       {activeTabBody}
     </div>
   );
