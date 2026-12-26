@@ -25,6 +25,8 @@ vi.mock('@alga-psa/db/admin', async original => ({ ...await original<typeof impo
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { rowsAsAtSource } from '../../../test-utils/commerceFixture';
 import { CONTRACT_TEMPLATE_TABLES, contractFromTemplate, leaveDeletedRecords, seedContractTemplates } from '../../../test-utils/contractTemplatesFixture';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { DB_SETUP_HOOK_TIMEOUT_MS } from '../../../test-utils/dbSetupHookTimeout';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { cloneTemplateDefaultDiscounts } from '@alga-psa/billing/lib/billing/utils/templateClone';
 import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
@@ -39,10 +41,11 @@ import { tenantDb } from '@alga-psa/db';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 
 beforeAll(async () => {
-  db = openAmpTestDatabase(ampTestDatabaseName());
+  // The Citus lane has no database of its own for a suite; every suite there builds one.
+  db = process.env.TEST_DB_BACKEND === 'citus' ? await createTestDbConnection({ runSeeds: false }) : openAmpTestDatabase(ampTestDatabaseName());
   directory = await mkdtemp(join(tmpdir(), 'amp-contract-templates-'));
   storage = new LocalStorageProvider({ type: 'local', basePath: join(directory, 'storage'), maxFileSize: 50_000_000, allowedMimeTypes: ['*/*'], retentionDays: 7 });
-});
+}, DB_SETUP_HOOK_TIMEOUT_MS);
 afterAll(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
   await db?.destroy();
