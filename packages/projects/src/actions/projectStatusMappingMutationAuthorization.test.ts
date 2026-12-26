@@ -41,6 +41,9 @@ vi.mock('@alga-psa/db', () => ({
     return builder;
   } }),
 }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  remapProjectTaskStatuses: async () => { state.writes.push({ table: 'project_tasks' }); return 1; },
+}));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   addProjectStatusMapping: async (_trx: unknown, _tenant: string, projectId: string, data: Record<string, unknown>) => {

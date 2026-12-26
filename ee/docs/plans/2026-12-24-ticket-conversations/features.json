@@ -1,0 +1,722 @@
+[
+  {
+    "id": "F001",
+    "area": "Gate",
+    "description": "The ticket-conversations capability reads its own ticket-conversations flag and no longer reads release-v2-0-feature",
+    "implemented": false,
+    "prdRefs": [
+      "section 10"
+    ]
+  },
+  {
+    "id": "F002",
+    "area": "Gate",
+    "description": "Pro entry points of the capability are closed by edition and tier on the server, independent of the flag",
+    "implemented": false,
+    "prdRefs": [
+      "section 10"
+    ]
+  },
+  {
+    "id": "F003",
+    "area": "Gate",
+    "description": "A tenant with a named conversation keeps reading it and receiving replies after the flag is turned off",
+    "implemented": true,
+    "prdRefs": [
+      "section 10"
+    ]
+  },
+  {
+    "id": "F004",
+    "area": "Gate",
+    "description": "The kill switch closes every conversation surface and leaves stored data intact",
+    "implemented": true,
+    "prdRefs": [
+      "section 10"
+    ]
+  },
+  {
+    "id": "F005",
+    "area": "Core",
+    "description": "A named conversation can be stored against an owning record with a name, kind, audience and Open or Done state",
+    "implemented": false,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F006",
+    "area": "Core",
+    "description": "A comment thread can belong to one named conversation, and a NULL reference means the main stream",
+    "implemented": false,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F007",
+    "area": "Core",
+    "description": "Every existing thread reader excludes named conversations through one shared helper",
+    "implemented": false,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F008",
+    "area": "Core",
+    "description": "A contract test fails when a new thread reader neither uses the helper nor is listed as conversation-aware",
+    "implemented": false,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F009",
+    "area": "Core",
+    "description": "Every native comment writer refuses a reply to a thread that belongs to a named conversation",
+    "implemented": true,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F010",
+    "area": "Core",
+    "description": "A conversation kind registry decides which kinds can be created and how they publish",
+    "implemented": true,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F011",
+    "area": "Core",
+    "description": "An access provider decides ticket authority, and tickets shared between tenants resolve to not supported",
+    "implemented": true,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F012",
+    "area": "Core",
+    "description": "New tables are registered for tenant scope, export and deletion, and ticket deletion removes their rows",
+    "implemented": false,
+    "prdRefs": [
+      "section 11"
+    ]
+  },
+  {
+    "id": "F013",
+    "area": "Internal",
+    "description": "A technician can create an internal conversation with a name and an audience",
+    "implemented": false,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F014",
+    "area": "Internal",
+    "description": "The seat audience is offered only when the ticket client has a live seat arrangement",
+    "implemented": false,
+    "prdRefs": [
+      "section 3"
+    ]
+  },
+  {
+    "id": "F015",
+    "area": "Internal",
+    "description": "A technician can list and read the conversations they are allowed to see on a ticket",
+    "implemented": false,
+    "prdRefs": [
+      "section 4"
+    ]
+  },
+  {
+    "id": "F016",
+    "area": "Internal",
+    "description": "A seat technician sees only shared conversations on their own client tickets, with no trace of private ones",
+    "implemented": false,
+    "prdRefs": [
+      "section 4"
+    ]
+  },
+  {
+    "id": "F017",
+    "area": "Internal",
+    "description": "A technician can post and reply in an internal conversation without emailing anyone outside",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F018",
+    "area": "Internal",
+    "description": "Posting in a named conversation leaves response state, SLA, ticket status and bundles unchanged",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F019",
+    "area": "Internal",
+    "description": "Authorized users can edit, delete and react to messages in a named conversation under today's comment rules",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F020",
+    "area": "Internal",
+    "description": "Files attached to a conversation message are readable only by its audience and never become ticket documents",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F021",
+    "area": "Internal",
+    "description": "Published conversation files are included in tenant export",
+    "implemented": false,
+    "prdRefs": [
+      "section 11"
+    ]
+  },
+  {
+    "id": "F022",
+    "area": "Internal",
+    "description": "Conversations can be listed, read, created and posted to through the REST API",
+    "implemented": false,
+    "prdRefs": [
+      "section 10"
+    ]
+  },
+  {
+    "id": "F023",
+    "area": "Drafts",
+    "description": "A named conversation draft saves automatically and is visible only to its author",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F024",
+    "area": "Drafts",
+    "description": "A draft survives switching conversations and reloading the page",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F025",
+    "area": "Drafts",
+    "description": "Publishing consumes the exact draft revision once, and a retry returns the original result",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F026",
+    "area": "Drafts",
+    "description": "A late autosave cannot restore a discarded or published draft",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F027",
+    "area": "Drafts",
+    "description": "A prepared draft can be inserted into the native main-stream composer without silently replacing typed text",
+    "implemented": false,
+    "prdRefs": [
+      "section 6"
+    ]
+  },
+  {
+    "id": "F028",
+    "area": "Attention",
+    "description": "Each viewer has an unread count per named conversation, and opening one does not clear another",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F029",
+    "area": "Attention",
+    "description": "Followers, assignees and mentioned readers are notified, with access re-checked at delivery",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F030",
+    "area": "Attention",
+    "description": "Following and unfollowing persists, including an assignee's choice to unfollow",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F031",
+    "area": "Attention",
+    "description": "A notification opens the exact conversation and message, and its email carries no reply token",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F032",
+    "area": "Attention",
+    "description": "A conversation can be marked Done and reopened, and an accepted outside reply reopens it",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F033",
+    "area": "Attention",
+    "description": "Closing a ticket warns about open email conversations without blocking",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F034",
+    "area": "Attention",
+    "description": "Drafts, AI output and automated mail create no unread state or notification",
+    "implemented": false,
+    "prdRefs": [
+      "section 7"
+    ]
+  },
+  {
+    "id": "F035",
+    "area": "Workflow",
+    "description": "Every published named-conversation message emits a catalogued workflow event without its name or body",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F036",
+    "area": "Workflow",
+    "description": "A workflow can filter that event by kind, direction, audience and author type",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F037",
+    "area": "Navigator",
+    "description": "A ticket with no readable named conversation shows only a New conversation action",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F038",
+    "area": "Navigator",
+    "description": "The navigator lists the main stream first, then readable conversations with audience in words",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F039",
+    "area": "Navigator",
+    "description": "Selecting the main stream shows today's stream and composer unchanged in Entry and Grid",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F040",
+    "area": "Navigator",
+    "description": "Selecting a named conversation shows its messages, audience heading and own composer",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F041",
+    "area": "Navigator",
+    "description": "All activity shows every readable message in time order with its conversation label",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F042",
+    "area": "Navigator",
+    "description": "The selection and message are addressable by URL and work with back and forward",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F043",
+    "area": "Navigator",
+    "description": "An unreadable or unknown conversation link shows one neutral message that reveals nothing",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F044",
+    "area": "Navigator",
+    "description": "Narrow layouts and embedded drawers offer the same navigation without changing the host page URL",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F045",
+    "area": "Navigator",
+    "description": "The navigator shows the author's own draft marker, unread counts and Done state",
+    "implemented": false,
+    "prdRefs": [
+      "section 5"
+    ]
+  },
+  {
+    "id": "F046",
+    "area": "Sharing",
+    "description": "A message can be shared into the main stream or a named conversation as an editable private draft",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F047",
+    "area": "Sharing",
+    "description": "Files start unselected when sharing, and only selected files are copied",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F048",
+    "area": "Sharing",
+    "description": "A published share is a snapshot that later source edits do not change",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F049",
+    "area": "Sharing",
+    "description": "Only people who can read the source see where a shared message came from",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F050",
+    "area": "Sharing",
+    "description": "Sharing never replaces an existing draft without confirmation",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F051",
+    "area": "Email send",
+    "description": "Pro: a technician can create an email conversation with a mailbox that can receive replies",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F052",
+    "area": "Email send",
+    "description": "Pro: review shows the exact sender, recipients, subject, body and files, and any later change requires a new review",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F053",
+    "area": "Email send",
+    "description": "Pro: a reviewed message is sent at most once, and an unknown outcome is shown and never retried automatically",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F054",
+    "area": "Email send",
+    "description": "Pro: each email conversation has its own mail thread and never includes ticket or other conversation history",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F055",
+    "area": "Email send",
+    "description": "Pro: reply-all defaults come from the latest accepted reply, with new addresses highlighted",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F056",
+    "area": "Email send",
+    "description": "Pro: correspondents never become contacts, users, watchers or portal users",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F057",
+    "area": "Email send",
+    "description": "Pro: only staff of the mailbox tenant with ticket update permission can send",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F058",
+    "area": "Email receive",
+    "description": "Pro: a reply lands in the conversation it answers when token and reference evidence agree",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F059",
+    "area": "Email receive",
+    "description": "Pro: an authenticated new colleague replying on the thread is accepted",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F060",
+    "area": "Email receive",
+    "description": "Pro: redelivery of one reply produces one message and one set of effects",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F061",
+    "area": "Email receive",
+    "description": "Pro: reply files import into the conversation and not into ticket documents",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F062",
+    "area": "Email receive",
+    "description": "Pro: bounces and automatic replies are recorded as automated and raise no attention",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F063",
+    "area": "Email receive",
+    "description": "Conflicting, unknown, expired or unauthenticated conversation replies are quarantined with no comment or ticket",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F064",
+    "area": "Email receive",
+    "description": "Conversation replies are quarantined when Pro is absent or the kill switch is on, and never reach the main stream",
+    "implemented": false,
+    "prdRefs": [
+      "section 10"
+    ]
+  },
+  {
+    "id": "F065",
+    "area": "Email receive",
+    "description": "Tenants without conversation mail run no extra inbound statements",
+    "implemented": false,
+    "prdRefs": [
+      "section 11"
+    ]
+  },
+  {
+    "id": "F066",
+    "area": "Held replies",
+    "description": "Pro: a quarantined conversation reply keeps its source so an administrator can read and release it",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F067",
+    "area": "Held replies",
+    "description": "Pro: an authorized administrator can release a held reply into a conversation on the same mailbox exactly once",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F068",
+    "area": "Held replies",
+    "description": "Pro: a reply that failed sender authentication can be dismissed but not released",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F069",
+    "area": "Board policy",
+    "description": "Pro: a board option, off by default, applies the existing reopen policy to email conversations",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F070",
+    "area": "Board policy",
+    "description": "Pro: a reply inside the cutoff reopens the ticket under the same rules as a customer reply",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F071",
+    "area": "Board policy",
+    "description": "Pro: a reply past the cutoff creates one linked follow-up ticket with an equivalent conversation",
+    "implemented": false,
+    "prdRefs": [
+      "section 8"
+    ]
+  },
+  {
+    "id": "F072",
+    "area": "AI",
+    "description": "Pro: AI context includes only sources that every reader of the output and the asker can read",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F073",
+    "area": "AI",
+    "description": "Pro: an AI result is discarded when access, audience or source changed during generation",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F074",
+    "area": "AI",
+    "description": "Pro: a technician can ask AI in an internal conversation, narrow its sources, and get an attributed answer",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F075",
+    "area": "AI",
+    "description": "Pro: a whole conversation can be synthesized into a private draft for a destination chosen beforehand",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F076",
+    "area": "AI",
+    "description": "Pro: synthesis uses the full source or says it cannot be completed",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F077",
+    "area": "AI",
+    "description": "Pro: regenerating or a late result never overwrites newer edits without confirmation",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F078",
+    "area": "AI",
+    "description": "AI controls are absent when AI is unavailable, and every other conversation feature still works",
+    "implemented": false,
+    "prdRefs": [
+      "section 9"
+    ]
+  },
+  {
+    "id": "F079",
+    "area": "Rollout",
+    "description": "Fixtures drive the complete journey with a test mailbox and a local AI provider",
+    "implemented": false,
+    "prdRefs": [
+      "section 14"
+    ]
+  },
+  {
+    "id": "F080",
+    "area": "Rollout",
+    "description": "A runbook covers enabling the first tenant, the watch period and the rollback steps",
+    "implemented": false,
+    "prdRefs": [
+      "section 10"
+    ]
+  }
+]

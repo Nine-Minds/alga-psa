@@ -1252,7 +1252,7 @@ export function TeamsIntegrationSettings() {
               <Label htmlFor="teams-profile">{t('integrations.teams.settings.profileLabel', { defaultValue: 'Microsoft profile' })}</Label>
               <select
                 id="teams-profile"
-                className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                 value={formState.selectedProfileId}
                 onChange={(event) => {
                   setFormState((current) => ({
@@ -1296,7 +1296,7 @@ export function TeamsIntegrationSettings() {
                   </Label>
                   <input
                     id="teams-default-meeting-organizer-upn"
-                    className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                     value={formState.defaultMeetingOrganizerUpn}
                     onChange={(event) => {
                       setFormState((current) => ({

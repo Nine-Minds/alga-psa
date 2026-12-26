@@ -527,7 +527,7 @@ export function ContractDialog({
               </Label>
               {clientId ? (
                 <>
-                  <div className="flex items-center h-10 px-3 bg-muted border rounded-md text-sm">
+                  <div className="flex items-center h-control px-3 bg-muted border rounded-md text-sm">
                     {(() => {
                       const currencyCode = resolvedContractCurrency;
                       const currencyOption = CURRENCY_OPTIONS.find(c => c.value === currencyCode);
@@ -541,7 +541,7 @@ export function ContractDialog({
                   </p>
                 </>
               ) : (
-                <div className="flex items-center h-10 px-3 bg-muted border border-border rounded-md text-sm text-muted-foreground">
+                <div className="flex items-center h-control px-3 bg-muted border border-border rounded-md text-sm text-muted-foreground">
                   {t('contractDialog.form.selectClientFirst', { defaultValue: 'Select a client first' })}
                 </div>
               )}

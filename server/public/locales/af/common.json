@@ -2577,6 +2577,39 @@
       "message": "Boodskap"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Tekskodering",
+      "delimiter": "Kolomskeier",
+      "decimalMark": "Desimaalteken",
+      "comma": "Komma (,)",
+      "semicolon": "Kommapunt (;)",
+      "tab": "Tabulator",
+      "pipe": "Vertikale streep (|)",
+      "decimalPoint": "Punt (12.50)",
+      "decimalComma": "Komma (12,50)",
+      "detected": "{{name}} – bespeur",
+      "help": "Verander dit as letters verkeerd lyk of die kolomme nie klop nie.",
+      "sample": "Voorbeeldry:"
+    },
+    "unevenRows": {
+      "heading": "Rye met die verkeerde aantal kolomme, wat uitgelaat sal word: {{rows}}",
+      "none": "Geen ry het soveel kolomme soos die opskrifry nie, dus kan niks ingevoer word nie. Gaan die kolomskeier na of maak die lêer reg.",
+      "more": "…en nog {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: “{{value}}” kan ’n desimale getal of duisende beteken en word dus nie ingevoer nie. Verander die desimaalteken of maak die lêer reg.",
+      "unusableAmount": "{{column}}: “{{value}}” is nie ’n bruikbare bedrag nie en word dus nie ingevoer nie. Gaan die desimaalteken na of maak die lêer reg.",
+      "ambiguousDate": "{{column}}: “{{value}}” sê nie watter getal die dag is en watter die maand nie en word dus nie ingevoer nie. Skryf dit as 2026-12-24 of 24.12.2026."
+    },
+    "errors": {
+      "empty": "Hierdie lêer is leeg of het geen rye onder die opskrifry nie.",
+      "noHeader": "Hierdie lêer het geen opskrifry nie. Die eerste ry moet die kolomname bevat.",
+      "columnCount": "Ry {{row}} het die verkeerde aantal kolomme: {{found}} in plaas van {{expected}}.",
+      "unclosedQuote": "’n Aanhalingsteken in ry {{row}} is nie behoorlik gesluit nie.",
+      "encoding": "Die tekskodering van hierdie lêer kon nie gelees word nie. Stoor dit as “CSV UTF-8” en probeer weer."
+    }
+  },
   "backTo": {
     "previous": "Terug",
     "tickets": "Terug na ondersteuningskaartjies",
