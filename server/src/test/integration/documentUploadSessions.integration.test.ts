@@ -395,6 +395,91 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     expect(await sessionCount()).toBe(before); // a denial opens no provider session and stores no row
   });
 
+  describe('a client portal uploader', () => {
+    const table = (name: string) => tenantDb(db, fx.tenant).table(name);
+    const otherClient = randomUUID();
+    const otherTicket = randomUUID();
+    let portalUser: { user_id: string; tenant: string; user_type: string; clientId: string; contact_id: string; roles: never[] };
+
+    const addTicket = async (ticketId: string, clientId: string) => {
+      await table('tickets').insert({
+        tenant: fx.tenant, ticket_id: ticketId, ticket_number: `UP-${ticketId.slice(0, 8)}`,
+        client_id: clientId, title: 'Portal upload ticket', entered_by: fx.uploader,
+      });
+      return ticketId;
+    };
+    /** Everything a refused upload must leave untouched. */
+    const stored = async () => ({
+      sessions: await table('document_upload_sessions').select('session_id').orderBy('session_id'),
+      documents: await table('documents').select('document_id').orderBy('document_id'),
+      associations: await table('document_associations').select('association_id').orderBy('association_id'),
+    });
+    const createFor = (entityType: 'ticket' | 'client', entityId: string) => create(10, { entityType, entityId });
+
+    beforeAll(async () => {
+      const contactId = randomUUID();
+      const userId = randomUUID();
+      await table('clients').insert({ tenant: fx.tenant, client_id: otherClient, client_name: 'Other upload client' });
+      await table('contacts').insert({ tenant: fx.tenant, contact_name_id: contactId, client_id: fx.client, full_name: 'Portal uploader', is_inactive: false });
+      await table('users').insert({
+        tenant: fx.tenant, user_id: userId, username: userId, email: 'portal@example.test', hashed_password: 'unused',
+        user_type: 'client', contact_id: contactId, is_inactive: false,
+      });
+      await addTicket(otherTicket, otherClient);
+      portalUser = { user_id: userId, tenant: fx.tenant, user_type: 'client', clientId: fx.client, contact_id: contactId, roles: [] };
+    });
+
+    beforeEach(() => { auth.user = portalUser; });
+
+    it.each([
+      ["another client's ticket", 'ticket', () => otherTicket],
+      ['another client', 'client', () => otherClient],
+      ['a ticket that does not exist', 'ticket', () => randomUUID()],
+      ['a client that does not exist', 'client', () => randomUUID()],
+    ] as const)('is refused %s at create, with no session row', async (_label, entityType, target) => {
+      const before = await stored();
+      const { response, json } = await createFor(entityType, target());
+      expect(response.status).toBe(403);
+      expect(json.error.code).toBe('FORBIDDEN');
+      expect(await stored()).toEqual(before);
+    });
+
+    it('is refused their own ticket without ticket:update, with no session row', async () => {
+      auth.denied.add('ticket:update');
+      const before = await stored();
+      const { response } = await createFor('ticket', fx.ticket);
+      expect(response.status).toBe(403);
+      expect(await stored()).toEqual(before);
+    });
+
+    it('uploads to their own ticket: the document is associated and client-visible', async () => {
+      const { response, json } = await createFor('ticket', fx.ticket);
+      expect(response.status).toBe(201);
+      expect((await put(json.sessionId, 0, 10, 10)).status).toBe(200);
+      const completed = await complete(json.sessionId);
+      expect(completed.status).toBe(200);
+      const { document } = await completed.json();
+      expect(await storedDocument(document.document_id)).toMatchObject({ created_by: portalUser.user_id, is_client_visible: true });
+      expect(await table('document_associations').where({ document_id: document.document_id }).select('entity_type', 'entity_id'))
+        .toEqual([{ entity_type: 'ticket', entity_id: fx.ticket }]);
+    }, HOOK_TIMEOUT);
+
+    it('is refused at complete when the ticket has moved to another client', async () => {
+      const ticketId = await addTicket(randomUUID(), fx.client);
+      const { response, json } = await createFor('ticket', ticketId);
+      expect(response.status).toBe(201);
+      expect((await put(json.sessionId, 0, 10, 10)).status).toBe(200);
+      await table('tickets').where({ ticket_id: ticketId }).update({ client_id: otherClient });
+      const before = await stored();
+
+      const completed = await complete(json.sessionId);
+
+      expect(completed.status).toBe(403);
+      expect(await stored()).toEqual(before);
+      expect((await abort(json.sessionId)).status).toBe(204);
+    }, HOOK_TIMEOUT);
+  });
+
   it('requires target update permission even when document creation is allowed', async () => {
     const before = await tenantDb(db, fx.tenant).table('document_upload_sessions').select('session_id');
     auth.denied.add('ticket:update');
