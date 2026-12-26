@@ -760,6 +760,9 @@ export class AutopayService {
         : attempt.payment_intent_id
           ? await provider.retrieveAttemptPaymentIntent(attemptId, attempt.payment_intent_id)
           : await provider.retrieveAttemptPaymentIntent(attemptId);
+      // A fresh provider detects a configuration change during the read.
+      if (legacy && attempt.payment_intent_id && intent &&
+          scope?.providerScope !== await createStripePaymentProvider(this.tenantId).getAutopayProviderScope()) return unresolved;
     } catch (error) {
       if (!legacy && attempt.submission_pending == null) throw error;
       logger.warn('[AutopayService] Stripe autopay evidence unavailable', { attemptId });
@@ -824,11 +827,13 @@ export class AutopayService {
         typeof attempt.currency !== 'string' || !/^[A-Z]{3}$/.test(attempt.currency) ||
         String(invoice.currency_code ?? 'USD').toUpperCase() !== attempt.currency ||
         (invoice.billing_profile_id && invoice.billing_profile_id !== attempt.billing_profile_id)) return undefined;
-    // A Stripe import can reassign the same local method row to a customer.
-    // A later method update leaves no historical association to scan safely.
     const methods = this.table('payment_methods').where({ payment_method_id: attempt.payment_method_id,
       billing_profile_id: attempt.billing_profile_id, client_id: invoice.client_id, provider_type: 'stripe' })
-      .where('created_at', '<=', attempt.updated_at_exact).where('updated_at', '<=', attempt.updated_at_exact);
+      .where('created_at', '<=', attempt.updated_at_exact);
+    // A bound intent can corroborate the customer and method even after a card
+    // is parked. An unbound attempt still needs the historical association to
+    // establish absence because a Stripe import can reassign the local row.
+    if (!attempt.payment_intent_id) methods.where('updated_at', '<=', attempt.updated_at_exact);
     if (lockMethod) methods.forUpdate();
     const method = await methods.first('external_customer_id', 'external_payment_method_id');
     if (!method || !/^cus_.+/.test(method.external_customer_id ?? '') ||
@@ -889,8 +894,12 @@ export class AutopayService {
       created_at: attempt.created_at_exact, updated_at: attempt.updated_at_exact, failure_code: attempt.failure_code,
     }).whereNull('submission_pending').whereNull('submission_reservation')
       .where((intent) => {
-        intent.whereNull('payment_intent_id');
-        if (intentId) intent.orWhere({ payment_intent_id: intentId });
+        if (attempt.payment_intent_id) {
+          intent.where({ payment_intent_id: attempt.payment_intent_id });
+        } else {
+          intent.whereNull('payment_intent_id');
+          if (intentId) intent.orWhere({ payment_intent_id: intentId });
+        }
       }).whereRaw('failure_code IS DISTINCT FROM ?', [UNRECORDED_STRIPE_OBSERVATION]);
   }
 

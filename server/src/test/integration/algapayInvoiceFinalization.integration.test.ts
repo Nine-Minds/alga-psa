@@ -89,6 +89,7 @@ const directPayment = vi.hoisted(() => ({
     status: 'succeeded', paymentIntentId: 'pi_t022_synthetic',
   })),
   retrieveIntent: vi.fn(),
+  autopayScope: vi.fn(async () => 'test-account-scope'),
   observeReservedIntent: vi.fn(),
   createLink: vi.fn(),
   reserveLink: vi.fn(),
@@ -121,7 +122,7 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
       expirePaymentLink: directPayment.expireLink,
       getPaymentLinkStatus: directPayment.linkStatus,
       getVerifiedUnusedCheckout: directPayment.verifiedUnused,
-      getAutopayProviderScope: async () => 'test-account-scope',
+      getAutopayProviderScope: directPayment.autopayScope,
       observeReservedAutopayIntent: (...args: Parameters<InstanceType<typeof StripePaymentProvider>['observeReservedAutopayIntent']>) =>
         directPayment.observeReservedIntent.getMockImplementation()
           ? directPayment.observeReservedIntent(...args)
@@ -1418,6 +1419,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.reserveLink.mockReset();
       directPayment.prepareCharge.mockReset();
       directPayment.retrieveIntent.mockReset();
+      directPayment.autopayScope.mockReset();
       directPayment.observeReservedIntent.mockReset();
       directPayment.expireLink.mockReset().mockResolvedValue(undefined);
       directPayment.linkStatus.mockReset().mockResolvedValue(null);
@@ -5474,7 +5476,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       },
     );
 
-    async function interruptedLegacyAutopay(recover = true, amount = 50_000) {
+    async function interruptedLegacyAutopay(recover = true, amount = 50_000, parkCardForIntent?: string) {
       vi.stubEnv('EDITION', 'enterprise');
       vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const fixture = await seedHeldDirectInvoice();
@@ -5524,6 +5526,34 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(Number((await invoice.clone().first()).total_amount)).toBe(50_000);
         expect(Number((await invoice.clone().first()).credit_applied)).toBe(5_000);
       }
+      const savedCard = () => db('payment_methods').where({ tenant, payment_method_id: paymentMethodId });
+      if (parkCardForIntent) {
+        await attempts().update({ payment_intent_id: parkCardForIntent });
+        const before = await savedCard().first();
+        expect(before.status).toBe('active');
+        const { invoiceId: otherInvoice } = await seedDraftInvoice(tenant, {
+          clientId, billingProfileId: profileId, totalAmount: amount, status: 'sent',
+        });
+        const otherAttempt = randomUUID();
+        await db('invoice_autopay_attempts').insert({
+          tenant, invoice_id: otherInvoice, attempt_id: otherAttempt, billing_profile_id: profileId,
+          payment_method_id: paymentMethodId, attempt_number: 1, scheduled_for: startedAt, status: 'processing',
+          amount, currency: 'USD', provider_type: 'stripe', idempotency_key: `autopay:${tenant}:${otherInvoice}:${otherAttempt}`,
+        });
+        await (await AutopayService.create(tenant)).handleProviderEvent({
+          eventId: 'evt_other_invoice_decline', eventType: 'payment_intent.payment_failed',
+          provider: 'stripe', status: 'failed', invoiceId: otherInvoice, autopayAttemptId: otherAttempt,
+          paymentIntentId: 'pi_other_invoice_decline', amount, currency: 'USD',
+          payload: { data: { object: { last_payment_error: { code: 'card_declined', decline_code: 'expired_card' } } } },
+        });
+        const parked = await savedCard().first();
+        expect(parked).toMatchObject({
+          status: 'requires_update', external_customer_id: before.external_customer_id,
+          external_payment_method_id: before.external_payment_method_id,
+        });
+        expect(parked.updated_at.getTime()).toBeGreaterThan(Math.max(before.updated_at.getTime(), startedAt.getTime()));
+        expect(await attempt()).toMatchObject({ ...unmarked, status: 'processing', payment_intent_id: parkCardForIntent });
+      }
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       directPayment.retrieveIntent.mockResolvedValue(null);
       vi.setSystemTime(new Date(startedAt.getTime() + 73 * 3_600_000));
@@ -5533,7 +5563,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const retrieve = vi.fn();
       const customer = vi.fn(async () => ({ id: 'cus_t022', created: 1 }));
       Object.assign(adapter, {
-        getAutopayProviderScope: async () => 'test-account-scope',
+        getAutopayProviderScope: directPayment.autopayScope,
         stripe: { customers: { retrieve: customer }, paymentIntents: { list, retrieve } },
       });
       directPayment.observeReservedIntent.mockImplementation(adapter.observeReservedAutopayIntent.bind(adapter));
@@ -5543,7 +5573,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         ...autopayIntentEvidence(tenant, request, id), created: Math.floor(startedAt.getTime() / 1000),
       });
       return { ...fixture, service, attemptId, attempt, attempts, startedAt, unmarked, list, retrieve, customer,
-        evidence, worker: () => AutopayService.create(tenant) };
+        evidence, savedCard, worker: () => AutopayService.create(tenant) };
     }
 
     function legacyAutopayDelivery(tenant: string, type: string, intent: object) {
@@ -5914,6 +5944,111 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         }
       },
     );
+
+    it.each([
+      'succeeded', 'canceled', 'requires_payment_method', 'reassigned customer', 'wrong method',
+      'wrong intent', 'processing', 'incomplete', 'unreadable', 'reassigned during failure lookup',
+      'reassigned during success lookup', 'account changed during lookup',
+    ] as const)('T022 parked card preserves bound legacy intent recovery after rollback (%s)', async (scenario) => {
+      const intentId = 'pi_legacy_parked_card';
+      const { tenant, invoiceId, invoice, creditId, remoteConnectionId, attemptId, attempt, attempts,
+        worker, list, retrieve, customer, evidence, service, unmarked, savedCard } =
+        await interruptedLegacyAutopay(false, 50_000, intentId);
+      const initial = evidence(intentId);
+      const settled = scenario === 'succeeded';
+      const unpaid = scenario === 'canceled' || scenario === 'requires_payment_method';
+      const intent = settled || scenario === 'reassigned during success lookup' ? initial : {
+        ...initial, status: scenario === 'requires_payment_method' || scenario === 'processing' ? scenario : 'canceled',
+        amount_received: scenario === 'incomplete' ? undefined : 0,
+        id: scenario === 'wrong intent' ? 'pi_different' : initial.id,
+        payment_method: scenario === 'wrong method' ? 'pm_different' : initial.payment_method,
+      };
+      if (scenario === 'reassigned customer') {
+        await savedCard().update({ external_customer_id: 'cus_reassigned', updated_at: db.fn.now() });
+        customer.mockResolvedValue({ id: 'cus_reassigned', created: 1 });
+      }
+      retrieve.mockImplementation(async () => {
+        if (scenario === 'unreadable') throw new Error('Synthetic Stripe read failed');
+        if (scenario === 'account changed during lookup') {
+          directPayment.autopayScope.mockResolvedValue('different-account-scope');
+        }
+        if (scenario.startsWith('reassigned during')) {
+          await savedCard().update({ external_customer_id: 'cus_reassigned', updated_at: db.fn.now() });
+          customer.mockResolvedValue({ id: 'cus_reassigned', created: 1 });
+        }
+        return intent;
+      });
+
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await (await worker()).listAutopayReconcileWork())
+        .toContainEqual({ invoiceId, hasOpenAttempt: true, resumeProtectedAttempt: true });
+      for (let iteration = 0; iteration < 3; iteration++) {
+        const fresh = await worker();
+        expect(await fresh.reconcileAttempt(attemptId, true)).toMatchObject(settled ? { status: 'succeeded' }
+          : unpaid ? { status: 'failed', retryAt: null } : { status: 'unresolved', recoveryPending: true });
+        if (!settled) await fresh.finishAutopayWithFallback(invoiceId, attemptId, 'payment_failed');
+        host.clock.advance(3_600_000);
+        await makeEngine().runTenantSync(tenant);
+      }
+
+      expect(retrieve).toHaveBeenCalledWith(intentId);
+      expect(list).toHaveBeenCalledWith(expect.objectContaining({
+        customer: scenario === 'reassigned customer' ? 'cus_reassigned' : initial.customer,
+      }));
+      if (settled || unpaid) {
+        expect(retrieve).toHaveBeenCalledTimes(1);
+        const delivered = legacyAutopayDelivery(tenant, settled ? 'payment_intent.succeeded' : 'payment_intent.payment_failed', intent);
+        await delivered.deliver();
+        await delivered.deliver();
+      }
+
+      expect(await attempts()).toHaveLength(1);
+      expect(await attempt()).toMatchObject({ ...unmarked, payment_intent_id: intentId,
+        status: settled ? 'succeeded' : unpaid ? 'failed' : 'processing' });
+      const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+      expect(allocations.map((row) => Number(row.amount))).toEqual(unpaid ? [5_000] : []);
+      const persistedInvoice = await invoice.clone().first();
+      expect(Number(persistedInvoice.credit_applied)).toBe(unpaid ? 5_000 : 0);
+      expect(Number(persistedInvoice.total_amount)).toBe(50_000);
+      expect(Number((await db('credit_tracking').where({ tenant, credit_id: creditId }).first()).remaining_amount))
+        .toBe(unpaid ? 0 : 5_000);
+      const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+      expect(payments).toEqual(settled ? [expect.objectContaining({
+        reference_number: intentId, payment_method: 'stripe', status: 'completed',
+      })] : []);
+      expect(payments.map((row) => Number(row.amount))).toEqual(settled ? [50_000] : []);
+      expect(Number(persistedInvoice.total_amount) - Number(persistedInvoice.credit_applied)
+        - payments.reduce((sum, row) => sum + Number(row.amount), 0)).toBe(settled ? 0 : unpaid ? 45_000 : 50_000);
+      if (settled) expect(persistedInvoice.status).toBe('paid');
+      expect(await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'payment' })).toHaveLength(settled ? 1 : 0);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+        status: settled || unpaid ? 'cancelled' : 'held_for_credit',
+      });
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      expect(await savedCard().first()).toMatchObject({ status: 'requires_update' });
+      if (unpaid) {
+        await expect((await worker()).createRetryAttempt(attemptId, new Date().toISOString())).rejects.toThrow(/retry/);
+        await expectLegacyCheckout(tenant, invoiceId, service, 45_000);
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: 'cs_legacy_absent' });
+        expect(directPayment.reserveLink).toHaveBeenCalledTimes(1);
+      } else {
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(directPayment.reserveLink).not.toHaveBeenCalled();
+      }
+
+      if (scenario === 'processing' || scenario === 'incomplete' || scenario === 'unreadable') {
+        retrieve.mockResolvedValue({ ...initial, status: 'canceled', amount_received: 0 });
+        const fresh = await worker();
+        expect(await fresh.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'failed', retryAt: null });
+        await fresh.finishAutopayWithFallback(invoiceId, attemptId, 'payment_failed');
+        host.clock.advance(3_600_000);
+        await makeEngine().runTenantSync(tenant);
+        expect((await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount)))
+          .toEqual([5_000]);
+        await expectLegacyCheckout(tenant, invoiceId, service, 45_000);
+      }
+    });
 
     async function interruptDirectAutopay() {
       const fixture = await recoveredCheckoutFixture();
