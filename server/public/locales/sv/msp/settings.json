@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Utseendeinställningar",
     "clientPortal": "Inställningar för kundportalen",
-    "language": "Språkinställningar"
+    "language": "Språkinställningar",
+    "tags": "Tagginställningar",
+    "projects": "Projektinställningar",
+    "assets": "Tillgångsinställningar",
+    "opportunities": "Inställningar för affärsmöjligheter"
+  },
+  "headingDescriptions": {
+    "projects": "Konfigurera projektnumrering, projekt- och uppgiftsstatusar samt uppgiftsprioriteter",
+    "assets": "Konfigurera tillgångstyper, statusar, numrering, utlåning och länkar för fjärråtkomst",
+    "opportunities": "Konfigurera stadier och steg, uppföljningspåminnelser, förslag och numrering för affärsmöjligheter"
   },
   "tabs": {
     "general": "Allmänt",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ärendeinställningar",
+    "description": "Konfigurera visning och numrering av ärenden, tavlor, prioriteter, kategorier, checklistemallar och länkar till externa system",
     "tabs": {
       "display": "Visning",
       "ticketNumbering": "Ärendenumrering",
@@ -1135,7 +1145,6 @@
         "projectTask": "Prioriteter för projektuppgifter"
       },
       "alert": {
-        "header": "Prioritetshantering:",
         "description": "Skapa egna prioriteter för organisationen eller importera från standardmallar.",
         "itilNote": "ITIL-standardprioriteter kan inte redigeras eller raderas.",
         "itilRemovableNote": "ITIL-standardprioriteter kan inte redigeras, men kan raderas nu när ingen tavla använder ITIL-prioriteter.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaktionsinställningar",
+    "description": "Konfigurera de typer och statusar som ditt team använder när kundinteraktioner registreras",
     "tabs": {
       "types": "Interaktionstyper",
       "statuses": "Interaktionsstatusar"
     },
     "types": {
       "title": "Interaktionstyper",
+      "description": "De typer av kundkontakter som ditt team kan registrera, till exempel samtal, e-post och möten.",
       "loading": "Läser in interaktionstyper…",
       "table": {
         "name": "Namn",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaktionsstatusar",
-      "alert": "Interaktionsstatusar: Följ status för kundinteraktioner som samtal, e-post och möten.",
+      "description": "Följ status för kundinteraktioner som samtal, e-post och möten.",
       "table": {
         "name": "Namn",
         "status": "Status",
@@ -6381,6 +6392,7 @@
       "title": "Tillgångsnumrering",
       "description": "En gemensam nummerserie för klientorganisationen formateras med varje kunds prefix. Förhandsgranskning och utskrift tilldelar inga nummer. Utfärdade nummer som överges lämnar luckor och återanvänds aldrig.",
       "clientPrefixes": "Kundprefix",
+      "clientPrefixesHelp": "Prefixet i början av en kunds nya tillgångsnummer. Kunder utan prefix får nummer utan prefix.",
       "prefixSaved": "Kundprefix sparat",
       "uniquenessEnabled": "Unika inventarienummer är aktiverade",
       "legacyAudit": "Granskning av befintliga inventarienummer",

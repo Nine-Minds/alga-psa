@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Ustawienia wyglądu",
     "clientPortal": "Ustawienia portalu klienta",
-    "language": "Ustawienia języka"
+    "language": "Ustawienia języka",
+    "tags": "Ustawienia tagów",
+    "projects": "Ustawienia projektu",
+    "assets": "Ustawienia zasobów",
+    "opportunities": "Ustawienia szans sprzedaży"
+  },
+  "headingDescriptions": {
+    "projects": "Konfiguracja numeracji projektów, statusów projektów i zadań oraz priorytetów zadań",
+    "assets": "Konfiguracja typów, statusów, numeracji i wydawania zasobów oraz łączy dostępu zdalnego",
+    "opportunities": "Konfiguracja etapów i kroków, przypomnień o kontakcie, sugestii oraz numeracji szans sprzedaży"
   },
   "tabs": {
     "general": "Ogólne",
@@ -553,6 +562,7 @@
   },
   "ticketing": {
     "title": "Ustawienia zgłoszeń",
+    "description": "Konfiguracja wyświetlania i numeracji zgłoszeń, tablic, priorytetów, kategorii, szablonów list kontrolnych oraz łączy do systemów zewnętrznych",
     "tabs": {
       "display": "Wyświetlanie",
       "ticketNumbering": "Numeracja zgłoszeń",
@@ -1141,7 +1151,6 @@
         "projectTask": "Priorytety zadań projektu"
       },
       "alert": {
-        "header": "Zarządzanie priorytetami:",
         "description": "Utwórz niestandardowe priorytety dla swojej organizacji lub zaimportuj ze standardowych szablonów.",
         "itilNote": "Standardowych priorytetów ITIL nie można edytować ani usuwać.",
         "itilRemovableNote": "Standardowych priorytetów ITIL nie można edytować, ale można je usunąć, gdy żadna tablica nie używa priorytetów ITIL.",
@@ -1442,12 +1451,14 @@
   },
   "interactions": {
     "title": "Ustawienia interakcji",
+    "description": "Konfiguracja typów i statusów, których zespół używa podczas rejestrowania interakcji z klientami",
     "tabs": {
       "types": "Typy interakcji",
       "statuses": "Statusy interakcji"
     },
     "types": {
       "title": "Typy interakcji",
+      "description": "Rodzaje kontaktów z klientami, które zespół może rejestrować, takie jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
       "loading": "Ładowanie typów interakcji...",
       "table": {
         "name": "Nazwa",
@@ -1500,7 +1511,7 @@
     },
     "statuses": {
       "title": "Statusy interakcji",
-      "alert": "Statusy interakcji: Śledzenie stanu interakcji z klientami, takich jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
+      "description": "Śledzenie stanu interakcji z klientami, takich jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
       "table": {
         "name": "Nazwa",
         "status": "Status",
@@ -6411,6 +6422,7 @@
       "title": "Numeracja zasobów",
       "description": "Jedna sekwencja dla całej organizacji jest formatowana z prefiksem każdego klienta. Podgląd i drukowanie nie przydzielają numerów. Porzucone wydane numery pozostawiają luki i nigdy nie są ponownie używane.",
       "clientPrefixes": "Prefiksy klientów",
+      "clientPrefixesHelp": "Prefiks na początku nowych numerów zasobów klienta. Klienci bez prefiksu otrzymują numery bez prefiksu.",
       "prefixSaved": "Zapisano prefiks klienta",
       "uniquenessEnabled": "Unikalność etykiet zasobów jest aktywna",
       "legacyAudit": "Audyt istniejących etykiet",

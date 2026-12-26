@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Weergave-instellingen",
     "clientPortal": "Instellingen voor het klantenportaal",
-    "language": "Taalinstellingen"
+    "language": "Taalinstellingen",
+    "tags": "Labelinstellingen",
+    "projects": "Projectinstellingen",
+    "assets": "Assetinstellingen",
+    "opportunities": "Instellingen voor verkoopkansen"
+  },
+  "headingDescriptions": {
+    "projects": "Configureer projectnummering, project- en taakstatussen en taakprioriteiten",
+    "assets": "Configureer assettypen, statussen, nummering, uitleen en koppelingen voor toegang op afstand",
+    "opportunities": "Configureer fasen en stappen, herinneringen voor opvolging, suggesties en nummering van verkoopkansen"
   },
   "tabs": {
     "general": "Algemeen",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ticketinstellingen",
+    "description": "Configureer weergave en nummering van tickets, borden, prioriteiten, categorieën, checklistsjablonen en koppelingen met externe systemen",
     "tabs": {
       "display": "Weergave",
       "ticketNumbering": "Ticketnummering",
@@ -1135,7 +1145,6 @@
         "projectTask": "Projecttaakprioriteiten"
       },
       "alert": {
-        "header": "Prioriteitsbeheer:",
         "description": "Maak aangepaste prioriteiten voor uw organisatie of importeer vanuit standaardsjablonen.",
         "itilNote": "ITIL-standaardprioriteiten kunnen niet worden bewerkt of verwijderd.",
         "itilRemovableNote": "ITIL-standaardprioriteiten kunnen niet worden bewerkt, maar ze kunnen worden verwijderd nu geen enkel bord ITIL-prioriteiten gebruikt.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interactie-instellingen",
+    "description": "Configureer de typen en statussen die uw team gebruikt bij het vastleggen van interacties met klanten",
     "tabs": {
       "types": "Interactietypen",
       "statuses": "Interactiestatussen"
     },
     "types": {
       "title": "Interactietypen",
+      "description": "De soorten klantcontact die uw team kan vastleggen, zoals gesprekken, e-mails en vergaderingen.",
       "loading": "Interactietypen laden...",
       "table": {
         "name": "Naam",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interactiestatussen",
-      "alert": "Interactiestatussen: Volg de status van klantinteracties zoals gesprekken, e-mails en vergaderingen.",
+      "description": "Volg de status van klantinteracties zoals gesprekken, e-mails en vergaderingen.",
       "table": {
         "name": "Naam",
         "status": "Status",
@@ -6381,6 +6392,7 @@
       "title": "Assetnummering",
       "description": "Eén tenantbrede reeks wordt opgemaakt met het voorvoegsel van elke klant. Voorbeelden en afdrukken wijzen geen nummers toe. Uitgegeven nummers die worden verlaten, laten gaten achter en worden nooit hergebruikt.",
       "clientPrefixes": "Klantvoorvoegsels",
+      "clientPrefixesHelp": "Het voorvoegsel aan het begin van nieuwe assetnummers van een klant. Klanten zonder voorvoegsel krijgen nummers zonder voorvoegsel.",
       "prefixSaved": "Klantvoorvoegsel opgeslagen",
       "uniquenessEnabled": "Unieke assetlabels zijn geactiveerd",
       "legacyAudit": "Controle van bestaande labels",

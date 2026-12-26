@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Impostazioni aspetto",
     "clientPortal": "Impostazioni del portale clienti",
-    "language": "Impostazioni lingua"
+    "language": "Impostazioni lingua",
+    "tags": "Impostazioni tag",
+    "projects": "Impostazioni progetto",
+    "assets": "Impostazioni asset",
+    "opportunities": "Impostazioni opportunità"
+  },
+  "headingDescriptions": {
+    "projects": "Configura la numerazione dei progetti, gli stati di progetti e attività e le priorità delle attività",
+    "assets": "Configura i tipi, gli stati, la numerazione e l’assegnazione degli asset e i collegamenti di accesso remoto",
+    "opportunities": "Configura fasi e passaggi, promemoria di follow-up, suggerimenti e numerazione delle opportunità"
   },
   "tabs": {
     "general": "Generale",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Impostazioni ticket",
+    "description": "Configura la visualizzazione e la numerazione dei ticket, le bacheche, le priorità, le categorie, i modelli di checklist e i collegamenti a sistemi esterni",
     "tabs": {
       "display": "Visualizzazione",
       "ticketNumbering": "Numerazione ticket",
@@ -1135,7 +1145,6 @@
         "projectTask": "Priorità delle attività di progetto"
       },
       "alert": {
-        "header": "Gestione delle priorità:",
         "description": "Crea priorità personalizzate per la tua organizzazione o importa da modelli standard.",
         "itilNote": "Le priorità standard ITIL non possono essere modificate o eliminate.",
         "itilRemovableNote": "Le priorità standard ITIL non possono essere modificate, ma possono essere eliminate ora che nessuna bacheca usa le priorità ITIL.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Impostazioni interazioni",
+    "description": "Configura i tipi e gli stati che il tuo team usa per registrare le interazioni con i clienti",
     "tabs": {
       "types": "Tipi di interazione",
       "statuses": "Stati delle interazioni"
     },
     "types": {
       "title": "Tipi di interazione",
+      "description": "I tipi di contatto con i clienti che il tuo team può registrare, come chiamate, email e riunioni.",
       "loading": "Caricamento tipi di interazione...",
       "table": {
         "name": "Nome",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Stati delle interazioni",
-      "alert": "Stati delle interazioni: monitorano lo stato delle interazioni con i clienti come chiamate, email e riunioni.",
+      "description": "Monitora lo stato delle interazioni con i clienti come chiamate, email e riunioni.",
       "table": {
         "name": "Nome",
         "status": "Stato",
@@ -6381,6 +6392,7 @@
       "title": "Numerazione degli asset",
       "description": "Un’unica sequenza per il tenant viene formattata con il prefisso di ciascun cliente. L’anteprima e la stampa non assegnano numeri. I numeri emessi e abbandonati lasciano intervalli e non vengono mai riutilizzati.",
       "clientPrefixes": "Prefissi dei clienti",
+      "clientPrefixesHelp": "Il prefisso all’inizio dei nuovi numeri degli asset di un cliente. I clienti senza prefisso ricevono numeri senza prefisso.",
       "prefixSaved": "Prefisso del cliente salvato",
       "uniquenessEnabled": "L’unicità dei tag asset è attiva",
       "legacyAudit": "Verifica dei tag esistenti",

@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Configuración de apariencia",
     "clientPortal": "Configuración del portal de clientes",
-    "language": "Configuración de idioma"
+    "language": "Configuración de idioma",
+    "tags": "Configuración de etiquetas",
+    "projects": "Configuración del proyecto",
+    "assets": "Configuración de activos",
+    "opportunities": "Configuración de oportunidades"
+  },
+  "headingDescriptions": {
+    "projects": "Configure la numeración de proyectos, los estados de proyectos y tareas, y las prioridades de las tareas",
+    "assets": "Configure los tipos, los estados, la numeración y los préstamos de activos, y los enlaces de acceso remoto",
+    "opportunities": "Configure las etapas y pasos, los recordatorios de seguimiento, las sugerencias y la numeración de las oportunidades"
   },
   "tabs": {
     "general": "General",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Configuración de tickets",
+    "description": "Configure la visualización y la numeración de tickets, los tableros, las prioridades, las categorías, las plantillas de lista de verificación y los enlaces a sistemas externos",
     "tabs": {
       "display": "Visualización",
       "ticketNumbering": "Numeración de tickets",
@@ -1135,7 +1145,6 @@
         "projectTask": "Prioridades de tareas de proyecto"
       },
       "alert": {
-        "header": "Gestión de prioridades:",
         "description": "Cree prioridades personalizadas para su organización o importe desde plantillas estándar.",
         "itilNote": "Las prioridades estándar ITIL no se pueden editar ni eliminar.",
         "itilRemovableNote": "Las prioridades estándar ITIL no se pueden editar, pero se pueden eliminar ahora que ningún tablero usa prioridades ITIL.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Configuración de interacciones",
+    "description": "Configure los tipos y estados que su equipo usa al registrar interacciones con clientes",
     "tabs": {
       "types": "Tipos de interacción",
       "statuses": "Estados de interacción"
     },
     "types": {
       "title": "Tipos de interacción",
+      "description": "Los tipos de contacto con clientes que su equipo puede registrar, como llamadas, correos electrónicos y reuniones.",
       "loading": "Cargando tipos de interacción...",
       "table": {
         "name": "Nombre",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Estados de interacción",
-      "alert": "Estados de interacción: rastree el estado de las interacciones con clientes, como llamadas, correos electrónicos y reuniones.",
+      "description": "Rastree el estado de las interacciones con clientes, como llamadas, correos electrónicos y reuniones.",
       "table": {
         "name": "Nombre",
         "status": "Estado",
@@ -6381,6 +6392,7 @@
       "title": "Numeración de activos",
       "description": "Una única secuencia para todo el inquilino se formatea con el prefijo de cada cliente. La vista previa y la impresión no asignan números. Los números emitidos que se abandonan dejan huecos y nunca se reutilizan.",
       "clientPrefixes": "Prefijos de clientes",
+      "clientPrefixesHelp": "El prefijo al inicio de los nuevos números de activo de un cliente. Los clientes sin prefijo reciben números sin prefijo.",
       "prefixSaved": "Prefijo de cliente guardado",
       "uniquenessEnabled": "La unicidad de las etiquetas de activos está activa",
       "legacyAudit": "Auditoría de etiquetas existentes",

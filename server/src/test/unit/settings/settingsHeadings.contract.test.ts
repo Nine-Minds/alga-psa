@@ -21,4 +21,25 @@ describe('settings page headings', () => {
       }
     }
   });
+
+  it('gives each work management page a title of its own', () => {
+    const strings = locale('en');
+    const titles = Object.fromEntries(
+      SETTINGS_TABS.map((tab) => [tab.id, read(strings, tab.headingKey ?? tab.labelKey)]),
+    );
+    expect(titles).toMatchObject({
+      ticketing: 'Ticket settings',
+      tags: 'Tag settings',
+      projects: 'Project settings',
+      assets: 'Asset settings',
+      interactions: 'Interaction settings',
+      opportunities: 'Opportunity settings',
+    });
+    expect(Object.values(titles)).not.toContain(read(strings, 'page.title'));
+
+    const withoutSentence = SETTINGS_TABS.filter((tab) => !tab.descriptionKey).map((tab) => tab.id);
+    for (const id of ['ticketing', 'tags', 'projects', 'assets', 'interactions', 'opportunities']) {
+      expect(withoutSentence).not.toContain(id);
+    }
+  });
 });

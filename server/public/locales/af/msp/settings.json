@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Voorkomsinstellings",
     "clientPortal": "Instellings vir die kliënteportaal",
-    "language": "Taalinstellings"
+    "language": "Taalinstellings",
+    "tags": "Etiketinstellings",
+    "projects": "Projekinstellings",
+    "assets": "Bate-instellings",
+    "opportunities": "Instellings vir verkoopsgeleenthede"
+  },
+  "headingDescriptions": {
+    "projects": "Stel projeknommering, projek- en taakstatusse en taakprioriteite op",
+    "assets": "Stel batetipes, statusse, nommering, uitreiking en skakels vir afstandtoegang op",
+    "opportunities": "Stel stadiums en stappe, opvolgherinneringe, voorstelle en nommering vir verkoopsgeleenthede op"
   },
   "tabs": {
     "general": "Algemeen",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Instellings vir ondersteuningskaartjies",
+    "description": "Stel die vertoon en nommering van ondersteuningskaartjies, borde, prioriteite, kategorieë, kontrolelyssjablone en skakels na eksterne stelsels op",
     "tabs": {
       "display": "Vertoon",
       "ticketNumbering": "Nommering van ondersteuningskaartjies",
@@ -1135,7 +1145,6 @@
         "projectTask": "Prioriteite vir projektake"
       },
       "alert": {
-        "header": "Prioriteitsbestuur:",
         "description": "Skep pasgemaakte prioriteite vir u organisasie of voer dit uit standaardsjablone in.",
         "itilNote": "Standaardprioriteite van ITIL kan nie gewysig of geskrap word nie.",
         "itilRemovableNote": "Standaardprioriteite van ITIL kan nie gewysig word nie. U kan dit nou skrap omdat geen bord meer ITIL-prioriteite gebruik nie.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaksie-instellings",
+    "description": "Stel die tipes en statusse op wat u span gebruik wanneer interaksies met kliënte aangeteken word",
     "tabs": {
       "types": "Interaksietipes",
       "statuses": "Interaksiestatusse"
     },
     "types": {
       "title": "Interaksietipes",
+      "description": "Die soorte kontak met kliënte wat u span kan aanteken, soos oproepe, e-posboodskappe en vergaderings.",
       "loading": "Laai interaksietipes…",
       "table": {
         "name": "Naam",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaksiestatusse",
-      "alert": "Interaksiestatusse: Volg die stand van interaksies met kliënte, soos oproepe, e-posboodskappe en vergaderings.",
+      "description": "Volg die stand van interaksies met kliënte, soos oproepe, e-posboodskappe en vergaderings.",
       "table": {
         "name": "Naam",
         "status": "Status",
@@ -6381,6 +6392,7 @@
       "title": "Batenommering",
       "description": "Alle kliënte van die huurder deel een nommerreeks. Elke batenommer kry die betrokke kliënt se voorvoegsel. Geen nommers word toegeken wanneer u ’n voorskou bekyk of etikette druk nie. Uitgereikte nommers wat nie gebruik word nie, laat gapings en word nooit hergebruik nie.",
       "clientPrefixes": "Kliëntvoorvoegsels",
+      "clientPrefixesHelp": "Die voorvoegsel aan die begin van ’n kliënt se nuwe batenommers. Kliënte sonder ’n voorvoegsel kry nommers sonder ’n voorvoegsel.",
       "prefixSaved": "Kliëntvoorvoegsel gestoor.",
       "uniquenessEnabled": "Unieke bate-etikette word afgedwing",
       "legacyAudit": "Oudit van ou bate-etikette",

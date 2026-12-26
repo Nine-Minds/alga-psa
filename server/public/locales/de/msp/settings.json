@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Einstellungen zum Erscheinungsbild",
     "clientPortal": "Kundenportaleinstellungen",
-    "language": "Spracheinstellungen"
+    "language": "Spracheinstellungen",
+    "tags": "Tag-Einstellungen",
+    "projects": "Projekteinstellungen",
+    "assets": "Asset-Einstellungen",
+    "opportunities": "Einstellungen für Verkaufschancen"
+  },
+  "headingDescriptions": {
+    "projects": "Konfigurieren Sie die Projektnummerierung, Projekt- und Aufgabenstatus sowie Aufgabenprioritäten",
+    "assets": "Konfigurieren Sie Asset-Typen, Status, Nummerierung, Ausleihe und Fernzugriffslinks",
+    "opportunities": "Konfigurieren Sie Phasen und Schritte, Erinnerungen zum Nachfassen, Vorschläge und Nummerierung für Verkaufschancen"
   },
   "tabs": {
     "general": "Allgemein",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ticket-Einstellungen",
+    "description": "Konfigurieren Sie Anzeige und Nummerierung von Tickets, Boards, Prioritäten, Kategorien, Checklisten-Vorlagen und Verknüpfungen mit externen Systemen",
     "tabs": {
       "display": "Anzeige",
       "ticketNumbering": "Ticketnummerierung",
@@ -1135,7 +1145,6 @@
         "projectTask": "Projektaufgaben-Prioritäten"
       },
       "alert": {
-        "header": "Prioritätsverwaltung:",
         "description": "Erstellen Sie benutzerdefinierte Prioritäten für Ihre Organisation oder importieren Sie aus Standardvorlagen.",
         "itilNote": "ITIL-Standardprioritäten können nicht bearbeitet oder gelöscht werden.",
         "itilRemovableNote": "ITIL-Standardprioritäten können nicht bearbeitet werden, aber sie können gelöscht werden, sobald kein Board mehr ITIL-Prioritäten verwendet.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaktionseinstellungen",
+    "description": "Konfigurieren Sie die Typen und Status, die Ihr Team beim Erfassen von Kundeninteraktionen verwendet",
     "tabs": {
       "types": "Interaktionstypen",
       "statuses": "Interaktionsstatus"
     },
     "types": {
       "title": "Interaktionstypen",
+      "description": "Die Arten von Kundenkontakten, die Ihr Team erfassen kann, z. B. Anrufe, E-Mails und Besprechungen.",
       "loading": "Interaktionstypen werden geladen...",
       "table": {
         "name": "Name",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaktionsstatus",
-      "alert": "Interaktionsstatus: Verfolgen Sie den Zustand von Kundeninteraktionen wie Anrufen, E-Mails und Besprechungen.",
+      "description": "Verfolgen Sie den Zustand von Kundeninteraktionen wie Anrufen, E-Mails und Besprechungen.",
       "table": {
         "name": "Name",
         "status": "Status",
@@ -6381,6 +6392,7 @@
       "title": "Asset-Nummerierung",
       "description": "Eine mandantenweite Nummernfolge wird mit dem Präfix des jeweiligen Kunden formatiert. Vorschau und Druck vergeben keine Nummern. Nicht verwendete vergebene Nummern hinterlassen Lücken und werden nie erneut verwendet.",
       "clientPrefixes": "Kundenpräfixe",
+      "clientPrefixesHelp": "Das Präfix am Anfang neuer Asset-Nummern eines Kunden. Kunden ohne Präfix erhalten Nummern ohne Präfix.",
       "prefixSaved": "Kundenpräfix gespeichert",
       "uniquenessEnabled": "Eindeutige Asset-Tags sind aktiviert",
       "legacyAudit": "Prüfung bestehender Tags",

@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Appearance settings",
     "clientPortal": "Client portal settings",
-    "language": "Language settings"
+    "language": "Language settings",
+    "tags": "Tag settings",
+    "projects": "Project settings",
+    "assets": "Asset settings",
+    "opportunities": "Opportunity settings"
+  },
+  "headingDescriptions": {
+    "projects": "Configure project numbering, project and task statuses, and task priorities",
+    "assets": "Configure asset types, statuses, numbering, checkout, and remote access links",
+    "opportunities": "Configure opportunity stages and steps, follow-up reminders, suggestions, and numbering"
   },
   "tabs": {
     "general": "General",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ticket settings",
+    "description": "Configure ticket display, numbering, boards, priorities, categories, checklist templates, and links to external systems",
     "tabs": {
       "display": "Display",
       "ticketNumbering": "Ticket numbering",
@@ -1135,7 +1145,6 @@
         "projectTask": "Project task priorities"
       },
       "alert": {
-        "header": "Priority management:",
         "description": "Create custom priorities for your organization or import from standard templates.",
         "itilNote": "ITIL standard priorities cannot be edited or deleted.",
         "itilRemovableNote": "ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaction settings",
+    "description": "Configure the types and statuses your team uses when logging interactions with clients",
     "tabs": {
       "types": "Interaction types",
       "statuses": "Interaction statuses"
     },
     "types": {
       "title": "Interaction types",
+      "description": "The kinds of client contact your team can log, such as calls, emails, and meetings.",
       "loading": "Loading interaction types...",
       "table": {
         "name": "Name",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaction statuses",
-      "alert": "Interaction statuses: Track the state of customer interactions such as calls, emails, and meetings.",
+      "description": "Track the state of customer interactions such as calls, emails, and meetings.",
       "table": {
         "name": "Name",
         "status": "Status",
@@ -6381,6 +6392,7 @@
       "title": "Asset numbering",
       "description": "One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.",
       "clientPrefixes": "Client prefixes",
+      "clientPrefixesHelp": "The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a prefix.",
       "prefixSaved": "Client prefix saved",
       "uniquenessEnabled": "Asset tag uniqueness is active",
       "legacyAudit": "Legacy tag audit",
