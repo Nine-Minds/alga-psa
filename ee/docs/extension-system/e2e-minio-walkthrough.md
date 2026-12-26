@@ -13,7 +13,8 @@ Prerequisites
 - MinIO is running and accessible.
 - The following environment variables are configured for the server:
   - STORAGE_* variables for S3/MinIO connectivity (endpoint, bucket, access key, secret, region, path-style).
-  - EXT_BUNDLES_ALLOW_INSECURE=true for local RBAC bypass during manual validation, or alternatively set header x-alga-admin: true on requests.
+- You are signed in as an internal user with the `extension:write` permission (by default the MSP Admin role), on a plan that includes Extensions. There is no development bypass.
+- Calling the HTTP API directly requires an API key (`x-api-key`) whose user holds `extension:write`.
 - RUNNER_* variables are NOT required for this walkthrough.
 
 Step 1 — Prepare a sample bundle.tar.zst and manifest.json
@@ -56,12 +57,12 @@ Step 5 — Finalize
 
 Step 6 — Verify S3 Object in Canonical Location
 - In MinIO UI or using an S3 client, verify the bundle is present at:
-  sha256/<contentHash>/bundle.tar.zst
+  tenants/<tenant>/extensions/<extensionId>/sha256/<contentHash>/bundle.tar.zst
 - If path-style addressing is required, ensure your client is configured accordingly.
 
 Step 7 — Verify Manifest Copy
 - Confirm manifest.json is duplicated at the canonical path alongside the bundle:
-  sha256/<contentHash>/manifest.json
+  tenants/<tenant>/extensions/<extensionId>/sha256/<contentHash>/manifest.json
 
 Step 8 — Verify in Extensions List
 - Navigate to /msp/settings/extensions.
@@ -72,9 +73,11 @@ Step 9 — Abort Flow (Optional)
 - Verify the staging path/object (non-canonical) is cleaned up or marked aborted per implementation, and that the canonical path is not created.
 
 Troubleshooting
-- 403 Forbidden (RBAC):
-  - For local testing, set EXT_BUNDLES_ALLOW_INSECURE=true on the server.
-  - Alternatively, send header x-alga-admin: true with requests (ensure your UI or HTTP client includes it).
+- 401 Unauthorized (HTTP API):
+  - Send a valid key in `x-api-key`. Session cookies are not accepted. If you send `x-tenant-id`, it must be the key's tenant.
+- 403 Forbidden:
+  - The user needs `extension:write` and the tenant needs the Extensions tier.
+  - Finalize and abort only accept the staging key that upload returned to the same tenant (`tenants/<tenant>/_staging/<id>/bundle.tar.zst`). Keys in the older `sha256/_staging/...` form are refused; upload again.
 - 429 Rate Limiting:
   - Retry after backoff. Confirm any rate-limit windows configured in the server.
 - 400 Invalid manifest or hash:
