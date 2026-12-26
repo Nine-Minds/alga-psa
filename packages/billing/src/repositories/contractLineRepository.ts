@@ -249,7 +249,8 @@ export async function fetchDetailedContractLines(
           custom_rate: row.custom_rate ?? null,
         }),
       ),
-      is_active: row.is_active === true,
+      // Only an explicit false is a removal; the column is nullable.
+      is_active: row.is_active !== false,
       contract_line_name: row.contract_line_name,
       contract_line_type: row.contract_line_type,
       description: row.description ?? null,

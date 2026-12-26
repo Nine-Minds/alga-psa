@@ -906,6 +906,25 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
     expect(await lineStates()).toEqual(after);
   });
 
+  it('a draft line whose is_active was never set is not a removed one: the draft still resumes and saves', async () => {
+    const seeded = await seedFullTemplate();
+    const submission = {
+      contract_name: 'Template Draft Null Status', client_id: await insertClient('Null Status Client', 'USD'), start_date: today(),
+      billing_frequency: 'monthly', currency_code: 'USD', enable_proration: false,
+      fixed_services: [], hourly_services: [], usage_services: [], template_id: seeded.templateId,
+    };
+    const draft = (await createClientContractFromWizard(submission, { isDraft: true })) as any;
+    created.contractIds.push(draft.contract_id);
+    await t('contract_lines').where({ contract_id: draft.contract_id, display_order: 2 }).update({ is_active: null });
+
+    const opened = (await getDraftContractForResume(draft.contract_id)) as any;
+    expect(opened.template_lines).toHaveLength(5);
+    expect(await createClientContractFromWizard(
+      { ...submission, contract_id: draft.contract_id, template_lines: opened.template_lines }, { isDraft: true },
+    )).toHaveProperty('contract_id', draft.contract_id);
+    expect(await t('contract_lines').where({ contract_id: draft.contract_id }).pluck('is_active')).toEqual(Array(5).fill(true));
+  });
+
   it('per-line view exposes per-field template/resolved/catalog amounts and per-line cadence; resume rebuilds the edits', async () => {
     const seeded = await seedFullTemplate('EUR');
     const clientId = await insertClient('View Client', 'EUR');

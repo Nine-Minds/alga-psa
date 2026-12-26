@@ -1655,7 +1655,7 @@ async function runClientContractWizardSave(
       if (savedFromTemplate) {
         const lineStates: Array<boolean | null> = await tenantDb(trx, tenant).table('contract_lines')
           .where({ contract_id: existingContractId }).pluck('is_active');
-        if (lineStates.some((isActive) => isActive !== true)) {
+        if (lineStates.includes(false)) {
           return templateDraftLineRemovedError();
         }
       }
