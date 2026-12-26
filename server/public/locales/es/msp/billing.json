@@ -1093,7 +1093,7 @@
       "refundExceedsRemaining": "El importe del reembolso supera el saldo reembolsable restante de este pago."
     },
     "adjustments": {
-      "permissionDenied": "No tienes permiso para realizar este ajuste de AlgaPay.",
+      "permissionDenied": "No tiene permiso para realizar este ajuste de AlgaPay.",
       "sourceUnavailable": "Este pago liquidado de AlgaPay no está disponible o requiere revisión.",
       "invalidInput": "Revisa los datos del ajuste e indica un motivo válido al solicitar una vista previa.",
       "disabled": "Los ajustes de AlgaPay están desactivados para esta cuenta.",

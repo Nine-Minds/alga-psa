@@ -1093,7 +1093,7 @@
       "refundExceedsRemaining": "Die terugbetalingsbedrag oorskry hierdie betaling se oorblywende terugbetaalbare saldo."
     },
     "adjustments": {
-      "permissionDenied": "Jy het nie toestemming vir hierdie AlgaPay-aanpassing nie.",
+      "permissionDenied": "U het nie toestemming vir hierdie AlgaPay-aanpassing nie.",
       "sourceUnavailable": "Hierdie AlgaPay-vereffening is nie beskikbaar nie of moet nagegaan word.",
       "invalidInput": "Kontroleer die aanpassingsbesonderhede en verskaf ’n geldige rede wanneer jy ’n kwotasie aanvra.",
       "disabled": "AlgaPay-aanpassings is vir hierdie rekening gedeaktiveer.",
