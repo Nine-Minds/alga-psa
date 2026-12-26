@@ -83,6 +83,8 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   price_books: ['source_migration_job_id', 'applied_by'],
   financial_transactions: ['metadata', 'accounting_export_batch_id'], // the financial links inside metadata travel separately
   recurring_periods: ['schedule_key', 'source_run_key'],
+  // Made again from what the price names.
+  contract_template_prices: ['slot_key'],
   usage_records: ['request_id'],
   usage_period_totals: ['request_id'],
   unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
@@ -95,7 +97,6 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
 
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
-  template_contract_id: 'contract_template',
   refund_origin_leg_id: 'refund_origin',
 };
 
