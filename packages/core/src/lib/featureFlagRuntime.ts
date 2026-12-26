@@ -1,10 +1,9 @@
 import type { PostHog } from 'posthog-node';
 import type { FeatureFlagEvaluation } from './features';
 import { resolveFlagTargeting } from './featureFlagTargeting';
+import { resolvePostHogConnection } from './posthogConnection';
 
 const FEATURE_FLAG_DISABLE_VALUES = new Set(['true', '1', 'yes', 'on']);
-const DEFAULT_POSTHOG_API_KEY = 'phc_RiwIhTqFG1NOWw6TS53fpnj3B7fAGv2Ixx7JD2S4IIn';
-const DEFAULT_POSTHOG_HOST = 'https://us.i.posthog.com';
 
 const DEFAULT_BOOLEAN_FLAGS: Record<string, boolean> = {
   'enable_ticket_automation': true,
@@ -102,8 +101,6 @@ export interface FeatureFlagsOptions {
     event: FeatureFlagVariantAssignmentEvent
   ) => Promise<void> | void;
   cacheTtlMs?: number;
-  posthogApiKey?: string;
-  posthogHost?: string;
 }
 
 export class FeatureFlags {
@@ -294,14 +291,15 @@ export class FeatureFlags {
     }
 
     this.clientInitialized = true;
-    if (!usageStatsEnabled()) {
+    const connection = usageStatsEnabled() ? resolvePostHogConnection() : null;
+    if (!connection) {
       this.client = null;
       return this.client;
     }
 
     const { PostHog } = await import('posthog-node');
-    this.client = new PostHog(this.options.posthogApiKey ?? DEFAULT_POSTHOG_API_KEY, {
-      host: this.options.posthogHost ?? DEFAULT_POSTHOG_HOST,
+    this.client = new PostHog(connection.key, {
+      host: connection.host,
       flushAt: 20,
       flushInterval: 30000,
     });

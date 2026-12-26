@@ -135,6 +135,10 @@
       "import": "./dist/server.js",
       "types": "./src/server.ts"
     },
+    "./posthogConnection": {
+      "import": "./dist/lib/posthogConnection.js",
+      "types": "./src/lib/posthogConnection.ts"
+    },
     "./i18n/config": {
       "import": "./dist/lib/i18n/config.js",
       "types": "./src/lib/i18n/config.ts"
