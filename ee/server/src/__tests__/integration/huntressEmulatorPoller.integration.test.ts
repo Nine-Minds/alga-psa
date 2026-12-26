@@ -2,8 +2,9 @@ import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures
 /**
  * pollHuntressIncidents end to end: the real poller, the real incident
  * processor and a real migrated database, with the algasim Huntress emulator
- * playing Huntress over HTTP (rmm_integrations.instance_url points at it, as a
- * tenant connected through the integration card would).
+ * playing Huntress over HTTP. HUNTRESS_API_BASE_URL names the emulator, which
+ * makes it the one trusted endpoint; rmm_integrations.instance_url holds the
+ * same origin, as connecting through the integration card would store it.
  *
  * This is the first coverage of the Huntress poll cycle against an HTTP vendor:
  * the backfill window, routing to a mapped board, fallback routing plus
@@ -18,6 +19,8 @@ import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures
  * resolved → close, stream-failure isolation, cursor reset) land with #3814.
  */
 
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -190,6 +193,7 @@ beforeAll(async () => {
   const started = await host.start();
   control = `http://127.0.0.1:${started.controlPort}`;
   vendor = `http://127.0.0.1:${started.ports.huntress}`;
+  process.env.HUNTRESS_API_BASE_URL = vendor;
 
   await tenantTable('tenants').insert({
     tenant: tenantId,
@@ -347,6 +351,7 @@ beforeAll(async () => {
 }, HOOK_TIMEOUT);
 
 afterAll(async () => {
+  delete process.env.HUNTRESS_API_BASE_URL;
   if (host) await host.stop();
   if (!db) return;
   for (const table of [
@@ -679,17 +684,45 @@ describe('pollHuntressIncidents against the Huntress emulator', { shuffle: false
         await seed('incident', { organization_id: MAPPED_ORG, severity: 'low', subject: 'LOW - env routed' })
       ).incident_report;
       await tenantTable('rmm_integrations').where({ integration_id: integrationId }).update({ instance_url: null });
-      process.env.HUNTRESS_API_BASE_URL = vendor;
+
+      expect(await poll()).toMatchObject({ success: true, processed: 1 });
+      const alert = await tenantTable('rmm_alerts')
+        .where({ tenant: tenantId, external_alert_id: String(incident.id) })
+        .first();
+      expect(alert.ticket_id).toBeTruthy();
+    },
+    TEST_TIMEOUT
+  );
+
+  it(
+    'sends nothing to an untrusted stored URL and records the reconnect error',
+    async () => {
+      await resetBoth();
+      const requests: string[] = [];
+      const hostile = http.createServer((req, res) => {
+        requests.push(`${req.method} ${req.url}`);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{}');
+      });
+      await new Promise<void>((resolve) => hostile.listen(0, '127.0.0.1', resolve));
+      const { port } = hostile.address() as AddressInfo;
+      await tenantTable('rmm_integrations')
+        .where({ integration_id: integrationId })
+        .update({ instance_url: `http://127.0.0.1:${port}` });
 
       try {
-        expect(await poll()).toMatchObject({ success: true, processed: 1 });
-        const alert = await tenantTable('rmm_alerts')
-          .where({ tenant: tenantId, external_alert_id: String(incident.id) })
-          .first();
-        expect(alert.ticket_id).toBeTruthy();
+        const result = await poll();
+
+        expect(requests).toEqual([]);
+        const message = 'Huntress endpoint is not trusted. Disconnect and reconnect Huntress.';
+        expect(result).toMatchObject({ success: false, processed: 0, error: message });
+        const row = await integrationRow();
+        expect(row.sync_status).toBe('error');
+        expect(row.sync_error).toBe(message);
+        expect(row.last_incremental_sync_at).toBeNull();
       } finally {
-        delete process.env.HUNTRESS_API_BASE_URL;
-        await tenantTable('rmm_integrations').where({ integration_id: integrationId }).update({ instance_url: vendor });
+        hostile.closeAllConnections();
+        await new Promise((resolve) => hostile.close(resolve));
       }
     },
     TEST_TIMEOUT
