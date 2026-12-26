@@ -13,6 +13,7 @@ const h = vi.hoisted(() => {
     deniedIds: new Set<string>(),
     assetPermission: true, assetUpdatePermission: true, rmmExecutePermission: true, ticketPermission: true, keyOnly: false,
     subjects: [] as any[], loaded: [] as string[],
+    apiKeyUser: undefined as Record<string, any> | undefined,
     refreshProvider: vi.fn(async () => {}),
     remoteControlUrl: vi.fn(async (ref: { deviceId: string }) => `https://remote.example/${ref.deviceId}`),
     rebootProvider: vi.fn(async () => {}),
@@ -72,19 +73,23 @@ vi.mock('@alga-psa/authorization/subject', async (original) => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(h.state.user, { tenant: h.state.tenant }, ...args),
+  getApiKeyUserOverride: () => h.state.apiKeyUser,
   withOptionalAuth: (fn: any) => (...args: any[]) => fn(h.state.user, { tenant: h.state.tenant }, ...args),
   hasPermission: vi.fn(async (_user: any, resource: string, action: string) => resource === 'ticket'
     ? h.state.ticketPermission : resource === 'rmm' && action === 'execute_command'
       ? h.state.rmmExecutePermission : action === 'update' ? h.state.assetUpdatePermission : h.state.assetPermission),
   getCurrentUser: vi.fn(async () => h.state.user),
-  runWithApiKeyUser: vi.fn(async (_user: any, fn: any) => fn()),
+  runWithApiKeyUser: vi.fn(async (user: any, fn: any) => {
+    h.state.apiKeyUser = user;
+    try { return await fn(); } finally { h.state.apiKeyUser = undefined; }
+  }),
 }));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async (_user: any, resource: string, action: string) => resource === 'ticket'
   ? h.state.ticketPermission : resource === 'rmm' && action === 'execute_command'
     ? h.state.rmmExecutePermission : action === 'update' ? h.state.assetUpdatePermission : h.state.assetPermission) }));
 vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({
   authenticateApiKeyRequest: vi.fn(async (request: any) => {
-    request.context = { tenant: h.state.tenant, user: h.state.user, userId: h.state.user.user_id, apiKeyId: 'summary-key' };
+    request.context = { tenant: h.state.tenant, user: { ...h.state.user, apiKeyId: 'summary-key' }, userId: h.state.user.user_id, apiKeyId: 'summary-key' };
     return request;
   }),
 }));
@@ -108,7 +113,7 @@ vi.mock('@/lib/api/services/AssetService', () => ({
 vi.mock('server/src/lib/authorization/kernel', () => ({ getAuthorizationKernel: vi.fn(async () => ({ authorizeResource: h.decide })) }));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: h.decide }),
+  createAuthorizationKernel: () => ({ authorizeResource: h.decide, authorizeMutation: h.decide }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []) }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishNonCatalogWorkflowEvent: vi.fn() }));
