@@ -264,7 +264,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+The ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -273,6 +273,7 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters | [`ListToolbar`](#list-filters) components | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
@@ -289,6 +290,76 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
+
+## List filters
+
+Search and filters look and behave the same above every list. The ticket list is the
+model. The parts come from `@alga-psa/ui/components/ListToolbar`.
+
+**Search** is the first field, on the left of the toolbar. It applies itself as you type.
+
+**One or two filters** stay in the row, next to search. **More than two** go behind a
+Filters button that shows how many are active and opens a panel under the row. Search is
+not one of the filters, in this rule or in that number.
+
+**Reset** clears the search and every filter. It shows only while one of them is active,
+and keeps its place while hidden, so the toolbar does not jump.
+
+**Chips.** A list with a filter panel shows one chip per active filter above the table,
+each with its own clear, because a closed panel hides what is set. The search text gets no
+chip. A list without a panel has no chips.
+
+**Filters survive opening a record.** Keep them in the page address, not in user
+preferences: coming back shows the same list, and a copied link opens it for someone else.
+If the record has a `BackNav`, pass it the filtered address, as `QualifiedTicketList` does
+with `returnTo`. A list inside a dialog or a drawer starts clean each time and leaves the
+address alone.
+
+A list with two filters, shortened from `QualifiedTicketList`:
+
+```tsx
+const { draft, setDraft, flush } = useDebouncedSearchField(
+  filters.searchQuery,
+  searchQuery => apply({ searchQuery }),
+);
+
+<ListToolbarSurface density={LIST_FILTER_DENSITY_PRESETS[0]}>
+  <ListToolbarRow>
+    <ListToolbarSearchInput
+      id="customer-tickets-search"
+      aria-label={t('coManaged.queue.search')}
+      value={draft}
+      onChange={event => setDraft(event.target.value)}
+      onKeyDown={event => { if (event.key === 'Enter') flush(); }}
+    />
+    <CustomSelect id="customer-tickets-workspace" {...workspaceFilter} />
+    <CustomSelect id="customer-tickets-state" {...stateFilter} />
+    <ListToolbarResetButton
+      id="customer-tickets-reset"
+      active={isFiltered}
+      label={t('coManaged.queue.reset')}
+      onClick={reset}
+    />
+  </ListToolbarRow>
+</ListToolbarSurface>
+```
+
+| Component | Use |
+|---|---|
+| `ListToolbarSurface`, `ListToolbarRow` | The band above the table and its first row. |
+| `ListToolbarSearchInput` | The search field. `useDebouncedSearchField` holds its text, applies it after a pause and follows the address when it changes. |
+| `ListToolbarFiltersToggle` | The Filters button. `activeCount` is the number on it. |
+| `ListFilterPanel`, `ListFilterRow` | The panel the button opens, and a row of filters in it. |
+| `ListFilterChips` | The chips, between the row and the panel. |
+| `ListToolbarResetButton` | Reset. Pass `active`; do not render it conditionally. |
+| `ListToolbarEnd` | View controls, on the right of the row. |
+
+The lint rule `ui-list-filter` counts hand-made search fields and clear buttons in files
+that render a `DataTable`. It cannot see a dropdown that filters, or a filter bar in
+another file than its table, so check those in review. The
+[enforcement table](#how-the-rules-are-enforced) covers ceilings and exceptions, and the
+[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) lists
+the screens still to migrate.
 
 ## Capitalisation
 

@@ -66,7 +66,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   client paging by default (uncontrolled), exposing the items-per-page selector without requiring
   the parent to hold `pageSize`; keep the controlled props as an opt-in escape hatch for
   server-side paging. Migrate callers, then delete the boilerplate.
-- **Status:** watching (markers placed this pass — detection only, no extraction).
+- **Status:** extracting. Card 2 of the list filters series in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md`; callers migrate in cards 3 and 4.
 
 ---
 
@@ -78,7 +79,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Where (2 sites, marked):** `UserList.tsx`, `RecentJobsDataTable.tsx`.
 - **Gate:** friction (weighs heavy — direct evidence the layer is wrong); fixing the root cause
   above removes the need for the remount hack entirely.
-- **Status:** watching (resolve together with `datatable-client-paging`).
+- **Status:** extracting, together with `datatable-client-paging`: card 2 of the list filters series,
+  callers in cards 3 and 4.
 
 ---
 
@@ -97,13 +99,17 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   - `ServiceRequestsManagementPage.tsx` (`showArchived` toggle → `visibleDefinitions`)
   - `UserList.tsx` (`selectedClientId` → `visibleUsers`)
   - `AdminWebhooksSetup.tsx` inbound deliveries (server paging + `inboundDeliveryStatusFilter`)
+- **Full list:** the `ui-list-filter` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`
+  (95 controls in 62 files on 2026-12-26) and the audit under "List filters" in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md`, which also has the lists the rule cannot see.
 - **Gate:** frequency strong; cost medium (debounce + page-reset coordination is easy to get
   subtly wrong); leverage high. Missing layer, not a wrong one → **extract** a `useListController`
   / `useFilteredTable` hook (filters + paging + sort + debounce + reset, client or server).
 - **Axis-2 (how to land):** bounded-now to promote-to-plan — a hook is additive (callers migrate
   incrementally), but coordinating with the `datatable-client-paging` engine revision argues for a
   single plan.
-- **Status:** watching.
+- **Status:** extracting. Card 2 of the list filters series builds the list controller; callers
+  migrate in cards 3 and 4.
 
 ---
 
@@ -123,8 +129,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   lookups), clear() }`; the count, the chips, and (eventually) the controls all derive from it.
 - **Axis-2:** in-pass/bounded-now — self-contained to this component, no API ripple. Worth doing if
   a 4th consumer of the per-dimension knowledge appears (e.g. a saved-views feature).
-- **Status:** watching (1 component; revisit if it recurs in another filtered list, at which point
-  it converges with `datatable-filter-paging`).
+- **Status:** extracting. Card 5 of the list filters series, after the lists share the controller from
+  `datatable-filter-paging`.
 
 ---
 
