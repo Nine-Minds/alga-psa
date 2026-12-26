@@ -15,8 +15,9 @@ const createFromInvitation = vi.hoisted(() => vi.fn());
 const upsert = vi.hoisted(() => vi.fn(async () => undefined));
 const txRows = vi.hoisted(() => ({
   productCode: 'psa',
-  role: { role_id: 'role-1' },
-  invitation: { invitation_id: 'invitation-1', email_normalized: 'dana@client.example' },
+  role: { role_id: 'role-1', msp: true },
+  invitation: { invitation_id: 'invitation-1', email: 'dana@client.example', email_normalized: 'dana@client.example',
+    first_name: 'Dana', last_name: 'Reyes', role_id: 'role-1', metadata: {} },
   updates: [] as Array<{ table: string; values: Record<string, unknown> }>,
 }));
 
@@ -33,6 +34,7 @@ const tenantDbMock = vi.hoisted(() => (_c: unknown, _t: string) => ({
       where: () => query,
       whereNull: () => query,
       forUpdate: () => query,
+      forShare: () => query,
       first: async () => {
         if (name === 'tenants') return { product_code: txRows.productCode };
         if (name === 'roles') return txRows.role;
@@ -54,21 +56,26 @@ vi.mock('@alga-psa/db', () => ({
   runAsSystem: async (_n: string, fn: any) => fn(),
   createSystemContext: () => ({}),
   UserPreferences: { upsert },
+  lockClientPortalMutations: vi.fn(),
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/email', () => ({ sendTeamInvitationEmail: vi.fn(), getSystemEmailService: vi.fn(), TenantEmailService: {} }));
 vi.mock('@alga-psa/user-composition/lib/permissions', () => ({ hasPermission: vi.fn() }));
 vi.mock('@alga-psa/core', () => ({ isValidEmail: () => true }));
 vi.mock('@alga-psa/validation', () => ({ validatePassword: (pw: string) => (pw.length < 8 ? 'Password too short' : null) }));
-vi.mock('@alga-psa/licensing', () => ({ findPendingInvitation: vi.fn(), assertCoManagedSeatAdmission: vi.fn(), CoManagedAdmissionError: class extends Error {} }));
+vi.mock('@alga-psa/licensing', () => ({ findPendingInvitation: vi.fn(), assertCoManagedSeatAdmission: vi.fn(), CoManagedAdmissionError: class extends Error {}, lockCoManagedSeatScope: vi.fn(async () => null) }));
 vi.mock('../../lib/internalUserLicenseGuard', () => ({
-  checkInternalUserLicenseLimit: vi.fn(), countPendingInvitationSeats: vi.fn(), isInternalUserLicenseLimitRejected: vi.fn(), lockInternalUserSeats: vi.fn(),
+  checkInternalUserLicenseLimit: vi.fn(), countPendingInvitationSeats: vi.fn(), isInternalUserLicenseLimitRejected: vi.fn(), lockInternalUserSeats: vi.fn(), lockTenantSeatState: vi.fn(),
 }));
 vi.mock('../../services/UserService', () => ({ UserService: class { createFromInvitation = (...a: unknown[]) => createFromInvitation(...a); } }));
 
 const verify = vi.hoisted(() => vi.fn());
 vi.mock('../../services/UserInvitationService', () => ({
-  UserInvitationService: { verifyToken: (...a: unknown[]) => verify(...a), cleanupExpiredTokens: vi.fn(async () => 0) },
+  UserInvitationService: {
+    verifyToken: (...a: unknown[]) => verify(...a),
+    lockUsableInvitation: vi.fn(async () => txRows.invitation),
+    cleanupExpiredTokens: vi.fn(async () => 0),
+  },
 }));
 
 const invitee = { email: 'dana@client.example', first_name: 'Dana', last_name: 'Reyes', role_id: null, role_name: null };

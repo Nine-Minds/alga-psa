@@ -1,6 +1,6 @@
 'use server'
 
-import { createTenantKnex, tenantDb, runWithTenant, runAsSystem, createSystemContext } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, runWithTenant, runAsSystem, createSystemContext, lockClientPortalMutations } from '@alga-psa/db';
 import { UserInvitationService } from '../../services/UserInvitationService';
 import { getSystemEmailService, TenantEmailService, sendTeamInvitationEmail } from '@alga-psa/email';
 import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
@@ -9,8 +9,8 @@ import { isValidEmail } from '@alga-psa/core';
 import { validatePassword } from '@alga-psa/validation';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { findPendingInvitation } from '@alga-psa/licensing';
-import { checkInternalUserLicenseLimit, countPendingInvitationSeats, isInternalUserLicenseLimitRejected, lockInternalUserSeats } from '../../lib/internalUserLicenseGuard';
-import { assertCoManagedSeatAdmission, CoManagedAdmissionError } from '@alga-psa/licensing';
+import { checkInternalUserLicenseLimit, countPendingInvitationSeats, isInternalUserLicenseLimitRejected, lockInternalUserSeats, lockTenantSeatState } from '../../lib/internalUserLicenseGuard';
+import { assertCoManagedSeatAdmission, CoManagedAdmissionError, lockCoManagedSeatScope } from '@alga-psa/licensing';
 import { isCoManagedInvitationServed, seatAssignmentOfInvitation, seatInvitationAcceptance } from '../../lib/coManagedInvitationCapability';
 import { resolveUserInvitationValidityDays } from '../../lib/userInvitationValidity';
 
@@ -193,6 +193,14 @@ export const sendUserInvitation = withAuth(async (
     const reservation: Reservation = await knex.transaction(async (trx): Promise<Reservation> => {
       // Lock before counting reserved seats: the count is part of the decision.
       await lockInternalUserSeats(trx, tenant);
+      // Again under the lock: an acceptance may have created this account while the send waited,
+      // and a new invitation would tell the administrator a role change took effect when it did not.
+      const acceptedMeanwhile = await tenantDb(trx, tenant).table('users')
+        .where({ email: normalizedEmail, user_type: 'internal' })
+        .first('user_id');
+      if (acceptedMeanwhile) {
+        return { rejected: { success: false as const, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' as const } };
+      }
       // A seat technician's invitation holds a seat of its arrangement, not one of the MSP's. This
       // flow would count it against the MSP limit and give it a role, so the seat flow keeps it.
       // The same read tells whether this send creates the invitation or refreshes a pending one.
@@ -231,7 +239,9 @@ export const sendUserInvitation = withAuth(async (
       return {
         invitationId: invitationResult.invitationId,
         token: invitationResult.token || '',
-        created: !pending,
+        // What the service did, not what `pending` saw: a revoke can land between the two, and a
+        // row inserted then must be released if its email fails.
+        created: invitationResult.created === true,
       };
     }).catch((error) => {
       console.error('Team invitation transaction failed:', error);
@@ -359,14 +369,16 @@ export async function completeUserInvitationSetup(
       return { success: false, error: 'Invalid or expired invitation token', errorCode: 'INVALID_OR_EXPIRED_TOKEN' };
     }
 
+    // verifyToken is only a first, unlocked look: it supplies the tenant and the choice of path.
+    // The account is created from the invitation row as locked below, since a resend, revoke or
+    // expiry can change it after this read.
     const tenantFromInvitation = verificationResult.tenant;
-    const invitee = verificationResult.invitee;
 
     // A seat technician's invitation completes through the seat command, which creates the user with
     // the seat role and activates the assignment; this flow would give it a role and count it against
     // the MSP's licence. The capability was checked in verifyToken, with the token's own tenant.
     if (seatAssignmentOfInvitation(verificationResult.invitation?.metadata)) {
-      return await completeSeatInvitationSetup(tenantFromInvitation, token, password, invitee.email);
+      return await completeSeatInvitationSetup(tenantFromInvitation, token, password, verificationResult.invitee.email);
     }
 
     const result = await runWithTenant(tenantFromInvitation, async () => {
@@ -375,28 +387,19 @@ export async function completeUserInvitationSetup(
         return { success: false, error: 'Tenant context is required', errorCode: 'TENANT_CONTEXT_REQUIRED' } as const;
       }
 
-      const scopedDb = tenantDb(knex, tenant);
-
-      const existingUser = await scopedDb.table('users')
-        .where({ email: invitee.email, user_type: 'internal' })
-        .first();
-      if (existingUser) {
-        return { success: false, error: 'A user account already exists for this email address', errorCode: 'CREATE_USER_FAILED' } as const;
-      }
-
       // The account row is created via runAsSystem (bypassing the
       // permission-gated path addUser uses), and seats can have filled up
       // between the invite being sent and this acceptance, so the limit is
       // re-checked here, not just at invite time.
       //
-      // The seat check, the account (+ role) and the invitation consumption
-      // (`used_at`) are ONE transaction: the guard takes the per-tenant seat
-      // lock and holds it until commit, so no other seat consumer can slip in
-      // between the check and the insert, and the token cannot be spent
-      // without the account (or the account created without spending it).
+      // The invitation read, the seat check, the account (+ role) and the
+      // invitation consumption (`used_at`) are ONE transaction holding the
+      // per-tenant seat lock and the invitation row, so no other seat consumer
+      // can slip in, the invitation cannot change underneath it, and the token
+      // cannot be spent without the account (or the reverse).
       type AcceptOutcome =
         | { rejected: { success: false; error?: string; errorCode: UserInvitationErrorCode } }
-        | { user: { user_id: string } };
+        | { user: { user_id: string }; email: string };
       let outcome: AcceptOutcome;
       try {
         outcome = await runAsSystem('user-invitation-account-creation', async () =>
@@ -409,16 +412,29 @@ export async function completeUserInvitationSetup(
               return { rejected: { success: false, error: 'This feature is not available.', errorCode: 'CAPABILITY_UNAVAILABLE' } };
             }
 
+            // LOCK ORDER, shared with UserService, invitation send and co-managed admission:
+            // role floor, seat, co-managed rows, then the invitation and its role. Taking the
+            // seat lock before the role-floor lock would deadlock with UserService.
+            // createFromInvitation takes the first three again, which is a no-op here.
+            await lockClientPortalMutations(trx, tenant);
+            await lockTenantSeatState(trx, tenant);
+            await lockCoManagedSeatScope(trx, tenant);
+
+            const invitation = await UserInvitationService.lockUsableInvitation(trx, tenant, token);
+            // A seat invitation never takes this path (see above).
+            if (!invitation || seatAssignmentOfInvitation(invitation.metadata)) {
+              return { rejected: { success: false, error: 'Invalid or expired invitation token', errorCode: 'INVALID_OR_EXPIRED_TOKEN' } };
+            }
+
             // The invitation's role must still exist — creating the account
             // without it would hand the invitee a working login that can't see
             // anything, while reporting success. Fail instead so the admin
             // re-invites with a current role.
-            const invitationRoleId = verificationResult.invitation?.role_id;
-            const invitationRole = invitationRoleId
-              ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitationRoleId }).first()
+            const invitationRole = invitation.role_id
+              ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitation.role_id }).forShare().first()
               : undefined;
             // An invitation minted before ownership existed may still name a capability-owned role.
-            if (!invitationRole || invitationRole.managed_by) {
+            if (!invitationRole || !invitationRole.msp || invitationRole.managed_by) {
               return {
                 rejected: {
                   success: false,
@@ -426,6 +442,13 @@ export async function completeUserInvitationSetup(
                   errorCode: 'INVALID_ROLE'
                 }
               };
+            }
+
+            const existingUser = await tenantDb(trx, tenant).table('users')
+              .where({ email: invitation.email, user_type: 'internal' })
+              .first('user_id');
+            if (existingUser) {
+              return { rejected: { success: false, error: 'A user account already exists for this email address', errorCode: 'CREATE_USER_FAILED' } };
             }
 
             // Deferred: loading UserService (and its @alga-psa/db BaseService
@@ -437,11 +460,11 @@ export async function completeUserInvitationSetup(
             const systemContext = createSystemContext(tenant);
 
             const userData = {
-              username: invitee.email,
-              email: invitee.email,
+              username: invitation.email,
+              email: invitation.email,
               password,
-              first_name: invitee.first_name,
-              last_name: invitee.last_name,
+              first_name: invitation.first_name,
+              last_name: invitation.last_name,
               user_type: 'internal',
               is_inactive: false,
               two_factor_enabled: false,
@@ -456,16 +479,12 @@ export async function completeUserInvitationSetup(
             // Co-managed admission consumes the invitation token itself.
             const { user, coManaged } = await userService.createFromInvitation(userData, systemContext, trx, token);
             if (!coManaged) {
-              const acceptedInvitation = await tenantDb(trx, tenant).table('user_invitations')
-                .where({ token, used_at: null }).forUpdate()
-                .first('invitation_id', 'email_normalized');
-              if (!acceptedInvitation) throw new UserInvitationError('Invitation already used', 'INVALID_OR_EXPIRED_TOKEN');
               await tenantDb(trx, tenant).table('user_invitations')
-                .where({ email_normalized: acceptedInvitation.email_normalized, used_at: null })
+                .where({ email_normalized: invitation.email_normalized, used_at: null })
                 .whereNull('invited_user_id')
                 .update({ invited_user_id: user.user_id });
               const consumed = await tenantDb(trx, tenant).table('user_invitations')
-                .where({ token, used_at: null })
+                .where({ invitation_id: invitation.invitation_id, used_at: null })
                 .update({ used_at: trx.fn.now() });
               if (consumed !== 1) throw new UserInvitationError('Invitation already used', 'INVALID_OR_EXPIRED_TOKEN');
             }
@@ -473,7 +492,7 @@ export async function completeUserInvitationSetup(
             if (!user || !user.user_id) {
               throw new UserInvitationError('Team member account could not be created. Please try again.', 'CREATE_USER_FAILED');
             }
-            return { user: { user_id: user.user_id } };
+            return { user: { user_id: user.user_id }, email: invitation.email };
           })
         );
       } catch (error) {
@@ -501,7 +520,7 @@ export async function completeUserInvitationSetup(
       return {
         success: true,
         userId: newUser.user_id,
-        username: invitee.email,
+        username: outcome.email,
         message: 'Account created successfully'
       } as const;
     });
