@@ -63,4 +63,37 @@ describe('SubmissionAnswerList', () => {
     expect(screen.getByText('Notes').nextSibling?.textContent).toBe('No response');
     expect(container.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   });
+
+  it('localizes stored checkbox values when the form snapshot is withheld', () => {
+    const { queryByText } = render(
+      <SubmissionAnswerList
+        formSchemaSnapshot={undefined}
+        answerFieldsWithoutSnapshot={[
+          { key: 'checked', type: 'checkbox' },
+          { key: 'unchecked', type: 'checkbox' },
+          { key: 'missing', type: 'checkbox' },
+        ]}
+        payload={{ checked: true, unchecked: false }}
+        format={{ locale: 'fr', yes: 'Oui', no: 'Non' }}
+        labels={{ noResponse: 'Sans réponse', unnamedAttachment: 'Pièce jointe' }}
+      />
+    );
+
+    expect(queryByText('checked')?.nextSibling?.textContent).toBe('Oui');
+    expect(queryByText('unchecked')?.nextSibling?.textContent).toBe('Non');
+    expect(queryByText('missing')).toBeNull();
+  });
+
+  it('excludes equipment metadata from the legacy fallback', () => {
+    const { container } = render(
+      <SubmissionAnswerList
+        formSchemaSnapshot={undefined}
+        payload={{ note: 'Legacy answer', __equipment_names: { [`asset:${MANAGER_ID}`]: 'Stored equipment name' } }}
+        format={{ locale: 'en' }}
+        labels={{ noResponse: 'No response', unnamedAttachment: 'Attachment' }}
+      />
+    );
+
+    expect(container.textContent).toBe('noteLegacy answer');
+  });
 });

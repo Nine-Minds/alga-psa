@@ -116,6 +116,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         <h2 className="text-base font-semibold mb-2">{t('submissionDetail.submittedAnswersTitle')}</h2>
         <SubmissionAnswerList
           formSchemaSnapshot={submission.form_schema_snapshot}
+          answerFieldsWithoutSnapshot={submission.answer_fields_without_snapshot}
           payload={submission.submitted_payload}
           withheldAnswerKeys={submission.withheld_answer_keys}
           attachments={submission.attachments}

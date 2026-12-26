@@ -1,11 +1,12 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { resolveLookupLabels } from './lookupFields';
+import { getFieldType, resolveFieldType } from '@alga-psa/ui/form-fields';
+import { resolveLookupLabels, type LookupRequester } from './lookupFields';
 import {
   CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS,
   type ClientVisibleSubmissionAuditOperation,
 } from './submissionAudit';
-import { normalizeBasicFormSchema } from './formSchema';
+import { EQUIPMENT_NAMES_PAYLOAD_KEY, normalizeBasicFormSchema, readEquipmentNames } from './formSchema';
 import { isRecordFieldHidden, isSubmissionAnswerHidden } from '@alga-psa/authorization/recordProjection';
 import {
   selectReadableServiceRequests,
@@ -53,6 +54,8 @@ export interface ServiceRequestClientSubmissionDetail {
   submitted_payload?: Record<string, unknown>;
   /** Published question keys withheld from the answer display by field policy. */
   withheld_answer_keys?: string[];
+  /** Present only when policy withholds the snapshot, including when no answers remain. */
+  answer_fields_without_snapshot?: SubmissionAnswerFieldWithoutSnapshot[];
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id?: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
@@ -64,6 +67,12 @@ export interface ServiceRequestClientSubmissionDetail {
   attachments?: ServiceRequestClientSubmissionAttachment[];
   /** Omitted when policy withholds history. */
   audit_events?: ServiceRequestClientSubmissionHistoryEvent[];
+}
+
+export interface SubmissionAnswerFieldWithoutSnapshot {
+  key: string;
+  type: string;
+  referenceLabel?: string;
 }
 
 /** Client-visible history event: no user id and no audit details. */
@@ -471,6 +480,53 @@ export async function getClientServiceRequestSubmissionSuccessMessage(
   return normalizeBasicFormSchema(row.form_schema_snapshot).settings?.successMessage ?? null;
 }
 
+async function presentAnswersWithoutSnapshot(
+  knex: Knex,
+  tenant: string,
+  snapshot: { fields: unknown; redactions: readonly string[] },
+  payload: Record<string, unknown> | undefined,
+  requester: LookupRequester,
+  showLookupLabels: boolean | undefined,
+): Promise<Pick<ServiceRequestClientSubmissionDetail, 'answer_fields_without_snapshot' | 'submitted_payload'>> {
+  const answerFields: SubmissionAnswerFieldWithoutSnapshot[] = [];
+  if (!payload) return { answer_fields_without_snapshot: answerFields };
+
+  const fields = Array.isArray(snapshot.fields) ? snapshot.fields : [];
+  const lookupLabels = showLookupLabels
+    ? await resolveLookupLabels(knex, tenant, fields.filter(field =>
+      field?.type === 'lookup' && typeof field.key === 'string' &&
+      field.key !== EQUIPMENT_NAMES_PAYLOAD_KEY &&
+      !isRecordFieldHidden('service_request_submission', `lookup_labels.${field.key}`, snapshot.redactions)
+    ), payload, requester)
+    : {};
+  const equipmentNames = readEquipmentNames(payload);
+  const visiblePayload: Array<[string, unknown]> = [];
+  for (const field of fields) {
+    const key = field?.key;
+    if (typeof key !== 'string' || key === EQUIPMENT_NAMES_PAYLOAD_KEY || !Object.hasOwn(payload, key)) continue;
+    const definition = getFieldType(resolveFieldType(field.type));
+    if (definition?.kind !== 'input' || definition.key === 'file-upload') continue;
+
+    const value = payload[key];
+    if (definition.key === 'equipment' || definition.valueIsReference) {
+      if (typeof value !== 'string') continue;
+      const label = definition.key === 'equipment' ? equipmentNames[value.trim()] : lookupLabels[key];
+      const referenceLabel = typeof label === 'string' ? label.trim() : '';
+      // A lookup adapter may use the ID as its fallback for a nameless record.
+      if (referenceLabel && referenceLabel.toLowerCase() !== value.trim().toLowerCase()) {
+        answerFields.push({ key, type: definition.key, referenceLabel });
+      }
+    } else {
+      answerFields.push({ key, type: definition.key });
+      visiblePayload.push([key, value]);
+    }
+  }
+  return {
+    answer_fields_without_snapshot: answerFields,
+    submitted_payload: Object.fromEntries(visiblePayload),
+  };
+}
+
 // LEVERAGE: friction portal-dto-by-spread — client portal queries build DTOs as `{ ...row }` over a select list shared in spirit with admin queries, so the portal relies on JSX discipline to hide internals; a per-entity portal projection layer is the candidate if tickets/projects show the same shape.
 export async function getClientServiceRequestSubmissionDetail(
   knex: Knex,
@@ -498,6 +554,9 @@ export async function getClientServiceRequestSubmissionDetail(
     form_schema_snapshot?: Record<string, unknown>;
     withheld_answer_keys?: string[];
   };
+  // The query selects one submission. Keep its schema and policy local to the reader
+  // so reference labels can be resolved after payload projection.
+  let withheldSnapshot: { fields: unknown; redactions: readonly string[] } | undefined;
   const [authorizedRow] = await selectReadableServiceRequests<DetailRow>(knex, readScope, query, {
     columns: [
       'submission.submission_id',
@@ -517,10 +576,12 @@ export async function getClientServiceRequestSubmissionDetail(
     // Project the fields before querying their data. Lookups also depend on the projected answers.
     prepareProjection: (row, redactions) => {
       const fields = row.form_schema_snapshot?.fields;
+      if (redactions.length > 0 && isRecordFieldHidden('service_request_submission', 'form_schema_snapshot', redactions)) {
+        withheldSnapshot = { fields, redactions };
+      }
       // Only published question keys travel with the DTO. Select them from policy
       // and schema so omission reveals nothing about whether an answer was given.
-      const withheldKeys = redactions.length > 0 && Array.isArray(fields) &&
-        !isRecordFieldHidden('service_request_submission', 'form_schema_snapshot', redactions)
+      const withheldKeys = redactions.length > 0 && Array.isArray(fields) && !withheldSnapshot
         ? fields.flatMap((field) => {
           const key: unknown = field?.key;
           return field?.type !== 'file-upload' && typeof key === 'string' && isSubmissionAnswerHidden(key, redactions) ? [key] : [];
@@ -580,15 +641,21 @@ export async function getClientServiceRequestSubmissionDetail(
     requester_user_id?: string | null;
     submitted_by_user_id?: string | null;
   };
+  const requester = {
+    clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '',
+    contactId: submissionContactId,
+  };
   return {
     ...clientRow,
-    ...(showLookupLabels && {
+    ...(withheldSnapshot ? await presentAnswersWithoutSnapshot(
+      knex, tenant, withheldSnapshot, clientRow.submitted_payload, requester, showLookupLabels,
+    ) : showLookupLabels && {
       lookup_labels: await resolveLookupLabels(
         knex,
         tenant,
         clientRow.form_schema_snapshot?.fields,
         clientRow.submitted_payload ?? {},
-        { clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '', contactId: submissionContactId }
+        requester,
       ),
     }),
     ...(showAttachments && { attachments: await listSubmissionAttachments(db, submissionId) }),

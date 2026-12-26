@@ -22,6 +22,7 @@ import { runAppSearch, runAppTypeahead, resolveClientAccess } from '@alga-psa/se
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { registerServerLocaleResolver } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { listMyServiceRequestSubmissionsAction, getMyServiceRequestSubmissionDetailAction } from '../../app/client-portal/request-services/my-requests/actions';
@@ -677,46 +678,180 @@ describe('service-request visibility across search and portal reads', () => {
     },
   );
 
-  it.each(['form_schema_snapshot', 'formSchemaSnapshot'].flatMap(policyFieldPaths))(
-    'withholds the snapshot and custom confirmation when %s is restricted',
-    async (field) => {
-      const fixture = await seed();
-      const { ids, names, table } = fixture;
-      const id = ids.viewer;
-      const successMessage = 'Unique snapshot confirmation';
-      const question = 'Protected snapshot question';
-      const snapshot = {
-        fields: [{ key: 'publicNote', type: 'short-text', label: question }],
-        settings: { successMessage },
-      };
-      const submission = await table('service_request_submissions').where({ submission_id: id }).first('definition_version_id');
-      await table('service_request_definition_versions').where({ version_id: submission.definition_version_id })
-        .update({ form_schema_snapshot: snapshot });
-      const readDetail = () => getMyServiceRequestSubmissionDetailAction(id);
-      const readConfirmation = async () => (await readMyCatalogSubmissions(10, id)).successMessage;
-      const renderConfirmation = async () => JSDOM.fragment(renderToStaticMarkup(
-        await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: id }) }),
-      )).querySelector('[role="alert"]')?.textContent;
+  async function seedMixedAnswers() {
+    const fixture = await seed();
+    const { ids, table, contactIds } = fixture;
+    const id = ids.viewer;
+    const successMessage = 'Unique snapshot confirmation';
+    const lookupId = contactIds.same;
+    const equipmentRef = `asset:${randomUUID()}`;
+    const equipmentName = 'Mixed fixture loaner laptop';
+    const spareRef = `product:${randomUUID()}`;
+    const spareName = 'Mixed fixture spare keyboard';
+    const text = 'Mixed fixture ordinary answer <tag>';
+    const fields = [
+      { key: 'approver', type: 'lookup', label: 'Protected approver question', lookup: { entity: 'contact', scope: 'requester-client' } },
+      { key: 'equipment', type: 'equipment', label: 'Protected equipment question' },
+      { key: 'approved', type: 'checkbox', label: 'Protected approval question' },
+      { key: 'publicNote', type: 'short-text', label: 'Protected notes question' },
+      { key: 'spare', type: 'equipment', label: 'Protected spare question' },
+    ];
+    const snapshot = { fields, settings: { successMessage } };
+    const payload = {
+      approver: lookupId, equipment: equipmentRef, approved: true, publicNote: text, spare: spareRef,
+      __equipment_names: { [equipmentRef]: equipmentName, [spareRef]: spareName },
+    };
+    const submission = await table('service_request_submissions').where({ submission_id: id }).first('definition_version_id');
+    const updateSnapshot = (form_schema_snapshot: unknown) => table('service_request_definition_versions')
+      .where({ version_id: submission.definition_version_id }).update({ form_schema_snapshot });
+    const updatePayload = (submitted_payload: Record<string, unknown>) => table('service_request_submissions')
+      .where({ submission_id: id }).update({ submitted_payload });
+    await updateSnapshot(snapshot);
+    await updatePayload(payload);
 
-      expect(await readDetail()).toHaveProperty('form_schema_snapshot', snapshot);
-      expect(await readConfirmation()).toBe(successMessage);
-      expect(await renderConfirmation()).toContain(successMessage);
+    const readDetail = () => getMyServiceRequestSubmissionDetailAction(id);
+    const renderDetail = async () => renderToStaticMarkup(
+      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }),
+    );
+    const readConfirmation = async () => (await readMyCatalogSubmissions(10, id)).successMessage;
+    const renderConfirmation = async () => renderToStaticMarkup(
+      await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: id }) }),
+    );
+    return {
+      fixture, fields, snapshot, payload, successMessage, lookupId, equipmentRef, equipmentName, spareRef, spareName, text,
+      updateSnapshot, updatePayload, readDetail, renderDetail, readConfirmation, renderConfirmation,
+    };
+  }
+
+  const renderedAnswers = (markup: string) => Object.fromEntries(
+    Array.from(JSDOM.fragment(markup).querySelectorAll('dt')).map(term => [
+      term.textContent, term.nextElementSibling?.textContent,
+    ]),
+  );
+  const renderedConfirmation = (markup: string) => JSDOM.fragment(markup).querySelector('[role="alert"]')?.textContent;
+
+  it.each(['form_schema_snapshot', 'formSchemaSnapshot'].flatMap(policyFieldPaths))(
+    'presents mixed answers safely when %s is restricted',
+    async (field) => {
+      const mixed = await seedMixedAnswers();
+      const { fixture, fields, snapshot, payload, lookupId, equipmentRef, equipmentName, spareRef, spareName, text, successMessage } = mixed;
+      expect(await mixed.readDetail()).toMatchObject({
+        form_schema_snapshot: snapshot, submitted_payload: payload, lookup_labels: { approver: 'Same Group' },
+      });
+      const unrestricted = await mixed.renderDetail();
+      expect(renderedAnswers(unrestricted)).toEqual({
+        [fields[0].label]: 'Same Group',
+        [fields[1].label]: equipmentName,
+        [fields[2].label]: 'Yes',
+        [fields[3].label]: text,
+        [fields[4].label]: spareName,
+      });
+      for (const reference of [lookupId, equipmentRef, spareRef, '__equipment_names']) {
+        expect(unrestricted).not.toContain(reference);
+      }
+      expect(await mixed.readConfirmation()).toBe(successMessage);
+      expect(renderedConfirmation(await mixed.renderConfirmation())).toContain(successMessage);
 
       await publishPolicy(fixture, viewer, 'selected_clients', [field]);
-      const detail = await readDetail();
+      const detailMarkup = await mixed.renderDetail();
+      expect.soft(renderedAnswers(detailMarkup)).toEqual({
+        approver: 'Same Group', equipment: equipmentName, approved: 'Yes', publicNote: text, spare: spareName,
+      });
+      expect.soft(detailMarkup).toContain('&lt;tag&gt;');
+      const detail = await mixed.readDetail();
       expect(detail).toMatchObject({
-        submission_id: id, request_name: names.viewer, submitted_payload: { publicNote: 'orchid publicviewer' },
+        submission_id: fixture.ids.viewer, request_name: fixture.names.viewer,
+        submitted_payload: { approved: true, publicNote: text },
       });
       expect.soft(detail).not.toHaveProperty('form_schema_snapshot');
-      expect.soft(await readConfirmation()).toBeNull();
-      const detailMarkup = renderToStaticMarkup(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }));
-      expect(detailMarkup).not.toContain(question);
-      const confirmation = await renderConfirmation();
-      expect(confirmation).toContain(names.viewer);
-      expect.soft(confirmation).not.toContain(successMessage);
-      expect(confirmation).not.toContain(question);
+      expect.soft(await mixed.readConfirmation()).toBeNull();
+      const confirmationMarkup = await mixed.renderConfirmation();
+      expect(renderedConfirmation(confirmationMarkup)).toContain(fixture.names.viewer);
+      for (const protectedText of [lookupId, equipmentRef, spareRef, '__equipment_names', successMessage, ...fields.map(question => question.label)]) {
+        expect.soft(JSON.stringify(detail)).not.toContain(protectedText);
+        expect.soft(detailMarkup).not.toContain(protectedText);
+        expect.soft(confirmationMarkup).not.toContain(protectedText);
+      }
     },
   );
+
+  it.each([
+    ['lookup_labels', 'submitted_payload.__equipment_names'],
+    ['fields.service_request_submissions.lookupLabels.approver', 'equipment name entry'],
+    ['submitted_payload.approver', 'submitted_payload.equipment'],
+  ])('honors independent answer and display policies %s and %s with the snapshot withheld', async (lookupRule, equipmentRule) => {
+    const mixed = await seedMixedAnswers();
+    const { fixture, equipmentName, equipmentRef, lookupId, spareName, spareRef, text } = mixed;
+    await publishPolicy(fixture, viewer, 'selected_clients', [
+      'formSchemaSnapshot', lookupRule,
+      equipmentRule === 'equipment name entry' ? `fields.service_request_submission.submittedPayload.__equipment_names.${equipmentRef}` : equipmentRule,
+    ]);
+    const detail = await mixed.readDetail();
+    const markup = await mixed.renderDetail();
+    expect(renderedAnswers(markup)).toEqual({
+      approved: 'Yes', publicNote: text,
+      ...(equipmentRule !== 'submitted_payload.__equipment_names' && { spare: spareName }),
+    });
+    for (const hidden of [lookupId, equipmentRef, spareRef, '__equipment_names', 'Same Group', equipmentName]) {
+      expect(JSON.stringify(detail)).not.toContain(hidden);
+      expect(markup).not.toContain(hidden);
+    }
+  });
+
+  it('omits unresolved references, a missing checkbox and entries outside the withheld snapshot', async () => {
+    const mixed = await seedMixedAnswers();
+    const lookupId = randomUUID();
+    await mixed.updatePayload({
+      approver: lookupId, equipment: mixed.equipmentRef, publicNote: mixed.text, extra: 'Unclassified old answer',
+    });
+    await publishPolicy(mixed.fixture, viewer, 'selected_clients', ['form_schema_snapshot']);
+    const detail = await mixed.readDetail();
+    const markup = await mixed.renderDetail();
+    expect(detail?.submitted_payload).toEqual({ publicNote: mixed.text });
+    expect(renderedAnswers(markup)).toEqual({ publicNote: mixed.text });
+    for (const hidden of [lookupId, mixed.equipmentRef, 'Unclassified old answer']) {
+      expect(JSON.stringify(detail)).not.toContain(hidden);
+      expect(markup).not.toContain(hidden);
+    }
+  });
+
+  it.each(['submitted_payload.approved', 'submitted_payload'])(
+    'omits a checkbox redacted by %s with the snapshot withheld',
+    async (rule) => {
+      const mixed = await seedMixedAnswers();
+      await mixed.updatePayload({ ...mixed.payload, approved: false });
+      await publishPolicy(mixed.fixture, viewer, 'selected_clients', ['form_schema_snapshot']);
+      expect((await mixed.readDetail())?.submitted_payload?.approved).toBe(false);
+      registerServerLocaleResolver(async () => 'fr');
+      try {
+        expect(renderedAnswers(await mixed.renderDetail()).approved).toBe('Non');
+      } finally {
+        registerServerLocaleResolver(null);
+      }
+
+      await publishPolicy(mixed.fixture, viewer, 'own', [rule]);
+      const detail = await mixed.readDetail();
+      const answers = renderedAnswers(await mixed.renderDetail());
+      if (rule === 'submitted_payload') {
+        expect(detail).not.toHaveProperty('submitted_payload');
+        expect(answers).toEqual({});
+      } else {
+        expect(detail?.submitted_payload).toEqual({ publicNote: mixed.text });
+        expect(answers).toEqual({ approver: 'Same Group', equipment: mixed.equipmentName, publicNote: mixed.text, spare: mixed.spareName });
+      }
+    },
+  );
+
+  it('keeps the payload fallback for a legitimate empty snapshot', async () => {
+    const mixed = await seedMixedAnswers();
+    await mixed.updateSnapshot({ fields: [] });
+    await mixed.updatePayload({ legacy_note: mixed.text });
+    expect(await mixed.readDetail()).toMatchObject({
+      form_schema_snapshot: { fields: [] }, submitted_payload: { legacy_note: mixed.text },
+    });
+    expect(renderedAnswers(await mixed.renderDetail())).toEqual({ legacy_note: mixed.text });
+    expect(await mixed.readConfirmation()).toBeNull();
+  });
 
   const namePolicies = ['request_name', 'requestName'].flatMap(policyFieldPaths);
   it.each(namePolicies.flatMap(field => [true, false].map(dateVisible => ({ field, dateVisible }))))(

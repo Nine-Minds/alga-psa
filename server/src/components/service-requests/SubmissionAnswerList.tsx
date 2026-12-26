@@ -1,9 +1,11 @@
 import React from 'react';
 import {
+  EQUIPMENT_NAMES_PAYLOAD_KEY,
   groupFormElementsBySection,
   isDisplayElement,
   type FormAnswerDisplayFormat,
 } from '../../lib/service-requests/formSchema';
+import type { SubmissionAnswerFieldWithoutSnapshot } from '../../lib/service-requests/submissionHistory';
 import { getSubmissionFieldDisplay } from '../../app/client-portal/request-services/submissionFieldPresentation';
 
 export interface SubmissionAnswerAttachment {
@@ -15,6 +17,7 @@ export interface SubmissionAnswerAttachment {
 interface SubmissionAnswerListProps {
   /** The form schema the submission was made against (its version snapshot), not the current draft. */
   formSchemaSnapshot: unknown;
+  answerFieldsWithoutSnapshot?: SubmissionAnswerFieldWithoutSnapshot[];
   payload: Record<string, unknown> | null | undefined;
   withheldAnswerKeys?: readonly string[];
   attachments?: ReadonlyArray<SubmissionAnswerAttachment>;
@@ -30,6 +33,7 @@ interface SubmissionAnswerListProps {
  */
 export function SubmissionAnswerList({
   formSchemaSnapshot,
+  answerFieldsWithoutSnapshot,
   payload,
   withheldAnswerKeys,
   attachments,
@@ -40,10 +44,10 @@ export function SubmissionAnswerList({
   const fields = Array.isArray((formSchemaSnapshot as any)?.fields)
     ? ((formSchemaSnapshot as any).fields as any[])
     : [];
-  // Legacy or empty-schema submissions have no snapshot fields: derive them
-  // from the payload so answers still render as label/value rows.
-  const displayFields: any[] =
-    fields.length > 0 ? fields : Object.keys(answers).map((key) => ({ key, label: key }));
+  // An explicit list, even when empty, is the only source of fields for a
+  // withheld snapshot. Legacy or empty schemas can still use payload keys.
+  const displayFields: any[] = answerFieldsWithoutSnapshot ??
+    (fields.length > 0 ? fields : Object.keys(answers).map((key) => ({ key, label: key })));
   // Answers read in the shape the form was authored in: each section's questions under it.
   // Display blocks carry no answer, so they only contribute their section heading.
   const answerGroups = groupFormElementsBySection(displayFields).map((group) => ({
@@ -62,15 +66,11 @@ export function SubmissionAnswerList({
           ) : null}
           {group.elements.map((field: any, index: number) => {
             const key = typeof field?.key === 'string' ? field.key : `field_${index}`;
-            if (withheldAnswerKeys?.includes(key)) return null;
+            if (key === EQUIPMENT_NAMES_PAYLOAD_KEY || withheldAnswerKeys?.includes(key)) return null;
             const label = typeof field?.label === 'string' ? field.label : key;
-            const display = getSubmissionFieldDisplay(
-              field,
-              displayFields,
-              payload,
-              attachments,
-              format
-            );
+            const display = answerFieldsWithoutSnapshot && field.referenceLabel !== undefined
+              ? { kind: 'text' as const, text: field.referenceLabel }
+              : getSubmissionFieldDisplay(field, displayFields, payload, attachments, format);
             if (display.kind === 'withheld' || (field?.type === 'checkbox' && display.kind === 'missing')) return null;
             return (
               <div
