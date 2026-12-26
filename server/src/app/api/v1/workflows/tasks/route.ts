@@ -18,7 +18,7 @@ import { resolveWorkflowTaskAuthContext, classifyWorkflowTaskError } from './uti
 
 export async function GET(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveWorkflowTaskAuthContext(req);
+    const { tenant, user, viaPrincipalUserId } = await resolveWorkflowTaskAuthContext(req);
     const query = listWorkflowTasksQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams.entries()),
     );
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       params.status = query.status as unknown as TaskQueryParams['status'];
     }
 
-    const result = await runWithTenant(tenant, () => listWorkflowTasksForApi(user, tenant, params));
+    const result = await runWithTenant(tenant, () => listWorkflowTasksForApi(user, tenant, params, viaPrincipalUserId));
 
     return createPaginatedResponse(result.tasks, result.total, result.page, result.pageSize);
   } catch (error) {

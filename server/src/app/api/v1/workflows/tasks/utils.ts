@@ -26,7 +26,7 @@ export const resolveWorkflowTaskAuthContext = resolveActivityAuthContext;
 /**
  * The workflow-task cores throw plain `Error`s for business-rule failures. Re-classify the
  * known messages into typed API errors so `handleApiError` maps them to the right HTTP
- * status (400 validation, 401 unauthenticated, 404 not found, 409 claim conflict). The
+ * status (400 validation, 401 unauthenticated, 404 not found or no access, 409 state conflict). The
  * server-side schema validation failure (`Form validation failed: …`) is surfaced as a 400
  * with the parsed JSON-Schema errors as `details`. Anything already typed (with a
  * `statusCode`) or otherwise unknown is returned untouched.
@@ -50,7 +50,7 @@ export function classifyWorkflowTaskError(error: unknown): unknown {
     if (/not authenticated/i.test(message)) {
       return new UnauthorizedError(message);
     }
-    if (/already claimed|claimed by another|cannot be claimed|not in claimed state/i.test(message)) {
+    if (/already claimed|claimed by another|not in claimed state|cannot be (claimed|completed|dismissed|cancelled|updated)/i.test(message)) {
       return new ConflictError(message);
     }
     if (/required|invalid|missing/i.test(message)) {

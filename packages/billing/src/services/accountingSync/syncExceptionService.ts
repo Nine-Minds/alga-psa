@@ -30,12 +30,13 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
   }
 
   /**
-   * The inbox only surfaces tasks assigned to the viewer's user id or role ids,
-   * so exception tasks must carry the tenant's admin role to be visible.
+   * Only assignees may open an assigned task, so exception tasks carry the tenant's
+   * MSP admin role. The client portal has its own role named "Admin".
    */
   private getAdminRoleId(): Promise<string | null> {
     if (!this.adminRoleIdPromise) {
       this.adminRoleIdPromise = this.scopedDb().table('roles')
+        .where({ msp: true })
         .whereRaw('LOWER(role_name) = ?', ['admin'])
         .first<{ role_id: string } | undefined>('role_id')
         .then((row) => row?.role_id ?? null)
@@ -67,17 +68,19 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
 
     const existing = await this.openTaskQuery(input.type, input.entityType, input.entityId).first();
 
+    const adminRoleId = await this.getAdminRoleId();
+
     if (existing) {
       await this.scopedDb().table('workflow_tasks')
         .where({ task_id: existing.task_id })
         .update({
           context_data: JSON.stringify(contextData),
+          // Repairs tasks that were filed against the wrong "Admin" role.
+          ...(adminRoleId ? { assigned_roles: JSON.stringify([adminRoleId]) } : {}),
           updated_at: new Date().toISOString()
         });
       return { created: false };
     }
-
-    const adminRoleId = await this.getAdminRoleId();
 
     await this.scopedDb().table('workflow_tasks').insert({
       task_id: uuidv4(),

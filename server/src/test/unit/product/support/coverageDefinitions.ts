@@ -173,6 +173,8 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // The workflow task access rule (shared/workflow/persistence/workflowTaskAccess.ts).
+  'loadAuthorizedWorkflowTask', 'applyWorkflowTaskAccess',
 ]);
 
 export function isPermissionCheck(name: string): boolean {

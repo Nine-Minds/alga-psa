@@ -24,13 +24,13 @@ import { resolveWorkflowTaskAuthContext, classifyWorkflowTaskError } from '../ut
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { tenant, user } = await resolveWorkflowTaskAuthContext(req);
+    const { tenant, user, viaPrincipalUserId } = await resolveWorkflowTaskAuthContext(req);
 
     if (!workflowTasksFeatureEnabled) {
       throw new NotFoundError('Workflow tasks are not available');
     }
 
-    const task = await runWithTenant(tenant, () => getWorkflowTaskForApi(user, tenant, id));
+    const task = await runWithTenant(tenant, () => getWorkflowTaskForApi(user, tenant, id, viaPrincipalUserId));
 
     return createSuccessResponse(task);
   } catch (error) {

@@ -27,7 +27,8 @@ describe('activity status update tenant-scoped query contract', () => {
     expect(section).toContain('tenantScopedTable("statuses")');
     expect(section).toContain('tenantScopedTable("tickets")');
     expect(section).toContain('tenantScopedTable("time_entries")');
-    expect(section).toContain('tenantScopedTable("workflow_tasks")');
+    expect(section.match(/closeWorkflowTask\(trx, tenant, /g)).toHaveLength(2);
+    expect(section).not.toContain('tenantScopedTable("workflow_tasks")');
 
     expect(section).not.toMatch(/trx\("(schedule_entries|project_status_mappings|project_tasks|statuses|tickets|time_entries|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|join)/);
     expect(section).not.toContain('.where("tenant", tenant)');

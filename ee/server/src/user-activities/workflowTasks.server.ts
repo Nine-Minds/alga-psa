@@ -6,6 +6,7 @@
 // base CE package never depends on EE/workflow code.
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { applyWorkflowTaskAccess } from '@shared/workflow/persistence/workflowTaskAccess';
 import {
   Activity,
   ActivityFilters,
@@ -71,6 +72,9 @@ export async function fetchWorkflowTaskActivities(
         .select("role_id");
 
       const roleIds = userRoles.map(role => role.role_id);
+      const feedUser = await scopedDb.table("users")
+        .where("user_id", userId)
+        .first("user_type");
 
       // Go back to using the knex query builder instead of raw SQL to avoid binding issues
       const workflowTasksQuery = scopedDb.table("workflow_tasks as wt")
@@ -168,6 +172,10 @@ export async function fetchWorkflowTaskActivities(
           });
         }
       });
+
+      // The shared access rule on top of the assignment filter: the feed lists only what
+      // its user may open, so a client user gets nothing.
+      applyWorkflowTaskAccess(workflowTasksQuery, { userId, userType: feedUser?.user_type, roleIds });
 
       // Execute the query
       const workflowTasks = await workflowTasksQuery;

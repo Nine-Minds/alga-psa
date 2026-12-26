@@ -71116,7 +71116,8 @@ paths:
     get:
       summary: List workflow tasks
       description: Returns the authenticated caller's workflow task inbox (tasks
-        assigned to them directly or via a role), paginated. Items are summary
+        assigned to them directly or via a role, plus unassigned tasks they may
+        claim), paginated. Client users get an empty page. Items are summary
         rows without `formSchema`; fetch a single task to obtain its form
         schema. EE-only — on the Community build this returns an empty page.
       tags:
@@ -71297,7 +71298,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkflowTasksApiErrorV1"
         "404":
-          description: Task not found (or workflow tasks unavailable on this build).
+          description: Task not found or not accessible to the caller (or workflow tasks
+            unavailable on this build).
           content:
             application/json:
               schema:
@@ -71630,7 +71632,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkflowTasksApiErrorV1"
         "404":
-          description: Task not found (or workflow tasks unavailable on this build).
+          description: Task not found or not accessible to the caller (or workflow tasks
+            unavailable on this build).
           content:
             application/json:
               schema:
@@ -71687,13 +71690,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkflowTasksApiErrorV1"
         "404":
-          description: Task not found (or workflow tasks unavailable on this build).
+          description: Task not found or not accessible to the caller (or workflow tasks
+            unavailable on this build).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowTasksApiErrorV1"
         "409":
-          description: Task is not claimed by the caller.
+          description: Task is not claimed, or is claimed by another user.
           content:
             application/json:
               schema:
@@ -71758,13 +71762,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkflowTasksApiErrorV1"
         "404":
-          description: Task not found (or workflow tasks unavailable on this build).
+          description: Task not found or not accessible to the caller (or workflow tasks
+            unavailable on this build).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowTasksApiErrorV1"
         "409":
-          description: Task is not in a completable state for the caller.
+          description: Task is already completed or otherwise closed.
           content:
             application/json:
               schema:
