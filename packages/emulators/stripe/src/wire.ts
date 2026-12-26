@@ -8,47 +8,26 @@ import type {
   StripeCheckoutSession,
   StripeEvent,
   StripeAddressInput,
+  StripeErrorType,
 } from './core';
 import type { HostedOnboardingSession, StripeAccount } from './connect';
 import { deliverEvent } from './notifier';
+import type { StripeOperation } from './operations';
+import { idempotent, wirePayments } from './wirePayments';
 
-const OPERATIONS = [
-  'customers.list',
-  'customers.create',
-  'customers.retrieve',
-  'checkout.sessions.create',
-  'checkout.sessions.retrieve',
-  'checkout.sessions.expire',
-  'webhook_endpoints.create',
-  'webhook_endpoints.retrieve',
-  'webhook_endpoints.update',
-  'webhook_endpoints.delete',
-  'webhook_endpoints.list',
-  'accounts.create',
-  'accounts.retrieve',
-  'accounts.update',
-  'accounts.list',
-  'accounts.delete',
-  'accounts.reject',
-  'accounts.capabilities.list',
-  'accounts.capabilities.retrieve',
-  'accounts.capabilities.update',
-  'accounts.login_links.create',
-  'account_links.create',
-] as const;
-
-const KNOWN_ERROR_TYPES = new Set([
+const KNOWN_ERROR_TYPES = new Set<string>([
   'invalid_request_error',
   'authentication_error',
   'api_error',
   'card_error',
+  'idempotency_error',
 ]);
 
-function checkFault(core: StripeEmulatorCore, operation: string): void {
+export function checkFault(core: StripeEmulatorCore, operation: StripeOperation): void {
   const fault = core.consumeOperationFault(operation);
   if (fault) {
     const errorType = KNOWN_ERROR_TYPES.has(fault.code)
-      ? (fault.code as 'invalid_request_error' | 'authentication_error' | 'api_error' | 'card_error')
+      ? (fault.code as StripeErrorType)
       : 'api_error';
     throw new StripeWireError(fault.status, fault.message, errorType, fault.code);
   }
@@ -65,7 +44,7 @@ function bearerAuth(core: StripeEmulatorCore): RequestHandler {
   };
 }
 
-function hostedBaseFromRequest(req: Request, core: StripeEmulatorCore): string {
+export function hostedBaseFromRequest(req: Request, core: StripeEmulatorCore): string {
   if (core.hostedBaseUrl) return core.hostedBaseUrl.replace(/\/$/, '');
   const host = req.get('host') || 'localhost';
   const protocol = req.protocol || 'http';
@@ -103,7 +82,7 @@ function formatMoney(cents: number, currency: string): string {
   return `${currency.toUpperCase()} ${(cents / 100).toFixed(2)}`;
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
@@ -277,17 +256,16 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
   v1.post('/customers', route((req, res) => {
     checkFault(core, 'customers.create');
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const email = typeof body.email === 'string' ? body.email : '';
-    if (!email) {
-      throw new StripeWireError(400, 'Missing required param: email.');
-    }
-    res.json(core.createCustomer({
+    // Recorded as sent: unknown accounts were always accepted here.
+    const account = req.get('stripe-account')?.trim() || null;
+    idempotent(core, req, res, account, () => core.createCustomer({
       id: typeof body.id === 'string' ? body.id : undefined,
-      email,
+      email: typeof body.email === 'string' ? body.email : null,
       name: typeof body.name === 'string' ? body.name : undefined,
       metadata: (body.metadata ?? {}) as Record<string, string>,
       address: addressParam(body.address),
       phone: typeof body.phone === 'string' ? body.phone : undefined,
+      account,
     }));
   }));
 
@@ -601,6 +579,8 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     checkFault(core, 'webhook_endpoints.delete');
     res.json(core.deleteWebhookEndpoint(String(req.params.id)));
   }));
+
+  wirePayments(router, v1, core);
 
   // ── Browser-facing simulated Checkout ────────────────────────────────────
 
