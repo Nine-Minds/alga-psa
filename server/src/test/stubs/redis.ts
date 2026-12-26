@@ -44,13 +44,23 @@ class StubRedisClient {
     }
   }
 
+  isOpen = false;
+  isReady = false;
+
   async connect(): Promise<this> {
+    this.isOpen = true;
+    this.isReady = true;
     return this;
   }
 
-  async disconnect(): Promise<void> {}
+  async disconnect(): Promise<void> {
+    this.isOpen = false;
+    this.isReady = false;
+  }
 
-  async quit(): Promise<void> {}
+  async quit(): Promise<void> {
+    await this.disconnect();
+  }
 
   async subscribe(): Promise<void> {}
 
