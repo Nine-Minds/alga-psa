@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/emulator-stripe",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stripe API and Checkout emulator with signed webhooks",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -39,7 +39,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@alga-psa/emulator-host": "^0.1.0",
+    "@alga-psa/emulator-host": "^0.2.0",
     "@types/express": "^5.0.3",
     "express": "^5.1.0",
     "zod": "^4.6.7"

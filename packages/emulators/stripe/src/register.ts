@@ -78,13 +78,52 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
       id: z.string().optional(),
       url: z.string(),
       enabledEvents: z.array(z.string()).min(1).default(['*']),
+      connect: z.boolean().default(false),
       secret: z.string().optional(),
       description: z.string().optional(),
     }),
-    run: ({ id, url, enabledEvents, secret, description }) => {
+    run: ({ id, url, enabledEvents, connect, secret, description }) => {
       if (id && core.webhookEndpoints.has(id)) core.deleteWebhookEndpoint(id);
-      const created = core.createWebhookEndpoint({ id, url, enabled_events: enabledEvents ?? ['*'], secret, description });
+      const created = core.createWebhookEndpoint({
+        id,
+        url,
+        enabled_events: enabledEvents ?? ['*'],
+        connect,
+        secret,
+        description,
+      });
       return { ...created, secret: redactCredential(created.secret ?? '') };
+    },
+  });
+
+  reg.seeder({
+    name: 'account',
+    description: 'Create a connected Stripe account directly (deterministic test setup)',
+    params: z.object({
+      id: z.string().optional(),
+      type: z.enum(['express', 'standard', 'custom']).default('express'),
+      country: z.string().default('US'),
+      email: z.string().email().optional(),
+      businessName: z.string().optional(),
+      capabilities: z.array(z.string()).default(['card_payments', 'transfers']),
+      state: z.enum(['unverified', 'pending', 'ready', 'card-only', 'restricted', 'rejected']).default('unverified'),
+      metadata: z.record(z.string(), z.string()).optional(),
+    }),
+    run: ({ id, type, country, email, businessName, capabilities, state, metadata }) => {
+      const capInput: Record<string, { requested: boolean }> = {};
+      for (const cap of capabilities ?? ['card_payments', 'transfers']) {
+        capInput[cap] = { requested: true };
+      }
+      return core.createAccount({
+        id,
+        type: type ?? 'express',
+        country: country ?? 'US',
+        email,
+        business_profile: businessName ? { name: businessName } : undefined,
+        capabilities: capInput,
+        metadata,
+        presetState: state ?? 'unverified',
+      });
     },
   });
 
@@ -181,10 +220,91 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
     },
   });
 
+  reg.action({
+    name: 'update-account',
+    description:
+      'Transition a connected account verification state, emit account.updated (and capability.updated), and deliver signed webhooks',
+    params: z.object({
+      accountId: z.string(),
+      state: z.enum(['unverified', 'pending', 'ready', 'card-only', 'restricted', 'rejected']),
+      disabledReason: z.string().nullable().optional(),
+      currentlyDue: z.array(z.string()).optional(),
+      pastDue: z.array(z.string()).optional(),
+      pendingVerification: z.array(z.string()).optional(),
+      capabilities: z.record(z.string(), z.enum(['active', 'inactive', 'pending'])).optional(),
+      chargesEnabled: z.boolean().optional(),
+      payoutsEnabled: z.boolean().optional(),
+      detailsSubmitted: z.boolean().optional(),
+    }),
+    run: async ({
+      accountId,
+      state,
+      disabledReason,
+      currentlyDue,
+      pastDue,
+      pendingVerification,
+      capabilities,
+      chargesEnabled,
+      payoutsEnabled,
+      detailsSubmitted,
+    }) => {
+      const { account, events } = core.setAccountState(accountId, state, {
+        disabledReason,
+        currentlyDue,
+        pastDue,
+        pendingVerification,
+        capabilities,
+        chargesEnabled,
+        payoutsEnabled,
+        detailsSubmitted,
+      });
+      for (const event of events) {
+        await deliverEvent(core, event, core.env);
+      }
+      return {
+        accountId: account.id,
+        charges_enabled: account.charges_enabled,
+        payouts_enabled: account.payouts_enabled,
+        details_submitted: account.details_submitted,
+        capabilities: account.capabilities,
+        eventIds: events.map((e) => e.id),
+      };
+    },
+  });
+
+  reg.action({
+    name: 'complete-account-link',
+    description:
+      'Simulate a merchant opening and completing a hosted Connect AccountLink (honors single-use and expiry; delivers account.updated webhook)',
+    params: z.object({
+      url: z.string().optional(),
+      accountId: z.string().optional(),
+      outcome: z.enum(['complete', 'card-only', 'pending', 'exit', 'reject', 'refresh']).default('complete'),
+    }),
+    run: async ({ url, accountId, outcome }) => {
+      const result = core.completeAccountLink({ url, accountId, outcome: outcome ?? 'complete' });
+      if (result.status === 'redirect_refresh') {
+        return result;
+      }
+      for (const event of result.events) {
+        await deliverEvent(core, event, core.env);
+      }
+      return {
+        status: result.status,
+        redirectUrl: result.redirectUrl,
+        accountId: result.account.id,
+        charges_enabled: result.account.charges_enabled,
+        payouts_enabled: result.account.payouts_enabled,
+        details_submitted: result.account.details_submitted,
+        eventIds: result.events.map((e) => e.id),
+      };
+    },
+  });
+
   reg.fault({
     name: 'operation-fault',
     description:
-      'Fail a specific operation (customers.*, checkout.sessions.*, webhook_endpoints.*) with a Stripe error envelope, optionally only N times',
+      'Fail a specific operation (customers.*, checkout.sessions.*, webhook_endpoints.*, accounts.*, account_links.*) with a Stripe error envelope, optionally only N times',
     params: z.object({
       operation: z.enum([
         'customers.list',
@@ -198,6 +318,17 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
         'webhook_endpoints.update',
         'webhook_endpoints.delete',
         'webhook_endpoints.list',
+        'accounts.create',
+        'accounts.retrieve',
+        'accounts.update',
+        'accounts.list',
+        'accounts.delete',
+        'accounts.reject',
+        'accounts.capabilities.list',
+        'accounts.capabilities.retrieve',
+        'accounts.capabilities.update',
+        'accounts.login_links.create',
+        'account_links.create',
       ]),
       status: z.number().int().min(400).max(599).default(500),
       code: z.string().default('api_error'),
@@ -280,5 +411,17 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
     name: 'operation-faults',
     description: 'Armed operation faults',
     get: () => core.operationFaultList(),
+  });
+
+  reg.stateView({
+    name: 'accounts',
+    description: 'Connected Stripe accounts',
+    get: () => [...core.accounts.values()],
+  });
+
+  reg.stateView({
+    name: 'account-links',
+    description: 'Connect AccountLinks (single-use status and expiry)',
+    get: () => [...core.accountLinks.values()],
   });
 }

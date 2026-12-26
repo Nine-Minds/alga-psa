@@ -15,6 +15,7 @@ import {
   type InboundPauseReason,
   type ResumeProviderResult,
 } from '@alga-psa/shared/services/email/EmailProviderLifecycleService';
+import { describeProviderConfigForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { GmailAdapter } from './providers/GmailAdapter';
 import { GmailWebhookService } from './GmailWebhookService';
 import { getWebhookBaseUrl } from '../../utils/email/webhookHelpers';
@@ -505,7 +506,7 @@ export class EmailProviderService {
         
         console.log(`🌐 Using webhook URL: ${webhookUrl}`);
 
-        console.log(provider.provider_config);
+        console.log('Google provider config', describeProviderConfigForLog(provider.provider_config));
         
         if (!provider.provider_config?.project_id || !provider.provider_config?.pubsub_topic_name) {
           throw new Error('Missing required Google Cloud configuration (project_id, pubsub_topic_name)');

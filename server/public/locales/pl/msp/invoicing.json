@@ -2096,6 +2096,44 @@
           "running": "W toku",
           "success": "Sukces",
           "error": "Błąd"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Proste usługi",
+            "description": "Niewielka faktura za usługi z prostymi pozycjami dotyczącymi robocizny i monitorowania."
+          },
+          "sample-mixed-recurring": {
+            "label": "Usługi cykliczne + opłaty jednorazowe",
+            "description": "Faktura obejmująca usługi cykliczne i jednorazowe opłaty za projekt."
+          },
+          "sample-discount-credit": {
+            "label": "Rabat + kredyt",
+            "description": "Faktura z rabatem i korektami w formie kredytu."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Szczegóły czasu zgłoszeń",
+            "description": "Zafakturowany czas pracy nad zgłoszeniami pogrupowany według zgłoszeń (w tym jedno z różnymi stawkami) oraz czas pracy nad zadaniami projektu."
+          },
+          "sample-high-line-count": {
+            "label": "Duża liczba pozycji",
+            "description": "Duża faktura do sprawdzania wyświetlania tabel z wieloma pozycjami i kwot łącznych."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Pakiety usług zarządzanych",
+            "description": "Pakiety o stałej cenie z wierszami składników: liczba stanowisk, zmiana +/- względem poprzedniego okresu oraz pakiet łączący opłaty za stanowiska z kwotami przypisanymi do składników."
+          },
+          "sample-simple-quote": {
+            "label": "Prosta oferta",
+            "description": "Niewielka oferta usług z prostymi pozycjami cyklicznymi."
+          },
+          "sample-phased-quote": {
+            "label": "Projekt podzielony na fazy",
+            "description": "Oferta projektu podzielonego na fazy, z opcjonalnymi dodatkami i rabatami."
+          },
+          "sample-large-quote": {
+            "label": "Duże przedsiębiorstwo",
+            "description": "Oferta z dużą liczbą pozycji dotycząca wdrożenia w przedsiębiorstwie."
+          }
         }
       },
       "tabs": {

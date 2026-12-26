@@ -47,6 +47,7 @@ import {
   getQuotePreviewSampleScenarioById,
   QUOTE_PREVIEW_SAMPLE_SCENARIOS,
 } from '../../invoice-designer/preview/quoteSampleScenarios';
+import { translateSampleScenario } from '../../invoice-designer/preview/sampleScenarioText';
 import { overlayQuoteSampleTenant } from '../../invoice-designer/preview/tenantBrandingOverlay';
 import type { TenantParty } from '../../../lib/adapters/tenantPartyAdapter';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -87,6 +88,7 @@ const buildPreviewSourceOptions = (
 
 const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = ({ templateId, standardCode, onBack }) => {
   const { t, i18n } = useTranslation('msp/quotes');
+  const { t: tInvoicing } = useTranslation('msp/invoicing');
   const { formatDate } = useFormatters();
   const focus = useDesignerFocusPreference('quote_layout');
   // In focus mode every level between the card and the designer shell passes the
@@ -723,7 +725,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                           id="quote-designer-preview-sample-select"
                           options={QUOTE_PREVIEW_SAMPLE_SCENARIOS.map((scenario) => ({
                             value: scenario.id,
-                            label: scenario.label,
+                            label: translateSampleScenario(tInvoicing, scenario).label,
                           }))}
                           value={activeSample?.id ?? ''}
                           onValueChange={(value: string) => dispatch({ type: 'set-sample', sampleId: value })}
@@ -732,7 +734,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                       </div>
                       {activeSample && (
                         <p className="text-xs text-slate-500" data-automation-id="quote-designer-preview-sample-description">
-                          {activeSample.description}
+                          {translateSampleScenario(tInvoicing, activeSample).description}
                         </p>
                       )}
                     </div>

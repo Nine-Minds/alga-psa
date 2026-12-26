@@ -6,7 +6,7 @@ import { IProjectTask } from '@alga-psa/types';
 import { IScheduleEntry } from '@alga-psa/types';
 import { getWorkItemById } from '@alga-psa/scheduling/actions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
-import { getScheduleEntries } from '@alga-psa/scheduling/actions';
+import { getScheduleEntryById } from '@alga-psa/scheduling/actions';
 import { getSchedulingInteractionById } from '../../actions/clientInteractionLookupActions';
 import { toast } from 'react-hot-toast';
 import {
@@ -133,14 +133,18 @@ export function WorkItemDetailsDrawer({
                         return null;
                     }
 
-                    // Get schedule entry data to get assigned users
-                    const start = new Date(adHocData.scheduled_start || new Date());
-                    const end = new Date(adHocData.scheduled_end || new Date());
-                    const scheduleResult = await getScheduleEntries(start, end);
-                    const scheduleEntry = scheduleResult.success ? 
-                        scheduleResult.entries.find((e: IScheduleEntry) => e.entry_id === adHocData.work_item_id) : null;
-
-                    console.log('Schedule entry:', scheduleEntry);
+                    // Resolve by the selected stored identity. The action
+                    // applies tenant, permission, and calendar visibility checks.
+                    const scheduleEntry = await getScheduleEntryById(adHocData.work_item_id);
+                    if (isReturnedActionError(scheduleEntry)) {
+                        toast.error(getErrorMessage(scheduleEntry));
+                        return null;
+                    }
+                    if (!scheduleEntry) {
+                        toast.error(t('details.toasts.failedToLoadAdHocEntryData', { defaultValue: 'Failed to load ad-hoc entry data' }));
+                        return null;
+                    }
+                    const canEditScheduleEntry = scheduleEntry.access !== 'busy' && scheduleEntry.can_edit === true;
                     
                     return (
                         <div className="h-full">
@@ -149,25 +153,14 @@ export function WorkItemDetailsDrawer({
                                 canAssignMultipleAgents={true}
                                 users={users}
                                 currentUserId={currentUser.user_id}
-                                event={{
-                                    entry_id: adHocData.work_item_id,
-                                    work_item_id: adHocData.work_item_id,
-                                    work_item_type: adHocData.type,
-                                    title: adHocData.name,
-                                    notes: adHocData.description,
-                                    scheduled_start: new Date(adHocData.scheduled_start || new Date()),
-                                    scheduled_end: new Date(adHocData.scheduled_end || new Date()),
-                                    status: 'SCHEDULED',
-                                    assigned_user_ids: scheduleEntry?.assigned_user_ids || [],
-                                    created_at: new Date(),
-                                    updated_at: new Date()
-                                }}
+                                event={scheduleEntry}
                                 onClose={onClose}
                                 onSave={onScheduleUpdate}
                                 isInDrawer={true}
-                                canModifySchedule={true}
+                                canModifySchedule={canEditScheduleEntry}
                                 focusedTechnicianId={currentUser.user_id}
-                                canAssignOthers={true}
+                                canAssignOthers={canEditScheduleEntry}
+                                viewOnly={!canEditScheduleEntry}
                             />
                             )}
                         </div>
