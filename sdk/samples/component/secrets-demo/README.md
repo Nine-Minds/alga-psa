@@ -95,14 +95,14 @@ The `manifest.json` declares the extension metadata and handler endpoint:
 The bundle has already been packed with:
 
 ```bash
-npx alga pack . dist/bundle.tar.zst
+npx alga pack
 ```
 
-To re-pack after changes:
+To re-pack after changes (`--force` overwrites the existing `dist/bundle.tar.zst`):
 
 ```bash
 export PATH="/opt/homebrew/bin:$PATH"  # Ensure zstd is in PATH (macOS)
-npx alga pack . dist/bundle.tar.zst
+npx alga pack --force
 ```
 
 ### Publish
@@ -111,7 +111,7 @@ To publish to your AlgaPSA server, use an API key whose user has the `extension:
 
 ```bash
 export PATH="/opt/homebrew/bin:$PATH"
-npx alga extension publish . \
+npx alga extension publish . --force \
   --api-key "$ALGA_API_KEY" \
   --tenant "$ALGA_TENANT_ID" \
   --base-url "$ALGA_BASE_URL"
