@@ -383,7 +383,8 @@
       "clientPortfolio": "records voor de klantportfolio van de principal",
       "selectedClients": "records in geselecteerde klantscopes",
       "sameTeam": "records die eigendom zijn van hetzelfde team",
-      "selectedBoards": "records op geselecteerde borden"
+      "selectedBoards": "records op geselecteerde borden",
+      "sameVisibilityGroup": "records voor contacten in de zichtbaarheidsgroep of rapportagehiërarchie van de kijker, inclusief directe en indirecte ondergeschikten"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokkeert zelfgoedkeuring",
@@ -662,7 +663,8 @@
       "client": "Klanten",
       "contact": "Contactpersonen",
       "interaction": "Interacties",
-      "schedule_entry": "Agenda-items"
+      "schedule_entry": "Agenda-items",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Lezen",

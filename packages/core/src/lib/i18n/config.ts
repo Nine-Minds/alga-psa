@@ -202,6 +202,7 @@ export const ROUTE_NAMESPACES = {
   '/teams/auth/popup-complete': ['common', 'msp/integrations'],
   '/teams/tab': ['common', 'msp/integrations'],
   '/client-portal': ['common', 'client-portal'],
+  '/client-portal/dashboard': ['common', 'client-portal', 'client-portal/service-requests'],
   '/client-portal/tickets': ['common', 'client-portal', 'features/tickets'],
   '/client-portal/projects': ['common', 'client-portal', 'features/projects'],
   '/client-portal/billing': ['common', 'client-portal', 'features/billing'],

@@ -175,6 +175,10 @@ function createUserModelTrx(state: UserModelState) {
           rows = state.groups.filter((row) => memberOf.includes(row.group_id) && row.client_id === filters['cvg.client_id']);
           return query;
         },
+        // The members of the contact's groups, read on the contact's own client.
+        whereIn: (_column: string, groupIds: string[]) => ({
+          select: async () => state.memberships.filter((row) => groupIds.includes(row.group_id)),
+        }),
         select: () => query,
         orderBy: async () => rows,
       };
@@ -329,12 +333,14 @@ describe('portal user creation preserves client portal visibility assignments', 
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
-      // Contact scope adds the (empty) hierarchy, the watcher grant and the
-      // (empty) shared-workspace ticket list; admins and client-scoped users
-      // get none of them.
-      ...(effectiveTicketScope === 'contact'
-        ? { visibleContactIds: ['contact-1'], watchGrant: true, workspaceTicketIds: [] }
-        : {}),
+      serviceRequestScope: 'contact',
+      effectiveServiceRequestScope: isClientAdmin ? 'client' : 'contact',
+      sameGroupContactIds: ['contact-1'],
+      // Service requests need the (empty) hierarchy of everyone but an admin.
+      ...(isClientAdmin ? {} : { visibleContactIds: ['contact-1'] }),
+      // Contact scope adds the watcher grant and the (empty) shared-workspace
+      // ticket list; admins and client-scoped users get none of them.
+      ...(effectiveTicketScope === 'contact' ? { watchGrant: true, workspaceTicketIds: [] } : {}),
     });
   });
 

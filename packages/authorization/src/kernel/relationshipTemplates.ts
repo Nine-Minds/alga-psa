@@ -324,6 +324,19 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
       });
     },
   },
+  // The record's contact shares a contact group with the viewer. A viewer in no group matches nothing.
+  same_visibility_group: {
+    matches: ({ record, contactVisibility: scope }) =>
+      Boolean(record?.contactId && scope?.sameGroupContactIds?.includes(record.contactId)),
+    compileSql: (builder, ctx) => {
+      const contactIds = uniqueNonEmpty(ctx.contactVisibility?.sameGroupContactIds);
+      if (contactIds.length === 0 || !ctx.adapter.contactColumn) {
+        deny(builder);
+        return;
+      }
+      whereInOrDeny(builder, ctx.adapter.contactColumn, contactIds);
+    },
+  },
   selected_boards: {
     matches: (input) =>
       Boolean(input.record?.boardId && input.selectedBoardIds?.includes(input.record.boardId)),

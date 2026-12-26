@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { ContactVisibilityContext, PortalVisibilityScope } from './visibility';
+import type { ContactVisibilityContext, PortalVisibilityScope, ServiceRequestVisibilityScopeType } from './visibility';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
@@ -209,10 +209,12 @@ interface ContactGroupGrant {
   ticket_scope: PortalVisibilityScope;
   asset_scope: PortalVisibilityScope;
   project_scope: PortalVisibilityScope;
+  service_request_scope: ServiceRequestVisibilityScopeType;
   limits_portal_visibility: boolean | null;
 }
 
 const isScope = (value: unknown): value is PortalVisibilityScope => value === 'client' || value === 'contact';
+const isServiceRequestScope = (value: unknown): value is ServiceRequestVisibilityScopeType => value === 'group' || isScope(value);
 
 /**
  * The groups the contact is in, joined on the contact's own client: a membership left behind in another
@@ -233,11 +235,54 @@ async function loadContactGroups(
       'cvgc.group_id'
     )
     .where({ 'cvgc.contact_name_id': contactId, 'cvg.client_id': clientId })
-    .select('cvg.group_id', 'cvg.ticket_scope', 'cvg.asset_scope', 'cvg.project_scope', 'cvg.limits_portal_visibility')
+    .select('cvg.group_id', 'cvg.ticket_scope', 'cvg.asset_scope', 'cvg.project_scope', 'cvg.service_request_scope', 'cvg.limits_portal_visibility')
     .orderBy('cvg.group_id');
-  // The columns are NOT NULL DEFAULT 'client'; a row that arrives without them
-  // is a pre-migration read and has the default's meaning.
-  return rows.map((row) => ({ ...row, asset_scope: row.asset_scope ?? 'client', project_scope: row.project_scope ?? 'client' }));
+  // A row that arrives without one of these columns is a pre-migration read and
+  // has the column default's meaning. Service requests never fall back to
+  // `ticket_scope`: a group that does not limit stores 'client' there as filler.
+  return rows.map((row) => ({
+    ...row,
+    asset_scope: row.asset_scope ?? 'client',
+    project_scope: row.project_scope ?? 'client',
+    service_request_scope: row.service_request_scope ?? 'contact',
+  }));
+}
+
+/**
+ * Whose service requests the contact's groups share, limiting or not. The groups add up: 'client' in
+ * any of them wins, otherwise 'group' in any of them, and only the members of the groups that are
+ * themselves set to 'group' are shared (`sharedContactIds`). `sameGroupContactIds` is everyone the
+ * contact shares any group with, whatever its setting; the `same_visibility_group` policy rule reads it.
+ */
+async function resolveServiceRequestGroups(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  groups: ContactGroupGrant[]
+): Promise<{ scope: ServiceRequestVisibilityScopeType; sharedContactIds: string[]; sameGroupContactIds: string[] }> {
+  if (!groups.every((group) => isServiceRequestScope(group.service_request_scope))) {
+    throw new Error('Assigned visibility group has an invalid service request scope');
+  }
+  if (groups.length === 0) return { scope: 'contact', sharedContactIds: [], sameGroupContactIds: [] };
+
+  const rows: Array<{ group_id: string; contact_name_id: string }> = await tenantDb(trx, tenant)
+    .tenantJoin(
+      tenantScopedTable(trx, 'client_portal_visibility_group_contacts as cvgc', tenant) as Knex.QueryBuilder,
+      'contacts as c',
+      'c.contact_name_id',
+      'cvgc.contact_name_id'
+    )
+    .where({ 'c.client_id': clientId })
+    .whereIn('cvgc.group_id', groups.map((group) => group.group_id))
+    .select('cvgc.group_id', 'cvgc.contact_name_id');
+
+  const sharing = new Set(groups.filter((group) => group.service_request_scope === 'group').map((group) => group.group_id));
+  const scope = groups.some((group) => group.service_request_scope === 'client') ? 'client' : sharing.size > 0 ? 'group' : 'contact';
+  return {
+    scope,
+    sharedContactIds: [...new Set(rows.filter((row) => sharing.has(row.group_id)).map((row) => row.contact_name_id))],
+    sameGroupContactIds: [...new Set(rows.map((row) => row.contact_name_id))],
+  };
 }
 
 /** The boards each ticket scope reaches through the limiting groups. A board can be in both lists. */
@@ -323,6 +368,9 @@ export async function countGroupMembersWithoutBoard(
  * Only groups that limit take part. Each one grants its own boards with its own ticket scope and the
  * grants add up: a contact with "all tickets" on board 1 and "own tickets" on board 2 gets exactly
  * that. Devices and projects have no board, so the widest scope wins there.
+ *
+ * Service requests are outside the limit: every group takes part, and a contact in no group sees its
+ * own and its reports' requests (see `resolveServiceRequestGroups`).
  */
 export async function getClientContactVisibilityContext(
   trx: Knex.Transaction,
@@ -351,7 +399,22 @@ export async function getClientContactVisibilityContext(
   // shared with it (`visibilityGroupIds`).
   const limiting = groups.filter(groupLimitsPortalVisibility);
 
+  const serviceRequestGroups = await resolveServiceRequestGroups(trx, tenant, contact.client_id, groups);
+  const serviceRequestScope = serviceRequestGroups.scope;
+  const effectiveServiceRequestScope = isClientAdmin ? 'client' : serviceRequestScope;
+  const serviceRequestGrants = (reportingTree: string[] | undefined) => ({
+    serviceRequestScope,
+    effectiveServiceRequestScope,
+    sameGroupContactIds: serviceRequestGroups.sameGroupContactIds,
+    ...(effectiveServiceRequestScope === 'group'
+      ? { groupContactIds: [...new Set([...(reportingTree ?? [contactId]), ...serviceRequestGroups.sharedContactIds])] }
+      : {}),
+  });
+
   if (limiting.length === 0) {
+    const visibleContactIds = effectiveServiceRequestScope === 'client'
+      ? undefined
+      : await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id);
     return {
       ticketScope: 'client',
       effectiveTicketScope: 'client',
@@ -368,6 +431,8 @@ export async function getClientContactVisibilityContext(
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
+      ...serviceRequestGrants(visibleContactIds),
+      ...(visibleContactIds ? { visibleContactIds } : {}),
     };
   }
 
@@ -403,13 +468,17 @@ export async function getClientContactVisibilityContext(
         watchGrant: true,
       }
     : { grantedTicketProfileIds: [], defaultBillingProfileId: null };
-  // The reports-to subtree serves tickets, devices and projects alike, so it is
-  // resolved when any one of them is contact-scoped.
+  // The reports-to subtree serves tickets, devices, projects and service
+  // requests alike, so it is resolved when any one of them needs it.
   const needsSubtree =
-    effectiveTicketScope === 'contact' || effectiveAssetScope === 'contact' || effectiveProjectScope === 'contact';
+    effectiveTicketScope === 'contact' ||
+    effectiveAssetScope === 'contact' ||
+    effectiveProjectScope === 'contact' ||
+    effectiveServiceRequestScope !== 'client';
   const visibleContactIds = needsSubtree
     ? await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id)
     : undefined;
+
   const contactGrants = visibleContactIds ? { ...contactTicketGrants, visibleContactIds } : contactTicketGrants;
   // The shared-workspace grants (FR-E7 / FR-E7b) are resolved to id lists here
   // so the predicates stay plain `IN (...)` restrictions; see
@@ -437,6 +506,7 @@ export async function getClientContactVisibilityContext(
     effectiveAssetScope,
     projectScope,
     effectiveProjectScope,
+    ...serviceRequestGrants(visibleContactIds),
     ...contactGrants,
     ...workspaceGrants,
   };
