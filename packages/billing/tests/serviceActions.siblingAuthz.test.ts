@@ -9,6 +9,7 @@ const serviceModel = vi.hoisted(() => ({
   getByCategoryId: vi.fn(),
   getPrices: vi.fn(),
   getPrice: vi.fn(),
+  validateCurrencyPrices: vi.fn(),
 }));
 
 class ListQuery {
@@ -57,14 +58,15 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: unknown[]) => hasPermission(...args),
 }));
 
-vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
+vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
   hasCommercialReadPermission: (...args: unknown[]) => hasCommercialReadPermission(...args),
   COMMERCIAL_READ_DENIED_MESSAGE: 'Permission denied: commercial read',
 }));
@@ -116,6 +118,9 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     ['getServiceCatalogRatesForCurrency', (m) => m.getServiceCatalogRatesForCurrency(['product-1'], 'USD')],
     ['getServicePrices', (m) => m.getServicePrices('product-1')],
     ['getServicePrice', (m) => m.getServicePrice('product-1', 'USD')],
+    ['getServiceCatalogCostInfo', (m) => m.getServiceCatalogCostInfo(['product-1'])],
+    ['getServiceCatalogCostInfo with no ids', (m) => m.getServiceCatalogCostInfo([])],
+    ['validateServiceCurrencyPrices', (m) => m.validateServiceCurrencyPrices(['product-1'], 'EUR')],
   ];
 
   it.each(denied)('%s returns a permission error and runs no query when commercial read is denied', async (_name, call) => {
@@ -131,6 +136,7 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     expect(serviceModel.getByCategoryId).not.toHaveBeenCalled();
     expect(serviceModel.getPrices).not.toHaveBeenCalled();
     expect(serviceModel.getPrice).not.toHaveBeenCalled();
+    expect(serviceModel.validateCurrencyPrices).not.toHaveBeenCalled();
   });
 
   const readers: Array<[string, (m: any) => Promise<any>]> = [
@@ -148,7 +154,7 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     expect(service.service_name).toBe('Router');
     expect(service.cost).toBeNull();
     expect(service.cost_currency).toBeNull();
-    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update');
+    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', undefined);
   });
 
   it.each(readers)('%s returns real cost and cost_currency with service:update', async (_name, read) => {

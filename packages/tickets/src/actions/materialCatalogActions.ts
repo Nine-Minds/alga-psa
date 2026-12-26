@@ -2,6 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { canViewCatalogCost, maskCatalogCost } from '@alga-psa/auth/lib/commercialAccess';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IService, IServicePrice, ITicketMaterial, IStockUnit, TicketMaterialBillingMode, AssetOwnership } from '@alga-psa/types';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -115,8 +116,9 @@ export const searchServiceCatalogForPicker = withAuth(async (
       || !await hasPermission(user, 'inventory', 'read', trx)) {
       return { items: [], totalCount: 0 };
     }
+    const canViewCost = await canViewCatalogCost(user, trx);
     const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: items as CatalogPickerItem[], totalCount };
+    return { items: maskCatalogCost(items as CatalogPickerItem[], canViewCost), totalCount };
   });
 });
 

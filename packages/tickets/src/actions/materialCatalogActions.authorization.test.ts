@@ -34,6 +34,8 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) => action(h.currentUser, { tenant: h.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
+// The shared commercial-access helpers import rbac from `lib/`, which this package's alias keeps distinct.
+vi.mock('@alga-psa/auth/lib/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => h.createTenantKnex(...args),
   withTransaction: (...args: any[]) => h.withTransaction(...args),
@@ -202,6 +204,16 @@ describe('material catalog action authorization', () => {
     expect(h.queryCatalog).toHaveBeenCalledTimes(1);
     expect(h.queryPrices).toHaveBeenCalledTimes(1);
     expect(h.queryCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it('masks catalog cost without service:update and returns it with the grant', async () => {
+    await expect(searchServiceCatalogForPicker({})).resolves.toEqual({
+      items: [{ service_id: 'service-1', cost: null, cost_currency: null, free_total: 2 }], totalCount: 1,
+    });
+    setPermission('service', 'update', true);
+    await expect(searchServiceCatalogForPicker({})).resolves.toEqual({
+      items: [{ service_id: 'service-1', cost: 17, cost_currency: 'USD', free_total: 2 }], totalCount: 1,
+    });
   });
 
   it('denies clients protected material operations without invoking inventory mutations or reads', async () => {

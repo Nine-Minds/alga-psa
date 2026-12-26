@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   tenant: 'tenant-a',
@@ -44,6 +44,7 @@ vi.mock('@alga-psa/inventory/lib/consume', () => ({
 }));
 
 import * as inventory from '@alga-psa/inventory/lib';
+import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';
 import {
@@ -146,6 +147,7 @@ describe('project material action boundaries', () => {
 
   it.each(['tenant-a', 'tenant-b'])('passes authenticated scope through all catalog reads for %s', async tenant => {
     state.tenant = tenant;
+    state.permissions.add('service:read');
     const options = { search: 'cable', item_kinds: ['product' as const] };
     vi.mocked(inventory.queryCatalogPickerItems).mockResolvedValueOnce({ items: [], totalCount: 0 });
     await searchServiceCatalogForPicker(options);
@@ -154,5 +156,49 @@ describe('project material action boundaries', () => {
     expect(inventory.queryCatalogPickerItems).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, options);
     expect(inventory.queryServicePrices).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, 'product-a');
     expect(inventory.queryAvailableStockUnits).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, 'product-a');
+  });
+
+  describe('catalog commercial access', () => {
+    const catalogRow = { service_id: 'product-a', default_rate: 100, cost: 70, cost_currency: 'USD' };
+    beforeEach(() => {
+      state.user.user_type = 'internal';
+      vi.mocked(inventory.queryCatalogPickerItems).mockResolvedValue({ items: [{ ...catalogRow }] as any, totalCount: 1 });
+      vi.mocked(inventory.queryServicePrices).mockResolvedValue([{ service_id: 'product-a', rate: 100 }] as any);
+    });
+    afterAll(() => { state.user.user_type = 'internal'; });
+
+    it.each([
+      ['a portal user', 'client', ['service:read', 'billing:read', 'service:update']],
+      ['an internal user without commercial read', 'internal', ['project:read', 'inventory:read']],
+    ])('returns nothing to %s and runs neither catalog query', async (_name, userType, grants) => {
+      state.user.user_type = userType as string;
+      state.permissions = new Set(grants as string[]);
+      expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
+      expect(await getServicePrices('product-a')).toEqual([]);
+      expect(inventory.queryCatalogPickerItems).not.toHaveBeenCalled();
+      expect(inventory.queryServicePrices).not.toHaveBeenCalled();
+    });
+
+    it.each(['service:read', 'billing:read'])('gives a %s reader rows and prices with cost masked', async grant => {
+      state.permissions = new Set([grant]);
+      expect(await searchServiceCatalogForPicker({})).toEqual({
+        items: [{ ...catalogRow, cost: null, cost_currency: null }], totalCount: 1,
+      });
+      expect(await getServicePrices('product-a')).toEqual([{ service_id: 'product-a', rate: 100 }]);
+    });
+
+    it('returns real cost with service:update', async () => {
+      state.permissions = new Set(['service:read', 'service:update']);
+      expect(await searchServiceCatalogForPicker({})).toEqual({ items: [catalogRow], totalCount: 1 });
+    });
+
+    it('keeps the seat technician refusal ahead of the commercial gate', async () => {
+      state.permissions = new Set();
+      const refusal = new Error('Permission denied: seat');
+      vi.mocked(assertResourceOperationOpen).mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+      await expect(searchServiceCatalogForPicker({})).rejects.toBe(refusal);
+      await expect(getServicePrices('product-a')).rejects.toBe(refusal);
+      expect(inventory.queryCatalogPickerItems).not.toHaveBeenCalled();
+    });
   });
 });

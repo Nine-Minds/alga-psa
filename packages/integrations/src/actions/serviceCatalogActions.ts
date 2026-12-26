@@ -4,7 +4,7 @@ import type { IService } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { assertCommercialReadPermission, canViewCatalogCost, maskCatalogCost } from '@alga-psa/auth/lib/commercialAccess';
 
 export interface PaginatedServicesResponse {
   services: IService[];
@@ -31,6 +31,7 @@ export const getServices = withAuth(async (
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
   await assertCommercialReadPermission(user);
+  const canViewCost = await canViewCatalogCost(user);
   const { knex: db } = await createTenantKnex();
 
   const itemKind = options.item_kind ?? 'service';
@@ -53,6 +54,6 @@ export const getServices = withAuth(async (
       .limit(pageSize)
       .offset(offset)) as unknown as IService[];
 
-    return { services, totalCount, page, pageSize };
+    return { services: maskCatalogCost(services, canViewCost), totalCount, page, pageSize };
   });
 });
