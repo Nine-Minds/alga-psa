@@ -6,8 +6,9 @@
  */
 
 import type * as monaco from 'monaco-editor';
-import { builtinFunctions, findRuntimeFunction, type FunctionDefinition } from './functionDefinitions';
+import { builtinFunctions, describeFunction, findRuntimeFunction, type FunctionDefinition } from './functionDefinitions';
 import { LANGUAGE_ID } from './jsonataLanguage';
+import { getExpressionEditorTranslator } from './workflowMetaDescriptions';
 
 /**
  * Find the function call context at the cursor position
@@ -78,9 +79,12 @@ function findFunctionContext(
  * Create signature information for a function
  */
 function createSignatureInfo(
-  fn: FunctionDefinition,
+  definition: FunctionDefinition,
   monacoInstance: typeof monaco
 ): monaco.languages.SignatureInformation {
+  const t = getExpressionEditorTranslator();
+  const fn = describeFunction(definition, t);
+
   // Build the signature label
   const paramLabels: [number, number][] = [];
   let labelOffset = fn.name.length + 1; // After function name and (
@@ -100,14 +104,16 @@ function createSignatureInfo(
   const parameters: monaco.languages.ParameterInformation[] = fn.parameters.map((p, idx) => ({
     label: paramLabels[idx],
     documentation: {
-      value: `**${p.name}**: \`${p.type}\`${p.optional ? ' *(optional)*' : ''}\n\n${p.description}`,
+      value: `**${p.name}**: \`${p.type}\`${p.optional ? ` *${t('expressionEditor.hover.optional', { defaultValue: '(optional)' })}*` : ''}\n\n${p.description}`,
     },
   }));
 
   return {
     label: signatureLabel,
     documentation: {
-      value: fn.description + (fn.returnType ? `\n\n**Returns:** \`${fn.returnType}\`` : ''),
+      value: fn.description + (fn.returnType
+        ? `\n\n**${t('expressionEditor.hover.returns', { defaultValue: 'Returns:' })}** \`${fn.returnType}\``
+        : ''),
     },
     parameters,
   };

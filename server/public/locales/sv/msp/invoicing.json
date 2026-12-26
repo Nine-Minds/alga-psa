@@ -2042,6 +2042,44 @@
           "running": "Pågår",
           "success": "Lyckades",
           "error": "Fel"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Enkla tjänster",
+            "description": "Liten tjänstefaktura med enkla rader för arbete och övervakning."
+          },
+          "sample-mixed-recurring": {
+            "label": "Återkommande tjänster + engångsavgifter",
+            "description": "Faktura med både återkommande tjänster och engångsavgifter för projekt."
+          },
+          "sample-discount-credit": {
+            "label": "Rabatt + kreditering",
+            "description": "Faktura med rabatt och justeringar i form av krediteringar."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Tidsdetaljer per ärende",
+            "description": "Fakturerad tid kopplad till ärenden, grupperad per ärende, med olika taxor inom ett ärende samt tid för projektuppgifter."
+          },
+          "sample-high-line-count": {
+            "label": "Många rader",
+            "description": "Stor faktura för att kontrollera visningen av täta tabeller och totalsummor."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Paket för hanterade IT-tjänster",
+            "description": "Paket med fast avgift och komponentrader: antal användarlicenser, ändring (+/-) från föregående period och ett paket med både användarlicenser och fördelade belopp."
+          },
+          "sample-simple-quote": {
+            "label": "Enkel offert",
+            "description": "Liten tjänsteoffert med enkla återkommande poster."
+          },
+          "sample-phased-quote": {
+            "label": "Projekt i faser",
+            "description": "Offert för ett projekt i flera faser med tillval och rabatter."
+          },
+          "sample-large-quote": {
+            "label": "Stort företag",
+            "description": "Offert med många rader för driftsättning i ett stort företag."
+          }
         }
       },
       "tabs": {

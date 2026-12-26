@@ -405,7 +405,7 @@ const SECTION_INSPECTOR: DesignerInspectorSchema = {
 
 const createLabelStylePanel = (): DesignerInspectorSchema['panels'][number] => ({
   id: 'label-style',
-  title: 'Label style',
+  title: 'Label text',
   tab: 'style',
   fields: [
     {
@@ -1201,7 +1201,7 @@ const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSch
   discount: {
     type: 'discount',
     label: 'Discount Row',
-    description: 'Displays the total of discounts and credits.',
+    description: 'Displays discount amount.',
     category: 'Content',
     defaults: {
       size: { width: 320, height: 56 },
@@ -1261,7 +1261,7 @@ const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSch
   logo: {
     type: 'logo',
     label: 'Logo',
-    description: 'Your company logo from branding settings.',
+    description: 'Tenant branding asset.',
     category: 'Media',
     defaults: {
       size: { width: 180, height: 72 },

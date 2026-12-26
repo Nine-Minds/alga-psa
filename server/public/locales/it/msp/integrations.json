@@ -173,6 +173,189 @@
           "taxCodes": "Codici fiscali",
           "paymentTerms": "Termini di pagamento",
           "discounts": "Sconti"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Aggiungi mappatura cliente",
+            "externalColumn": "Cliente QuickBooks",
+            "addTitle": "Aggiungi mappatura cliente QuickBooks",
+            "editTitle": "Modifica mappatura cliente QuickBooks",
+            "deleteTitle": "Elimina mappatura cliente"
+          },
+          "itemsServices": {
+            "addButton": "Aggiungi mappatura articolo",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura articolo QuickBooks",
+            "editTitle": "Modifica mappatura articolo QuickBooks",
+            "deleteTitle": "Elimina mappatura articolo"
+          },
+          "discounts": {
+            "description": "Scegli l'articolo QuickBooks su cui registrare gli sconti automatici dei contratti. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura sconti QuickBooks",
+            "editTitle": "Modifica mappatura sconti QuickBooks",
+            "externalField": "Nome articolo QuickBooks",
+            "helpText": "Inserisci il nome dell'articolo QuickBooks da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti"
+          },
+          "taxCodes": {
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Codice d'imposta QuickBooks",
+            "addTitle": "Aggiungi mappatura codice d'imposta QuickBooks",
+            "editTitle": "Modifica mappatura codice d'imposta QuickBooks",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          },
+          "paymentTerms": {
+            "addButton": "Aggiungi mappatura termine di pagamento",
+            "externalColumn": "Termine di pagamento QuickBooks",
+            "addTitle": "Aggiungi mappatura termine di pagamento QuickBooks",
+            "editTitle": "Modifica mappatura termine di pagamento QuickBooks",
+            "deleteTitle": "Elimina mappatura termine di pagamento"
+          }
+        },
+        "alga": {
+          "client": "Cliente Alga",
+          "service": "Servizio Alga",
+          "discount": "Sconto Alga",
+          "taxRegion": "Regione fiscale Alga",
+          "paymentTerm": "Termine di pagamento Alga",
+          "automaticDiscounts": "Sconti automatici dei contratti",
+          "product": "[Prodotto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Associa i clienti Alga ai nomi dei contatti Xero. Il nome del contatto compare nella colonna \"ContactName\" dell'esportazione CSV.",
+            "addButton": "Aggiungi mappatura cliente",
+            "externalColumn": "Contatto Xero",
+            "addTitle": "Aggiungi mappatura contatto Xero",
+            "editTitle": "Modifica mappatura contatto Xero",
+            "externalField": "Nome contatto Xero",
+            "helpText": "Inserisci il nome esatto del contatto così come appare in Xero.",
+            "deleteTitle": "Elimina mappatura cliente"
+          },
+          "itemsServices": {
+            "description": "Associa i servizi Alga ai codici degli articoli di magazzino Xero. Il codice articolo compare nella colonna \"InventoryItemCode\" dell'esportazione CSV.",
+            "addButton": "Aggiungi mappatura articolo",
+            "externalColumn": "Articolo Xero",
+            "addTitle": "Aggiungi mappatura articolo Xero",
+            "editTitle": "Modifica mappatura articolo Xero",
+            "externalField": "Codice articolo Xero",
+            "helpText": "Inserisci il codice articolo di Xero (disponibile in Products and Services).",
+            "deleteTitle": "Elimina mappatura articolo"
+          },
+          "discounts": {
+            "description": "Scegli il codice articolo Xero su cui registrare gli sconti automatici dei contratti. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Articolo Xero",
+            "addTitle": "Aggiungi mappatura sconti Xero",
+            "editTitle": "Modifica mappatura sconti Xero",
+            "externalField": "Codice articolo Xero",
+            "helpText": "Inserisci il codice articolo di Xero da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti"
+          },
+          "taxCodes": {
+            "description": "Associa le regioni fiscali Alga ai tipi di imposta Xero. Il tipo di imposta compare nella colonna \"TaxType\" dell'esportazione CSV. In Xero, i tipi di imposta si trovano in Settings → Tax Rates.",
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Tipo di imposta Xero",
+            "addTitle": "Aggiungi mappatura tipo di imposta Xero",
+            "editTitle": "Modifica mappatura tipo di imposta Xero",
+            "helpText": "Inserisci il codice del tipo di imposta di Xero (ad es. OUTPUT2, ZERORATEDINPUT, TAX001). In Xero, questi codici si trovano in Settings → Tax Rates.",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Associa i servizi Alga agli articoli QuickBooks. Gli articoli vengono caricati in tempo reale dall'azienda QuickBooks connessa.",
+            "addButton": "Aggiungi mappatura articolo",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura articolo QuickBooks live",
+            "editTitle": "Modifica mappatura articolo QuickBooks live",
+            "helpText": "Scegli l'articolo QuickBooks da usare per esportare questo servizio.",
+            "deleteTitle": "Elimina mappatura articolo"
+          },
+          "taxCodes": {
+            "description": "Associa le regioni fiscali Alga ai codici d'imposta dell'azienda QuickBooks connessa.",
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Codice d'imposta QuickBooks",
+            "addTitle": "Aggiungi mappatura imposte QuickBooks live",
+            "editTitle": "Modifica mappatura imposte QuickBooks live",
+            "helpText": "Seleziona il codice d'imposta QuickBooks da esportare per questa regione fiscale Alga.",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          },
+          "paymentTerms": {
+            "description": "Associa i termini di pagamento Alga ai termini di pagamento dell'azienda QuickBooks connessa.",
+            "addButton": "Aggiungi mappatura termine di pagamento",
+            "externalColumn": "Termine di pagamento QuickBooks",
+            "addTitle": "Aggiungi mappatura termine di pagamento QuickBooks live",
+            "editTitle": "Modifica mappatura termine di pagamento QuickBooks live",
+            "helpText": "Seleziona il termine di pagamento QuickBooks corrispondente a questo termine di pagamento Alga.",
+            "deleteTitle": "Elimina mappatura termine di pagamento"
+          },
+          "discounts": {
+            "description": "Scegli l'articolo QuickBooks su cui registrare gli sconti automatici dei contratti. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Articolo QuickBooks",
+            "addTitle": "Aggiungi mappatura sconti QuickBooks live",
+            "editTitle": "Modifica mappatura sconti QuickBooks live",
+            "helpText": "Seleziona l'articolo QuickBooks da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Associa ogni servizio Alga a una destinazione Xero. \"Articolo Xero\" invia il codice articolo (ItemCode) dal tuo catalogo Products and Services. \"Conto di ricavo Xero\" è pensato per le organizzazioni che fatturano senza articoli: le righe vengono inviate solo con il codice conto (AccountCode). I codici articolo e i codici conto sono concetti diversi in Xero: un valore come 200 può esistere in entrambi i cataloghi, quindi scegli esplicitamente il tipo di destinazione. Le categorie di tracciamento possono essere indicate nel JSON dei metadati come `tracking`.",
+            "addButton": "Aggiungi mappatura servizio",
+            "externalColumn": "Destinazione Xero",
+            "addTitle": "Aggiungi mappatura servizio Xero live",
+            "editTitle": "Modifica mappatura servizio Xero live",
+            "externalField": "Articolo o conto Xero",
+            "helpText": "Il codice articolo e il codice conto sono concetti diversi in Xero: un articolo proviene da Products and Services, mentre un conto di ricavo proviene dal piano dei conti. Scegli prima il tipo di destinazione, poi seleziona il record. Il JSON facoltativo dei metadati può includere {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; le mappature degli articoli possono anche impostare {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Elimina mappatura servizio",
+            "invalidNotice": "Questa mappatura non corrisponde più a un record utilizzabile nell'organizzazione Xero connessa. Scegli un articolo Xero valido oppure passa esplicitamente a un conto di ricavo Xero: la conversione non avviene automaticamente."
+          },
+          "discounts": {
+            "description": "Scegli dove registrare gli sconti automatici dei contratti in Xero. Le righe di sconto non hanno un servizio Alga associato, quindi richiedono un articolo o un conto di ricavo Xero dedicato.",
+            "addButton": "Aggiungi mappatura sconti",
+            "externalColumn": "Destinazione Xero",
+            "addTitle": "Aggiungi mappatura sconti Xero live",
+            "editTitle": "Modifica mappatura sconti Xero live",
+            "helpText": "Scegli l'articolo o il conto di ricavo Xero da usare per esportare le righe di sconto.",
+            "deleteTitle": "Elimina mappatura sconti",
+            "invalidNotice": "Questa mappatura non corrisponde più a un record utilizzabile nell'organizzazione Xero connessa. Scegli un articolo o un conto di ricavo Xero valido."
+          },
+          "taxCodes": {
+            "description": "Associa le regioni fiscali Alga ai tipi di imposta dell'organizzazione Xero connessa predefinita.",
+            "addButton": "Aggiungi mappatura codice d'imposta",
+            "externalColumn": "Tipo di imposta Xero",
+            "addTitle": "Aggiungi mappatura imposte Xero live",
+            "editTitle": "Modifica mappatura imposte Xero live",
+            "helpText": "Seleziona il tipo di imposta Xero da esportare per questa regione fiscale Alga.",
+            "deleteTitle": "Elimina mappatura codice d'imposta"
+          },
+          "target": {
+            "label": "Associa a",
+            "item": "Articolo Xero",
+            "account": "Conto di ricavo Xero",
+            "itemOption": "Articolo · {{name}}",
+            "accountOption": "Conto di ricavo · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Vuoi eliminare la mappatura per {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Vuoi eliminare la mappatura per {{algaName}}?",
+          "externalOnly": "Vuoi eliminare la mappatura ↔ {{externalName}}?",
+          "unnamed": "Vuoi eliminare la mappatura?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Vuoi eliminare la mappatura per {{algaName}} ↔ {{externalName}}? Questa azione non può essere annullata.",
+          "algaOnly": "Vuoi eliminare la mappatura per {{algaName}}? Questa azione non può essere annullata.",
+          "externalOnly": "Vuoi eliminare la mappatura ↔ {{externalName}}? Questa azione non può essere annullata.",
+          "unnamed": "Vuoi eliminare la mappatura? Questa azione non può essere annullata."
+        },
+        "deleteDiscountMessage": {
+          "named": "Vuoi eliminare la mappatura degli sconti ↔ {{externalName}}? Le fatture con sconti automatici non verranno esportate finché non aggiungi una nuova mappatura.",
+          "unnamed": "Vuoi eliminare la mappatura degli sconti? Le fatture con sconti automatici non verranno esportate finché non aggiungi una nuova mappatura."
         }
       },
       "adjustmentMappings": {
