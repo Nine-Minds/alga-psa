@@ -155,6 +155,7 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
     icon: Puzzle,
     requiredFeature: TIER_FEATURES.EXTENSIONS,
     content: <ExtensionManagement />,
+    ownFrame: true,
   };
 
   const allTabs = useMemo(() => {
