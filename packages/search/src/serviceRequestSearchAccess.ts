@@ -121,6 +121,7 @@ export async function withServiceRequestSearchProjection<T>(
         title: row.request_name ?? null,
         body: flattenJsonbPayload(row.submitted_payload) || null,
       }] : []);
+      // write-admission: exempt — fills this transaction's own temporary search table; no stored record is written.
       if (documents.length > 0) await trx.withSchema('pg_temp').table(table).insert(documents);
       if (rows.length < PROJECTION_BATCH_SIZE) break;
       after = rows[rows.length - 1].submission_id;
