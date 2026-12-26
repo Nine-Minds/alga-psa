@@ -3,6 +3,7 @@ import { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, MONEY_COLUMN_CURRENCY } from './e
 
 const MONEY_COLUMNS: ReadonlySet<string> = new Set(Object.keys(MONEY_COLUMN_CURRENCY));
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
 import { streamSpreadsheet } from './parse';
 
 /** Normalized source header -> canonical AMP column (or an engine sentinel). */
@@ -321,6 +322,8 @@ export type MarketplacePriceBookTarget = (typeof MARKETPLACE_PRICE_BOOK_TARGETS)
 export interface PriceBookMappingOptions {
   /** Enable marketplace buy/retail/sell separation and supplier offer targets. */
   includeMarketplace?: boolean;
+  /** What the user chose instead of the detected format of a CSV file. */
+  format?: Partial<CsvFormat>;
 }
 
 export type PriceBookMonetaryDestinationKind =
@@ -551,7 +554,7 @@ export async function inferPriceBookMapping(
   path: string,
   options: PriceBookMappingOptions = {}
 ): Promise<Record<string, string>> {
-  const { headers, rows } = await streamSpreadsheet(path);
+  const { headers, rows } = await streamSpreadsheet(path, options.format);
   for await (const _row of rows) { /* validate widths without retaining rows */ }
   return inferPriceBookMappingFromHeaders(headers, options);
 }

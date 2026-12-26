@@ -157,6 +157,24 @@ it('refuses a file over the storage limit before uploading anything', async () =
   expect(uploads.upload).not.toHaveBeenCalled();
 });
 
+it('says that a CSV without any bytes is empty, and names it when there are several', async () => {
+  storingFiles();
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  const empty = 'This file is empty or has no rows below its header row.';
+  chooseFiles([new File([], 'clients.csv', { type: 'text/csv' })]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  expect((await screen.findByRole('alert')).textContent).toBe(empty);
+
+  selectSource('connectwise-psa-csv');
+  const files = connectWiseFiles();
+  files[2] = new File([], 'contacts.csv', { type: 'text/csv' });
+  chooseFiles(files);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(`contacts.csv: ${empty}`));
+  expect(uploads.upload).not.toHaveBeenCalled();
+});
+
 it('uploads a streamed export beyond the old conversion ceiling', async () => {
   storingFiles();
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-large', state: 'uploaded' }) });

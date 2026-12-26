@@ -3057,7 +3057,12 @@
         "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token.",
         "recordTypeInvalid": "Wählen Sie Datensatztypen aus, die für diese Quelle verfügbar sind.",
         "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden.",
-        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn unter Einstellungen > Import/Export > Importe, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import."
+        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn unter Einstellungen > Import/Export > Importe, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import.",
+        "csvEmpty": "Diese Datei ist leer oder enthält keine Zeilen unter der Kopfzeile.",
+        "csvNoHeader": "Diese Datei hat keine Kopfzeile. Die erste Zeile muss die Spaltennamen enthalten.",
+        "csvColumnCount": "Zeile {{row}} hat eine falsche Spaltenanzahl: {{found}} statt {{expected}}.",
+        "csvUnclosedQuote": "Ein Anführungszeichen in Zeile {{row}} ist nicht richtig geschlossen.",
+        "csvEncoding": "Die Textkodierung dieser Datei konnte nicht gelesen werden. Speichern Sie sie als „CSV UTF-8“ und versuchen Sie es erneut."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -3504,7 +3509,10 @@
         "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
         "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen.",
-        "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}."
+        "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}.",
+        "ambiguousValue": "Der Wert in {{column}} kann eine Dezimalzahl oder Tausender bedeuten. Er wurde ausgelassen.",
+        "fileFormat": "So wurde die CSV-Datei gelesen: Textkodierung {{encoding}}, Spaltentrennzeichen {{delimiter}}, Dezimaltrennzeichen {{decimalMark}}",
+        "tab": "Tabulator"
       },
       "entities": {
         "organizations": "Organisationen",
@@ -3839,7 +3847,12 @@
         "sourcePullFailed": "Der Abruf konnte nicht abgeschlossen werden. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
         "sourcePullIncomplete": "Ein Teil der kopierten Daten war nicht mehr vorhanden und wurde daher nicht importiert. Versuchen Sie es erneut, um alles von Anfang an zu kopieren.",
         "pullProxyUnavailable": "Diese Installation leitet Migrationsverkehr über einen Proxy, der nicht erreichbar war. Bitten Sie Ihre Administration, ihn zu prüfen; das Quellsystem ist nicht die Ursache.",
-        "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
+        "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt.",
+        "csvEmpty": "Diese Datei ist leer oder enthält keine Zeilen unter der Kopfzeile.",
+        "csvNoHeader": "Diese Datei hat keine Kopfzeile. Die erste Zeile muss die Spaltennamen enthalten.",
+        "csvColumnCount": "Zeile {{row}} hat eine falsche Spaltenanzahl: {{found}} statt {{expected}}.",
+        "csvUnclosedQuote": "Ein Anführungszeichen in Zeile {{row}} ist nicht richtig geschlossen.",
+        "csvEncoding": "Die Textkodierung dieser Datei konnte nicht gelesen werden. Speichern Sie sie als „CSV UTF-8“ und versuchen Sie es erneut."
       },
       "pull": {
         "dialogTitle": "Migration starten",

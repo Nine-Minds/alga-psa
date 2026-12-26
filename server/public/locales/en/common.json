@@ -2577,6 +2577,39 @@
       "message": "Message"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Text encoding",
+      "delimiter": "Column separator",
+      "decimalMark": "Decimal mark",
+      "comma": "Comma (,)",
+      "semicolon": "Semicolon (;)",
+      "tab": "Tab",
+      "pipe": "Vertical bar (|)",
+      "decimalPoint": "Point (12.50)",
+      "decimalComma": "Comma (12,50)",
+      "detected": "{{name}} – detected",
+      "help": "Change these if letters look wrong or the columns do not match.",
+      "sample": "Example row:"
+    },
+    "unevenRows": {
+      "heading": "Rows with the wrong number of columns, which will be left out: {{rows}}",
+      "none": "No row has as many columns as the header row, so nothing can be imported. Check the column separator, or correct the file.",
+      "more": "…and {{rows}} more"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" can mean a decimal number or thousands, so it is not imported. Change the decimal mark, or correct the file.",
+      "unusableAmount": "{{column}}: \"{{value}}\" is not an amount that can be used, so it is not imported. Check the decimal mark, or correct the file.",
+      "ambiguousDate": "{{column}}: \"{{value}}\" does not say which number is the day and which the month, so it is not imported. Write it as 2026-12-24 or 24.12.2026."
+    },
+    "errors": {
+      "empty": "This file is empty or has no rows below its header row.",
+      "noHeader": "This file has no header row. The first row must hold the column names.",
+      "columnCount": "Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.",
+      "unclosedQuote": "A quotation mark in row {{row}} is not closed correctly.",
+      "encoding": "The text encoding of this file could not be read. Save it as \"CSV UTF-8\" and try again."
+    }
+  },
   "backTo": {
     "previous": "Back",
     "tickets": "Back to tickets",

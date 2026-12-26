@@ -83,6 +83,30 @@ describe('connectwise-psa-csv', () => {
     expect(hashes[0]).toBe(hashes[1]);
   });
 
+  it('reads hours and rates with the decimal mark of their file, and reports one with two meanings on its row', async () => {
+    const inputDir = join(workDir, 'decimal-commas');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'time_entries.csv'), [
+      'Time_RecID;SR_Service_RecID;Member_RecID;Time_Start_UTC;Hours_Actual',
+      '1;401;42;05.01.2026 10:00;1,25', '', '2;401;42;05.01.2026 11:00;1.234', '3;401;42;05.01.2026 12:00;one',
+    ].join('\n'));
+    await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID;Company_RecID;AGR_Name;Rate\n1;101;Support;20,25\n2;101;Backup;1.234\n');
+    const outputPath = join(workDir, 'decimal-commas.amp');
+    const { diagnostics } = await connectwisePsaCsvConnector.produce({ inputDir, outputPath, namespace: 'example', defaultCurrency: 'EUR' });
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('time_entries').map((row) => row.duration_minutes)).toEqual([75, null, null]);
+      expect(reader.allRows('contracts').map((row) => JSON.parse(String(row.extension_json)).rate_minor)).toEqual(['2025', undefined]);
+    } finally { reader.close(); }
+    expect(diagnostics?.filter(({ code }) => /AMBIGUOUS|INVALID/.test(code)).map(({ code, sourceRow, params }: any) => [code, sourceRow, params?.feed, params?.column])).toEqual(
+      expect.arrayContaining([
+        ['CSV_AMBIGUOUS_VALUE', 4, 'time_entries.csv', 'Hours_Actual'],
+        ['CSV_INVALID_NUMBER', 5, 'time_entries.csv', 'Hours_Actual'],
+        ['CSV_AMBIGUOUS_VALUE', 3, 'agreements.csv', 'Rate'],
+      ]),
+    );
+  });
+
   it('produces a conformant package from a directory of CSV exports', async () => {
     const outputPath = join(workDir, 'connectwise.amp');
     const { manifest, rowCounts } = await connectwisePsaCsvConnector.produce({

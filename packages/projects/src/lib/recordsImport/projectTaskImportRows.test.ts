@@ -2,7 +2,7 @@
 // 16 minutes and "0.25" fails the insert outright.
 import { describe, expect, it } from 'vitest';
 import type { ITaskImportRow } from '@alga-psa/types';
-import { groupRowsIntoPhases, validatePhaseTaskImportDataWithReferenceData } from './projectTaskImportRows';
+import { groupRowsIntoPhases, parseImportDate, parseImportNumber, readImportRowValues, validatePhaseTaskImportDataWithReferenceData } from './projectTaskImportRows';
 
 function row(overrides: Partial<ITaskImportRow>): ITaskImportRow {
   return { phase_name: 'Planning', task_name: 'Task', ...overrides };
@@ -88,5 +88,34 @@ describe('validatePhaseTaskImportDataWithReferenceData start_date', () => {
     expect(warnings[1]).toMatch(/Invalid date format for start_date/);
     expect(warnings[2]).toMatch(/is after due_date/);
     expect(response.validationResults.every((result) => result.isValid)).toBe(true);
+  });
+});
+
+describe('numbers and dates as people type them', () => {
+  const FORMATS = { semicolon: { delimiter: ';', decimalMark: 'comma' }, comma: { delimiter: ',', decimalMark: 'point' } } as const;
+
+  it('never cuts a number short', () => {
+    expect(['1.5', '2', '.5', '3.'].map(parseImportNumber)).toEqual([1.5, 2, 0.5, 3]);
+    expect(['1,5', '8h', '1.2.3', 'abc'].map(parseImportNumber)).toEqual([null, null, null, null]);
+  });
+
+  it('reads a date with points as day.month.year, and refuses a day that does not exist', () => {
+    expect(parseImportDate('03.04.2026')).toEqual(new Date('2026-04-03'));
+    expect(parseImportDate('31.02.2026')).toBeNull();
+    expect(parseImportDate('03.04.2026 2:30 PM')).toEqual(new Date(2026, 3, 3, 14, 30));
+    expect(parseImportDate('03.04.2026 14:30:00.000')).toEqual(new Date(2026, 3, 3, 14, 30));
+    expect(parseImportDate('03.04.2026 14:30+02:00')).toEqual(new Date('2026-04-03T12:30:00Z'));
+    expect(parseImportDate('03.04.2026 2 PM')).toBeNull();
+  });
+
+  it('leaves out only the values with two meanings, and slash dates only in semicolon files', () => {
+    const task = row({ task_name: 'T', estimated_hours: '1.234', start_date: '03/04/2026', due_date: '12-11-2026' });
+    const semicolon = readImportRowValues(task, FORMATS.semicolon);
+    expect(semicolon.row).toEqual(row({ task_name: 'T' }));
+    expect(semicolon.ambiguous.map(({ field }) => field)).toEqual(['estimated_hours', 'start_date', 'due_date']);
+    expect(readImportRowValues(task, FORMATS.comma)).toEqual({ row: task, ambiguous: [] });
+
+    const clear = row({ task_name: 'T', estimated_hours: '1,5', start_date: '04/04/2026', due_date: '12/24/2026' });
+    expect(readImportRowValues(clear, FORMATS.semicolon)).toEqual({ row: { ...clear, estimated_hours: '1.5' }, ambiguous: [] });
   });
 });

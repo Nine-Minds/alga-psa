@@ -3057,7 +3057,12 @@
         "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API.",
         "recordTypeInvalid": "Scegli i tipi di record disponibili per questa origine.",
         "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio.",
-        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra in Impostazioni > Importa/esporta > Importazioni per riprenderla o confermarla, poi avvii un’altra importazione."
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra in Impostazioni > Importa/esporta > Importazioni per riprenderla o confermarla, poi avvii un’altra importazione.",
+        "csvEmpty": "Questo file è vuoto o non ha righe sotto la riga di intestazione.",
+        "csvNoHeader": "Questo file non ha una riga di intestazione. La prima riga deve contenere i nomi delle colonne.",
+        "csvColumnCount": "La riga {{row}} ha un numero di colonne errato: {{found}} invece di {{expected}}.",
+        "csvUnclosedQuote": "Le virgolette nella riga {{row}} non sono chiuse correttamente.",
+        "csvEncoding": "Impossibile leggere la codifica del testo di questo file. Salvarlo come \"CSV UTF-8\" e riprovare."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -3504,7 +3509,10 @@
         "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
         "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso.",
-        "excludedReference": "I collegamenti in {{column}} sono stati rimossi perché il tipo di destinazione è stato escluso. Righe interessate: {{count}}."
+        "excludedReference": "I collegamenti in {{column}} sono stati rimossi perché il tipo di destinazione è stato escluso. Righe interessate: {{count}}.",
+        "ambiguousValue": "Il valore in {{column}} può indicare un numero decimale o migliaia. È stato omesso.",
+        "fileFormat": "Come è stato letto il file CSV: codifica del testo {{encoding}}, separatore di colonna {{delimiter}}, separatore decimale {{decimalMark}}",
+        "tab": "tabulazione"
       },
       "entities": {
         "organizations": "Organizzazioni",
@@ -3839,7 +3847,12 @@
         "sourcePullFailed": "Non è stato possibile completare il prelievo. Riprovare: riparte dal punto in cui si era fermato.",
         "sourcePullIncomplete": "Una parte dei dati copiati non è stata più trovata, quindi non è stata importata. Riprovare per copiarli dall’inizio.",
         "pullProxyUnavailable": "Questa installazione instrada il traffico di migrazione attraverso un proxy che non è stato raggiungibile. Chiedere all’amministrazione di verificarlo; il sistema di origine non è la causa.",
-        "pullProxyRefused": "Il proxy in uscita di questa installazione ha rifiutato la connessione. Chiedere all’amministrazione di controllarne le credenziali e le destinazioni consentite; le credenziali dell’origine non sono state rifiutate."
+        "pullProxyRefused": "Il proxy in uscita di questa installazione ha rifiutato la connessione. Chiedere all’amministrazione di controllarne le credenziali e le destinazioni consentite; le credenziali dell’origine non sono state rifiutate.",
+        "csvEmpty": "Questo file è vuoto o non ha righe sotto la riga di intestazione.",
+        "csvNoHeader": "Questo file non ha una riga di intestazione. La prima riga deve contenere i nomi delle colonne.",
+        "csvColumnCount": "La riga {{row}} ha un numero di colonne errato: {{found}} invece di {{expected}}.",
+        "csvUnclosedQuote": "Le virgolette nella riga {{row}} non sono chiuse correttamente.",
+        "csvEncoding": "Impossibile leggere la codifica del testo di questo file. Salvarlo come \"CSV UTF-8\" e riprovare."
       },
       "pull": {
         "dialogTitle": "Avvia una migrazione",

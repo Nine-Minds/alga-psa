@@ -40,7 +40,7 @@ export function sourceContainsPrices(job: Record<string, unknown>, originalName 
 
 // Persisted connector prose can quote the original rate or cost. Keep the
 // location and code for the translated warning, including on older jobs.
-const moneyWarnings = new Set(['CSV_MONEY_DROPPED', 'CSV_MISSING_CURRENCY', 'CSV_INVALID_MONEY']);
+const moneyWarnings = new Set(['CSV_MONEY_DROPPED', 'CSV_MISSING_CURRENCY', 'CSV_INVALID_MONEY', 'CSV_AMBIGUOUS_VALUE']);
 
 export async function visibleConversionNotes(user: Actor, notes: MigrationConversionNote[]) {
   if (!notes.some(note => moneyWarnings.has(note.code)) || await canReadPrices(user)) return notes;

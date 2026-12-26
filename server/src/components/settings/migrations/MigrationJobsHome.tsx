@@ -301,7 +301,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
   const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
-  const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
+  const [uploadError, setUploadError] = useState<(MigrationDisplayError & { file?: string }) | null>(null);
   const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
   // The Connect half: what the sources with a puller declare, the operator's
@@ -446,6 +446,12 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   const handleUpload = useCallback(async () => {
     if (selected.length === 0) return;
+    // Storage takes no file without bytes, so the converter never gets to say this one is empty.
+    const empty = selected.find((file) => file.size === 0 && file.name.toLowerCase().endsWith('.csv'));
+    if (empty) {
+      setUploadError({ ...migrationUploadErrorCopy('AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
+      return;
+    }
     if (maxFileSize !== null) {
       const tooLarge = selected.find((file) => file.size > maxFileSize);
       if (tooLarge) {
@@ -832,7 +838,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           {/* One error line for both halves of the dialog. */}
           {uploadError && (
             <Alert variant="destructive">
-              <AlertDescription>{migrationDisplayErrorMessage(uploadError, t)}</AlertDescription>
+              <AlertDescription>
+                {uploadError.file ? `${uploadError.file}: ` : ''}
+                {migrationDisplayErrorMessage(uploadError, t)}
+              </AlertDescription>
             </Alert>
           )}
         </div>
