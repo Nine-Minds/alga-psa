@@ -50223,7 +50223,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/workflows/tasks",
     "displayName": "List workflow tasks",
     "summary": "List workflow tasks",
-    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
     "tags": [
       "Workflow Tasks v1"
     ],

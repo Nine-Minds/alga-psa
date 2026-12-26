@@ -23,7 +23,8 @@ describe('activity priority tenant-scoped query contract', () => {
     expect(section).toContain('tenantScopedTable("priorities")');
     expect(section).toContain('tenantScopedTable("tickets")');
     expect(section).toContain('editProjectTask(trx, tenant, ');
-    expect(section).toContain('tenantScopedTable("workflow_tasks")');
+    expect(section).toContain('lockWorkflowTask(trx, tenant, ');
+    expect(section).not.toContain('tenantScopedTable("workflow_tasks")');
 
     expect(section).not.toMatch(/trx\("(priorities|tickets|project_tasks|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|update)/);
     expect(section).not.toContain('.where("tenant", tenant)');

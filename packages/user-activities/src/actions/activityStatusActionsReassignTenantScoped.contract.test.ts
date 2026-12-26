@@ -21,7 +21,8 @@ describe('activity reassignment tenant-scoped query contract', () => {
     expect(section).toContain('tenantScopedTable("schedule_entries")');
     expect(section).toContain('editProjectTask(trx, tenant, ');
     expect(section).toContain('tenantScopedTable("tickets")');
-    expect(section).toContain('tenantScopedTable("workflow_tasks")');
+    expect(section).toContain('reassignWorkflowTaskInTransaction(trx, tenant, ');
+    expect(section).not.toContain('tenantScopedTable("workflow_tasks")');
 
     expect(section).not.toMatch(/trx\("(schedule_entries|project_tasks|tickets|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|update|first)/);
     expect(section).not.toContain('.where("tenant", tenant)');

@@ -184,10 +184,17 @@ describe('workflow tenant facade roots', () => {
     for (const file of files) {
       const source = read(file);
 
-      expect(source, file).toContain('workflowTenantTable');
+      // Task actions reach workflow_tasks through the shared access module, checked below.
+      expect(source, file).toMatch(/workflowTenantTable|AuthorizedWorkflowTask/);
       expect(source, file).not.toMatch(directRootPattern);
       expect(source, file).not.toMatch(/\.where\(\{\s*tenant\s*:/);
     }
+
+    const accessSource = read('shared/workflow/persistence/workflowTaskAccess.ts');
+    expect(accessSource).toContain("tenantDb(conn, tenant).table('workflow_tasks')");
+    expect(accessSource).toContain("tenantDb(trx, tenant).table('workflow_tasks')");
+    expect(accessSource).not.toMatch(directRootPattern);
+    expect(accessSource).not.toMatch(/\.where\(\{\s*tenant\s*:/);
   });
 
   it('routes shared email workflow tenant roots through tenantDb', () => {

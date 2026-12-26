@@ -80,7 +80,7 @@ export function registerWorkflowTasksV1Routes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/workflows/tasks',
     summary: 'List workflow tasks',
     description:
-      'Returns the authenticated caller\'s workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.',
+      'Returns the authenticated caller\'s workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ListQuery },
@@ -109,7 +109,7 @@ export function registerWorkflowTasksV1Routes(registry: ApiOpenApiRegistry) {
     responses: {
       200: { description: 'Workflow task detail including the resolved form schema.', schema: DetailResponse },
       401: { description: 'Authentication required.', schema: ApiError },
-      404: { description: 'Task not found (or workflow tasks unavailable on this build).', schema: ApiError },
+      404: { description: 'Task not found or not accessible to the caller (or workflow tasks unavailable on this build).', schema: ApiError },
       500: { description: 'Unexpected failure resolving the task.', schema: ApiError },
     },
     extensions,
@@ -131,7 +131,7 @@ export function registerWorkflowTasksV1Routes(registry: ApiOpenApiRegistry) {
     responses: {
       200: { description: 'Task claimed.', schema: ActionResponse },
       401: { description: 'Authentication required.', schema: ApiError },
-      404: { description: 'Task not found (or workflow tasks unavailable on this build).', schema: ApiError },
+      404: { description: 'Task not found or not accessible to the caller (or workflow tasks unavailable on this build).', schema: ApiError },
       409: { description: 'Task already claimed by another user or not in a claimable state.', schema: ApiError },
       500: { description: 'Unexpected failure claiming the task.', schema: ApiError },
     },
@@ -154,8 +154,8 @@ export function registerWorkflowTasksV1Routes(registry: ApiOpenApiRegistry) {
     responses: {
       200: { description: 'Task released.', schema: ActionResponse },
       401: { description: 'Authentication required.', schema: ApiError },
-      404: { description: 'Task not found (or workflow tasks unavailable on this build).', schema: ApiError },
-      409: { description: 'Task is not claimed by the caller.', schema: ApiError },
+      404: { description: 'Task not found or not accessible to the caller (or workflow tasks unavailable on this build).', schema: ApiError },
+      409: { description: 'Task is not claimed, or is claimed by another user.', schema: ApiError },
       500: { description: 'Unexpected failure releasing the task.', schema: ApiError },
     },
     extensions,
@@ -178,8 +178,8 @@ export function registerWorkflowTasksV1Routes(registry: ApiOpenApiRegistry) {
       200: { description: 'Task completed.', schema: ActionResponse },
       400: { description: 'Form validation failed; schema errors are returned in `error.details`.', schema: ApiError },
       401: { description: 'Authentication required.', schema: ApiError },
-      404: { description: 'Task not found (or workflow tasks unavailable on this build).', schema: ApiError },
-      409: { description: 'Task is not in a completable state for the caller.', schema: ApiError },
+      404: { description: 'Task not found or not accessible to the caller (or workflow tasks unavailable on this build).', schema: ApiError },
+      409: { description: 'Task is already completed or otherwise closed.', schema: ApiError },
       500: { description: 'Unexpected failure completing the task.', schema: ApiError },
     },
     extensions,

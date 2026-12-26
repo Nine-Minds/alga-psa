@@ -284,18 +284,20 @@ const WorkflowTaskModel = {
   },
   
   /**
-   * Update task status
+   * Update task status, only while it is still `expectedStatus`. False means it is not.
+   * Releasing to PENDING clears the claim.
    */
   updateTaskStatus: async (
     knex: Knex,
     tenant: string,
     taskId: string,
     status: WorkflowTaskStatus,
+    expectedStatus: WorkflowTaskStatus,
     userId?: string
   ): Promise<boolean> => {
     try {
       const now = new Date().toISOString();
-      const updates: Partial<IWorkflowTask> = {
+      const updates: Record<string, unknown> = {
         status,
         updated_at: now
       };
@@ -304,14 +306,18 @@ const WorkflowTaskModel = {
       if (status === WorkflowTaskStatus.CLAIMED) {
         updates.claimed_at = now;
         updates.claimed_by = userId;
+      } else if (status === WorkflowTaskStatus.PENDING) {
+        updates.claimed_at = null;
+        updates.claimed_by = null;
       } else if (status === WorkflowTaskStatus.COMPLETED) {
         updates.completed_at = now;
-        // updates.completed_by = userId;
+        updates.completed_by = userId;
       }
       
       const result = await workflowTasks(knex, tenant)
         .where({
           task_id: taskId,
+          status: expectedStatus,
         })
         .update(updates);
 
@@ -450,13 +456,15 @@ const WorkflowTaskModel = {
   },
   
   /**
-   * Complete a task with response data
+   * Complete a task with response data, only while it is still `expectedStatus`.
+   * False means it is not.
    */
   completeTask: async (
     knex: Knex,
     tenant: string,
     taskId: string,
     responseData: Record<string, any>,
+    expectedStatus: WorkflowTaskStatus,
     userId?: string
   ): Promise<boolean> => {
     try {
@@ -465,12 +473,13 @@ const WorkflowTaskModel = {
       const result = await workflowTasks(knex, tenant)
         .where({
           task_id: taskId,
+          status: expectedStatus,
         })
         .update({
           status: WorkflowTaskStatus.COMPLETED,
           response_data: responseData,
           completed_at: now,
-          // completed_by: userId,
+          completed_by: userId,
           updated_at: now
         });
 
@@ -478,7 +487,7 @@ const WorkflowTaskModel = {
         await publishWorkflowTaskSearchEvent('WORKFLOW_TASK_UPDATED', tenant, taskId, {
           userId,
           status: WorkflowTaskStatus.COMPLETED,
-          changedFields: ['status', 'response_data', 'completed_at'],
+          changedFields: ['status', 'response_data', 'completed_at', 'completed_by'],
         });
       }
       

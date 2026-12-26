@@ -26,7 +26,7 @@ import { resolveWorkflowTaskAuthContext, classifyWorkflowTaskError } from '../..
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { tenant, user } = await resolveWorkflowTaskAuthContext(req);
+    const { tenant, user, viaPrincipalUserId } = await resolveWorkflowTaskAuthContext(req);
 
     if (!workflowTasksFeatureEnabled) {
       throw new NotFoundError('Workflow tasks are not available');
@@ -35,11 +35,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const body = completeWorkflowTaskSchema.parse(await req.json().catch(() => ({})));
 
     const result = await runWithTenant(tenant, () =>
-      completeWorkflowTaskForApi(user, tenant, {
-        taskId: id,
-        formData: body.formData,
-        comments: body.comments,
-      }),
+      completeWorkflowTaskForApi(
+        user,
+        tenant,
+        { taskId: id, formData: body.formData, comments: body.comments },
+        viaPrincipalUserId,
+      ),
     );
 
     return createSuccessResponse(result);

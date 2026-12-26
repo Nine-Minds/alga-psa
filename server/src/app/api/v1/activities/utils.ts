@@ -23,6 +23,8 @@ import {
 export interface ActivityAuthContext {
   tenant: string;
   user: IUserWithRoles;
+  /** Set when a principal acts as `user` through an API key. */
+  viaPrincipalUserId?: string;
 }
 
 /**
@@ -43,7 +45,11 @@ export async function resolveActivityAuthContext(req: NextRequest): Promise<Acti
   if (apiKey) {
     const apiRequest = await authenticateApiKeyRequest(req);
     const ctx = apiRequest.context;
-    return { tenant: ctx.tenant, user: ctx.user as unknown as IUserWithRoles };
+    return {
+      tenant: ctx.tenant,
+      user: ctx.user as unknown as IUserWithRoles,
+      ...(ctx.viaPrincipalUserId ? { viaPrincipalUserId: ctx.viaPrincipalUserId } : {}),
+    };
   }
 
   throw new UnauthorizedError('Authentication required');

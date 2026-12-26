@@ -19,8 +19,7 @@ import {
 } from "@alga-psa/user-activities/actions";
 import {
   cancelWorkflowTask,
-  reassignWorkflowTask,
-  submitTaskForm
+  reassignWorkflowTask
 } from "@alga-psa/user-activities/actions";
 import { markAsReadAction } from "@alga-psa/notifications/actions";
 import { handleError } from '@alga-psa/ui/lib/errorHandling';

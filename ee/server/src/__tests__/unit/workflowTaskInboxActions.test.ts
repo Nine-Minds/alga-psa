@@ -29,6 +29,7 @@ vi.mock('@alga-psa/auth', () => ({
       {
         user_id: state.userId,
         tenant: state.tenantId,
+        user_type: 'internal',
         roles: [{ role_id: 'role-1' }],
       },
       { tenant: state.tenantId },
@@ -40,7 +41,9 @@ vi.mock('@shared/task-inbox', () => ({
   getFormRegistry: state.getFormRegistry,
 }));
 
-vi.mock('@alga-psa/workflows/persistence', () => ({
+// The access rule stays real; only the model's writes and reads are stubbed.
+vi.mock('@alga-psa/workflows/persistence', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@alga-psa/workflows/persistence')),
   WorkflowTaskModel: {
     getTaskById: state.getTaskById,
     completeTask: state.completeTask,
@@ -94,13 +97,16 @@ describe('workflow task inbox actions', () => {
       task_definition_id: 'tenant-definition-1',
       form_id: 'tenant-form-1',
     };
-    state.execute.mockResolvedValue(taskDefinition);
-    state.getTaskById.mockResolvedValue({
+    const task = {
       task_id: 'task-1',
       task_definition_type: 'tenant',
       tenant_task_definition_id: taskDefinition.task_definition_id,
       status: 'pending',
-    });
+      assigned_users: [state.userId],
+    };
+    state.execute.mockImplementation((query: { sql: string }) =>
+      Promise.resolve(query.sql.includes('from "workflow_tasks"') ? task : taskDefinition));
+    state.completeTask.mockResolvedValue(true);
 
     const result = await submitTaskForm({
       taskId: 'task-1',
@@ -115,6 +121,7 @@ describe('workflow task inbox actions', () => {
       state.tenantId,
       'task-1',
       { approved: true, __comments: 'looks good' },
+      'pending',
       state.userId
     );
     expect(state.addTaskHistory).toHaveBeenCalledWith(
@@ -201,11 +208,12 @@ describe('workflow task inbox actions', () => {
   });
 
   it('dismisses pending tasks via the workflow persistence surface and revalidates the inbox route', async () => {
-    state.getTaskById.mockResolvedValue({
+    state.execute.mockResolvedValue({
       task_id: 'task-9',
       status: 'pending',
       claimed_by: null,
     });
+    state.completeTask.mockResolvedValue(true);
 
     const result = await dismissTask('task-9');
 
@@ -219,6 +227,7 @@ describe('workflow task inbox actions', () => {
         dismissedBy: state.userId,
         reason: 'dismissed_by_user',
       }),
+      'pending',
       state.userId
     );
     expect(state.addTaskHistory).toHaveBeenCalledWith(
