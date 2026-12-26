@@ -667,6 +667,11 @@ mobileAppLinks:
   appleTeamId: ""
   androidCertFingerprints: ""
 
+# Additional environment variables for the server container, as Kubernetes env
+# entries. Use for settings that differ between hosted regions, for example
+# RESEND_DEFAULT_REGION.
+extraEnv: []
+
 # Hosted Environment Configuration
 # Used for cloud-hosted environments (different from dev environments)
 hostedEnv:
