@@ -15,6 +15,7 @@ import {
   saveYeastarPbxCredentials,
   saveYeastarWebhookSecret,
   setTelephonyAutoCreateTickets,
+  setTelephonyAutoTicketDirections,
   setTelephonyProviderEnabled,
   setYeastarExtensionUser,
   syncYeastarExtensions,
@@ -22,6 +23,7 @@ import {
 } from '../../../../actions/integrations/telephonyActions';
 import type { YeastarCardState } from '../../../../actions/integrations/telephonyActions';
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
+import { AutoTicketCallKinds } from './AutoTicketCallKinds';
 
 type TFn = ReturnType<typeof useTranslation>['t'];
 type RunBusy = (fn: () => Promise<void>) => Promise<void>;
@@ -193,7 +195,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
           id="yeastar-pbx-client-secret"
           type="password"
           autoComplete="new-password"
-          label={t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client Secret' })}
+          label={t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client secret' })}
           value={clientSecret}
           disabled={!canManage || busy}
           onChange={(event) => setClientSecret(event.target.value)}
@@ -201,7 +203,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
       ) : (
         <div className="flex items-center gap-2">
           <span className="font-medium text-foreground/80">
-            {t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client Secret' })}
+            {t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client secret' })}
           </span>
           <code id="yeastar-pbx-client-secret-masked" className="rounded bg-muted px-2 py-1">••••••••</code>
           <Button
@@ -559,6 +561,12 @@ export function YeastarIntegrationSettings() {
       await load();
     });
 
+  const saveAutoTicketKinds = (directions: string[]) =>
+    runBusy(async () => {
+      resultError(await setTelephonyAutoTicketDirections({ provider: 'yeastar', directions }), setError);
+      await load();
+    });
+
   return (
     <div className="space-y-6" id="yeastar-integration-settings">
       <SectionError id="yeastar-state-error" error={stateError} />
@@ -599,6 +607,15 @@ export function YeastarIntegrationSettings() {
               onCheckedChange={(checked) => void toggleAutoTicket(checked)}
             />
           </div>
+
+          {Boolean(state.autoCreateTickets) && (
+            <AutoTicketCallKinds
+              idPrefix="yeastar"
+              directions={state.autoTicketDirections ?? null}
+              disabled={!canManage || busy || !isActive}
+              onChange={(directions) => void saveAutoTicketKinds(directions)}
+            />
+          )}
         </CardContent>
 
         <CardFooter>

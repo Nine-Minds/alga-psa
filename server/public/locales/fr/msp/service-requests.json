@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Retour aux demandes de service",
     "loading": "Chargement de l'éditeur de définition…",
     "notFound": "Définition de demande de service introuvable.",
     "currentState": "État actuel : {{state}}",
@@ -105,7 +104,9 @@
         "text": "Consignes",
         "callout": "Encadré",
         "divider": "Séparateur",
-        "rating": "Évaluation"
+        "lookup": "Recherche",
+        "rating": "Évaluation",
+        "equipment": "Équipement"
       },
       "visibility": {
         "title": "Afficher quand…",
@@ -170,7 +171,7 @@
         "urgencyPlaceholder": "Sélectionner une urgence",
         "priorityCalculated": "Priorité (calculée)",
         "selectImpactAndUrgency": "Sélectionner l'impact et l'urgence",
-        "priorityFormula": "{{label}} (Impact {{impact}} x Urgence {{urgency}})",
+        "priorityFormula": "{{label}} (impact {{impact}} x urgence {{urgency}})",
         "ticketSubject": "Objet du ticket",
         "ticketSubjectHelp": "Les réponses sont insérées lors de l'envoi de la demande. Laissez vide pour utiliser la première réponse.",
         "insertField": "Insérer un champ",
@@ -291,18 +292,18 @@
         "visibilityProvider": "Fournisseur de visibilité"
       },
       "itilImpact": {
-        "1": "1 - Élevé (Fonction critique de l'entreprise affectée)",
-        "2": "2 - Moyen-Élevé (Fonction importante affectée)",
-        "3": "3 - Moyen (Fonction mineure affectée)",
-        "4": "4 - Moyen-Faible (Impact minimal)",
-        "5": "5 - Faible (Aucun impact sur l'entreprise)"
+        "1": "1 - Élevé (fonction critique de l'entreprise affectée)",
+        "2": "2 - Moyen-élevé (fonction importante affectée)",
+        "3": "3 - Moyen (fonction mineure affectée)",
+        "4": "4 - Moyen-faible (impact minimal)",
+        "5": "5 - Faible (aucun impact sur l'entreprise)"
       },
       "itilUrgency": {
-        "1": "1 - Élevée (Le travail ne peut pas continuer)",
-        "2": "2 - Moyenne-Élevée (Travail gravement entravé)",
-        "3": "3 - Moyenne (Travail poursuivi avec des limitations)",
-        "4": "4 - Moyenne-Faible (Désagrément mineur)",
-        "5": "5 - Faible (Travail poursuivi normalement)"
+        "1": "1 - Élevée (le travail ne peut pas continuer)",
+        "2": "2 - Moyenne-élevée (travail gravement entravé)",
+        "3": "3 - Moyenne (travail poursuivi avec des limitations)",
+        "4": "4 - Moyenne-faible (désagrément mineur)",
+        "5": "5 - Faible (travail poursuivi normalement)"
       }
     },
     "publishSection": {
@@ -417,7 +418,11 @@
           "failed": "Échec",
           "no_op": "Aucun changement"
         }
-      }
+      },
+      "answersTitle": "Réponses soumises",
+      "noResponse": "Aucune réponse",
+      "unnamedAttachment": "Pièce jointe",
+      "lookupUnavailable": "(n'est plus disponible)"
     },
     "answerMapping": {
       "title": "Correspondance des réponses",
@@ -595,7 +600,8 @@
         "choices": "Choix",
         "datesAndNumbers": "Dates et nombres",
         "files": "Fichiers",
-        "layout": "Mise en page"
+        "layout": "Mise en page",
+        "data": "Données"
       }
     },
     "saveStatus": {
@@ -636,7 +642,8 @@
       "validationChip": "La réponse est vérifiée",
       "datePlaceholder": "Choisir une date",
       "emptyHint": "Il n'y a encore rien ici. Ajoutez la première question depuis l'onglet Ajouter, à gauche.",
-      "showTemplates": "Afficher les modèles"
+      "showTemplates": "Afficher les modèles",
+      "unsupportedField": "Cette question n'est pas disponible."
     },
     "outline": {
       "empty": "Le formulaire est encore vide.",
@@ -712,8 +719,14 @@
       "divider": {
         "description": "Une ligne entre les éléments"
       },
+      "lookup": {
+        "description": "Une personne choisie dans une liste d'enregistrements"
+      },
       "rating": {
         "description": "Une note sur une échelle, en émojis, étoiles ou chiffres"
+      },
+      "equipment": {
+        "description": "Un des actifs ou produits demandables du client"
       }
     },
     "inspector": {
@@ -818,6 +831,21 @@
       "renameBreaksTemplates": "L’objet ou la description du ticket fait encore référence à « {{key}} ». Mettez-le à jour sur la page de la demande.",
       "renameKeyEmpty": "Une clé de réponse ne peut pas être vide. La clé précédente reste en place.",
       "renameKeyTaken": "Une autre question utilise déjà la clé de réponse « {{key}} ». La clé précédente reste en place.",
+      "lookup": {
+        "title": "Recherche",
+        "help": "Les choix sont les personnes enregistrées, déterminées pour chaque demandeur à l'ouverture du formulaire.",
+        "entity": "Rechercher",
+        "entities": {
+          "contact": "Contact",
+          "user": "Utilisateur MSP"
+        },
+        "scope": "Les options proviennent de",
+        "scopes": {
+          "requester-client": "Client du demandeur",
+          "tenant": "Tout l'espace de travail"
+        }
+      },
+      "unsupportedType": "Type de champ non pris en charge « {{type}} ». Supprimez ce champ et ajoutez-le à nouveau avant de publier.",
       "rating": {
         "title": "Évaluation",
         "description": "L'échelle sur laquelle cette question est notée. Ses symboles et son libellé sont aussi ceux de l'e-mail d'invitation.",
@@ -874,7 +902,8 @@
         "minDate": "Choisissez le {{minDate}} ou après.",
         "maxDate": "Choisissez le {{maxDate}} ou avant.",
         "minSelected": "Choisissez-en au moins {{minSelected}}.",
-        "maxSelected": "Choisissez-en {{maxSelected}} au maximum."
+        "maxSelected": "Choisissez-en {{maxSelected}} au maximum.",
+        "equipment": "Cet article n'est plus disponible à la demande."
       }
     },
     "templates": {

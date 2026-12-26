@@ -91,7 +91,9 @@
       "views": {
         "month": "Månad",
         "week": "Vecka",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Arbetsvecka"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Upptagen",
       "close": "Stäng",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Läs in fler bokningar"
   },
   "weeklyEvent": {
     "actions": {
@@ -197,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Tillbaka till listan",
       "title": "Förfrågans detaljer",
       "section": {
         "requestInformation": "Information om förfrågan"
@@ -412,15 +414,15 @@
       },
       "actions": {
         "save": "Spara bokningsbara tider",
-        "retry": "Försök igen",
-        "saving": "Sparar…"
+        "retry": "Försök igen"
       },
       "feedback": {
         "selectUserError": "Välj en användare",
         "saveSuccess": "Bokningsbara tider har sparats",
         "saveError": "Det gick inte att spara de bokningsbara tiderna",
         "deleteSuccess": "Användarens tillgänglighet har raderats",
-        "deleteError": "Det gick inte att radera användarens tillgänglighet"
+        "deleteError": "Det gick inte att radera användarens tillgänglighet",
+        "loadError": "Det gick inte att läsa in bokningsbara tider"
       },
       "deleteDialog": {
         "title": "Radera användarens tillgänglighet",
@@ -573,8 +575,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Spara",
-        "saving": "Sparar…",
         "verify": "Verifiera",
         "verifying": "Verifierar…",
         "openRunbook": "Öppna konfigurationsanvisningar"
@@ -640,7 +640,6 @@
     "actions": {
       "cancel": "Avbryt",
       "close": "Stäng",
-      "save": "Spara",
       "delete": "Radera post"
     },
     "workItem": {
@@ -841,9 +840,7 @@
       "description": "Ledig/upptagen visar bara när du är upptagen. Visa detaljer visar dina poster, utom de privata. Redigera låter dem dessutom lägga till och ändra poster för dig."
     },
     "actions": {
-      "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "save": "Spara"
+      "cancel": "Avbryt"
     },
     "settings": {
       "title": "Kalenderdelning",

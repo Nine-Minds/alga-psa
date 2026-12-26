@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const publishEvent = vi.hoisted(() => vi.fn(async () => undefined));
+const afterCommit = vi.hoisted(() => [] as Array<() => Promise<void>>);
 const publishWorkflowEvent = vi.hoisted(() => vi.fn(async () => undefined));
 
 const row = { user_id: 'u1', task_id: 'task1', note: 'old', project_id: 'p1', task_name: 'T' };
@@ -16,7 +17,14 @@ function chain(): any {
 
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
-  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ isTransaction: true }),
+  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => {
+    const result = await fn({ isTransaction: true });
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    for (const hook of afterCommit.splice(0)) await hook();
+    return result;
+  },
+  registerAfterCommit: (_trx: unknown, hook: () => Promise<void>) => { afterCommit.push(hook); },
   tenantDb: () => ({ table: () => chain(), tenantJoin: () => undefined }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent, publishWorkflowEvent }));
@@ -33,7 +41,7 @@ afterEach(() => {
 });
 
 describe('task comment update routes publication through the comment-event registry', () => {
-  it('publishes both native events, in order, when no contributor is registered', async () => {
+  it('publishes both native events after the commit, in order, when no contributor is registered', async () => {
     await updateTaskCommentWithDb({} as any, 't1', user, 'c1', { note: 'new' });
     expect(publishWorkflowEvent).toHaveBeenCalledTimes(1);
     expect(publishEvent).toHaveBeenCalledTimes(1);

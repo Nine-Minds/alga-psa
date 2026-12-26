@@ -34,6 +34,7 @@ import { dispatchPaymentEvent } from '@ee/lib/stripe/paymentEventRegistry.js';
 import { coManagedUpgradeClosure } from '@alga-psa/co-managed';
 import { upgradeCoManagedWorkspaceWithHostedSubscription } from '../../db/co-managed-hosted-upgrade.js';
 import { seedBoundaryFixture } from '../../../../../server/src/test/integration/coManagedArchiveBoundaryCases';
+import { insertBoundStripeCustomer } from '../../../../../server/test-utils/stripeCustomerFixtures';
 
 let migrationsDir: string;
 const SECRET = 'sk_test_l8b_emulator';
@@ -105,7 +106,7 @@ describe('independent upgrade against the Stripe emulator and a real database', 
     if (!await db.schema.hasTable('stripe_customers')) {
       for (const f of ['ee/server/migrations/20251014120000_create_stripe_integration_tables.cjs', 'ee/server/migrations/20260305200000_add_base_item_to_stripe_subscriptions.cjs',
         'ee/server/migrations/20260309200000_add_billing_interval_to_stripe_subscriptions.cjs', 'ee/server/migrations/20260309100000_add_fk_stripe_base_price_id.cjs',
-        'server/migrations/20261027090100_add_stripe_subscription_item_id.cjs']) await root(`../../../../../${f}`).up(db);
+        'server/migrations/20261027090100_add_stripe_subscription_item_id.cjs', 'ee/server/migrations/20261031090000_create_stripe_customer_bindings.cjs']) await root(`../../../../../${f}`).up(db);
     }
     let found = await db('tenants as t').join('co_management_relationships as r', 't.tenant', 'r.tenant')
       .where({ 't.product_code': 'co_managed', 'r.state': 'active' }).first('t.tenant', 't.email');
@@ -150,6 +151,7 @@ describe('independent upgrade against the Stripe emulator and a real database', 
     await db('co_managed_upgrade_purchases').where('tenant', tenant).delete();
     await db('stripe_subscriptions').where('tenant', tenant).delete();
     await db('stripe_customers').where('tenant', tenant).delete();
+    await db('stripe_customer_bindings').where('tenant', tenant).delete();
     await db('tenants').where('tenant', tenant).update({ product_code: 'co_managed' });
     await db('co_management_relationships').where({ tenant, relationship_id: relationship.relationship_id })
       .update({ state: 'active', ended_at: null, revision: relationship.revision });
@@ -170,7 +172,7 @@ describe('independent upgrade against the Stripe emulator and a real database', 
   async function startPurchase(operationId: string) {
     await reset();
     const customer = await createIndependentPsaStripeClient(SECRET).customers.create({ email: customerEmail, name: 'Boundary Customer', metadata: { tenant_id: tenant } });
-    await db('stripe_customers').insert({ tenant, stripe_customer_external_id: customer.id, email: customerEmail, name: 'Boundary Customer', metadata: { tenant_id: tenant } });
+    await insertBoundStripeCustomer(db, { tenant, stripe_customer_external_id: customer.id, email: customerEmail, name: 'Boundary Customer', metadata: { tenant_id: tenant } });
     const result = await purchaseCoManagedIndependentPsa(db, actor(), { operationId, quantity: 3, interval: 'month' },
       { stripe: client(), publishableKey: 'pk_test_l8b', priceId, returnBaseUrl: 'https://localhost:3000' });
     const purchase = await db('co_managed_upgrade_purchases').where('operation_id', operationId).first();
@@ -179,6 +181,25 @@ describe('independent upgrade against the Stripe emulator and a real database', 
 
   it('routes the clients through the emulator only when the override env says so', async () => {
     expect((await createIndependentPsaStripeClient(SECRET).prices.retrieve(priceId)).unit_amount).toBe(2900);
+  });
+
+  it('records a newly created billing customer with its global owner binding (the mapping FK requires it)', async () => {
+    await reset();
+    const operationId = uuid(1101);
+    // The emulator has no customer search endpoint; an empty search is the first-purchase case, so the
+    // real create path below runs against the emulator.
+    const real = client();
+    const customers = Object.assign(Object.create(real.customers), { search: () => (async function* () {})() });
+    const stripe = Object.assign(Object.create(real), { customers });
+    const result = await purchaseCoManagedIndependentPsa(db, actor(), { operationId, quantity: 3, interval: 'month' },
+      { stripe, publishableKey: 'pk_test_l8b', priceId, returnBaseUrl: 'https://localhost:3000' });
+    expect(result.kind).toBe('checkout');
+    const purchase = await db('co_managed_upgrade_purchases').where('operation_id', operationId).first();
+    expect(purchase.customer_id).toMatch(/^cus_/);
+    expect(await db('stripe_customers').where('tenant', tenant).select('stripe_customer_external_id'))
+      .toEqual([{ stripe_customer_external_id: purchase.customer_id }]);
+    expect(await db('stripe_customer_bindings').where('stripe_customer_external_id', purchase.customer_id).select('tenant'))
+      .toEqual([{ tenant }]);
   });
 
   it('happy path: purchase row + emulator checkout -> signed webhook through the registry -> paid -> one upgrade -> idempotent retry', async () => {

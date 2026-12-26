@@ -93,6 +93,10 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'asset', action: 'read', msp: true, client: false, description: 'View assets, maintenance, custody and audits. Documents linked to an asset are hidden without it.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'asset', action: 'update', msp: true, client: false, description: 'Edit assets, run maintenance, custody and audits, link assets to tickets, upload asset documents, and refresh or run RMM actions', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
 
+  { resource: 'asset_checkout', action: 'approve', msp: true, client: false, description: 'Approve or reject requested asset, license, and accessory checkouts for other users', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager'] } },
+  // Client-facing, deliberately narrower than `asset:read` (which would unhide asset-linked documents etc. in the portal): gates only the portal "My equipment" actions.
+  { resource: 'asset_checkout', action: 'read', msp: false, client: true, description: 'See the equipment, licenses and accessories checked out to you, and accept or decline them, in the client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin', 'client:Finance', 'client:User'] } },
+
   { resource: 'billing', action: 'create', msp: true, client: false, description: 'Create contracts, quotes, manual invoices, service categories and tax rates, and email invoices to clients', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
   { resource: 'billing', action: 'create', msp: false, client: true, description: 'Create billing entries in client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin'] } },
   { resource: 'billing', action: 'delete', msp: true, client: false, description: 'Delete contracts, quotes, layouts, service categories and tax rates, and reverse recurring invoices', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
@@ -268,6 +272,15 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'reports', action: 'delete', msp: true, client: false, description: 'Delete reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
   { resource: 'reports', action: 'read', msp: true, client: false, description: 'Read reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'reports', action: 'update', msp: true, client: false, description: 'Update reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
+
+  // Client-portal reports. Deliberately granted to NO role by default — not even
+  // client:Admin: each report is off until the MSP turns it on for a portal role
+  // (Settings > Roles, Client Portal view). The empty `defaultGrants` is the
+  // switch: synchronization provisions the permission row and no role_permissions
+  // row, so a tenant that upgrades gains the option, never the exposure.
+  { resource: 'warranty_report', action: 'read', msp: false, client: true, description: 'See the Warranty expiry report in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'audit_report', action: 'read', msp: false, client: true, description: 'See site audits the MSP has shared, in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'service_summary_report', action: 'read', msp: false, client: true, description: 'See the Service summary report in the client portal', products: ['psa'], defaultGrants: {} },
 
   { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 

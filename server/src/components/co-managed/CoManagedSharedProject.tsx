@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import Link from 'next/link';
 import type { IProjectTask } from '@alga-psa/types';
 import ProjectPage from '@alga-psa/projects/components/ProjectPage';
 import { ProjectDataSourceProvider } from '@alga-psa/projects/context/ProjectDataSourceContext';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   editCoManagedProjectTaskAction, getCoManagedProjectTaskSnapshotAction, getCoManagedSharedProjectScreenAction,
@@ -70,11 +70,10 @@ export default function CoManagedSharedProject({ customerTenant, relationshipId,
 
   if (state.status === 'loading') return <p id="co-managed-shared-project-loading" role="status" className="p-6 text-sm">{t('coManaged.loading')}</p>;
   if (state.status === 'missing') {
-    return <div id="co-managed-shared-project-missing" className="min-w-0 space-y-3 p-6">
-      <Alert variant="destructive"><AlertDescription>
+    return <div id="co-managed-shared-project-missing" className="flex min-w-0 items-start gap-3 p-6">
+      <BackNav id="co-managed-shared-project-back" href={BACK_HREF} backTo="sharedTasks" />
+      <Alert variant="destructive" className="min-w-0 flex-1"><AlertDescription>
         {t('coManaged.sharedTasks.projectNotFound', { defaultValue: 'This project is not available. It may no longer be shared with you.' })}</AlertDescription></Alert>
-      <Link id="co-managed-shared-project-back" href={BACK_HREF} className="text-sm text-[rgb(var(--color-primary-700))] hover:underline">
-        {t('coManaged.sharedTasks.back', { defaultValue: 'Back to Shared Tasks' })}</Link>
     </div>;
   }
   return <div id="co-managed-shared-project">

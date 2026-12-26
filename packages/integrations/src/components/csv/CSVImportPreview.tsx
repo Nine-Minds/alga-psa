@@ -62,8 +62,8 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
         <FileText className="h-5 w-5 text-muted-foreground" />
         <h4 className="font-medium">
           {importResult
-            ? t('integrations.csv.preview.importResults', { defaultValue: 'Import Results' })
-            : t('integrations.csv.preview.validationResults', { defaultValue: 'Validation Results' })}
+            ? t('integrations.csv.preview.importResults', { defaultValue: 'Import results' })
+            : t('integrations.csv.preview.validationResults', { defaultValue: 'Validation results' })}
         </h4>
       </div>
 
@@ -71,41 +71,41 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-card p-3 rounded-lg border">
           <div className="text-2xl font-bold">{validation.stats.totalRows}</div>
-          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.totalRows', { defaultValue: 'Total Rows' })}</div>
+          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.totalRows', { defaultValue: 'Total rows' })}</div>
         </div>
         <div className="bg-card p-3 rounded-lg border">
           <div className="text-2xl font-bold text-green-600">{validation.stats.validRows}</div>
-          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.validRows', { defaultValue: 'Valid Rows' })}</div>
+          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.validRows', { defaultValue: 'Valid rows' })}</div>
         </div>
         <div className="bg-card p-3 rounded-lg border">
           <div className="text-2xl font-bold text-blue-600">{validation.stats.matchedInvoices}</div>
-          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.matchedInvoices', { defaultValue: 'Matched Invoices' })}</div>
+          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.matchedInvoices', { defaultValue: 'Matched invoices' })}</div>
         </div>
         <div className="bg-card p-3 rounded-lg border">
           <div className="text-2xl font-bold">{validation.stats.uniqueInvoices}</div>
-          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.uniqueInvoices', { defaultValue: 'Unique Invoices' })}</div>
+          <div className="text-sm text-muted-foreground">{t('integrations.csv.preview.stats.uniqueInvoices', { defaultValue: 'Unique invoices' })}</div>
         </div>
       </div>
 
       {/* Import Summary (if available) */}
       {importResult && (
         <div className="bg-card p-4 rounded-lg border space-y-2">
-          <h5 className="font-medium">{t('integrations.csv.preview.importSummary.title', { defaultValue: 'Import Summary' })}</h5>
+          <h5 className="font-medium">{t('integrations.csv.preview.importSummary.title', { defaultValue: 'Import summary' })}</h5>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
             <div>
-              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.successfulUpdates', { defaultValue: 'Successful Updates:' })}</span>{' '}
+              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.successfulUpdates', { defaultValue: 'Successful updates:' })}</span>{' '}
               <span className="font-medium text-green-600">{importResult.summary.successfulUpdates}</span>
             </div>
             <div>
-              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.failedUpdates', { defaultValue: 'Failed Updates:' })}</span>{' '}
+              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.failedUpdates', { defaultValue: 'Failed updates:' })}</span>{' '}
               <span className="font-medium text-red-600">{importResult.summary.failedUpdates}</span>
             </div>
             <div>
-              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.originalTax', { defaultValue: 'Original Tax:' })}</span>{' '}
+              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.originalTax', { defaultValue: 'Original tax:' })}</span>{' '}
               <span className="font-medium">{formatCurrency(importResult.summary.totalOriginalTax)}</span>
             </div>
             <div>
-              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.importedTax', { defaultValue: 'Imported Tax:' })}</span>{' '}
+              <span className="text-muted-foreground">{t('integrations.csv.preview.importSummary.importedTax', { defaultValue: 'Imported tax:' })}</span>{' '}
               <span className="font-medium">{formatCurrency(importResult.summary.totalImportedTax)}</span>
             </div>
             <div>
@@ -125,11 +125,11 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
           valid={validation.structureValid}
         />
         <StatusBadge
-          label={t('integrations.csv.preview.status.rowData', { defaultValue: 'Row Data' })}
+          label={t('integrations.csv.preview.status.rowData', { defaultValue: 'Row data' })}
           valid={validation.rowsValid}
         />
         <StatusBadge
-          label={t('integrations.csv.preview.status.databaseMatch', { defaultValue: 'Database Match' })}
+          label={t('integrations.csv.preview.status.databaseMatch', { defaultValue: 'Database match' })}
           valid={validation.databaseValid}
         />
       </div>
@@ -189,7 +189,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-blue-600">
             <AlertTriangle className="h-4 w-4" />
-            <span className="font-medium">{t('integrations.csv.preview.duplicates.title', { defaultValue: 'Duplicate Invoices ({{count}})', count: validation.stats.duplicateInvoices.length })}</span>
+            <span className="font-medium">{t('integrations.csv.preview.duplicates.title', { defaultValue: 'Duplicate invoices ({{count}})', count: validation.stats.duplicateInvoices.length })}</span>
           </div>
           <Alert variant="info">
             <AlertDescription>

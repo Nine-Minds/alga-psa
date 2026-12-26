@@ -1,11 +1,11 @@
 {
   "management": {
-    "title": "Service Requests",
+    "title": "Service requests",
     "description": "Manage draft, published, and archived service request definitions.",
     "showArchived": "Show archived",
     "showArchivedWithCount": "Show archived ({{count}})",
-    "createBlank": "Create Blank",
-    "startFromExample": "Start from Example",
+    "createBlank": "Create blank",
+    "startFromExample": "Start from example",
     "loading": "Loading service requests…",
     "columns": {
       "name": "Name",
@@ -24,18 +24,17 @@
     "lifecycleLabels": {
       "published": "Published",
       "archived": "Archived",
-      "draftChanges": "Draft Changes",
+      "draftChanges": "Draft changes",
       "draft": "Draft"
     },
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Back to Service Requests",
     "loading": "Loading definition editor…",
     "notFound": "Service request definition not found.",
     "currentState": "Current state: {{state}}",
-    "saveDraft": "Save Draft",
-    "createDraft": "Create Draft",
+    "saveDraft": "Save draft",
+    "createDraft": "Create draft",
     "publish": "Publish",
     "publishing": "Publishing…",
     "basics": {
@@ -46,19 +45,19 @@
       "noIconSelected": "No icon selected",
       "description": "Description",
       "category": "Category",
-      "sortOrder": "Sort Order",
-      "save": "Save Basics",
+      "sortOrder": "Sort order",
+      "save": "Save basics",
       "uncategorized": "Uncategorized"
     },
     "preview": {
       "title": "Preview",
       "badge": "Live preview",
-      "cardSubheading": "Catalog Card",
-      "formSubheading": "Request Form"
+      "cardSubheading": "Catalog card",
+      "formSubheading": "Request form"
     },
     "linkage": {
       "title": "Linkage",
-      "linkedService": "Linked Service",
+      "linkedService": "Linked service",
       "searchPlaceholder": "Search service catalog",
       "search": "Search",
       "clear": "Clear",
@@ -68,18 +67,18 @@
     },
     "form": {
       "title": "Form",
-      "authorFields": "Author Fields",
-      "fieldType": "Field Type",
-      "addField": "Add Field",
+      "authorFields": "Author fields",
+      "fieldType": "Field type",
+      "addField": "Add field",
       "noFields": "No fields configured.",
-      "preview": "Rendered Form Preview",
+      "preview": "Rendered form preview",
       "label": "Label",
-      "helpText": "Help Text",
+      "helpText": "Help text",
       "required": "Required",
-      "defaultValue": "Default Value",
+      "defaultValue": "Default value",
       "options": "Options (one per line: value:label)",
-      "moveUp": "Move Up",
-      "moveDown": "Move Down",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
       "remove": "Remove",
       "selectOption": "Select an option",
       "checkboxDefaults": {
@@ -105,7 +104,9 @@
         "text": "Instructions",
         "callout": "Highlighted note",
         "divider": "Divider",
-        "rating": "Rating"
+        "lookup": "Lookup",
+        "rating": "Rating",
+        "equipment": "Equipment"
       },
       "visibility": {
         "title": "Show when…",
@@ -148,54 +149,54 @@
     },
     "execution": {
       "title": "Execution",
-      "executionProvider": "Execution Provider",
-      "formBehaviorProvider": "Form Behavior Provider",
-      "visibilityProvider": "Visibility Provider",
+      "executionProvider": "Execution provider",
+      "formBehaviorProvider": "Form behavior provider",
+      "visibilityProvider": "Visibility provider",
       "providerDisplay": "{{displayName}} ({{executionMode}})",
       "ticketRouting": {
-        "title": "Ticket Routing Configuration",
+        "title": "Ticket routing configuration",
         "board": "Board",
-        "boardPlaceholder": "Select Board",
+        "boardPlaceholder": "Select board",
         "status": "Status",
-        "statusPlaceholder": "Select Status",
-        "assignedUser": "Assigned User",
+        "statusPlaceholder": "Select status",
+        "assignedUser": "Assigned user",
         "assignedUserPlaceholder": "Not assigned",
         "category": "Category",
         "categoryPlaceholder": "Select category",
         "priority": "Priority",
-        "priorityPlaceholder": "Select Priority",
+        "priorityPlaceholder": "Select priority",
         "impact": "Impact",
-        "impactPlaceholder": "Select Impact",
+        "impactPlaceholder": "Select impact",
         "urgency": "Urgency",
-        "urgencyPlaceholder": "Select Urgency",
-        "priorityCalculated": "Priority (Calculated)",
+        "urgencyPlaceholder": "Select urgency",
+        "priorityCalculated": "Priority (calculated)",
         "selectImpactAndUrgency": "Select impact and urgency",
-        "priorityFormula": "{{label}} (Impact {{impact}} x Urgency {{urgency}})",
+        "priorityFormula": "{{label}} (impact {{impact}} x urgency {{urgency}})",
         "ticketSubject": "Ticket subject",
         "ticketSubjectHelp": "Answers are filled in when the request is submitted. Leave blank to use the first answer.",
         "insertField": "Insert field",
         "noInsertableFields": "This form has no fields to insert yet.",
         "unknownFields": "Unknown field: {{fields}}",
         "unknownFieldsBlocked": "Fix the unknown fields in the ticket subject or description prefix before saving.",
-        "descriptionPrefix": "Description Prefix",
-        "save": "Save Ticket Routing"
+        "descriptionPrefix": "Description prefix",
+        "save": "Save ticket routing"
       },
       "storeOnly": {
-        "title": "Store Only",
+        "title": "Store only",
         "description": "Completed submissions are retained with their answers and attachments in request history. No support ticket is created."
       },
       "workflow": {
-        "title": "Workflow Configuration",
+        "title": "Workflow configuration",
         "workflowId": "Workflow ID",
         "workflowIdPlaceholder": "workflow-id",
-        "inputMapping": "Workflow Input Mapping (JSON object)",
+        "inputMapping": "Workflow input mapping (JSON object)",
         "inputMappingExample": "Example: {\"requestedBy\":\"payload.request_title\",\"ticketReference\":\"ticketId\"}",
-        "save": "Save Workflow Settings"
+        "save": "Save workflow settings"
       },
       "advanced": {
         "title": "Show or hide fields (advanced)",
-        "config": "Form Behavior Config (JSON object)",
-        "save": "Save Form Behavior Config",
+        "config": "Form behavior config (JSON object)",
+        "save": "Save form behavior config",
         "help": {
           "whatItIs": "This panel stores field visibility and prefilled values as JSON. “Show when…” on each field is the normal way to set up visibility. Use this panel for bulk edits and for contextDefaults, which have no other editor.",
           "ruleShapeTitle": "Visibility rules",
@@ -285,35 +286,35 @@
         }
       },
       "fields": {
-        "executionProvider": "Execution Provider",
-        "executionConfig": "Execution Config",
-        "formBehaviorProvider": "Form Behavior Provider",
-        "visibilityProvider": "Visibility Provider"
+        "executionProvider": "Execution provider",
+        "executionConfig": "Execution config",
+        "formBehaviorProvider": "Form behavior provider",
+        "visibilityProvider": "Visibility provider"
       },
       "itilImpact": {
-        "1": "1 - High (Critical business function affected)",
-        "2": "2 - Medium-High (Important function affected)",
-        "3": "3 - Medium (Minor function affected)",
-        "4": "4 - Medium-Low (Minimal impact)",
-        "5": "5 - Low (No business impact)"
+        "1": "1 - High (critical business function affected)",
+        "2": "2 - Medium-high (important function affected)",
+        "3": "3 - Medium (minor function affected)",
+        "4": "4 - Medium-low (minimal impact)",
+        "5": "5 - Low (no business impact)"
       },
       "itilUrgency": {
-        "1": "1 - High (Work cannot continue)",
-        "2": "2 - Medium-High (Work severely impaired)",
-        "3": "3 - Medium (Work continues with limitations)",
-        "4": "4 - Medium-Low (Minor inconvenience)",
-        "5": "5 - Low (Work continues normally)"
+        "1": "1 - High (work cannot continue)",
+        "2": "2 - Medium-high (work severely impaired)",
+        "3": "3 - Medium (work continues with limitations)",
+        "4": "4 - Medium-low (minor inconvenience)",
+        "5": "5 - Low (work continues normally)"
       }
     },
     "publishSection": {
       "title": "Publish",
-      "currentDraftState": "Current Draft State",
-      "lastPublishedVersion": "Last Published Version",
+      "currentDraftState": "Current draft state",
+      "lastPublishedVersion": "Last published version",
       "versionPrefix": "v{{number}}",
       "neverPublished": "Never published",
-      "publishedAt": "Published At",
-      "draftUpdatedAt": "Draft Updated At",
-      "validationTitle": "Publish Validation",
+      "publishedAt": "Published at",
+      "draftUpdatedAt": "Draft updated at",
+      "validationTitle": "Publish validation",
       "validationPassed": "Publish validation passed.",
       "errors": {
         "nameRequired": "Name is required",
@@ -330,10 +331,10 @@
     "submissions": {
       "title": "Submissions",
       "empty": "No submissions yet for this definition.",
-      "viewDetail": "View Detail",
+      "viewDetail": "View detail",
       "cancel": "Cancel request",
       "delete": "Delete",
-      "detailTitle": "Submission Detail",
+      "detailTitle": "Submission detail",
       "submissionId": "Submission ID",
       "status": "Status",
       "statuses": {
@@ -342,16 +343,16 @@
         "failed": "Failed",
         "cancelled": "Cancelled"
       },
-      "requesterUser": "Requester User",
+      "requesterUser": "Requester user",
       "client": "Client",
       "contact": "Contact",
-      "ticketReference": "Ticket Reference",
-      "workflowReference": "Workflow Reference",
-      "executionError": "Execution Error",
+      "ticketReference": "Ticket reference",
+      "workflowReference": "Workflow reference",
+      "executionError": "Execution error",
       "submittedAtStatus": "{{date}} · {{status}}",
       "loadingTicket": "Loading…",
       "ticketLoadError": "Failed to load ticket details.",
-      "formVersion": "Form Version",
+      "formVersion": "Form version",
       "formVersionValue": "Version {{version}}",
       "historyTitle": "History",
       "historyEmpty": "No history recorded for this submission.",
@@ -377,7 +378,7 @@
       "mapping": {
         "title": "Answer mapping",
         "description": "Apply the published answer mapping to update the account and its assets from this submission. The original response is never changed.",
-        "noPublishedMapping": "No published answer mapping for this definition. Publish one in the Answer Mapping section above.",
+        "noPublishedMapping": "No published answer mapping for this definition. Publish one in the Answer mapping section above.",
         "preview": "Dry run",
         "previewing": "Running dry run…",
         "apply": "Apply mapping",
@@ -417,10 +418,14 @@
           "failed": "Failed",
           "no_op": "No changes"
         }
-      }
+      },
+      "answersTitle": "Submitted answers",
+      "noResponse": "No response",
+      "unnamedAttachment": "Attachment",
+      "lookupUnavailable": "(no longer available)"
     },
     "answerMapping": {
-      "title": "Answer Mapping",
+      "title": "Answer mapping",
       "description": "Map questions to account and asset fields. Applying a submission updates only the mapped fields and never changes the stored answers.",
       "loading": "Loading mapping…",
       "noQuestions": "Add form fields before mapping answers.",
@@ -506,8 +511,8 @@
     "delete": "Delete"
   },
   "icons": {
-    "file-text": "General Request",
-    "user-plus": "New User",
+    "file-text": "General request",
+    "user-plus": "New user",
     "user-minus": "Offboarding",
     "shield-check": "Security",
     "key-round": "Access",
@@ -521,7 +526,7 @@
     "app-window": "Software",
     "mail": "Email",
     "phone": "Phone",
-    "folder-open": "Shared Files",
+    "folder-open": "Shared files",
     "badge-help": "Help",
     "clear": "Clear icon"
   },
@@ -560,7 +565,7 @@
       "createFromExampleFailed": "Failed to create from example",
       "saveDraftFailed": "Failed to save draft",
       "publishFailed": "Failed to publish definition",
-      "publishBlockedByValidation": "Can't publish yet — please fix the {{count}} validation issue(s) listed in the Publish Validation section below.",
+      "publishBlockedByValidation": "Can't publish yet — please fix the {{count}} validation issue(s) listed in the Publish validation section below.",
       "basicsUpdateFailed": "Failed to update basics",
       "addFieldFailed": "Failed to add form field",
       "executionProviderUpdateFailed": "Failed to update execution provider",
@@ -595,7 +600,8 @@
         "choices": "Choices",
         "datesAndNumbers": "Dates and numbers",
         "files": "Files",
-        "layout": "Layout"
+        "layout": "Layout",
+        "data": "Data"
       }
     },
     "saveStatus": {
@@ -636,7 +642,8 @@
       "validationChip": "The answer is checked",
       "datePlaceholder": "Pick a date",
       "emptyHint": "Nothing here yet. Add your first question from the Add tab on the left.",
-      "showTemplates": "Show templates"
+      "showTemplates": "Show templates",
+      "unsupportedField": "This question is not available."
     },
     "outline": {
       "empty": "Nothing on the form yet.",
@@ -712,8 +719,14 @@
       "divider": {
         "description": "A line between elements"
       },
+      "lookup": {
+        "description": "A person chosen from a list of records"
+      },
       "rating": {
         "description": "A score on a scale, shown as emoji, stars or numbers"
+      },
+      "equipment": {
+        "description": "One of the client's requestable assets or products"
       }
     },
     "inspector": {
@@ -818,6 +831,21 @@
       "renameBreaksTemplates": "The ticket subject or description still refers to \"{{key}}\". Update it on the request page.",
       "renameKeyEmpty": "An answer key cannot be blank. The previous key is still in use.",
       "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use.",
+      "lookup": {
+        "title": "Lookup",
+        "help": "The choices are the people on record, worked out for each requester when the form opens.",
+        "entity": "Look up",
+        "entities": {
+          "contact": "Contact",
+          "user": "MSP user"
+        },
+        "scope": "Options come from",
+        "scopes": {
+          "requester-client": "Requester's client",
+          "tenant": "Entire workspace"
+        }
+      },
+      "unsupportedType": "Unsupported field type \"{{type}}\". Remove this field and add it again before publishing.",
       "rating": {
         "title": "Rating",
         "description": "The scale this question is answered on. Its marks and wording are also what the invitation email shows.",
@@ -874,7 +902,8 @@
         "minDate": "Pick {{minDate}} or later.",
         "maxDate": "Pick {{maxDate}} or earlier.",
         "minSelected": "Pick at least {{minSelected}}.",
-        "maxSelected": "Pick {{maxSelected}} at most."
+        "maxSelected": "Pick {{maxSelected}} at most.",
+        "equipment": "This item is no longer available to request."
       }
     },
     "templates": {

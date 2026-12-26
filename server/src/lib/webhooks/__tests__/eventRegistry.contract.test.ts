@@ -71,8 +71,8 @@ describe('webhook event registry contract', () => {
         ),
       ),
     );
-    expect(registryNames.filter((n) => n.startsWith('ticket.'))).toHaveLength(7);
-    expect(registryNames.filter((n) => n.startsWith('project.'))).toHaveLength(11);
+    expect(registryNames.filter((n) => n.startsWith('ticket.'))).toHaveLength(11);
+    expect(registryNames.filter((n) => n.startsWith('project.'))).toHaveLength(16);
     expect(registryNames.filter((n) => n.startsWith('quote.'))).toEqual(sorted([
       'quote.sent', 'quote.viewed', 'quote.approved', 'quote.accepted', 'quote.rejected',
       'quote.expired', 'quote.converted', 'quote.conversion_reverted', 'quote.superseded', 'quote.cancelled',
@@ -80,8 +80,11 @@ describe('webhook event registry contract', () => {
     expect(registryNames.filter((n) => n.startsWith('asset.'))).toEqual(sorted([
       'asset.created', 'asset.updated', 'asset.deleted', 'asset.checked_out', 'asset.checked_in',
     ]));
-    expect(registryNames.filter((n) => n.startsWith('checkout.'))).toEqual([]);
-    expect(registryNames).toHaveLength(45);
+    expect(registryNames.filter((n) => n.startsWith('checkout.'))).toEqual(sorted([
+      'checkout.overdue', 'checkout.requested', 'checkout.approved', 'checkout.rejected', 'checkout.checkin_requested',
+      'checkout.accepted', 'checkout.declined',
+    ]));
+    expect(registryNames).toHaveLength(61);
   });
 
   it('no *.archived alias exists', () => {

@@ -40,9 +40,9 @@ const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
 const BILLING_METHOD_OPTIONS: Array<{ value: 'fixed' | 'hourly' | 'usage'; labelKey: string; defaultLabel: string }> = [
-  { value: 'fixed', labelKey: 'services.hourlyPreset.billingMethod.fixed', defaultLabel: 'Fixed Price' },
+  { value: 'fixed', labelKey: 'services.hourlyPreset.billingMethod.fixed', defaultLabel: 'Fixed price' },
   { value: 'hourly', labelKey: 'services.hourlyPreset.billingMethod.hourly', defaultLabel: 'Hourly' },
-  { value: 'usage', labelKey: 'services.hourlyPreset.billingMethod.usage', defaultLabel: 'Usage Based' }
+  { value: 'usage', labelKey: 'services.hourlyPreset.billingMethod.usage', defaultLabel: 'Usage based' }
 ];
 
 interface HourlyContractLinePresetServicesListProps {
@@ -54,7 +54,7 @@ interface PresetServiceWithBucket extends IContractLinePresetService {
   service_name?: string;
   service_type_name?: string;
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
-  default_rate?: number;
+  default_rate?: number | null;
   bucket_overlay?: BucketOverlayInput | null;
 }
 
@@ -113,7 +113,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
 
         return {
           ...presetService,
-          service_name: serviceDetails?.service_name || t('services.hourlyPreset.unknownService', { defaultValue: 'Unknown Service' }),
+          service_name: serviceDetails?.service_name || t('services.hourlyPreset.unknownService', { defaultValue: 'Unknown service' }),
           service_type_name: serviceDetails?.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }),
           billing_method: serviceDetails?.billing_method,
           default_rate: serviceDetails?.default_rate,
@@ -229,7 +229,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
         tenant: '',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-        service_name: service?.service_name || t('services.hourlyPreset.unknownService', { defaultValue: 'Unknown Service' }),
+        service_name: service?.service_name || t('services.hourlyPreset.unknownService', { defaultValue: 'Unknown service' }),
         service_type_name: service?.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }),
         billing_method: service?.billing_method,
         default_rate: service?.default_rate,
@@ -318,7 +318,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
         <Alert variant="warning" className="mb-4">
           <AlertDescription>
             {t('services.hourlyPreset.unsavedChanges.banner', {
-              defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+              defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
             })}
           </AlertDescription>
         </Alert>
@@ -354,7 +354,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                         <h4 className="font-medium">{service.service_name}</h4>
                         <p className="text-sm text-muted-foreground">
                           {t('services.hourlyPreset.serviceMetadata', {
-                            defaultValue: 'Service Type: {{type}} | Method: {{method}}',
+                            defaultValue: 'Service type: {{type}} | Method: {{method}}',
                             type: service.service_type_name,
                             method: BILLING_METHOD_OPTIONS.find(opt => opt.value === service.billing_method)
                               ? t(BILLING_METHOD_OPTIONS.find(opt => opt.value === service.billing_method)!.labelKey, {
@@ -393,7 +393,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                     {/* Hourly Rate */}
                     <div className="flex items-center gap-2 mb-3">
                       <label className="text-sm font-medium w-24">
-                        {t('services.hourlyPreset.hourlyRateLabel', { defaultValue: 'Hourly Rate:' })}
+                        {t('services.hourlyPreset.hourlyRateLabel', { defaultValue: 'Hourly rate:' })}
                       </label>
                       <span className="text-muted-foreground">{symbol()}</span>
                       <Input
@@ -437,7 +437,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
           <div className="mt-6 border-t pt-4">
             <h4 className="text-md font-medium mb-2">
               {t('services.hourlyPreset.addServicesHeading', {
-                defaultValue: 'Add Services to Contract Line Preset',
+                defaultValue: 'Add services to contract line preset',
               })}
             </h4>
             {servicesAvailableToAdd.length === 0 ? (
@@ -479,7 +479,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                             <span>{service.service_name}</span>
                             <span className="text-xs text-muted-foreground">
                               {t('services.hourlyPreset.serviceToAddMetadata', {
-                                defaultValue: 'Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}}',
+                                defaultValue: 'Service type: {{type}} | Method: {{method}} | Default rate: {{rate}}',
                                 type: serviceTypeName,
                                 method: billingMethod,
                                 rate: money(Number(service.default_rate)),
@@ -499,7 +499,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   {t('services.hourlyPreset.addSelectedServices', {
-                    defaultValue: 'Add Selected ({{count}}) Services',
+                    defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
                   })}
                 </Button>
@@ -524,10 +524,10 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
             >
               <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                 {isSaving
-                  ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                  ? t('common:actions.saving')
                   : hasUnsavedChanges
-                    ? t('common.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                    : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                    ? `${t('common:actions.saveChanges')} *`
+                    : t('common:actions.saveChanges')}
               </span>
               {!isSaving && <Save className="ml-2 h-4 w-4" />}
             </Button>
@@ -541,16 +541,16 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
         onClose={handleNavigateAwayDismiss}
         onConfirm={handleNavigateAwayConfirm}
         title={t('services.hourlyPreset.unsavedChanges.dialogTitle', {
-          defaultValue: 'Unsaved Changes',
+          defaultValue: 'Unsaved changes',
         })}
         message={t('services.hourlyPreset.unsavedChanges.dialogMessage', {
           defaultValue: 'You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.',
         })}
         confirmLabel={t('services.hourlyPreset.unsavedChanges.confirmLabel', {
-          defaultValue: 'Leave Page',
+          defaultValue: 'Leave page',
         })}
         cancelLabel={t('services.hourlyPreset.unsavedChanges.cancelLabel', {
-          defaultValue: 'Stay on Page',
+          defaultValue: 'Stay on page',
         })}
       />
     </div>

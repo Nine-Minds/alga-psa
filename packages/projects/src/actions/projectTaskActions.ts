@@ -1,5 +1,7 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { Knex } from 'knex';
@@ -14,6 +16,7 @@ import { publishEvent as publishEventNow, publishWorkflowEvent as publishWorkflo
 import type {
   DependencyType,
   ICustomTaskType,
+  IProject,
   IProjectPhase,
   IProjectStatusMapping,
   IProjectTask,
@@ -43,33 +46,34 @@ import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from
 import { omit } from 'lodash';
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
 import {
-    createTaskSchema,
+    createTaskInputSchema,
     updateTaskSchema,
     createChecklistItemSchema,
-    updateChecklistItemSchema
+    updateChecklistItemSchema,
+    updateTaskDependencySchema,
 } from '../schemas/project.schemas';
 import { OrderingService } from '../lib/orderingUtils';
-import { buildProjectTaskWebhookChanges } from '../lib/projectTaskWebhookChanges';
+import {
+    assignProjectTask,
+    createProjectTask,
+    deleteProjectTasks,
+    moveProjectTaskStatus,
+    moveProjectTaskToPhase,
+    reorderProjectTask,
+    reorderProjectTasksByWbs,
+    type NewProjectTask,
+    type ProjectTaskActor,
+} from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { repairTaskOrderKeys } from '../services/projectOrderingService';
 import {
-  buildProjectTaskAssignedPayload,
-  buildProjectTaskCompletedPayload,
-  buildProjectTaskCreatedPayload,
   buildProjectTaskDependencyBlockedPayload,
   buildProjectTaskDependencyUnblockedPayload,
-  buildProjectTaskStatusChangedPayload,
-  buildProjectTaskUpdatedPayload,
   buildProjectTaskAdditionalAgentAssignedPayload,
 } from '@alga-psa/workflow-streams';
-import {
-  assertProjectMutationAllowed,
-  assertProjectReadAllowed,
-  createProjectMutationAuthorizer,
-  createProjectReadAuthorizer,
-} from '../lib/projectReadAuthorization';
-import { createProjectReadDecider } from '../lib/projectReadAuthorization';
+import { createProjectMutationAuthorizer, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWriteAllowedOnProject, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import {
@@ -104,6 +108,7 @@ const EXPECTED_PROJECT_TASK_ERROR_PREFIXES = [
     'Target project has no status mappings after default mapping bootstrap',
     'Target phase not found',
     'Target status not found',
+    'Target status not associated',
     'Task not found',
     'Task reorder neighbor must belong to the same phase and status',
     'Team lead not found',
@@ -120,7 +125,8 @@ function projectTaskActionErrorFrom(error: unknown): ProjectTaskActionError | nu
             return actionError('Task not found');
         }
         if (error.message.includes('Permission denied')) {
-            return permissionError(error.message);
+            const descriptionPermission = /description|Description|Cannot edit this (project|task)|Cannot read the saved task/.test(error.message);
+            return permissionError(error.message, descriptionPermission ? 'projects:errors.permissions.descriptionImages' : undefined);
         }
         if (EXPECTED_PROJECT_TASK_ERROR_PREFIXES.some((message) => error.message.startsWith(message))) {
             return actionError(error.message);
@@ -232,36 +238,62 @@ function projectTaskDependencyTaskQuery(
     taskColumn: 'predecessor_task_id' | 'successor_task_id'
 ): Knex.QueryBuilder {
     const query = tenantScopedTable(trx, 'project_task_dependencies as ptd', tenant);
-    tenantDb(trx, tenant).tenantJoin(query, 'project_tasks as pt', `ptd.${taskColumn}`, 'pt.task_id', { type: 'left' });
+    const db = tenantDb(trx, tenant);
+    db.tenantJoin(query, 'project_tasks as pt', `ptd.${taskColumn}`, 'pt.task_id', { type: 'left' });
+    db.tenantJoin(query, 'project_phases as dep_phase', 'pt.phase_id', 'dep_phase.phase_id', { type: 'left' });
     return query;
 }
 
-// Helper functions for workflow events
-async function resolveProjectStatusInfo(
-  trx: Knex.Transaction,
-  tenant: string,
-  projectStatusMappingId: string
-): Promise<{ status: string; isClosed: boolean }> {
-  const query = tenantScopedTable(trx, 'project_status_mappings as psm', tenant);
-  tenantDb(trx, tenant).tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-  tenantDb(trx, tenant).tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-  const row = await query
-    .where({ 'psm.project_status_mapping_id': projectStatusMappingId })
-    .select(
-      trx.raw(
-        'COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as status_name'
-      ),
-      trx.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed')
-    )
-    .first<{ status_name: string; is_closed: boolean }>();
-
-  if (!row) {
-    return { status: projectStatusMappingId, isClosed: false };
-  }
-
-  return { status: row.status_name, isClosed: Boolean(row.is_closed) };
+async function projectDependencyEndpointsForDisplay<T extends Record<string, any>>(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    rows: T[],
+    endpoint: 'predecessor' | 'successor',
+    nameField: string,
+    wbsField: string,
+): Promise<T[]> {
+    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
+    const decisions = new Map<string, Awaited<ReturnType<typeof authorizeProjectRead>>>();
+    const visible: T[] = [];
+    for (const row of rows) {
+        const taskId = row[`${endpoint}_task_id`];
+        const projectId = typeof taskId === 'string' ? await resolveProjectIdForTask(trx, tenant, taskId) : null;
+        if (!projectId) continue;
+        let decision = decisions.get(projectId);
+        if (!decision) {
+            const project = await ProjectModel.getById(trx, tenant, projectId);
+            decision = project ? await authorizeProjectRead(project) : { allowed: false, redactedFields: [], governed: false };
+            decisions.set(projectId, decision);
+        }
+        if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) continue;
+        const hideName = isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_tasks', 'task_name');
+        const hideWbs = isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_tasks', 'wbs_code');
+        const hideTaskType = isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_tasks', 'task_type_key');
+        const nestedField = `${endpoint}_task`;
+        const nested = row[nestedField];
+        visible.push({
+            ...row,
+            [nameField]: hideName ? '' : row[nameField],
+            [wbsField]: hideWbs ? '' : row[wbsField],
+            [`${endpoint}_task_type_key`]: hideTaskType ? '' : row[`${endpoint}_task_type_key`],
+            ...(nested && typeof nested === 'object' ? {
+                [nestedField]: {
+                    ...nested,
+                    task_name: hideName ? '' : nested.task_name,
+                    wbs_code: hideWbs ? '' : nested.wbs_code,
+                    task_type_key: hideTaskType ? '' : nested.task_type_key,
+                },
+            } : {}),
+        });
+    }
+    return visible;
 }
 
+/** Whoever is acting, as the task events name them. */
+function taskActor(user: IUser): NonNullable<ProjectTaskActor> {
+  return { userId: user.user_id, name: [user.first_name, user.last_name].filter(Boolean).join(' ') || undefined };
+}
 
 // LEVERAGE: pattern project-effective-status-scope — shared task choices must preserve this phase-over-project fallback rule.
 async function getEffectiveProjectStatusMappings(
@@ -544,12 +576,112 @@ async function assertProjectReadAllowedById(
         throw new Error('Project not found');
     }
 
-    const decide = await createProjectReadDecider(trx, tenant, user);
-    const decision = await decide(project);
+    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
+    const decision = await authorizeProjectRead(project);
     if (!decision.allowed) {
         throw new Error('Permission denied: Cannot read project');
     }
     return { redactedFields: decision.redactedFields, governed: decision.governed };
+}
+
+/** Resolve clean read and effective update decisions for every parent touched by a task write. */
+async function assertTaskMutationAllowed(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectIds: readonly string[],
+    taskFields: readonly string[],
+    checklistFields: readonly string[],
+): Promise<void> {
+    await assertProjectMutationAllowed(trx, tenant, user, projectIds, [
+        { resource: 'project_tasks', fields: taskFields },
+        { resource: 'task_checklist_items', fields: checklistFields },
+    ]);
+}
+
+type ProjectMutationResource = 'project_tasks' | 'task_checklist_items' | 'project_ticket_links' | 'task_resources' | 'project_status_mappings' | 'project_task_dependencies' | 'tag_mappings';
+
+type ProjectMutationWrite = { resource: ProjectMutationResource; fields: readonly string[] };
+
+/** Throws unless the caller may read the project; returns the loaded project. */
+async function assertProjectReadAllowed(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectId: string
+): Promise<IProject> {
+    const project = await ProjectModel.getById(trx, tenant, projectId);
+    if (!project) {
+        throw new Error('Project not found');
+    }
+    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
+    const decision = await authorizeProjectRead(project);
+    if (!decision.allowed) {
+        throw new Error('Permission denied: Cannot read project');
+    }
+    return project;
+}
+
+/** Resolve and enforce effective update access for every project owning persisted child writes. */
+async function assertProjectMutationAllowed(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectRef: string | readonly string[],
+    actionOrWrites: 'read' | 'update' | 'delete' | readonly ProjectMutationWrite[] = 'update',
+): Promise<void> {
+    const projectIds = Array.isArray(projectRef) ? projectRef : [projectRef as string];
+    const uniqueProjectIds = [...new Set(projectIds)];
+    const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';
+    const writes: readonly ProjectMutationWrite[] = Array.isArray(actionOrWrites) ? actionOrWrites : [];
+    const authorizeRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
+    const authorizeAction = action === 'update' || action === 'delete'
+        ? await createProjectReadAuthorizer(trx, tenant, user, action)
+        : authorizeRead;
+    for (const projectId of uniqueProjectIds) {
+        const project = await ProjectModel.getById(trx, tenant, projectId);
+        if (!project) throw new Error('Project not found');
+        const readDecision = await authorizeRead(project);
+        if (!readDecision.allowed) {
+            throw new Error('Permission denied: Cannot read project');
+        }
+        if (action !== 'read') {
+            const decision = await authorizeAction(project);
+            const redactedFields = [
+                ...(readDecision.redactedFields ?? []),
+                ...(decision.redactedFields ?? []),
+            ];
+            if (!decision.allowed || isWholeProjectRedacted(redactedFields)) {
+                throw new Error(`Permission denied: Cannot ${action} project`);
+            }
+            for (const write of writes) {
+                assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);
+            }
+        }
+    }
+}
+
+async function getTenantTask(
+    trx: Knex.Transaction,
+    tenant: string,
+    taskId: string,
+): Promise<Pick<IProjectTask, 'task_id' | 'phase_id'> | null> {
+    const task = await tenantScopedTable(trx, 'project_tasks', tenant)
+        .where({ task_id: taskId })
+        .first() as Pick<IProjectTask, 'task_id' | 'phase_id'> | undefined;
+    return task ?? null;
+}
+
+function checklistMutationFields(
+    existingItems: readonly Partial<ITaskChecklistItem>[],
+    insertedItems: readonly Partial<ITaskChecklistItem>[],
+): string[] {
+    const fields = [
+        ...existingItems.flatMap((item) => Object.keys(item)),
+        ...insertedItems.flatMap((item) => Object.keys(item)),
+    ];
+    if (insertedItems.length > 0) fields.push('checklist_item_id', 'task_id', 'tenant', 'created_at', 'updated_at');
+    return fields;
 }
 
 async function resolveProjectIdForPhase(
@@ -638,14 +770,17 @@ export const updateTaskWithChecklist = withAuth(async (
     user,
     { tenant },
     taskId: string,
-    taskData: Partial<IProjectTask>
+    taskData: Partial<IProjectTask>,
+    descriptionUpload?: TaskDescriptionUploadScope
 ): Promise<IProjectTask | null | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent, publishEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
+            const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
+            if (descriptionSession && (descriptionSession.committed_task_id ?? descriptionSession.task_id) !== taskId) throw new Error('Description session task mismatch');
+            if (descriptionSession?.state === 'discarded' && !descriptionSession.committed_task_id) throw new Error('Description session was discarded');
 
             const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
             if (!existingTask) {
@@ -663,103 +798,48 @@ export const updateTaskWithChecklist = withAuth(async (
             if (taskData.assigned_to) {
                 await assertTaskAssigneesInActorProjection(trx, tenant, user, [taskData.assigned_to], access);
             }
-
             // Remove tenant field if present in taskData
             const { checklist_items, tenant: _, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
-
-            const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
-            const webhookChanges = buildProjectTaskWebhookChanges(
-                existingTask,
-                updatedTask,
-                Object.keys(validatedTaskData)
+            const validatedChecklistItems = checklist_items === undefined
+                ? undefined
+                : validateArray(createChecklistItemSchema, checklist_items);
+            if (validatedChecklistItems !== undefined) {
+                // Reading the old collection to authorize replacement/deletion
+                // still requires clean parent read access.
+                await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            }
+            const existingChecklistItems = validatedChecklistItems === undefined
+                ? []
+                : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
+            const targetProjectId = validatedTaskData.phase_id
+                ? await resolveProjectIdForPhase(trx, tenant, validatedTaskData.phase_id)
+                : projectId;
+            if (!targetProjectId) throw new Error('Project phase not found');
+            const persistenceTaskData = { ...validatedTaskData, updated_at: new Date() };
+            await assertTaskMutationAllowed(
+                trx,
+                tenant,
+                user as IUserWithRoles,
+                [projectId, targetProjectId],
+                Object.keys(persistenceTaskData),
+                checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []),
             );
 
-            const phase = await ProjectModel.getPhaseById(trx, tenant, updatedTask.phase_id);
-            if (phase) {
-                const occurredAt = updatedTask.updated_at instanceof Date ? updatedTask.updated_at : new Date();
-                const ctx = {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                };
-
-                if ('assigned_to' in taskData && existingTask.assigned_to !== updatedTask.assigned_to && updatedTask.assigned_to) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_ASSIGNED',
-                        ctx,
-                        payload: buildProjectTaskAssignedPayload({
-                            projectId: phase.project_id,
-                            taskId,
-                            assignedToId: updatedTask.assigned_to,
-                            assignedToType: 'user',
-                            assignedByUserId: user.user_id,
-                            assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                            assignedAt: occurredAt,
-                        }),
-                    });
-                }
-
-                if (
-                    'project_status_mapping_id' in taskData &&
-                    existingTask.project_status_mapping_id !== updatedTask.project_status_mapping_id
-                ) {
-                    const [beforeStatus, afterStatus] = await Promise.all([
-                        resolveProjectStatusInfo(trx, tenant, existingTask.project_status_mapping_id),
-                        resolveProjectStatusInfo(trx, tenant, updatedTask.project_status_mapping_id),
-                    ]);
-
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_STATUS_CHANGED',
-                        ctx,
-                        payload: buildProjectTaskStatusChangedPayload({
-                            projectId: phase.project_id,
-                            taskId,
-                            previousStatus: beforeStatus.status,
-                            newStatus: afterStatus.status,
-                            changedAt: occurredAt,
-                        }),
-                    });
-
-                    if (!beforeStatus.isClosed && afterStatus.isClosed) {
-                        await publishWorkflowEvent({
-                            eventType: 'PROJECT_TASK_COMPLETED',
-                            ctx,
-                            payload: buildProjectTaskCompletedPayload({
-                                projectId: phase.project_id,
-                                taskId,
-                                completedByUserId: user.user_id,
-                                completedAt: occurredAt,
-                            }),
-                        });
-                    }
-                }
-
-                // Single shared PROJECT_TASK_UPDATED emit. Search reindexes on
-                // any change (treats `changes` opaquely); the webhook builder
-                // needs the rich {previous,new} diff, so emit that and gate on
-                // a real field change (PRD F003 — no no-op deliveries).
-                if (Object.keys(webhookChanges).length > 0) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_UPDATED',
-                        ctx,
-                        payload: buildProjectTaskUpdatedPayload({
-                            projectId: phase.project_id,
-                            phaseId: phase.phase_id,
-                            taskId,
-                            userId: user.user_id,
-                            updatedAt: occurredAt,
-                            changes: webhookChanges,
-                        }),
-                    });
-                }
+            if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+                await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             }
-
-            if (checklist_items) {
+            const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, persistenceTaskData as Partial<IProjectTask>, taskActor(user));
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
+            // Commit pending uploads first, then authorize and associate every copied image.
+            if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+                await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
+            }
+            if (validatedChecklistItems) {
                 await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
 
-                for (const item of checklist_items) {
-                    await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, item);
+                for (const item of validatedChecklistItems) {
+                    await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
                 }
             }
 
@@ -784,65 +864,45 @@ export const addTaskToPhase = withAuth(async (
     { tenant },
     phaseId: string,
     taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'actual_hours'>,
-    checklistItems: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>[]
+    checklistItems: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>[],
+    descriptionUpload?: TaskDescriptionUploadScope
 ): Promise<IProjectTask | null | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
+            const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
+            if (descriptionSession && (descriptionSession.task_id || descriptionSession.phase_id !== phaseId)) throw new Error('Description session phase mismatch');
+            if (descriptionSession?.committed_task_id) return ProjectTaskModel.getTaskById(trx, tenant, descriptionSession.committed_task_id);
+            if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description session was discarded');
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
+            const validatedTaskData = validateData(createTaskInputSchema, taskData);
+            const validatedChecklistItems = validateArray(createChecklistItemSchema, checklistItems);
+            await validateTaskDescriptionImageReferences(trx, tenant, user, validatedTaskData as any, descriptionUpload?.sessionId, undefined, () => resolveMeetingDocumentBrowserActor(user, tenant));
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            const newTask = await createProjectTask(trx, tenant, taskActor(user), {
+                phaseId,
+                data: validatedTaskData as NewProjectTask,
+            }, {
+                beforeInsert: (row) => assertTaskMutationAllowed(
+                    trx,
+                    tenant,
+                    user as IUserWithRoles,
+                    [projectId],
+                    Object.keys(row),
+                    checklistMutationFields([], validatedChecklistItems),
+                ),
+            });
 
-            const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
-            const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
-            if (phase) {
-                const occurredAt = newTask.created_at instanceof Date ? newTask.created_at : new Date();
-                const ctx = {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                };
-                const statusInfo = await resolveProjectStatusInfo(trx, tenant, newTask.project_status_mapping_id);
-
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_CREATED',
-                    ctx,
-                    payload: buildProjectTaskCreatedPayload({
-                        projectId: phase.project_id,
-                        taskId: newTask.task_id,
-                        title: newTask.task_name,
-                        dueDate: newTask.due_date,
-                        status: statusInfo.status,
-                        createdByUserId: user.user_id,
-                        createdAt: occurredAt,
-                    }),
-                });
-
-                if (newTask.assigned_to) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_ASSIGNED',
-                        ctx,
-                        payload: buildProjectTaskAssignedPayload({
-                            projectId: phase.project_id,
-                            taskId: newTask.task_id,
-                            assignedToId: newTask.assigned_to,
-                            assignedToType: 'user',
-                            assignedByUserId: user.user_id,
-                            assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                            assignedAt: occurredAt,
-                        }),
-                    });
-                }
-            }
-
-            for (const item of checklistItems) {
-                await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item);
+            for (const item of validatedChecklistItems) {
+                await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
             }
 
             const taskWithChecklist = await ProjectTaskModel.getTaskById(trx, tenant, newTask.task_id);
@@ -870,7 +930,6 @@ export const updateTaskStatus = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
 
         try {
@@ -898,11 +957,17 @@ export const updateTaskStatus = withAuth(async (
             if (!targetStatus) {
                 throw new Error('Target status not found');
             }
+            if (targetStatus.project_id !== sourceProjectId) {
+                throw new Error('Target status not associated with task project');
+            }
             if (targetStatus.project_id) {
                 await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, targetStatus.project_id, 'update');
                 const targetAccess = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, targetStatus.project_id);
                 await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, targetStatus.project_id, targetAccess);
             }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId], [
+                { resource: 'project_tasks', fields: ['project_status_mapping_id', 'order_key'] },
+            ]);
 
             // Get order keys for positioning
             let beforeKey: string | null = null;
@@ -911,91 +976,30 @@ export const updateTaskStatus = withAuth(async (
             if (beforeTaskId) {
                 const beforeTask = await tenantScopedTable(trx, 'project_tasks', tenant)
                     .where({ task_id: beforeTaskId })
-                    .select('order_key')
                     .first();
+                if (!beforeTask || beforeTask.phase_id !== task.phase_id || beforeTask.project_status_mapping_id !== projectStatusMappingId) {
+                    throw new Error('Task reorder neighbor must belong to the same phase and status');
+                }
                 beforeKey = beforeTask?.order_key || null;
-                console.log('Before task:', beforeTaskId, 'key:', beforeKey);
             }
 
             if (afterTaskId) {
                 const afterTask = await tenantScopedTable(trx, 'project_tasks', tenant)
                     .where({ task_id: afterTaskId })
-                    .select('order_key')
                     .first();
-                afterKey = afterTask?.order_key || null;
-                console.log('After task:', afterTaskId, 'key:', afterKey);
-            }
-
-            // If no position specified (checking for both null and undefined), add to end of target status
-            if ((beforeKey === null || beforeKey === undefined) && (afterKey === null || afterKey === undefined)) {
-                const lastTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                    .where({
-                        phase_id: task.phase_id,
-                        project_status_mapping_id: projectStatusMappingId
-                    })
-                    .orderBy('order_key', 'desc')
-                    .first();
-                beforeKey = lastTask?.order_key || null;
-                console.log('No position specified, adding to end. Last task key:', beforeKey);
-            }
-
-            const newOrderKey = OrderingService.generateKeyForPosition(beforeKey, afterKey);
-            console.log('Generated new order key:', newOrderKey, 'between:', beforeKey, 'and', afterKey);
-
-            // Update the task
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .update({
-                    project_status_mapping_id: projectStatusMappingId,
-                    order_key: newOrderKey,
-                    updated_at: trx.fn.now()
-                });
-
-            const updatedTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .first() as IProjectTask | undefined;
-            if (!updatedTask) {
-                throw new Error('Task not found after status update');
-            }
-
-            const phase = await ProjectModel.getPhaseById(trx, tenant, updatedTask.phase_id);
-            if (phase) {
-                const occurredAt = updatedTask.updated_at instanceof Date ? updatedTask.updated_at : new Date();
-                const ctx = {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                };
-                const [beforeStatus, afterStatus] = await Promise.all([
-                    resolveProjectStatusInfo(trx, tenant, task.project_status_mapping_id),
-                    resolveProjectStatusInfo(trx, tenant, updatedTask.project_status_mapping_id),
-                ]);
-
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_STATUS_CHANGED',
-                    ctx,
-                    payload: buildProjectTaskStatusChangedPayload({
-                        projectId: phase.project_id,
-                        taskId,
-                        previousStatus: beforeStatus.status,
-                        newStatus: afterStatus.status,
-                        changedAt: occurredAt,
-                    }),
-                });
-
-                if (!beforeStatus.isClosed && afterStatus.isClosed) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_COMPLETED',
-                        ctx,
-                        payload: buildProjectTaskCompletedPayload({
-                            projectId: phase.project_id,
-                            taskId,
-                            completedByUserId: user.user_id,
-                            completedAt: occurredAt,
-                        }),
-                    });
+                if (!afterTask || afterTask.phase_id !== task.phase_id || afterTask.project_status_mapping_id !== projectStatusMappingId) {
+                    throw new Error('Task reorder neighbor must belong to the same phase and status');
                 }
+                afterKey = afterTask?.order_key || null;
             }
+
+            // With no neighbour to sit between, the card goes to the end of the target column.
+            const orderKey = beforeKey || afterKey ? OrderingService.generateKeyForPosition(beforeKey, afterKey) : null;
+            const { task: updatedTask } = await moveProjectTaskStatus(trx, tenant, taskActor(user), {
+                taskId,
+                statusMappingId: projectStatusMappingId,
+                orderKey,
+            });
 
             return projectFamilyRow('task', updatedTask, redactions);
         } catch (error) {
@@ -1029,7 +1033,9 @@ export const addChecklistItemToTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'task_checklist_items', fields: [...Object.keys(validatedData), 'task_id'] },
+            ]);
             return await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, validatedData as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
         });
     } catch (error) {
@@ -1054,11 +1060,23 @@ export const updateChecklistItem = withAuth(async (
         const {knex: db} = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
-            const projectId = await resolveProjectIdForChecklistItem(trx, tenant, checklistItemId);
+            const existingItem = await tenantScopedTable(trx, 'task_checklist_items', tenant)
+                .where({ checklist_item_id: checklistItemId })
+                .first() as ITaskChecklistItem | undefined;
+            const projectId = existingItem
+                ? await resolveProjectIdForTask(trx, tenant, existingItem.task_id)
+                : null;
             if (!projectId) {
                 throw new Error('Project not found for checklist item');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            const targetTaskId = typeof validatedData.task_id === 'string' ? validatedData.task_id : null;
+            const targetProjectId = targetTaskId ? await resolveProjectIdForTask(trx, tenant, targetTaskId) : projectId;
+            if (!targetProjectId) {
+                throw new Error('Project not found for checklist item task');
+            }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId, targetProjectId], [
+                { resource: 'task_checklist_items', fields: Object.keys(validatedData) },
+            ]);
             return await ProjectTaskModel.updateChecklistItem(trx, tenant, checklistItemId, validatedData);
         });
     } catch (error) {
@@ -1084,7 +1102,11 @@ export const deleteChecklistItem = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for checklist item');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'task_checklist_items', fields: ['task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number'] },
+            ]);
             await ProjectTaskModel.deleteChecklistItem(trx, tenant, checklistItemId);
         });
     } catch (error) {
@@ -1110,7 +1132,7 @@ export const getTaskChecklistItems = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             return await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
         });
     } catch (error) {
@@ -1132,49 +1154,24 @@ export const deleteTask = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'delete', trx);
             const projectId = await resolveProjectIdForTask(trx, tenant, taskId);
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'project_tasks', fields: ['task_id', 'tenant', 'phase_id', 'task_name', 'description', 'description_rich_text', 'start_date', 'due_date', 'estimated_hours', 'actual_hours', 'assigned_to', 'assigned_team_id', 'project_status_mapping_id', 'order_key', 'wbs_code', 'task_type_key', 'service_id', 'created_at', 'updated_at'] },
+                { resource: 'task_checklist_items', fields: ['checklist_item_id', 'tenant', 'task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number', 'created_at', 'updated_at'] },
+                { resource: 'project_ticket_links', fields: ['link_id', 'tenant', 'project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project', 'created_at', 'updated_at'] },
+                { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
+                { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
+                { resource: 'tag_mappings', fields: ['mapping_id', 'tenant', 'tag_id', 'tagged_id', 'tagged_type', 'created_at', 'created_by'] },
+            ]);
 
-            // Check for associated time entries before proceeding
-            const timeEntryCount = await tenantScopedTable(trx, 'time_entries', tenant)
-                .where({
-                    work_item_id: taskId,
-                    work_item_type: 'project_task',
-                })
-                .count('* as count')
-                .first();
-
-            if (timeEntryCount && Number(timeEntryCount.count) > 0) {
-                throw new Error(`Cannot delete task: ${timeEntryCount.count} associated time entries exist.`);
-            }
-
-            const ticketLinks = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
-
-            for (const link of ticketLinks) {
-                await ProjectTaskModel.deleteTaskTicketLink(trx, tenant, link.link_id);
-            }
-
-            await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
-
-            // C6: return staging claims on the task (and detach installed lines / boxes) so nothing is left phantom-claimed.
-            await releaseStagingForTask(trx, tenant, taskId, user.user_id);
-
-            await ProjectTaskModel.deleteTask(trx, tenant, taskId);
-
-            await publishEvent({
-                eventType: 'PROJECT_TASK_DELETED',
-                payload: {
-                    tenantId: tenant,
-                    projectId,
-                    taskId,
-                    userId: user.user_id,
-                    timestamp: new Date().toISOString(),
-                }
+            await deleteProjectTasks(trx, tenant, taskActor(user), [taskId], {
+                // C6: return staging claims on the task (and detach installed lines / boxes) so nothing is left phantom-claimed.
+                beforeDelete: () => releaseStagingForTask(trx, tenant, taskId, user.user_id),
             });
         });
     } catch (error) {
@@ -1217,10 +1214,20 @@ export async function addTicketLinkInTransaction(
 ): Promise<IProjectTicketLink> {
     await checkPermission(user, 'project', 'update', trx);
     await assertTicketReadAllowedById(trx, tenant, user, ticketId);
-    await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update');
+    const phaseProjectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
+    if (!phaseProjectId || phaseProjectId !== projectId) {
+        throw new Error('Project phase not found for requested project');
+    }
+    await assertProjectMutationAllowed(trx, tenant, user, projectId, [
+        { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
+    ]);
     if (taskId) {
+        const task = await getTenantTask(trx, tenant, taskId);
+        if (!task || task.phase_id !== phaseId) {
+            throw new Error('Task not found in requested project phase');
+        }
         const taskProjectId = await resolveProjectIdForTask(trx, tenant, taskId);
-        if (!taskProjectId) {
+        if (!taskProjectId || taskProjectId !== projectId) {
             throw new Error('Project not found for task');
         }
         await assertProjectMutationAllowed(trx, tenant, user, taskProjectId, 'update');
@@ -1265,11 +1272,30 @@ export const setTicketLinkBillingAction = withAuth(async (
         const {knex: db} = await createTenantKnex();
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
-            const projectId = await resolveProjectIdForTaskTicketLink(trx, tenant, linkId);
-            if (!projectId) {
+            const link = await tenantScopedTable(trx, 'project_ticket_links', tenant)
+                .where({ link_id: linkId })
+                .first() as IProjectTicketLink | undefined;
+            if (!link?.project_id) {
                 throw new Error('Project not found for task ticket link');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            const projectId = link.project_id;
+            const affectedProjectIds = [projectId];
+            if (link.phase_id) {
+                const phaseProjectId = await resolveProjectIdForPhase(trx, tenant, link.phase_id);
+                if (phaseProjectId !== projectId) throw new Error('Project phase not found for task ticket link');
+                affectedProjectIds.push(phaseProjectId);
+            }
+            if (link.task_id) {
+                const task = await getTenantTask(trx, tenant, link.task_id);
+                const taskProjectId = task ? await resolveProjectIdForTask(trx, tenant, link.task_id) : null;
+                if (!task || !taskProjectId || taskProjectId !== projectId || (link.phase_id && task.phase_id !== link.phase_id)) {
+                    throw new Error('Task not found for task ticket link');
+                }
+                affectedProjectIds.push(taskProjectId);
+            }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectIds, [
+                { resource: 'project_ticket_links', fields: ['bill_under_project'] },
+            ]);
             await ProjectTaskModel.setTicketLinkBilling(trx, tenant, linkId, billUnderProject);
         });
     } catch (error) {
@@ -1331,27 +1357,47 @@ export const getLinkedTasksForTicketAction = withAuth(async (
             }
 
             const isAdmin = await isProjectReadAdmin(user as IUserWithRoles, trx);
-            if (isAdmin) {
-                return linkedTasks.map((task) => ({ ...task, restricted: false }));
-            }
-
-            const assigneesByTask = await buildTaskAssigneeSetByTaskId(
+            const assigneesByTask = isAdmin ? new Map<string, Set<string>>() : await buildTaskAssigneeSetByTaskId(
                 trx,
                 tenant,
                 linkedTasks.map((task) => task.task_id)
             );
+            const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+            const decisionsByProject = new Map<string, Awaited<ReturnType<typeof authorizeProjectRead>>>();
+            const projectByTask = new Map<string, string | null>();
+            for (const task of linkedTasks) {
+                const owningProjectId = await resolveProjectIdForTask(trx, tenant, task.task_id);
+                projectByTask.set(task.task_id, owningProjectId);
+                if (!owningProjectId || decisionsByProject.has(owningProjectId)) continue;
+                const project = await ProjectModel.getById(trx, tenant, owningProjectId);
+                decisionsByProject.set(owningProjectId, project ? await authorizeProjectRead(project) : { allowed: false, redactedFields: [], governed: false });
+            }
             return linkedTasks.map((task) => {
-                const isAssigned = assigneesByTask.get(task.task_id)?.has(user.user_id) ?? false;
-                if (isAssigned) {
-                    return { ...task, restricted: false };
+                const owningProjectId = projectByTask.get(task.task_id);
+                const ownershipMismatch = !owningProjectId || owningProjectId !== task.project_id;
+                const decision = owningProjectId ? decisionsByProject.get(owningProjectId) : undefined;
+                const denied = !decision?.allowed || isWholeProjectRedacted(decision.redactedFields ?? []);
+                const isAssigned = isAdmin || (assigneesByTask.get(task.task_id)?.has(user.user_id) ?? false);
+                const redactedFields = decision?.redactedFields ?? [];
+                const hiddenTaskName = isProjectChildFieldRedacted(redactedFields, 'project_tasks', 'task_name');
+                const hiddenProjectName = isProjectFieldRedacted(redactedFields, 'project_name');
+                const hiddenPhaseName = isProjectChildFieldRedacted(redactedFields, 'project_phases', 'phase_name');
+                const hiddenStatus = isProjectChildFieldRedacted(redactedFields, 'project_status_mappings', 'custom_name')
+                    || isProjectChildFieldRedacted(redactedFields, 'statuses', 'name')
+                    || isProjectChildFieldRedacted(redactedFields, 'standard_statuses', 'name');
+                const hiddenIsClosed = isProjectChildFieldRedacted(redactedFields, 'statuses', 'is_closed')
+                    || isProjectChildFieldRedacted(redactedFields, 'standard_statuses', 'is_closed');
+                if (denied || ownershipMismatch || !isAssigned) {
+                    return { ...task, task_name: '', project_name: null, phase_name: null, status_name: null, is_closed: null, restricted: true };
                 }
                 return {
                     ...task,
-                    project_name: null,
-                    phase_name: null,
-                    status_name: null,
-                    is_closed: null,
-                    restricted: true,
+                    task_name: hiddenTaskName ? '' : task.task_name,
+                    project_name: hiddenProjectName ? null : task.project_name,
+                    phase_name: hiddenPhaseName ? null : task.phase_name,
+                    status_name: hiddenStatus ? null : task.status_name,
+                    is_closed: hiddenStatus || hiddenIsClosed ? null : task.is_closed,
+                    restricted: hiddenTaskName || hiddenProjectName || hiddenPhaseName || hiddenStatus || hiddenIsClosed,
                 };
             });
         });
@@ -1432,6 +1478,11 @@ export const getTasksForPhase = withAuth(async (
                 console.warn('[getProjectTasksByPhase] Failed to load task tags:', tagsArray);
             }
 
+            const [safePredecessorDeps, safeSuccessorDeps] = await Promise.all([
+                projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, predecessorsArray as Array<Record<string, any>>, 'predecessor', 'predecessor_task_name', 'predecessor_wbs_code'),
+                projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, successorsArray as Array<Record<string, any>>, 'successor', 'successor_task_name', 'successor_wbs_code'),
+            ]);
+
             const allowedTicketIds = await filterAuthorizedTicketIds(
                 trx,
                 tenant,
@@ -1477,7 +1528,7 @@ export const getTasksForPhase = withAuth(async (
             }
 
             // Process predecessors (dependencies where task is the successor)
-            for (const dep of predecessorsArray) {
+            for (const dep of safePredecessorDeps) {
                 const taskId = dep.successor_task_id;
                 if (!taskDependencies[taskId]) {
                     taskDependencies[taskId] = { predecessors: [], successors: [] };
@@ -1490,11 +1541,11 @@ export const getTasksForPhase = withAuth(async (
                         wbs_code: dep.predecessor_wbs_code,
                         task_type_key: dep.predecessor_task_type_key
                     }
-                });
+                } as IProjectTaskDependency);
             }
 
             // Process successors (dependencies where task is the predecessor)
-            for (const dep of successorsArray) {
+            for (const dep of safeSuccessorDeps) {
                 const taskId = dep.predecessor_task_id;
                 if (!taskDependencies[taskId]) {
                     taskDependencies[taskId] = { predecessors: [], successors: [] };
@@ -1507,7 +1558,7 @@ export const getTasksForPhase = withAuth(async (
                         wbs_code: dep.successor_wbs_code,
                         task_type_key: dep.successor_task_type_key
                     }
-                });
+                } as IProjectTaskDependency);
             }
 
             for (const tag of safeTagsArray) {
@@ -1548,7 +1599,9 @@ export const addTaskResourceAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
+            ]);
             const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, projectId, access);
             await assertTaskAssigneesInActorProjection(trx, tenant, user, [userId], access);
@@ -1605,7 +1658,10 @@ export const addTaskResourcesAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
+            ]);
             const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, projectId, access);
             await assertTaskAssigneesInActorProjection(trx, tenant, user, userIds, access);
@@ -1685,7 +1741,7 @@ export const assignTeamToProjectTask = withAuth(async (
 ): Promise<void | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
-        const eventData = await withTransaction(db, async (trx: Knex.Transaction) => {
+        await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
 
             const task = await tenantScopedTable(trx, 'project_tasks', tenant)
@@ -1698,7 +1754,11 @@ export const assignTeamToProjectTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'project_tasks', fields: ['assigned_team_id', 'assigned_to', 'updated_at'] },
+                { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
+            ]);
 
             const team = await tenantScopedTable(trx, 'teams', tenant)
                 .where({ team_id: teamId })
@@ -1709,14 +1769,6 @@ export const assignTeamToProjectTask = withAuth(async (
             if (!team.manager_id) {
                 throw new Error('Team lead not found');
             }
-
-            // Resolve project_id via phase
-            const phase = task.phase_id
-                ? await tenantScopedTable(trx, 'project_phases', tenant)
-                    .where({ phase_id: task.phase_id })
-                    .select('project_id')
-                    .first()
-                : null;
 
             const teamMembersQuery = tenantScopedTable(trx, 'team_members', tenant);
             tenantDb(trx, tenant).tenantJoin(teamMembersQuery, 'users', 'team_members.user_id', 'users.user_id');
@@ -1729,9 +1781,6 @@ export const assignTeamToProjectTask = withAuth(async (
             // overwriting any previous primary (e.g. the prior team's lead).
             const assignedTo: string = team.manager_id;
 
-            // Human-work guard: the new primary agent (team lead) is set by this write.
-            await assertHumanWorkAssignee(trx, tenant, [assignedTo], { kind: 'project_task', taskId });
-
             // The new lead can't be both primary and an additional resource
             // (CHECK assigned_to != additional_user_id + unique index), so drop
             // any existing resource row for them before promoting to primary.
@@ -1739,13 +1788,7 @@ export const assignTeamToProjectTask = withAuth(async (
                 .where({ task_id: taskId, additional_user_id: assignedTo })
                 .delete();
 
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .update({
-                    assigned_team_id: teamId,
-                    assigned_to: assignedTo,
-                    updated_at: new Date()
-                });
+            await assignProjectTask(trx, tenant, taskActor(user), { taskId, userId: assignedTo, teamId });
 
             const memberIds = teamMembers
                 .map((member: { user_id: string }) => member.user_id)
@@ -1775,34 +1818,7 @@ export const assignTeamToProjectTask = withAuth(async (
                     );
                 }
             }
-
-            return {
-                projectId: phase?.project_id,
-                assignedTo,
-            };
         });
-
-        // Emit event after transaction commits so subscribers can see the data
-        if (eventData?.projectId) {
-            const occurredAt = new Date();
-            await publishWorkflowEventNow({
-                eventType: 'PROJECT_TASK_ASSIGNED',
-                ctx: {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                },
-                payload: buildProjectTaskAssignedPayload({
-                    projectId: eventData.projectId,
-                    taskId,
-                    assignedToId: teamId,
-                    assignedToType: 'team',
-                    assignedByUserId: user.user_id,
-                    assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                    assignedAt: occurredAt,
-                }),
-            });
-        }
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
         if (expected) {
@@ -1841,7 +1857,11 @@ export const removeTeamFromProjectTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'project_tasks', fields: ['assigned_team_id', 'assigned_to', 'updated_at'] },
+                { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
+            ]);
 
             // Resolve the team's lead so we know whether removing the team should
             // also vacate the primary agent slot it filled.
@@ -1884,13 +1904,7 @@ export const removeTeamFromProjectTask = withAuth(async (
             // 'selective' keep people assigned, so the lead stays as primary.
             const clearPrimary = mode === 'remove_all' && !!teamLeadId && task.assigned_to === teamLeadId;
 
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .update({
-                    assigned_team_id: null,
-                    ...(clearPrimary ? { assigned_to: null } : {}),
-                    updated_at: new Date()
-                });
+            await assignProjectTask(trx, tenant, taskActor(user), { taskId, teamId: null, ...(clearPrimary ? { userId: null } : {}) });
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -1915,7 +1929,10 @@ export const removeTaskResourceAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task resource assignment');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
+            ]);
             await ProjectTaskModel.removeTaskResource(trx, tenant, assignmentId);
         });
     } catch (error) {
@@ -1967,7 +1984,11 @@ export const deleteTaskTicketLinkAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task ticket link');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            const link = await tenantScopedTable(trx, 'project_ticket_links', tenant).where({ link_id: linkId }).first();
+            if (!link) throw new Error('Project not found for task ticket link');
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
+            ]);
             await ProjectTaskModel.deleteTaskTicketLink(trx, tenant, linkId);
         });
     } catch (error) {
@@ -1992,9 +2013,9 @@ export const deleteTaskTicketLinksByTicketIdAction = withAuth(async (
             await assertTicketReadAllowedById(trx, tenant, user as IUserWithRoles, ticketId);
             const projectIds = await resolveProjectIdsForTicket(trx, tenant, ticketId);
             if (projectIds.length > 0) {
-                await Promise.all(projectIds.map((projectId) =>
-                    assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update')
-                ));
+                await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectIds, [
+                    { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
+                ]);
             }
             await ProjectTaskModel.deleteTaskTicketLinksByTicketId(trx, tenant, ticketId);
         });
@@ -2022,7 +2043,6 @@ export const moveTaskToPhase = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
 
             // Get the existing task to preserve its data
@@ -2048,6 +2068,12 @@ export const moveTaskToPhase = withAuth(async (
             if (!currentPhase) {
                 throw new Error('Current phase not found');
             }
+
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId, newPhase.project_id], [
+                { resource: 'project_tasks', fields: ['phase_id', 'wbs_code', 'project_status_mapping_id', 'order_key', 'task_name', 'description', 'description_rich_text', 'assigned_to', 'estimated_hours', 'actual_hours', 'due_date', 'updated_at'] },
+                { resource: 'project_ticket_links', fields: ['project_id', 'phase_id'] },
+                { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+            ]);
 
             // Always use the provided status mapping ID if it exists
             let finalStatusMappingId = newStatusMappingId || existingTask.project_status_mapping_id;
@@ -2136,8 +2162,11 @@ export const moveTaskToPhase = withAuth(async (
                 finalStatusMappingId = resolvedMapping.project_status_mapping_id;
             }
 
-            // Generate new WBS code for the task
-            const newWbsCode = await ProjectModel.generateNextWbsCode(trx, tenant, newPhase.wbs_code);
+            const targetMapping = await ProjectModel.getProjectStatusMapping(trx, tenant, finalStatusMappingId);
+            if (!targetMapping || targetMapping.project_id !== newPhase.project_id
+                || (targetMapping.phase_id !== null && targetMapping.phase_id !== newPhaseId)) {
+                throw new Error('Target status mapping not associated with target phase');
+            }
 
             // Get order key for new position
             let beforeKey: string | null = null;
@@ -2146,98 +2175,33 @@ export const moveTaskToPhase = withAuth(async (
             if (beforeTaskId) {
                 const beforeTask = await tenantScopedTable(trx, 'project_tasks', tenant)
                     .where({ task_id: beforeTaskId })
-                    .select('order_key')
+                    .select('order_key', 'phase_id', 'project_status_mapping_id')
                     .first();
+                if (!beforeTask || beforeTask.phase_id !== newPhaseId || beforeTask.project_status_mapping_id !== finalStatusMappingId) {
+                    throw new Error('Task reorder neighbor must belong to the target phase and status');
+                }
                 beforeKey = beforeTask?.order_key || null;
             }
 
             if (afterTaskId) {
                 const afterTask = await tenantScopedTable(trx, 'project_tasks', tenant)
                     .where({ task_id: afterTaskId })
-                    .select('order_key')
+                    .select('order_key', 'phase_id', 'project_status_mapping_id')
                     .first();
+                if (!afterTask || afterTask.phase_id !== newPhaseId || afterTask.project_status_mapping_id !== finalStatusMappingId) {
+                    throw new Error('Task reorder neighbor must belong to the target phase and status');
+                }
                 afterKey = afterTask?.order_key || null;
             }
 
-            // If no position specified, add to end of target status
-            if (!beforeKey && !afterKey) {
-                const lastTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                    .where({
-                        phase_id: newPhaseId,
-                        project_status_mapping_id: finalStatusMappingId
-                    })
-                    .orderBy('order_key', 'desc')
-                    .first();
-                beforeKey = lastTask?.order_key || null;
-            }
-
-            const newOrderKey = OrderingService.generateKeyForPosition(beforeKey, afterKey);
-
-            const updateData: any = {
-                phase_id: newPhaseId,
-                wbs_code: newWbsCode,
-                project_status_mapping_id: finalStatusMappingId,
-                order_key: newOrderKey,
-                // Preserve other important fields
-                task_name: existingTask.task_name,
-                description: existingTask.description,
-                description_rich_text: existingTask.description_rich_text,
-                assigned_to: existingTask.assigned_to,
-                estimated_hours: existingTask.estimated_hours,
-                actual_hours: existingTask.actual_hours,
-                due_date: existingTask.due_date,
-                updated_at: trx.fn.now()
-            };
-
-
-            const [updatedTask] = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .update(updateData)
-                .returning('*');
-
-            // Update all ticket links to point to new project and phase
-            await tenantScopedTable(trx, 'project_ticket_links', tenant)
-                .where('task_id', taskId)
-                .update({
-                    project_id: newPhase.project_id,
-                    phase_id: newPhaseId
-                });
-
-            // If this is a cross-project move, update ticket links
-            if (currentPhase.project_id !== newPhase.project_id) {
-                const ticketLinks = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
-                for (const link of ticketLinks) {
-                    await ProjectTaskModel.updateTaskTicketLink(trx, tenant, link.link_id, {
-                        project_id: newPhase.project_id,
-                        phase_id: newPhaseId
-                    });
-                }
-            }
-
-            // A phase move is a task update: emit PROJECT_TASK_UPDATED with a
-            // rich {previous,new} diff so the webhook delivers a meaningful
-            // changes body (search treats `changes` opaquely either way).
-            const moveChanges = buildProjectTaskWebhookChanges(
-                existingTask,
-                updatedTask,
-                ['phase_id', 'project_status_mapping_id']
-            );
-            if (Object.keys(moveChanges).length > 0) {
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_UPDATED',
-                    payload: buildProjectTaskUpdatedPayload({
-                        projectId: newPhase.project_id,
-                        phaseId: newPhaseId,
-                        taskId,
-                        userId: user.user_id,
-                        changes: moveChanges,
-                    }),
-                    ctx: {
-                        tenantId: tenant,
-                        actor: { actorType: 'USER', actorUserId: user.user_id },
-                    },
-                });
-            }
+            // With no neighbour to sit between, the task goes to the end of the target column.
+            const orderKey = beforeKey || afterKey ? OrderingService.generateKeyForPosition(beforeKey, afterKey) : null;
+            const { task: updatedTask } = await moveProjectTaskToPhase(trx, tenant, taskActor(user), {
+                taskId,
+                phaseId: newPhaseId,
+                statusMappingId: finalStatusMappingId,
+                orderKey,
+            });
 
             return updatedTask;
         });
@@ -2269,7 +2233,6 @@ export const duplicateTaskToPhase = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             // Use 'create' permission as we are creating a new task entity
             await checkPermission(user, 'project', 'create', trx);
 
@@ -2294,6 +2257,14 @@ export const duplicateTaskToPhase = withAuth(async (
             if (!currentPhase) {
                 throw new Error('Current phase of original task not found');
             }
+
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [newPhase.project_id], [
+                { resource: 'project_tasks', fields: ['task_id', 'tenant', 'phase_id', 'wbs_code', 'project_status_mapping_id', 'order_key', 'task_name', 'description', 'description_rich_text', 'start_date', 'due_date', 'estimated_hours', 'actual_hours', 'assigned_to', 'service_id', 'task_type_key', 'created_at', 'updated_at'] },
+                ...(options?.duplicateChecklist ? [{ resource: 'task_checklist_items' as const, fields: ['checklist_item_id', 'tenant', 'task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number', 'created_at', 'updated_at'] }] : []),
+                ...(options?.duplicateAdditionalAssignees ? [{ resource: 'task_resources' as const, fields: ['assignment_id', 'tenant', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] }] : []),
+                ...(options?.duplicateTicketLinks ? [{ resource: 'project_ticket_links' as const, fields: ['link_id', 'tenant', 'project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project', 'created_at', 'updated_at'] }] : []),
+                { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+            ]);
 
             // 2. Determine finalStatusMappingId (reuse logic from moveTaskToPhase)
             let finalStatusMappingId = options?.newStatusMappingId || originalTask.project_status_mapping_id;
@@ -2373,21 +2344,13 @@ export const duplicateTaskToPhase = withAuth(async (
             }
             // If options.newStatusMappingId is provided, it's already set as finalStatusMappingId
 
-            // 3. Get order key for end of target status
-            const lastTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({
-                    phase_id: newPhaseId,
-                    project_status_mapping_id: finalStatusMappingId,
-                })
-                .orderBy('order_key', 'desc')
-                .first();
+            const targetMapping = await ProjectModel.getProjectStatusMapping(trx, tenant, finalStatusMappingId);
+            if (!targetMapping || targetMapping.project_id !== newPhase.project_id
+                || (targetMapping.phase_id !== null && targetMapping.phase_id !== newPhaseId)) {
+                throw new Error('Target status mapping not associated with target phase');
+            }
 
-            const orderKey = OrderingService.generateKeyForPosition(
-                lastTask?.order_key || null,
-                null
-            );
-
-            // 4. Prepare new task data
+            // 3. Prepare new task data
             const newTaskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'wbs_code' | 'created_at' | 'updated_at' | 'tenant' | 'actual_hours'> = {
                 task_name: originalTask.task_name + ' (Copy)', // Add (Copy) suffix
                 description: originalTask.description,
@@ -2397,13 +2360,13 @@ export const duplicateTaskToPhase = withAuth(async (
                 estimated_hours: originalTask.estimated_hours,
                 assigned_to: options?.duplicatePrimaryAssignee ? originalTask.assigned_to : null,
                 project_status_mapping_id: finalStatusMappingId,
-                order_key: orderKey,
                 task_type_key: originalTask.task_type_key || 'task',
                 // Fields omitted: task_id, phase_id, wbs_code, created_at, updated_at, tenant (handled by model)
             };
 
-            // 5. Create the new task
-            const newTask = await ProjectTaskModel.addTask(trx, tenant, newPhaseId, newTaskData);
+            // 4. Create the new task
+            const newTask = await createProjectTask(trx, tenant, taskActor(user), { phaseId: newPhaseId, data: newTaskData });
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTaskData, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             // 5. Optionally duplicate related data
             // Duplicate Checklist Items
@@ -2455,44 +2418,6 @@ export const duplicateTaskToPhase = withAuth(async (
                         link.bill_under_project ?? true
                     );
                 }
-            }
-
-            const occurredAt = newTask.created_at instanceof Date ? newTask.created_at : new Date();
-            const ctx = {
-                tenantId: tenant,
-                occurredAt,
-                actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-            };
-            const statusInfo = await resolveProjectStatusInfo(trx, tenant, newTask.project_status_mapping_id);
-
-            await publishWorkflowEvent({
-                eventType: 'PROJECT_TASK_CREATED',
-                ctx,
-                payload: buildProjectTaskCreatedPayload({
-                    projectId: newPhase.project_id,
-                    taskId: newTask.task_id,
-                    title: newTask.task_name,
-                    dueDate: newTask.due_date,
-                    status: statusInfo.status,
-                    createdByUserId: user.user_id,
-                    createdAt: occurredAt,
-                }),
-            });
-
-            if (newTask.assigned_to) {
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_ASSIGNED',
-                    ctx,
-                    payload: buildProjectTaskAssignedPayload({
-                        projectId: newPhase.project_id,
-                        taskId: newTask.task_id,
-                        assignedToId: newTask.assigned_to,
-                        assignedToType: 'user',
-                        assignedByUserId: user.user_id,
-                        assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                        assignedAt: occurredAt,
-                    }),
-                });
             }
 
             // 6. Return the newly created task object
@@ -2619,7 +2544,9 @@ export const reorderTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'project_tasks', fields: ['order_key', 'updated_at'] },
+            ]);
 
             const loadNeighborKey = async (neighborId?: string | null) => {
                 if (!neighborId) return null;
@@ -2642,9 +2569,7 @@ export const reorderTask = withAuth(async (
                 if (!wasFixed) throw error;
                 newOrderKey = await generateKey();
             }
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .update({ order_key: newOrderKey, updated_at: trx.fn.now() });
+            await reorderProjectTask(trx, tenant, taskId, newOrderKey);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -2671,32 +2596,12 @@ export const reorderTasksInStatus = withAuth(async (
                     tasks.map(async (task) => resolveProjectIdForTask(trx, tenant, task.taskId))
                 );
                 const uniqueProjectIds = Array.from(new Set(projectIds.filter((value): value is string => Boolean(value))));
-                await Promise.all(uniqueProjectIds.map((projectId) =>
-                    assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update')
-                ));
+                await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, uniqueProjectIds, [
+                { resource: 'project_tasks', fields: ['wbs_code', 'updated_at'] },
+                ]);
             }
 
-            const taskRecords = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .whereIn('task_id', tasks.map((t): string => t.taskId))
-                .select('task_id', 'phase_id') as Array<{ task_id: string; phase_id: string }>;
-
-            if (taskRecords.length !== tasks.length) {
-                throw new Error('Some tasks not found');
-            }
-
-            const phaseId = taskRecords[0].phase_id;
-            if (!taskRecords.every(t => t.phase_id === phaseId)) {
-                throw new Error('All tasks must be in the same phase');
-            }
-
-            await Promise.all(tasks.map(({taskId, newWbsCode}): Promise<number> =>
-                tenantScopedTable(trx, 'project_tasks', tenant)
-                    .where('task_id', taskId)
-                    .update({
-                        wbs_code: newWbsCode,
-                        updated_at: trx.fn.now()
-                    })
-            ));
+            await reorderProjectTasksByWbs(trx, tenant, tasks);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -2723,7 +2628,9 @@ export const cleanupOrderKeysForStatus = withAuth(async (
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'project_tasks', fields: ['order_key', 'updated_at'] },
+            ]);
 
             const wasFixed = await repairTaskOrderKeys(trx, tenant, phaseId, statusId);
 
@@ -2819,8 +2726,9 @@ export const addTaskDependency = withAuth(async (
             if (!predecessorProjectId || !successorProjectId) {
                 throw new Error('Project not found for dependency task');
             }
-            await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, predecessorProjectId, 'update');
-            await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, successorProjectId, 'update');
+            await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, [predecessorProjectId, successorProjectId], [
+                { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
+            ]);
 
         // Handle 'blocked_by' by swapping the tasks and using 'blocks' instead
         let actualPredecessorId = predecessorTaskId;
@@ -2919,7 +2827,12 @@ export const getTaskDependencies = withAuth(async (
             }
             await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
 
-            return TaskDependencyModel.getTaskDependencies(trx, tenant, taskId);
+            const dependencies = await TaskDependencyModel.getTaskDependencies(trx, tenant, taskId);
+            const [predecessors, successors] = await Promise.all([
+                projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, dependencies.predecessors as Array<Record<string, any>>, 'predecessor', 'predecessor_task_name', 'predecessor_task_wbs_code'),
+                projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, dependencies.successors as Array<Record<string, any>>, 'successor', 'successor_task_name', 'successor_task_wbs_code'),
+            ]);
+            return { predecessors, successors } as typeof dependencies;
         });
     });
 });
@@ -2950,8 +2863,9 @@ export const removeTaskDependency = withAuth(async (
         if (!predecessorProjectId || !successorProjectId) {
             throw new Error('Project not found for dependency task');
         }
-        await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, predecessorProjectId, 'update');
-        await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, successorProjectId, 'update');
+        await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, [predecessorProjectId, successorProjectId], [
+                { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
+        ]);
 
         await TaskDependencyModel.removeDependency(trx, tenant, dependencyId);
 
@@ -2997,6 +2911,7 @@ export const updateTaskDependency = withAuth(async (
     data: Partial<Pick<IProjectTaskDependency, 'lead_lag_days' | 'notes'>>
 ): Promise<IProjectTaskDependency | ProjectTaskActionError> => {
     return withProjectTaskActionErrors(async () => {
+        const validatedData = validateData(updateTaskDependencySchema, data);
         const {knex: db} = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
@@ -3015,10 +2930,11 @@ export const updateTaskDependency = withAuth(async (
             if (!predecessorProjectId || !successorProjectId) {
                 throw new Error('Project not found for dependency task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, predecessorProjectId, 'update');
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, successorProjectId, 'update');
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [predecessorProjectId, successorProjectId], [
+                { resource: 'project_task_dependencies', fields: ['lead_lag_days', 'notes', 'updated_at'] },
+            ]);
 
-            return TaskDependencyModel.updateDependency(trx, tenant, dependencyId, data);
+            return TaskDependencyModel.updateDependency(trx, tenant, dependencyId, validatedData);
         });
     });
 });
@@ -3119,19 +3035,24 @@ export const getAllProjectTasksForListView = withAuth(async (
             taskIds.length > 0
                 ? projectTaskDependencyTaskQuery(trx, tenant, 'predecessor_task_id')
                     .whereIn('ptd.successor_task_id', taskIds)
-                    .select('ptd.*', 'pt.task_name as predecessor_task_name', 'pt.wbs_code as predecessor_wbs_code')
+                    .select('ptd.*', 'pt.task_name as predecessor_task_name', 'pt.wbs_code as predecessor_wbs_code', 'pt.task_type_key as predecessor_task_type_key')
                 : [],
             // Fetch dependencies where task is the predecessor (successors of task)
             taskIds.length > 0
                 ? projectTaskDependencyTaskQuery(trx, tenant, 'successor_task_id')
                     .whereIn('ptd.predecessor_task_id', taskIds)
-                    .select('ptd.*', 'pt.task_name as successor_task_name', 'pt.wbs_code as successor_wbs_code')
+                    .select('ptd.*', 'pt.task_name as successor_task_name', 'pt.wbs_code as successor_wbs_code', 'pt.task_type_key as successor_task_type_key')
                 : []
         ]);
         const safeTagsArray = isTagActionError(tagsArray) ? [] : tagsArray;
         if (isTagActionError(tagsArray)) {
             console.warn('[getProjectTasksWithDetails] Failed to load task tags:', tagsArray);
         }
+
+        const [safePredecessorDeps, safeSuccessorDeps] = await Promise.all([
+            projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, predecessorDeps as Array<Record<string, any>>, 'predecessor', 'predecessor_task_name', 'predecessor_wbs_code'),
+            projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, successorDeps as Array<Record<string, any>>, 'successor', 'successor_task_name', 'successor_wbs_code'),
+        ]);
 
         const allowedTicketIds = await filterAuthorizedTicketIds(
             trx,
@@ -3171,7 +3092,7 @@ export const getAllProjectTasksForListView = withAuth(async (
         }
 
         // Process dependencies - group by task_id
-        for (const dep of predecessorDeps) {
+        for (const dep of safePredecessorDeps) {
             const taskId = dep.successor_task_id;
             if (!taskDependencies[taskId]) {
                 taskDependencies[taskId] = { predecessors: [], successors: [] };
@@ -3181,11 +3102,12 @@ export const getAllProjectTasksForListView = withAuth(async (
                 predecessor_task: {
                     task_id: dep.predecessor_task_id,
                     task_name: dep.predecessor_task_name,
-                    wbs_code: dep.predecessor_wbs_code
+                    wbs_code: dep.predecessor_wbs_code,
+                    task_type_key: dep.predecessor_task_type_key
                 }
-            });
+            } as IProjectTaskDependency);
         }
-        for (const dep of successorDeps) {
+        for (const dep of safeSuccessorDeps) {
             const taskId = dep.predecessor_task_id;
             if (!taskDependencies[taskId]) {
                 taskDependencies[taskId] = { predecessors: [], successors: [] };
@@ -3195,9 +3117,10 @@ export const getAllProjectTasksForListView = withAuth(async (
                 successor_task: {
                     task_id: dep.successor_task_id,
                     task_name: dep.successor_task_name,
-                    wbs_code: dep.successor_wbs_code
+                    wbs_code: dep.successor_wbs_code,
+                    task_type_key: dep.successor_task_type_key
                 }
-            });
+            } as IProjectTaskDependency);
         }
 
             return { phases: projectFamilyRows('phase', phases, redactions), tasks: projectFamilyRows('task', tasks, redactions), statuses, ticketLinks, taskResources, checklistItems, taskTags, taskDependencies };
@@ -3371,18 +3294,23 @@ export const getProjectTaskData = withAuth(async (
             taskIds.length > 0
                 ? projectTaskDependencyTaskQuery(trx, tenant, 'predecessor_task_id')
                     .whereIn('ptd.successor_task_id', taskIds)
-                    .select('ptd.*', 'pt.task_name as predecessor_task_name', 'pt.wbs_code as predecessor_wbs_code')
+                    .select('ptd.*', 'pt.task_name as predecessor_task_name', 'pt.wbs_code as predecessor_task_wbs_code', 'pt.task_type_key as predecessor_task_type_key')
                 : [],
             taskIds.length > 0
                 ? projectTaskDependencyTaskQuery(trx, tenant, 'successor_task_id')
                     .whereIn('ptd.predecessor_task_id', taskIds)
-                    .select('ptd.*', 'pt.task_name as successor_task_name', 'pt.wbs_code as successor_wbs_code')
+                    .select('ptd.*', 'pt.task_name as successor_task_name', 'pt.wbs_code as successor_task_wbs_code', 'pt.task_type_key as successor_task_type_key')
                 : []
         ]);
         const safeTagsArray = isTagActionError(tagsArray) ? [] : tagsArray;
         if (isTagActionError(tagsArray)) {
             console.warn('[getProjectTasksByIds] Failed to load task tags:', tagsArray);
         }
+
+        const [safePredecessorDeps, safeSuccessorDeps] = await Promise.all([
+            projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, predecessorDeps as Array<Record<string, any>>, 'predecessor', 'predecessor_task_name', 'predecessor_task_wbs_code'),
+            projectDependencyEndpointsForDisplay(trx, tenant, user as IUserWithRoles, successorDeps as Array<Record<string, any>>, 'successor', 'successor_task_name', 'successor_task_wbs_code'),
+        ]);
 
         // 3. Convert arrays to maps keyed by task_id
         const taskResources: Record<string, any[]> = {};
@@ -3404,7 +3332,7 @@ export const getProjectTaskData = withAuth(async (
             }
         }
 
-        for (const dep of predecessorDeps) {
+        for (const dep of safePredecessorDeps) {
             const taskId = dep.successor_task_id;
             if (!taskDependencies[taskId]) {
                 taskDependencies[taskId] = { predecessors: [], successors: [] };
@@ -3414,11 +3342,12 @@ export const getProjectTaskData = withAuth(async (
                 predecessor_task: {
                     task_id: dep.predecessor_task_id,
                     task_name: dep.predecessor_task_name,
-                    wbs_code: dep.predecessor_wbs_code
+                    wbs_code: dep.predecessor_task_wbs_code,
+                    task_type_key: dep.predecessor_task_type_key
                 }
-            });
+            } as IProjectTaskDependency);
         }
-        for (const dep of successorDeps) {
+        for (const dep of safeSuccessorDeps) {
             const taskId = dep.predecessor_task_id;
             if (!taskDependencies[taskId]) {
                 taskDependencies[taskId] = { predecessors: [], successors: [] };
@@ -3428,9 +3357,10 @@ export const getProjectTaskData = withAuth(async (
                 successor_task: {
                     task_id: dep.successor_task_id,
                     task_name: dep.successor_task_name,
-                    wbs_code: dep.successor_wbs_code
+                    wbs_code: dep.successor_task_wbs_code,
+                    task_type_key: dep.successor_task_type_key
                 }
-            });
+            } as IProjectTaskDependency);
         }
 
             return { tasks: projectFamilyRows('task', tasks, redactions), taskResources, taskTags, checklistItems, taskDependencies };
@@ -3541,13 +3471,19 @@ export const bulkAddTagsToTasks = withAuth(async (
         projectAllowed.set(projectId, allowed);
         return allowed;
       };
-
       const authorizedIds: string[] = [];
       for (const taskId of validIds) {
         const projectId = projectIdByTask.get(taskId);
-        if (projectId && (await isProjectAllowed(projectId))) {
+        if (!projectId) {
+          unauthorizedIds.add(taskId);
+          continue;
+        }
+        try {
+          await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+            { resource: 'project_tasks', fields: ['tags'] },
+          ]);
           authorizedIds.push(taskId);
-        } else {
+        } catch {
           unauthorizedIds.add(taskId);
         }
       }

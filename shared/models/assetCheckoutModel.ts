@@ -1,6 +1,19 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
-import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import {
+  AcceptanceError,
+  cancelAcceptanceRequest,
+  createAcceptanceRequest,
+  issueLink,
+  recordDecision,
+  revokeLinksForRequest,
+  registerAfterCommit,
+  tenantDb,
+  withTransaction,
+  type AcceptanceDecisionMethod,
+  type AcceptanceDecisionValue,
+  type IAcceptanceDecision,
+} from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   isLicensedUserType,
@@ -18,12 +31,19 @@ import { lockStockLevel, recordStockMovement } from '../lib/inventory/stockMovem
 import {
   computeDefaultExpectedCheckinAt,
   getAssetCheckoutSettings,
+  isStrictCustodyEnabled,
 } from './assetCheckoutSettingsModel';
 import {
   buildAssetAssignedPayload,
   buildAssetCheckedInPayload,
   buildAssetCheckedOutPayload,
   buildAssetUnassignedPayload,
+  buildCheckoutAcceptedPayload,
+  buildCheckoutApprovedPayload,
+  buildCheckoutCheckinRequestedPayload,
+  buildCheckoutDeclinedPayload,
+  buildCheckoutRejectedPayload,
+  buildCheckoutRequestedPayload,
 } from '../workflow/streams/domainEventBuilders/assetEventBuilders';
 
 /**
@@ -40,6 +60,26 @@ import {
  * must not import from `@alga-psa/assets`. Builtin status slugs are mirrored locally
  * for the unseeded-tenant fallback (see `packages/assets/src/lib/assetStatusSchema.ts`).
  */
+
+export {
+  checkoutDueDate,
+  checkoutOverdueAt,
+  checkoutOverdueAtSql,
+  isCheckoutOverdue,
+  isDateOnlyExpectedCheckin,
+  normalizeCheckoutTimezone,
+  openCheckoutOverdueSql,
+  type OverdueCheckoutFields,
+} from './checkoutOverdue';
+export { resolveCheckoutTimezone } from './checkoutTimezone';
+export {
+  CHECKOUT_ACCEPTANCE_FILTER_STATES,
+  CHECKOUT_LIST_STATUSES,
+  applyCheckoutLedgerFilters,
+  type CheckoutAcceptanceFilter,
+  type CheckoutLedgerFilters,
+  type CheckoutListStatus,
+} from './checkoutLedgerFilters';
 
 export const CHECKOUT_ITEM_KINDS: readonly CheckoutItemKind[] = ['asset', 'license', 'product'];
 
@@ -141,10 +181,22 @@ export type AssetCheckoutErrorCode =
   | 'already_checked_out'
   | 'checkout_not_found'
   | 'checkout_not_open'
+  | 'checkout_not_requested'
+  | 'approver_required'
+  | 'self_approval_forbidden'
+  | 'self_custody_forbidden'
+  | 'checkin_request_forbidden'
+  | 'strict_custody_disabled'
+  | 'checkin_approver_required'
   | 'invalid_status'
   | 'invalid_location'
   | 'invalid_source'
-  | 'invalid_timestamp';
+  | 'invalid_timestamp'
+  | 'acceptance_agreement_missing'
+  | 'acceptance_recipient_email_missing'
+  | 'acceptance_not_required'
+  | 'acceptance_already_decided'
+  | 'acceptance_note_required';
 
 export class AssetCheckoutError extends Error {
   readonly code: AssetCheckoutErrorCode;
@@ -176,6 +228,8 @@ export interface CheckoutHolderRef {
 }
 
 export interface CheckOutOptions {
+  /** Restore a historical assignment without publishing live checkout events. */
+  workspaceRestore?: boolean;
   actorUserId?: string | null;
   source?: CheckoutSource;
   note?: string | null;
@@ -189,10 +243,25 @@ export interface CheckOutOptions {
   quantity?: number;
   /** Source `stock_locations.location_id` (required for non-serialized `item.kind === 'product'`). */
   stockLocationId?: string | null;
+  /** When true, records the checkout as `requested` (holding nothing and moving no stock until approved). */
+  requested?: boolean;
+  /** User ID recorded as `requested_by` when the checkout starts as `requested` (defaults to `actorUserId`). */
+  requestedByUserId?: string | null;
   /** Serialized loaner `stock_units.unit_id` to link and mirror (`status='on_loan'`, `loan_due_at`) inside this transaction. */
   stockUnitId?: string | null;
   /** Explicit borrowing client ID for loaner checkouts; verified against the resolved holder's client. */
   borrowerClientId?: string | null;
+  /**
+   * The dialog asked for a holder receipt email. Carried on the ASSET_CHECKED_OUT payload for
+   * asset checkouts only; missing means false, so API/RMM/import/bulk callers never send mail.
+   */
+  notifyHolder?: boolean;
+  /**
+   * Ask the holder to accept the tenant's current agreement (acceptance engine request, F033). Honoured
+   * for `contact` and `user` holders on opened asset and license checkouts; ignored (the checkout stays
+   * `not_required`) for every other holder kind and for `requested` checkouts.
+   */
+  requiresAcceptance?: boolean;
 }
 
 export interface CheckOutResult {
@@ -203,6 +272,29 @@ export interface CheckOutResult {
 }
 
 export type CheckoutRef = string | { checkout_id: string } | { checkoutId: string };
+
+export interface ApproveCheckoutOptions {
+  actorUserId: string;
+  approvedAt?: string | Date;
+  transfer?: boolean;
+  transferNote?: string | null;
+  note?: string | null;
+}
+
+export interface ApproveCheckoutResult {
+  checkout: Checkout;
+  previousCheckout: Checkout | null;
+}
+
+export interface RejectCheckoutOptions {
+  actorUserId?: string | null;
+  note?: string | null;
+  rejectedAt?: string | Date;
+}
+
+export interface RejectCheckoutResult {
+  checkout: Checkout;
+}
 
 export interface CheckInOptions {
   actorUserId?: string | null;
@@ -216,6 +308,23 @@ export interface CheckInOptions {
   stockLocationId?: string | null;
   /** Serialized loaner `stock_units.unit_id` to return (`status='in_stock'`, clear client/due date) inside this transaction. */
   stockUnitId?: string | null;
+  /**
+   * The dialog asked for a holder receipt email. Carried on the ASSET_CHECKED_IN payload for
+   * asset check-ins only; missing means false.
+   */
+  notifyHolder?: boolean;
+}
+
+export interface RequestCheckinOptions {
+  /** The user asking for the check-in; must be the user holding the open checkout. */
+  actorUserId: string;
+  requestedAt?: string | Date;
+}
+
+export interface RequestCheckinResult {
+  checkout: Checkout;
+  /** True when the checkout already carried a check-in request; nothing was changed or published. */
+  alreadyRequested: boolean;
 }
 
 export interface CheckInResult {
@@ -391,6 +500,8 @@ function mapCheckoutRow(row: any): Checkout {
     approved_by: row.approved_by ?? null,
     approved_at: toIsoOrNull(row.approved_at),
     rejection_note: row.rejection_note ?? null,
+    checkin_requested_by: row.checkin_requested_by ?? null,
+    checkin_requested_at: toIsoOrNull(row.checkin_requested_at),
     acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
     acceptance_request_id: row.acceptance_request_id ?? null,
     origin_stock_location_id: row.origin_stock_location_id ?? null,
@@ -430,6 +541,169 @@ function resolveCheckoutId(checkout: CheckoutRef): string {
   }
   return '';
 }
+
+function normalizeUserId(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Returns true when an acting user is checking out an MSP-owned item to themselves
+ * (FR-A A11 / F090). Under strict custody such checkouts are recorded as `requested`
+ * rather than opened; see `shouldRecordSelfCheckoutAsRequested`.
+ */
+export function isSelfMspCheckout(
+  ownership: CheckoutItemOwnership,
+  holder: Pick<CheckoutHolderRef, 'kind' | 'id'>,
+  actorUserId: string | null | undefined,
+): boolean {
+  const actor = normalizeUserId(actorUserId);
+  return ownership === 'msp' && holder.kind === 'user' && actor !== null && holder.id === actor;
+}
+
+export interface CheckoutCustodySubject {
+  holder_kind: CheckoutHolderKind;
+  holder_id: string;
+  requested_by?: string | null;
+  checkin_requested_by?: string | null;
+}
+
+/**
+ * Strict-custody self check-out (FR-A A11 / F090): true when the tenant has strict custody on
+ * and the actor is checking an MSP-owned item out to themselves. The tenant setting is read
+ * only when the checkout is a self MSP checkout.
+ */
+async function shouldRecordSelfCheckoutAsRequested(
+  trx: Knex.Transaction,
+  tenant: string,
+  ownership: CheckoutItemOwnership,
+  holder: Pick<CheckoutHolderRef, 'kind' | 'id'>,
+  actorUserId: string | null | undefined,
+): Promise<boolean> {
+  if (!isSelfMspCheckout(ownership, holder, actorUserId)) return false;
+  return isStrictCustodyEnabled(trx, tenant);
+}
+
+function isCheckoutHeldByActor(
+  checkout: Pick<CheckoutCustodySubject, 'holder_kind' | 'holder_id'>,
+  actorUserId: string | null | undefined,
+): boolean {
+  const actor = normalizeUserId(actorUserId);
+  return actor !== null && checkout.holder_kind === 'user' && checkout.holder_id === actor;
+}
+
+/**
+ * Separation-of-duties guard for approving a requested checkout (FR-A A10–A11 / F089–F090):
+ * - An approver user ID is required (`approver_required`).
+ * - The approver cannot be the requester (`self_approval_forbidden`).
+ * - The approver cannot be the user holding the checkout (`self_custody_forbidden`).
+ */
+export function assertActorCanApproveCheckout(
+  checkout: CheckoutCustodySubject,
+  actorUserId: string | null | undefined,
+): string {
+  const actor = normalizeUserId(actorUserId);
+  if (!actor) {
+    throw new AssetCheckoutError('approver_required', 'An approving user ID is required to approve a checkout');
+  }
+  const requestedBy = normalizeUserId(checkout.requested_by);
+  if (requestedBy && requestedBy === actor) {
+    throw new AssetCheckoutError(
+      'self_approval_forbidden',
+      'The requester cannot approve their own checkout request',
+    );
+  }
+  if (isCheckoutHeldByActor(checkout, actor)) {
+    throw new AssetCheckoutError(
+      'self_custody_forbidden',
+      'A user cannot approve a checkout held by themselves',
+    );
+  }
+  return actor;
+}
+
+/**
+ * Separation-of-duties guard for marking a checkout accepted on the holder's behalf
+ * (FR-A A11 / F090; consumed by S31 MSP mark-accepted).
+ * Nobody can mark a checkout they hold as accepted (`self_custody_forbidden`).
+ */
+export function assertActorCanMarkCheckoutAccepted(
+  checkout: Pick<CheckoutCustodySubject, 'holder_kind' | 'holder_id'>,
+  actorUserId: string | null | undefined,
+): void {
+  if (isCheckoutHeldByActor(checkout, actorUserId)) {
+    throw new AssetCheckoutError(
+      'self_custody_forbidden',
+      'A user cannot mark a checkout held by themselves as accepted',
+    );
+  }
+}
+
+/**
+ * Whether `userId` holds the MSP `asset_checkout:approve` permission, derived from the user's roles
+ * in the database. This is the only source of the approve decision for custody guards: no exported
+ * action or engine input lets a caller assert it.
+ */
+async function actorHoldsCheckoutApprovePermission(
+  trx: Knex.Transaction,
+  tenant: string,
+  userId: string,
+): Promise<boolean> {
+  const db = tenantDb(trx, tenant);
+  const query = db.table('user_roles as ur');
+  db.tenantJoin(query, 'roles as r', 'ur.role_id', 'r.role_id', { rootTenantColumn: 'ur.tenant' });
+  db.tenantJoin(query, 'role_permissions as rp', 'r.role_id', 'rp.role_id', { rootTenantColumn: 'ur.tenant' });
+  db.tenantJoin(query, 'permissions as p', 'rp.permission_id', 'p.permission_id', { rootTenantColumn: 'ur.tenant' });
+  const row = await query
+    .where({ 'ur.user_id': userId, 'p.resource': 'asset_checkout', 'p.action': 'approve' })
+    .where('p.msp', true)
+    .where('r.msp', true)
+    .first();
+  return !!row;
+}
+
+/**
+ * Two-person custody guard for closing a checkout by check-in or transfer (FR-A A11 / F090).
+ *
+ * `checkout` MUST be the row locked `FOR UPDATE` inside `trx`; the holder and the pending check-in
+ * request are read from it, never from caller input. `actorUserId` comes from the authenticated session.
+ *
+ * - Strict custody off: no extra rules (ordinary custody rules apply).
+ * - Strict custody on:
+ *   - the user holding the checkout can never close it (Admins and approvers included);
+ *   - while a check-in request is pending, only a different actor holding `asset_checkout:approve`
+ *     (verified here against the actor's roles) may close it.
+ */
+export async function assertActorCanCloseCheckout(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Pick<CheckoutCustodySubject, 'holder_kind' | 'holder_id' | 'checkin_requested_by'>,
+  options: { actorUserId?: string | null },
+): Promise<void> {
+  if (!(await isStrictCustodyEnabled(trx, tenant))) return;
+
+  const actor = normalizeUserId(options.actorUserId);
+
+  if (isCheckoutHeldByActor(checkout, actor)) {
+    throw new AssetCheckoutError(
+      'self_custody_forbidden',
+      'You hold this checkout, so another user with checkout approval permission must check it in. Request a check-in instead.',
+    );
+  }
+
+  if (normalizeUserId(checkout.checkin_requested_by) === null) return;
+
+  if (!actor || !(await actorHoldsCheckoutApprovePermission(trx, tenant, actor))) {
+    throw new AssetCheckoutError(
+      'checkin_approver_required',
+      'A check-in request is pending; a different user with checkout approval permission must complete it.',
+    );
+  }
+}
+
+/** Columns cleared whenever a checkout closes, so a stale check-in request never outlives it. */
+const CLEARED_CHECKIN_REQUEST = { checkin_requested_by: null, checkin_requested_at: null } as const;
 
 /**
  * Validates that `holder` satisfies FR-A A4 ownership, active-state, user-type,
@@ -1092,6 +1366,193 @@ async function resolveDefaultCompanyClientId(
   return row.client_id;
 }
 
+function assertStockAvailable(
+  level: { quantity_on_hand?: unknown; reserved_quantity?: unknown; held_quantity?: unknown },
+  quantity: number,
+  label: string,
+): void {
+  const onHand = Number(level.quantity_on_hand ?? 0);
+  const reserved = Number(level.reserved_quantity ?? 0);
+  const held = Number(level.held_quantity ?? 0);
+  const free = onHand - reserved - held;
+
+  if (quantity > onHand) {
+    throw new AssetCheckoutError(
+      'insufficient_stock',
+      `Insufficient stock for "${label}": ${onHand} on hand, ${quantity} requested`,
+    );
+  }
+  if (quantity > onHand - held) {
+    throw new AssetCheckoutError(
+      'insufficient_stock',
+      `Insufficient free stock for "${label}": ${Math.max(0, free)} free (${held} on hard hold), ${quantity} requested`,
+    );
+  }
+  if (quantity > free) {
+    throw new AssetCheckoutError(
+      'insufficient_stock',
+      `Insufficient free stock for "${label}": ${Math.max(0, free)} free (${reserved} reserved), ${quantity} requested`,
+    );
+  }
+}
+
+function registerCheckoutRequestedEvent(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Checkout,
+  holderName: string | null,
+  actorUserId: string | null,
+): void {
+  const ctx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
+  const payload = buildCheckoutRequestedPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName,
+    expectedCheckinAt: checkout.expected_checkin_at,
+    source: checkout.source,
+    acceptanceState: checkout.acceptance_state,
+    requestedByUserId: checkout.requested_by,
+    requestedAt: checkout.checked_out_at,
+    note: checkout.checkout_note,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'CHECKOUT_REQUESTED',
+        payload,
+        ctx,
+        idempotencyKey: `checkout_requested:${checkout.checkout_id}`,
+      }),
+    `CHECKOUT_REQUESTED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+  );
+}
+
+function registerCheckoutApprovedEvent(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Checkout,
+  holderName: string | null,
+  approvedByUserId: string,
+  approvedAt: string,
+  note: string | null,
+): void {
+  const ctx = checkoutEventCtx(tenant, approvedAt, approvedByUserId);
+  const payload = buildCheckoutApprovedPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName,
+    expectedCheckinAt: checkout.expected_checkin_at,
+    source: checkout.source,
+    acceptanceState: checkout.acceptance_state,
+    requestedByUserId: checkout.requested_by,
+    approvedByUserId,
+    approvedAt,
+    note: note ?? checkout.checkout_note,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'CHECKOUT_APPROVED',
+        payload,
+        ctx,
+        idempotencyKey: `checkout_approved:${checkout.checkout_id}`,
+      }),
+    `CHECKOUT_APPROVED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+  );
+}
+
+function registerCheckoutRejectedEvent(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Checkout,
+  holderName: string | null,
+  rejectedByUserId: string | null,
+  rejectedAt: string,
+): void {
+  const ctx = checkoutEventCtx(tenant, rejectedAt, rejectedByUserId);
+  const payload = buildCheckoutRejectedPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName,
+    source: checkout.source,
+    requestedByUserId: checkout.requested_by,
+    rejectedByUserId,
+    rejectedAt,
+    rejectionNote: checkout.rejection_note,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'CHECKOUT_REJECTED',
+        payload,
+        ctx,
+        idempotencyKey: `checkout_rejected:${checkout.checkout_id}`,
+      }),
+    `CHECKOUT_REJECTED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+  );
+}
+
+function registerCheckoutCheckinRequestedEvent(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Checkout,
+  holderName: string | null,
+  requestedByUserId: string,
+  requestedAt: string,
+): void {
+  const ctx = checkoutEventCtx(tenant, requestedAt, requestedByUserId);
+  const payload = buildCheckoutCheckinRequestedPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName,
+    source: checkout.source,
+    checkinRequestedByUserId: requestedByUserId,
+    checkinRequestedAt: requestedAt,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'CHECKOUT_CHECKIN_REQUESTED',
+        payload,
+        ctx,
+        idempotencyKey: `checkout_checkin_requested:${checkout.checkout_id}:${requestedAt}`,
+      }),
+    `CHECKOUT_CHECKIN_REQUESTED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+  );
+}
+
 async function resolveExpectedCheckinAt(
   trx: Knex.Transaction,
   tenant: string,
@@ -1123,6 +1584,8 @@ async function checkOutProduct(
     normalizedExpectedCheckinAt: string | undefined;
     actorUserId: string | null;
     note: string | null;
+    requested: boolean;
+    requestedByUserId: string | null;
   },
 ): Promise<CheckOutResult> {
   const service = await table(trx, tenant, 'service_catalog')
@@ -1191,33 +1654,53 @@ async function checkOutProduct(
     holder,
   );
 
+  const shouldRequest =
+    params.requested ||
+    (await shouldRecordSelfCheckoutAsRequested(trx, tenant, ownership, resolvedHolder, params.actorUserId));
+
+  if (shouldRequest) {
+    const [insertedRow] = await table(trx, tenant, 'checkouts')
+      .insert({
+        tenant,
+        item_kind: 'product',
+        item_id: serviceId,
+        quantity: params.quantity,
+        holder_kind: resolvedHolder.kind,
+        holder_id: resolvedHolder.id,
+        client_id: itemClientId,
+        origin_stock_location_id: stockLocation.location_id,
+        checked_out_at: params.now,
+        checked_out_by: params.actorUserId,
+        expected_checkin_at: await resolveExpectedCheckinAt(
+          trx,
+          tenant,
+          params.now,
+          params.requestedExpectedCheckinAt,
+          params.normalizedExpectedCheckinAt,
+        ),
+        checked_in_at: null,
+        checked_in_by: null,
+        checkout_note: params.note,
+        source: params.source,
+        state: 'requested',
+        requested_by: params.requestedByUserId ?? params.actorUserId,
+        approved_by: null,
+        approved_at: null,
+        rejection_note: null,
+        acceptance_state: 'not_required',
+      })
+      .returning('*');
+
+    const checkout = mapCheckoutRow(insertedRow);
+    registerCheckoutRequestedEvent(trx, tenant, checkout, resolvedHolder.displayName, params.actorUserId);
+    return { checkout, previousCheckout: null };
+  }
+
   // F058 / T026: acquire stock_levels FOR UPDATE before inserting the checkout and movement
   // so concurrent checkouts serialize on the balance row and never drive on-hand negative.
   const level = await lockStockLevel(trx, tenant, serviceId, stockLocation.location_id);
-  const onHand = Number(level.quantity_on_hand ?? 0);
-  const reserved = Number(level.reserved_quantity ?? 0);
-  const held = Number(level.held_quantity ?? 0);
-  const free = onHand - reserved - held;
   const label = service.service_name?.trim() || serviceId;
-
-  if (params.quantity > onHand) {
-    throw new AssetCheckoutError(
-      'insufficient_stock',
-      `Insufficient stock for "${label}": ${onHand} on hand, ${params.quantity} requested`,
-    );
-  }
-  if (params.quantity > onHand - held) {
-    throw new AssetCheckoutError(
-      'insufficient_stock',
-      `Insufficient free stock for "${label}": ${Math.max(0, free)} free (${held} on hard hold), ${params.quantity} requested`,
-    );
-  }
-  if (params.quantity > free) {
-    throw new AssetCheckoutError(
-      'insufficient_stock',
-      `Insufficient free stock for "${label}": ${Math.max(0, free)} free (${reserved} reserved), ${params.quantity} requested`,
-    );
-  }
+  assertStockAvailable(level, params.quantity, label);
 
   const isConsumable = assetRole === 'consumable';
   const expectedCheckinAt = isConsumable
@@ -1396,6 +1879,8 @@ async function checkInProduct(
     throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
   }
 
+  await assertActorCanCloseCheckout(trx, tenant, checkoutRow, { actorUserId: params.actorUserId });
+
   const openQuantity = Number(checkoutRow.quantity ?? 1);
   const returnQuantity =
     params.requestedQuantity === undefined ? openQuantity : params.requestedQuantity;
@@ -1415,6 +1900,7 @@ async function checkInProduct(
         checked_in_by: params.actorUserId,
         checkin_note: params.note,
         state: 'closed',
+        ...CLEARED_CHECKIN_REQUEST,
       })
       .returning('*');
 
@@ -1791,6 +2277,8 @@ async function checkInLoanerProductUnit(
     );
   }
 
+  await assertActorCanCloseCheckout(trx, tenant, checkoutRow, { actorUserId: params.actorUserId });
+
   const [closedRow] = await table(trx, tenant, 'checkouts')
     .where({ checkout_id: checkoutId })
     .update({
@@ -1798,6 +2286,7 @@ async function checkInLoanerProductUnit(
       checked_in_by: params.actorUserId,
       checkin_note: params.note,
       state: 'closed',
+      ...CLEARED_CHECKIN_REQUEST,
     })
     .returning('*');
 
@@ -1970,7 +2459,10 @@ export async function checkOut(
       ? normalizeTimestamp(options.expectedCheckinAt, 'expectedCheckinAt')
       : undefined;
 
-  const actorUserId = options?.actorUserId ?? null;
+  const actorUserId = normalizeUserId(options?.actorUserId);
+  const requestedFlag = options?.requested === true;
+  const requiresAcceptance = options?.requiresAcceptance === true;
+  const requestedByUserId = normalizeUserId(options?.requestedByUserId) ?? actorUserId;
   const note = options?.note ?? null;
   const transferNote = options?.transferNote ?? null;
   const stockUnitId =
@@ -2035,6 +2527,8 @@ export async function checkOut(
           normalizedExpectedCheckinAt,
           actorUserId,
           note,
+          requested: requestedFlag,
+          requestedByUserId,
         },
       ),
     );
@@ -2095,6 +2589,49 @@ export async function checkOut(
         },
       );
 
+      const expectedCheckinAt = await resolveExpectedCheckinAt(
+        trx,
+        tenant,
+        now,
+        options?.expectedCheckinAt,
+        normalizedExpectedCheckinAt,
+      );
+
+      const shouldRequest =
+        requestedFlag ||
+        (await shouldRecordSelfCheckoutAsRequested(trx, tenant, ownership, resolvedHolder, actorUserId));
+
+      if (shouldRequest) {
+        const [insertedRow] = await table(trx, tenant, 'checkouts')
+          .insert({
+            tenant,
+            item_kind: 'license',
+            item_id: license.license_id,
+            quantity: 1,
+            holder_kind: resolvedHolder.kind,
+            holder_id: resolvedHolder.id,
+            client_id: checkoutClientId,
+            checked_out_at: now,
+            checked_out_by: actorUserId,
+            expected_checkin_at: expectedCheckinAt,
+            checked_in_at: null,
+            checked_in_by: null,
+            checkout_note: note,
+            source,
+            state: 'requested',
+            requested_by: requestedByUserId,
+            approved_by: null,
+            approved_at: null,
+            rejection_note: null,
+            acceptance_state: 'not_required',
+          })
+          .returning('*');
+
+        const checkout = mapCheckoutRow(insertedRow);
+        registerCheckoutRequestedEvent(trx, tenant, checkout, resolvedHolder.displayName, actorUserId);
+        return { checkout, previousCheckout: null };
+      }
+
       const seatUsageRow = await table(trx, tenant, 'checkouts')
         .where({ item_kind: 'license', item_id: license.license_id })
         .whereNull('checked_in_at')
@@ -2111,14 +2648,6 @@ export async function checkOut(
           `License "${license.license_id}" has no available seats (${usedSeats}/${totalSeats} in use)`,
         );
       }
-
-      const expectedCheckinAt = await resolveExpectedCheckinAt(
-        trx,
-        tenant,
-        now,
-        options?.expectedCheckinAt,
-        normalizedExpectedCheckinAt,
-      );
 
       const [insertedRow] = await table(trx, tenant, 'checkouts')
         .insert({
@@ -2139,7 +2668,9 @@ export async function checkOut(
         })
         .returning('*');
 
-      const checkout = mapCheckoutRow(insertedRow);
+      const checkout = mapCheckoutRow(
+        await attachAcceptanceRequest(trx, tenant, insertedRow, resolvedHolder, { actorUserId, requiresAcceptance }),
+      );
       const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
       const checkedOutPayload = buildAssetCheckedOutPayload({
         checkoutId: checkout.checkout_id,
@@ -2230,10 +2761,71 @@ export async function checkOut(
         ? resolveLoanerMirrorClientId(resolvedHolder, borrowerClientId)
         : null;
 
+    const expectedCheckinAt = await resolveExpectedCheckinAt(
+      trx,
+      tenant,
+      now,
+      options?.expectedCheckinAt,
+      normalizedExpectedCheckinAt,
+    );
+
+    const shouldRequest =
+      requestedFlag ||
+      (await shouldRecordSelfCheckoutAsRequested(trx, tenant, asset.ownership, resolvedHolder, actorUserId));
+
+    if (shouldRequest) {
+      const [insertedRow] = await table(trx, tenant, 'checkouts')
+        .insert({
+          tenant,
+          item_kind: 'asset',
+          item_id: asset.asset_id,
+          quantity: 1,
+          holder_kind: resolvedHolder.kind,
+          holder_id: resolvedHolder.id,
+          client_id: asset.client_id,
+          checked_out_at: now,
+          checked_out_by: actorUserId,
+          expected_checkin_at: expectedCheckinAt,
+          checked_in_at: null,
+          checked_in_by: null,
+          checkout_note: note,
+          source,
+          state: 'requested',
+          requested_by: requestedByUserId,
+          approved_by: null,
+          approved_at: null,
+          rejection_note: null,
+          acceptance_state: 'not_required',
+        })
+        .returning('*');
+
+      const checkout = mapCheckoutRow(insertedRow);
+
+      await table(trx, tenant, 'asset_history').insert({
+        tenant,
+        asset_id: asset.asset_id,
+        changed_by: actorUserId,
+        change_type: 'checkout_requested',
+        changes: {
+          checkout_id: checkout.checkout_id,
+          holder_kind: resolvedHolder.kind,
+          holder_id: resolvedHolder.id,
+          holder_name: resolvedHolder.displayName,
+          requested_by: checkout.requested_by,
+          source,
+          expected_checkin_at: expectedCheckinAt,
+          note,
+        },
+        changed_at: now,
+      });
+
+      registerCheckoutRequestedEvent(trx, tenant, checkout, resolvedHolder.displayName, actorUserId);
+      return { checkout, previousCheckout: null };
+    }
+
     const existingOpen = await table(trx, tenant, 'checkouts')
-      .where({ item_kind: 'asset', item_id: asset.asset_id })
+      .where({ item_kind: 'asset', item_id: asset.asset_id, state: 'open' })
       .whereNull('checked_in_at')
-      .whereNot({ state: 'requested' })
       .forUpdate()
       .first();
 
@@ -2248,6 +2840,12 @@ export async function checkOut(
         );
       }
 
+      await assertActorCanCloseCheckout(trx, tenant, existingOpen, {
+        actorUserId,
+      });
+
+      await cancelPendingCheckoutAcceptance(trx, tenant, existingOpen);
+
       const [closedRow] = await table(trx, tenant, 'checkouts')
         .where({ checkout_id: existingOpen.checkout_id })
         .update({
@@ -2255,6 +2853,7 @@ export async function checkOut(
           checked_in_by: actorUserId,
           checkin_note: transferNote,
           state: 'closed',
+          ...CLEARED_CHECKIN_REQUEST,
         })
         .returning('*');
 
@@ -2283,14 +2882,6 @@ export async function checkOut(
         changed_at: now,
       });
     }
-
-    const expectedCheckinAt = await resolveExpectedCheckinAt(
-      trx,
-      tenant,
-      now,
-      options?.expectedCheckinAt,
-      normalizedExpectedCheckinAt,
-    );
 
     let insertedRow: any;
     try {
@@ -2323,7 +2914,9 @@ export async function checkOut(
       throw error;
     }
 
-    const checkout = mapCheckoutRow(insertedRow);
+    const checkout = mapCheckoutRow(
+      await attachAcceptanceRequest(trx, tenant, insertedRow, resolvedHolder, { actorUserId, requiresAcceptance }),
+    );
 
     const shouldUpdateLocation =
       resolvedHolder.kind === 'location' && resolvedHolder.clientId === asset.client_id;
@@ -2390,6 +2983,9 @@ export async function checkOut(
       });
     }
 
+    if (options?.workspaceRestore && options.source === 'import' && !previousCheckout && !loanerUnit) {
+      return { checkout, previousCheckout };
+    }
     // Build all event payloads before registering after-commit hooks so any
     // payload construction error rolls back the transaction instead of failing
     // silently post-commit.
@@ -2463,6 +3059,7 @@ export async function checkOut(
       checkedOutAt: checkout.checked_out_at,
       checkedOutByUserId: checkout.checked_out_by,
       note: checkout.checkout_note,
+      ...(options?.notifyHolder === true ? { notifyHolder: true } : {}),
       ...(previousCheckout
         ? { transfer: true, previousCheckoutId: previousCheckout.checkout_id }
         : {}),
@@ -2547,7 +3144,7 @@ export async function checkIn(
     ? normalizeTimestamp(options.checkedInAt, 'checkedInAt')
     : new Date().toISOString();
 
-  const actorUserId = options?.actorUserId ?? null;
+  const actorUserId = normalizeUserId(options?.actorUserId);
   const note = options?.note ?? null;
   const stockUnitId =
     typeof options?.stockUnitId === 'string' && options.stockUnitId.trim()
@@ -2625,12 +3222,18 @@ export async function checkIn(
         );
       }
 
+      await assertActorCanCloseCheckout(trx, tenant, checkoutRow, {
+        actorUserId,
+      });
+
       if (license.reassignable === false) {
         throw new AssetCheckoutError(
           'license_not_reassignable',
           `License "${license.license_id}" is not reassignable and its seats cannot be checked in`,
         );
       }
+
+      await cancelPendingCheckoutAcceptance(trx, tenant, checkoutRow);
 
       const [closedRow] = await table(trx, tenant, 'checkouts')
         .where({ checkout_id: checkoutId })
@@ -2639,6 +3242,7 @@ export async function checkIn(
           checked_in_by: actorUserId,
           checkin_note: note,
           state: 'closed',
+          ...CLEARED_CHECKIN_REQUEST,
         })
         .returning('*');
 
@@ -2762,6 +3366,10 @@ export async function checkIn(
       );
     }
 
+    await assertActorCanCloseCheckout(trx, tenant, checkoutRow, {
+      actorUserId,
+    });
+
     const targetStatus = await resolveCheckInStatus(trx, tenant, asset.status, options?.status);
 
     const previousLocationId = asset.location_id ?? null;
@@ -2799,6 +3407,8 @@ export async function checkIn(
       }
     }
 
+    await cancelPendingCheckoutAcceptance(trx, tenant, checkoutRow);
+
     const [closedRow] = await table(trx, tenant, 'checkouts')
       .where({ checkout_id: checkoutId })
       .update({
@@ -2806,6 +3416,7 @@ export async function checkIn(
         checked_in_by: actorUserId,
         checkin_note: note,
         state: 'closed',
+        ...CLEARED_CHECKIN_REQUEST,
       })
       .returning('*');
 
@@ -2896,6 +3507,7 @@ export async function checkIn(
       status: targetStatus,
       previousStatus: asset.status,
       ...(nextLocationId ? { locationId: nextLocationId } : {}),
+      ...(options?.notifyHolder === true ? { notifyHolder: true } : {}),
     });
     const unassignedPayload = buildAssetUnassignedPayload({
       assetId: asset.asset_id,
@@ -3042,6 +3654,45 @@ export async function updateCheckoutExpectedCheckin(
           updated_at: trx.fn.now(),
         });
     }
+
+    return mapCheckoutRow(updatedRow);
+  });
+}
+
+/**
+ * Updates `checkouts.checkout_note` on an OPEN checkout (S35 / F070). Tenant-scoped, locks the row
+ * `FOR UPDATE`, and touches nothing else: no stock, asset or history writes. Pass `trx` to run it in the
+ * same transaction as `updateCheckoutExpectedCheckin`. A blank note clears it.
+ */
+export async function updateCheckoutNote(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkout: CheckoutRef,
+  note: string | null,
+): Promise<Checkout> {
+  const checkoutId = resolveCheckoutId(checkout);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+  const normalizedNote = typeof note === 'string' && note.trim().length > 0 ? note.trim() : null;
+
+  return withTransaction(conn, async (trx) => {
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+    if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({ checkout_note: normalizedNote })
+      .returning('*');
 
     return mapCheckoutRow(updatedRow);
   });
@@ -3247,6 +3898,837 @@ export async function recordHistoricalCheckout(
 }
 
 /**
+ * Approves a `requested` asset, software license, or accessory product checkout and opens it
+ * (FR-A A10–A11 / F089–F090).
+ *
+ * Enforces separation of duties (`approver_required`, `self_approval_forbidden`,
+ * `self_custody_forbidden`), uses the same resource -> checkout lock ordering as `checkOut`
+ * and `checkIn`, re-validates item/holder/capacity/stock against current DB state, opens the
+ * checkout, and publishes `CHECKOUT_APPROVED` + `ASSET_CHECKED_OUT` (+ `ASSET_ASSIGNED` for
+ * assets, plus transfer check-in events if a prior checkout was closed) after commit.
+ */
+export async function approveCheckout(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options?: ApproveCheckoutOptions,
+): Promise<ApproveCheckoutResult> {
+  const checkoutId = resolveCheckoutId(checkoutRef);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+
+  const approverUserId = normalizeUserId(options?.actorUserId);
+  if (!approverUserId) {
+    throw new AssetCheckoutError('approver_required', 'An approving user ID is required to approve a checkout');
+  }
+
+  const now = options?.approvedAt !== undefined
+    ? normalizeTimestamp(options.approvedAt, 'approvedAt')
+    : new Date().toISOString();
+  const approvalNote = options?.note ?? null;
+  const transferNote = options?.transferNote ?? null;
+
+  return withTransaction(conn, async (trx) => {
+    const initialRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .first();
+
+    if (!initialRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+
+    if (initialRow.state !== 'requested' || initialRow.checked_in_at != null) {
+      throw new AssetCheckoutError(
+        'checkout_not_requested',
+        `Checkout "${checkoutId}" is not in requested state`,
+      );
+    }
+
+    if (initialRow.item_kind === 'product') {
+      const service = await table(trx, tenant, 'service_catalog')
+        .where({ service_id: initialRow.item_id })
+        .first<{ service_id: string; service_name?: string | null }>('service_id', 'service_name');
+
+      if (!service) {
+        throw new AssetCheckoutError('product_not_found', `Product "${initialRow.item_id}" not found`);
+      }
+
+      const { assetRole } = await requireProductInventorySettings(
+        trx,
+        tenant,
+        initialRow.item_id,
+        CHECKOUT_PRODUCT_ROLES,
+      );
+
+      const originLocationId = normalizeUserId(initialRow.origin_stock_location_id);
+      if (!originLocationId) {
+        throw new AssetCheckoutError(
+          'invalid_stock_location',
+          'Origin stock location ID is required to approve a product checkout',
+        );
+      }
+
+      const stockLocation = await table(trx, tenant, 'stock_locations')
+        .where({ location_id: originLocationId })
+        .first<StockLocationRow>('location_id', 'name', 'location_type', 'client_id', 'is_active');
+
+      if (!stockLocation) {
+        throw new AssetCheckoutError(
+          'invalid_stock_location',
+          `Stock location "${originLocationId}" not found`,
+        );
+      }
+
+      if (stockLocation.is_active !== true) {
+        throw new AssetCheckoutError(
+          'invalid_stock_location',
+          `Stock location "${originLocationId}" is not active`,
+        );
+      }
+
+      // Lock stock_levels BEFORE checkouts (matching checkOut / checkIn lock ordering).
+      const level = await lockStockLevel(trx, tenant, initialRow.item_id, stockLocation.location_id);
+
+      const checkoutRow = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .forUpdate()
+        .first();
+
+      if (!checkoutRow) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+      }
+
+      if (checkoutRow.state !== 'requested' || checkoutRow.checked_in_at != null) {
+        throw new AssetCheckoutError(
+          'checkout_not_requested',
+          `Checkout "${checkoutId}" is not in requested state`,
+        );
+      }
+
+      assertActorCanApproveCheckout(checkoutRow, approverUserId);
+
+      const ownership: CheckoutItemOwnership = stockLocation.client_id != null ? 'client' : 'msp';
+      const itemClientId =
+        stockLocation.client_id != null
+          ? stockLocation.client_id
+          : await resolveDefaultCompanyClientId(trx, tenant);
+
+      const resolvedHolder = await validateAndResolveHolder(
+        trx,
+        tenant,
+        {
+          ownership,
+          clientId: itemClientId,
+          itemKind: 'product',
+          itemId: checkoutRow.item_id,
+        },
+        {
+          kind: checkoutRow.holder_kind as CheckoutHolderKind,
+          id: checkoutRow.holder_id,
+        },
+      );
+
+      const quantity = Number(checkoutRow.quantity ?? 1);
+      const label = service.service_name?.trim() || checkoutRow.item_id;
+      assertStockAvailable(level, quantity, label);
+
+      const isConsumable = assetRole === 'consumable';
+      const [updatedRow] = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .update({
+          state: isConsumable ? 'closed' : 'open',
+          approved_by: approverUserId,
+          approved_at: now,
+          checked_out_at: now,
+          checked_out_by: approverUserId,
+          ...(isConsumable
+            ? {
+                expected_checkin_at: null,
+                checked_in_at: now,
+                checked_in_by: approverUserId,
+                checkin_note: null,
+              }
+            : {}),
+        })
+        .returning('*');
+
+      const checkout = mapCheckoutRow(updatedRow);
+
+      await recordStockMovement(trx, tenant, {
+        movement_type: 'issue_out',
+        service_id: checkout.item_id,
+        quantity: checkout.quantity,
+        from_location_id: stockLocation.location_id,
+        source_doc_type: 'checkout',
+        source_doc_id: checkout.checkout_id,
+        performed_by: approverUserId,
+        reason: checkout.checkout_note,
+      });
+
+      registerCheckoutApprovedEvent(
+        trx,
+        tenant,
+        checkout,
+        resolvedHolder.displayName,
+        approverUserId,
+        now,
+        approvalNote,
+      );
+
+      const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, approverUserId);
+      const checkedOutPayload = buildAssetCheckedOutPayload({
+        checkoutId: checkout.checkout_id,
+        itemKind: checkout.item_kind,
+        itemId: checkout.item_id,
+        clientId: checkout.client_id,
+        quantity: checkout.quantity,
+        holderKind: checkout.holder_kind,
+        holderId: checkout.holder_id,
+        holderName: resolvedHolder.displayName,
+        expectedCheckinAt: checkout.expected_checkin_at,
+        source: checkout.source,
+        acceptanceState: checkout.acceptance_state,
+        checkedOutAt: checkout.checked_out_at,
+        checkedOutByUserId: checkout.checked_out_by,
+        note: checkout.checkout_note,
+      });
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_OUT',
+            payload: checkedOutPayload,
+            ctx: checkoutCtx,
+            idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+          }),
+        `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} product=${checkout.item_id}`,
+      );
+
+      return { checkout, previousCheckout: null };
+    }
+
+    if (initialRow.item_kind === 'license') {
+      // Lock software_licenses BEFORE checkouts (matching checkOut / checkIn lock ordering).
+      const license = await table(trx, tenant, 'software_licenses')
+        .where({ license_id: initialRow.item_id })
+        .forUpdate()
+        .first<LicenseLockRow>(...LICENSE_LOCK_COLUMNS);
+
+      if (!license) {
+        throw new AssetCheckoutError('license_not_found', `License "${initialRow.item_id}" not found`);
+      }
+
+      const checkoutRow = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .forUpdate()
+        .first();
+
+      if (!checkoutRow) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+      }
+
+      if (checkoutRow.state !== 'requested' || checkoutRow.checked_in_at != null) {
+        throw new AssetCheckoutError(
+          'checkout_not_requested',
+          `Checkout "${checkoutId}" is not in requested state`,
+        );
+      }
+
+      assertActorCanApproveCheckout(checkoutRow, approverUserId);
+
+      const ownership: CheckoutItemOwnership = license.client_id != null ? 'client' : 'msp';
+      const checkoutClientId =
+        license.client_id != null
+          ? license.client_id
+          : await resolveDefaultCompanyClientId(trx, tenant);
+
+      const resolvedHolder = await validateAndResolveHolder(
+        trx,
+        tenant,
+        {
+          ownership,
+          clientId: checkoutClientId,
+          itemKind: 'license',
+          itemId: license.license_id,
+        },
+        {
+          kind: checkoutRow.holder_kind as CheckoutHolderKind,
+          id: checkoutRow.holder_id,
+        },
+      );
+
+      const seatUsageRow = await table(trx, tenant, 'checkouts')
+        .where({ item_kind: 'license', item_id: license.license_id })
+        .whereNull('checked_in_at')
+        .whereNot({ state: 'requested' })
+        .whereNot({ state: 'rejected' })
+        .sum<{ used_seats: string | number | null }>('quantity as used_seats')
+        .first();
+
+      const usedSeats = Number(seatUsageRow?.used_seats ?? 0);
+      const totalSeats = Number(license.seats);
+      if (usedSeats >= totalSeats) {
+        throw new AssetCheckoutError(
+          'no_seats_available',
+          `License "${license.license_id}" has no available seats (${usedSeats}/${totalSeats} in use)`,
+        );
+      }
+
+      const [updatedRow] = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .update({
+          state: 'open',
+          approved_by: approverUserId,
+          approved_at: now,
+          checked_out_at: now,
+          checked_out_by: approverUserId,
+        })
+        .returning('*');
+
+      const checkout = mapCheckoutRow(updatedRow);
+
+      registerCheckoutApprovedEvent(
+        trx,
+        tenant,
+        checkout,
+        resolvedHolder.displayName,
+        approverUserId,
+        now,
+        approvalNote,
+      );
+
+      const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, approverUserId);
+      const checkedOutPayload = buildAssetCheckedOutPayload({
+        checkoutId: checkout.checkout_id,
+        itemKind: checkout.item_kind,
+        itemId: checkout.item_id,
+        clientId: checkout.client_id,
+        quantity: checkout.quantity,
+        holderKind: checkout.holder_kind,
+        holderId: checkout.holder_id,
+        holderName: resolvedHolder.displayName,
+        expectedCheckinAt: checkout.expected_checkin_at,
+        source: checkout.source,
+        acceptanceState: checkout.acceptance_state,
+        checkedOutAt: checkout.checked_out_at,
+        checkedOutByUserId: checkout.checked_out_by,
+        note: checkout.checkout_note,
+      });
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_OUT',
+            payload: checkedOutPayload,
+            ctx: checkoutCtx,
+            idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+          }),
+        `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} license=${license.license_id}`,
+      );
+
+      return { checkout, previousCheckout: null };
+    }
+
+    if (initialRow.item_kind !== 'asset') {
+      throw new AssetCheckoutError(
+        'unsupported_item_kind',
+        `Checkout item kind "${String(initialRow.item_kind)}" is not supported; only "asset", "license", and "product" are supported`,
+      );
+    }
+
+    // Lock asset (+ holder asset ancestors when holder_kind === 'asset') BEFORE checkouts.
+    const asset = await lockAssetForCheckOut(trx, tenant, initialRow.item_id, {
+      kind: initialRow.holder_kind as CheckoutHolderKind,
+      id: initialRow.holder_id,
+    });
+
+    if (!asset) {
+      throw new AssetCheckoutError('asset_not_found', `Asset "${initialRow.item_id}" not found`);
+    }
+
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+
+    if (checkoutRow.state !== 'requested' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError(
+        'checkout_not_requested',
+        `Checkout "${checkoutId}" is not in requested state`,
+      );
+    }
+
+    assertActorCanApproveCheckout(checkoutRow, approverUserId);
+
+    const resolvedHolder = await validateAndResolveHolder(
+      trx,
+      tenant,
+      {
+        ownership: asset.ownership,
+        clientId: asset.client_id,
+        itemKind: 'asset',
+        itemId: asset.asset_id,
+      },
+      {
+        kind: checkoutRow.holder_kind as CheckoutHolderKind,
+        id: checkoutRow.holder_id,
+      },
+    );
+
+    const existingOpen = await table(trx, tenant, 'checkouts')
+      .where({ item_kind: 'asset', item_id: asset.asset_id, state: 'open' })
+      .whereNull('checked_in_at')
+      .forUpdate()
+      .first();
+
+    let previousCheckout: Checkout | null = null;
+    let previousHolderName: string | null = null;
+
+    if (existingOpen) {
+      if (!options?.transfer) {
+        throw new AssetCheckoutError(
+          'already_checked_out',
+          `Asset "${asset.asset_id}" already has an open checkout`,
+        );
+      }
+
+      await assertActorCanCloseCheckout(trx, tenant, existingOpen, { actorUserId: approverUserId });
+
+      await cancelPendingCheckoutAcceptance(trx, tenant, existingOpen);
+
+      const [closedRow] = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: existingOpen.checkout_id })
+        .update({
+          checked_in_at: now,
+          checked_in_by: approverUserId,
+          checkin_note: transferNote,
+          state: 'closed',
+          ...CLEARED_CHECKIN_REQUEST,
+        })
+        .returning('*');
+
+      previousCheckout = mapCheckoutRow(closedRow);
+      previousHolderName = await resolveHolderDisplayName(
+        trx,
+        tenant,
+        previousCheckout.holder_kind,
+        previousCheckout.holder_id,
+      );
+
+      await table(trx, tenant, 'asset_history').insert({
+        tenant,
+        asset_id: asset.asset_id,
+        changed_by: approverUserId,
+        change_type: 'checked_in',
+        changes: {
+          checkout_id: previousCheckout.checkout_id,
+          holder_kind: previousCheckout.holder_kind,
+          holder_id: previousCheckout.holder_id,
+          holder_name: previousHolderName,
+          transfer: true,
+          note: transferNote,
+        },
+        changed_at: now,
+      });
+    }
+
+    let updatedRow: any;
+    try {
+      [updatedRow] = await table(trx, tenant, 'checkouts')
+        .where({ checkout_id: checkoutId })
+        .update({
+          state: 'open',
+          approved_by: approverUserId,
+          approved_at: now,
+          checked_out_at: now,
+          checked_out_by: approverUserId,
+        })
+        .returning('*');
+    } catch (error) {
+      if (isOpenAssetCheckoutConflict(error)) {
+        throw new AssetCheckoutError(
+          'already_checked_out',
+          `Asset "${asset.asset_id}" already has an open checkout`,
+        );
+      }
+      throw error;
+    }
+
+    const checkout = mapCheckoutRow(updatedRow);
+
+    const shouldUpdateLocation =
+      resolvedHolder.kind === 'location' && resolvedHolder.clientId === asset.client_id;
+    const effectiveContactId = await resolveEffectiveContactForHolder(trx, tenant, resolvedHolder);
+
+    const assetPatch: Record<string, unknown> = {
+      holder_kind: resolvedHolder.kind,
+      holder_id: resolvedHolder.id,
+      contact_name_id: effectiveContactId,
+      updated_at: now,
+    };
+    if (shouldUpdateLocation) {
+      assetPatch.location_id = resolvedHolder.id;
+    }
+
+    await table(trx, tenant, 'assets')
+      .where({ asset_id: asset.asset_id })
+      .update(assetPatch);
+
+    await propagateEffectiveContactToDescendants(trx, tenant, asset.asset_id, effectiveContactId, now);
+
+    await table(trx, tenant, 'asset_history').insert([
+      {
+        tenant,
+        asset_id: asset.asset_id,
+        changed_by: approverUserId,
+        change_type: 'checkout_approved',
+        changes: {
+          checkout_id: checkout.checkout_id,
+          requested_by: checkout.requested_by,
+          approved_by: approverUserId,
+          holder_kind: resolvedHolder.kind,
+          holder_id: resolvedHolder.id,
+          holder_name: resolvedHolder.displayName,
+          note: approvalNote,
+        },
+        changed_at: now,
+      },
+      {
+        tenant,
+        asset_id: asset.asset_id,
+        changed_by: approverUserId,
+        change_type: 'checked_out',
+        changes: {
+          checkout_id: checkout.checkout_id,
+          source: checkout.source,
+          holder_kind: resolvedHolder.kind,
+          holder_id: resolvedHolder.id,
+          holder_name: resolvedHolder.displayName,
+          expected_checkin_at: checkout.expected_checkin_at,
+          note: checkout.checkout_note,
+          approved_by: approverUserId,
+          ...(previousCheckout
+            ? { transfer: true, previous_checkout_id: previousCheckout.checkout_id }
+            : {}),
+          ...(shouldUpdateLocation ? { location_id: resolvedHolder.id } : {}),
+        },
+        changed_at: now,
+      },
+    ]);
+
+    if (previousCheckout) {
+      const transferCtx = checkoutEventCtx(tenant, now, approverUserId);
+      const transferCheckedInPayload = buildAssetCheckedInPayload({
+        checkoutId: previousCheckout.checkout_id,
+        itemKind: previousCheckout.item_kind,
+        itemId: previousCheckout.item_id,
+        assetId: asset.asset_id,
+        clientId: previousCheckout.client_id,
+        quantity: previousCheckout.quantity,
+        holderKind: previousCheckout.holder_kind,
+        holderId: previousCheckout.holder_id,
+        holderName: previousHolderName,
+        expectedCheckinAt: previousCheckout.expected_checkin_at,
+        source: previousCheckout.source,
+        acceptanceState: previousCheckout.acceptance_state,
+        checkedInAt: now,
+        checkedInByUserId: approverUserId,
+        note: transferNote,
+        transfer: true,
+      });
+      const transferUnassignedPayload = buildAssetUnassignedPayload({
+        assetId: asset.asset_id,
+        previousOwnerType: previousCheckout.holder_kind,
+        previousOwnerId: previousCheckout.holder_id,
+        unassignedAt: now,
+        reason: transferNote ?? 'transfer',
+      });
+      const previousCheckoutId = previousCheckout.checkout_id;
+
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_CHECKED_IN',
+            payload: transferCheckedInPayload,
+            ctx: transferCtx,
+            idempotencyKey: `asset_checked_in:${previousCheckoutId}:${now}`,
+          }),
+        `ASSET_CHECKED_IN checkout=${previousCheckoutId} asset=${asset.asset_id}`,
+      );
+      registerAfterCommit(
+        trx,
+        () =>
+          publishWorkflowEvent({
+            eventType: 'ASSET_UNASSIGNED',
+            payload: transferUnassignedPayload,
+            ctx: transferCtx,
+            idempotencyKey: `asset_unassigned:${previousCheckoutId}:${now}`,
+          }),
+        `ASSET_UNASSIGNED checkout=${previousCheckoutId} asset=${asset.asset_id}`,
+      );
+    }
+
+    registerCheckoutApprovedEvent(
+      trx,
+      tenant,
+      checkout,
+      resolvedHolder.displayName,
+      approverUserId,
+      now,
+      approvalNote,
+    );
+
+    const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, approverUserId);
+    const checkedOutPayload = buildAssetCheckedOutPayload({
+      checkoutId: checkout.checkout_id,
+      itemKind: checkout.item_kind,
+      itemId: checkout.item_id,
+      assetId: asset.asset_id,
+      clientId: checkout.client_id,
+      quantity: checkout.quantity,
+      holderKind: checkout.holder_kind,
+      holderId: checkout.holder_id,
+      holderName: resolvedHolder.displayName,
+      expectedCheckinAt: checkout.expected_checkin_at,
+      source: checkout.source,
+      acceptanceState: checkout.acceptance_state,
+      checkedOutAt: checkout.checked_out_at,
+      checkedOutByUserId: checkout.checked_out_by,
+      note: checkout.checkout_note,
+      ...(previousCheckout
+        ? { transfer: true, previousCheckoutId: previousCheckout.checkout_id }
+        : {}),
+    });
+    const assignedPayload = buildAssetAssignedPayload({
+      assetId: asset.asset_id,
+      ...(previousCheckout
+        ? {
+            previousOwnerType: previousCheckout.holder_kind,
+            previousOwnerId: previousCheckout.holder_id,
+          }
+        : {}),
+      newOwnerType: checkout.holder_kind,
+      newOwnerId: checkout.holder_id,
+      assignedAt: checkout.checked_out_at,
+    });
+
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_CHECKED_OUT',
+          payload: checkedOutPayload,
+          ctx: checkoutCtx,
+          idempotencyKey: `asset_checked_out:${checkout.checkout_id}`,
+        }),
+      `ASSET_CHECKED_OUT checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
+    );
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'ASSET_ASSIGNED',
+          payload: assignedPayload,
+          ctx: checkoutCtx,
+          idempotencyKey: `asset_assigned:${checkout.checkout_id}`,
+        }),
+      `ASSET_ASSIGNED checkout=${checkout.checkout_id} asset=${asset.asset_id}`,
+    );
+
+    return { checkout, previousCheckout };
+  });
+}
+
+/**
+ * Rejects a `requested` checkout, closing it with a rejection note without holding any
+ * item or moving any stock (FR-A A10 / F089).
+ *
+ * Sets `checked_in_at = now` alongside `state = 'rejected'` so the closed row satisfies
+ * `idx_checkouts_one_open_asset` (`WHERE item_kind = 'asset' AND checked_in_at IS NULL AND state <> 'requested'`)
+ * and never collides with future open checkouts on the same asset.
+ */
+export async function rejectCheckout(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options?: RejectCheckoutOptions,
+): Promise<RejectCheckoutResult> {
+  const checkoutId = resolveCheckoutId(checkoutRef);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+
+  const actorUserId = normalizeUserId(options?.actorUserId);
+  const note = options?.note ?? null;
+  const now = options?.rejectedAt !== undefined
+    ? normalizeTimestamp(options.rejectedAt, 'rejectedAt')
+    : new Date().toISOString();
+
+  return withTransaction(conn, async (trx) => {
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+
+    if (checkoutRow.state !== 'requested' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError(
+        'checkout_not_requested',
+        `Checkout "${checkoutId}" is not in requested state`,
+      );
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({
+        state: 'rejected',
+        rejection_note: note,
+        checked_in_at: now,
+        checked_in_by: actorUserId,
+      })
+      .returning('*');
+
+    const checkout = mapCheckoutRow(updatedRow);
+    const holderName = await resolveHolderDisplayName(
+      trx,
+      tenant,
+      checkout.holder_kind,
+      checkout.holder_id,
+    );
+
+    if (checkout.item_kind === 'asset') {
+      await table(trx, tenant, 'asset_history').insert({
+        tenant,
+        asset_id: checkout.item_id,
+        changed_by: actorUserId,
+        change_type: 'checkout_rejected',
+        changes: {
+          checkout_id: checkout.checkout_id,
+          holder_kind: checkout.holder_kind,
+          holder_id: checkout.holder_id,
+          holder_name: holderName,
+          requested_by: checkout.requested_by,
+          rejection_note: note,
+        },
+        changed_at: now,
+      });
+    }
+
+    registerCheckoutRejectedEvent(trx, tenant, checkout, holderName, actorUserId, now);
+
+    return { checkout };
+  });
+}
+
+/**
+ * Records a check-in request on an open checkout (FR-A A11 strict custody).
+ *
+ * Only the user holding the checkout may ask (`checkin_request_forbidden` otherwise). The
+ * requester and time are written to the checkout row; check-in and transfer read them from
+ * there, and every close clears them. Repeating the request is a no-op that returns
+ * `alreadyRequested: true` and publishes nothing.
+ */
+export async function requestCheckin(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options: RequestCheckinOptions,
+): Promise<RequestCheckinResult> {
+  const checkoutId = resolveCheckoutId(checkoutRef);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+
+  const actorUserId = normalizeUserId(options?.actorUserId);
+  if (!actorUserId) {
+    throw new AssetCheckoutError(
+      'checkin_request_forbidden',
+      'A requesting user ID is required to request a check-in',
+    );
+  }
+  const now = options.requestedAt !== undefined
+    ? normalizeTimestamp(options.requestedAt, 'requestedAt')
+    : new Date().toISOString();
+
+  return withTransaction(conn, async (trx) => {
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+
+    if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+    }
+
+    if (!(await isStrictCustodyEnabled(trx, tenant))) {
+      throw new AssetCheckoutError(
+        'strict_custody_disabled',
+        'Check-in requests are only available when strict custody is on',
+      );
+    }
+
+    if (!isCheckoutHeldByActor(checkoutRow, actorUserId)) {
+      throw new AssetCheckoutError(
+        'checkin_request_forbidden',
+        'Only the user holding this checkout can request its check-in',
+      );
+    }
+
+    if (normalizeUserId(checkoutRow.checkin_requested_by) !== null) {
+      return { checkout: mapCheckoutRow(checkoutRow), alreadyRequested: true };
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({ checkin_requested_by: actorUserId, checkin_requested_at: now })
+      .returning('*');
+
+    const checkout = mapCheckoutRow(updatedRow);
+    const holderName = await resolveHolderDisplayName(
+      trx,
+      tenant,
+      checkout.holder_kind,
+      checkout.holder_id,
+    );
+
+    if (checkout.item_kind === 'asset') {
+      await table(trx, tenant, 'asset_history').insert({
+        tenant,
+        asset_id: checkout.item_id,
+        changed_by: actorUserId,
+        change_type: 'checkin_requested',
+        changes: {
+          checkout_id: checkout.checkout_id,
+          holder_kind: checkout.holder_kind,
+          holder_id: checkout.holder_id,
+          holder_name: holderName,
+        },
+        changed_at: now,
+      });
+    }
+
+    registerCheckoutCheckinRequestedEvent(trx, tenant, checkout, holderName, actorUserId, now);
+
+    return { checkout, alreadyRequested: false };
+  });
+}
+
+/**
  * Returns the asset's current open checkout from the ledger, or `null` when none exists.
  */
 export async function getOpenAssetCheckout(
@@ -3258,11 +4740,432 @@ export async function getOpenAssetCheckout(
   if (!id) return null;
 
   const row = await table(conn, tenant, 'checkouts')
-    .where({ item_kind: 'asset', item_id: id })
+    .where({ item_kind: 'asset', item_id: id, state: 'open' })
     .whereNull('checked_in_at')
-    .whereNot({ state: 'requested' })
     .orderBy('checked_out_at', 'desc')
     .first();
 
   return row ? mapCheckoutRow(row) : null;
+}
+
+
+// ---------------------------------------------------------------------------
+// Acceptance (S31: F033 / F035 / F037; PRD FR-D D2, D5, D6 and FR-E E2)
+// ---------------------------------------------------------------------------
+
+/** Subject kind written on `acceptance_requests` for checkouts. */
+export const CHECKOUT_ACCEPTANCE_SUBJECT_KIND = 'checkout';
+
+/** Holder kinds that can be asked to accept (the engine needs a contact or user recipient). */
+export const ACCEPTANCE_HOLDER_KINDS: readonly CheckoutHolderKind[] = ['contact', 'user'];
+
+type AcceptanceRecipient = { contactId: string } | { userId: string };
+
+async function resolveAcceptanceRecipient(
+  trx: Knex.Transaction,
+  tenant: string,
+  holder: Pick<CheckoutHolderRef, 'kind' | 'id'>,
+): Promise<{ recipient: AcceptanceRecipient; email: string }> {
+  if (holder.kind === 'contact') {
+    const row = await table(trx, tenant, 'contacts')
+      .where({ contact_name_id: holder.id })
+      .first<{ email?: string | null }>('email');
+    const email = typeof row?.email === 'string' ? row.email.trim() : '';
+    if (!email) {
+      throw new AssetCheckoutError(
+        'acceptance_recipient_email_missing',
+        'The contact has no email address, so an acceptance request cannot be created',
+      );
+    }
+    return { recipient: { contactId: holder.id }, email };
+  }
+  const row = await table(trx, tenant, 'users')
+    .where({ user_id: holder.id })
+    .first<{ email?: string | null }>('email');
+  const email = typeof row?.email === 'string' ? row.email.trim() : '';
+  if (!email) {
+    throw new AssetCheckoutError(
+      'acceptance_recipient_email_missing',
+      'The user has no email address, so an acceptance request cannot be created',
+    );
+  }
+  return { recipient: { userId: holder.id }, email };
+}
+
+/**
+ * Creates an acceptance request for `checkoutRow` carrying the tenant's *current* agreement text and
+ * version, links it on the checkout (`acceptance_request_id`) and sets `acceptance_state='pending'`.
+ * Runs on the caller's transaction, so the request, the link and the checkout are one unit.
+ */
+async function openAcceptanceRequestForCheckout(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkoutRow: any,
+  actorUserId: string | null,
+): Promise<any> {
+  const settings = await getAssetCheckoutSettings(trx, tenant);
+  if (!settings.agreement_text || !settings.agreement_text.trim()) {
+    throw new AssetCheckoutError(
+      'acceptance_agreement_missing',
+      'Set the checkout agreement text in Asset settings before requiring acceptance',
+    );
+  }
+  const { recipient, email } = await resolveAcceptanceRecipient(trx, tenant, {
+    kind: checkoutRow.holder_kind,
+    id: checkoutRow.holder_id,
+  });
+  const request = await createAcceptanceRequest(trx, tenant, {
+    subjectKind: CHECKOUT_ACCEPTANCE_SUBJECT_KIND,
+    subjectId: checkoutRow.checkout_id,
+    recipient: { ...recipient, email },
+    agreementText: settings.agreement_text,
+    agreementVersion: String(settings.agreement_version),
+    createdBy: actorUserId,
+  });
+  const [updated] = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutRow.checkout_id })
+    .update({ acceptance_state: 'pending', acceptance_request_id: request.request_id })
+    .returning('*');
+  return updated;
+}
+
+/**
+ * Checkout-time hook (F033). Holder kinds other than contact/user ignore the option and stay
+ * `not_required` (decision: ignore rather than reject, so bulk and API callers need no per-kind logic).
+ */
+async function attachAcceptanceRequest(
+  trx: Knex.Transaction,
+  tenant: string,
+  insertedRow: any,
+  holder: Pick<ResolvedHolder, 'kind'>,
+  options: { actorUserId: string | null; requiresAcceptance: boolean },
+): Promise<any> {
+  if (!options.requiresAcceptance || !ACCEPTANCE_HOLDER_KINDS.includes(holder.kind)) return insertedRow;
+  return openAcceptanceRequestForCheckout(trx, tenant, insertedRow, options.actorUserId);
+}
+
+/**
+ * Check-in / transfer hook: a checkout closing with acceptance still pending cancels its request (and
+ * revokes its links), then reads `not_required` since nothing is left to accept. Call before the close update.
+ */
+async function cancelPendingCheckoutAcceptance(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkoutRow: { checkout_id: string; acceptance_state?: string | null; acceptance_request_id?: string | null },
+): Promise<void> {
+  if (checkoutRow.acceptance_state !== 'pending' || !checkoutRow.acceptance_request_id) return;
+  await cancelAcceptanceRequest(trx, tenant, checkoutRow.acceptance_request_id);
+  await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutRow.checkout_id })
+    .update({ acceptance_state: 'not_required' });
+}
+
+export interface RecordCheckoutAcceptanceDecisionInput {
+  /** Identify the request by public token (`email_link`) or by `requestId` (`portal` / `msp_marked`). */
+  token?: string;
+  requestId?: string;
+  decision: AcceptanceDecisionValue;
+  method: AcceptanceDecisionMethod;
+  signer?: { name?: string | null; email?: string | null };
+  comment?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  agreementHash: string;
+  actorUserId?: string | null;
+  contactId?: string | null;
+}
+
+export interface CheckoutAcceptanceDecisionResult {
+  decision: IAcceptanceDecision;
+  /** False when the request already had a decision: nothing was written or published. */
+  created: boolean;
+  checkout: Checkout | null;
+}
+
+/**
+ * Applies an engine decision to its checkout: sets `acceptance_state`, and publishes CHECKOUT_ACCEPTED or
+ * CHECKOUT_DECLINED after commit. A decline leaves the checkout open. `created: false` (the engine's
+ * idempotent replay) does nothing, so a repeat never double-publishes.
+ */
+export async function applyCheckoutAcceptanceDecision(
+  trx: Knex.Transaction,
+  tenant: string,
+  result: { decision: IAcceptanceDecision; created: boolean },
+): Promise<CheckoutAcceptanceDecisionResult> {
+  const { decision } = result;
+  if (!result.created) return { decision, created: false, checkout: null };
+
+  const row = await table(trx, tenant, 'checkouts')
+    .where({ acceptance_request_id: decision.request_id })
+    .forUpdate()
+    .first();
+  if (!row) {
+    throw new AssetCheckoutError(
+      'checkout_not_found',
+      `No checkout is linked to acceptance request "${decision.request_id}"`,
+    );
+  }
+
+  const [updated] = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: row.checkout_id })
+    .update({ acceptance_state: decision.decision })
+    .returning('*');
+  const checkout = mapCheckoutRow(updated);
+  const decidedAt = toIsoRequired(decision.decided_at);
+  const holderName = await resolveHolderDisplayName(trx, tenant, checkout.holder_kind, checkout.holder_id);
+  const ctx = checkoutEventCtx(tenant, decidedAt, decision.actor_user_id ?? null);
+  const base = {
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    acceptanceRequestId: decision.request_id,
+    decisionId: decision.decision_id,
+    method: decision.method,
+  };
+
+  if (decision.decision === 'accepted') {
+    const payload = buildCheckoutAcceptedPayload({
+      ...base,
+      signerName: decision.signer_name?.trim() || holderName || 'Holder',
+      signerEmail: decision.signer_email,
+      agreementVersion: decision.agreement_version,
+      agreementHash: decision.agreement_hash,
+      acceptedAt: decidedAt,
+    });
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'CHECKOUT_ACCEPTED',
+          payload,
+          ctx,
+          idempotencyKey: `checkout_accepted:${checkout.checkout_id}:${decision.decision_id}`,
+        }),
+      `CHECKOUT_ACCEPTED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+    );
+  } else {
+    const payload = buildCheckoutDeclinedPayload({
+      ...base,
+      signerName: decision.signer_name,
+      signerEmail: decision.signer_email,
+      comment: decision.comment,
+      declinedAt: decidedAt,
+    });
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'CHECKOUT_DECLINED',
+          payload,
+          ctx,
+          idempotencyKey: `checkout_declined:${checkout.checkout_id}:${decision.decision_id}`,
+        }),
+      `CHECKOUT_DECLINED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+    );
+  }
+
+  return { decision, created: true, checkout };
+}
+
+/**
+ * THE checkout-side entry point for every acceptance decision: S33 (email link, `method: 'email_link'`
+ * with `token`, `tenant` may be undefined) and S39 (portal, `requestId`) call this, and so does MSP
+ * mark-accepted. It records the decision through the acceptance engine and applies it to the
+ * checkout in one transaction.
+ */
+export async function recordCheckoutAcceptanceDecision(
+  conn: Knex | Knex.Transaction,
+  tenant: string | undefined,
+  input: RecordCheckoutAcceptanceDecisionInput,
+): Promise<CheckoutAcceptanceDecisionResult> {
+  return withTransaction(conn, async (trx) => {
+    const result = await recordDecision(trx, {
+      ...(input.token !== undefined ? { token: input.token } : { tenant, requestId: input.requestId }),
+      decision: input.decision,
+      method: input.method,
+      signer: input.signer,
+      comment: input.comment,
+      ip: input.ip,
+      userAgent: input.userAgent,
+      agreementHash: input.agreementHash,
+      actorUserId: input.actorUserId,
+      contactId: input.contactId,
+    });
+    return applyCheckoutAcceptanceDecision(trx, result.decision.tenant, result);
+  });
+}
+
+async function lockOpenCheckoutWithAcceptance(trx: Knex.Transaction, tenant: string, checkoutRef: CheckoutRef) {
+  const checkoutId = resolveCheckoutId(checkoutRef);
+  if (!checkoutId) throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  const row = await table(trx, tenant, 'checkouts').where({ checkout_id: checkoutId }).forUpdate().first();
+  if (!row) throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+  if (row.state !== 'open' || row.checked_in_at != null) {
+    throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+  }
+  if (row.acceptance_state === 'not_required' || !row.acceptance_request_id) {
+    throw new AssetCheckoutError('acceptance_not_required', `Checkout "${checkoutId}" does not require acceptance`);
+  }
+  if (row.acceptance_state === 'accepted') {
+    throw new AssetCheckoutError('acceptance_already_decided', `Checkout "${checkoutId}" is already accepted`);
+  }
+  return row;
+}
+
+async function loadAcceptanceRequestWithClock(trx: Knex.Transaction, tenant: string, requestId: string) {
+  return tenantDb(trx, tenant)
+    .table('acceptance_requests')
+    .select('*', trx.raw('(expires_at <= now()) as is_expired'))
+    .where({ request_id: requestId })
+    .first<{ request_id: string; state: string; agreement_hash: string; is_expired: boolean }>();
+}
+
+/**
+ * Ensures the checkout has a live (pending, unexpired) request. A declined or expired request is
+ * never mutated; a fresh one is opened with the tenant's current agreement and the checkout is repointed.
+ */
+async function ensureLiveAcceptanceRequest(trx: Knex.Transaction, tenant: string, row: any, actorUserId: string | null) {
+  const request = await loadAcceptanceRequestWithClock(trx, tenant, row.acceptance_request_id);
+  if (request && request.state === 'pending' && !request.is_expired) return { row, request, fresh: false };
+  if (request?.state === 'pending') await cancelAcceptanceRequest(trx, tenant, request.request_id);
+  const updated = await openAcceptanceRequestForCheckout(trx, tenant, row, actorUserId);
+  const fresh = await loadAcceptanceRequestWithClock(trx, tenant, updated.acceptance_request_id);
+  return { row: updated, request: fresh!, fresh: true };
+}
+
+export interface ResendCheckoutAcceptanceResult {
+  checkout: Checkout;
+  requestId: string;
+  linkId: string;
+  linkExpiresAt: string;
+  /**
+   * The raw link token, returned once. The MSP action drops it; S33 will email it from here.
+   * No email is sent by this function.
+   */
+  token: string;
+}
+
+/**
+ * F035 Resend: revokes the checkout's live links (`superseded`) and issues a fresh one. A decided
+ * (accepted) checkout is refused. A declined or expired request starts a fresh request first.
+ */
+export async function resendCheckoutAcceptance(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options: { actorUserId?: string | null } = {},
+): Promise<ResendCheckoutAcceptanceResult> {
+  const actorUserId = normalizeUserId(options.actorUserId);
+  return withTransaction(conn, async (trx) => {
+    const locked = await lockOpenCheckoutWithAcceptance(trx, tenant, checkoutRef);
+    const { row, request } = await ensureLiveAcceptanceRequest(trx, tenant, locked, actorUserId);
+    await revokeLinksForRequest(trx, tenant, request.request_id, 'superseded');
+    try {
+      const { link, token } = await issueLink(trx, tenant, { requestId: request.request_id, createdBy: actorUserId });
+      return {
+        checkout: mapCheckoutRow(row),
+        requestId: request.request_id,
+        linkId: link.link_id,
+        linkExpiresAt: toIsoRequired(link.expires_at),
+        token,
+      };
+    } catch (error) {
+      if (error instanceof AcceptanceError && error.code === 'not_pending') {
+        throw new AssetCheckoutError('acceptance_already_decided', 'The acceptance request has already been decided');
+      }
+      throw error;
+    }
+  });
+}
+
+/**
+ * F035 Mark accepted: records an `msp_marked` acceptance with a required note and the acting MSP user as
+ * signer. Refuses an already accepted checkout (`acceptance_already_decided`), the holder acting on their
+ * own checkout (`self_custody_forbidden`) and a missing note. A declined or expired request starts a
+ * fresh request first, so the earlier decision stays on record.
+ */
+export async function markCheckoutAccepted(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options: { actorUserId: string; note: string },
+): Promise<CheckoutAcceptanceDecisionResult> {
+  const actorUserId = normalizeUserId(options?.actorUserId);
+  if (!actorUserId) {
+    throw new AssetCheckoutError('approver_required', 'A user ID is required to mark a checkout accepted');
+  }
+  const note = typeof options?.note === 'string' ? options.note.trim() : '';
+  if (!note) {
+    throw new AssetCheckoutError('acceptance_note_required', 'A note is required to mark a checkout accepted');
+  }
+  return withTransaction(conn, async (trx) => {
+    const locked = await lockOpenCheckoutWithAcceptance(trx, tenant, checkoutRef);
+    assertActorCanMarkCheckoutAccepted(locked, actorUserId);
+    const { request } = await ensureLiveAcceptanceRequest(trx, tenant, locked, actorUserId);
+    const actor = await table(trx, tenant, 'users')
+      .where({ user_id: actorUserId })
+      .first<{ first_name?: string | null; last_name?: string | null; username?: string | null; email?: string | null }>(
+        'first_name', 'last_name', 'username', 'email',
+      );
+    let result: CheckoutAcceptanceDecisionResult;
+    try {
+      result = await recordCheckoutAcceptanceDecision(trx, tenant, {
+        requestId: request.request_id,
+        decision: 'accepted',
+        method: 'msp_marked',
+        signer: { name: (actor && formatUserDisplayName(actor)) || null, email: actor?.email ?? null },
+        comment: note,
+        agreementHash: request.agreement_hash,
+        actorUserId,
+      });
+    } catch (error) {
+      if (error instanceof AcceptanceError && (error.code === 'not_pending' || error.code === 'expired')) {
+        throw new AssetCheckoutError('acceptance_already_decided', 'The acceptance request has already been decided');
+      }
+      throw error;
+    }
+    if (!result.created) {
+      throw new AssetCheckoutError('acceptance_already_decided', 'The acceptance request has already been decided');
+    }
+    return result;
+  });
+}
+
+/**
+ * Context for in-app notifications about a checkout (F042): who did the checkout, plus display names.
+ * Read-only and tenant-scoped.
+ */
+export async function getCheckoutNotificationContext(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutId: string,
+): Promise<{
+  checkedOutBy: string | null;
+  state: string;
+  itemName: string | null;
+  holderName: string | null;
+} | null> {
+  const row = await table(conn, tenant, 'checkouts').where({ checkout_id: checkoutId }).first();
+  if (!row) return null;
+  let itemName: string | null = null;
+  if (row.item_kind === 'asset') {
+    const asset = await table(conn, tenant, 'assets').where({ asset_id: row.item_id }).first<{ name?: string | null }>('name');
+    itemName = asset?.name?.trim() || null;
+  } else if (row.item_kind === 'license') {
+    const license = await table(conn, tenant, 'software_licenses').where({ license_id: row.item_id }).first<{ name?: string | null }>('name');
+    itemName = license?.name?.trim() || null;
+  } else if (row.item_kind === 'product') {
+    const product = await table(conn, tenant, 'service_catalog').where({ service_id: row.item_id }).first<{ service_name?: string | null }>('service_name');
+    itemName = product?.service_name?.trim() || null;
+  }
+  return {
+    checkedOutBy: row.checked_out_by ?? null,
+    state: row.state,
+    itemName,
+    holderName: await resolveHolderDisplayName(conn as Knex.Transaction, tenant, row.holder_kind, row.holder_id),
+  };
 }

@@ -125,7 +125,8 @@
     "teamsMeeting": "Spotkanie Teams",
     "joinTeamsMeeting": "Dołącz do spotkania Teams",
     "downloadRecording": "Pobierz nagranie",
-    "viewTranscript": "Zobacz transkrypcję"
+    "viewTranscript": "Zobacz transkrypcję",
+    "approvedBy": "Zatwierdzono: {{date}}, {{name}}"
   },
   "cancel": {
     "title": "Anuluj wizytę",
@@ -158,7 +159,8 @@
     "nextMonth": "Następny miesiąc",
     "cellWithCount": "{{date}}, {{count}} wizyt",
     "moreAria": "Pokaż {{count}} więcej {{date}}",
-    "requestOnDate": "Zarezerwuj wizytę na {{date}}"
+    "requestOnDate": "Zarezerwuj wizytę na {{date}}",
+    "eventAtTime": "{{name}} o {{time}}"
   },
-  "backToAppointments": "Powrót do wizyt"
+  "notAvailable": "Brak"
 }

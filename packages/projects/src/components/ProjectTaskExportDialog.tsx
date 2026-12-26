@@ -30,23 +30,23 @@ interface ProjectTaskExportDialogProps {
 type ExportStep = 'configure' | 'exporting' | 'complete';
 
 const EXPORT_FIELDS = [
-  { key: 'task_name', label: 'Task Name' },
+  { key: 'task_name', label: 'Task name' },
   { key: 'description', label: 'Description' },
   { key: 'phase', label: 'Phase' },
   { key: 'status', label: 'Status' },
-  { key: 'is_closed', label: 'Is Closed' },
-  { key: 'task_type', label: 'Task Type' },
+  { key: 'is_closed', label: 'Is closed' },
+  { key: 'task_type', label: 'Task type' },
   { key: 'priority', label: 'Priority' },
-  { key: 'assigned_to', label: 'Assigned To' },
-  { key: 'assigned_team', label: 'Assigned Team' },
-  { key: 'start_date', label: 'Start Date' },
-  { key: 'due_date', label: 'Due Date' },
-  { key: 'estimated_hours', label: 'Estimated Hours' },
-  { key: 'actual_hours', label: 'Actual Hours' },
-  { key: 'checklist_progress', label: 'Checklist Progress' },
+  { key: 'assigned_to', label: 'Assigned to' },
+  { key: 'assigned_team', label: 'Assigned team' },
+  { key: 'start_date', label: 'Start date' },
+  { key: 'due_date', label: 'Due date' },
+  { key: 'estimated_hours', label: 'Estimated hours' },
+  { key: 'actual_hours', label: 'Actual hours' },
+  { key: 'checklist_progress', label: 'Checklist progress' },
   { key: 'tags', label: 'Tags' },
-  { key: 'created_at', label: 'Created At' },
-  { key: 'updated_at', label: 'Updated At' },
+  { key: 'created_at', label: 'Created at' },
+  { key: 'updated_at', label: 'Updated at' },
 ];
 
 const ALL_FIELD_KEYS = EXPORT_FIELDS.map(f => f.key);
@@ -186,7 +186,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
           className="flex items-center gap-2"
         >
           <Download className="h-4 w-4" />
-          {exportT('exportTasks', 'Export Tasks')}
+          {exportT('exportTasks', 'Export tasks')}
         </Button>
       </div>
     ) : step === 'complete' ? (
@@ -204,7 +204,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={exportT('title', 'Export Project Tasks')}
+      title={exportT('title', 'Export project tasks')}
       className="max-w-lg"
       footer={footer}
     >
@@ -339,7 +339,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
             <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
               <Check className="h-6 w-6 text-green-600" />
             </div>
-            <h3 className="text-lg font-medium mb-2">{exportT('completeTitle', 'Export Complete')}</h3>
+            <h3 className="text-lg font-medium mb-2">{exportT('completeTitle', 'Export complete')}</h3>
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {exportT('success', 'Successfully exported {{count}} tasks to CSV.', {
                 count: exportedCount,

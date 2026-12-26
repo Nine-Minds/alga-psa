@@ -143,10 +143,6 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant: _variant, size: _size, ...props }: any) => <button {...props}>{children}</button>,
@@ -316,7 +312,7 @@ describe('ContractLines arrears first-invoice hint', () => {
       await billedQuarterlyLine();
 
       fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
         line: {
@@ -332,7 +328,7 @@ describe('ContractLines arrears first-invoice hint', () => {
     it('sends no frequency at all when the mismatch is left alone', async () => {
       await billedQuarterlyLine();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
         line: { invoice_line_description: null, invoice_line_subtitle: null, start_date: null, end_date: null },

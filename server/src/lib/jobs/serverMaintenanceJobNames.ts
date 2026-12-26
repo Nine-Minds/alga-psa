@@ -14,11 +14,21 @@ export const SERVER_MAINTENANCE_JOBS = {
   // Expires resumable document uploads past their expiry and aborts their provider write sessions.
   expireDocumentUploadSessions: 'expire-document-upload-sessions',
   recoverCommentPublications: 'recover-comment-publications',
+  // Deletes the artifacts of tenant data exports past their 7-day expiry and marks the row expired.
+  tenantExportRetention: 'tenant-export-retention',
   createNextTimePeriods: 'create-next-time-periods',
   createClientContractLineCycles: 'create-client-contract-line-cycles',
   rmmPollingReconcile: 'rmm-polling-reconcile',
   generateRecurringTickets: 'generate-recurring-tickets',
+  // Claims the report schedules whose send time has passed and enqueues one send each.
+  reportScheduleDispatch: 'report-schedule-dispatch',
   boardUnassignedEscalationSweep: 'board-unassigned-escalation-sweep',
+  // Outbound AlgaPay sync engine (shared CE + EE; dark no-op when unconfigured or unconnected).
+  algapaySync: 'algapay-sync',
+  // Deletes expired webhook subscriptions and those whose MCP owner is inactive or gone.
+  cleanupExpiredWebhookSubscriptions: 'cleanup-expired-webhook-subscriptions',
+  // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE and for tenants with no rules).
+  marketplaceRenewalWindowScan: 'marketplace-renewal-window-scan',
   // Registered by registerCoManagedUploadCleanup (gated on the `co-managed` capability); inert when it is off.
   coManagedUploadCleanup: 'co-managed-upload-cleanup',
 } as const;

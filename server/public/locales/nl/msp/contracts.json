@@ -11,10 +11,6 @@
       "refresh": "Vernieuwen",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Redden",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "view": "Weergave",
       "openMenu": "Menu openen"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Kan contract niet laden",
     "invoicesLoadFailed": "Kan facturen voor deze contracttoewijzing niet laden.",
     "deleteFailed": "Kan contract niet verwijderen",
-    "backToContracts": "Terug naar contracten",
     "viewSourceQuote": "Oorspronkelijke offerte bekijken",
     "clientDrawer": {
       "loading": "Laden…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annuleren",
         "confirm": "Contract verwijderen",
         "deleting": "Bezig met verwijderen…",
         "description": "Weet u zeker dat u dit contract wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -356,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × catalogusprijs (terugkerende plaatsen)",
       "bundleAllocation": "Verdeling van de bundelprijs — geen factureerbare plaatsen",
       "setUpRecurringSeats": "Terugkerende plaatsen instellen",
-      "reportPeriodCount": "Periodeaantal doorgeven"
+      "reportPeriodCount": "Periodeaantal doorgeven",
+      "hourlyRate": "{{amount}}/u"
     },
     "stats": {
       "contractLines": "Contractregels",
@@ -391,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Deze dienst heeft geen opgeslagen configuratie om om te zetten. Vernieuw en probeer het opnieuw.",
-        "failed": "Kon niet wijzigen hoe deze dienst wordt gemeten."
+        "failed": "Kon niet wijzigen hoe deze dienst wordt gemeten.",
+        "boundaryLoadFailed": "Kan de ingangsdatum niet laden."
       },
       "effectiveFrom": "Wijziging van de meting geldt vanaf"
     },
@@ -487,7 +483,7 @@
       "clientLabel": "Klant *",
       "clientPlaceholder": "Selecteer een klant",
       "contractNameLabel": "Contractnaam *",
-      "contractNamePlaceholder": "bijv. Standard MSP Services",
+      "contractNamePlaceholder": "bijv. Standard MSP services",
       "currencyHint": "Valuta is gebaseerd op de standaardvaluta-instelling van de klant.",
       "descriptionLabel": "Beschrijving (optioneel)",
       "descriptionPlaceholder": "Voeg eventuele aanvullende notities over dit contract toe...",
@@ -573,10 +569,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToUpdateContract": "Contract bijwerken is mislukt"
     },
@@ -808,14 +800,12 @@
     "invoiceText": {
       "subtitleLabel": "Factuurondertitel"
     },
-    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode"
+    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode",
+    "marketplaceBinding": {
+      "openPanel": "Marketplace-koppeling, prijsregels & impactvoorbeeld"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annuleren",
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToSaveChanges": "Wijzigingen opslaan is mislukt"
     },
@@ -863,8 +853,8 @@
   },
   "addLines": {
     "actions": {
-      "addPlural": "({{count}}) Presets toevoegen",
-      "addSingle": "({{count}}) Preset toevoegen",
+      "addPlural": "({{count}}) presets toevoegen",
+      "addSingle": "({{count}}) preset toevoegen",
       "adding": "Bezig met toevoegen..."
     },
     "empty": {
@@ -963,7 +953,7 @@
     "chooseBillingModel": "Kies een factureermodel *",
     "chooseBillingModelDescription": "Selecteer het facturatiegedrag dat bij dit aanbod past.",
     "contractLineNameLabel": "Contractregelnaam *",
-    "contractLineNamePlaceholder": "bijv. Managed Support - Gold",
+    "contractLineNamePlaceholder": "bijv. Managed support - Gold",
     "create": "Contractregel aanmaken",
     "creating": "Bezig met aanmaken...",
     "defaultUnit": "eenheid",
@@ -1083,7 +1073,6 @@
       "actions": {
         "addSchedule": "Schema toevoegen",
         "cancel": "Annuleren",
-        "saving": "Bezig met opslaan...",
         "updateSchedule": "Schema bijwerken"
       },
       "durationUnits": {
@@ -1152,7 +1141,7 @@
       "quickAdd": "Snel toevoegen",
       "resume": "Hervatten",
       "restore": "Herstellen",
-      "setToActive": "Op Actief zetten",
+      "setToActive": "Op actief zetten",
       "terminate": "Beëindigen"
     },
     "columns": {
@@ -1405,8 +1394,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Terug naar sjablonen",
-    "backToTemplatesArrow": "← Terug naar sjablonen",
     "composition": {
       "addContractLinesBeforeManaging": "Voeg contractregels toe aan dit sjabloon voordat u services beheert.",
       "additionalPlans": "Aanvullende plannen",
@@ -1441,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Prepaid blok",
       "noMinimum": "Geen minimum",
-      "noRounding": "Geen afronding"
+      "noRounding": "Geen afronding",
+      "serviceTypes": {
+        "fixed": "Vast",
+        "hourly": "Per uur",
+        "usage": "Verbruik",
+        "bucket": "Urenbundel",
+        "perUnit": "Per eenheid"
+      }
     },
     "editBasicsTitle": "Sjabloonbasis bewerken",
     "editGuidanceTitle": "Sjabloonrichtlijnen bewerken",
@@ -1453,7 +1447,7 @@
       "recommendedBillingFrequencyLabel": "Aanbevolen factureerfrequentie *",
       "recommendedBillingFrequencyPlaceholder": "Selecteer facturatiecadans",
       "templateNameLabel": "Sjabloonnaam *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle, enz."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle, enz."
     },
     "guidance": {
       "noCadenceProvided": "Geen aanbevolen cadans opgegeven.",
@@ -1544,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Verkopen als prepaid blok",
       "blockNeutral": "{{hours}} u / {{price}} (in de valuta van de klant)"
+    },
+    "recommendedServices": {
+      "title": "Aanbevolen services",
+      "unnamed": "Naamloze service"
     }
   },
   "quickStart": {
@@ -1558,7 +1556,7 @@
     },
     "bestPractices": {
       "items": {
-        "clearNames": "Gebruik duidelijke, beschrijvende contractnamen (bijv. \"Acme Corp - MSP Services Q4 2024\")",
+        "clearNames": "Gebruik duidelijke, beschrijvende contractnamen (bijv. \"Acme Corp - MSP services Q4 2024\")",
         "endDates": "Stel einddatums in voor fixed-term-contracten om verlengingsdatums te volgen",
         "partialPeriodAdjustment": "Gebruik aanpassing voor gedeeltelijke periode wanneer contractdatums slechts een deel van een serviceperiode bestrijken",
         "poNumbers": "Voeg PO-nummers toe wanneer dit door het inkoopbeleid van de klant wordt vereist"
@@ -1704,7 +1702,9 @@
       "recurringUnitRateRequired": "Voer een eenheidstarief in voor elke terugkerende dienst.",
       "recurringQuantityWholeNumber": "De terugkerende hoeveelheid moet een geheel getal zijn.",
       "fixedQuantityInvalid": "De hoeveelheid moet nul of hoger zijn.",
-      "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt."
+      "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt.",
+      "productPricingMissing": "Geen {{currency}}-catalogusprijs of aangepaste prijs per eenheid voor {{products}}. Voer een aangepaste prijs per eenheid in voordat u doorgaat.",
+      "productPricingUnknown": "Catalogusprijzen in {{currency}} worden nog geladen of konden niet worden geverifieerd voor {{products}}. Wacht tot de prijzen zijn geladen of voer een aangepaste prijs per eenheid in voordat u doorgaat."
     },
     "nav": {
       "back": "Terug",
@@ -1712,7 +1712,6 @@
       "skip": "Overslaan",
       "finish": "Installatie voltooien",
       "saveDraft": "Opslaan als concept",
-      "saving": "Opslaan...",
       "completing": "Voltooien..."
     },
     "simulation": {
@@ -1782,7 +1781,7 @@
     "contractName": {
       "hint": "Geef dit contract een beschrijvende naam.",
       "label": "Contractnaam",
-      "placeholder": "bijv. Standard MSP Services, Premium Support Package"
+      "placeholder": "bijv. Standard MSP services, Premium support package"
     },
     "currency": {
       "hint": "Valuta voor dit contract. Standaard de voorkeursvaluta van de klant.",
@@ -1962,7 +1961,7 @@
       "addHourlyService": "Uurservice toevoegen"
     },
     "alternateFrequencyLabel": "Alternatieve factureerfrequentie (optioneel)",
-    "description": "Configureer services die worden gefactureerd op basis van geregistreerde tijd. Perfect voor T&M-werk (Time & Materials).",
+    "description": "Configureer services die worden gefactureerd op basis van geregistreerde tijd. Perfect voor T&M-werk (time & materials).",
     "emptyState": "Nog geen uurservices toegevoegd. Klik hierboven op “Uurservice toevoegen” of op “Overslaan” als u geen T&M-facturatie nodig heeft.",
     "explainer": {
       "description": "Deze services worden gefactureerd op basis van werkelijk geregistreerde tijd. Elke tijdregistratie wordt vermenigvuldigd met het uurtarief om het factuurbedrag te berekenen.",
@@ -2311,7 +2310,7 @@
       "recommendedBillingFrequency": "Aanbevolen factureerfrequentie *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle, enz.",
+      "templateName": "Managed services starter, Premium support bundle, enz.",
       "internalNotes": "Beschrijf waar dit sjabloon van toepassing is, onboardingtips of goedkeuringsvereisten.",
       "billingFrequency": "Selecteer facturatiecadans"
     },
@@ -2640,7 +2639,8 @@
     "diagnostics": {
       "title": "Simulatienotities",
       "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
-      "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd."
+      "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd.",
+      "unnamedLine": "Contractregel"
     },
     "emptyScenario": {
       "description": "Dit contract heeft geen contractregels. Voeg eerst contractregels toe en kom dan terug om te simuleren.",
@@ -2698,6 +2698,20 @@
         "month_other": "{{count}} maanden",
         "week_one": "{{count}} week",
         "week_other": "{{count}} weken"
+      },
+      "chargeTypes": {
+        "fixed": "Vaste kosten",
+        "hourly": "Uurkosten",
+        "usage": "Gebruikskosten",
+        "bucketOverage": "Overschrijdingskosten",
+        "product": "Productkosten",
+        "license": "Licentiekosten",
+        "discount": "Korting",
+        "adjustment": "Aanpassing",
+        "bucket": "Urenbundel",
+        "prepaidBlock": "Prepaid blok",
+        "blockDraw": "Verbruik van blok",
+        "oneTime": "Eenmalig"
       }
     },
     "loadFailed": "Het contractscenario kon niet worden geladen.",
@@ -2863,7 +2877,9 @@
         "amount": "Bedrag",
         "rate": "Tarief",
         "billingPeriod": "Factureringsperiode",
-        "timing": "Moment"
+        "timing": "Moment",
+        "minimum": "Minimumwaarde",
+        "maximum": "Maximumwaarde"
       }
     },
     "timeline": {
@@ -2922,7 +2938,9 @@
       "catchAllExists": "Deze contractregel heeft al een algemene bundel.",
       "invalidAfterHoursRule": "Voer een geldige regel voor buiten kantooruren in.",
       "scheduleLoadFailed": "Kan kantoorurenplanningen niet laden.",
-      "scheduleRequired": "Selecteer een kantoorurenplanning voordat u deze regel toepast."
+      "scheduleRequired": "Selecteer een kantoorurenplanning voordat u deze regel toepast.",
+      "loadFailed": "Kan urenbundelpools niet laden",
+      "generic": "Er is een fout opgetreden"
     }
   },
   "wizardBucketPools": {
@@ -3070,9 +3088,7 @@
       "detach": "Loskoppelen van dit contract",
       "toggleActive": "Kortingsstatus wijzigen",
       "add": "Korting toevoegen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "attachment": {
       "shared": "Contractkoppeling",
@@ -3153,8 +3169,6 @@
     "actions": {
       "edit": "Bewerken",
       "remove": "Blokconfiguratie verwijderen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
       "issueNext": "Volgend blok uitgeven"
     },
     "warnings": {
@@ -3308,5 +3322,142 @@
     "clientPeriodWithRate": "Factureer het pakket van {{rate}} elke {{cycle}} (klantschema)",
     "clientPeriod": "Per {{cycle}} periode factureren (klantschema)",
     "bundleRateScope": "Pakkettarieven zijn exclusief diensten met een eenheidsprijs. Deze diensten worden afzonderlijk gefactureerd volgens het gekozen schema."
+  },
+  "marketplaceBinding": {
+    "title": "Marketplace-hoeveelheidskoppeling & prijsregels",
+    "subtitle": "Strikt beperkt tot deze klantcontracttoewijzing ({{currency}}). Hoeveelheidsautoriteit en prijsbeleid worden onafhankelijk ingesteld.",
+    "loading": "Marketplace-koppeling en prijsinstellingen laden...",
+    "errors": {
+      "subjectRequired": "Selecteer een gekoppelde pool- of abonnementstoewijzing voor ingekochte/toegewezen hoeveelheidsautoriteit.",
+      "policyRequired": "Selecteer een herbruikbaar prijsbeleid voor de afwijking op het contractitem.",
+      "fixedPriceRequired": "Voer een niet-negatieve vaste eenheidsprijs in.",
+      "applyBlocked": "Contractprijs-publicatie geblokkeerd door een beoordelingsconflict.",
+      "loadFailed": "Kan marketplace-instellingen van het contract niet laden."
+    },
+    "toast": {
+      "bindingSaved": "Koppeling voor hoeveelheidsautoriteit opgeslagen voor dit klantcontractitem.",
+      "pricingSaved": "Prijsregel voor contractitem bijgewerkt.",
+      "alreadyApplied": "Contractprijswijziging was al toegepast (idempotente no-op).",
+      "applied": "Contractprijswijziging ingepland voor de in aanmerking komende serviceperiode."
+    },
+    "quantitySection": {
+      "title": "1. Koppeling hoeveelheidsautoriteit",
+      "unbound": "Niet gekoppeld",
+      "authority": "Hoeveelheidsautoriteit",
+      "subject": "Gekoppelde pool / abonnement",
+      "offer": "Kostenbasis leveranciersaanbieding",
+      "measure": "Meetgrootheid",
+      "unit": "Meeteenheid",
+      "staleHours": "Verouderingsdrempel (uur)",
+      "effectiveStart": "Ingangsdatum",
+      "effectiveEnd": "Einddatum (optioneel)",
+      "save": "Koppeling opslaan",
+      "authorityOptions": {
+        "costOnly": "Alleen kosten (vaste bundeltoewijzing)",
+        "contracted": "Contractuele hoeveelheid",
+        "procured": "Ingekochte abonnementshoeveelheid",
+        "assigned": "Toegewezen poolplaatsen"
+      },
+      "subjectRequired": "Vereist object selecteren...",
+      "subjectNone": "Geen",
+      "offerAuto": "Automatisch / overnemen van product"
+    },
+    "pricingSection": {
+      "title": "2. Prijsbeleidsbeheer (onafhankelijk van hoeveelheid)",
+      "mode": "Prijsbron",
+      "policy": "Prijsbeleid",
+      "timing": "Herprijzingstiming overschrijven",
+      "offer": "Kostenbasis leveranciersaanbieding",
+      "costAuthority": "Kostenautoriteit overschrijven",
+      "fixedRate": "Afgesproken vaste eenheidsprijs",
+      "currency": "Contractvaluta",
+      "save": "Prijsregel opslaan",
+      "modeOptions": {
+        "inheritNamed": "Productbeleid overnemen ({{policy}})",
+        "inherit": "Productbeleid / catalogusstandaard overnemen",
+        "contractPolicy": "Overschrijven met prijsbeleid voor contractitem",
+        "fixedRate": "Overschrijven met afgesproken vast tarief"
+      },
+      "selectPolicy": "Beleid selecteren...",
+      "policyRate": {
+        "markup": "Opslag {{rate}}",
+        "targetMargin": "Doelmarge {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Standaard van beleid gebruiken",
+        "nextBoundary": "Volgende serviceperiodegrens",
+        "renewalOnly": "Alleen bij verlenging"
+      },
+      "costAuthorityDefault": "Standaard van aanbieding / beleid gebruiken"
+    },
+    "previewSection": {
+      "periodStart": "Begin eerste in aanmerking komende periode",
+      "periodEnd": "Einde periode",
+      "runPreview": "Impact voor eerste geldige periode bekijken",
+      "quantityHeading": "Hoeveelheidsreconciliatie",
+      "pricingHeading": "Impact op eenheidsprijs",
+      "apply": "Activeren en toepassen op geldige periode",
+      "held": "Geblokkeerd",
+      "authority": "Autoriteit:",
+      "contracted": "Contractueel:",
+      "proposed": "Voorgesteld:",
+      "holdActive": "Factureringsblokkade actief voor dit item",
+      "lastGoodQuantity": "Laatste geldige hoeveelheidsbewijs:",
+      "observedOn": "(waargenomen op {{date}})",
+      "lastGoodPrice": "Laatste geldige prijsbewijs:",
+      "noBinding": "Nog geen actieve koppeling voor hoeveelheidsautoriteit geconfigureerd; de vaste contractuele hoeveelheid geldt.",
+      "eligiblePeriod": "Geldige periode:",
+      "effectiveDate": "Ingangsdatum van prijs:",
+      "currentPrice": "Huidige verkoopprijs per eenheid:",
+      "precedence": "Voorrang: {{source}}",
+      "wholesaleCost": "Inkoopkosten: {{cost}} ({{source}})",
+      "alreadyApplied": "Al toegepast voor deze geldige periode (opnieuw toepassen verandert niets).",
+      "previewOnly": "Alleen voorbeeld — er worden geen factureringswijzigingen weggeschreven totdat u op \"{{action}}\" klikt."
+    },
+    "quantityAuthority": {
+      "cost_only": "Alleen kosten",
+      "contracted": "Contractueel",
+      "procured": "Ingekocht",
+      "assigned": "Toegewezen"
+    },
+    "precedence": {
+      "catalog_default": "Catalogusstandaard",
+      "contract_item_fixed": "Vast tarief van contractitem",
+      "contract_item_override": "Afwijkend beleid van contractitem",
+      "product_policy": "Productbeleid"
+    },
+    "outcomes": {
+      "in_sync": "Gesynchroniseerd",
+      "expected_unused_capacity": "Verwachte ongebruikte capaciteit",
+      "actionable_variance": "Afwijking die actie vereist"
+    },
+    "previewStatus": {
+      "ready": "Gereed",
+      "already_applied": "Al toegepast",
+      "noop_fixed": "Geen wijziging (vast tarief)",
+      "noop_no_policy": "Geen wijziging (geen beleid)",
+      "noop_inherited_product_policy": "Geen wijziging (productbeleid)",
+      "blocked": "Geblokkeerd"
+    },
+    "costSources": {
+      "provider_api": "Provider-API",
+      "csv_import": "CSV-import",
+      "statement": "Afschrift",
+      "manual": "Handmatig"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Ontbrekende kosten",
+      "unit_mismatch": "Afwijkende eenheid",
+      "currency_mismatch": "Afwijkende valuta",
+      "invalid_margin": "Ongeldige marge",
+      "ambiguous_authority": "Dubbelzinnige autoriteit",
+      "competing_price_book": "Concurrerende prijslijst",
+      "pending_manual_revision": "Handmatige herziening in behandeling",
+      "concurrent_policy_edit": "Gelijktijdige beleidswijziging",
+      "billed_period_protected": "Gefactureerde periode beschermd",
+      "shared_template_conflict": "Conflict met gedeelde sjabloon",
+      "unauthorized_auto_apply": "Niet-geautoriseerde automatische herprijzing",
+      "ineligible_target": "Doel komt niet in aanmerking"
+    }
   }
 }

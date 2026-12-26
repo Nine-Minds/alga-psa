@@ -273,7 +273,7 @@ export function registerAssetActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'Find Assets',
+      label: 'Find assets',
       category: 'Business Operations',
       description: 'Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status.',
     },

@@ -319,6 +319,7 @@ const mocks = vi.hoisted(() => {
     getClientDefaultTaxRegionCode: vi.fn(async () => 'US-NY'),
     getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
     shouldUseTaxDelegation: vi.fn(async () => false),
+    resolveEffectiveTaxSourceForClientInternal: vi.fn(async () => ({ taxSource: 'internal', isOverride: false })),
     getClientContractPurchaseOrderContext: vi.fn(async () => ({
       po_number: 'PO-100',
       po_required: false,
@@ -445,6 +446,10 @@ vi.mock('@alga-psa/shared/billingClients', () => ({
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: mocks.getInitialInvoiceTaxSource,
   shouldUseTaxDelegation: mocks.shouldUseTaxDelegation,
+}));
+
+vi.mock('../../../../../packages/billing/src/lib/billing/resolveEffectiveTaxSource', () => ({
+  resolveEffectiveTaxSourceForClientInternal: mocks.resolveEffectiveTaxSourceForClientInternal,
 }));
 
 vi.mock('../../../../../packages/billing/src/services/purchaseOrderService', () => ({
@@ -661,7 +666,7 @@ describe('selector-input recurring generation', () => {
 
     await expect(generateInvoiceForSelectionInput(selectorInput)).resolves.toEqual({
       actionError:
-        "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or check Billing > Service Periods, then preview again.",
+        "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic invoices page, or check Billing > Service periods, then preview again.",
       messageKey: 'msp/invoicing:manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED',
     });
     expect(mocks.calculateBillingForExecutionWindow).not.toHaveBeenCalled();

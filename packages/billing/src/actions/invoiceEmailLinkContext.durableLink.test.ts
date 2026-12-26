@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   getPaymentService: vi.fn(),
   getPortalDomainStatusForTenant: vi.fn(),
   getOrCreatePaymentLink: vi.fn(),
+  delegation: null as null | Record<string, unknown>,
 }));
 
 vi.mock('./paymentActions', () => ({
@@ -12,6 +13,11 @@ vi.mock('./paymentActions', () => ({
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({
   getPortalDomainStatusForTenant: mocks.getPortalDomainStatusForTenant,
+}));
+vi.mock('@alga-psa/db', () => ({
+  getConnection: vi.fn(async () => ({})),
+  tenantDb: vi.fn(),
+  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -46,6 +52,7 @@ describe('getInvoiceEmailLinkContext — durable /pay link', () => {
     process.env.NEXTAUTH_URL = 'https://psa.example.test';
     delete process.env.NEXT_PUBLIC_BASE_URL;
     mocks.getOrCreatePaymentLink.mockReset();
+    mocks.delegation = null;
     mocks.getPortalDomainStatusForTenant.mockReset().mockResolvedValue({ status: 'none' });
     mocks.getPaymentService.mockReset().mockResolvedValue(service());
   });
@@ -99,5 +106,16 @@ describe('getInvoiceEmailLinkContext — durable /pay link', () => {
     expect(context.paymentUrl).toBeUndefined();
     expect(context.portalUrl).toBeDefined();
     expect(context.paymentError?.message).toContain('NEXTAUTH_SECRET');
+  });
+
+  it('an AlgaPay-delegated invoice gets the portal link only and never reaches the direct provider settings', async () => {
+    mocks.delegation = { delegation_id: 'del-1' };
+    const svc = service();
+    mocks.getPaymentService.mockResolvedValue(svc);
+    const context = await getInvoiceEmailLinkContext(TENANT_ID, invoice);
+    expect(context.paymentUrl).toBeUndefined();
+    expect(context.paymentError).toBeUndefined();
+    expect(svc.getPaymentSettings).not.toHaveBeenCalled();
+    expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 });

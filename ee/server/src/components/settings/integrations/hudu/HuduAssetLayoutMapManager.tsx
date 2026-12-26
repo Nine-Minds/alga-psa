@@ -179,7 +179,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <LayoutGrid className="h-5 w-5" />
-            {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset Layouts' })}
+            {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset layouts' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -196,7 +196,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <LayoutGrid className="h-5 w-5" />
-          {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset Layouts' })}
+          {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset layouts' })}
         </CardTitle>
         <CardDescription>
           {t('integrations.hudu.layoutMap.description', {
@@ -232,10 +232,10 @@ const HuduAssetLayoutMapManager: React.FC = () => {
                 <thead>
                   <tr className="border-b bg-muted/50">
                     <th className="px-4 py-3 text-left text-sm font-medium">
-                      {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu Layout' })}
+                      {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu layout' })}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-medium w-64">
-                      {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA Asset Type' })}
+                      {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA asset type' })}
                     </th>
                   </tr>
                 </thead>
@@ -290,7 +290,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
                 {isSaving ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    {t('integrations.hudu.layoutMap.buttons.saving', { defaultValue: 'Saving...' })}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   <>

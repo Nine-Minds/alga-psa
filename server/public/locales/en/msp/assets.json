@@ -13,8 +13,6 @@
       "refresh": "Refresh",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "search": "Search",
       "select": "Select",
       "update": "Update",
@@ -73,15 +71,15 @@
     }
   },
   "assetAlertsSection": {
-    "title": "Asset Alerts Section",
+    "title": "Asset alerts section",
     "description": "Enterprise alert section wrapper for asset-specific RMM alerts and remediation actions"
   },
   "assetCommandPalette": {
-    "title": "Command Palette",
+    "title": "Command palette",
     "description": "Command palette for searching assets and launching asset actions",
     "register": {
-      "label": "Asset Command Palette",
-      "title": "Asset Command Palette"
+      "label": "Asset command palette",
+      "title": "Asset command palette"
     },
     "actions": {
       "createAsset": {
@@ -113,14 +111,14 @@
     }
   },
   "assetDashboard": {
-    "title": "Asset Dashboard",
+    "title": "Asset dashboard",
     "description": "Top-level asset dashboard wrapper that renders the client asset experience"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard Client",
-    "description": "Main asset list page with filters, table and grid views, bulk actions, and drawer flows",
+    "title": "Asset workspace",
+    "description": "Operate at scale with filters, saved views, and bulk actions.",
     "reflection": {
-      "label": "Asset Dashboard"
+      "label": "Asset dashboard"
     },
     "errors": {
       "loadDrawerFailed": "Unable to load asset details right now. Please try again."
@@ -167,11 +165,16 @@
       "model": "Model",
       "group": "Group",
       "importSource": "Import source",
-      "moreImportSources": "+{{count}} more"
+      "moreImportSources": "+{{count}} more",
+      "heldBy": "Held by",
+      "heldVia": "Effective contact: {{name}}",
+      "due": "Due",
+      "noDueDate": "—",
+      "overdue": "Overdue"
     },
     "metrics": {
       "totalAssets": {
-        "title": "Total Assets",
+        "title": "Total assets",
         "helper": "Across all clients"
       },
       "filteredView": {
@@ -185,15 +188,15 @@
         "overdue": "Overdue: {{count}}"
       },
       "activeSchedules": {
-        "title": "Active Schedules",
+        "title": "Active schedules",
         "helper": "Lifecycle automation"
       },
       "overdueMaintenance": {
-        "title": "Maintenance Overdue",
+        "title": "Maintenance overdue",
         "helper": "Needs attention"
       },
       "upcomingMaintenance": {
-        "title": "Upcoming Maintenance",
+        "title": "Upcoming maintenance",
         "helper": "Next 30 days"
       }
     },
@@ -210,8 +213,8 @@
         "clear": "Clear client filter"
       },
       "rmmManaged": {
-        "managed": "RMM Managed",
-        "unmanaged": "Not Managed"
+        "managed": "RMM managed",
+        "unmanaged": "Not managed"
       },
       "allGroups": "All groups",
       "ownership": {
@@ -232,7 +235,17 @@
         "stale": "Not audited in 90 days"
       },
       "sourceIdPlaceholder": "Source ID",
-      "sourceIdLabel": "Filter by source ID"
+      "sourceIdLabel": "Filter by source ID",
+      "holderKind": {
+        "any": "Any holder"
+      },
+      "overdue": {
+        "any": "Any due date",
+        "overdue": "Overdue"
+      },
+      "acceptance": {
+        "any": "Any acceptance"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -240,13 +253,6 @@
       "client": "Client: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Source ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network Device",
-      "mobile_device": "Mobile Device",
-      "printer": "Printer"
     },
     "columns": {
       "select": "select",
@@ -259,11 +265,13 @@
       "client_name": "client name",
       "location": "location",
       "actions": "actions",
-      "import_source": "import source"
+      "import_source": "import source",
+      "held_by": "Held by",
+      "due": "Due"
     },
     "print": {
       "title": "Assets",
-      "selectedTitle": "Selected Assets",
+      "selectedTitle": "Selected assets",
       "subtitle": "{{count}} assets",
       "noAssets": "No assets to print",
       "emptyValue": "-",
@@ -290,7 +298,9 @@
         "assignContact": "Assign to contact",
         "addToGroup": "Add to group",
         "printLabels": "Print labels",
-        "printLabelsLimit": "You can print at most {{max}} labels at a time"
+        "printLabelsLimit": "You can print at most {{max}} labels at a time",
+        "checkOut": "Check out",
+        "checkIn": "Check in"
       },
       "actions": {
         "apply": "Apply",
@@ -299,7 +309,9 @@
         "deleting": "Deleting...",
         "updateLocation": "Location update",
         "updateStatus": "Status update",
-        "assignContact": "Assignment"
+        "assignContact": "Assignment",
+        "checkOut": "Check out",
+        "checkIn": "Check in"
       },
       "deleteDialog": {
         "description": "Delete {{count}} selected asset(s). Assets with dependencies may be skipped.",
@@ -309,7 +321,9 @@
         "deleteFailed": "Unable to delete selected assets.",
         "updateLocationFailed": "Unable to update selected asset locations.",
         "updateStatusFailed": "Unable to update selected assets.",
-        "assignFailed": "Unable to assign selected assets."
+        "assignFailed": "Unable to assign selected assets.",
+        "checkOutFailed": "Unable to check out selected assets.",
+        "checkInFailed": "Unable to check in selected assets."
       },
       "locationDialog": {
         "clearLocation": "Clear location",
@@ -336,17 +350,26 @@
         "title": "Add to group",
         "description": "Add {{count}} selected asset(s) to one of this client’s groups, or create a new one.",
         "newGroup": "Create a new group"
+      },
+      "checkInNoneOpen": "None of the selected assets are checked out.",
+      "checkOutDialog": {
+        "title": "Check out selected assets",
+        "summary": "Check out {{count}} selected asset(s) to one holder."
+      },
+      "checkInDialog": {
+        "title": "Check in selected assets",
+        "message": "Check in every selected asset that has an open checkout ({{count}} selected). Assets that are not checked out are skipped."
       }
     }
   },
   "assetDashboardGrid": {
-    "title": "Asset Dashboard Grid",
+    "title": "Asset dashboard grid",
     "description": "Composite grid layout for asset detail cards, RMM panels, and related status widgets"
   },
   "assetDetailDrawer": {
-    "title": "Asset Detail Drawer",
+    "title": "Asset detail drawer",
     "description": "Drawer-based asset quick view with actions, summary data, and navigation into the full record",
-    "label": "Asset Detail Drawer",
+    "label": "Asset detail drawer",
     "header": {
       "title": "Asset details",
       "subtitle": "Stay in context while reviewing lifecycle and configuration"
@@ -373,12 +396,12 @@
     "overview": {
       "assetTag": "Asset tag {{tag}} • {{type}}",
       "client": "Client: {{name}}",
-      "activeSchedules": "Active Schedules",
-      "upcomingMaintenance": "Upcoming Maintenance",
+      "activeSchedules": "Active schedules",
+      "upcomingMaintenance": "Upcoming maintenance",
       "nextOn": "Next on {{date}}",
-      "completedMaintenance": "Completed Maintenance",
+      "completedMaintenance": "Completed maintenance",
       "compliance": "Compliance {{percent}}%",
-      "lastMaintenance": "Last Maintenance",
+      "lastMaintenance": "Last maintenance",
       "noHistory": "No history",
       "maintenanceDataPending": "Maintenance data will appear once schedules are configured.",
       "assetSummary": "Asset summary",
@@ -386,9 +409,9 @@
     },
     "maintenance": {
       "noSchedules": "No maintenance schedules found for this asset yet.",
-      "totalSchedules": "Total Schedules",
+      "totalSchedules": "Total schedules",
       "active": "Active",
-      "complianceRate": "Compliance Rate",
+      "complianceRate": "Compliance rate",
       "history": "Maintenance history",
       "loggedBy": "Logged by {{name}}",
       "system": "system",
@@ -425,7 +448,8 @@
       "group": "Group",
       "groupSharedWorkspace": "{{name}} · shared workspace",
       "groupBundle": "{{name}} · bundle",
-      "importedFrom": "Imported from"
+      "importedFrom": "Imported from",
+      "heldBy": "Held by"
     },
     "typeDetails": {
       "workstation": "Workstation details",
@@ -481,24 +505,23 @@
     }
   },
   "assetDetailHeader": {
-    "title": "Asset Detail Header",
+    "title": "Asset detail header",
     "description": "Header chrome for the asset detail experience including identity, badges, and refresh actions",
-    "backToAssets": "Back to Assets",
-    "assetTag": "Asset Tag: {{tag}}",
+    "assetTag": "Asset tag: {{tag}}",
     "actions": {
-      "createTicket": "Create Ticket",
+      "createTicket": "Create ticket",
       "menu": "Actions",
       "refreshing": "Refreshing...",
-      "refreshData": "Refresh Data",
-      "rebootDevice": "Reboot Device",
+      "refreshData": "Refresh data",
+      "rebootDevice": "Reboot device",
       "rebooting": "Rebooting...",
-      "editAsset": "Edit Asset",
-      "deleteAsset": "Delete Asset",
+      "editAsset": "Edit asset",
+      "deleteAsset": "Delete asset",
       "printLabel": "Print asset label",
       "printPage": "Print page"
     },
     "values": {
-      "unknownClient": "Unknown Client"
+      "unknownClient": "Unknown client"
     },
     "reboot": {
       "title": "Reboot device?",
@@ -507,19 +530,19 @@
     }
   },
   "assetDetailTabs": {
-    "title": "Asset Detail Tabs",
+    "title": "Asset detail tabs",
     "description": "Tabbed asset detail navigation for overview, maintenance, documents, history, and related records",
     "tabs": {
-      "serviceHistory": "Service History",
+      "serviceHistory": "Service history",
       "software": "Software",
       "maintenance": "Maintenance",
-      "relatedAssets": "Related Assets",
-      "documentsPasswords": "Documents & Passwords",
+      "relatedAssets": "Related assets",
+      "documentsPasswords": "Documents & passwords",
       "timeline": "Timeline"
     }
   },
   "assetDetailView": {
-    "title": "Asset Detail View",
+    "title": "Asset detail view",
     "description": "Asset detail composition with loading, error, metrics, grid panels, and detail tabs",
     "loading": "Loading asset details...",
     "errors": {
@@ -527,8 +550,8 @@
       "notFound": "Asset not found or you do not have permission to view it."
     },
     "fields": {
-      "assetTag": "Asset Tag",
-      "serialNumber": "Serial Number",
+      "assetTag": "Asset tag",
+      "serialNumber": "Serial number",
       "assetType": "Type",
       "client": "Client",
       "status": "Status",
@@ -542,60 +565,60 @@
     }
   },
   "assetDetails": {
-    "title": "Asset Details",
+    "title": "Asset details",
     "description": "Full asset details page with summary cards, associations, documents, and operational actions",
-    "assetTag": "Asset Tag: {{tag}}",
+    "assetTag": "Asset tag: {{tag}}",
     "loading": {
       "details": "Loading details..."
     },
     "fields": {
       "status": "Status",
-      "serialNumber": "Serial Number",
+      "serialNumber": "Serial number",
       "location": "Location",
       "client": "Client",
-      "purchaseDate": "Purchase Date",
-      "warrantyEnd": "Warranty End",
+      "purchaseDate": "Purchase date",
+      "warrantyEnd": "Warranty end",
       "cpu": "CPU",
       "ram": "RAM",
       "storage": "Storage",
       "gpu": "GPU",
-      "lastLogin": "Last Login",
+      "lastLogin": "Last login",
       "managementIp": "Management IP",
-      "portCount": "Port Count",
-      "powerDraw": "Power Draw",
-      "firmwareVersion": "Firmware Version",
-      "poeSupport": "PoE Support",
+      "portCount": "Port count",
+      "powerDraw": "Power draw",
+      "firmwareVersion": "Firmware version",
+      "poeSupport": "PoE support",
       "type": "Type",
       "hypervisor": "Hypervisor",
       "primaryIp": "Primary IP",
-      "operatingSystem": "Operating System",
+      "operatingSystem": "Operating system",
       "imei": "IMEI",
-      "phoneNumber": "Phone Number",
+      "phoneNumber": "Phone number",
       "carrier": "Carrier",
-      "supervisionStatus": "Supervision Status",
-      "ipAddress": "IP Address",
-      "networkPrinter": "Network Printer",
-      "colorSupport": "Color Support",
-      "duplexSupport": "Duplex Support",
-      "monthlyDutyCycle": "Monthly Duty Cycle"
+      "supervisionStatus": "Supervision status",
+      "ipAddress": "IP address",
+      "networkPrinter": "Network printer",
+      "colorSupport": "Color support",
+      "duplexSupport": "Duplex support",
+      "monthlyDutyCycle": "Monthly duty cycle"
     },
     "sections": {
-      "basicInformation": "Basic Information",
-      "workstation": "Workstation Details",
-      "networkDevice": "Network Device Details",
-      "server": "Server Details",
-      "mobileDevice": "Mobile Device Details",
-      "printer": "Printer Details",
-      "relatedAssets": "Related Assets"
+      "basicInformation": "Basic information",
+      "workstation": "Workstation details",
+      "networkDevice": "Network device details",
+      "server": "Server details",
+      "mobileDevice": "Mobile device details",
+      "printer": "Printer details",
+      "relatedAssets": "Related assets"
     },
     "maintenance": {
-      "activeSchedules": "Active Schedules",
+      "activeSchedules": "Active schedules",
       "overdue": "Overdue",
       "upcoming": "Upcoming"
     },
     "tabs": {
       "details": "Details",
-      "relatedAssets": "Related Assets",
+      "relatedAssets": "Related assets",
       "documents": "Documents"
     },
     "relationships": {
@@ -625,8 +648,8 @@
       "switch": "Switch",
       "router": "Router",
       "firewall": "Firewall",
-      "access_point": "Access Point",
-      "load_balancer": "Load Balancer"
+      "access_point": "Access point",
+      "load_balancer": "Load balancer"
     },
     "relationshipTypes": {
       "affected": "Affected",
@@ -634,13 +657,13 @@
     }
   },
   "assetDocuments": {
-    "title": "Asset Documents",
+    "title": "Asset documents",
     "description": "Asset document listing and attachment surface for files associated with an asset"
   },
   "assetForm": {
-    "title": "Asset Form",
+    "title": "Asset form",
     "description": "Primary asset create and edit form with identity, lifecycle, contract, and metadata fields",
-    "heading": "Edit Asset",
+    "heading": "Edit asset",
     "loading": {
       "assetDetails": "Loading asset details..."
     },
@@ -653,61 +676,63 @@
       "validation": "Please fix the highlighted fields before saving.",
       "contactsLoadFailed": "Unable to load contacts for this client",
       "mspDefaultCompanyMissing": "No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.",
-      "mspDefaultCompanyLoadFailed": "Unable to load your default company record."
+      "mspDefaultCompanyLoadFailed": "Unable to load your default company record.",
+      "holderSaveFailed": "Asset saved, but the holder was not changed: {{message}}",
+      "holderSaveFailedCreate": "Asset {{tag}} was created, but it could not be checked out: {{message}}"
     },
     "actions": {
       "viewClient": "View client",
       "manageClientLocations": "Manage client locations",
-      "saveChanges": "Save Changes",
-      "createVendor": "Create vendor"
+      "createVendor": "Create vendor",
+      "clearHolder": "Clear holder"
     },
     "alerts": {
       "noLocationsSaved": "This client doesn’t have any saved locations yet. Use custom entry or create one from the client record."
     },
     "sections": {
-      "basicInformation": "Basic Information",
-      "clientAndLocation": "Client & Location",
-      "assetBasics": "Asset Basics",
-      "procurement": "Make & Purchase"
+      "basicInformation": "Basic information",
+      "clientAndLocation": "Client & location",
+      "assetBasics": "Asset basics",
+      "procurement": "Make & purchase"
     },
     "fields": {
       "customLocationOption": "Custom location",
-      "osType": "OS Type",
-      "osVersion": "OS Version",
-      "cpuModel": "CPU Model",
-      "cpuCores": "CPU Cores",
+      "osType": "OS type",
+      "osVersion": "OS version",
+      "cpuModel": "CPU model",
+      "cpuCores": "CPU cores",
       "ramGb": "RAM (GB)",
-      "storageType": "Storage Type",
-      "storageCapacityGb": "Storage Capacity (GB)",
-      "gpuModel": "GPU Model",
-      "deviceType": "Device Type",
+      "storageType": "Storage type",
+      "storageCapacityGb": "Storage capacity (GB)",
+      "gpuModel": "GPU model",
+      "deviceType": "Device type",
       "managementIp": "Management IP",
-      "portCount": "Port Count",
-      "firmwareVersion": "Firmware Version",
-      "powerDrawWatts": "Power Draw (Watts)",
+      "portCount": "Port count",
+      "firmwareVersion": "Firmware version",
+      "powerDrawWatts": "Power draw (watts)",
       "supportsPoe": "Supports PoE",
       "primaryIp": "Primary IP",
-      "raidConfig": "RAID Config",
-      "virtualMachine": "Virtual Machine",
+      "raidConfig": "RAID config",
+      "virtualMachine": "Virtual machine",
       "hypervisor": "Hypervisor",
       "model": "Model",
       "imei": "IMEI",
-      "phoneNumber": "Phone Number",
+      "phoneNumber": "Phone number",
       "carrier": "Carrier",
-      "supervisedDevice": "Supervised Device",
-      "ipAddress": "IP Address",
-      "monthlyDutyCycle": "Monthly Duty Cycle",
-      "networkPrinter": "Network Printer",
-      "colorSupport": "Color Support",
-      "duplexSupport": "Duplex Support",
+      "supervisedDevice": "Supervised device",
+      "ipAddress": "IP address",
+      "monthlyDutyCycle": "Monthly duty cycle",
+      "networkPrinter": "Network printer",
+      "colorSupport": "Color support",
+      "duplexSupport": "Duplex support",
       "client": "Client",
-      "primaryLocation": "Primary Location",
+      "primaryLocation": "Primary location",
       "name": "Name",
-      "assetTag": "Asset Tag",
-      "serialNumber": "Serial Number",
+      "assetTag": "Asset tag",
+      "serialNumber": "Serial number",
       "status": "Status",
-      "purchaseDate": "Purchase Date",
-      "warrantyEndDate": "Warranty End Date",
+      "purchaseDate": "Purchase date",
+      "warrantyEndDate": "Warranty end date",
       "assetType": "Type",
       "assignedTo": "Assigned to",
       "manufacturer": "Manufacturer",
@@ -715,7 +740,9 @@
       "purchaseCost": "Purchase cost",
       "orderNumber": "Order no.",
       "billingProfile": "Billing profile",
-      "ownership": "Ownership"
+      "ownership": "Ownership",
+      "heldBy": "Held by",
+      "requestable": "Requestable"
     },
     "placeholders": {
       "loadingClients": "Loading clients…",
@@ -743,8 +770,8 @@
       "switch": "Switch",
       "router": "Router",
       "firewall": "Firewall",
-      "access_point": "Access Point",
-      "load_balancer": "Load Balancer"
+      "access_point": "Access point",
+      "load_balancer": "Load balancer"
     },
     "storageTypes": {
       "ssd": "SSD",
@@ -761,17 +788,18 @@
       "android": "Android"
     },
     "typeDetails": {
-      "workstation": "Workstation Details",
-      "networkDevice": "Network Device Details",
-      "server": "Server Details",
-      "mobileDevice": "Mobile Device Details",
-      "printer": "Printer Details",
-      "custom": "{{typeName}} Details"
+      "workstation": "Workstation details",
+      "networkDevice": "Network device details",
+      "server": "Server details",
+      "mobileDevice": "Mobile device details",
+      "printer": "Printer details",
+      "custom": "{{typeName}} details"
     },
     "additionalFields": "Additional fields",
     "help": {
       "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.",
-      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}})."
+      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}}).",
+      "heldBy": "Saving checks the asset out to this holder. Clear it to check the asset in."
     },
     "ownership": {
       "client": "Client-owned",
@@ -787,17 +815,17 @@
     }
   },
   "assetFormClient": {
-    "title": "Asset Form Client",
+    "title": "Asset form client",
     "description": "Client-only dynamic wrapper for the asset form and edit skeleton experience",
-    "loadingTitle": "Edit Asset"
+    "loadingTitle": "Edit asset"
   },
   "assetMetricsBanner": {
-    "title": "Asset Metrics Banner",
+    "title": "Asset metrics banner",
     "description": "Metric cards and rollups for tickets, maintenance, uptime, and asset health indicators",
     "labels": {
-      "healthStatus": "Health Status",
-      "openTickets": "Open Tickets",
-      "securityStatus": "Security Status",
+      "healthStatus": "Health status",
+      "openTickets": "Open tickets",
+      "securityStatus": "Security status",
       "warranty": "Warranty"
     },
     "healthStatuses": {
@@ -808,29 +836,29 @@
     },
     "securityStatuses": {
       "secure": "Secure",
-      "missingPatches": "{{count}} Missing Patches",
+      "missingPatches": "{{count}} missing patches",
       "critical": "Critical",
       "unknown": "Unknown"
     },
     "openTickets": {
-      "active": "[{{count}} Active]"
+      "active": "[{{count}} active]"
     },
     "warrantyStatuses": {
-      "expiresIn": "Expires in {{count}} Days",
+      "expiresIn": "Expires in {{count}} days",
       "expired": "Expired",
       "unknown": "Unknown"
     }
   },
   "assetPatchStatusSection": {
-    "title": "Asset Patch Status Section",
+    "title": "Asset patch status section",
     "description": "Enterprise patch and antivirus status wrapper shown in the asset detail experience",
-    "heading": "Patch Status",
+    "heading": "Patch status",
     "compliance": {
       "unknown": "Unknown",
-      "actionRequired": "Action Required",
-      "updatesAvailable": "Updates Available",
-      "minorUpdates": "Minor Updates",
-      "upToDate": "Up to Date"
+      "actionRequired": "Action required",
+      "updatesAvailable": "Updates available",
+      "minorUpdates": "Minor updates",
+      "upToDate": "Up to date"
     },
     "relativeTime": {
       "never": "Never",
@@ -840,18 +868,18 @@
       "daysAgo": "{{count}}d ago"
     },
     "labels": {
-      "osPatches": "OS Patches",
+      "osPatches": "OS patches",
       "software": "Software",
       "failed": "Failed",
-      "lastScan": "Last Scan",
+      "lastScan": "Last scan",
       "pending": "pending",
       "patches": "patches"
     }
   },
   "assetSoftwareInventory": {
-    "title": "Asset Software Inventory",
+    "title": "Asset software inventory",
     "description": "Enterprise software inventory wrapper for installed software and version data",
-    "heading": "Software Inventory",
+    "heading": "Software inventory",
     "searchPlaceholder": "Search software...",
     "appsCount": "{{count}} apps",
     "unknownName": "Unknown",
@@ -865,11 +893,13 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Remote session"
     },
     "remoteDesktop": "Remote Desktop",
-    "remoteShell": "Remote Shell",
-    "remoteAccess": "Remote Access",
+    "remoteShell": "Remote shell",
+    "remoteAccess": "Remote access",
     "deviceOverdue": "Device is overdue",
     "deviceOffline": "Device is offline",
     "errors": {
@@ -894,10 +924,9 @@
       "addTitle": "Add remote access link",
       "editTitle": "Edit remote access link",
       "cancel": "Cancel",
-      "save": "Save",
       "label": "Button label",
       "template": "URL template",
-      "ninjaExample": "NinjaOne device dashboard example: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Replace the host with your NinjaOne region: app, eu, ca, oc or us2 .ninjarmm.com.",
+      "ninjaExample": "NinjaOne device dashboard example: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Replace app in the host with your NinjaOne region: app, eu, ca, oc, or us2.",
       "tokens": "Use {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name}, and {field.<key>} with custom field keys defined in Settings → Assets → Asset types.",
       "errors": {
         "load": "Failed to load remote access links.",
@@ -928,7 +957,7 @@
     "assetNotFound": "Asset not found"
   },
   "assetEdit": {
-    "pageTitle": "Edit Asset"
+    "pageTitle": "Edit asset"
   },
   "associatedAssets": {
     "title": "Assets",
@@ -937,7 +966,7 @@
       "assets": "Loading assets..."
     },
     "actions": {
-      "addAsset": "Add Asset",
+      "addAsset": "Add asset",
       "showLess": "Show less",
       "moreAssets_one": "{{count}} more asset",
       "moreAssets_other": "{{count}} more assets",
@@ -966,14 +995,14 @@
     },
     "empty": {
       "noneAssociated": "No assets associated with this ticket.",
-      "unknownAsset": "Unknown Asset"
+      "unknownAsset": "Unknown asset"
     },
     "dialog": {
-      "title": "Add Asset",
+      "title": "Add asset",
       "loadingAssets": "Loading assets...",
       "selectedAssetsLabel": "Selected:",
       "search": {
-        "label": "Search Assets",
+        "label": "Search assets",
         "placeholder": "Search by name, tag, or serial..."
       },
       "empty": {
@@ -984,24 +1013,17 @@
         "placeholder": "Type..."
       },
       "actions": {
-        "addAssets_one": "Add Asset",
-        "addAssets_other": "Add Assets",
-        "addAssets_few": "Add Assets",
-        "addAssets_many": "Add Assets"
+        "addAssets_one": "Add asset",
+        "addAssets_other": "Add assets",
+        "addAssets_few": "Add assets",
+        "addAssets_many": "Add assets"
       }
     },
     "table": {
       "name": "Name",
-      "assetTag": "Asset Tag",
+      "assetTag": "Asset tag",
       "type": "Type",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network Device",
-      "mobile_device": "Mobile Device",
-      "printer": "Printer"
     },
     "relationshipTypes": {
       "affected": "Affected",
@@ -1009,16 +1031,16 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "Create Ticket from Asset",
+    "title": "Create ticket from asset",
     "description": "Ticket creation flow launched from an asset with board, status, and category selection",
     "register": {
-      "label": "Create Ticket from Asset",
-      "title": "Create Ticket from Asset"
+      "label": "Create ticket from asset",
+      "title": "Create ticket from asset"
     },
     "defaultTitle": "Issue with {{name}}",
     "actions": {
-      "open": "Create Ticket",
-      "create": "Create Ticket",
+      "open": "Create ticket",
+      "create": "Create ticket",
       "creating": "Creating..."
     },
     "fields": {
@@ -1054,7 +1076,7 @@
     }
   },
   "deleteAssetButton": {
-    "title": "Delete Asset Button",
+    "title": "Delete asset button",
     "description": "Delete confirmation flow for removing an asset record",
     "actions": {
       "removing": "Removing…"
@@ -1066,36 +1088,37 @@
     }
   },
   "quickAddAsset": {
-    "title": "Quick Add Asset",
+    "title": "Quick add asset",
     "description": "Quick-create asset flow with essential fields for adding a new asset record",
     "actions": {
-      "addAsset": "Add Asset",
+      "addAsset": "Add asset",
       "creating": "Creating...",
-      "createAsset": "Create Asset"
+      "createAsset": "Create asset"
     },
     "errors": {
       "fetchClientsFailed": "Failed to fetch clients",
-      "createFailed": "Failed to create asset"
+      "createFailed": "Failed to create asset",
+      "holderCheckoutFailed": "Asset created, but it could not be checked out: {{message}}"
     },
     "validation": {
       "client": "Client",
-      "assetName": "Asset Name",
-      "assetTag": "Asset Tag",
-      "assetType": "Asset Type",
+      "assetName": "Asset name",
+      "assetTag": "Asset tag",
+      "assetType": "Asset type",
       "requiredFields": "Please fill in the required fields:"
     },
     "fields": {
-      "osType": "OS Type",
-      "osVersion": "OS Version",
-      "deviceType": "Device Type",
+      "osType": "OS type",
+      "osVersion": "OS version",
+      "deviceType": "Device type",
       "managementIp": "Management IP",
       "model": "Model",
       "clientRequired": "Client *",
-      "assetNameRequired": "Asset Name *",
-      "assetTagRequired": "Asset Tag *",
+      "assetNameRequired": "Asset name *",
+      "assetTagRequired": "Asset tag *",
       "typeRequired": "Type *",
       "status": "Status",
-      "serialNumber": "Serial Number",
+      "serialNumber": "Serial number",
       "customLocationOption": "Custom location",
       "location": "Location",
       "assignedTo": "Assigned to",
@@ -1137,7 +1160,7 @@
       "orderNumber": "Enter order number"
     },
     "sections": {
-      "typeSpecificDetails": "Type-specific Details"
+      "typeSpecificDetails": "Type-specific details"
     },
     "statusOptions": {
       "active": "Active",
@@ -1146,9 +1169,9 @@
     },
     "assetTypes": {
       "workstation": "Workstation",
-      "network_device": "Network Device",
+      "network_device": "Network device",
       "server": "Server",
-      "mobile_device": "Mobile Device",
+      "mobile_device": "Mobile device",
       "printer": "Printer",
       "unknown": "Unknown"
     },
@@ -1156,8 +1179,8 @@
       "switch": "Switch",
       "router": "Router",
       "firewall": "Firewall",
-      "accessPoint": "Access Point",
-      "loadBalancer": "Load Balancer"
+      "accessPoint": "Access point",
+      "loadBalancer": "Load balancer"
     },
     "mobileOsTypes": {
       "ios": "iOS",
@@ -1165,11 +1188,11 @@
     }
   },
   "remoteAccessButton": {
-    "title": "Remote Access Button",
+    "title": "Remote access button",
     "description": "Remote access launcher for assets with supported connection integrations"
   },
   "rmmStatusIndicator": {
-    "title": "RMM Status Indicator",
+    "title": "RMM status indicator",
     "description": "Connected/disconnected RMM status chip and supporting state labels",
     "titles": {
       "unknown": "Agent status unknown",
@@ -1184,7 +1207,7 @@
     }
   },
   "assetInfoPanel": {
-    "title": "Asset Info & Lifecycle",
+    "title": "Asset info & lifecycle",
     "description": "General asset information panel for identification, owner, and lifecycle details",
     "actions": {
       "copy": "Copy",
@@ -1194,15 +1217,15 @@
       "client": "Client",
       "location": "Location",
       "model": "Model",
-      "serialNumber": "Serial Number",
-      "purchaseDate": "Purchase Date",
-      "warrantyEnd": "Warranty End",
+      "serialNumber": "Serial number",
+      "purchaseDate": "Purchase date",
+      "warrantyEnd": "Warranty end",
       "assignedTo": "Assigned to"
     },
     "values": {
-      "unknownClient": "Unknown Client",
+      "unknownClient": "Unknown client",
       "unassigned": "Unassigned",
-      "unknownModel": "Unknown Model"
+      "unknownModel": "Unknown model"
     }
   },
   "assetNotesPanel": {
@@ -1216,7 +1239,7 @@
     "lastUpdated": "Last updated: {{value}}"
   },
   "hardwareSpecsPanel": {
-    "title": "Hardware Specifications",
+    "title": "Hardware specifications",
     "description": "Hardware specification panel covering CPU, memory, storage, and device metadata",
     "fields": {
       "cpu": "CPU",
@@ -1227,72 +1250,73 @@
     "values": {
       "unknownCpu": "Unknown CPU",
       "unknown": "Unknown",
-      "unifiedMemory": "{{size}}GB Unified Memory",
-      "memoryUsed": " ({{size}}GB Used)",
-      "freeStorage": "{{size}} GB Free",
+      "unifiedMemory": "{{size}}GB unified memory",
+      "memoryUsed": " ({{size}}GB used)",
+      "freeStorage": "{{size}} GB free",
       "totalStorage": "{{size}} GB"
     },
     "empty": "No hardware data available",
     "emptyStorage": "No storage drives detected"
   },
   "huduDocumentationCard": {
-    "title": "Hudu Documentation",
+    "title": "Hudu documentation",
     "syncedAt": "Last synced from Hudu: {{value}}"
   },
   "rmmVitalsPanel": {
-    "title": "RMM Vitals & Connectivity",
+    "title": "RMM vitals & connectivity",
     "description": "RMM vitals panel for heartbeat, monitoring, and endpoint health details",
     "actions": {
       "refresh": "Refresh"
     },
     "fields": {
-      "agentStatus": "Agent Status",
-      "currentUser": "Current User",
+      "agentStatus": "Agent status",
+      "currentUser": "Current user",
       "lastCheckIn": "(Last check-in: {{value}})",
       "uptime": "Uptime",
-      "lastSync": "Last RMM Sync",
+      "lastSync": "Last RMM sync",
       "network": "Network",
       "networkValue": "LAN IP: {{lan}} | WAN IP: {{wan}}",
-      "taniumCriticality": "Tanium Criticality"
+      "taniumCriticality": "Tanium criticality"
     },
     "values": {
-      "never": "Never"
+      "never": "Never",
+      "unknown": "Unknown"
     },
     "empty": {
-      "title": "RMM Vitals",
+      "title": "RMM vitals",
       "notConnected": "Not connected to RMM"
     },
     "uptime": "{{days}} days, {{hours}} hours, {{minutes}} minutes"
   },
   "securityPatchingPanel": {
-    "title": "Security & Patching",
+    "title": "Security & patching",
     "description": "Security and patching posture panel for vulnerability and update status indicators",
     "fields": {
-      "osVersion": "OS Version",
+      "osVersion": "OS version",
       "antivirus": "Antivirus",
-      "patchStatus": "Patch Status",
+      "patchStatus": "Patch status",
       "firewall": "Firewall"
     },
     "values": {
       "unknown": "Unknown"
     },
     "antivirus": {
-      "running": "✔ Installed & Running",
+      "running": "✔ Installed & running",
       "inactive": "Inactive",
-      "lastScan": "| Last Scan: Today, 3:00 AM"
+      "lastScan": "| Last scan: Today, 3:00 AM"
     },
     "patchStatus": {
       "critical": "Critical",
-      "atRisk": "At Risk",
-      "missingPatches": "- {{count}} Critical OS Patches missing.",
-      "upToDate": "✔ Up to Date"
+      "atRisk": "At risk",
+      "missingPatches": "- {{count}} critical OS patches missing.",
+      "upToDate": "✔ Up to date"
     },
     "firewall": {
       "on": "✔ On"
     }
   },
   "copyableField": {
-    "title": "Copyable Field",
+    "title": "Copyable field",
     "description": "Shared copy-to-clipboard field used across asset forms and detail panels",
     "actions": {
       "copy": "Copy",
@@ -1300,7 +1324,7 @@
     }
   },
   "statusBadge": {
-    "title": "Status Badge",
+    "title": "Status badge",
     "description": "Shared badge renderer for asset lifecycle and monitoring statuses",
     "statuses": {
       "online": "Online",
@@ -1311,43 +1335,43 @@
       "critical": "Critical",
       "unknown": "Unknown",
       "secure": "Secure",
-      "at_risk": "At Risk",
+      "at_risk": "At risk",
       "active": "Active",
-      "expiring_soon": "Expiring Soon",
+      "expiring_soon": "Expiring soon",
       "expired": "Expired"
     }
   },
   "utilizationBar": {
-    "title": "Utilization Bar",
+    "title": "Utilization bar",
     "description": "Shared progress bar component for utilization and percentage-based asset metrics"
   },
   "createMaintenanceScheduleDialog": {
-    "title": "Create Maintenance Schedule",
+    "title": "Create maintenance schedule",
     "description": "Dialog for defining maintenance schedules and recurrence rules for an asset",
     "titles": {
-      "create": "Schedule Maintenance",
-      "edit": "Edit Maintenance Schedule"
+      "create": "Schedule maintenance",
+      "edit": "Edit maintenance schedule"
     },
     "actions": {
-      "create": "Create Schedule",
+      "create": "Create schedule",
       "creating": "Creating...",
-      "update": "Update Schedule",
+      "update": "Update schedule",
       "updating": "Updating..."
     },
     "fields": {
-      "scheduleName": "Schedule Name *",
+      "scheduleName": "Schedule name *",
       "description": "Description",
-      "maintenanceType": "Maintenance Type *",
+      "maintenanceType": "Maintenance type *",
       "frequency": "Frequency *",
       "interval": "Interval *",
-      "nextMaintenanceDate": "Next Maintenance Date *",
+      "nextMaintenanceDate": "Next maintenance date *",
       "active": "Active",
       "recurrenceUnit": "Unit *",
       "onWeekdays": "On weekdays (optional)",
       "onDayOfMonth": "On day of the month (optional)"
     },
     "placeholders": {
-      "scheduleName": "e.g., Monthly Server Maintenance",
+      "scheduleName": "e.g., Monthly server maintenance",
       "description": "Optional description...",
       "maintenanceType": "Select maintenance type",
       "frequency": "Select frequency",
@@ -1384,25 +1408,29 @@
     }
   },
   "maintenanceSchedulesTab": {
-    "title": "Maintenance Schedules",
+    "title": "Maintenance schedules",
     "description": "Maintenance schedule management tab for planned service and recurring work",
     "summary": {
-      "complianceRate": "Compliance Rate",
-      "nextMaintenance": "Next Maintenance",
-      "noneScheduled": "None Scheduled"
+      "complianceRate": "Compliance rate",
+      "nextMaintenance": "Next maintenance",
+      "noneScheduled": "None scheduled"
     },
     "actions": {
-      "scheduleMaintenance": "Schedule Maintenance"
+      "scheduleMaintenance": "Schedule maintenance",
+      "pause": "Pause maintenance plan",
+      "reactivate": "Reactivate maintenance plan"
     },
     "errors": {
-      "deleteFailed": "Failed to delete maintenance schedule"
+      "deleteFailed": "Failed to delete maintenance schedule",
+      "noOpenOccurrence": "No open maintenance occurrence found for this schedule",
+      "completeFailed": "Failed to complete maintenance"
     },
     "table": {
-      "scheduleName": "Schedule Name",
+      "scheduleName": "Schedule name",
       "type": "Type",
       "frequency": "Frequency",
-      "nextMaintenance": "Next Maintenance",
-      "lastMaintenance": "Last Maintenance",
+      "nextMaintenance": "Next maintenance",
+      "lastMaintenance": "Last maintenance",
       "status": "Status",
       "actions": "Actions"
     },
@@ -1476,18 +1504,18 @@
       "replacement": "Replacement"
     },
     "empty": {
-      "schedules": "No maintenance schedules found. Click \"Schedule Maintenance\" to create one."
+      "schedules": "No maintenance schedules found. Click \"Schedule maintenance\" to create one."
     },
     "history": {
-      "title": "Maintenance History",
-      "performedAt": "Performed At",
-      "performedBy": "Performed By",
+      "title": "Maintenance history",
+      "performedAt": "Performed at",
+      "performedBy": "Performed by",
       "notes": "Notes",
       "empty": "No maintenance history recorded."
     },
     "dialog": {
       "delete": {
-        "title": "Delete Maintenance Schedule",
+        "title": "Delete maintenance schedule",
         "message": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
       }
     }
@@ -1530,6 +1558,11 @@
       "overdue": "{{count}}d overdue",
       "dueToday": "due today",
       "inDays": "in {{count}}d"
+    },
+    "statuses": {
+      "completed": "Completed",
+      "skipped": "Skipped",
+      "cancelled": "Cancelled"
     },
     "actions": {
       "cancel": "Cancel",
@@ -1676,14 +1709,20 @@
     "errors": {
       "performedDateRequired": "A performed date is required.",
       "completeFailed": "Failed to complete maintenance."
-    }
+    },
+    "nextDue": "Next due advances from this completion date to {{date}}.",
+    "nextDueUnavailable": "Next due advances from this completion date to an unavailable date.",
+    "complete": "Complete",
+    "performedDate": "Performed date",
+    "checklist": "Checklist",
+    "notes": "Notes"
   },
   "relatedAssetsTab": {
-    "title": "Related Assets ({{count}})",
+    "title": "Related assets ({{count}})",
     "description": "Tab for browsing and managing related asset relationships",
     "loading": "Loading related assets...",
     "actions": {
-      "linkAsset": "Link Asset",
+      "linkAsset": "Link asset",
       "unlink": "Unlink",
       "linkEmptyState": "Link an asset"
     },
@@ -1697,16 +1736,16 @@
       "unlinkFailed": "Failed to unlink asset"
     },
     "table": {
-      "assetName": "Asset Name",
+      "assetName": "Asset name",
       "relationship": "Relationship",
-      "linkedDate": "Linked Date",
+      "linkedDate": "Linked date",
       "actions": "Actions"
     },
     "empty": {
       "linked": "No related assets linked."
     },
     "dialog": {
-      "title": "Link Asset",
+      "title": "Link asset",
       "loadingAssets": "Loading assets...",
       "empty": "No available assets found.",
       "search": {
@@ -1733,23 +1772,23 @@
     }
   },
   "serviceHistoryTab": {
-    "title": "Service History",
+    "title": "Service history",
     "description": "Service history tab summarizing maintenance and ticket activity for the asset",
     "actions": {
-      "createTicket": "Create Ticket"
+      "createTicket": "Create ticket"
     },
     "table": {
       "ticketId": "Ticket ID",
       "subject": "Subject",
       "status": "Status",
       "priority": "Priority",
-      "dateLinked": "Date Linked"
+      "dateLinked": "Date linked"
     },
     "empty": "No tickets linked to this asset.",
-    "clientFallback": "Unknown Client"
+    "clientFallback": "Unknown client"
   },
   "softwareInventoryTab": {
-    "title": "Software Inventory",
+    "title": "Software inventory",
     "description": "Software inventory tab for installed software, versions, and discovery metadata",
     "searchPlaceholder": "Search software...",
     "category": {
@@ -1766,13 +1805,13 @@
       "name": "Name",
       "version": "Version",
       "publisher": "Publisher",
-      "installDate": "Install Date",
+      "installDate": "Install date",
       "actions": "Actions"
     },
     "empty": "No software found matching your search.",
     "noInventory": "No software inventory has been collected for this device yet.",
     "loadError": "Could not load software inventory.",
-    "totalItems": "Total Items: {{count}}",
+    "totalItems": "Total items: {{count}}",
     "values": {
       "unknown": "Unknown"
     },
@@ -1785,8 +1824,6 @@
     "dialog": {
       "addTitle": "Add software",
       "editTitle": "Edit software",
-      "cancel": "Cancel",
-      "save": "Save",
       "clear": "Clear",
       "clearHint": "An empty field clears the stored value for this device.",
       "installDatePlaceholder": "Select a date",
@@ -1828,9 +1865,32 @@
       "ticketCreated": "Ticket created successfully",
       "ticketCreateFailed": "Failed to create ticket"
     },
-    "activeAlerts": "Active Alerts",
+    "activeAlerts": "Active alerts",
     "acknowledge": "Acknowledge",
-    "createTicket": "Create Ticket"
+    "createTicket": "Create ticket",
+    "loading": "Loading alerts...",
+    "empty": "No active alerts",
+    "acknowledged": "Acknowledged",
+    "ticketCreated": "Ticket created",
+    "severities": {
+      "critical": "Critical",
+      "major": "Major",
+      "moderate": "Moderate",
+      "minor": "Minor",
+      "none": "None"
+    },
+    "activityTypes": {
+      "condition": "Condition alert",
+      "deviceOffline": "Device offline",
+      "monitor": "Monitor alert",
+      "dattoAlert": "Datto alert",
+      "tacticalRmmAlert": "Tactical RMM alert",
+      "levelAlert": "Alert from Level.io",
+      "endpointOffline": "Endpoint offline",
+      "rebootRequired": "Reboot required",
+      "missingCriticalUpdates": "Missing critical updates",
+      "criticalVulnerabilities": "Critical vulnerabilities"
+    }
   },
   "actions": {
     "print": "Print",
@@ -1845,7 +1905,7 @@
     "title": "Assets by type"
   },
   "customTypeDetailsPanel": {
-    "title": "{{name}} Details",
+    "title": "{{name}} details",
     "values": {
       "yes": "Yes",
       "no": "No"
@@ -1930,7 +1990,8 @@
     "owner": "Owner",
     "ownerMsp": "MSP",
     "physicalLocation": "Physical location",
-    "inCustody": "In custody"
+    "inCustody": "In custody",
+    "diskFree": "{{free}} GB free of {{total}} GB"
   },
   "assetTimeline": {
     "title": "Timeline",
@@ -2057,7 +2118,8 @@
       "updateAssets": "Permission denied: Cannot update assets",
       "readUsers": "Permission denied: Cannot read users",
       "readContacts": "Permission denied: Cannot read contacts",
-      "readClients": "Permission denied: Cannot read clients"
+      "readClients": "Permission denied: Cannot read clients",
+      "readCheckouts": "Permission denied: Cannot read checkouts"
     },
     "asset": {
       "tagAlreadyExists": "This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.",
@@ -2280,7 +2342,6 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saving": "Saving...",
       "move": "Move",
       "handOff": "Hand off",
       "ship": "Ship to vendor",
@@ -2320,8 +2381,7 @@
       "collectedBy": "Collected by (optional)"
     },
     "edit": {
-      "title": "Edit custody details",
-      "submit": "Save"
+      "title": "Edit custody details"
     },
     "open": {
       "title": "Receive into custody",
@@ -2459,7 +2519,8 @@
       "expected": "Expected",
       "present": "Present",
       "missing": "Missing",
-      "unexpected": "Unexpected"
+      "unexpected": "Unexpected",
+      "portalShared": "Shared"
     },
     "filters": {
       "client": "Client",
@@ -2542,6 +2603,15 @@
       "createTicket": "Create ticket",
       "ticketTitle": "Missing at site audit: {{asset}}",
       "ticketDescription": "Not found during the site audit started on {{date}}."
+    },
+    "portalShare": {
+      "shared": "Shared to portal",
+      "listShared": "Yes",
+      "share": "Share with client portal",
+      "unshare": "Stop sharing with client",
+      "label": "Client portal",
+      "sharedOn": "Shared on {{date}}",
+      "notShared": "Not shared"
     }
   },
   "scanLookup": {
@@ -2556,8 +2626,7 @@
   },
   "fullIntake": {
     "title": "Add asset",
-    "description": "Choose a tenant number or keep an existing printed tag.",
-    "back": "Back to assets"
+    "description": "Choose a tenant number or keep an existing printed tag."
   },
   "labelFirstIntake": {
     "start": "Label-first intake",
@@ -2577,7 +2646,8 @@
       "user": "User",
       "location": "Location",
       "asset": "Asset",
-      "client": "Client"
+      "client": "Client",
+      "internal": "Internal"
     },
     "acceptance": {
       "pending": "Acceptance pending",
@@ -2604,7 +2674,9 @@
       "transfer": "Transfer"
     },
     "badges": {
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "requested": "Requested",
+      "rejected": "Rejected"
     },
     "states": {
       "open": "Open"
@@ -2612,7 +2684,20 @@
     "holderRow": {
       "heldBy": "Held by",
       "available": "Available",
-      "dueDate": "Due {{date}}"
+      "dueDate": "Due {{date}}",
+      "editDueDate": "Edit expected check-in date",
+      "editDueDateShort": "Edit",
+      "setDueDate": "Set due date"
+    },
+    "editExpectedCheckin": {
+      "title": "Edit expected check-in",
+      "dateLabel": "Expected check-in date",
+      "heldBy": "Held by:",
+      "success": "Expected check-in date updated",
+      "errors": {
+        "dateRequired": "Choose an expected check-in date.",
+        "failed": "Failed to update the expected check-in date."
+      }
     },
     "checkOut": {
       "title": "Check out asset",
@@ -2622,6 +2707,7 @@
       "submit": "Check out",
       "submitting": "Checking out...",
       "success": "Asset checked out",
+      "requested": "Checkout requested — awaiting approval",
       "emptyAssets": "No other assets available for this client",
       "placeholders": {
         "selectUser": "Select a user",
@@ -2642,7 +2728,9 @@
       "transferSubmit": "Transfer",
       "transferring": "Transferring...",
       "transferSuccess": "Asset transferred",
-      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client."
+      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client.",
+      "emailHolderLabel": "Email the holder",
+      "checkOutToOwnClient": "Check out to {{client}}"
     },
     "checkIn": {
       "title": "Check in asset",
@@ -2659,7 +2747,8 @@
       },
       "errors": {
         "failed": "Failed to check in asset."
-      }
+      },
+      "emailHolderLabel": "Email the holder"
     },
     "panel": {
       "title": "Checkouts",
@@ -2677,6 +2766,50 @@
         "checkedIn": "Checked in",
         "details": "Details"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP users",
+      "contactsGroup": "Company contacts",
+      "placeholder": "Select an MSP user or company contact",
+      "search": "Search people...",
+      "empty": "No internal people found"
+    },
+    "requests": {
+      "pendingApproval": "Requested, awaiting approval",
+      "requestedBy": "Requested by {{name}}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveSuccess": "Checkout approved",
+      "approveFailed": "Failed to approve checkout.",
+      "rejectTitle": "Reject checkout request",
+      "rejectNoteLabel": "Reason for rejection",
+      "rejectNoteRequired": "Enter a reason for rejecting this request.",
+      "rejectConfirm": "Reject request",
+      "rejectSuccess": "Request rejected",
+      "rejectFailed": "Failed to reject request.",
+      "requestCheckin": "Request check-in",
+      "checkinRequestSuccess": "Check-in requested",
+      "checkinRequestFailed": "Failed to request check-in.",
+      "checkinPending": "Check-in requested, awaiting an approver",
+      "checkinRequestedBy": "Check-in requested by {{name}}",
+      "rejectionReason": "Reason: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Requires acceptance",
+      "requiresAcceptanceHint": "The holder is asked to accept the checkout agreement.",
+      "resend": "Resend",
+      "resendEmailed": "New acceptance link emailed to the holder",
+      "resendIssuedOnly": "New acceptance link issued, but not emailed",
+      "resendFailed": "Failed to resend the acceptance request.",
+      "markAccepted": "Mark accepted",
+      "markAcceptedTitle": "Mark checkout accepted",
+      "markAcceptedDescription": "Record that {{name}} accepted this checkout outside the app. Your name and the note are saved with the decision.",
+      "noteLabel": "Note",
+      "notePlaceholder": "How did the holder accept? For example, verbally on site.",
+      "noteRequired": "Enter a note explaining how the holder accepted.",
+      "markAcceptedSubmit": "Mark accepted",
+      "markAcceptedSuccess": "Checkout marked accepted",
+      "markAcceptedFailed": "Failed to mark the checkout accepted."
     }
   },
   "holderEquipment": {
@@ -2708,44 +2841,43 @@
       "permissionDenied": "You do not have permission to view held equipment."
     },
     "sheet": {
-      "title": "Equipment Held — {{name}}",
-      "fallbackTitle": "Equipment Held",
-      "back": "Back",
+      "title": "Equipment held — {{name}}",
+      "fallbackTitle": "Equipment held",
       "previewCaption": "Printable equipment-held summary",
       "direct": "Direct",
       "holderKinds": {
         "contact": "Contact",
-        "user": "MSP User",
-        "location": "Client Location"
+        "user": "MSP user",
+        "location": "Client location"
       },
       "fields": {
-        "holderType": "Holder Type",
+        "holderType": "Holder type",
         "client": "Client",
         "email": "Email",
         "address": "Address",
         "generatedAt": "Generated"
       },
       "sections": {
-        "components": "Components (Installed in Held Assets)"
+        "components": "Components (installed in held assets)"
       },
       "columns": {
         "assetName": "Name",
-        "assetTag": "Asset Tag",
+        "assetTag": "Asset tag",
         "type": "Type",
-        "serialNumber": "Serial Number",
+        "serialNumber": "Serial number",
         "status": "Status",
-        "checkedOut": "Checked Out",
-        "dueDate": "Due Date",
+        "checkedOut": "Checked out",
+        "dueDate": "Due date",
         "notes": "Notes",
         "licenseName": "License",
         "manufacturer": "Manufacturer",
         "expiration": "Expiration",
-        "heldVia": "Held Via",
+        "heldVia": "Held via",
         "accessoryName": "Accessory",
         "quantity": "Quantity",
-        "originLocation": "Origin Location",
+        "originLocation": "Origin location",
         "componentName": "Component",
-        "installedInAsset": "Installed In Asset"
+        "installedInAsset": "Installed in asset"
       },
       "empty": {
         "assets": "No assets currently held.",
@@ -2753,13 +2885,13 @@
         "accessories": "No accessories currently held.",
         "components": "No components installed in held assets."
       }
-    }
+    },
+    "heldBy": "Held by"
   },
   "licenses": {
     "title": "Licenses",
     "mspInternal": "MSP-internal",
     "loading": "Loading license...",
-    "backToList": "All licenses",
     "search": "Search licenses",
     "empty": "No licenses found.",
     "noExpiry": "No expiry",
@@ -2781,7 +2913,7 @@
       "expiringSoon": "Expiring soon"
     },
     "actions": {
-      "create": "Create License",
+      "create": "Create license",
       "edit": "Edit",
       "delete": "Delete",
       "cancel": "Cancel",
@@ -2808,8 +2940,6 @@
       "createTitle": "Create license",
       "editTitle": "Edit license",
       "create": "Create license",
-      "save": "Save changes",
-      "saving": "Saving...",
       "name": "License name",
       "client": "Client",
       "clientPlaceholder": "MSP-internal (no client)",
@@ -2891,5 +3021,151 @@
       "checkedOut": "Checked out {{date}}",
       "expectedCheckin": "due {{date}}"
     }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Equipment acceptance",
+      "intro": "Please review the items below and the agreement, then accept or decline.",
+      "heldBy": "Issued to",
+      "items": "Items",
+      "tag": "Tag",
+      "agreement": "Agreement",
+      "version": "Version",
+      "signerName": "Type your full name to accept",
+      "accept": "Accept",
+      "decline": "Decline",
+      "declineComment": "Reason for declining",
+      "confirmDecline": "Send decline",
+      "cancel": "Back",
+      "nameRequired": "Enter your name to accept.",
+      "commentRequired": "Enter a reason for declining.",
+      "error": "Something went wrong. Please try again.",
+      "acceptedTitle": "Thank you, this is accepted",
+      "acceptedBody": "Your acceptance has been recorded. You can close this page.",
+      "declinedTitle": "Your response was sent",
+      "declinedBody": "You declined. The sender has been notified.",
+      "changed": "The agreement has changed. Please reload this page.",
+      "outcome": {
+        "invalid": {
+          "title": "This link isn't available",
+          "body": "The link may be mistyped or may no longer be active."
+        },
+        "expired": {
+          "title": "This link has expired",
+          "body": "For security, acceptance links stop working after a while. Ask the sender for a new one."
+        },
+        "revoked": {
+          "title": "This link was replaced",
+          "body": "A newer link has been sent. Please use the link in the latest email."
+        },
+        "used": {
+          "title": "This link has already been used",
+          "body": "A response has already been recorded for this link."
+        },
+        "decided": {
+          "title": "This has already been answered",
+          "body": "A response has already been recorded, so it can no longer be changed from this link."
+        },
+        "rate_limited": {
+          "title": "Too many attempts",
+          "body": "Please wait a few minutes and try again."
+        },
+        "help": "Need help? Reply to the email you received this link in."
+      }
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Chain of custody",
+    "empty": "No custody activity recorded for this asset yet.",
+    "loadError": "Unable to load the chain of custody.",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less",
+    "holder": "Holder: {{name}}",
+    "location": "Location: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "By {{name}}",
+    "sources": {
+      "approval": "Approval",
+      "checkout": "Checkout",
+      "acceptance": "Acceptance",
+      "receiving": "Receiving",
+      "custody": "Custody",
+      "delivery": "Delivery",
+      "staging": "Staging"
+    },
+    "kinds": {
+      "checkout_requested": "Checkout requested",
+      "checkout_approved": "Checkout approved",
+      "checkout_rejected": "Checkout rejected",
+      "checked_out": "Checked out",
+      "checked_in": "Checked in",
+      "checkin_requested": "Check-in requested",
+      "acceptance_requested": "Acceptance requested",
+      "acceptance_accepted": "Acceptance accepted",
+      "acceptance_declined": "Acceptance declined",
+      "acceptance_cancelled": "Acceptance request cancelled",
+      "received": "Received into custody",
+      "custody_opened": "Custody opened",
+      "custody_closed": "Custody closed",
+      "custody_moved": "Moved",
+      "custody_handed_off": "Handed off",
+      "custody_shipped": "Shipped",
+      "custody_returned": "Returned",
+      "delivered": "Delivered",
+      "deployed": "Deployed",
+      "staging_reserved": "Reserved for project staging",
+      "staging_staged": "Staged",
+      "staging_installed": "Installed from staging",
+      "staging_released": "Released from staging"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Checkouts",
+    "description": "Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.",
+    "filters": {
+      "itemKind": "Item kind",
+      "holderKind": "Holder kind",
+      "client": "Client",
+      "status": "Status",
+      "acceptance": "Acceptance",
+      "from": "Checked out from",
+      "to": "Checked out to",
+      "clear": "Clear filters",
+      "allItemKinds": "All item kinds",
+      "allHolderKinds": "All holder kinds",
+      "allClients": "All clients",
+      "allStatuses": "All statuses",
+      "allAcceptance": "All acceptance states"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License",
+      "product": "Product"
+    },
+    "statuses": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Holder",
+      "client": "Client",
+      "checkedOut": "Checked out",
+      "due": "Due",
+      "checkedIn": "Checked in",
+      "acceptance": "Acceptance",
+      "source": "Source",
+      "note": "Note",
+      "quantity": "Quantity",
+      "checkedOutBy": "Checked out by"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "No checkouts have been recorded yet.",
+    "emptyFiltered": "No checkouts match these filters.",
+    "loading": "Loading checkouts…",
+    "loadError": "Unable to load the checkout ledger.",
+    "exportFailed": "Unable to export the checkout ledger.",
+    "exportTruncated": "Only the first {{cap}} of {{total}} checkouts were exported. Narrow the filters to export the rest."
   }
 }

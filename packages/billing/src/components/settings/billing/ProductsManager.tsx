@@ -369,7 +369,7 @@ const ProductsManager: React.FC = () => {
       sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
         if (!prices || prices.length === 0) {
-          return formatMoneyCents(Number(record.default_rate ?? 0), 'USD');
+          return record.default_rate == null ? '—' : formatMoneyCents(Number(record.default_rate), 'USD');
         }
         const primary = prices[0];
         const primaryDisplay = formatMoneyCents(Number(primary.rate ?? 0), primary.currency_code);
@@ -388,11 +388,11 @@ const ProductsManager: React.FC = () => {
       }
     },
     {
-      title: t('products.table.taxRate', { defaultValue: 'Tax Rate' }),
+      title: t('products.table.taxRate', { defaultValue: 'Tax rate' }),
       dataIndex: 'tax_rate_id',
       sortable: false,
       render: (taxRateId) => {
-        if (!taxRateId) return t('products.table.nonTaxable', { defaultValue: 'Non-Taxable' });
+        if (!taxRateId) return t('products.table.nonTaxable', { defaultValue: 'Non-taxable' });
         const rate = taxRates.find((r) => r.tax_rate_id === taxRateId);
         return rate ? formatTaxRateLabel(rate) : taxRateId;
       }
@@ -745,7 +745,7 @@ const ProductsManager: React.FC = () => {
             </h3>
             <div className="flex items-center gap-2">
               <Button id="products-add-button" onClick={() => setIsCreateOpen(true)}>
-                {t('products.actions.add', { defaultValue: 'Add Product' })}
+                {t('products.actions.add', { defaultValue: 'Add product' })}
               </Button>
             </div>
           </div>
@@ -771,7 +771,7 @@ const ProductsManager: React.FC = () => {
               />
               <CustomSelect
                 options={[
-                  { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All Statuses' }) },
+                  { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All statuses' }) },
                   { value: 'active', label: t('products.filters.active', { defaultValue: 'Active' }) },
                   { value: 'inactive', label: t('products.filters.inactive', { defaultValue: 'Inactive' }) }
                 ]}
@@ -781,7 +781,7 @@ const ProductsManager: React.FC = () => {
               />
               <CustomSelect
                 options={[
-                  { value: 'all', label: t('products.filters.allCategories', { defaultValue: 'All Categories' }) },
+                  { value: 'all', label: t('products.filters.allCategories', { defaultValue: 'All categories' }) },
                   ...categories
                     .filter((c) => Boolean(c.category_id))
                     .map((c) => ({ value: c.category_id as string, label: c.category_name }))
@@ -792,19 +792,19 @@ const ProductsManager: React.FC = () => {
                 placeholder={
                   isLoadingCategories
                     ? t('products.filters.loading', { defaultValue: 'Loading...' })
-                    : t('products.filters.allCategories', { defaultValue: 'All Categories' })
+                    : t('products.filters.allCategories', { defaultValue: 'All categories' })
                 }
                 disabled={isLoadingCategories}
               />
               <CustomSelect
                 options={[
-                  { value: 'all', label: t('products.filters.allTypes', { defaultValue: 'All Types' }) },
+                  { value: 'all', label: t('products.filters.allTypes', { defaultValue: 'All types' }) },
                   ...productServiceTypes.map((t) => ({ value: t.id, label: t.name }))
                 ]}
                 value={selectedServiceType}
                 onValueChange={(v) => setSelectedServiceType(v)}
                 className="w-[220px]"
-                placeholder={t('products.filters.allTypes', { defaultValue: 'All Types' })}
+                placeholder={t('products.filters.allTypes', { defaultValue: 'All types' })}
               />
             </div>
 
@@ -894,7 +894,7 @@ const ProductsManager: React.FC = () => {
         isOpen={isBulkDeleteOpen}
         onClose={() => setIsBulkDeleteOpen(false)}
         onConfirm={runBulkPermanentDelete}
-        title={t('products.bulk.deleteDialog.title', { defaultValue: 'Delete Products Permanently' })}
+        title={t('products.bulk.deleteDialog.title', { defaultValue: 'Delete products permanently' })}
         message={t('products.bulk.deleteDialog.message', {
           defaultValue:
             'Permanently delete {{count}} selected product(s)? Products associated with existing data are skipped. This action cannot be undone.',
@@ -940,7 +940,7 @@ const ProductsManager: React.FC = () => {
         isOpen={isDeleteOpen}
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={confirmArchive}
-        title={t('products.archive.title', { defaultValue: 'Archive Product' })}
+        title={t('products.archive.title', { defaultValue: 'Archive product' })}
         message={t('products.archive.message', {
           name: productToDelete?.service_name || t('products.thisProduct', { defaultValue: 'this product' }),
           defaultValue:
@@ -952,7 +952,7 @@ const ProductsManager: React.FC = () => {
         isOpen={isPermanentDeleteOpen}
         onClose={closePermanentDeleteDialog}
         onConfirm={confirmPermanentDelete}
-        title={t('products.permanentDelete.title', { defaultValue: 'Delete Product Permanently' })}
+        title={t('products.permanentDelete.title', { defaultValue: 'Delete product permanently' })}
         confirmLabel={t('products.actions.delete', { defaultValue: 'Delete' })}
         isConfirming={!permanentDeleteCheck?.canDelete || isCheckingDelete}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}

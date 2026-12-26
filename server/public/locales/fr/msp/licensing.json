@@ -40,7 +40,8 @@
     "sessionDetails": "Détails de la session (pour le support)",
     "sessionId": "ID de session :",
     "goToAccountManagement": "Aller à la gestion du compte",
-    "enterpriseOnly": "Cette fonctionnalité est disponible uniquement dans Pro."
+    "enterpriseOnly": "Cette fonctionnalité est disponible uniquement dans Pro.",
+    "backToUsers": "Retour aux utilisateurs"
   },
   "subscriptionForm": {
     "title": "Gérer l'abonnement de licences",
@@ -173,7 +174,7 @@
     "unavailable": "Le concepteur de workflows nécessite Pro. Veuillez passer à une version supérieure pour accéder à cette fonctionnalité."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio n'est pas disponible dans cette édition. (runId : {{runId}})"
+    "unavailable": "Workflow run studio n'est pas disponible dans cette édition. (runId : {{runId}})"
   },
   "aiConsent": {
     "title": "Partage de données IA",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licence",
-    "eyebrow": "Gestion des licences de l’appliance",
     "title": "Licence",
     "subtitle": "Gérez le niveau fonctionnel de cette appliance auto-hébergée.",
     "notSelfHost": {
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Cette demande a déjà été envoyée avec des informations différentes. Actualisez et recommencez.",
         "trialClaimUnavailable": "Cet essai est déjà utilisé ou a été lancé pour un autre client. Actualisez et réessayez.",
-        "trialSponsorNotEligible": "Cet espace de travail n’est pas éligible à un essai de Seat. Vérifiez l’offre et l’état de facturation du compte.",
+        "trialSponsorNotEligible": "Cet espace de travail n’est pas éligible à un essai de seat. Vérifiez l’offre et l’état de facturation du compte.",
         "invalidSeats": "Saisissez un nombre entier de postes, au moins 1.",
         "invalidInvitation": "Choisissez un contact à inviter.",
         "contactNotFound": "Ce contact n'est plus disponible. Choisissez un autre contact.",
@@ -870,7 +870,15 @@
       "target": "Enregistrement",
       "technician": "Technicien",
       "unavailable": "N'est plus disponible",
-      "userProfile": "Profil utilisateur"
+      "userProfile": "Profil utilisateur",
+      "fields": {
+        "board_name": "Nom du tableau",
+        "description": "Description",
+        "enable_live_ticket_timer": "Minuteur de ticket en direct",
+        "first_name": "Prénom",
+        "last_name": "Nom",
+        "timezone": "Fuseau horaire"
+      }
     },
     "policy": {
       "access": "Accès",
@@ -918,7 +926,6 @@
       "role": "Rôle",
       "saved": "Enregistré.",
       "saveError": "Échec de l'enregistrement. Rechargez et réessayez.",
-      "save": "Enregistrer",
       "search": "Rechercher",
       "shareTitle": "Ce que vous partagez",
       "team": "équipe",
@@ -930,7 +937,21 @@
       "viewOnly": "Lecture seule",
       "visibility": "Visibilité des tickets",
       "whyTitle": "Pourquoi quelqu'un ne peut-il pas voir ceci ?",
-      "readOnly": "Vous pouvez consulter cette configuration mais pas la modifier."
+      "readOnly": "Vous pouvez consulter cette configuration mais pas la modifier.",
+      "reasons": {
+        "relationship_not_active": "La relation n’est pas active.",
+        "workspace_unavailable": "L’un des espaces de travail n’est pas disponible.",
+        "no_staff_assignment": "Cette personne n’est pas affectée au client.",
+        "no_customer_grant": "Le client n’a pas partagé ce tableau.",
+        "grant_dormant_escalation_only": "Le client ne partage que les tickets individuels qu’il escalade ; le partage de tableaux est en sommeil.",
+        "home_permission_denied": "Cette personne ne dispose pas de l’autorisation relative aux tickets dans votre espace de travail."
+      },
+      "layers": {
+        "lifecycle": "Relation",
+        "staff": "Affectation",
+        "grant": "Accès accordé par le client",
+        "home": "Vos autorisations"
+      }
     },
     "sharedTasks": {
       "link": "Tâches partagées",
@@ -956,7 +977,6 @@
       "due": "Échéance",
       "unassigned": "Non attribuée",
       "projectHeading": "Tâches du projet partagé",
-      "back": "Retour aux tâches partagées",
       "search": "Rechercher des projets partagés",
       "searchSubmit": "Rechercher",
       "resultCount": "{{count}} résultats",
@@ -986,7 +1006,6 @@
       "reloadLatest": "Recharger la dernière version",
       "rejected": "Impossible d'enregistrer cette tâche.",
       "saved": "Enregistré.",
-      "save": "Enregistrer",
       "projectNotFound": "Ce projet n’est pas disponible. Il n’est peut-être plus partagé avec vous."
     },
     "sla": {
@@ -1023,7 +1042,6 @@
       "note": "Note de transfert",
       "noteAudience": "Visible par le personnel informatique autorisé des deux organisations. Cette note n’est pas envoyée aux demandeurs.",
       "uncertain": "Le résultat n’a pas pu être confirmé. Réessayez la même demande ou rechargez l’état actuel avant toute autre modification.",
-      "saving": "Enregistrement…",
       "retry": "Réessayer",
       "reload": "Recharger l’état actuel",
       "cancel": "Annuler",
@@ -1331,11 +1349,13 @@
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
     },
-    "backToOverview": "IT cogérée",
     "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {
-    "cancel": "Annuler",
-    "save": "Enregistrer"
+    "cancel": "Annuler"
+  },
+  "billingErrors": {
+    "customerUnverified": "Nous n'avons pas pu vérifier le compte de facturation de cet espace de travail : les modifications de facturation sont suspendues. Réessayer ne servira à rien : notre équipe d'assistance doit vérifier et associer le compte.",
+    "contactSupport": "Contacter l'assistance Nine Minds"
   }
 }

@@ -11,10 +11,6 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saveChanges": "Änderungen speichern",
-      "saveChangesDirty": "Änderungen speichern *",
-      "saving": "Speichern...",
       "view": "Sicht",
       "openMenu": "Menü öffnen"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Vertrag konnte nicht geladen werden",
     "invoicesLoadFailed": "Rechnungen für diese Vertragszuweisung konnten nicht geladen werden.",
     "deleteFailed": "Vertrag konnte nicht gelöscht werden",
-    "backToContracts": "Zurück zu Verträgen",
     "viewSourceQuote": "Ursprüngliches Angebot anzeigen",
     "clientDrawer": {
       "loading": "Wird geladen…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Abbrechen",
         "confirm": "Vertrag löschen",
         "deleting": "Wird gelöscht…",
         "description": "Sind Sie sicher, dass Sie diesen Vertrag löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -356,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × Katalogpreis (wiederkehrende Plätze)",
       "bundleAllocation": "Verteilung des Paketpreises — keine abrechenbaren Plätze",
       "setUpRecurringSeats": "Wiederkehrende Plätze einrichten",
-      "reportPeriodCount": "Menge für den Zeitraum melden"
+      "reportPeriodCount": "Menge für den Zeitraum melden",
+      "hourlyRate": "{{amount}}/Std."
     },
     "stats": {
       "contractLines": "Vertragslinien",
@@ -391,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Für diesen Dienst gibt es keine gespeicherte Konfiguration zum Umstellen. Aktualisiere die Seite und versuche es erneut.",
-        "failed": "Die Messweise dieses Dienstes konnte nicht geändert werden."
+        "failed": "Die Messweise dieses Dienstes konnte nicht geändert werden.",
+        "boundaryLoadFailed": "Der Wirksamkeitszeitpunkt konnte nicht geladen werden."
       },
       "effectiveFrom": "Messänderung wirksam ab"
     },
@@ -573,10 +569,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "failedToUpdateContract": "Vertrag konnte nicht aktualisiert werden"
     },
@@ -808,14 +800,12 @@
     "invoiceText": {
       "subtitleLabel": "Rechnungsuntertitel"
     },
-    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab"
+    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab",
+    "marketplaceBinding": {
+      "openPanel": "Marktplatz-Verknüpfung, Preisregeln & Auswirkungsvorschau"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Abbrechen",
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "failedToSaveChanges": "Änderungen konnten nicht gespeichert werden"
     },
@@ -1083,7 +1073,6 @@
       "actions": {
         "addSchedule": "Plan hinzufügen",
         "cancel": "Abbrechen",
-        "saving": "Wird gespeichert...",
         "updateSchedule": "Plan aktualisieren"
       },
       "durationUnits": {
@@ -1405,8 +1394,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Zurück zu Vorlagen",
-    "backToTemplatesArrow": "← Zurück zu Vorlagen",
     "composition": {
       "addContractLinesBeforeManaging": "Fügen Sie dieser Vorlage Vertragslinien hinzu, bevor Sie Services verwalten.",
       "additionalPlans": "Zusätzliche Pläne",
@@ -1441,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Prepaid-Block",
       "noMinimum": "Kein Minimum",
-      "noRounding": "Keine Rundung"
+      "noRounding": "Keine Rundung",
+      "serviceTypes": {
+        "fixed": "Fest",
+        "hourly": "Stündlich",
+        "usage": "Nutzung",
+        "bucket": "Stundenkontingent",
+        "perUnit": "Pro Einheit"
+      }
     },
     "editBasicsTitle": "Vorlagengrundlagen bearbeiten",
     "editGuidanceTitle": "Vorlagenhinweise bearbeiten",
@@ -1544,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Als Prepaid-Block verkaufen",
       "blockNeutral": "{{hours}} Std. / {{price}} (in der Währung des Kunden)"
+    },
+    "recommendedServices": {
+      "title": "Empfohlene Services",
+      "unnamed": "Unbenannter Service"
     }
   },
   "quickStart": {
@@ -1704,7 +1702,9 @@
       "recurringUnitRateRequired": "Geben Sie für jeden wiederkehrenden Service einen Stückpreis ein.",
       "recurringQuantityWholeNumber": "Die wiederkehrende Menge muss eine ganze Zahl sein.",
       "fixedQuantityInvalid": "Die Menge muss null oder größer sein.",
-      "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu."
+      "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu.",
+      "productPricingMissing": "Kein {{currency}}-Katalogpreis oder überschriebener Einheitspreis für {{products}}. Geben Sie einen überschriebenen Einheitspreis ein, bevor Sie fortfahren.",
+      "productPricingUnknown": "Katalogpreise in {{currency}} werden noch geladen oder konnten für {{products}} nicht überprüft werden. Warten Sie, bis die Preise geladen sind, oder geben Sie einen überschriebenen Einheitspreis ein, bevor Sie fortfahren."
     },
     "nav": {
       "back": "Zurück",
@@ -1712,7 +1712,6 @@
       "skip": "Überspringen",
       "finish": "Einrichtung abschließen",
       "saveDraft": "Als Entwurf speichern",
-      "saving": "Wird gespeichert...",
       "completing": "Wird abgeschlossen..."
     },
     "simulation": {
@@ -2640,7 +2639,8 @@
     "diagnostics": {
       "title": "Simulationshinweise",
       "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
-      "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt."
+      "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
+      "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {
       "description": "Dieser Vertrag hat keine Vertragspositionen. Fügen Sie zuerst Vertragspositionen hinzu und kehren Sie dann zur Simulation zurück.",
@@ -2698,6 +2698,20 @@
         "month_other": "{{count}} Monate",
         "week_one": "{{count}} Woche",
         "week_other": "{{count}} Wochen"
+      },
+      "chargeTypes": {
+        "fixed": "Festgebühr",
+        "hourly": "Stundengebühr",
+        "usage": "Nutzungsgebühr",
+        "bucketOverage": "Überschreitungsgebühr",
+        "product": "Produktgebühr",
+        "license": "Lizenzgebühr",
+        "discount": "Rabatt",
+        "adjustment": "Anpassung",
+        "bucket": "Stundenkontingent",
+        "prepaidBlock": "Prepaid-Block",
+        "blockDraw": "Abzug vom Block",
+        "oneTime": "Einmalig"
       }
     },
     "loadFailed": "Das Vertragsszenario konnte nicht geladen werden.",
@@ -2856,7 +2870,9 @@
         "amount": "Betrag",
         "rate": "Satz",
         "billingPeriod": "Abrechnungszeitraum",
-        "timing": "Zeitpunkt"
+        "timing": "Zeitpunkt",
+        "minimum": "Mindestwert",
+        "maximum": "Höchstwert"
       },
       "types": {
         "bucket": "Kontingent-Overlay",
@@ -2922,7 +2938,9 @@
       "catchAllExists": "Diese Vertragslinie hat bereits ein Sammelkontingent.",
       "invalidAfterHoursRule": "Geben Sie eine gültige Regel für außerhalb der Geschäftszeiten ein.",
       "scheduleLoadFailed": "Geschäftszeitenpläne konnten nicht geladen werden.",
-      "scheduleRequired": "Wählen Sie einen Geschäftszeitenplan aus, bevor Sie diese Regel anwenden."
+      "scheduleRequired": "Wählen Sie einen Geschäftszeitenplan aus, bevor Sie diese Regel anwenden.",
+      "loadFailed": "Stundenkontingent-Pools konnten nicht geladen werden",
+      "generic": "Ein Fehler ist aufgetreten"
     }
   },
   "wizardBucketPools": {
@@ -3070,9 +3088,7 @@
       "detach": "Von diesem Vertrag lösen",
       "toggleActive": "Rabattstatus ändern",
       "add": "Rabatt hinzufügen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Speichern…"
+      "cancel": "Abbrechen"
     },
     "attachment": {
       "shared": "Vertragszuordnung",
@@ -3153,8 +3169,6 @@
     "actions": {
       "edit": "Bearbeiten",
       "remove": "Blockkonfiguration entfernen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
       "issueNext": "Nächsten Block ausstellen"
     },
     "warnings": {
@@ -3308,5 +3322,142 @@
     "clientPeriodWithRate": "Paketpreis {{rate}} jeden {{cycle}} abrechnen (Kundenplan)",
     "clientPeriod": "Pro {{cycle}} Zeitraum abrechnen (Kundenplan)",
     "bundleRateScope": "Paketpreise enthalten keine nach Einheiten berechneten Leistungen. Diese Leistungen werden nach dem gewählten Zeitplan zusätzlich berechnet."
+  },
+  "marketplaceBinding": {
+    "title": "Marktplatz-Mengenverknüpfung & Preisregeln",
+    "subtitle": "Strikt auf diese Kundenvertragszuweisung beschränkt ({{currency}}). Mengenautorität und Preisrichtlinie werden unabhängig konfiguriert.",
+    "loading": "Marktplatz-Verknüpfung und Preissteuerung werden geladen...",
+    "errors": {
+      "subjectRequired": "Wählen Sie eine verknüpfte Pool- oder Abonnementzuordnung für beschaffte/zugewiesene Mengenautorität.",
+      "policyRequired": "Wählen Sie eine wiederverwendbare Preisrichtlinie für die Vertragspositions-Überschreibung.",
+      "fixedPriceRequired": "Geben Sie einen nicht-negativen festen Einzelpreis ein.",
+      "applyBlocked": "Vertragspreisveröffentlichung wurde durch einen Prüfkonflikt blockiert.",
+      "loadFailed": "Marktplatz-Einstellungen des Vertrags konnten nicht geladen werden."
+    },
+    "toast": {
+      "bindingSaved": "Mengenautoritäts-Verknüpfung für diese Kundenvertragsposition gespeichert.",
+      "pricingSaved": "Preisregel der Vertragsposition aktualisiert.",
+      "alreadyApplied": "Vertragspreisänderung wurde bereits angewendet (idempotenter No-Op).",
+      "applied": "Vertragspreisänderung für die berechtigte Serviceperiode geplant."
+    },
+    "quantitySection": {
+      "title": "1. Verknüpfung der Mengenautorität",
+      "unbound": "Nicht verknüpft",
+      "authority": "Mengenautorität",
+      "subject": "Verknüpfter Pool / Abonnement",
+      "offer": "Lieferantenangebot-Kostenbasis",
+      "measure": "Messgröße",
+      "unit": "Maßeinheit",
+      "staleHours": "Veraltungsschwelle (Stunden)",
+      "effectiveStart": "Gültig ab",
+      "effectiveEnd": "Gültig bis (optional)",
+      "save": "Verknüpfung speichern",
+      "authorityOptions": {
+        "costOnly": "Nur Kosten (feste Bundle-Zuordnung)",
+        "contracted": "Vertraglich vereinbarte Menge",
+        "procured": "Beschaffte Abonnementmenge",
+        "assigned": "Zugewiesene Poolplätze"
+      },
+      "subjectRequired": "Erforderliches Objekt auswählen...",
+      "subjectNone": "Keines",
+      "offerAuto": "Automatisch / vom Produkt übernehmen"
+    },
+    "pricingSection": {
+      "title": "2. Preisrichtlinien-Steuerung (unabhängig von der Menge)",
+      "mode": "Preisquelle",
+      "policy": "Preisrichtlinie",
+      "timing": "Neupreis-Zeitpunkt überschreiben",
+      "offer": "Lieferantenangebot-Kostenbasis",
+      "costAuthority": "Kostenautorität überschreiben",
+      "fixedRate": "Vereinbarter fester Einzelpreis",
+      "currency": "Vertragswährung",
+      "save": "Preisregel speichern",
+      "modeOptions": {
+        "inheritNamed": "Produktrichtlinie übernehmen ({{policy}})",
+        "inherit": "Produktrichtlinie / Katalogstandard übernehmen",
+        "contractPolicy": "Mit Preisrichtlinie der Vertragsposition überschreiben",
+        "fixedRate": "Mit vereinbartem Festpreis überschreiben"
+      },
+      "selectPolicy": "Richtlinie auswählen...",
+      "policyRate": {
+        "markup": "Aufschlag {{rate}}",
+        "targetMargin": "Zielmarge {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Richtlinienstandard verwenden",
+        "nextBoundary": "Nächste Serviceperiodengrenze",
+        "renewalOnly": "Nur bei Verlängerung"
+      },
+      "costAuthorityDefault": "Angebots-/Richtlinienstandard verwenden"
+    },
+    "previewSection": {
+      "periodStart": "Beginn der ersten berechtigten Periode",
+      "periodEnd": "Periodenende",
+      "runPreview": "Auswirkung auf erste berechtigte Periode prüfen",
+      "quantityHeading": "Mengenabgleich",
+      "pricingHeading": "Auswirkung auf Einzelpreis",
+      "apply": "Aktivieren & auf berechtigte Periode anwenden",
+      "held": "Gesperrt",
+      "authority": "Autorität:",
+      "contracted": "Vertraglich vereinbart:",
+      "proposed": "Vorgeschlagen:",
+      "holdActive": "Abrechnungssperre für diese Position aktiv",
+      "lastGoodQuantity": "Letzter gültiger Mengennachweis:",
+      "observedOn": "(beobachtet am {{date}})",
+      "lastGoodPrice": "Letzter gültiger Preisnachweis:",
+      "noBinding": "Noch keine aktive Mengenautorität verknüpft; es gilt die bestehende vertraglich vereinbarte Menge.",
+      "eligiblePeriod": "Berechtigte Periode:",
+      "effectiveDate": "Gültigkeitsdatum des Preises:",
+      "currentPrice": "Aktueller Verkaufspreis je Einheit:",
+      "precedence": "Vorrang: {{source}}",
+      "wholesaleCost": "Einkaufskosten: {{cost}} ({{source}})",
+      "alreadyApplied": "Für diese berechtigte Periode bereits angewendet (erneutes Anwenden ändert nichts).",
+      "previewOnly": "Nur Vorschau – Abrechnungsänderungen werden erst geschrieben, wenn Sie auf „{{action}}“ klicken."
+    },
+    "quantityAuthority": {
+      "cost_only": "Nur Kosten",
+      "contracted": "Vertraglich vereinbart",
+      "procured": "Beschafft",
+      "assigned": "Zugewiesen"
+    },
+    "precedence": {
+      "catalog_default": "Katalogstandard",
+      "contract_item_fixed": "Festpreis der Vertragsposition",
+      "contract_item_override": "Abweichende Richtlinie der Vertragsposition",
+      "product_policy": "Produktrichtlinie"
+    },
+    "outcomes": {
+      "in_sync": "Synchron",
+      "expected_unused_capacity": "Erwartete ungenutzte Kapazität",
+      "actionable_variance": "Handlungsrelevante Abweichung"
+    },
+    "previewStatus": {
+      "ready": "Bereit",
+      "already_applied": "Bereits angewendet",
+      "noop_fixed": "Keine Änderung (Festpreis)",
+      "noop_no_policy": "Keine Änderung (keine Richtlinie)",
+      "noop_inherited_product_policy": "Keine Änderung (Produktrichtlinie)",
+      "blocked": "Blockiert"
+    },
+    "costSources": {
+      "provider_api": "Anbieter-API",
+      "csv_import": "CSV-Import",
+      "statement": "Abrechnungsbeleg",
+      "manual": "Manuell"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Fehlende Kosten",
+      "unit_mismatch": "Abweichende Einheit",
+      "currency_mismatch": "Abweichende Währung",
+      "invalid_margin": "Ungültige Marge",
+      "ambiguous_authority": "Mehrdeutige Autorität",
+      "competing_price_book": "Konkurrierende Preisliste",
+      "pending_manual_revision": "Ausstehende manuelle Änderung",
+      "concurrent_policy_edit": "Gleichzeitige Richtlinienänderung",
+      "billed_period_protected": "Abgerechneter Zeitraum geschützt",
+      "shared_template_conflict": "Konflikt mit gemeinsamer Vorlage",
+      "unauthorized_auto_apply": "Nicht autorisierte automatische Neupreisberechnung",
+      "ineligible_target": "Nicht berechtigtes Ziel"
+    }
   }
 }

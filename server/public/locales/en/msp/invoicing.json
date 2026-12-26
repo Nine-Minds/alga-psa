@@ -9,7 +9,7 @@
       "generationFailed": "Could not generate the month-end invoice. Please try again."
     },
     "ready": {
-      "title": "Ready to Invoice",
+      "title": "Ready to invoice",
       "description": "Review recurring due work and generate draft invoices for the selected periods.",
       "selectAllExplanation": "Select parent groups or individual rows to control invoice generation.",
       "filterPlaceholder": "Filter by client",
@@ -19,7 +19,7 @@
       "selectionHintCombined": "1 invoice if parent selected",
       "selectionHintSeparate": "Select items individually",
       "needsApproval": {
-        "title": "Needs Approval",
+        "title": "Needs approval",
         "description": "These recurring windows contain billable time that is not approved yet. The entire invoice window is blocked until approvals are complete.",
         "labels": {
           "servicePeriod": "Service period",
@@ -29,13 +29,13 @@
         "unapprovedEntries_one": "{{count}} unapproved entry",
         "unapprovedEntries_other": "{{count}} unapproved entries",
         "actions": {
-          "reviewApprovals": "Review Approvals"
+          "reviewApprovals": "Review approvals"
         }
       },
       "columns": {
-        "group": "Client / Group",
-        "servicePeriod": "Service Period",
-        "invoiceWindow": "Invoice Window",
+        "group": "Client / group",
+        "servicePeriod": "Service period",
+        "invoiceWindow": "Invoice window",
         "included": "Included",
         "charge": "Charge",
         "status": "Status",
@@ -116,25 +116,25 @@
       }
     },
     "actions": {
-      "previewSelected": "Preview Selected",
-      "generateSelected": "Generate Invoices ({{count}})",
-      "generateSelected_one": "Generate Invoices ({{count}})",
-      "generateSelected_other": "Generate Invoices ({{count}})",
-      "reverseInvoice": "Reverse Invoice",
-      "deleteInvoice": "Delete Invoice",
-      "closePreview": "Close Preview",
-      "generateInvoice": "Generate Invoice",
-      "recordUsage": "Record Usage"
+      "previewSelected": "Preview selected",
+      "generateSelected": "Generate invoices ({{count}})",
+      "generateSelected_one": "Generate invoices ({{count}})",
+      "generateSelected_other": "Generate invoices ({{count}})",
+      "reverseInvoice": "Reverse invoice",
+      "deleteInvoice": "Delete invoice",
+      "closePreview": "Close preview",
+      "generateInvoice": "Generate invoice",
+      "recordUsage": "Record usage"
     },
     "dialogs": {
       "reverse": {
-        "title": "Reverse Recurring Invoice",
+        "title": "Reverse recurring invoice",
         "warning": "Reversing this invoice will remove the generated draft and associated recurring selections.",
-        "warningTitle": "Warning: Reverse Recurring Invoice",
+        "warningTitle": "Warning: Reverse recurring invoice",
         "description": "You are about to reverse the recurring invoice for:",
         "impactTitle": "This action will:",
         "cannotUndo": "This action cannot be undone!",
-        "confirm": "Yes, Reverse Invoice",
+        "confirm": "Yes, reverse invoice",
         "reversing": "Reversing...",
         "error": "Failed to reverse recurring invoice",
         "labels": {
@@ -151,16 +151,16 @@
         }
       },
       "delete": {
-        "title": "Permanently Delete Recurring Invoice?",
+        "title": "Permanently delete recurring invoice?",
         "message": "This action cannot be undone. This will permanently delete the recurring invoice for:\nClient: {{client}}\nCadence source: {{cadenceSource}}\nService period: {{servicePeriod}}\n{{bridgeEffect}}",
         "bridgeDeleted": "The linked client cadence bridge record will also be deleted.",
         "bridgeReopened": "Linked recurring service periods will be reopened without requiring client-cycle bridge metadata.",
-        "confirm": "Yes, Delete Permanently",
+        "confirm": "Yes, delete permanently",
         "deleting": "Deleting...",
         "error": "Failed to delete recurring invoice"
       },
       "preview": {
-        "title": "Invoice Preview",
+        "title": "Invoice preview",
         "description": "This is a preview of how the invoice will look when finalized.",
         "noBillingEmailWarning": "{{clientName}} has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location.",
         "summary_one": "{{count}} invoice selected",
@@ -169,9 +169,9 @@
         "summarySeparate": "This selection will generate {{count}} separate invoices.",
         "invoiceTitle": "Invoice {{index}}",
         "sections": {
-          "clientDetails": "Client Details",
-          "invoiceDetails": "Invoice Details",
-          "lineItems": "Line Items"
+          "clientDetails": "Client details",
+          "invoiceDetails": "Invoice details",
+          "lineItems": "Line items"
         },
         "fields": {
           "date": "Date"
@@ -195,20 +195,24 @@
         "usageCalculationError": "{{service}}: recorded usage for {{periodStart}} to {{periodEnd}} could not be priced — fix the service pricing instead of recording more usage",
         "recordScopedUsage": "Record usage: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} to {{periodEnd}} — recorded usage could not be priced. Review this service’s pricing configuration.",
-        "reportedPeriodTotalsHeading": "Reported period counts"
+        "reportedPeriodTotalsHeading": "Reported period counts",
+        "usageAlreadyInvoiced": "{{service}}: already recorded and invoiced for {{periodStart}} to {{periodEnd}} — no further usage to report",
+        "usageReportedZero": "{{service}}: reported zero for {{periodStart}} to {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: reported zero for {{periodStart}} to {{periodEnd}} — the {{minimum}} minimum applies",
+        "usageOtherStatus": "{{service}}: {{status}} for {{periodStart}} to {{periodEnd}}"
       },
       "poOverage": {
-        "title": "Purchase Order Limit Overages",
+        "title": "Purchase order limit overages",
         "description": "The selected invoice total is over by {{amount}}.",
-        "batchDescription": "One or more invoices would exceed a Purchase Order authorized amount. What do you want to do?",
+        "batchDescription": "One or more invoices would exceed a purchase order authorized amount. What do you want to do?",
         "batchItem": "{{clientName}}: over by {{amount}}",
         "poNumber": "PO {{number}}",
         "allowOverages": "Allow overages (generate all invoices)",
         "skipInvoices": "Skip invoices that would overrun their PO",
         "continue": "Continue",
-        "singleDescription": "This invoice would exceed the Purchase Order authorized amount by {{amount}}.",
+        "singleDescription": "This invoice would exceed the purchase order authorized amount by {{amount}}.",
         "proceedAnyway": "Proceed anyway?",
-        "proceedConfirm": "Proceed Anyway",
+        "proceedConfirm": "Proceed anyway",
         "skippedError": "Skipped due to PO overage ({{poLabel}}): over by {{amount}}."
       },
       "unreportedUsage": {
@@ -220,14 +224,14 @@
       }
     },
     "history": {
-      "title": "Recurring Invoice History",
+      "title": "Recurring invoice history",
       "filterPlaceholder": "Filter clients...",
       "columns": {
         "client": "Client",
-        "assignmentScope": "Assignment Scope",
-        "cadenceSource": "Cadence Source",
-        "servicePeriod": "Service Period",
-        "invoiceWindow": "Invoice Window",
+        "assignmentScope": "Assignment scope",
+        "cadenceSource": "Cadence source",
+        "servicePeriod": "Service period",
+        "invoiceWindow": "Invoice window",
         "invoice": "Invoice",
         "actions": "Actions"
       },
@@ -243,11 +247,9 @@
       "title": "These billing schedules need to be rebuilt",
       "description": "A billing schedule changed for these clients, so their upcoming charges are out of date and cannot be invoiced yet. Rebuilding updates the charges to match the current schedule. Charges that were already invoiced are not affected.",
       "labels": {
-        "servicePeriod": "Service period",
-        "invoiceWindow": "Invoice window",
         "scheduleKey": "Schedule key"
       },
-      "reviewLink": "Review Service Periods",
+      "reviewLink": "Review service periods",
       "helpText": "Repair the canonical service-period records instead of generating a compatibility invoice row.",
       "fixAll": "Fix all",
       "fixAllBusy": "Rebuilding…",
@@ -255,7 +257,9 @@
       "fixAllNoop": "All billing schedules are already up to date. Anything still listed below needs individual review.",
       "fixAllError": "Could not rebuild service periods. Please try again.",
       "fixAllDenied": "You do not have permission to rebuild service periods.",
-      "fixAllManualReview": "{{count}} hourly or usage period(s) need individual review."
+      "fixAllManualReview": "{{count}} hourly or usage period(s) need individual review.",
+      "servicePeriodRange": "Service period: {{start}} to {{end}}",
+      "invoiceWindowRange": "Invoice window: {{start}} to {{end}}"
     },
     "errors": {
       "title": "Errors occurred while finalizing invoices:",
@@ -344,19 +348,29 @@
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
       "automatic": "Use the profile assigned to the selected work"
+    },
+    "chargeTagNames": {
+      "fixed": "Fixed fee",
+      "hourly": "Time & materials",
+      "usage": "Usage-based",
+      "bucket": "Bucket / retainer",
+      "prepaidBlock": "Prepaid block"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Recurring invoice window"
     }
   },
   "manualInvoices": {
-    "title": "Generate Manual Invoice",
-    "detailsTitle": "Invoice Details",
+    "title": "Generate manual invoice",
+    "detailsTitle": "Invoice details",
     "detailsDescription": "Manual edits stay periodless by default, while recurring detail-backed lines keep their canonical service periods.",
     "description": "Create a manual invoice and optionally include automated recurring items.",
     "fields": {
       "client": "Client",
-      "invoiceNumber": "Invoice Number",
-      "invoiceNumberOptional": "Invoice Number (Optional)",
+      "invoiceNumber": "Invoice number",
+      "invoiceNumberOptional": "Invoice number (optional)",
       "sourceSalesOrder": "Source sales order (optional)",
-      "billingProfile": "Billing Profile"
+      "billingProfile": "Billing profile"
     },
     "placeholders": {
       "selectClient": "Select a client",
@@ -367,23 +381,22 @@
       "selectBillingProfile": "Select a billing profile"
     },
     "automatedItems": {
-      "title": "Automated Line Items",
+      "title": "Automated line items",
       "service": "Service",
       "total": "Total",
-      "unknownService": "Unknown Service",
+      "unknownService": "Unknown service",
       "period": "Period"
     },
     "lineItems": {
-      "manual": "Manual Line Items",
-      "all": "Line Items"
+      "manual": "Manual line items",
+      "all": "Line items"
     },
     "actions": {
-      "addCharge": "Add Charge",
-      "addDiscount": "Add Discount",
-      "generate": "Generate Invoice",
-      "saveChanges": "Save Changes",
+      "addCharge": "Add charge",
+      "addDiscount": "Add discount",
+      "generate": "Generate invoice",
       "processing": "Processing...",
-      "generateSalesOrderInvoice": "Generate Sales Order Invoice",
+      "generateSalesOrderInvoice": "Generate sales order invoice",
       "clearSalesOrderSource": "Clear sales order source",
       "addPartialPeriodCharge": "Add partial-period charge",
       "reauthenticate": "Sign in again",
@@ -398,7 +411,7 @@
       "description": "Mark this only when the manual invoice should create credit for future financial application instead of representing recurring service-period coverage."
     },
     "creditExpiration": {
-      "label": "Credit Expiration Date",
+      "label": "Credit expiration date",
       "helpText": "Leave blank for no expiration or to use default expiration period"
     },
     "errors": {
@@ -417,8 +430,10 @@
       "CLIENT_NOT_FOUND": "The selected client could not be found. Refresh and try again.",
       "SERVICE_NOT_FOUND": "Service {{serviceId}} could not be found. Refresh and try again.",
       "INVALID_QUANTITY": "Quantity must be greater than zero.",
+      "priceRequired": "This item has no catalog price. Enter a rate before saving.",
       "NO_TAX_RATE": "No active tax rate was found for {{region}} on {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",
+      "INVALID_PAYMENT_TERM": "This payment term is unavailable. Refresh and choose an active term.",
       "INVOICE_NUMBER_CONFLICT": "This invoice number is already in use.",
       "PERMISSION_DENIED": "You do not have permission to create or update this invoice.",
       "UNEXPECTED": "Something went wrong generating the invoice. Quote reference {{ref}} when contacting support.",
@@ -429,7 +444,7 @@
       "USAGE_PERIOD_TOTAL_STALE": "The preview is out of date: {{details}}. Re-run the preview to see the current numbers, then generate again.",
       "RECURRING_PRICING_STALE": "The preview is out of date: {{details}}. Re-run the preview to see the current numbers, then generate again.",
       "USAGE_CALCULATION_ERROR": "Usage for {{services}} in the service period {{periodStart}} to {{periodEnd}} is recorded but could not be priced. Fix the service pricing (catalog price in the contract currency, a custom rate, or rate tiers), then try again. Do not record replacement usage.",
-      "RECURRING_PERIODS_NOT_MATERIALIZED": "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or regenerate them under Billing > Service Periods, then preview again.",
+      "RECURRING_PERIODS_NOT_MATERIALIZED": "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic invoices page, or regenerate them under Billing > Service periods, then preview again.",
       "NO_ACTIVE_CONTRACT_LINES": "No contract line is active for this billing period. Check the contract's start and end dates and make sure the contract is active.",
       "NOTHING_TO_BILL": "Nothing is ready to invoice for this window. Arrears lines can only be invoiced after their service period ends, so check the billing timing and the dates.",
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
@@ -442,7 +457,12 @@
       "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
-      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
+      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice.",
+      "LOCATION_NOT_FOUND": "The selected location does not belong to this invoice's client.",
+      "TAX_RATE_NOT_FOUND": "The selected tax treatment was not found for this tenant.",
+      "STALE_ADJUSTMENT_REVISION": "This invoice changed since it was loaded. Reload it before saving your adjustments.",
+      "TAX_RATE_COVERAGE_GAP": "No active tax rate covers {{startDate}} to {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "No active tax rate covers {{startDate}} to {{endDate}} for region {{region}}"
     },
     "warnings": {
       "noBillingEmail": "This client has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location."
@@ -489,7 +509,8 @@
         "increase": "{{description}} — additional {{units}} {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — credit for {{units}} fewer {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Service adjustment"
+      "sourceDescriptionFallback": "Service adjustment",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, rounded per unit)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: configure the discount mapping before exporting {{description}}.",
@@ -525,31 +546,32 @@
     }
   },
   "draftsTab": {
-    "title": "Draft Invoices",
+    "title": "Draft invoices",
     "searchPlaceholder": "Search invoices...",
     "columns": {
-      "invoiceNumber": "Invoice Number",
+      "invoiceNumber": "Invoice number",
       "client": "Client",
       "amount": "Amount",
-      "invoiceDate": "Invoice Date",
-      "dueDate": "Due Date",
+      "invoiceDate": "Invoice date",
+      "dueDate": "Due date",
       "status": "Status",
       "actions": "Actions",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalize",
-      "finalizeSelected": "Finalize Selected",
+      "finalizeSelected": "Finalize selected",
       "downloadPdf": "Download PDF",
-      "reverseDraft": "Reverse Draft",
-      "reverseSelected": "Reverse Selected",
-      "generateInvoices": "Generate Invoices"
+      "reverseDraft": "Reverse draft",
+      "reverseSelected": "Reverse selected",
+      "generateInvoices": "Generate invoices"
     },
     "status": {
       "draft": "Draft"
     },
     "empty": {
-      "title": "No Draft Invoices",
+      "title": "No draft invoices",
       "description": "Draft invoices will appear here once you create invoices that have not been finalized."
     },
     "loading": "Loading draft invoices...",
@@ -565,12 +587,12 @@
       "bulkFinalizeSkipped_other": "{{count}} invoices could not be finalized and were skipped."
     },
     "reverseDialog": {
-      "title_other": "Reverse Draft Invoices",
+      "title_other": "Reverse draft invoices",
       "message_one": "Reversing this draft invoice will delete it and release any linked time entries or usage records. This action cannot be undone.",
       "message_other": "Reversing {{count}} draft invoices will delete them and release any linked time entries or usage records. This action cannot be undone.",
-      "confirm": "Reverse Draft",
+      "confirm": "Reverse draft",
       "cancel": "Cancel",
-      "title_one": "Reverse Draft Invoice"
+      "title_one": "Reverse draft invoice"
     },
     "pendingTaxDialog": {
       "title": "Invoice awaiting external tax",
@@ -597,35 +619,37 @@
     }
   },
   "finalizedTab": {
-    "title": "Finalized Invoices",
+    "title": "Finalized invoices",
     "searchPlaceholder": "Search invoices...",
     "columns": {
-      "invoiceNumber": "Invoice Number",
+      "invoiceNumber": "Invoice number",
       "client": "Client",
       "amount": "Amount",
-      "finalizedDate": "Finalized Date",
+      "finalizedDate": "Finalized date",
       "status": "Status",
       "actions": "Actions",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Auto-pay"
     },
     "actions": {
       "downloadPdfs": "Download PDFs",
-      "sendEmails": "Send Emails",
-      "unfinalizeSelected": "Unfinalize Selected",
+      "sendEmails": "Send emails",
+      "unfinalizeSelected": "Unfinalize selected",
       "downloadPdf": "Download PDF",
-      "sendEmail": "Send Email",
+      "sendEmail": "Send email",
       "unfinalize": "Unfinalize",
-      "recordPayment": "Record Payment",
+      "recordPayment": "Record payment",
       "viewPayments": "Payments"
     },
     "status": {
-      "finalized": "Finalized"
+      "finalized": "Finalized",
+      "voided": "Voided"
     },
     "empty": {
-      "title": "No Finalized Invoices",
+      "title": "No finalized invoices",
       "description": "Finalize draft invoices to see them here.",
-      "viewDrafts": "View Drafts"
+      "viewDrafts": "View drafts"
     },
     "loading": "Loading invoices...",
     "errors": {
@@ -649,12 +673,12 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Recurring Service Periods",
+    "title": "Recurring service periods",
     "description": "Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.",
     "fields": {
-      "scheduleSelect": "Choose a Schedule",
+      "scheduleSelect": "Choose a schedule",
       "scheduleSelectPlaceholder": "Select a recent recurring schedule",
-      "scheduleKey": "Schedule Key",
+      "scheduleKey": "Schedule key",
       "scheduleKeyPlaceholder": "Paste a schedule key (optional if selected above)",
       "client": "Client",
       "cadenceSource": "Cadence source",
@@ -664,10 +688,10 @@
     },
     "actions": {
       "loadingSchedule": "Loading…",
-      "openSchedule": "Open Schedule",
-      "repairMissing": "Repair Missing Service Periods",
+      "openSchedule": "Open schedule",
+      "repairMissing": "Repair missing service periods",
       "repairing": "Repairing…",
-      "previewRegeneration": "Preview Regeneration",
+      "previewRegeneration": "Preview regeneration",
       "previewing": "Previewing…"
     },
     "errors": {
@@ -678,13 +702,13 @@
       "repairFailed": "Failed to repair recurring service-period materialization."
     },
     "labels": {
-      "recurringObligation": "Recurring Obligation",
+      "recurringObligation": "Recurring obligation",
       "generated": "Generated",
       "edited": "Edited",
       "billed": "Billed",
       "exceptions": "Exceptions",
       "repairCompleted": "Repair completed",
-      "candidateRecordsJson": "Candidate Records JSON",
+      "candidateRecordsJson": "Candidate records JSON",
       "conflicts": "Conflicts"
     },
     "values": {
@@ -745,7 +769,9 @@
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
       "initial_materialization": "Generated from source cadence",
-      "backfill_materialization": "Generated during backfill"
+      "backfill_materialization": "Generated during backfill",
+      "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
+      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued"
     },
     "governanceActions": {
       "view": "view",
@@ -759,11 +785,11 @@
     "table": {
       "columns": {
         "state": "State",
-        "servicePeriod": "Service Period",
-        "invoiceWindow": "Invoice Window",
+        "servicePeriod": "Service period",
+        "invoiceWindow": "Invoice window",
         "revision": "Revision",
         "reason": "Reason",
-        "allowedActions": "Allowed Actions"
+        "allowedActions": "Allowed actions"
       }
     },
     "repairPanel": {
@@ -772,7 +798,7 @@
       "result": "Backfilled {{backfilled}} rows, realigned {{realigned}}, skipped {{skipped}} historical candidates, and left {{active}} active rows on this schedule."
     },
     "regenerationPreview": {
-      "title": "Regeneration Preview",
+      "title": "Regeneration preview",
       "description": "Paste candidate records JSON to preview how preserved edited or billed rows would conflict with regenerated future candidates for this schedule."
     },
     "conflicts": {
@@ -791,7 +817,7 @@
     }
   },
   "billingCycles": {
-    "title": "Billing Cycles",
+    "title": "Billing cycles",
     "tooltip": "Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.",
     "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
@@ -804,12 +830,12 @@
     "columns": {
       "client": "Client",
       "contract": "Contract",
-      "currentBillingCycle": "Current Billing Cycle",
+      "currentBillingCycle": "Current billing cycle",
       "anchor": "Anchor",
       "actions": "Actions"
     },
     "actions": {
-      "viewClientBilling": "View Client Billing"
+      "viewClientBilling": "View client billing"
     },
     "values": {
       "noActiveAssignments": "No active assignments",
@@ -825,10 +851,10 @@
     },
     "cycles": {
       "weekly": "Weekly",
-      "bi-weekly": "Bi-Weekly",
+      "bi-weekly": "Bi-weekly",
       "monthly": "Monthly",
       "quarterly": "Quarterly",
-      "semi-annually": "Semi-Annually",
+      "semi-annually": "Semi-annually",
       "annually": "Annually"
     },
     "months": {
@@ -848,7 +874,7 @@
   },
   "invoicePreview": {
     "sessionExpired": "Your session expired while loading this invoice. Sign in again, then retry the preview.",
-    "title": "Invoice Preview",
+    "title": "Invoice preview",
     "templatePlaceholder": "Select invoice template...",
     "labels": {
       "standard": " (Standard)",
@@ -856,23 +882,24 @@
       "billingProfileDefault": "the client's default profile"
     },
     "actions": {
-      "finalizeInvoice": "Finalize Invoice",
-      "editItems": "Edit Items",
+      "finalizeInvoice": "Finalize invoice",
+      "editItems": "Edit items",
       "downloadPdf": "Download PDF",
-      "reverseDraft": "Reverse Draft",
-      "sendEmail": "Send Email",
+      "reverseDraft": "Reverse draft",
+      "sendEmail": "Send email",
       "unfinalize": "Unfinalize",
-      "viewSourceQuote": "View Source Quote",
-      "applyCredit": "Apply Credit",
-      "driftAccept": "Accept QuickBooks Version",
-      "driftReexport": "Re-export to QuickBooks",
-      "syncNow": "Sync to QuickBooks",
+      "viewSourceQuote": "View source quote",
+      "applyCredit": "Apply credit",
+      "driftAccept": "Accept {{provider}} version",
+      "driftReexport": "Re-export to {{provider}}",
+      "syncNow": "Sync to {{provider}}",
       "viewInQbo": "View in QuickBooks",
-      "voidInvoice": "Void Invoice",
+      "voidInvoice": "Void invoice",
       "delegateTax": "Use accounting system tax",
-      "viewInXero": "View in Xero"
+      "viewInXero": "View in Xero",
+      "driftAcceptTax": "Accept {{provider}} tax"
     },
-    "loading": "Loading Preview...",
+    "loading": "Loading preview...",
     "empty": "Select an invoice to preview",
     "error": "Could not display preview",
     "errorDescription": "Could not display preview. Data might be missing.",
@@ -887,10 +914,12 @@
         "reverseDraft": "reverse draft",
         "sendEmail": "send email",
         "unfinalize": "unfinalize invoice"
-      }
+      },
+      "unknown": "An unknown error occurred.",
+      "voidFailed": "Failed to void invoice."
     },
     "applyCreditDialog": {
-      "title": "Apply Credit"
+      "title": "Apply credit"
     },
     "delegateTaxDialog": {
       "title": "Use accounting system tax",
@@ -900,11 +929,11 @@
       "switching": "Switching..."
     },
     "voidDialog": {
-      "title": "Void Invoice",
+      "title": "Void invoice",
       "description": "Voiding this invoice is permanent. Please provide a reason.",
       "reasonPlaceholder": "Reason for voiding...",
       "cancel": "Cancel",
-      "confirm": "Void Invoice",
+      "confirm": "Void invoice",
       "voiding": "Voiding...",
       "algaOnly": "Void in AlgaPSA only (unlink from {{provider}})",
       "algaOnlyWarning": "The {{provider}} document is left exactly as it is and this invoice is unlinked from it, so AlgaPSA and {{provider}} will disagree about it."
@@ -917,10 +946,13 @@
       "ops": {
         "invoice_finalized": "Finalized",
         "invoice_unfinalized": "Unfinalized",
-        "invoice_deleted": "Deleted"
+        "invoice_deleted": "Deleted",
+        "invoice_tax_refreshed_external": "Tax updated"
       },
       "change": "{{from}} → {{to}}",
-      "none": "none"
+      "none": "none",
+      "taxUpdated": "Tax updated from {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "accounting system"
     },
     "syncFeedback": {
       "synced": "Invoice synced to {{provider}}.",
@@ -937,7 +969,16 @@
       "refusedPaid": "Paid invoices are not synced to {{provider}}.",
       "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
-      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync.",
+      "driftReexportQueued": "Re-export to {{provider}} queued.",
+      "driftAccepted": "{{provider}} version accepted.",
+      "acceptTaxApplied": "{{provider}} tax applied to this invoice.",
+      "acceptTaxRefused": "Tax was not changed. Check the invoice in {{provider}} and try again.",
+      "acceptTaxRefusedPayments": "Tax was not changed: a payment has been recorded on this invoice.",
+      "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
+      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes.",
+      "driftReexportFailed": "Re-export failed.",
+      "driftAcceptFailed": "Accept failed."
     },
     "paymentLink": {
       "copy": "Copy payment link",
@@ -953,27 +994,128 @@
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
         "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
         "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
-        "link-unavailable": "The payment link could not be created right now. Please try again."
+        "link-unavailable": "The payment link could not be created right now. Please try again.",
+        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment.",
+        "algapay-payment-pending": "A payment is currently processing for this invoice, so no new payment link is available.",
+        "algapay-authority-expired": "AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.",
+        "algapay-withdrawal-pending": "AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.",
+        "algapay-reconciliation-required": "This AlgaPay invoice requires balance reconciliation before a payment link can be shared."
+      },
+      "retry": "Retry"
+    },
+    "algapay": {
+      "title": "AlgaPay collection",
+      "effectiveBalance": "Effective balance (AlgaPay):",
+      "pendingBalance": "Pending balance (AlgaPSA):",
+      "awaitingConfirmation": "Awaiting confirmation",
+      "activeReservation": "An AlgaPay collection attempt is in progress. Credits, voids, edits, and withdrawals are blocked until the attempt finishes and reconciles. Outside payments can still be recorded and will be flagged for review.",
+      "reconciliationRequired": "Reconciliation required before collection authority can be renewed.",
+      "authorityExpired": "AlgaPay collection authority has expired. New collections and balance amendments are paused; only status checks and in-flight completions are allowed until reconciled and renewed.",
+      "withdrawPending": "Withdrawal from AlgaPay is pending confirmation. Local actions that require completed revocation remain paused until AlgaPay confirms.",
+      "amendPending": "A balance update is queued to sync with AlgaPay. Effective balance reflects what AlgaPay currently holds until sync completes.",
+      "authorityUpdatePending": "Local balance changed while collection authority was expired or unavailable. Withdraw or realign collection before renewing authority.",
+      "refreshStatus": "Refresh status",
+      "refreshing": "Refreshing...",
+      "statusRefreshed": "AlgaPay status refresh queued.",
+      "markReconciled": "Mark reconciled",
+      "reconciled": "AlgaPay discrepancy marked reconciled.",
+      "renewAuthority": "Renew authority",
+      "renewing": "Renewing...",
+      "renewQueued": "AlgaPay collection authority renewal has been queued.",
+      "withdraw": "Withdraw from AlgaPay",
+      "withdrawing": "Withdrawing...",
+      "withdrawQueued": "AlgaPay withdrawal has been queued.",
+      "withdrawDialogTitle": "Withdraw invoice from AlgaPay",
+      "withdrawDialogBody": "Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.",
+      "withdrawReasonLabel": "Reason",
+      "withdrawReasonPlaceholder": "e.g. Customer paying by wire transfer",
+      "confirmWithdraw": "Confirm withdrawal",
+      "reconcileDialogTitle": "Mark AlgaPay discrepancy reconciled",
+      "reconcileDialogBody": "Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.",
+      "reconcileNoteLabel": "Resolution note",
+      "reconcileNotePlaceholder": "e.g. Verified check payment against AlgaPay ledger",
+      "confirmReconcile": "Confirm reconciled",
+      "timelineTitle": "AlgaPay payment activity & timeline",
+      "feesLabel": "AlgaPay fees:",
+      "issueRefund": "Issue refund",
+      "payoutsLabel": "Linked payouts:",
+      "byActor": "By:",
+      "evidenceDueBy": "Evidence due:",
+      "refundQueued": "AlgaPay refund request submitted.",
+      "states": {
+        "provisioning": "Provisioning",
+        "active": "Active",
+        "partiallyPaid": "Partially paid",
+        "collectionInProgress": "Collection in progress",
+        "paid": "Paid",
+        "authorityExpired": "Authority expired",
+        "withdrawn": "Withdrawn"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Outside payment recorded while an AlgaPay collection attempt was active",
+        "overpayment": "Outside payment exceeded the remaining invoice balance",
+        "authorityExpired": "Outside payment recorded after AlgaPay collection authority expired",
+        "connectionUnavailable": "Outside payment recorded while AlgaPay connection was unavailable",
+        "alreadySettled": "Invoice was already settled or collecting in AlgaPay",
+        "amendBelowPaid": "Local balance dropped below the amount already collected by AlgaPay",
+        "other": "Local and AlgaPay balances require manual reconciliation"
+      },
+      "payoutStatuses": {
+        "pending": "Pending",
+        "inTransit": "In transit",
+        "paid": "Paid",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "In progress",
+        "succeeded": "Succeeded",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "delayed": "Delayed",
+        "bounced": "Bounced",
+        "reserved": "Reserved",
+        "confirmed": "Confirmed",
+        "released": "Released",
+        "expired": "Expired",
+        "processing": "Processing",
+        "settled": "Settled",
+        "returned": "Returned",
+        "refunded": "Refunded",
+        "open": "Open",
+        "opened": "Opened",
+        "won": "Won",
+        "lost": "Lost",
+        "resolved": "Resolved"
+      },
+      "feeKinds": {
+        "processing": "Processing fee",
+        "return": "Return fee",
+        "dispute": "Dispute fee",
+        "payout": "Payout fee"
       }
+    },
+    "acceptTaxDialog": {
+      "title": "Accept {{provider}} tax",
+      "message": "{{provider}} calculated {{tax}} tax for this invoice. The client has already received it, so applying this tax changes the invoice total. The change is recorded in the invoice history.",
+      "confirm": "Apply {{provider}} tax"
     }
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Invoice Layouts",
-      "cancel": "Cancel",
-      "save": "Save Template",
-      "saving": "Saving...",
+      "save": "Save template",
       "close": "Close"
     },
     "titles": {
-      "create": "Create New Invoice Layout",
-      "edit": "Edit Layout: {{name}}"
+      "create": "Create new invoice layout",
+      "edit": "Edit layout: {{name}}"
     },
     "fields": {
-      "templateName": "Template Name",
+      "templateName": "Template name",
       "templateAst": "Template AST (JSON)",
       "created": "Created",
-      "lastUpdated": "Last Updated",
+      "lastUpdated": "Last updated",
       "savedAt": "Saved {{time}}",
       "notSaved": "Not saved yet"
     },
@@ -997,9 +1139,9 @@
     }
   },
   "templates": {
-    "title": "Invoice Layouts",
+    "title": "Invoice layouts",
     "columns": {
-      "templateName": "Template Name",
+      "templateName": "Template name",
       "type": "Type",
       "default": "Default",
       "actions": "Actions"
@@ -1010,12 +1152,12 @@
     },
     "actions": {
       "edit": "Edit",
-      "editAsCopy": "Edit as Copy",
+      "editAsCopy": "Edit as copy",
       "clone": "Clone",
-      "setDefault": "Set as Default",
+      "setDefault": "Set as default",
       "delete": "Delete",
       "openMenu": "Open menu",
-      "create": "Create New Layout"
+      "create": "Create new layout"
     },
     "loading": "Loading invoice layouts",
     "values": {
@@ -1034,7 +1176,7 @@
     }
   },
   "externalTax": {
-    "title": "External Tax Import",
+    "title": "External tax import",
     "description": "Review invoices waiting for external tax calculation and import the resulting amounts.",
     "columns": {
       "invoice": "Invoice",
@@ -1048,10 +1190,10 @@
       "import": "Import",
       "importing": "Importing...",
       "refresh": "Refresh",
-      "importAll": "Import All",
-      "showHistory": "Show History",
-      "hideHistory": "Hide History",
-      "importFromAdapter": "Import Tax from {{adapter}}"
+      "importAll": "Import all",
+      "showHistory": "Show history",
+      "hideHistory": "Hide history",
+      "importFromAdapter": "Import tax from {{adapter}}"
     },
     "summary": {
       "pending_one": "{{count}} invoice pending tax import",
@@ -1072,21 +1214,21 @@
     },
     "helpText": "Invoices appear here when they are exported with external tax delegation enabled. Import the tax once your accounting system has calculated the tax amounts.",
     "alerts": {
-      "pendingTitle": "Tax Pending Import",
+      "pendingTitle": "Tax pending import",
       "pendingDescription": "This invoice was exported to {{adapter}} without tax amounts. Import the calculated tax once the invoice has been processed.",
-      "importedTitle": "Tax Imported from {{adapter}}",
+      "importedTitle": "Tax imported from {{adapter}}",
       "significantDifference": "Difference exceeds 1%",
-      "significantDifferenceTitle": "Significant Tax Difference",
+      "significantDifferenceTitle": "Significant tax difference",
       "significantDifferenceDescription": "The external tax differs from the internal calculation by more than 1%. Please review the charges to ensure accuracy."
     },
     "reconciliation": {
       "internal": "Internal",
       "external": "External",
       "difference": "Difference",
-      "history": "Import History"
+      "history": "Import history"
     },
     "reconciliationView": {
-      "title": "Tax Reconciliation",
+      "title": "Tax reconciliation",
       "description": "Compare internal and external tax calculations.",
       "tooltips": {
         "significantDifference": "Difference exceeds 1%",
@@ -1094,19 +1236,19 @@
       },
       "summary": {
         "internal": "Internal (AlgaPSA)",
-        "external": "External (Accounting)"
+        "external": "External (accounting)"
       },
       "alerts": {
-        "significantDifferenceTitle": "Significant Tax Difference Detected",
+        "significantDifferenceTitle": "Significant tax difference detected",
         "significantDifferenceDescription": "The difference between internal and external tax calculations exceeds 1%. Please review the line-by-line breakdown below to identify discrepancies."
       },
       "sections": {
-        "lineByLineBreakdown": "Line-by-Line Breakdown"
+        "lineByLineBreakdown": "Line-by-line breakdown"
       },
       "columns": {
         "description": "Description",
-        "internalTax": "Internal Tax",
-        "externalTax": "External Tax",
+        "internalTax": "Internal tax",
+        "externalTax": "External tax",
         "difference": "Difference"
       },
       "labels": {
@@ -1128,7 +1270,7 @@
     },
     "values": {
       "unknownSystem": "Unknown",
-      "externalSystem": "External System",
+      "externalSystem": "External system",
       "notAvailable": "N/A"
     },
     "toasts": {
@@ -1155,11 +1297,11 @@
     }
   },
   "sendEmail": {
-    "title": "Send Invoice Email",
+    "title": "Send invoice email",
     "loading": "Loading recipient information...",
     "summary": {
-      "invoices_one": "{{count}} Invoice",
-      "invoices_other": "{{count}} Invoices",
+      "invoices_one": "{{count}} invoice",
+      "invoices_other": "{{count}} invoices",
       "readyToSend_one": "{{count}} ready to send",
       "readyToSend_other": "{{count}} ready to send",
       "missingEmail_one": "{{count}} missing email",
@@ -1167,18 +1309,18 @@
     },
     "recipients": {
       "title": "Recipients",
-      "billingContact": "Billing Contact",
-      "billingEmail": "Billing Email",
-      "clientEmail": "Client Email",
-      "noEmailFound": "No Email Found",
+      "billingContact": "Billing contact",
+      "billingEmail": "Billing email",
+      "clientEmail": "Client email",
+      "noEmailFound": "No email found",
       "notConfigured": "No email address is configured for this client.",
-      "billingProfile": "Billing Profile",
+      "billingProfile": "Billing profile",
       "billingProfileNamed": "Billing profile: {{name}}",
       "billingProfileDefault": "the client's default profile"
     },
     "fields": {
       "due": "Due",
-      "additionalMessage": "Additional Message",
+      "additionalMessage": "Additional message",
       "additionalMessagePlaceholder": "Add a personal note to include in the email...",
       "from": "From",
       "useDefault": "Use default sender"
@@ -1190,9 +1332,9 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "sendFallback": "Send Email",
-      "send_one": "Send {{count}} Email",
-      "send_other": "Send {{count}} Emails",
+      "sendFallback": "Send email",
+      "send_one": "Send {{count}} email",
+      "send_other": "Send {{count}} emails",
       "sending_one": "Sending {{count}} invoice...",
       "sending_other": "Sending {{count}} invoices...",
       "schedule": "Schedule",
@@ -1213,15 +1355,56 @@
       "scheduleFailed": "Failed to schedule invoice email"
     },
     "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
-    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt."
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt.",
+    "deliveryMode": {
+      "label": "Delivery method",
+      "automatic": "Automatic (prefer local sender)",
+      "local": "Local email sender",
+      "delegated": "AlgaPay delegated delivery",
+      "nonpayment": "Local email without payment link"
+    },
+    "resend": {
+      "label": "Send as intentional resend (issues a new delivery)",
+      "hint": "Leave unchecked to safely retry without duplicating an already-sent invoice.",
+      "previousDelivery": "Previous delivery status: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "No configured local email sender is available for this tenant. Configure outbound email settings or choose AlgaPay delegated delivery.",
+      "connectionUnusable": "AlgaPay delegated delivery is unavailable because the AlgaPay connection is not active and ready.",
+      "missingDeliveryGrants": "AlgaPay delegated delivery requires deliveries:write and deliveries:read grants on the AlgaPay connection.",
+      "delegatedDeliveryUnsupported": "AlgaPay delegated delivery is not enabled on this merchant connection.",
+      "delegationNotPublished": "This invoice is still provisioning in AlgaPay. Wait for publication to finish, retry sync, or choose local/nonpayment delivery.",
+      "delegationNotFound": "AlgaPay delegated delivery requires an active AlgaPay delegation for this invoice.",
+      "pdfTransferProhibited": "AlgaPay delegated delivery cannot attach the invoice PDF because PDF sharing consent or the pdf_transfer capability is disabled.",
+      "contactSharingProhibited": "AlgaPay delegated delivery requires recipient contact sharing consent before sending.",
+      "communicationOwnerConflict": "This invoice communication is already owned by another delivery channel and cannot switch owners."
+    },
+    "copies": {
+      "label": "Copies",
+      "remove": "Do not send a copy to {{name}}",
+      "addLabel": "Add address for this send",
+      "add": "Add",
+      "full": "You can add up to {{limit}} addresses to one invoice.",
+      "invalidEmail": "Enter a valid email address.",
+      "alreadyAdded": "{{email}} already gets this invoice.",
+      "algaPayNote": "Copies are not sent when AlgaPay delivers the invoice.",
+      "skipped": {
+        "inactiveContact": "inactive contact",
+        "invalidEmail": "no valid email",
+        "contactNotOnClient": "no longer with this client",
+        "addressRemoved": "address removed from contact",
+        "sameAsTo": "already the main recipient",
+        "duplicate": "already in the list"
+      }
+    }
   },
   "generateTab": {
     "fields": {
-      "invoiceType": "Invoice Type"
+      "invoiceType": "Invoice type"
     },
     "types": {
-      "automatic": "Automatic Invoices",
-      "manual": "Manual Invoice",
+      "automatic": "Automatic invoices",
+      "manual": "Manual invoice",
       "prepayment": "Prepayment"
     },
     "descriptions": {
@@ -1237,7 +1420,7 @@
   },
   "prepayment": {
     "titles": {
-      "prepayment": "Generate Prepayment Invoice"
+      "prepayment": "Generate prepayment invoice"
     },
     "descriptions": {
       "prepayment": "Prepayment invoices create client credit for future value. They do not create recurring service periods; later recurring invoices keep their own service-period coverage."
@@ -1258,7 +1441,7 @@
     },
     "actions": {
       "generating": "Generating...",
-      "generatePrepayment": "Generate Prepayment Invoice"
+      "generatePrepayment": "Generate prepayment invoice"
     }
   },
   "contractItems": {
@@ -1267,13 +1450,13 @@
       "quantity": "Quantity",
       "rate": "Rate",
       "amount": "Amount",
-      "salesOrder": "Sales Order",
-      "cogsMargin": "COGS / Margin"
+      "salesOrder": "Sales order",
+      "cogsMargin": "COGS / margin"
     },
     "labels": {
-      "contractSubtotal": "Contract Subtotal:",
-      "otherItemsSubtotal": "Other Items Subtotal:",
-      "otherItems": "Other Items",
+      "contractSubtotal": "Contract subtotal:",
+      "otherItemsSubtotal": "Other items subtotal:",
+      "otherItems": "Other items",
       "product": "Product"
     }
   },
@@ -1283,7 +1466,7 @@
       "generate": "Generate",
       "drafts": "Drafts",
       "finalized": "Finalized",
-      "projectBilling": "Project Billing"
+      "projectBilling": "Project billing"
     }
   },
   "invoiceSyncBadge": {
@@ -1304,9 +1487,9 @@
     }
   },
   "templateManager": {
-    "title": "Invoice Template Manager",
-    "sampleInvoices": "Sample Invoices",
-    "templatePreview": "Template Preview",
+    "title": "Invoice template manager",
+    "sampleInvoices": "Sample invoices",
+    "templatePreview": "Template preview",
     "invoiceNumber": "Invoice #{{number}}"
   },
   "taxBadge": {
@@ -1330,23 +1513,23 @@
     }
   },
   "annotations": {
-    "title": "Invoice Annotations",
+    "title": "Invoice annotations",
     "labels": {
       "internal": "Internal",
       "external": "External"
     },
     "placeholder": "Add a new annotation",
     "actions": {
-      "add": "Add Annotation"
+      "add": "Add annotation"
     }
   },
   "purchaseOrder": {
     "labels": {
       "short": "PO",
-      "number": "PO Number",
-      "authorized": "PO Authorized",
-      "consumed": "PO Consumed (Finalized)",
-      "remaining": "PO Remaining"
+      "number": "PO number",
+      "authorized": "PO authorized",
+      "consumed": "PO consumed (finalized)",
+      "remaining": "PO remaining"
     }
   },
   "common": {
@@ -1359,7 +1542,6 @@
       "openMenu": "Open menu",
       "refresh": "Refresh",
       "retry": "Try again",
-      "save": "Save",
       "search": "Search"
     },
     "labels": {
@@ -1369,14 +1551,14 @@
       "created": "Created",
       "description": "Description",
       "difference": "Difference",
-      "dueDate": "Due Date",
+      "dueDate": "Due date",
       "invoice": "Invoice",
-      "invoiceNumber": "Invoice Number",
+      "invoiceNumber": "Invoice number",
       "unknownClient": "Unknown client",
       "status": "Status",
       "system": "System",
       "total": "Total",
-      "invoiceDate": "Invoice Date"
+      "invoiceDate": "Invoice date"
     },
     "states": {
       "empty": "No data available",
@@ -1417,7 +1599,7 @@
       "addAriaLabel": "Add {{label}}",
       "noBlocksMatch": "No blocks match this search.",
       "presets": {
-        "sectionTitle": "Macro Templates",
+        "sectionTitle": "Macro templates",
         "sectionDescription": "Preset bundles for common invoice sections."
       },
       "noPresetsMatch": "No presets match this search.",
@@ -1426,14 +1608,15 @@
         "categories": {
           "client": "Client",
           "contact": "Contact",
-          "line-item": "Line Item",
+          "line-item": "Line item",
           "quote": "Quote",
-          "quote-totals": "Quote Totals",
+          "quote-totals": "Quote totals",
           "invoice": "Invoice",
           "customer": "Customer",
           "tenant": "Tenant",
-          "work-tag": "Work Tag",
-          "asset": "Asset"
+          "work-tag": "Work tag",
+          "asset": "Asset",
+          "sales-order": "Sales order"
         }
       },
       "noFieldsMatch": "No fields match this search.",
@@ -1454,20 +1637,20 @@
       }
     },
     "inspector": {
-      "layoutControls": "Layout Controls",
-      "sizingMode": "Sizing Mode",
-      "flexItem": "Flex Item",
-      "displayFormat": "Display Format",
+      "layoutControls": "Layout controls",
+      "sizingMode": "Sizing mode",
+      "flexItem": "Flex item",
+      "displayFormat": "Display format",
       "attachments": "Attachments",
       "media": "Media",
       "title": "Inspector",
-      "layerName": "Layer Name",
+      "layerName": "Layer name",
       "typeLabel": "Type",
-      "fieldTypeLabel": "Field Type",
+      "fieldTypeLabel": "Field type",
       "noBindingKey": "No binding key set",
-      "layoutPreset": "Layout Preset",
+      "layoutPreset": "Layout preset",
       "clear": "Clear",
-      "fitSectionToContents": "Fit Section to Contents",
+      "fitSectionToContents": "Fit section to contents",
       "sectionNoChildContent": "Section has no child content to fit.",
       "apply": "Apply",
       "emptyHelp": "Select a component to edit its properties.",
@@ -1570,7 +1753,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stack",
-          "tooltip": "Stack (Flex)"
+          "tooltip": "Stack (flex)"
         },
         "grid": {
           "label": "Grid",
@@ -1677,7 +1860,7 @@
           "tooltip": "Keep the intrinsic image size"
         },
         "scaleDown": {
-          "label": "Scale Down",
+          "label": "Scale down",
           "tooltip": "Use intrinsic size unless it needs shrinking"
         }
       },
@@ -1730,11 +1913,11 @@
       "groups": {
         "layout": "Layout",
         "direction": "Direction",
-        "alignItems": "Align Items",
-        "justifyContent": "Justify Content",
-        "objectFit": "Object Fit",
-        "horizontalAlign": "Horizontal Align",
-        "verticalAlign": "Vertical Align",
+        "alignItems": "Align items",
+        "justifyContent": "Justify content",
+        "objectFit": "Object fit",
+        "horizontalAlign": "Horizontal align",
+        "verticalAlign": "Vertical align",
         "columns": "Columns"
       },
       "columnsAria": "Columns: {{preset}}",
@@ -1744,11 +1927,14 @@
         "widthLower": "width",
         "heightLower": "height"
       },
-      "flexItemHint": "In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.",
-      "flexBehavior": "{{axis}} Behavior",
+      "flexItemHint": {
+        "row": "In this horizontal stack, these settings control how the item shares width with its siblings.",
+        "column": "In this vertical stack, these settings control how the item shares height with its siblings."
+      },
+      "flexBehavior": "{{axis}} behavior",
       "flexBehaviorAria": "{{axis}} behavior: {{preset}}",
       "flexCustomNotice": "This item has custom flex values. Choose a preset to simplify it, or adjust the advanced values below.",
-      "advancedFlexValues": "Advanced Flex Values",
+      "advancedFlexValues": "Advanced flex values",
       "flexGrow": "Take extra space",
       "flexShrink": "Allow shrinking",
       "flexBasis": "Preferred {{axis}} size",
@@ -1765,7 +1951,7 @@
           "label": "Raw",
           "description": "Use the stored value as-is."
         },
-        "onlyDataField": "This only applies to Data Field nodes.",
+        "onlyDataField": "This only applies to Data field nodes.",
         "aria": "Display format: {{format}}"
       },
       "attachments": {
@@ -1778,16 +1964,23 @@
       "media": {
         "altText": "Alt text",
         "aspectRatio": "Aspect ratio",
-        "fitParentSection": "Fit Parent Section to Media",
+        "fitParentSection": "Fit parent section to media",
         "reflowsPrefix": "Reflows",
         "reflowsSuffix": "to remove extra whitespace.",
         "notInSection": "This media block is not inside a section."
+      },
+      "gridPreset": {
+        "single": "1 column",
+        "two-equal": "2 equal columns",
+        "sidebar-main": "Sidebar + main",
+        "main-sidebar": "Main + sidebar",
+        "three-equal": "3 equal columns"
       }
     },
     "pageSetup": {
-      "title": "Page Setup",
+      "title": "Page setup",
       "description": "Choose a paper preset and page margin without selecting the hidden page node.",
-      "paperPreset": "Paper Preset",
+      "paperPreset": "Paper preset",
       "marginMm": "Margin (mm)",
       "customSize": "Custom size…",
       "customWidth": "Width",
@@ -1804,12 +1997,12 @@
           "sample": "Sample",
           "existing": "Existing"
         },
-        "sampleScenario": "Sample Scenario",
+        "sampleScenario": "Sample scenario",
         "selectScenarioPlaceholder": "Select scenario...",
         "searchInvoices": "Search invoices...",
         "searchInvoicesHint": "Search by number or client...",
         "noInvoicesFound": "No invoices found.",
-        "selectInvoice": "Select Invoice",
+        "selectInvoice": "Select invoice",
         "loadingDetails": "Loading invoice details...",
         "selectInvoiceHint": "Select an invoice to preview data-bound output.",
         "shape": "Shape",
@@ -1831,7 +2024,25 @@
           "fitWithScale": "Fit ({{percent}}%)"
         },
         "pageCaption": "Page {{page}} of {{total}}",
-        "frameTitle": "Invoice preview"
+        "frameTitle": "Invoice preview",
+        "errors": {
+          "mapInvoice": "Could not map invoice details for preview.",
+          "loadInvoice": "Failed to load invoice details.",
+          "shape": "Shape failed.",
+          "render": "Render failed.",
+          "verification": "Verification failed.",
+          "pipeline": "Preview pipeline failed.",
+          "shaping": "Shaping failed."
+        },
+        "severities": {
+          "error": "Error"
+        },
+        "statuses": {
+          "idle": "Waiting",
+          "running": "Running",
+          "success": "Success",
+          "error": "Error"
+        }
       },
       "tabs": {
         "design": "Design",
@@ -1857,43 +2068,43 @@
         "description": "Legacy column container."
       },
       "text": {
-        "label": "Text Block",
+        "label": "Text block",
         "description": "Static or data-bound text content."
       },
       "totals": {
         "label": "Totals",
-        "description": "Subtotal/Tax/Grand total summary."
+        "description": "Subtotal/tax/grand total summary."
       },
       "table": {
-        "label": "Line Items Table",
+        "label": "Line items table",
         "description": "Repeating rows for invoice line items."
       },
       "dynamic-table": {
-        "label": "Dynamic Table",
+        "label": "Dynamic table",
         "description": "Advanced data table with column bindings."
       },
       "field": {
-        "label": "Data Field",
+        "label": "Data field",
         "description": "Displays a bound value (invoice number, dates, totals)."
       },
       "label": {
-        "label": "Field Label",
+        "label": "Field label",
         "description": "Static label paired with data fields."
       },
       "subtotal": {
-        "label": "Subtotal Row",
+        "label": "Subtotal row",
         "description": "Displays pre-tax subtotal."
       },
       "tax": {
-        "label": "Tax Row",
+        "label": "Tax row",
         "description": "Displays calculated tax amount."
       },
       "discount": {
-        "label": "Discount Row",
+        "label": "Discount row",
         "description": "Displays discount amount."
       },
       "custom-total": {
-        "label": "Custom Total Row",
+        "label": "Custom total row",
         "description": "Configurable computed row (fees, credits, etc.)."
       },
       "image": {
@@ -1905,19 +2116,19 @@
         "description": "Tenant branding asset."
       },
       "qr": {
-        "label": "QR Code",
+        "label": "QR code",
         "description": "Auto-generated QR for payment links."
       },
       "signature": {
-        "label": "Signature Block",
+        "label": "Signature block",
         "description": "Signer name and signature line or image."
       },
       "action-button": {
-        "label": "Action Button",
-        "description": "Call-to-action button (e.g., Pay Now)."
+        "label": "Action button",
+        "description": "Call-to-action button (e.g., Pay now)."
       },
       "attachment-list": {
-        "label": "Attachment List",
+        "label": "Attachment list",
         "description": "Displays supporting documents or links."
       },
       "divider": {
@@ -1929,12 +2140,23 @@
         "description": "Empty space for layout adjustment."
       },
       "page-break": {
-        "label": "Page Break",
+        "label": "Page break",
         "description": "Starts the next block on a new page."
       },
       "container": {
-        "label": "Box Container",
+        "label": "Box container",
         "description": "Styled container for grouping content (borders, backgrounds)."
+      },
+      "richText": {
+        "label": "Rich text",
+        "description": "Terms or copy authored as structured rich text (links, bold, paragraphs)."
+      },
+      "barcode": {
+        "label": "Barcode / QR code",
+        "description": "A scannable QR code or Code 128 barcode generated from a value."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -1943,40 +2165,40 @@
         "description": "Two-column header with locked logo ratio and address stack."
       },
       "line-items-table": {
-        "label": "Line Items Table",
+        "label": "Line items table",
         "description": "Full-width items table with repeating rows."
       },
       "totals-stack": {
-        "label": "Totals Stack",
+        "label": "Totals stack",
         "description": "Totals summary with note block."
       },
       "two-column-summary": {
-        "label": "Two-Column Summary",
+        "label": "Two-column summary",
         "description": "Equal columns for summary and contact info."
       },
       "notes-totals-row": {
-        "label": "Notes + Totals Row",
+        "label": "Notes + Totals row",
         "description": "Wide notes column beside a narrow totals column using CSS grid."
       },
       "two-equal-columns-grid": {
-        "label": "Two Equal Columns",
+        "label": "Two equal columns",
         "description": "Balanced two-column body section using CSS grid."
       },
       "three-info-columns": {
-        "label": "Three Info Columns",
+        "label": "Three info columns",
         "description": "Three-column info-card row using CSS grid."
       },
       "recurring-onetime-tables": {
-        "label": "Recurring + One-time Tables",
+        "label": "Recurring + One-time tables",
         "description": "Quote-ready stacked dynamic tables for recurring and one-time items."
       },
       "header-with-qr": {
-        "label": "Split Header with QR",
+        "label": "Split header with QR",
         "description": "Logo + address stack with QR code payment block."
       },
       "modern-invoice-complete": {
-        "label": "Modern Invoice Template",
-        "description": "Complete layout with Header, Billing Info, Items Table, and Footer."
+        "label": "Modern invoice template",
+        "description": "Complete layout with Header, Billing info, Items table, and Footer."
       },
       "billed-time-entries": {
         "label": "Billed-time entry detail",
@@ -2006,7 +2228,7 @@
               }
             },
             "alignItems": {
-              "label": "Align Items",
+              "label": "Align items",
               "options": {
                 "stretch": "Stretch",
                 "flex-start": "Start",
@@ -2015,18 +2237,18 @@
               }
             },
             "justifyContent": {
-              "label": "Justify Content",
+              "label": "Justify content",
               "options": {
                 "flex-start": "Start",
                 "center": "Center",
                 "flex-end": "End",
-                "space-between": "Space Between",
-                "space-around": "Space Around",
-                "space-evenly": "Space Evenly"
+                "space-between": "Space between",
+                "space-around": "Space around",
+                "space-evenly": "Space evenly"
               }
             },
             "gridAutoFlow": {
-              "label": "Auto Flow",
+              "label": "Auto flow",
               "options": {
                 "row": "row",
                 "column": "column",
@@ -2036,16 +2258,17 @@
               }
             },
             "gridTemplateColumns": {
-              "label": "Template Columns"
+              "label": "Template columns"
             },
             "gridTemplateRows": {
-              "label": "Template Rows"
+              "label": "Template rows"
             },
             "display": {
               "options": {
-                "flex": "Stack (Flex)",
+                "flex": "Stack (flex)",
                 "grid": "Grid"
-              }
+              },
+              "label": "Mode"
             }
           }
         },
@@ -2089,23 +2312,27 @@
             },
             "containerPadding": {
               "label": "Padding"
+            },
+            "backgroundColor": {
+              "label": "Background"
             }
           }
         },
         "section-border": {
-          "title": "Section Border",
+          "title": "Section border",
           "fields": {
             "sectionBorderStyle": {
               "options": {
                 "light": "Light",
                 "strong": "Strong",
                 "none": "None"
-              }
+              },
+              "label": "Border style"
             }
           }
         },
         "field-binding": {
-          "title": "Field Binding",
+          "title": "Field binding",
           "fields": {
             "format": {
               "options": {
@@ -2113,25 +2340,67 @@
                 "number": "Number",
                 "currency": "Currency",
                 "date": "Date"
-              }
+              },
+              "label": "Format"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Underline",
                 "box": "Box",
                 "none": "None"
-              }
+              },
+              "label": "Border style"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Invoice #"
+            },
+            "bindingKey": {
+              "label": "Binding key"
+            },
+            "emptyValue": {
+              "label": "Empty value"
+            },
+            "placeholder": {
+              "label": "Designer placeholder"
             }
           }
         },
         "field-layout": {
-          "title": "Field Layout"
+          "title": "Field layout",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Label / value alignment",
+              "options": {
+                "space-between": "Space between",
+                "flex-start": "Start",
+                "center": "Center",
+                "flex-end": "End",
+                "space-around": "Space around",
+                "space-evenly": "Space evenly"
+              },
+              "tooltips": {
+                "space-between": "Push label and value to opposite edges",
+                "flex-start": "Keep label and value packed at the start",
+                "center": "Center label and value together",
+                "flex-end": "Pack label and value at the end",
+                "space-around": "Distribute label and value with space around each",
+                "space-evenly": "Distribute label and value with even spacing"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Text Content"
+          "title": "Text content",
+          "fields": {
+            "text": {
+              "label": "Text",
+              "placeholder": "Enter text or {{binding.path}}"
+            }
+          }
         },
         "label-style": {
-          "title": "Label Text",
+          "title": "Label text",
           "fields": {
             "fontWeight": {
               "options": {
@@ -2140,11 +2409,65 @@
                 "medium": "Medium",
                 "normal": "Normal"
               }
+            },
+            "text": {
+              "label": "Text",
+              "placeholder": "Label"
+            },
+            "labelFontWeight": {
+              "label": "Weight",
+              "options": {
+                "default": "Default",
+                "400": "Normal (400)",
+                "500": "Medium (500)",
+                "600": "Semibold (600)",
+                "700": "Bold (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Size"
+            },
+            "labelColor": {
+              "label": "Color"
+            },
+            "labelFontFamily": {
+              "label": "Font family"
+            },
+            "labelLineHeight": {
+              "label": "Line height"
+            },
+            "labelFontStyle": {
+              "label": "Style",
+              "options": {
+                "default": "Default",
+                "normal": "Normal",
+                "italic": "Italic"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Text align",
+              "options": {
+                "default": "Default",
+                "left": "Left",
+                "center": "Center",
+                "right": "Right"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Totals Row"
+          "title": "Totals row",
+          "fields": {
+            "label": {
+              "label": "Label"
+            },
+            "bindingKey": {
+              "label": "Binding key"
+            },
+            "notes": {
+              "label": "Computation notes"
+            }
+          }
         },
         "action-button": {
           "title": "Button",
@@ -2153,29 +2476,49 @@
               "options": {
                 "url": "URL",
                 "mailto": "Email"
-              }
+              },
+              "label": "Action type"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Button"
+            },
+            "actionValue": {
+              "label": "Action value"
             }
           }
         },
         "signature": {
-          "title": "Signature Block"
+          "title": "Signature block",
+          "fields": {
+            "signerLabel": {
+              "label": "Signer label",
+              "placeholder": "Authorized signature"
+            },
+            "includeDate": {
+              "label": "Include signing date"
+            }
+          }
         },
         "table": {
           "title": "Table"
         },
         "table-header-style": {
-          "title": "Header Style",
+          "title": "Header style",
           "fields": {
             "headerColor": {
               "label": "Text color"
             },
             "att-1": {
               "label": "Contract.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Background"
             }
           }
         },
         "totals-rows": {
-          "title": "Totals Rows"
+          "title": "Totals rows"
         },
         "typography": {
           "title": "Typography",
@@ -2189,7 +2532,8 @@
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "lineHeight": {
@@ -2208,7 +2552,8 @@
               "label": "Style",
               "options": {
                 "normal": "Normal",
-                "italic": "Italic"
+                "italic": "Italic",
+                "default": "Default"
               }
             },
             "color": {
@@ -2217,7 +2562,7 @@
           }
         },
         "value-typography": {
-          "title": "Value Text",
+          "title": "Value text",
           "fields": {
             "fontSize": {
               "label": "Size"
@@ -2228,7 +2573,8 @@
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "lineHeight": {
@@ -2247,7 +2593,8 @@
               "label": "Style",
               "options": {
                 "normal": "Normal",
-                "italic": "Italic"
+                "italic": "Italic",
+                "default": "Default"
               }
             },
             "color": {
@@ -2265,28 +2612,31 @@
               "label": "Keep together on one page"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Bundle component rows"
         }
       }
     },
     "fields": {
       "invoice_number": {
-        "label": "Invoice Number",
+        "label": "Invoice number",
         "description": "The invoice number shown to the customer."
       },
       "invoice_invoiceNumber": {
-        "label": "Invoice Number",
+        "label": "Invoice number",
         "description": "The invoice number shown to the customer."
       },
       "invoice_issueDate": {
-        "label": "Issue Date",
+        "label": "Issue date",
         "description": "The date the invoice was issued."
       },
       "invoice_dueDate": {
-        "label": "Due Date",
+        "label": "Due date",
         "description": "The date payment is due."
       },
       "invoice_poNumber": {
-        "label": "PO Number",
+        "label": "PO number",
         "description": "The purchase order reference for this invoice."
       },
       "invoice_subtotal": {
@@ -2294,7 +2644,7 @@
         "description": "The invoice subtotal after discounts and credits, before tax."
       },
       "invoice_grossSubtotal": {
-        "label": "Subtotal Before Discounts",
+        "label": "Subtotal before discounts",
         "description": "The invoice subtotal before discounts and credits, and before tax."
       },
       "invoice_discountTotal": {
@@ -2310,59 +2660,59 @@
         "description": "The total amount due on the invoice."
       },
       "invoice_currencyCode": {
-        "label": "Currency Code",
+        "label": "Currency code",
         "description": "The ISO currency code for this invoice."
       },
       "invoice_recurringServicePeriodStart": {
-        "label": "Recurring Service Period Start",
+        "label": "Recurring service period start",
         "description": "The canonical recurring invoice service period start date when available."
       },
       "invoice_recurringServicePeriodEnd": {
-        "label": "Recurring Service Period End",
+        "label": "Recurring service period end",
         "description": "The canonical recurring invoice service period end date when available."
       },
       "invoice_recurringServicePeriodLabel": {
-        "label": "Recurring Service Period",
+        "label": "Recurring service period",
         "description": "A formatted canonical recurring invoice service period label when available."
       },
       "customer_name": {
-        "label": "Customer Name",
+        "label": "Customer name",
         "description": "The customer name shown on the invoice."
       },
       "customer_address": {
-        "label": "Customer Address",
+        "label": "Customer address",
         "description": "The customer billing address."
       },
       "client_name": {
-        "label": "Client Name",
+        "label": "Client name",
         "description": "The client name shown in quote-style templates."
       },
       "client_address": {
-        "label": "Client Address",
+        "label": "Client address",
         "description": "The client address."
       },
       "contact_name": {
-        "label": "Contact Name",
+        "label": "Contact name",
         "description": "The contact name shown in quote-style templates."
       },
       "contact_address": {
-        "label": "Contact Address",
+        "label": "Contact address",
         "description": "The contact address."
       },
       "tenant_name": {
-        "label": "Tenant Name",
+        "label": "Tenant name",
         "description": "Your company name."
       },
       "tenant_address": {
-        "label": "Tenant Address",
+        "label": "Tenant address",
         "description": "Your company address."
       },
       "tenantClient_name": {
-        "label": "Tenant Name",
+        "label": "Tenant name",
         "description": "Your company name."
       },
       "tenantClient_address": {
-        "label": "Tenant Address",
+        "label": "Tenant address",
         "description": "Your company address."
       },
       "label_recordUrl": {
@@ -2406,15 +2756,15 @@
         "description": "Ticket description as plain text, available on full-page customer worksheets."
       },
       "label_contactName": {
-        "label": "Contact Name",
+        "label": "Contact name",
         "description": "Name of the contact assigned to the ticket."
       },
       "label_contactPhone": {
-        "label": "Contact Phone",
+        "label": "Contact phone",
         "description": "Primary phone number for the contact assigned to the ticket."
       },
       "label_contactEmail": {
-        "label": "Contact Email",
+        "label": "Contact email",
         "description": "Email address for the contact assigned to the ticket."
       },
       "label_custodyLocation": {
@@ -2456,10 +2806,330 @@
       "tenant_brandText": {
         "label": "Company name without logo",
         "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "One-time subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "One-time tax",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "One-time total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "One-time subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "One-time tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "One-time total",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Recurring subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Recurring tax",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Recurring total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Recurring subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Recurring tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Recurring total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Optional subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Optional tax",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Optional total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Product subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Product tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Product total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Service subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Service tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Service total",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notes",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notes",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Payment method",
+        "description": "How the customer pays this invoice, as recorded from its billing profile when it was generated."
+      },
+      "quote_subtotal": {
+        "label": "Subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Tax",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Tax",
+        "description": "Data path: {{path}}"
+      },
+      "quote_total": {
+        "label": "Total",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "PO number",
+        "description": "Data path: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "PO number",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Data path: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Accepted at",
+        "description": "Data path: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Accepted by name",
+        "description": "Data path: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Client notes",
+        "description": "Data path: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Quote date",
+        "description": "Data path: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Valid until",
+        "description": "Data path: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Discount total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Quote number",
+        "description": "Data path: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Scope",
+        "description": "Data path: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Terms and conditions",
+        "description": "Data path: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Terms and conditions (formatted)",
+        "description": "Data path: {{path}}"
+      },
+      "quote_title": {
+        "label": "Title",
+        "description": "Data path: {{path}}"
+      },
+      "quote_version": {
+        "label": "Version",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Currency code",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Expected ship date",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Order date",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Order number",
+        "description": "Data path: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Item billing timing",
+        "description": "Line item billing timing when available."
+      },
+      "item_description": {
+        "label": "Item description",
+        "description": "Line item description."
+      },
+      "item_quantity": {
+        "label": "Item quantity",
+        "description": "Line item quantity."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Item service period end",
+        "description": "Line item recurring service period end date when available."
+      },
+      "item_servicePeriodStart": {
+        "label": "Item service period start",
+        "description": "Line item recurring service period start date when available."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Item service period label",
+        "description": "Line item recurring service period as a date range; blank for one-time lines."
+      },
+      "item_total": {
+        "label": "Item total",
+        "description": "Line item total."
+      },
+      "item_unitPrice": {
+        "label": "Item unit price",
+        "description": "Line item unit price."
+      },
+      "item_unit_price": {
+        "label": "Item unit price",
+        "description": "Line item unit price."
+      },
+      "item_billing_frequency": {
+        "label": "Item billing frequency",
+        "description": "Recurring billing frequency."
+      },
+      "item_catalog_description": {
+        "label": "Item catalog description",
+        "description": "Quote-time snapshot of the catalog item description."
+      },
+      "item_is_optional": {
+        "label": "Item is optional",
+        "description": "Whether the line item is an optional add-on."
+      },
+      "item_is_recurring": {
+        "label": "Item is recurring",
+        "description": "Whether the line item is recurring."
+      },
+      "item_is_selected": {
+        "label": "Item is selected",
+        "description": "Whether an optional line item is selected (included)."
+      },
+      "item_net_amount": {
+        "label": "Item net amount",
+        "description": "Quote line item total including tax."
+      },
+      "item_optional_label": {
+        "label": "Item optional label",
+        "description": "Localized \"Optional\" marker text for an optional line item; blank when the item is not optional."
+      },
+      "item_service_name": {
+        "label": "Item service name",
+        "description": "Product or service name."
+      },
+      "item_tax_amount": {
+        "label": "Item tax amount",
+        "description": "Quote line item tax amount."
+      },
+      "item_total_price": {
+        "label": "Item total price",
+        "description": "Quote line item total."
+      },
+      "item_allocated_serials": {
+        "label": "Item allocated serials",
+        "description": "Serial numbers currently allocated to this line."
+      },
+      "item_allocated_serials_display": {
+        "label": "Item allocated serials (list)",
+        "description": "Comma-separated serial numbers currently allocated to this line."
+      },
+      "item_amount": {
+        "label": "Item amount",
+        "description": "Line amount (qty × unit price)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Item quantity fulfilled",
+        "description": "Quantity fulfilled so far."
+      },
+      "item_quantity_ordered": {
+        "label": "Item quantity ordered",
+        "description": "Quantity ordered."
+      },
+      "item_service_sku": {
+        "label": "Item SKU",
+        "description": "Product SKU."
+      },
+      "item_sku": {
+        "label": "Item SKU",
+        "description": "Product SKU, or the client asset tag."
+      },
+      "item_owner": {
+        "label": "Item owner",
+        "description": "Who owns the item: MSP or client."
+      },
+      "item_serial": {
+        "label": "Item serial",
+        "description": "Serial number (full for MSP stock units, a suffix for client assets)."
+      },
+      "item_taskName": {
+        "label": "Item task name",
+        "description": "The project task the item is staged for."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Rich ticket description",
+        "description": "Structured ticket description for rich-text nodes on full-page customer worksheets."
       }
     },
     "canvas": {
-      "templateBoundary": "Template Boundary",
+      "templateBoundary": "Template boundary",
       "translatableHint": "Translated automatically into the recipient's language. Edit it to use your own fixed text instead.",
       "noLineItems": "No line items",
       "moreRows": "+{{count}} more rows",
@@ -2476,7 +3146,15 @@
       "insertionMarker": "The next block you add goes here",
       "emptyContainer": "Empty — select it and add blocks from the left panel",
       "localeChip": "Translated labels shown in {{language}} (Preview language)",
-      "badgeDragHint": "Drag to move this block"
+      "badgeDragHint": "Drag to move this block",
+      "emptyText": "Text",
+      "discounts": "Discounts",
+      "placeholderContent": "Placeholder content",
+      "optionalValue": "Optional",
+      "sampleValue": "Sample value",
+      "sampleYes": "Yes",
+      "sampleNo": "No",
+      "layoutNotEvaluated": "The current layout cannot be evaluated."
     },
     "dragOverlay": {
       "component": "Component"
@@ -2666,7 +3344,17 @@
       "operations": {
         "advancedPredicate": "Advanced predicate",
         "groupBy": "Group by {{field}}",
-        "readOnly": "Preserved read-only in V1"
+        "readOnly": "Preserved read-only in V1",
+        "unnamedField": "field",
+        "allRows": "rows"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sort",
+        "group": "Group",
+        "aggregate": "Aggregate",
+        "computedField": "Computed field",
+        "totalsCompose": "Totals"
       },
       "source": {
         "title": "Source data",
@@ -2674,7 +3362,9 @@
         "sampleScenario": "Sample scenario",
         "selectInvoice": "Select invoice",
         "collection": "Source collection",
-        "outputBindingId": "Output binding ID"
+        "outputBindingId": "Output binding ID",
+        "previewDataOption": "{{path}} (preview data)",
+        "currentOption": "{{path}} (current)"
       },
       "metadata": {
         "title": "Source metadata",
@@ -2729,22 +3419,32 @@
         "emptyConfigure": "Configure the source, output binding, and operations to preview transformed rows.",
         "emptyNoData": "Choose preview data to inspect transformed output.",
         "previewFailed": "Transforms preview failed."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} item]",
+        "items_other": "[{{count}} items]"
+      },
+      "issues": {
+        "missingSource": "Choose a source collection before authoring transforms.",
+        "missingOutput": "Set an output binding ID before previewing or saving transforms.",
+        "missingOperations": "Add at least one transform operation before saving the pipeline.",
+        "invalidSequence": "Operation \"{{id}}\" ({{type}}) cannot run after grouped output."
       }
     },
     "tableEditor": {
       "bindings": {
-        "lineItems": "All Line Items",
+        "lineItems": "All line items",
         "phases": "Phases",
-        "recurringItems": "Recurring Items",
-        "onetimeItems": "One-time Items",
-        "serviceItems": "Service Items",
-        "productItems": "Product Items",
+        "recurringItems": "Recurring items",
+        "onetimeItems": "One-time items",
+        "serviceItems": "Service items",
+        "productItems": "Product items",
         "items": "Items",
-        "transformsSource": "{{binding}} (Transforms source)",
-        "transformsOutput": "{{binding}} (Transforms output)",
-        "ticketGroups": "Billed Time by Ticket",
-        "timeEntries": "Billed Time Entries",
-        "ticketPresentationRows": "Charges by Ticket"
+        "transformsSource": "{{binding}} (transforms source)",
+        "transformsOutput": "{{binding}} (transforms output)",
+        "ticketGroups": "Billed time by ticket",
+        "timeEntries": "Billed time entries",
+        "ticketPresentationRows": "Charges by ticket"
       },
       "presets": {
         "description": {
@@ -2802,14 +3502,19 @@
         },
         "entryAmount": {
           "hint": "Billed amount for the entry"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Item name + catalog description",
+          "header": "Description",
+          "hint": "Item name above the catalog description; empty lines collapse"
         }
       },
       "sourceBinding": {
-        "title": "Source Binding",
+        "title": "Source binding",
         "description": "Bind this table to a raw collection or the authored transforms output."
       },
       "columns": {
-        "title": "Table Columns",
+        "title": "Table columns",
         "add": "+ Column",
         "quickAdd": "Quick add:",
         "newColumnHeader": "New Column",
@@ -2847,7 +3552,7 @@
         "date": "Date"
       },
       "style": {
-        "title": "Table Style",
+        "title": "Table style",
         "borderPreset": "Border preset",
         "headerWeight": "Header weight",
         "borderOuter": "Outer",
@@ -2882,12 +3587,12 @@
       }
     },
     "imagePicker": {
-      "browse": "Browse Documents",
+      "browse": "Browse documents",
       "hiddenFromClients": "{{document}} is hidden from clients, so they cannot open it in the client portal. It still appears on invoices and quote PDFs that use it.",
       "updating": "Updating...",
       "markVisible": "Mark as visible to clients",
       "visibleInPortal": "Visible in client portal",
-      "dialogTitle": "Select Image",
+      "dialogTitle": "Select image",
       "dialogDescription": "Choose an image from your documents to use in this template."
     },
     "totalsRowsEditor": {
@@ -2905,22 +3610,26 @@
       "remove": "Remove {{row}}",
       "label": "Label",
       "emphasize": "Emphasize (grand total style)",
-      "hideWhenZero": "Hide when zero"
+      "hideWhenZero": "Hide when zero",
+      "presets": {
+        "subtotal": "Subtotal",
+        "tax": "Tax",
+        "total": "Total",
+        "discountTotal": "Discounts",
+        "grossSubtotal": "Subtotal before discounts"
+      }
     }
   },
   "draftInvoiceDetails": {
     "sessionExpired": "Your session expired while loading invoice details. Sign in again, then retry loading.",
-    "title": "Invoice Details",
+    "title": "Invoice details",
     "description": "Edit draft invoice metadata before finalizing.",
-    "actions": {
-      "saving": "Saving..."
-    },
     "errors": {
       "invoiceNumberRequired": "Invoice number is required.",
       "invoiceDateRequired": "Invoice date is required."
     },
     "labels": {
-      "billingProfile": "Billing Profile",
+      "billingProfile": "Billing profile",
       "billingProfileDefault": "The client's default profile"
     },
     "hints": {
@@ -2929,12 +3638,12 @@
   },
   "documentTemplates": {
     "defaultTypeLabel": "Document",
-    "title": "{{type}} Layouts",
+    "title": "{{type}} layouts",
     "description": "Design the layouts used to render {{type}} PDFs and previews.",
-    "availableLayouts": "Available Layouts",
+    "availableLayouts": "Available layouts",
     "actions": {
-      "newLayout": "New Layout",
-      "setDefaultForClass": "Set as Default for {{class}}"
+      "newLayout": "New layout",
+      "setDefaultForClass": "Set as default for {{class}}"
     },
     "columns": {
       "name": "Name",
@@ -2942,7 +3651,7 @@
       "labelClass": "Class"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Standard)",
+      "nameWithStandardSuffix": "{{name}} (standard)",
       "copyName": "{{name}} (Copy)"
     },
     "toasts": {
@@ -2957,13 +3666,13 @@
       "deleteFailed": "Failed to delete template"
     },
     "deleteDialog": {
-      "title": "Delete {{type}} Layout",
+      "title": "Delete {{type}} layout",
       "message": "Are you sure you want to delete \"{{name}}\"?"
     },
     "editor": {
       "titles": {
-        "create": "New {{type}} Layout",
-        "edit": "Edit Layout: {{name}}"
+        "create": "New {{type}} layout",
+        "edit": "Edit layout: {{name}}"
       },
       "fields": {
         "created": "Created {{time}}",
@@ -2977,12 +3686,11 @@
         "version": "Version"
       },
       "placeholders": {
-        "templateName": "{{type}} Template"
+        "templateName": "{{type}} template"
       },
       "actions": {
-        "back": "Back to {{type}} Layouts",
         "labelSettings": "Label settings",
-        "save": "Save Layout"
+        "save": "Save layout"
       },
       "preview": {
         "sampleNote": "Rendered against representative {{type}} sample data.",
@@ -2992,7 +3700,7 @@
         "searchDocuments": "Search sales orders...",
         "searchDocumentsHint": "Search by number or client...",
         "noDocumentsFound": "No sales orders found.",
-        "selectDocument": "Select Sales Order",
+        "selectDocument": "Select sales order",
         "selectDocumentHint": "Select a sales order to preview data-bound output."
       },
       "errors": {
@@ -3006,12 +3714,12 @@
       }
     },
     "types": {
-      "salesOrder": "Sales Order",
-      "packingSlip": "Packing Slip",
-      "pickList": "Pick List",
-      "workTag": "Work Tag / Label",
-      "stagingManifest": "Packing Manifest",
-      "rmaReturnSlip": "RMA Return Slip"
+      "salesOrder": "Sales order",
+      "packingSlip": "Packing slip",
+      "pickList": "Pick list",
+      "workTag": "Work tag / label",
+      "stagingManifest": "Packing manifest",
+      "rmaReturnSlip": "RMA return slip"
     },
     "labelClasses": {
       "ticket-work-tag": "Ticket work tag",
@@ -3039,7 +3747,14 @@
       "productManufacturerBarcode": "Manufacturer barcode",
       "productVendor": "Vendor",
       "productCategory": "Product category",
-      "productUnitOfMeasure": "Unit of measure"
+      "productUnitOfMeasure": "Unit of measure",
+      "assetName": "Asset name",
+      "assetManufacturer": "Asset manufacturer",
+      "assetModel": "Asset model",
+      "assetOs": "Operating system",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Storage"
     }
   },
   "errors": {
@@ -3120,7 +3835,9 @@
       "paymentsRecordedIntegration": "This invoice has payments from your accounting system ({{sources}}). Delete or edit them there and the next sync will reverse them here, or reverse them in AlgaPSA only.",
       "paymentsRecordedGateway": "This invoice has payments taken through a payment provider ({{sources}}). Refund them there before voiding.",
       "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
-      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding."
+      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding.",
+      "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
+      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",
@@ -3132,6 +3849,10 @@
       "integrationOwned": "This payment came from {{provider}} payment {{reference}}. Delete or edit it in {{provider}} and the next sync will reverse it here.",
       "remoteMutateRequired": "Permission denied: reversing a synced payment in AlgaPSA only requires the accounting remote-mutate permission.",
       "reverseFailed": "Failed to reverse the payment. Please try again."
+    },
+    "copies": {
+      "limit": "You can add up to {{limit}} addresses to one invoice.",
+      "invalidEmail": "\"{{email}}\" is not a valid email address."
     }
   },
   "periodTotal": {
@@ -3142,9 +3863,7 @@
     "correct": "Correct the reported count of {{quantity}} for {{service}} ({{periodStart}} to {{periodEnd}})",
     "report": "Report a period count for {{service}} ({{periodStart}} to {{periodEnd}})",
     "quantityLabel": "Period count for {{service}}",
-    "saving": "Saving…",
-    "saveCorrection": "Save correction",
-    "save": "Save"
+    "saveCorrection": "Save correction"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Your session expired while loading invoice adjustments. Sign in again, then retry loading this invoice.",
@@ -3154,11 +3873,14 @@
     "blocked": {
       "exported": "This invoice is synced to an accounting system. Void it or issue a separate credit instead of editing its lines.",
       "exporting": "An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice."
+    },
+    "errors": {
+      "load": "Failed to load adjustment data."
     }
   },
   "recordPayment": {
-    "title": "Record Payment",
-    "titleForInvoice": "Record Payment — {{invoiceNumber}}",
+    "title": "Record payment",
+    "titleForInvoice": "Record payment — {{invoiceNumber}}",
     "loading": "Loading invoice balance...",
     "summary": {
       "balanceDue": "Balance due",
@@ -3177,7 +3899,7 @@
     "methods": {
       "manual": "Manual",
       "check": "Check",
-      "bank_transfer": "Bank Transfer",
+      "bank_transfer": "Bank transfer",
       "cash": "Cash",
       "other": "Other"
     },
@@ -3187,7 +3909,7 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "record": "Record Payment"
+      "record": "Record payment"
     },
     "toasts": {
       "recorded": "Payment recorded"
@@ -3202,7 +3924,8 @@
       "manual": "Recorded in AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Payment provider"
+      "gateway": "Payment provider",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Reason"
@@ -3227,5 +3950,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Payments of {{amount}} are recorded against this invoice.",
     "overpaidWarning": "The draft total is below the amount already paid ({{paid}}). Finalizing will leave this invoice overpaid."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: invoice read access is required.",
+      "invalidInvoice": "Invalid invoice identifier.",
+      "withdrawReasonRequired": "Provide a reason to withdraw this invoice from AlgaPay.",
+      "renewalHoursInvalid": "Invalid renewal request. Standard collection authority may be renewed for 1 to {{hours}} hours.",
+      "resolutionNoteRequired": "Provide a brief resolution note before marking this discrepancy reconciled.",
+      "clientScopeDenied": "Permission denied: you do not have access to this client.",
+      "withdrawPermissionDenied": "Permission denied: algapay:withdraw is required to withdraw collection from AlgaPay.",
+      "notFound": "Invoice not found.",
+      "notDelegated": "This invoice is not delegated to AlgaPay.",
+      "loadFailed": "AlgaPay delegation could not be loaded.",
+      "alreadyWithdrawn": "This invoice has already been withdrawn from AlgaPay.",
+      "alreadyPaid": "This invoice has already been settled in AlgaPay and cannot be withdrawn.",
+      "activeAttemptReservation": "An active AlgaPay collection attempt is in progress. Wait for the attempt to finish and reconcile before withdrawing.",
+      "renewPermissionDenied": "Permission denied: invoice update or algapay:withdraw permission is required to renew authority.",
+      "reconcilePermissionDenied": "Permission denied: invoice update or algapay:withdraw permission is required to mark discrepancies reconciled.",
+      "connectionUnavailable": "The AlgaPay connection is unavailable or offline. Restore the connection before renewing authority.",
+      "syncRequired": "AlgaPay connection state must finish syncing and reconciling before renewing authority.",
+      "renewalBlocked": "AlgaPay collection authority cannot be renewed right now.",
+      "renewalPaid": "Cannot renew AlgaPay collection authority when the payment request is already paid.",
+      "renewalWithdrawn": "Cannot renew AlgaPay collection authority when the payment request is already withdrawn.",
+      "renewalAwaitingPublish": "Cannot renew AlgaPay collection authority before initial publication completes.",
+      "renewalActiveAttempt": "Cannot renew AlgaPay collection authority while an active collection attempt reservation is in progress.",
+      "renewalOutsidePayment": "Cannot renew AlgaPay collection authority until the outside payment discrepancy has been reconciled.",
+      "renewalBalancesUnreconciled": "Cannot renew AlgaPay collection authority until local and remote balances are reconciled.",
+      "renewalChangesPending": "Cannot renew AlgaPay collection authority while local invoice changes are still pending sync.",
+      "renewalBalanceDiffers": "Cannot renew AlgaPay collection authority while pending balance differs from the effective AlgaPay balance."
+    }
   }
 }

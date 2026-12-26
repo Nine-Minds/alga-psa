@@ -1,14 +1,14 @@
 {
   "nav": {
     "home": "⟦Ħȯḿḗ⟧",
-    "userActivities": "⟦Ŭşḗř Ȧƈŧīṽīŧīḗş⟧",
+    "userActivities": "⟦Ŭşḗř ȧƈŧīṽīŧīḗş⟧",
     "tickets": "⟦Ŧīƈķḗŧş⟧",
-    "serviceRequests": "⟦Şḗřṽīƈḗ Řḗʠŭḗşŧş⟧",
-    "serviceRequestsManage": "⟦Ḿȧƞȧɠḗ Řḗʠŭḗşŧş⟧",
+    "serviceRequests": "⟦Şḗřṽīƈḗ řḗʠŭḗşŧş⟧",
+    "serviceRequestsManage": "⟦Ḿȧƞȧɠḗ řḗʠŭḗşŧş⟧",
     "serviceRequestsSubmit": "⟦Şŭƀḿīŧ ȯƞ ƀḗħȧŀƒ ȯƒ…⟧",
     "surveys": "⟦Şŭřṽḗẏş⟧",
     "projects": "⟦Ƥřȯĵḗƈŧş⟧",
-    "projectsAll": "⟦Ȧŀŀ Ƥřȯĵḗƈŧş⟧",
+    "projectsAll": "⟦Ȧŀŀ ƥřȯĵḗƈŧş⟧",
     "projectsTemplates": "⟦Ŧḗḿƥŀȧŧḗş⟧",
     "clients": "⟦Ƈŀīḗƞŧş⟧",
     "opportunities": "⟦Ȯƥƥȯřŧŭƞīŧīḗş⟧",
@@ -25,10 +25,10 @@
     "contacts": "⟦Ƈȯƞŧȧƈŧş⟧",
     "interactions": "⟦Īƞŧḗřȧƈŧīȯƞş⟧",
     "documents": "⟦Ḓȯƈŭḿḗƞŧş⟧",
-    "documentsAll": "⟦Ȧŀŀ Ḓȯƈŭḿḗƞŧş⟧",
-    "knowledgeBase": "⟦Ķƞȯẇŀḗḓɠḗ Ɓȧşḗ⟧",
+    "documentsAll": "⟦Ȧŀŀ ḓȯƈŭḿḗƞŧş⟧",
+    "knowledgeBase": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ⟧",
     "assets": "⟦Ȧşşḗŧş⟧",
-    "assetsAll": "⟦Ȧŀŀ Ȧşşḗŧş⟧",
+    "assetsAll": "⟦Ȧŀŀ ȧşşḗŧş⟧",
     "assetsMaintenance": "⟦Ḿȧīƞŧḗƞȧƞƈḗ⟧",
     "passwords": "⟦Ƥȧşşẇȯřḓş⟧",
     "inventory": {
@@ -37,29 +37,30 @@
         "overview": "⟦Ȯṽḗřṽīḗẇ⟧",
         "stock": "⟦Şŧȯƈķ⟧",
         "purchasing": "⟦Ƥŭřƈħȧşīƞɠ⟧",
-        "salesFulfillment": "⟦Şȧŀḗş & Ƒŭŀƒīŀŀḿḗƞŧ⟧",
+        "salesFulfillment": "⟦Şȧŀḗş & ƒŭŀƒīŀŀḿḗƞŧ⟧",
         "analytics": "⟦Ȧƞȧŀẏŧīƈş⟧"
       }
     },
     "inventoryDashboard": "⟦Ḓȧşħƀȯȧřḓ⟧",
     "inventoryStock": "⟦Şŧȯƈķ⟧",
-    "inventoryLocations": "⟦Şŧȯƈķ Ŀȯƈȧŧīȯƞş⟧",
-    "inventoryUnits": "⟦Şŧȯƈķ Ŭƞīŧş⟧",
+    "inventoryLocations": "⟦Şŧȯƈķ ŀȯƈȧŧīȯƞş⟧",
+    "inventoryUnits": "⟦Şŧȯƈķ ŭƞīŧş⟧",
     "inventoryVendors": "⟦Ṽḗƞḓȯřş⟧",
-    "inventoryPurchaseOrders": "⟦Ƥŭřƈħȧşḗ Ȯřḓḗřş⟧",
-    "inventoryVendorBills": "⟦Ṽḗƞḓȯř Ɓīŀŀş⟧",
-    "inventorySalesOrders": "⟦Şȧŀḗş Ȯřḓḗřş⟧",
-    "inventoryDocumentLayouts": "⟦Ḓȯƈŭḿḗƞŧ Ŀȧẏȯŭŧş⟧",
+    "inventoryPurchaseOrders": "⟦Ƥŭřƈħȧşḗ ȯřḓḗřş⟧",
+    "inventoryVendorBills": "⟦Ṽḗƞḓȯř ƀīŀŀş⟧",
+    "inventorySalesOrders": "⟦Şȧŀḗş ȯřḓḗřş⟧",
+    "inventoryDocumentLayouts": "⟦Ḓȯƈŭḿḗƞŧ ŀȧẏȯŭŧş⟧",
     "inventoryTransfers": "⟦Ŧřȧƞşƒḗřş⟧",
-    "inventoryCounts": "⟦Ƈẏƈŀḗ Ƈȯŭƞŧş⟧",
+    "inventoryCounts": "⟦Ƈẏƈŀḗ ƈȯŭƞŧş⟧",
     "inventoryWriteOffs": "⟦Ẇřīŧḗ-ȯƒƒş⟧",
     "inventoryMargin": "⟦Ḿȧřɠīƞ⟧",
-    "inventoryGhostUsage": "⟦Ɠħȯşŧ Ŭşȧɠḗ⟧",
+    "inventoryGhostUsage": "⟦Ɠħȯşŧ ŭşȧɠḗ⟧",
+    "inventoryValue": "⟦Īƞṽḗƞŧȯřẏ ṽȧŀŭḗ⟧",
     "inventoryRma": "⟦ŘḾȦ⟧",
     "inventoryLoaners": "⟦Ŀȯȧƞḗřş⟧",
     "inventoryKits": "⟦Ķīŧş⟧",
-    "timeManagement": "⟦Ŧīḿḗ Ḿȧƞȧɠḗḿḗƞŧ⟧",
-    "timeEntry": "⟦Ŧīḿḗ Ḗƞŧřẏ⟧",
+    "timeManagement": "⟦Ŧīḿḗ ḿȧƞȧɠḗḿḗƞŧ⟧",
+    "timeEntry": "⟦Ŧīḿḗ ḗƞŧřẏ⟧",
     "approvals": "⟦Ȧƥƥřȯṽȧŀş⟧",
     "billing": {
       "label": "⟦Ɓīŀŀīƞɠ⟧",
@@ -68,50 +69,53 @@
         "invoicing": "⟦Īƞṽȯīƈīƞɠ⟧",
         "quotes": "⟦Ɋŭȯŧḗş⟧",
         "pricing": "⟦Ƥřīƈīƞɠ⟧",
-        "trackingReports": "⟦Ŧřȧƈķīƞɠ & Řḗƥȯřŧş⟧"
+        "trackingReports": "⟦Ŧřȧƈķīƞɠ & řḗƥȯřŧş⟧"
       },
-      "contractTemplates": "⟦Ƈȯƞŧřȧƈŧ Ŧḗḿƥŀȧŧḗş⟧",
-      "clientContracts": "⟦Ƈŀīḗƞŧ Ƈȯƞŧřȧƈŧş⟧",
+      "contractTemplates": "⟦Ƈȯƞŧřȧƈŧ ŧḗḿƥŀȧŧḗş⟧",
+      "clientContracts": "⟦Ƈŀīḗƞŧ ƈȯƞŧřȧƈŧş⟧",
       "quotes": "⟦Ɋŭȯŧḗş⟧",
-      "quoteBusinessTemplates": "⟦Ɋŭȯŧḗ Ŧḗḿƥŀȧŧḗş⟧",
-      "quoteLayouts": "⟦Ɋŭȯŧḗ Ŀȧẏȯŭŧş⟧",
-      "contractLinePresets": "⟦Ƈȯƞŧřȧƈŧ Ŀīƞḗ Ƥřḗşḗŧş⟧",
+      "quoteBusinessTemplates": "⟦Ɋŭȯŧḗ ŧḗḿƥŀȧŧḗş⟧",
+      "quoteLayouts": "⟦Ɋŭȯŧḗ ŀȧẏȯŭŧş⟧",
+      "contractLinePresets": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧş⟧",
       "invoicing": "⟦Īƞṽȯīƈīƞɠ⟧",
-      "invoiceLayouts": "⟦Īƞṽȯīƈḗ Ŀȧẏȯŭŧş⟧",
-      "billingCycles": "⟦Ɓīŀŀīƞɠ Ƈẏƈŀḗş⟧",
-      "servicePeriods": "⟦Şḗřṽīƈḗ Ƥḗřīȯḓş⟧",
+      "invoiceLayouts": "⟦Īƞṽȯīƈḗ ŀȧẏȯŭŧş⟧",
+      "billingCycles": "⟦Ɓīŀŀīƞɠ ƈẏƈŀḗş⟧",
+      "servicePeriods": "⟦Şḗřṽīƈḗ ƥḗřīȯḓş⟧",
       "credits": "⟦Ƈřḗḓīŧş⟧",
-      "serviceTypes": "⟦Şḗřṽīƈḗ Ŧẏƥḗş⟧",
-      "serviceCategories": "⟦Şḗřṽīƈḗ Ƈȧŧḗɠȯřīḗş⟧",
+      "serviceTypes": "⟦Şḗřṽīƈḗ ŧẏƥḗş⟧",
+      "serviceCategories": "⟦Şḗřṽīƈḗ ƈȧŧḗɠȯřīḗş⟧",
       "serviceCatalog": "⟦Şḗřṽīƈḗş⟧",
       "products": "⟦Ƥřȯḓŭƈŧş⟧",
       "taxRates": "⟦Ŧȧẋ⟧",
-      "usageTracking": "⟦Ŭşȧɠḗ Ŧřȧƈķīƞɠ⟧",
+      "usageTracking": "⟦Ŭşȧɠḗ ŧřȧƈķīƞɠ⟧",
       "reports": "⟦Řḗƥȯřŧş⟧",
-      "accountingExports": "⟦Ȧƈƈȯŭƞŧīƞɠ Ḗẋƥȯřŧş⟧"
+      "accountingExports": "⟦Ȧƈƈȯŭƞŧīƞɠ ḗẋƥȯřŧş⟧",
+      "payments": "⟦Ƥȧẏḿḗƞŧş⟧",
+      "marketplaceIssues": "⟦Īşşŭḗ ʠŭḗŭḗ⟧"
     },
     "schedule": "⟦Şƈħḗḓŭŀḗ⟧",
-    "technicianDispatch": "⟦Ŧḗƈħƞīƈīȧƞ Ḓīşƥȧŧƈħ⟧",
+    "technicianDispatch": "⟦Ŧḗƈħƞīƈīȧƞ ḓīşƥȧŧƈħ⟧",
     "automationHub": "⟦Ẇȯřķƒŀȯẇş⟧",
     "workflows": "⟦Ẇȯřķƒŀȯẇş⟧",
-    "controlPanel": "⟦Ƈȯƞŧřȯŀ Ƥȧƞḗŀ⟧",
-    "workflowEditor": "⟦Ẇȯřķƒŀȯẇ Ḗḓīŧȯř⟧",
+    "controlPanel": "⟦Ƈȯƞŧřȯŀ ƥȧƞḗŀ⟧",
+    "workflowEditor": "⟦Ẇȯřķƒŀȯẇ ḗḓīŧȯř⟧",
     "runs": "⟦Řŭƞş⟧",
     "events": "⟦Ḗṽḗƞŧş⟧",
-    "deadLetter": "⟦Ḓḗȧḓ Ŀḗŧŧḗř⟧",
-    "systemMonitor": "⟦Şẏşŧḗḿ Ḿȯƞīŧȯř⟧",
-    "systemMonitoring": "⟦Şẏşŧḗḿ Ḿȯƞīŧȯřīƞɠ⟧",
-    "jobMonitoring": "⟦Ĵȯƀ Ḿȯƞīŧȯřīƞɠ⟧",
+    "deadLetter": "⟦Ḓḗȧḓ ŀḗŧŧḗř⟧",
+    "systemMonitor": "⟦Şẏşŧḗḿ ḿȯƞīŧȯř⟧",
+    "systemMonitoring": "⟦Şẏşŧḗḿ ḿȯƞīŧȯřīƞɠ⟧",
+    "jobMonitoring": "⟦Ĵȯƀ ḿȯƞīŧȯřīƞɠ⟧",
     "jobs": "⟦Ĵȯƀş⟧",
-    "emailLogs": "⟦Ḗḿȧīŀ Ŀȯɠş⟧",
+    "emailLogs": "⟦Ḗḿȧīŀ ŀȯɠş⟧",
     "extensions": "⟦Ḗẋŧḗƞşīȯƞş⟧",
-    "ticketsAll": "⟦Ȧŀŀ Ŧīƈķḗŧş⟧",
-    "ticketsRecurring": "⟦Řḗƈŭřřīƞɠ Ŧīƈķḗŧş⟧",
-    "ticketsTemplates": "⟦Ŧīƈķḗŧ Ŧḗḿƥŀȧŧḗş⟧",
+    "ticketsAll": "⟦Ȧŀŀ ŧīƈķḗŧş⟧",
+    "ticketsRecurring": "⟦Řḗƈŭřřīƞɠ ŧīƈķḗŧş⟧",
+    "ticketsTemplates": "⟦Ŧīƈķḗŧ ŧḗḿƥŀȧŧḗş⟧",
     "assetsCustody": "⟦Ḗʠŭīƥḿḗƞŧ īƞ ƈŭşŧȯḓẏ⟧",
     "assetsLicenses": "⟦Ŀīƈḗƞşḗş⟧",
-    "ticketsCannedResponses": "⟦Ƈȧƞƞḗḓ Řḗşƥȯƞşḗş⟧",
-    "ticketsCustomer": "⟦Ƈŭşŧȯḿḗř Ŧīƈķḗŧş⟧",
+    "assetsCheckouts": "⟦Ƈħḗƈķȯŭŧş⟧",
+    "ticketsCannedResponses": "⟦Ƈȧƞƞḗḓ řḗşƥȯƞşḗş⟧",
+    "ticketsCustomer": "⟦Ƈŭşŧȯḿḗř ŧīƈķḗŧş⟧",
     "profile": "⟦Ƥřȯƒīŀḗ⟧",
     "signOut": "⟦Şīɠƞ ȯŭŧ⟧",
     "coManaged": "⟦Ƈȯ-ḿȧƞȧɠḗḓ ĪŦ⟧",
@@ -124,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "save": "⟦Şȧṽḗ⟧",
       "create": "⟦Ƈřḗȧŧḗ⟧"
     },
     "actions": {
@@ -468,32 +471,34 @@
     "boundary": {
       "disabledTitle": "⟦Ḿȧřķḗŧīƞɠ īş ƞȯŧ ḗƞȧƀŀḗḓ⟧",
       "disabledDescription": "⟦Ŧħḗ ḿȧřķḗŧīƞɠ ḿȯḓŭŀḗ īş ƞȯŧ ḗƞȧƀŀḗḓ ƒȯř ŧħīş ȧƈƈȯŭƞŧ.⟧",
-      "permissionTitle": "⟦Ƞȯ ȧƈƈḗşş ŧȯ Ḿȧřķḗŧīƞɠ⟧",
+      "permissionTitle": "⟦Ƞȯ ȧƈƈḗşş ŧȯ ḿȧřķḗŧīƞɠ⟧",
       "permissionDescription": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ ḿȧřķḗŧīƞɠ. Ȧşķ ȧƞ ȧḓḿīƞīşŧřȧŧȯř ƒȯř ŧħḗ ḿȧřķḗŧīƞɠ řḗȧḓ ƥḗřḿīşşīȯƞ.⟧",
       "backToDashboard": "⟦Ɠȯ ŧȯ ḓȧşħƀȯȧřḓ⟧"
     }
   },
   "sidebar": {
-    "backToMain": "⟦Ɓȧƈķ ŧȯ Ḿȧīƞ⟧",
+    "backToMain": "⟦Ɓȧƈķ ŧȯ ḿȧīƞ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ⟧",
     "settings": "⟦Şḗŧŧīƞɠş⟧",
     "support": "⟦Şŭƥƥȯřŧ⟧",
     "goToDashboard": "⟦Ɠȯ ŧȯ ḓȧşħƀȯȧřḓ⟧",
-    "logoAlt": "⟦ȦŀɠȧƤŞȦ Ŀȯɠȯ⟧",
+    "logoAlt": "⟦ȦŀɠȧƤŞȦ ŀȯɠȯ⟧",
     "expandSidebar": "⟦Ḗẋƥȧƞḓ şīḓḗƀȧř⟧",
     "collapseSidebar": "⟦Ƈȯŀŀȧƥşḗ şīḓḗƀȧř⟧",
     "collapseSection": "⟦Ƈȯŀŀȧƥşḗ {{section}}⟧",
     "expandSection": "⟦Ḗẋƥȧƞḓ {{section}}⟧",
-    "appLogoAlt": "⟦{{appName}} Ŀȯɠȯ⟧",
-    "poweredBy": "⟦Ƥȯẇḗřḗḓ ƀẏ⟧"
+    "appLogoAlt": "⟦{{appName}} ŀȯɠȯ⟧",
+    "poweredBy": "⟦Ƥȯẇḗřḗḓ ƀẏ⟧",
+    "version": "⟦Ṽḗřşīȯƞ {{version}}⟧",
+    "poweredByVersion": "⟦Ƥȯẇḗřḗḓ ƀẏ ȦŀɠȧƤŞȦ ṽ{{version}}⟧"
   },
   "settings": {
     "sections": {
-      "organizationAccess": "⟦Ȯřɠȧƞīẑȧŧīȯƞ & Ȧƈƈḗşş⟧",
-      "workManagement": "⟦Ẇȯřķ Ḿȧƞȧɠḗḿḗƞŧ⟧",
-      "timeBilling": "⟦Ŧīḿḗ & Ɓīŀŀīƞɠ⟧",
+      "organizationAccess": "⟦Ȯřɠȧƞīẑȧŧīȯƞ & ȧƈƈḗşş⟧",
+      "workManagement": "⟦Ẇȯřķ ḿȧƞȧɠḗḿḗƞŧ⟧",
+      "timeBilling": "⟦Ŧīḿḗ & ƀīŀŀīƞɠ⟧",
       "communication": "⟦Ƈȯḿḿŭƞīƈȧŧīȯƞ⟧",
-      "dataIntegration": "⟦Ḓȧŧȧ & Īƞŧḗɠřȧŧīȯƞ⟧",
+      "dataIntegration": "⟦Ḓȧŧȧ & īƞŧḗɠřȧŧīȯƞ⟧",
       "experimental": "⟦Ḗẋƥḗřīḿḗƞŧȧŀ⟧"
     },
     "tabs": {
@@ -502,7 +507,7 @@
       "teams": "⟦Ŧḗȧḿş⟧",
       "language": "⟦Ŀȧƞɠŭȧɠḗ⟧",
       "appearance": "⟦Ȧƥƥḗȧřȧƞƈḗ⟧",
-      "clientPortal": "⟦Ƈŀīḗƞŧ Ƥȯřŧȧŀ⟧",
+      "clientPortal": "⟦Ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
       "license": "⟦Ŀīƈḗƞşḗ⟧",
       "ticketing": "⟦Ŧīƈķḗŧīƞɠ⟧",
       "sla": "⟦ŞĿȦ⟧",
@@ -511,21 +516,21 @@
       "interactions": "⟦Īƞŧḗřȧƈŧīȯƞş⟧",
       "opportunities": "⟦Ȯƥƥȯřŧŭƞīŧīḗş⟧",
       "notifications": "⟦Ƞȯŧīƒīƈȧŧīȯƞş⟧",
-      "timeEntry": "⟦Ŧīḿḗ Ḗƞŧřẏ⟧",
+      "timeEntry": "⟦Ŧīḿḗ ḗƞŧřẏ⟧",
       "billing": "⟦Ɓīŀŀīƞɠ⟧",
       "secrets": "⟦Şḗƈřḗŧş⟧",
-      "importExport": "⟦Īḿƥȯřŧ/Ḗẋƥȯřŧ⟧",
+      "importExport": "⟦Īḿƥȯřŧ/ḗẋƥȯřŧ⟧",
       "email": "⟦Ḗḿȧīŀ⟧",
       "integrations": "⟦Īƞŧḗɠřȧŧīȯƞş⟧",
       "extensions": "⟦Ḗẋŧḗƞşīȯƞş⟧",
-      "experimentalFeatures": "⟦Ḗẋƥḗřīḿḗƞŧȧŀ Ƒḗȧŧŭřḗş⟧",
+      "experimentalFeatures": "⟦Ḗẋƥḗřīḿḗƞŧȧŀ ƒḗȧŧŭřḗş⟧",
       "profile": "⟦Ƥřȯƒīŀḗ⟧",
       "security": "⟦Şḗƈŭřīŧẏ⟧",
       "tags": "⟦Ŧȧɠş⟧"
     }
   },
   "dashboard": {
-    "onboardingWizard": "⟦Ȯƞƀȯȧřḓīƞɠ Ẇīẑȧřḓ⟧"
+    "onboardingWizard": "⟦Ȯƞƀȯȧřḓīƞɠ ẇīẑȧřḓ⟧"
   },
   "header": {
     "userFallback": "⟦Ŭşḗř⟧",
@@ -536,11 +541,11 @@
     "quickAsk": {
       "ariaLabel": "⟦Ȧşķ ȦĪ ȧƀȯŭŧ ŧħīş ẇȯřķƒŀȯẇ⟧",
       "title": "⟦Ȧşķ ȦĪ⟧",
-      "shortcutHint": "⟦Ȯƥḗƞ Ɋŭīƈķ Ȧşķ ƒȯř ẇȯřķƒŀȯẇ ɠŭīḓȧƞƈḗ⟧"
+      "shortcutHint": "⟦Ȯƥḗƞ Ɋŭīƈķ ȧşķ ƒȯř ẇȯřķƒŀȯẇ ɠŭīḓȧƞƈḗ⟧"
     },
     "quickCreate": {
       "ariaLabel": "⟦Ȯƥḗƞ ʠŭīƈķ ƈřḗȧŧḗ⟧",
-      "title": "⟦Ɋŭīƈķ Ƈřḗȧŧḗ⟧",
+      "title": "⟦Ɋŭīƈķ ƈřḗȧŧḗ⟧",
       "heading": "⟦Ƈřḗȧŧḗ⟧",
       "options": {
         "opportunity": {
@@ -585,7 +590,7 @@
       "ariaLabel": "⟦Řḗşȯŭřƈḗş ȧƞḓ ħḗŀƥ⟧",
       "title": "⟦Řḗşȯŭřƈḗş⟧",
       "documentation": "⟦Ḓȯƈŭḿḗƞŧȧŧīȯƞ⟧",
-      "support": "⟦Ƈȯƞŧȧƈŧ Şŭƥƥȯřŧ⟧",
+      "support": "⟦Ƈȯƞŧȧƈŧ şŭƥƥȯřŧ⟧",
       "submitTicket": "⟦Şŭƀḿīŧ ȧ ŧīƈķḗŧ ŧȯ Ƞīƞḗ Ḿīƞḓş⟧"
     },
     "supportDialog": {
@@ -618,20 +623,21 @@
     },
     "jobs": {
       "ariaLabel": "⟦Ṽīḗẇ ƀȧƈķɠřȯŭƞḓ ĵȯƀ ȧƈŧīṽīŧẏ⟧",
-      "title": "⟦Ɓȧƈķɠřȯŭƞḓ Ĵȯƀş⟧",
+      "title": "⟦Ɓȧƈķɠřȯŭƞḓ ĵȯƀş⟧",
       "description": "⟦Ŧřȧƈķ īḿƥȯřŧş, ȧŭŧȯḿȧŧīȯƞ řŭƞş, ȧƞḓ şƈħḗḓŭŀḗḓ ẇȯřķ.⟧",
       "active": "⟦Ȧƈŧīṽḗ ĵȯƀş⟧",
       "queued": "⟦Ɋŭḗŭḗḓ ĵȯƀş⟧",
       "failedLast24h": "⟦Ƒȧīŀḗḓ ŀȧşŧ 24ħ⟧",
-      "openJobCenter": "⟦Ȯƥḗƞ Ĵȯƀ Ƈḗƞŧḗř⟧"
+      "openJobCenter": "⟦Ȯƥḗƞ ĵȯƀ ƈḗƞŧḗř⟧"
     },
     "breadcrumb": {
-      "label": "⟦Ɓřḗȧḓƈřŭḿƀ⟧",
       "dashboard": "⟦Ḓȧşħƀȯȧřḓ⟧",
       "home": "⟦Ħȯḿḗ⟧"
     },
-    "tenantBadge": {
-      "ariaLabel": "⟦Ȧƈŧīṽḗ ŧḗƞȧƞŧ {{tenant}}⟧"
+    "tenantId": {
+      "label": "⟦Ŧḗƞȧƞŧ ĪḒ⟧",
+      "copyAriaLabel": "⟦Ƈȯƥẏ ŧḗƞȧƞŧ ĪḒ⟧",
+      "copied": "⟦Ƈȯƥīḗḓ⟧"
     },
     "themeToggle": {
       "ariaLabel": "⟦Ŧħḗḿḗ ŧȯɠɠŀḗ⟧",
@@ -675,14 +681,14 @@
     "trial": {
       "dayLeft": "⟦1 ḓȧẏ ŀḗƒŧ⟧",
       "daysLeft": "⟦{{count}} ḓȧẏş ŀḗƒŧ⟧",
-      "stripeTrial": "⟦{{tier}} Ŧřīȧŀ: {{daysLabel}}⟧"
+      "stripeTrial": "⟦{{tier}} ŧřīȧŀ: {{daysLabel}}⟧"
     },
     "paymentFailed": {
       "message": "⟦Ƥȧẏḿḗƞŧ ƒȧīŀḗḓ — Ŭƥḓȧŧḗ ƥȧẏḿḗƞŧ ḿḗŧħȯḓ⟧",
       "portalError": "⟦Ƒȧīŀḗḓ ŧȯ ȯƥḗƞ ƀīŀŀīƞɠ ƥȯřŧȧŀ⟧"
     },
     "platformNotification": {
-      "learnMore": "⟦Ŀḗȧřƞ Ḿȯřḗ⟧",
+      "learnMore": "⟦Ŀḗȧřƞ ḿȯřḗ⟧",
       "dismiss": "⟦Ḓīşḿīşş ƞȯŧīƒīƈȧŧīȯƞ⟧"
     },
     "integrationHealth": {
@@ -725,11 +731,12 @@
       "loadServiceTypes": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ şḗřṽīƈḗ ŧẏƥḗş⟧"
     },
     "dialogTitles": {
-      "contact": "⟦Ȧḓḓ Ƞḗẇ Ƈȯƞŧȧƈŧ⟧",
-      "opportunity": "⟦Ƞḗẇ Ȯƥƥȯřŧŭƞīŧẏ⟧",
-      "project": "⟦Ȧḓḓ Ƞḗẇ Ƥřȯĵḗƈŧ⟧",
-      "service": "⟦Ȧḓḓ Ƞḗẇ Şḗřṽīƈḗ⟧"
-    }
+      "contact": "⟦Ȧḓḓ ƞḗẇ ƈȯƞŧȧƈŧ⟧",
+      "opportunity": "⟦Ƞḗẇ ȯƥƥȯřŧŭƞīŧẏ⟧",
+      "project": "⟦Ȧḓḓ ƞḗẇ ƥřȯĵḗƈŧ⟧",
+      "service": "⟦Ȧḓḓ ƞḗẇ şḗřṽīƈḗ⟧"
+    },
+    "contactFallbackName": "⟦Ƈȯƞŧȧƈŧ⟧"
   },
   "rightSidebar": {
     "title": "⟦Ƈħȧŧ⟧",
@@ -845,17 +852,17 @@
   },
   "chatContext": {
     "screens": {
-      "portal": "⟦ḾŞƤ Ƥȯřŧȧŀ⟧",
+      "portal": "⟦ḾŞƤ ƥȯřŧȧŀ⟧",
       "dashboard": "⟦Ḓȧşħƀȯȧřḓ⟧",
-      "ticketDetails": "⟦Ŧīƈķḗŧ Ḓḗŧȧīŀş⟧",
+      "ticketDetails": "⟦Ŧīƈķḗŧ ḓḗŧȧīŀş⟧",
       "tickets": "⟦Ŧīƈķḗŧş⟧",
-      "projectDetails": "⟦Ƥřȯĵḗƈŧ Ḓḗŧȧīŀş⟧",
+      "projectDetails": "⟦Ƥřȯĵḗƈŧ ḓḗŧȧīŀş⟧",
       "projects": "⟦Ƥřȯĵḗƈŧş⟧",
-      "clientDetails": "⟦Ƈŀīḗƞŧ Ḓḗŧȧīŀş⟧",
+      "clientDetails": "⟦Ƈŀīḗƞŧ ḓḗŧȧīŀş⟧",
       "clients": "⟦Ƈŀīḗƞŧş⟧",
-      "contactDetails": "⟦Ƈȯƞŧȧƈŧ Ḓḗŧȧīŀş⟧",
+      "contactDetails": "⟦Ƈȯƞŧȧƈŧ ḓḗŧȧīŀş⟧",
       "contacts": "⟦Ƈȯƞŧȧƈŧş⟧",
-      "assetDetails": "⟦Ȧşşḗŧ Ḓḗŧȧīŀş⟧",
+      "assetDetails": "⟦Ȧşşḗŧ ḓḗŧȧīŀş⟧",
       "assets": "⟦Ȧşşḗŧş⟧",
       "billing": "⟦Ɓīŀŀīƞɠ⟧",
       "settings": "⟦Şḗŧŧīƞɠş⟧",
@@ -865,8 +872,8 @@
   },
   "chat": {
     "page": {
-      "title": "⟦Ƥřȯ Ƒḗȧŧŭřḗ⟧",
-      "description": "⟦ȦĪ Ƈħȧŧ ƒḗȧŧŭřḗş řḗʠŭīřḗ Ƥřȯ. Ƥŀḗȧşḗ ŭƥɠřȧḓḗ ŧȯ ȧƈƈḗşş ŧħīş ƒḗȧŧŭřḗ.⟧"
+      "title": "⟦Ƥřȯ ƒḗȧŧŭřḗ⟧",
+      "description": "⟦ȦĪ ƈħȧŧ ƒḗȧŧŭřḗş řḗʠŭīřḗ Ƥřȯ. Ƥŀḗȧşḗ ŭƥɠřȧḓḗ ŧȯ ȧƈƈḗşş ŧħīş ƒḗȧŧŭřḗ.⟧"
     },
     "messages": {
       "proRequired": "⟦Ḿḗşşȧɠḗ ƒḗȧŧŭřḗş řḗʠŭīřḗ Ƥřȯ.⟧"
@@ -882,6 +889,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "⟦Ƈȧŀŀ⟧",
+        "Email": "⟦Ḗḿȧīŀ⟧",
+        "Meeting": "⟦Ḿḗḗŧīƞɠ⟧",
+        "Note": "⟦Ƞȯŧḗ⟧",
+        "General": "⟦Ɠḗƞḗřȧŀ⟧",
+        "Chat": "⟦Ƈħȧŧ⟧",
+        "OnlineMeeting": "⟦Ȯƞŀīƞḗ ḿḗḗŧīƞɠ⟧",
+        "MarketingPostPublished": "⟦Ḿȧřķḗŧīƞɠ: Ƥȯşŧ ƥŭƀŀīşħḗḓ⟧",
+        "MarketingEmailSent": "⟦Ḿȧřķḗŧīƞɠ: Ḗḿȧīŀ şḗƞŧ⟧",
+        "MarketingEmailOpened": "⟦Ḿȧřķḗŧīƞɠ: Ḗḿȧīŀ ȯƥḗƞḗḓ⟧",
+        "MarketingEmailClicked": "⟦Ḿȧřķḗŧīƞɠ: Ḗḿȧīŀ ƈŀīƈķḗḓ⟧",
+        "MarketingFormSubmitted": "⟦Ḿȧřķḗŧīƞɠ: Ƒȯřḿ şŭƀḿīŧŧḗḓ⟧"
+      },
       "title": "⟦Īƞƈȯḿīƞɠ ƈȧŀŀ⟧",
       "unknownCaller": "⟦Ŭƞķƞȯẇƞ ƈȧŀŀḗř⟧",
       "noNumber": "⟦Ƞȯ ƈȧŀŀḗř ĪḒ⟧",
@@ -894,7 +915,90 @@
       "createContact": "⟦Ƈřḗȧŧḗ ƈȯƞŧȧƈŧ⟧",
       "dismiss": "⟦Ḓīşḿīşş⟧",
       "answer": "⟦Ȧƞşẇḗř⟧",
-      "answerFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ȧƞşẇḗř ŧħḗ ƈȧŀŀ⟧"
+      "answerFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ȧƞşẇḗř ŧħḗ ƈȧŀŀ⟧",
+      "onCall": "⟦Ȯƞ ƈȧŀŀ⟧",
+      "callEnded": "⟦Ƈȧŀŀ ḗƞḓḗḓ⟧",
+      "collapse": "⟦Ƈȯŀŀȧƥşḗ ƈȧŀŀ ƈȧřḓ⟧",
+      "expand": "⟦Ḗẋƥȧƞḓ ƈȧŀŀ ƈȧřḓ⟧",
+      "notesLabel": "⟦Ƈȧŀŀ ƞȯŧḗş⟧",
+      "notesPlaceholder": "⟦Ẇħȧŧ īş ŧħḗ ƈȧŀŀḗř ȧşķīƞɠ ƒȯř?⟧",
+      "discardNotes": "⟦Ḓīşƈȧřḓ ƞȯŧḗş ȧƞḓ ƈŀȯşḗ⟧",
+      "discardNotesWarning": "⟦Ƈŀȯşīƞɠ ŧħīş ƈȧřḓ ẇīŀŀ ḓīşƈȧřḓ ŧħḗ ƞȯŧḗş ẏȯŭ ŧẏƥḗḓ. Ƥřḗşş Ḓīşḿīşş ȧɠȧīƞ ŧȯ ƈȯƞƒīřḿ.⟧",
+      "restrictedCaller": "⟦Ƈȧŀŀḗř ƈȧƞƞȯŧ ƀḗ şħȯẇƞ⟧",
+      "restrictedCallerHint": "⟦Ŧħīş ƞŭḿƀḗř ƀḗŀȯƞɠş ŧȯ ȧ ƈŀīḗƞŧ ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ȧƈƈḗşş ŧȯ. Şḗȧřƈħ ƒȯř ŧħḗ řīɠħŧ řḗƈȯřḓ ȯř ȧşķ ȧ ƈȯŀŀḗȧɠŭḗ ŧȯ ŧȧķḗ īŧ.⟧",
+      "ambiguousHint": "⟦Ŧħīş ƞŭḿƀḗř ƀḗŀȯƞɠş ŧȯ ḿȯřḗ ŧħȧƞ ȯƞḗ řḗƈȯřḓ. Ẇħȯ īş ƈȧŀŀīƞɠ?⟧",
+      "unnamedCandidate": "⟦Ŭƞƞȧḿḗḓ řḗƈȯřḓ⟧",
+      "notThisPerson": "⟦Ƞȯŧ ŧħīş ƥḗřşȯƞ?⟧",
+      "searchLabel": "⟦Ƒīƞḓ ȧ ƈȯƞŧȧƈŧ, ƈŀīḗƞŧ ȯř ŧīƈķḗŧ⟧",
+      "searchPlaceholder": "⟦Ƞȧḿḗ, ƈŀīḗƞŧ ȯř ŧīƈķḗŧ⟧",
+      "searching": "⟦Şḗȧřƈħīƞɠ⟧",
+      "searchResultCount": "⟦{{count}} řḗşŭŀŧş⟧",
+      "saveNumberToContact": "⟦Şȧṽḗ ŧħīş ƞŭḿƀḗř ŧȯ ŧħḗ ƈȯƞŧȧƈŧ⟧",
+      "saveNumberFailed": "⟦Ŧħȧŧ ƞŭḿƀḗř ƈȯŭŀḓ ƞȯŧ ƀḗ şȧṽḗḓ⟧",
+      "numberSaved": "⟦Ƞŭḿƀḗř şȧṽḗḓ ŧȯ ŧħḗ ƈȯƞŧȧƈŧ⟧",
+      "linkToTicket": "⟦Ŀȯɠ ŧħīş ƈȧŀŀ ħḗřḗ⟧",
+      "linked": "⟦Ƈȧŀŀ ŀȯɠɠḗḓ ȯƞ ŧħḗ ŧīƈķḗŧ⟧",
+      "linkFailed": "⟦Ŧħḗ ƈȧŀŀ ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯɠɠḗḓ ŧħḗřḗ⟧",
+      "pickPartyFailed": "⟦Ŧħȧŧ řḗƈȯřḓ ƈȯŭŀḓ ƞȯŧ ƀḗ ȯƥḗƞḗḓ⟧",
+      "interactionDialogTitle": "⟦Īƞŧḗřȧƈŧīȯƞ⟧",
+      "interactionType": "⟦Ŧẏƥḗ⟧",
+      "interactionDate": "⟦Ẇħḗƞ⟧",
+      "interactionNotes": "⟦Ƞȯŧḗş⟧",
+      "interactionOpenTicket": "⟦Ȯƥḗƞ ŧīƈķḗŧ⟧",
+      "errors": {
+        "noContactPermission": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ řḗȧḓ ƈȯƞŧȧƈŧş.⟧",
+        "contactUnavailable": "⟦Ŧħȧŧ ƈȯƞŧȧƈŧ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ŧȯ ẏȯŭ.⟧",
+        "clientUnavailable": "⟦Ŧħȧŧ ƈŀīḗƞŧ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ŧȯ ẏȯŭ.⟧",
+        "pickParty": "⟦Ƥīƈķ ȧ ƈȯƞŧȧƈŧ ȯř ȧ ƈŀīḗƞŧ ƒȯř ŧħīş ƈȧŀŀ.⟧",
+        "badNumber": "⟦Ŧħȧŧ īş ƞȯŧ ȧ ƥħȯƞḗ ƞŭḿƀḗř ẇḗ ƈȧƞ şŧȯřḗ.⟧",
+        "noTicketUpdatePermission": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ŭƥḓȧŧḗ ŧīƈķḗŧş.⟧",
+        "ticketUnavailable": "⟦Ŧħȧŧ ŧīƈķḗŧ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ŧȯ ẏȯŭ.⟧",
+        "ticketOtherClient": "⟦Ŧħȧŧ ŧīƈķḗŧ ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħḗ ƈŀīḗƞŧ ŧħīş ƈȧŀŀ īş ȧŧŧřīƀŭŧḗḓ ŧȯ.⟧",
+        "interactionUnavailable": "⟦Ŧħȧŧ īƞŧḗřȧƈŧīȯƞ ƈȯŭŀḓ ƞȯŧ ƀḗ ȯƥḗƞḗḓ.⟧"
+      }
+    },
+    "quickCall": {
+      "heading": "⟦Ŀȯɠ ŧħīş ƈȧŀŀ⟧",
+      "unknownCaller": "⟦Ŭƞķƞȯẇƞ ƈȧŀŀḗř⟧",
+      "defaultTitle": "⟦Ƈȧŀŀ ẇīŧħ {{name}}⟧",
+      "defaultTitleNoName": "⟦Ƥħȯƞḗ ƈȧŀŀ⟧",
+      "title": "⟦Ŧīŧŀḗ⟧",
+      "description": "⟦Ẇħȧŧ ħȧƥƥḗƞḗḓ ȯƞ ŧħḗ ƈȧŀŀ⟧",
+      "board": "⟦Ɓȯȧřḓ⟧",
+      "status": "⟦Şŧȧŧŭş⟧",
+      "priority": "⟦Ƥřīȯřīŧẏ⟧",
+      "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧",
+      "timeMinutes": "⟦Ŧīḿḗ ŧȯ ŀȯɠ (ḿīƞŭŧḗş)⟧",
+      "timeFromCall": "⟦Ƥřḗƒīŀŀḗḓ ƒřȯḿ ŧħḗ ƈȧŀŀ. Şḗŧ 0 ŧȯ ŀȯɠ ƞȯŧħīƞɠ.⟧",
+      "saveAndClose": "⟦Şȧṽḗ ȧƞḓ ƈŀȯşḗ⟧",
+      "saveFailed": "⟦Ŧħḗ ƈȧŀŀ ƈȯŭŀḓ ƞȯŧ ƀḗ şȧṽḗḓ.⟧",
+      "ticketExists": "⟦Ŧīƈķḗŧ {{number}} īş şȧṽḗḓ — ƥřḗşş Şȧṽḗ ŧȯ ƒīƞīşħ ŧħḗ řḗşŧ.⟧",
+      "callNotLinked": "⟦Ŧħḗ ŧīƈķḗŧ ẇȧş şȧṽḗḓ. Ŧħḗ ƈȧŀŀ īş ƞȯŧ ŀīƞķḗḓ ŧȯ īŧ ƀḗƈȧŭşḗ ŧħḗ ƈȧŀŀ ƀḗŀȯƞɠş ŧȯ ȧƞȯŧħḗř ƈŀīḗƞŧ.⟧",
+      "alreadyTicketed": "⟦Ŧħīş ƈȧŀŀ ȧŀřḗȧḓẏ ħȧş ȧ ŧīƈķḗŧ. Ẏȯŭř ƞȯŧḗş ȧƞḓ ŧīḿḗ ẇīŀŀ ƀḗ ȧḓḓḗḓ ŧȯ īŧ.⟧",
+      "signInRequired": "⟦Şīɠƞ īƞ ŧȯ ŀȯɠ ŧħīş ƈȧŀŀ.⟧",
+      "noTicketPermission": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ƈřḗȧŧḗ ŧīƈķḗŧş.⟧",
+      "restricted": "⟦Ŧħīş ƞŭḿƀḗř ƀḗŀȯƞɠş ŧȯ ȧ ƈŀīḗƞŧ ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ȧƈƈḗşş ŧȯ. Şḗȧřƈħ ƒȯř ŧħḗ řīɠħŧ řḗƈȯřḓ ȯř ȧşķ ȧ ƈȯŀŀḗȧɠŭḗ ŧȯ ŧȧķḗ īŧ.⟧",
+      "contactWithoutClient": "⟦{{name}} īş ƞȯŧ ŀīƞķḗḓ ŧȯ ȧ ƈŀīḗƞŧ. Ƈħȯȯşḗ ŧħḗ ƈŀīḗƞŧ ŧȯ ŀȯɠ ŧħīş ƈȧŀŀ ȧɠȧīƞşŧ.⟧",
+      "anonymous": "⟦Ŧħḗ ƈȧŀŀḗř ẇīŧħħḗŀḓ ŧħḗīř ƞŭḿƀḗř.⟧",
+      "noNumber": "⟦Ƞȯ ƞŭḿƀḗř ƈȧḿḗ ŧħřȯŭɠħ ẇīŧħ ŧħīş ŀīƞķ.⟧",
+      "badNumber": "⟦Ŧħȧŧ ƞŭḿƀḗř ƈȯŭŀḓ ƞȯŧ ƀḗ řḗȧḓ. Ƒīƞḓ ŧħḗ ƈȧŀŀḗř ƀḗŀȯẇ.⟧",
+      "ambiguous": "⟦Ḿȯřḗ ŧħȧƞ ȯƞḗ řḗƈȯřḓ şħȧřḗş ŧħīş ƞŭḿƀḗř. Ẇħȯ īş ƈȧŀŀīƞɠ?⟧",
+      "unmatched": "⟦Ẇḗ ḓȯ ƞȯŧ řḗƈȯɠƞīşḗ ŧħīş ƞŭḿƀḗř. Ƒīƞḓ ŧħḗ ƈȧŀŀḗř ƀḗŀȯẇ.⟧",
+      "searchLabel": "⟦Ƒīƞḓ ȧ ƈȯƞŧȧƈŧ ȯř ƈŀīḗƞŧ⟧",
+      "searchPlaceholder": "⟦Ƞȧḿḗ ȯř ƈŀīḗƞŧ⟧",
+      "timeService": "⟦Şḗřṽīƈḗ ƒȯř ŧħḗ ŧīḿḗ ḗƞŧřẏ⟧",
+      "serviceRequired": "⟦Ƈħȯȯşḗ ȧ şḗřṽīƈḗ ƒȯř ŧħḗ ŧīḿḗ ẏȯŭ ȧřḗ ŀȯɠɠīƞɠ, ȯř şḗŧ ŧħḗ ḿīƞŭŧḗş ŧȯ 0.⟧",
+      "errors": {
+        "noTicketPermission": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ƈřḗȧŧḗ ŧīƈķḗŧş.⟧",
+        "claimElsewhere": "⟦Ŧħīş ƈȧŀŀ īş ƀḗīƞɠ ħȧƞḓŀḗḓ ḗŀşḗẇħḗřḗ. Řḗŀȯȧḓ ŧħḗ ƈȧŀŀ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+        "ticketUnavailable": "⟦Ŧħȧŧ ŧīƈķḗŧ īş ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ ŧȯ ẏȯŭ.⟧",
+        "partyUnavailable": "⟦Ŧħȧŧ ƈȯƞŧȧƈŧ ȯř ƈŀīḗƞŧ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ŧȯ ẏȯŭ.⟧",
+        "ticketNotCreated": "⟦Ŧħḗ ŧīƈķḗŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈřḗȧŧḗḓ.⟧",
+        "noTimePermission": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ŀȯɠ ŧīḿḗ. Ŧħḗ ŧīƈķḗŧ ẇȧş şȧṽḗḓ ẇīŧħȯŭŧ ȧ ŧīḿḗ ḗƞŧřẏ.⟧",
+        "noTimePeriod": "⟦Ƞȯ ŧīḿḗ ƥḗřīȯḓ ƈȯṽḗřş {{date}}. Ŧħḗ ŧīƈķḗŧ ẇȧş şȧṽḗḓ ẇīŧħȯŭŧ ȧ ŧīḿḗ ḗƞŧřẏ.⟧",
+        "timeNotLogged": "⟦Ŧħḗ ŧīƈķḗŧ ẇȧş şȧṽḗḓ, ƀŭŧ ŧħḗ ŧīḿḗ ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯɠɠḗḓ.⟧",
+        "notClosed": "⟦Ŧħḗ ŧīƈķḗŧ ẇȧş şȧṽḗḓ, ƀŭŧ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈŀȯşḗḓ.⟧"
+      }
     }
   }
 }

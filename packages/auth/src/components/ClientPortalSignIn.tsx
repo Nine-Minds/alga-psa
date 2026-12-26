@@ -66,7 +66,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
         type: 'error',
         title: reason
           ? t('auth.ssoNoMatchTitle', 'SSO sign-in failed')
-          : t('auth.accessDeniedTitle', 'Access Denied'),
+          : t('auth.accessDeniedTitle', 'Access denied'),
         message: reason
           ? t(`auth.ssoNoMatch.${reason}`, {
               providerEmail,
@@ -79,20 +79,20 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
       setAlertInfo({
         type: 'error',
         title: t('auth.configurationTitle', 'Sign-in failed'),
-        message: t('auth.configurationMessage', 'Sign-in failed. Please try again or contact support.')
+        message: t('auth.configurationMessage', 'Sign-in failed. Please try again or contact your service provider.')
       });
       setIsAlertOpen(true);
     } else if (error === 'SessionRevoked') {
       setAlertInfo({
         type: 'warning',
-        title: t('auth.sessionEndedTitle', 'Session Ended'),
+        title: t('auth.sessionEndedTitle', 'Session ended'),
         message: t('auth.sessionEndedMessage', 'Your session has been signed out. Please sign in again.')
       });
       setIsAlertOpen(true);
     } else if (registered === 'true') {
       setAlertInfo({
         type: 'success',
-        title: t('auth.registrationSuccessTitle', 'Registration Successful'),
+        title: t('auth.registrationSuccessTitle', 'Registration successful'),
         message: t('auth.registrationSuccessMessage', 'Your account has been created. Please sign in.')
       });
       setIsAlertOpen(true);
@@ -112,7 +112,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
       }
       setAlertInfo({
         type: 'error',
-        title: 'Error',
+        title: t('auth.errorTitle', 'Error'),
         message: error
       });
     } else {
@@ -232,14 +232,14 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
             <>
               <img
                 src={branding.logoUrl}
-                alt={branding.clientName || 'Client Logo'}
+                alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                 width={50}
                 height={50}
                 className="rounded-full mr-4 object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
-                alt={branding.clientName || 'Client Logo'}
+                alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                 width={50}
                 height={50}
                 className="rounded-full mr-4 object-contain hidden dark:block"
@@ -248,7 +248,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           ) : branding?.logoUrl ? (
             <img
               src={branding.logoUrl}
-              alt={branding.clientName || 'Client Logo'}
+              alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
               width={50}
               height={50}
               className="rounded-full mr-4 object-contain"
@@ -256,7 +256,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           ) : (
             <Image
               src="/images/avatar-purple-background.png"
-              alt="Logo"
+              alt={t('auth.logoAlt', 'Logo')}
               width={50}
               height={50}
               className="rounded-full mr-4"
@@ -265,8 +265,8 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           <div>
             <span className="text-2xl font-bold text-[rgb(var(--color-text-800))]">
               {branding?.clientName ?
-                `${branding.clientName} ${t('nav.clientPortal', 'Client Portal')}` :
-                t('nav.clientPortal', 'Client Portal')}
+                `${branding.clientName} ${t('nav.clientPortal', 'Client portal')}` :
+                t('nav.clientPortal', 'Client portal')}
             </span>
           </div>
         </div>
@@ -281,19 +281,19 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
                 <>
                   <img
                     src={branding.logoUrl}
-                    alt={branding.clientName || 'Client Logo'}
+                    alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                     className="w-24 h-24 object-contain dark:hidden"
                   />
                   <img
                     src={branding.logoDarkUrl}
-                    alt={branding.clientName || 'Client Logo'}
+                    alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                     className="w-24 h-24 object-contain hidden dark:block"
                   />
                 </>
               ) : branding?.logoUrl ? (
                 <img
                   src={branding.logoUrl}
-                  alt={branding.clientName || 'Client Logo'}
+                  alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                   className="w-24 h-24 object-contain"
                 />
               ) : (
@@ -301,7 +301,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
               )}
             </div>
             <h1 className="text-4xl font-bold text-[rgb(var(--color-text-800))] mb-4 text-center">
-              {t('auth.welcomeTitle', 'Welcome to Your Client Portal')}
+              {t('auth.welcomeTitle', 'Welcome to your client portal')}
             </h1>
             <p className="text-lg text-[rgb(var(--color-text-600))] mb-8 text-center">
               {t('auth.welcomeSubtitle', 'Manage your support tickets and stay connected')}
@@ -310,28 +310,28 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
               <div className="flex items-start space-x-3">
                 <Ticket className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
-                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.submitTickets.title', 'Submit Support Tickets')}</h3>
+                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.submitTickets.title', 'Submit support tickets')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.submitTickets.description', 'Create and manage your support requests')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-3">
                 <Eye className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
-                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.trackStatus.title', 'Track Ticket Status')}</h3>
+                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.trackStatus.title', 'Track ticket status')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.trackStatus.description', 'Monitor progress in real-time')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-3">
                 <History className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
-                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.ticketHistory.title', 'Ticket History')}</h3>
+                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.ticketHistory.title', 'Ticket history')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.ticketHistory.description', 'Access your complete support history')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-3">
                 <FileText className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
-                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.documentation.title', 'Documentation Access')}</h3>
+                  <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.documentation.title', 'Documentation access')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.documentation.description', 'View shared documents and resources')}</p>
                 </div>
               </div>
@@ -344,7 +344,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           <Card className="max-w-md w-full bg-card shadow-xl dark:border dark:border-border-200">
             <CardHeader className="space-y-1">
               <CardTitle className="text-2xl font-bold text-center">
-                {t('auth.signIn', 'Sign In')}
+                {t('auth.signIn', 'Sign in')}
               </CardTitle>
               <CardDescription className="text-center">
                 {t('auth.signInDescription', 'Please enter your credentials to access your account.')}
@@ -361,7 +361,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
               />
               <div className="mt-6 pt-6 border-t text-center">
                 <a href="/auth/msp/signin" className="text-sm text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))]">
-                  {t('auth.mspStaffLogin', 'MSP Staff? Login here →')}
+                  {t('auth.mspStaffLogin', 'MSP staff? Login here →')}
                 </a>
               </div>
             </CardContent>

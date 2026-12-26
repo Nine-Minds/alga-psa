@@ -123,7 +123,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
         const map: Record<string, { client_id: string; client_name: string } | null> = {};
         result.forEach((row) => {
           map[row.user_id] = row.client_id
-            ? { client_id: row.client_id, client_name: row.client_name || 'Unnamed Client' }
+            ? { client_id: row.client_id, client_name: row.client_name || t('users.list.unnamedClient', { defaultValue: 'Unnamed client' }) }
             : null;
         });
         setUserClients((prev) => ({ ...prev, ...map }));
@@ -156,7 +156,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: error instanceof Error ? error.message : 'Failed to validate deletion',
+        message: error instanceof Error ? error.message : t('users.messages.error.validateDeletion', { defaultValue: 'Failed to validate deletion' }),
         dependencies: [],
         alternatives: []
       });
@@ -188,7 +188,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: error instanceof Error ? error.message : 'Failed to delete user',
+        message: error instanceof Error ? error.message : t('users.messages.error.deleteUser', { defaultValue: 'Failed to delete user' }),
         dependencies: [],
         alternatives: []
       });
@@ -385,7 +385,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
         isOpen={isDeleteDialogOpen}
         onClose={resetDeleteState}
         onConfirmDelete={handleConfirmDelete}
-        entityName={userToDelete ? `${userToDelete.first_name} ${userToDelete.last_name}` : 'this user'}
+        entityName={userToDelete ? `${userToDelete.first_name} ${userToDelete.last_name}` : t('users.list.thisUser', { defaultValue: 'this user' })}
         validationResult={deleteValidation}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}

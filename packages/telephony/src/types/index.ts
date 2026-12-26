@@ -15,7 +15,7 @@ export type CallModality = (typeof CALL_MODALITIES)[number];
 export const CALL_MATCH_STATUSES = ['matched', 'ambiguous', 'unmatched', 'resolved'] as const;
 export type CallMatchStatus = (typeof CALL_MATCH_STATUSES)[number];
 
-export const TELEPHONY_PROVIDERS = ['teams-phone', '3cx', 'yeastar'] as const;
+export const TELEPHONY_PROVIDERS = ['teams-phone', '3cx', 'yeastar', 'zoom-phone'] as const;
 export type TelephonyProviderKind = (typeof TELEPHONY_PROVIDERS)[number];
 
 export const canonicalPhoneNumberSchema = z.object({
@@ -100,8 +100,16 @@ export interface TelephonyCallRecordRow {
   match_candidates: CallMatchCandidate[];
   interaction_id: string | null;
   ticket_id: string | null;
+  /**
+   * Where this call stands with the automatic ticket: null (nothing owed or
+   * nothing to say), 'deferred' (a technician is writing one by hand),
+   * 'done', or 'skipped'.
+   */
+  auto_ticket_state: 'deferred' | 'done' | 'skipped' | null;
   raw: Record<string, unknown>;
   artifact_status: CallArtifactStatus;
+  ticket_unlinked?: boolean;
+  voicemail_ticket_due_at?: string | Date | null;
   artifact_fetch_attempts: number;
   last_artifact_fetch_at: string | Date | null;
   created_at: string | Date;
@@ -133,7 +141,7 @@ export interface TelephonyChatRecordRow {
   updated_at: string | Date;
 }
 
-export const CALL_ARTIFACT_TYPES = ['recording', 'transcript'] as const;
+export const CALL_ARTIFACT_TYPES = ['recording', 'transcript', 'voicemail'] as const;
 export type CallArtifactType = (typeof CALL_ARTIFACT_TYPES)[number];
 
 /**
@@ -160,10 +168,13 @@ export interface TelephonyCallArtifactRow {
   artifact_id: string;
   call_record_id: string;
   artifact_type: CallArtifactType;
+  filed_ticket_ids?: string[];
   provider_artifact_id: string;
   content_url: string | null;
   document_id: string | null;
   file_id: string | null;
+  /** Why this media can never be stored; it is not fetched again. */
+  failure_reason?: string | null;
   created_date_time: string | Date | null;
   created_at: string | Date;
   updated_at: string | Date;
@@ -178,6 +189,13 @@ export interface TelephonyProviderRow {
   status: TelephonyProviderStatus;
   config: Record<string, unknown>;
   auto_create_tickets: boolean;
+  /**
+   * Which kinds of call the automatic ticket is for (`answered_incoming`,
+   * `missed`, `outgoing`). Null — every row before an admin ticked a box — means
+   * every matched call, which is what the toggle alone always meant.
+   */
+  auto_ticket_directions: string[] | null;
+  voicemail_create_tickets: boolean;
   subscription_id: string | null;
   subscription_expires_at: string | Date | null;
   webhook_secret: string | null;

@@ -1,0 +1,1019 @@
+{
+  "common": {
+    "actions": {
+      "reset": "Stel terug",
+      "refresh": "Verfris",
+      "close": "Sluit",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "deleting": "Skrap tans…",
+      "verify": "Verifieer",
+      "cancel": "Kanselleer"
+    },
+    "states": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "loading": "Laai tans..."
+    }
+  },
+  "telemetry": {
+    "loading": {
+      "title": "Telemetrie-instellings vir die organisasie",
+      "description": "Laai tans..."
+    },
+    "empty": {
+      "title": "Telemetrie-instellings vir die organisasie",
+      "description": "Kon nie instellings laai nie",
+      "body": "Die telemetrie-instellings kon nie gelaai word nie."
+    },
+    "page": {
+      "title": "Telemetrie en dataontleding vir die organisasie",
+      "description": "Stel telemetrie vir u hele organisasie op. Telemetrie is by verstek geaktiveer om die platform te verbeter. Gebruikers kan elkeen kies om nie deel te neem nie, tensy u dié opsie deaktiveer."
+    },
+    "toggles": {
+      "enableTelemetry": {
+        "title": "Aktiveer telemetrie",
+        "description": "Laat toe dat anonieme gebruiksdata ingesamel word om die platform te verbeter (by verstek geaktiveer)."
+      },
+      "allowUserOptOut": {
+        "title": "Laat gebruikers self oor deelname besluit",
+        "description": "Laat elke gebruiker die insameling van telemetriedata weier."
+      }
+    },
+    "alerts": {
+      "enabled": "✓ Telemetrie is geaktiveer. Alle kategorieë is by verstek vir nuwe gebruikers geaktiveer, maar elke gebruiker kan kies om nie deel te neem nie.",
+      "centralizedControl": "Sentrale beheer: Gebruikers kan nie individueel deelname weier nie. Maak seker dat u die plaaslike privaatheidsregulasies nakom."
+    },
+    "anonymization": {
+      "title": "Vlak van data-anonimisering",
+      "description": "Kies hoeveel data voor insameling geanonimiseer moet word.",
+      "options": {
+        "none": {
+          "title": "Geen anonimisering",
+          "description": "Samel data onveranderd in (word nie aanbeveel nie)."
+        },
+        "partial": {
+          "title": "Gedeeltelike anonimisering",
+          "description": "Verwyder persoonlik identifiseerbare inligting (PII) en behou korrelasie-ID’s."
+        },
+        "full": {
+          "title": "Volledige anonimisering",
+          "description": "Maksimum privaatheid, minimale korrelasie"
+        }
+      }
+    },
+    "compliance": {
+      "title": "Notas oor nakoming"
+    },
+    "privacy": {
+      "collectTitle": "Wat ons insamel",
+      "collectItems": {
+        "errors": "• Foutinligting (geen sensitiewe data nie)",
+        "performance": "• Prestasiemaatstawwe (bladsylaaitye, API-reaksietye)",
+        "usage": "• Gebruikspatrone (watter funksies gebruik word)",
+        "system": "• Stelselmaatstawwe (om infrastruktuur te optimaliseer)"
+      },
+      "excludeTitle": "Wat ons NIE insamel nie",
+      "excludeItems": {
+        "personalInfo": "• Persoonlike inligting (name, e-posadresse, adresse)",
+        "clientData": "• Kliëntdata of besigheidsinligting",
+        "passwords": "• Wagwoorde of stawingstekens",
+        "files": "• Lêerinhoud of dokumente"
+      }
+    },
+    "footer": {
+      "lastUpdated": "Laas bygewerk: {{value}}",
+      "updatedBy": " deur {{user}}"
+    },
+    "errors": {
+      "loadTenantTelemetrySettings": "Die huurder se telemetrie-instellings kon nie gelaai word nie.",
+      "loadSettings": "Die instellings kon nie gelaai word nie.",
+      "saveTelemetrySettings": "Die telemetrie-instellings kon nie gestoor word nie.",
+      "saveSettings": "Die instellings kon nie gestoor word nie."
+    }
+  },
+  "email": {
+    "loading": "Laai tans e-posinstellings...",
+    "error": "Fout: {{error}}",
+    "tabs": {
+      "inbound": "Inkomende e-pos",
+      "outbound": "Uitgaande e-pos"
+    },
+    "descriptions": {
+      "outbound": "Stel SMTP of die API op om e-posboodskappe vanaf u toepassing te stuur.",
+      "inbound": "Stel e-posverskaffers op om e-posboodskappe te ontvang en as ondersteuningskaartjies te verwerk."
+    },
+    "providerConfig": {
+      "title": "Opstelling van die e-posverskaffer",
+      "providerLabel": "E-posverskaffer",
+      "options": {
+        "smtp": "SMTP (tradisionele e-posbediener)",
+        "resend": "Resend (moderne API-diens)",
+        "microsoft": "Microsoft 365 (Microsoft Graph)"
+      },
+      "placeholder": "Kies e-posverskaffer",
+      "descriptions": {
+        "smtp": "Stel ’n tradisionele SMTP-e-posbediener op.",
+        "resend": "Stel die Resend-API op vir moderne e-posaflewering.",
+        "microsoft": "Stuur via die Microsoft 365-posbus wat deur OAuth gekoppel is en vir inkomende e-pos gebruik word."
+      },
+      "status": {
+        "provider": "Verskaffer: {{provider}}"
+      }
+    },
+    "smtp": {
+      "host": {
+        "label": "SMTP-gasheer",
+        "placeholder": "smtp.example.com"
+      },
+      "port": {
+        "label": "Poort",
+        "placeholder": "587"
+      },
+      "username": {
+        "label": "Gebruikersnaam",
+        "placeholder": "your-email@example.com"
+      },
+      "password": {
+        "label": "Wagwoord",
+        "placeholder": "Voer wagwoord in"
+      },
+      "fromAddress": {
+        "label": "Afstuuradres",
+        "placeholder": "noreply@example.com"
+      },
+      "authHint": "Laat die gebruikersnaam en wagwoord leeg as u herleibediener e-pos sonder stawing aanvaar.",
+      "security": {
+        "title": "Sekuriteit van die verbinding",
+        "secure": "Gebruik implisiete TLS (SSL wanneer die verbinding tot stand kom, gewoonlik op poort 465)",
+        "requireTls": "Vereis opgradering na STARTTLS (poorte 587 / 25)",
+        "verifyCert": "Verifieer bedienersertifikaat",
+        "verifyCertHint": "Deaktiveer dit slegs vir ’n vertroude herleibediener op u eie netwerk wat ’n selfondertekende sertifikaat gebruik."
+      }
+    },
+    "resend": {
+      "apiKey": {
+        "label": "API-sleutel vir Resend",
+        "placeholder": "re_xxxxxxxxxxxxxxxxxx",
+        "helpPrefix": "Kry u API-sleutel by"
+      },
+      "fromAddress": {
+        "label": "Afstuuradres",
+        "placeholder": "noreply@yourdomain.com",
+        "help": "Die adres moet aan ’n geverifieerde domein behoort. Gebruik die oortjie “Domeine” om pasgemaakte domeine by te voeg."
+      }
+    },
+    "microsoft": {
+      "mailbox": {
+        "label": "Posbus vir uitgaande e-pos",
+        "placeholder": "Kies ’n gekoppelde Microsoft 365-posbus",
+        "none": "Voeg eers ’n Microsoft 365-verskaffer op die oortjie “Inkomende e-pos” by en magtig die verskaffer.",
+        "help": "Microsoft Graph stuur boodskappe met hierdie posbus as afsender en stoor dit in “Sent Items”. Koppel bestaande posbusse weer om die Mail.Send-toestemming te verleen.",
+        "loadFailed": "Die Microsoft 365-posbusse kon nie gelaai word nie."
+      }
+    },
+    "domains": {
+      "verified": "Geverifieer",
+      "failed": "Misluk",
+      "pending": "Hangende",
+      "requiredDnsRecords": "Vereiste DNS-rekords:"
+    },
+    "general": {
+      "title": "Algemene instellings",
+      "trackingEnabled": "Aktiveer e-posnasporing",
+      "dailyLimit": "Daaglikse e-poslimiet"
+    },
+    "errors": {
+      "loadEmailSettings": "Die e-posinstellings kon nie gelaai word nie.",
+      "saveSettings": "Die instellings kon nie gestoor word nie.",
+      "addDomain": "Die domein kon nie bygevoeg word nie.",
+      "verifyDomain": "Die domein kon nie geverifieer word nie.",
+      "testOutbound": "Uitgaande e-pos kon nie getoets word nie."
+    },
+    "test": {
+      "title": "Toets uitgaande e-pos",
+      "description": "Stoor die huidige instellings en verifieer dan die verbinding met die verskaffer. Voer ’n adres in om ook ’n toetsboodskap te stuur.",
+      "recipientLabel": "Stuur toetsboodskap aan (opsioneel)",
+      "recipientPlaceholder": "you@example.com",
+      "run": "Toets verbinding",
+      "testing": "Toets tans..."
+    },
+    "senderIdentities": {
+      "ticket": {
+        "title": "Afsenderidentiteit vir e-pos oor ondersteuningskaartjies",
+        "description": "Antwoorde op e-pos oor ondersteuningskaartjies moet na hierdie adres terugkom sodat die stelsel dit by die regte ondersteuningskaartjie kan voeg. Gebruik ’n gekoppelde inkassie wat gereeld nagegaan word.",
+        "connectedInboxLabel": "Gekoppelde inkassie",
+        "connectedInboxHelp": "Met ’n gekoppelde inkassie bly kliënte se antwoorde deel van die gesprek op die ondersteuningskaartjie.",
+        "customAddressOption": "Gebruik ’n ander adres",
+        "addressLabel": "Afstuuradres",
+        "addressPlaceholder": "support@example.com",
+        "addressHelp": "Hierdie adres bepaal slegs waarheen antwoorde op e-pos oor ondersteuningskaartjies gestuur word.",
+        "nameLabel": "Afsender se vertoonnaam",
+        "namePlaceholder": "Ondersteuning",
+        "nameHelp": "Laat leeg om die naam van die gekoppelde posbus of die bord vir ondersteuningskaartjies te gebruik.",
+        "notConnectedWarning": "Hierdie adres is nie aan ’n inkassie gekoppel nie. Antwoorde oor ondersteuningskaartjies word dus moontlik nie ingelees nie.",
+        "microsoftMismatch": "Die e-posadres vir ondersteuningskaartjies moet met die gekose Microsoft 365-posbus ({{mailbox}}) ooreenstem."
+      },
+      "notification": {
+        "title": "Afsenderidentiteit vir alle ander e-pos",
+        "description": "Gebruik u handelsmerk vir portaaluitnodigings, wagwoordterugstellings, fakture, projekopdaterings en algemene kennisgewings sonder om die roetering van ondersteuningskaartjies te verander.",
+        "addressLabel": "Afstuuradres",
+        "addressPlaceholder": "notifications@example.com",
+        "addressHelp": "SMTP en Resend gebruik hierdie adres. Microsoft 365 gebruik die gekose posbus vir uitgaande e-pos.",
+        "nameLabel": "Afsender se vertoonnaam",
+        "namePlaceholder": "U maatskappy se naam",
+        "nameHelp": "Laat leeg om {{company}} outomaties te gebruik.",
+        "companyFallback": "u huurder se maatskappy"
+      },
+      "warningTitle": "Gaan die roetering van antwoorde na",
+      "errorTitle": "Korrigeer die afsenderidentiteit vir ondersteuningskaartjies",
+      "addresses": {
+        "title": "Afsenderadresse",
+        "description": "Skep adresse met vertoonname vir al u uitgaande e-pos."
+      },
+      "routing": {
+        "title": "Afsenderroetering",
+        "description": "Kies ’n afsender vir elke e-poskategorie.",
+        "default": "Verstek (alle ander e-pos)",
+        "useDefault": "Gebruik verstek",
+        "sender": "Afsender",
+        "displayName": "Vertoonnaam",
+        "boardSummary": "Bestuur die afsenders van e-pos oor ondersteuningskaartjies in elke bord se instellings.",
+        "ticket": "E-pos oor ondersteuningskaartjies",
+        "project": "E-pos oor projekte",
+        "billing": "E-pos oor rekeningadministrasie",
+        "sales": "E-pos oor verkope",
+        "scheduling": "E-pos oor skedulering",
+        "survey": "E-pos oor opnames",
+        "account": "E-pos oor rekeninge",
+        "general": "Algemene e-pos",
+        "noneProviderFrom": "Geen (gebruik die verskaffer se afstuuradres)",
+        "confirmSmtp": "Ek bevestig dat die SMTP-herleibediener hierdie afsenderadres aanvaar.",
+        "inboundReplyWarning": "Selfs as u die afstuuradres verander, gaan antwoorde steeds na die posbus wat vir inkomende e-pos opgestel is.",
+        "unknownBoard": "Onbekende bord"
+      },
+      "actions": {
+        "add": "Voeg afsender by",
+        "verify": "Verifieer",
+        "delete": "Skrap"
+      },
+      "fields": {
+        "address": "E-posadres",
+        "localPart": "Deel voor die @-teken",
+        "domain": "Geverifieerde domein",
+        "sendThrough": "Stuur via",
+        "displayName": "Vertoonnaam",
+        "displayNamePlaceholder": "Ondersteuningspan"
+      },
+      "smtpHelp": "U SMTP-herleibediener moet hierdie adres toelaat.",
+      "microsoftHelp": "Die gekoppelde posbus benodig die Exchange-toestemming “Send As” vir hierdie adres.",
+      "errors": {
+        "duplicateAddress": "Hierdie afsenderadres bestaan reeds.",
+        "saveFailed": "Die afsender kon nie bygevoeg word nie. Gaan die adres na en probeer weer.",
+        "duplicateRoute": "Daardie afsenderroete bestaan reeds.",
+        "saveRoutingFailed": "Die afsenderroetering kon nie gestoor word nie. Probeer asseblief weer."
+      },
+      "status": {
+        "unverified": "Ongeverifieer",
+        "verified": "Geverifieer",
+        "failed": "Misluk"
+      }
+    }
+  },
+  "microsoft365": {
+    "title": {
+      "microsoft": "Diagnostiek vir Microsoft 365",
+      "default": "Diagnostiek"
+    },
+    "description": "Voer ’n regstreekse Graph-toets uit om probleme met posbusse, vouers en toestemmings op te spoor. Die toets sluit die skep en skrap van ’n intekening in.",
+    "note": {
+      "label": "Let wel:",
+      "body": "Die diagnostiese toets sal ’n tydelike Microsoft Graph-intekening skep en dit dan skrap. As die skrapaksie misluk, sal u die intekening dalk handmatig in Microsoft 365 moet verwyder."
+    },
+    "labels": {
+      "provider": "Verskaffer:",
+      "mailbox": "Posbus:",
+      "overall": "Algehele uitslag:",
+      "resource": "Hulpbron: {{resource}}",
+      "recommendations": "Aanbevelings",
+      "error": "Fout"
+    },
+    "actions": {
+      "copySupportBundle": "Kopieer ondersteuningspakket",
+      "copied": "Gekopieer"
+    },
+    "states": {
+      "running": "Voer tans diagnostiese toetse uit...",
+      "diagnosticsFailed": "Die diagnostiese toetse het misluk.",
+      "callbackDiagnosticsCaptured": "Diagnostiese data is tydens die terugroep vasgelê ({{timestamp}})."
+    },
+    "statuses": {
+      "pass": "Geslaag",
+      "warn": "Waarskuwing",
+      "fail": "Misluk",
+      "skip": "Oorgeslaan"
+    }
+  },
+  "inboundDefaults": {
+    "loading": "Laai tans verstekinstellings vir ondersteuningskaartjies...",
+    "header": {
+      "title": "Verstekinstellings vir inkomende ondersteuningskaartjies",
+      "description": "Stel verstekwaardes op vir ondersteuningskaartjies wat uit e-pos geskep word."
+    },
+    "actions": {
+      "addDefaults": "Voeg verstekinstellings by"
+    },
+    "form": {
+      "editTitle": "Wysig verstekinstellings vir ondersteuningskaartjies",
+      "createTitle": "Skep verstekinstellings vir ondersteuningskaartjies",
+      "description": "Kies die verstekwaardes vir ondersteuningskaartjies wat uit inkomende e-pos geskep word."
+    },
+    "empty": {
+      "title": "Geen verstekinstellings vir ondersteuningskaartjies opgestel nie",
+      "description": "Skep u eerste opstelling om verstekwaardes te bepaal vir ondersteuningskaartjies wat uit e-pos geskep word."
+    },
+    "badges": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "priorityNotOnBoard": "Prioriteit is nie op hierdie bord nie"
+    },
+    "fields": {
+      "board": "Bord:",
+      "status": "Status:",
+      "priority": "Prioriteit:",
+      "enteredBy": "Ingevoer deur:"
+    },
+    "fallbacks": {
+      "notSet": "Nie ingestel nie",
+      "system": "Stelsel"
+    },
+    "menu": {
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "deleting": "Skrap tans…"
+    },
+    "help": {
+      "title": "Hoe dit werk",
+      "items": {
+        "providerReference": "• Elke e-posverskaffer kan na een stel verstekinstellings vir ondersteuningskaartjies verwys.",
+        "requiredValues": "• Wanneer ’n ondersteuningskaartjie uit ’n e-posboodskap geskep word, vul die stelsel die verpligte velde met hierdie verstekwaardes in.",
+        "systemCreator": "• As entered_by die waarde null het, verskyn “Stelsel” as skepper by stelselgegenereerde ondersteuningskaartjies.",
+        "scenarios": "• U kan verskillende verstekwaardes vir e-pos oor onder meer ondersteuning en rekeningadministrasie opstel."
+      }
+    },
+    "errors": {
+      "load": "Die verstekinstellings vir ondersteuningskaartjies kon nie gelaai word nie.",
+      "delete": "Die verstekinstellings vir ondersteuningskaartjies kon nie geskrap word nie."
+    }
+  },
+  "policyManagement": {
+    "targetTypes": {
+      "role": "Rol",
+      "team": "Span",
+      "user": "Gebruiker",
+      "apiKey": "API-sleutel"
+    },
+    "templateSummaries": {
+      "own": "rekords wat aan die betrokke identiteit behoort",
+      "assigned": "rekords wat aan die betrokke identiteit toegewys is",
+      "managed": "rekords wat aan bestuurde gebruikers behoort",
+      "ownOrAssigned": "rekords wat aan die betrokke identiteit behoort of toegewys is",
+      "ownOrManaged": "rekords wat aan die betrokke identiteit of aan bestuurde gebruikers behoort",
+      "sameClient": "rekords van dieselfde kliënt",
+      "clientPortfolio": "rekords in die betrokke identiteit se kliënteportefeulje",
+      "selectedClients": "rekords van die gekose kliënte",
+      "sameTeam": "rekords wat aan dieselfde span behoort",
+      "selectedBoards": "rekords op die gekose borde"
+    },
+    "constraintSummaries": {
+      "notSelfApprover": "die reël verhoed selfgoedkeuring",
+      "clientVisibleOnly": "die reël vereis dat die kliënt die rekords kan sien",
+      "hideSensitiveFields": "die reël verberg sensitiewe velde"
+    },
+    "dates": {
+      "unknown": "Onbekend"
+    },
+    "ruleSummary": {
+      "base": "Beperk “{{action}}” vir “{{resourceType}}” tot {{scope}}.",
+      "withConstraint": "Beperk “{{action}}” vir “{{resourceType}}” tot {{scope}} ({{constraint}})."
+    },
+    "upsell": {
+      "title": "Magtigingsbundels",
+      "description": "Gevorderde bestuur van magtigingsbundels is op die Pro-vlak beskikbaar. Gradeer op om herbruikbare bundels vir toegangsbeperking te bestuur."
+    },
+    "hero": {
+      "badge": "Pro-werkruimte",
+      "title": "Magtigingsbundels",
+      "subtitle": "Bestuur toegangsbeperkings in Pro op een plek met konsepweergawes, toewysings met ’n bepaalde omvang en veilige simulasies.",
+      "newBundle": "Nuwe bundel",
+      "addStarters": "Voeg beginbundels by",
+      "addingStarters": "Voeg tans beginbundels by..."
+    },
+    "metrics": {
+      "activeBundles": {
+        "title": "Aktiewe bundels",
+        "subtitle": "Herbruikbare bundels vir toegangsbeperking wat u nou kan toewys"
+      },
+      "activeAssignments": {
+        "title": "Aktiewe toewysings",
+        "subtitle": "Toewysings wat tans vir rolle, spanne, gebruikers en API-sleutels geld"
+      },
+      "starterBundles": {
+        "title": "Beginbundels",
+        "subtitle": "Vooraf ingestelde bundels wat op verwantskappe berus en wat u kan aanpas"
+      },
+      "archivedBundles": {
+        "title": "Geargiveerde bundels",
+        "subtitle": "Bundels wat uit gebruik geneem is en vir ouditdoeleindes en hergebruik bewaar word"
+      }
+    },
+    "library": {
+      "eyebrow": "Biblioteek",
+      "title": "Biblioteek van magtigingsbundels",
+      "description": "Bekyk die status van bundels, bestuur hul lewensiklus en maak ’n aparte werkruimte vir een bundel op ’n slag oop.",
+      "searchPlaceholder": "Soek bundels volgens naam of beskrywing",
+      "showArchived": "Wys geargiveerde bundels",
+      "columns": {
+        "bundle": "Bundel",
+        "status": "Status",
+        "type": "Tipe",
+        "assignments": "Toewysings",
+        "updated": "Bygewerk",
+        "actions": "Aksies"
+      },
+      "statusLabels": {
+        "active": "aktief",
+        "archived": "geargiveer"
+      },
+      "typeLabels": {
+        "system": "Stelsel",
+        "custom": "Pasgemaak"
+      },
+      "badges": {
+        "starter": "Beginbundel",
+        "closed": "Gesluit"
+      },
+      "descriptions": {
+        "systemStarter": "Beginbundel van die stelsel.",
+        "customBundle": "Pasgemaakte bundel vir toegangsbeperking wat aan rolle, spanne, gebruikers of API-sleutels toegewys kan word.",
+        "closed": "Gesluit: Die bundel weier alles wat dit nie uitdruklik noem nie."
+      },
+      "effectiveSummary": "Huidige bundelstatus: {{status}}. Aktiewe toewysings: {{count}}.",
+      "empty": "Geen magtigingsbundels gevind nie.",
+      "loading": "Laai tans magtigingsbundels...",
+      "actions": {
+        "openEditor": "Maak redigeerder oop",
+        "assignments": "Toewysings",
+        "simulator": "Simulator",
+        "clone": "Kloon",
+        "archive": "Argiveer",
+        "openMenu": "Maak kieslys oop"
+      }
+    },
+    "workspace": {
+      "updatedWithAssignments": "Bygewerk op {{date}} · Aktiewe toewysings: {{count}}",
+      "eyebrow": "Bundelwerkruimte",
+      "fallbackBundleName": "Gekose bundel",
+      "fallbackDescription": "Gebruik die konsepredigeerder, toewysingsbestuurder en simulator om toegangsbeperkings veilig te wysig en toe te pas.",
+      "tabs": {
+        "editor": "Konsepredigeerder",
+        "assignments": "Toewysings",
+        "simulator": "Simulator"
+      }
+    },
+    "editor": {
+      "header": "Bundelredigeerder",
+      "editingDraftPrefix": "U wysig die konsepweergawe van ",
+      "editingDraftSuffix": ". Wysigings bly in konsepvorm totdat u dit publiseer.",
+      "viewingPublishedPrefix": "U bekyk die gepubliseerde weergawe van ",
+      "viewingPublishedSuffix": ". Daar is tans geen aktiewe konsepweergawe nie.",
+      "publishDraft": "Publiseer konsep",
+      "publishing": "Publiseer tans...",
+      "publishedBadge": "Gepubliseer",
+      "loading": "Laai tans die konsepredigeerder...",
+      "revisionSummary": "Opsomming van wysigings: {{summary}}",
+      "ruleCount": "Reëls in die {{revisionType}}: {{count}}",
+      "revisionType": {
+        "draft": "konsep",
+        "published": "gepubliseerde weergawe"
+      },
+      "emptyRules": "Daar is nog geen reëls vir {{resource}} in die {{revisionType}} nie.",
+      "ruleForm": {
+        "addDraftTitle": "Voeg konsepreël by",
+        "editDraftTitle": "Wysig konsepreël",
+        "createDraftTitle": "Skep konsepreël",
+        "editPublishedTitle": "Wysig gepubliseerde reël as konsep",
+        "helperEditPublished": "Wanneer u stoor, skep die stelsel ’n nuwe konsepweergawe met u wysigings aan hierdie gepubliseerde reël.",
+        "helperCreateDraft": "Wanneer u stoor, skep die stelsel ’n nuwe konsepweergawe van hierdie bundel.",
+        "reset": "Stel terug",
+        "action": "Aksie",
+        "template": "Sjabloon",
+        "constraint": "Beperking (opsioneel)",
+        "constraintNone": "Geen",
+        "saveDraftRule": "Stoor konsepreël",
+        "addDraftRule": "Voeg konsepreël by",
+        "saveAsDraftChange": "Stoor as konsepwysiging",
+        "createDraftRule": "Skep konsepreël"
+      },
+      "rule": {
+        "edit": "Wysig",
+        "remove": "Verwyder",
+        "removeAsDraft": "Verwyder as konsepwysiging",
+        "removeDraftTooltip": "Verwyder hierdie konsepreël.",
+        "removePublishedTooltip": "Skep ’n nuwe konsepweergawe waarin hierdie gepubliseerde reël verwyder word.",
+        "selectedClientScopes": "Gekose kliënte vir hierdie reël",
+        "selectedBoardScopes": "Gekose borde vir hierdie reël",
+        "redactedFields": "Versteekte velde"
+      },
+      "scopes": {
+        "clientTitle": "Gekose kliënte vir hierdie reël",
+        "boardTitle": "Gekose borde vir hierdie reël",
+        "selectClient": "Kies kliënt",
+        "selectBoard": "Kies bord",
+        "addClientScope": "Voeg kliënt by",
+        "addBoardScope": "Voeg bord by",
+        "noClientScopes": "Nog geen kliënte by die reël gevoeg nie.",
+        "noBoardScopes": "Nog geen borde by die reël gevoeg nie.",
+        "remove": "Verwyder"
+      },
+      "redaction": {
+        "label": "Versteekte velde",
+        "placeholder": "internal_cost, margin",
+        "helper": "Voer die name in van die velde wat versteek moet word wanneer hierdie reël toegang toelaat. Skei die name met kommas."
+      },
+      "baseline": {
+        "title": "Geslote bundel",
+        "explanation": "’n Geslote bundel weier toegang tot elke rekordtipe en aksie wat dit nie noem nie. ’n Oop bundel beperk slegs die rekordtipes en aksies wat dit noem.",
+        "closedToggle": "Publiseer as gesluit",
+        "openBadge": "Oop",
+        "previewTitle": "Wat hierdie geslote bundel sal weier",
+        "previewIntro": "Gebruikers met hierdie bundel kry geen toegang tot hierdie rekordtipes en aksies nie omdat die bundel geen reëls daarvoor het nie.",
+        "previewNothing": "Die bundel noem elke rekordtipe en aksie en weier dus net wat sy eie reëls verbied.",
+        "deniedAll": "Alle aksies",
+        "deniedActions": "Geweier: {{actions}}"
+      }
+    },
+    "assignments": {
+      "header": "Toewysingsbestuurder",
+      "description": "Bekyk en bestuur die rolle, spanne, gebruikers en API-sleutels waarop hierdie bundel tans van toepassing is.",
+      "loading": "Laai tans toewysings...",
+      "addAssignment": "Voeg toewysing by",
+      "selectTargetPlaceholder": "Kies {{target}}",
+      "addButton": "Voeg toewysing by",
+      "adding": "Voeg tans by...",
+      "empty": "Daar is nog geen toewysings vir hierdie bundel nie.",
+      "groupEmpty": "Geen toewysings vir die teikentipe “{{target}}” nie.",
+      "statusActions": {
+        "disable": "Deaktiveer",
+        "enable": "Aktiveer"
+      },
+      "statusLabels": {
+        "active": "aktief",
+        "disabled": "gedeaktiveer"
+      }
+    },
+    "simulator": {
+      "header": "Toegangssimulator",
+      "description": "Gebruik ’n werklike identiteit en ’n bestaande rekord om te simuleer hoe die konsepweergawe en die gepubliseerde weergawe van die bundel toegang beheer.",
+      "inputTitle": "Simulasie-invoer",
+      "resource": "Hulpbron",
+      "action": "Aksie",
+      "principal": "Gebruiker",
+      "record": "Rekord",
+      "useSynthetic": "Gebruik ’n fiktiewe rekord",
+      "syntheticOwnerPlaceholder": "Eienaar se gebruikers-ID (opsioneel)",
+      "syntheticClientPlaceholder": "Kliënt (opsioneel)",
+      "syntheticBoardPlaceholder": "Bord-ID (opsioneel)",
+      "clientVisible": "Sigbaar vir die kliënt",
+      "run": "Voer simulasie uit",
+      "running": "Voer tans die simulasie uit...",
+      "resultTitle": "Simulasieresultaat",
+      "draftRevision": "Konsepweergawe",
+      "publishedRevision": "Gepubliseerde weergawe",
+      "allowed": "Toegelaat",
+      "denied": "Geweier",
+      "empty": "Voer ’n simulasie uit om te vergelyk hoe die konsepweergawe en die gepubliseerde weergawe werk.",
+      "explanations": {
+        "closedBaseline": "Toegang word geweier omdat die bundel gesluit is en geen reël vir “{{action}}” op “{{resource}}” het nie.",
+        "clientPortfolio": "Die portefeuljereël weier toegang omdat die rekord aan ’n kliënt buite hierdie gebruiker se kliënteportefeulje behoort.",
+        "createOutOfScope": "Die gebruiker mag nie “{{resource}}” vir hierdie kliënt skep nie omdat die kliënt buite die gebruiker se toegangsbestek val.",
+        "readRequired": "“{{action}}” op “{{resource}}” vereis ook leestoegang tot die rekord. Die leesreëls weier dié toegang.",
+        "templateDenied": "’n Reël in die bundel beperk “{{action}}” op “{{resource}}” tot rekords waarvoor hierdie gebruiker nie aan die vereistes voldoen nie.",
+        "clientVisibleOnly": "Die bundel laat “{{action}}” op “{{resource}}” slegs toe as die kliënt die rekord kan sien.",
+        "notSelfApprover": "Gebruikers kan nie hul eie rekords goedkeur nie.",
+        "rulesUnavailable": "Die bundel se reëls kon nie gelaai word nie. Toegang word dus geweier.",
+        "rbacDenied": "Die gebruiker se rol laat nie “{{action}}” op “{{resource}}” toe nie.",
+        "resolverTemplateDenied": "’n Ingeboude toegangsreël beperk “{{action}}” op “{{resource}}” tot rekords waarvoor hierdie gebruiker nie aan die vereistes voldoen nie.",
+        "resolverBoardScope": "Die rekord is op ’n bord waartoe hierdie gebruiker nie toegang het nie. Daarom word “{{action}}” op “{{resource}}” geweier.",
+        "resolverClientScope": "Die rekord behoort aan ’n ander kliënt as die een waarvoor hierdie gebruiker geregistreer is. Daarom word “{{action}}” op “{{resource}}” geweier."
+      }
+    },
+    "createDialog": {
+      "title": "Skep magtigingsbundel",
+      "cancel": "Kanselleer",
+      "create": "Skep bundel",
+      "creating": "Skep tans...",
+      "nameLabel": "Naam",
+      "namePlaceholder": "Finansiële beoordelaar – Wes",
+      "descriptionLabel": "Beskrywing",
+      "descriptionPlaceholder": "Herbruikbare bundel wat toegang vir ’n spesifieke span, kliëntegroep of werkvloei beperk."
+    },
+    "clone": {
+      "copySuffix": "Kopie van {{name}}"
+    },
+    "errors": {
+      "loadBundles": "Die bundels kon nie gelaai word nie.",
+      "loadEditor": "Die bundelredigeerder kon nie gelaai word nie.",
+      "loadAssignments": "Die bundel se toewysings kon nie gelaai word nie.",
+      "cloneBundle": "Die bundel kon nie gekloon word nie.",
+      "archiveBundle": "Die bundel kon nie geargiveer word nie.",
+      "seedStarters": "Die beginbundels kon nie bygevoeg word nie.",
+      "bundleNameRequired": "’n Bundelnaam word vereis.",
+      "createBundle": "Die bundel kon nie geskep word nie.",
+      "publishDraft": "Die konsepweergawe van die bundel kon nie gepubliseer word nie.",
+      "selectTemplate": "Kies ’n sjabloon voordat u ’n reël stoor.",
+      "selectClientRequired": "Voeg minstens een van die gekose kliënte by voordat u hierdie reël stoor.",
+      "selectBoardRequired": "Voeg minstens een van die gekose borde by voordat u hierdie reël stoor.",
+      "redactedFieldRequired": "Voordat u hierdie reël stoor, moet u minstens een veld invoer wat versteek moet word.",
+      "saveRule": "Die konsepreël kon nie gestoor word nie.",
+      "removeRule": "Die reël kon nie verwyder word nie.",
+      "selectTarget": "Kies ’n teiken voordat u ’n toewysing byvoeg.",
+      "addAssignment": "Die toewysing kon nie bygevoeg word nie.",
+      "updateAssignmentStatus": "Die status van die toewysing kon nie bygewerk word nie.",
+      "selectPrincipal": "Kies ’n identiteit voordat u die simulasie uitvoer.",
+      "selectRecord": "Kies ’n rekord voordat u die simulasie uitvoer.",
+      "runSimulation": "Die simulasie kon nie uitgevoer word nie.",
+      "simulator": {
+        "unsupportedAction": "Die simulator kan slegs die aksies “Lees”, “Skep”, “Werk by”, “Skrap” en “Keur goed” toets. Kies een van dié aksies en probeer weer.",
+        "unsupportedResource": "Hierdie rekordtipe is nog nie in die simulator beskikbaar nie. Kies ’n ondersteunde rekordtipe en probeer weer.",
+        "clientTicketNotSupported": "Die simulator kan nog nie kliëntgebruikers se toegang tot ondersteuningskaartjies toets nie omdat dit nie die sigbaarheid van borde vir ondersteuningskaartjies in ag neem nie. Probeer ’n interne gebruiker of gaan die kliënt se toegang tot ondersteuningskaartjies in die toepassing na.",
+        "syntheticRecordRequired": "Daar is geen gestoorde rekords van hierdie tipe om uit te kies nie. Gebruik ’n fiktiewe rekord en probeer weer."
+      },
+      "saveBaseline": "Die bundel se oop of geslote status kon nie verander word nie."
+    },
+    "resourceTypes": {
+      "ticket": "Ondersteuningskaartjies",
+      "document": "Dokumente",
+      "time_entry": "Tyd",
+      "project": "Projekte",
+      "asset": "Bates",
+      "billing": "Rekeningadministrasie",
+      "tag": "Etikette",
+      "client": "Kliënte",
+      "contact": "Kontakpersone",
+      "interaction": "Interaksies",
+      "schedule_entry": "Skedule-inskrywings"
+    },
+    "actions": {
+      "read": "Lees",
+      "create": "Skep",
+      "update": "Werk by",
+      "delete": "Skrap",
+      "approve": "Keur goed"
+    },
+    "portfolio": {
+      "title": "Kliënteportefeulje",
+      "description": "Die kliënte vir wie hierdie gebruiker werk. Bundels met ’n reël vir die kliënteportefeulje beperk die gebruiker se toegang tot hierdie kliënte.",
+      "addClient": "Voeg ’n kliënt by",
+      "loading": "Laai tans die kliënteportefeulje...",
+      "empty": "Geen kliënte nie. ’n Gebruiker met ’n leë portefeulje kry geen toegang tot enigiets wat onder ’n kliënteportefeuljereël val nie.",
+      "removeClient": "Verwyder {{client}}",
+      "save": "Stoor portefeulje",
+      "saved": "Kliënteportefeulje gestoor.",
+      "errors": {
+        "load": "Die kliënteportefeulje kon nie gelaai word nie.",
+        "lookup": "Die kliënt kon nie opgesoek word nie.",
+        "save": "Die kliënteportefeulje kon nie gestoor word nie."
+      }
+    }
+  },
+  "emailLogs": {
+    "page": {
+      "title": "E-poslogboeke",
+      "description": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op."
+    },
+    "metrics": {
+      "totalSent": "Totaal gestuur",
+      "failedRate": "Mislukkingskoers",
+      "today": "Vandag"
+    },
+    "filters": {
+      "startDate": "Begindatum",
+      "endDate": "Einddatum",
+      "status": "Status",
+      "recipient": "Ontvanger",
+      "recipientPlaceholder": "Soek e-posadres…",
+      "ticket": "Ondersteuningskaartjie",
+      "ticketPlaceholder": "Voer nommer in…",
+      "statusOptions": {
+        "all": "Alles",
+        "sent": "Gestuur",
+        "failed": "Misluk"
+      }
+    },
+    "table": {
+      "time": "Tyd",
+      "ticket": "Ondersteuningskaartjie",
+      "recipient": "Ontvanger",
+      "subject": "Onderwerp",
+      "status": "Status"
+    },
+    "loading": "Laai tans…",
+    "results_one": "{{count}} resultaat",
+    "results_other": "{{count}} resultate",
+    "refresh": "Verfris",
+    "close": "Sluit",
+    "detail": {
+      "title": "Besonderhede van die e-poslogboekinskrywing",
+      "noSubject": "Geen onderwerp",
+      "sentAt": "Versendingsdatum en -tyd",
+      "status": "Status",
+      "provider": "Verskaffer",
+      "messageId": "Boodskap-ID",
+      "to": "Aan",
+      "from": "Van",
+      "error": "Fout",
+      "metadata": "Metadata"
+    }
+  },
+  "gmailDiagnostics": {
+    "title": "Diagnostiek vir Gmail-aflewering",
+    "description": "Gaan die Pub/Sub-onderwerp en sy toestemmings, die eindpunt en OIDC-teiken vir stootkennisgewings en die Gmail-monitering na. Kyk ook wanneer die laaste stootkennisgewing ontvang is.",
+    "labels": {
+      "provider": "Verskaffer:",
+      "mailbox": "Posbus:",
+      "overall": "Algehele uitslag:",
+      "recommendations": "Aanbevelings",
+      "error": "Fout"
+    },
+    "audienceMismatch": {
+      "title": "Die OIDC-teiken vir stootkennisgewings stem nie met hierdie instansie se webhook-URL ooreen nie",
+      "expected": "Verwag:",
+      "actual": "Google gebruik:"
+    },
+    "actions": {
+      "copySupportBundle": "Kopieer ondersteuningspakket",
+      "copied": "Gekopieer"
+    },
+    "states": {
+      "running": "Voer tans diagnostiese toetse uit...",
+      "diagnosticsFailed": "Die diagnostiese toetse het misluk."
+    },
+    "statuses": {
+      "pass": "Geslaag",
+      "warn": "Waarskuwing",
+      "fail": "Misluk",
+      "skip": "Oorgeslaan"
+    }
+  },
+  "outboundDiagnostics": {
+    "title": "Diagnostiek vir uitgaande e-pos",
+    "description": "Gaan die gestoorde instellings vir uitgaande e-pos aan die hand van die verskaffer se kontrolelys na. Die stelsel stuur slegs ’n boodskap as u die versendingsopsie hieronder uitdruklik aktiveer.",
+    "unsavedNotice": "Wysigings op hierdie skerm wat nog nie gestoor is nie, word uitgesluit. Stoor die instellings voordat u die diagnostiese toetse uitvoer.",
+    "states": {
+      "running": "Voer tans diagnostiese toetse uit...",
+      "failed": "Die diagnostiese toetse het misluk.",
+      "copyFailed": "Die ondersteuningspakket kon nie gekopieer word nie. Gebruik “Laai af” om dit as ’n lêer te stoor.",
+      "checking": "Gaan tans e-posinstellings na…"
+    },
+    "actions": {
+      "retry": "Probeer weer",
+      "rerun": "Voer weer uit",
+      "copyBundle": "Kopieer ondersteuningspakket",
+      "copied": "Gekopieer",
+      "downloadBundle": "Laai af"
+    },
+    "labels": {
+      "overall": "Algehele uitslag:",
+      "provider": "Verskaffer:",
+      "effectiveSender": "Afsender wat gebruik word:",
+      "authorizedUser": "Gemagtigde gebruiker:",
+      "mailboxRoute": "Posbusroete:",
+      "recommendations": "Aanbevelings",
+      "error": "Fout",
+      "redacted": "Posbusidentifiseerders word by verstek versteek wanneer u data vir ondersteuning uitvoer."
+    },
+    "statuses": {
+      "pass": "Geslaag",
+      "warn": "Waarskuwing",
+      "fail": "Misluk",
+      "skip": "Oorgeslaan"
+    },
+    "liveSend": {
+      "label": "Stuur een toetsboodskap (werklike versending)",
+      "permissionHelp": "Stuur ’n toetsboodskap per e-pos om te bevestig dat hierdie rekening e-pos vanuit die gekose posbus kan stuur.",
+      "recipient": "Ontvanger",
+      "run": "Toets en stuur boodskap",
+      "invalidRecipient": "Voer ’n geldige e-posadres vir die ontvanger in.",
+      "enableTest": "Stuur ’n toetsboodskap per e-pos",
+      "sendTo": "Stuur aan",
+      "sendTest": "Stuur toetsboodskap",
+      "sending": "Stuur tans die toetsboodskap…",
+      "unconfirmed": "Ons kon nie bevestig of die toetsboodskap gestuur is nie. Gaan die ontvanger se inkassie na voordat u weer probeer."
+    },
+    "introduction": "Gaan u gestoorde e-posinstellings na. U kan ook ’n toetsboodskap per e-pos stuur.",
+    "checkStatus": {
+      "pass": "Geslaag",
+      "warn": "Verg aandag",
+      "fail": "Misluk",
+      "skip": "Nie nagegaan nie"
+    },
+    "result": {
+      "pass": "Opstellingstoetse geslaag",
+      "warn": "Sommige toetse kon nie voltooi word nie",
+      "fail": "’n E-postoets het misluk",
+      "skip": "Sommige toetse kon nie voltooi word nie"
+    },
+    "noTestSent": "Geen e-pos is tydens hierdie toetse gestuur nie.",
+    "emailService": "E-posdiens",
+    "sender": "Van",
+    "connectedAccount": "Gekoppelde rekening",
+    "checkAgain": "Gaan weer na",
+    "nextSteps": "Volgende stappe",
+    "limitedChecksHelp": "Sommige rekeninginligting was nie vir hierdie toetse beskikbaar nie. Stuur ’n toetsboodskap per e-pos om te kyk of versending werk.",
+    "sentItemsHelp": "Die vouer “Sent Items” kon nie nagegaan word nie. Kyk ná die versending van ’n toetsboodskap of ’n kopie in die afstuurposbus se vouer “Sent Items” verskyn.",
+    "copyReport": "Kopieer verslag",
+    "downloadReport": "Laai verslag af",
+    "copyConfirmed": "Verslag na die knipbord gekopieer.",
+    "copyReportFailed": "Die verslag kon nie gekopieer word nie. Gebruik “Laai verslag af” om dit as ’n lêer te stoor.",
+    "shareHelp": "Deel hierdie verslag met die ondersteuningspan. E-posadresse en rekeningidentifiseerders is versteek.",
+    "technicalDetails": "Tegniese besonderhede vir die ondersteuningspan"
+  },
+  "integrations": {
+    "entra": {
+      "diagnostics": {
+        "title": "Entra-diagnostiek",
+        "description": "Gaan die Entra-verbinding, vennootstawing, opsporing en die werking van sinchronisasie na sonder om enige data te verander.",
+        "run": "Voer diagnostiese toetse uit",
+        "labels": {
+          "overall": "Algehele uitslag",
+          "connectionType": "Verbinding",
+          "status": "Status",
+          "mappedClients": "Gekarteerde kliënte",
+          "managedTenants": "Bestuurde huurders",
+          "recommendations": "Aanbevelings",
+          "blockedBy": "Geblokkeer deur",
+          "error": "Fout",
+          "readiness": "Gereedheid vir toegang"
+        },
+        "statuses": {
+          "pass": "Geslaag",
+          "warn": "Waarskuwing",
+          "fail": "Misluk",
+          "skip": "Oorgeslaan",
+          "info": "Inligting"
+        },
+        "steps": {
+          "edition_tier_rbac": "Uitgawe, vlak en gereedheid vir toegang",
+          "connection_row": "Aktiewe Entra-verbinding",
+          "app_registration_binding": "Koppeling aan Microsoft-toepassingsregistrasie",
+          "client_secret_present": "Kliëntgeheim vir toepassingsregistrasie",
+          "expected_app_registration_values": "Verwagte waardes vir toepassingsregistrasie",
+          "sync_worker_and_schedule": "Werkproses en skedule vir sinchronisasie",
+          "token_set_present": "Gestoorde Direct OAuth-tekens",
+          "token_refresh": "Verfris die vennoot se toegangsteken",
+          "token_claims": "Dekodeer die aansprake en toegangsregte in die toegangsteken",
+          "graph_me": "Basistoets vir Microsoft Graph /me",
+          "managed_tenants_endpoint": "Bereikbaarheid van die eindpunt vir bestuurde huurders",
+          "managed_tenants_count": "Opsporing van bestuurde huurders",
+          "mappings_vs_discovery": "Bevestigde karterings teenoor regstreekse opsporing",
+          "cipp_credentials_present": "CIPP-aanmeldbesonderhede",
+          "cipp_reachable": "Bereikbaarheid van die CIPP-API",
+          "cipp_auth": "Aanmeldbesonderhede vir die CIPP-API",
+          "cipp_tenant_list": "CIPP-huurderlys",
+          "cipp_mappings_vs_list": "Bevestigde karterings teenoor die CIPP-huurderlys",
+          "last_runs": "Onlangse sinchronisasie-uitvoerings",
+          "per_tenant_last_result": "Resultaat van die jongste sinchronisasie per huurder",
+          "reconciliation_queue": "Versoeningswaglys",
+          "tenant_token_mint": "Skep ’n teken vir die kliënt se huurder",
+          "users_read": "Lees gebruikers uit die gids",
+          "groups_read": "Lees groepe uit die gids",
+          "entitlement_group_resolves": "Identifiseer die toegangsregtegroep",
+          "user_yield_preview": "Voorskou van gebruikersgetalle ná filtrering",
+          "per_tenant_users": "CIPP-gebruikers per huurder",
+          "cipp_token_mint": "Skep ’n teken vir die CIPP-API"
+        },
+        "readiness": {
+          "authenticated": "Aangemeld",
+          "notClientPortal": "Nie ’n gebruiker van die kliënteportaal nie",
+          "edition": "Enterprise Edition",
+          "integrationsTier": "Vlak vir integrasies",
+          "entraSyncTier": "Vlak vir Entra sync (Pro)",
+          "systemSettingsRead": "Leestoegang tot system_settings"
+        },
+        "states": {
+          "running": "Voer tans diagnostiese toetse uit..."
+        },
+        "errors": {
+          "failed": "Die diagnostiese toetse het misluk.",
+          "clientFailed": "Die diagnostiese toetse vir die kliënt het misluk."
+        },
+        "actions": {
+          "copySupportBundle": "Kopieer ondersteuningspakket",
+          "copied": "Gekopieer",
+          "downloadJson": "Laai JSON af",
+          "copy": "Kopieer",
+          "open": "Maak oop",
+          "open_url": "Maak oop",
+          "navigate": "Gaan na",
+          "goToStep": "Gaan na stap",
+          "includeIdentifiers": "Sluit identifiseerders by uitvoer in"
+        },
+        "clients": {
+          "title": "Diagnostiek vir gekose kliënte",
+          "selectedCount": "{{count}} gekies",
+          "yieldToggle": "Wys gebruikersgetalle ná filtrering (verg meer hulpbronne)",
+          "run": "Voer kliëntdiagnostiek uit",
+          "progress": "{{completed}} van {{total}} voltooi",
+          "confirmTitle": "Wil u diagnostiese toetse vir baie kliënte uitvoer?",
+          "confirmMessage": "Vir elk van die {{count}} gekose kliënte word ’n teken uitgereik en ’n paar versoeke aan Graph gerig.",
+          "confirmRun": "Voer uit",
+          "unavailableName": "Naam nie beskikbaar nie",
+          "selectAll": "Kies alles",
+          "clear": "Maak seleksie skoon",
+          "categories": {
+            "ok": "OK",
+            "need_consent": "Toestemming vereis",
+            "conditional_access": "Conditional Access",
+            "missing_role": "Rol ontbreek",
+            "other": "Ander"
+          },
+          "details": {
+            "latestSyncFailure": "Jongste mislukte sinchronisasie",
+            "completeYes": "Voltooi: ja",
+            "completeNo": "Voltooi: nee"
+          },
+          "columns": {
+            "client": "Kliënt",
+            "tenant": "Huurder",
+            "status": "Status",
+            "remedy": "Oplossing",
+            "complete": "Voltooi",
+            "details": "Besonderhede"
+          },
+          "complete": "Voltooi",
+          "partial": "Gedeeltelik",
+          "partialRun": "(gedeeltelik)"
+        },
+        "remedies": {
+          "connectEntra": "Koppel Microsoft Entra onder Instellings > Integrasies > Entra.",
+          "selectAppRegistration": "Kies ’n Microsoft-toepassingsregistrasie vir Entra en koppel dan weer.",
+          "selectExistingApp": "Die gekoppelde Microsoft-toepassing bestaan nie meer nie. Kies ’n bestaande toepassingsregistrasie en koppel dan weer.",
+          "chooseAnotherApp": "Die gekoppelde Microsoft-toepassingsregistrasie is geargiveer. Kies ’n ander toepassingsregistrasie en koppel dan weer.",
+          "addEntraCapability": "Wysig die toepassingsregistrasie onder Instellings > Integrasies > Microsoft en aktiveer die Entra-funksie.",
+          "secretExpiryUnknown": "Die vervaldatum van die kliëntgeheim is onbekend. Microsoft se kliëntgeheime verval ná 6 tot 24 maande. Vervang dit volgens skedule in Azure.",
+          "clientSecretMissing": "Die kliëntgeheim vir die toepassingsregistrasie ontbreek of is leeg. Vervang die geheim in Azure en werk die toepassingsregistrasie onder Instellings > Integrasies > Microsoft by.",
+          "entraAccessDenied": "Toegang tot Entra-diagnostiek word vir hierdie gebruiker of werkruimte geweier.",
+          "temporalUnreachable": "Die koppelvlak van Temporal kon nie bereik word nie. Outomatiese sinchronisasie kan eers plaasvind wanneer die koppelvlak beskikbaar is.",
+          "temporalNoWorkers": "Temporal is bereikbaar, maar geen werkproses gaan die Entra-taakwaglys na nie. Geskeduleerde sinchronisasies sal nie verwerk word nie.",
+          "syncDisabled": "Outomatiese Entra-sinchronisasie is vir hierdie werkruimte gedeaktiveer.",
+          "scheduleLookupFailed": "Die Temporal-skedule kon nie nagegaan word nie. Verifieer die Temporal-toestemmings en die verbinding met Temporal.",
+          "scheduleMissing": "Outomatiese sinchronisasie is geaktiveer, maar geen Temporal-skedule is gevind nie. Stoor die skedule om dit toe te pas.",
+          "scheduleIntervalMismatch": "Die interval op die Temporal-skedule ({{interval}} min) stem nie met die gestoorde instelling ({{configured}} min) ooreen nie. Stoor die skedule om die intervalle te laat ooreenstem.",
+          "reconnectEntra": "Daar is geen gestoorde verfrissingsteken nie. Koppel Microsoft Entra weer.",
+          "noManagedTenants": "Geen bestuurde huurders is teruggestuur nie. Die vennoot moet die aanboordneming by Microsoft 365 Lighthouse voltooi het en aktiewe GDAP-verhoudings hê.",
+          "mappedTenantMissing": "Die gekarteerde huurder “{{client}}” is nie tydens opsporing gevind nie. Die GDAP-verhouding het dalk verval of is moontlik beëindig.",
+          "mappingsLookupFailed": "Die bevestigde huurderkarterings kon nie gelees word nie. Voer die diagnostiese toetse weer uit. As die probleem voortduur, gaan die huurderkarterings na.",
+          "cippCredentialsMissing": "Die URL en aanmeldbesonderhede vir die CIPP-API word vereis. Stel dit op die oortjie “Verbinding” op.",
+          "cippAuthRejected": "CIPP het die ou API-sleutel verwerp. Koppel weer met ’n CIPP-API-kliënt op die oortjie “Verbinding” (skep een onder CIPP > Integrations > CIPP-API).",
+          "cippEmptyTenantList": "CIPP het geen huurders teruggestuur nie. Gaan die sigbaarheid van kliënte en die opstelling in CIPP na.",
+          "cippUnreachable": "CIPP kon nie bereik word nie. Verifieer die basis-URL, DNS/TLS en uitgaande verbindings.",
+          "cippPerTenantFailed": "CIPP kon nie hierdie huurder se gids lees nie.",
+          "consecutiveSyncFailures": "Die laaste twee sinchronisasies is nie suksesvol voltooi nie. Gaan die sinchronisasiegeskiedenis en die foute per huurder na.",
+          "reconciliationOpenItems": "Items wat op hersiening wag: {{count}}. Onduidelike passings word nooit outomaties gekoppel nie.",
+          "customerConsentRequired": "Die toepassing vereis administrateurstoestemming in hierdie kliënt se huurder. Dit sal nie help om die vennoot weer te koppel nie. Maak die toestemmingskakel oop en verleen toestemming as die kliënt se administrateur.",
+          "entitlementGroupNotSecurity": "Die gekose toegangsregtegroep is nie ’n sekuriteitsgroep nie. Die lidmaatskapvereiste kan dus moontlik nie afgedwing word nie.",
+          "entitlementGroupMissing": "Die gekose toegangsregtegroep bestaan nie meer in hierdie kliënt se huurder nie.",
+          "allUsersExcluded": "Die huidige filterreëls het alle gebruikers in hierdie gids uitgesluit. Sinchronisasie sou dus geen kontakpersone skep nie.",
+          "yieldTruncated": "Die gids is so groot dat die voorskou nie voltooi kon word nie. Die getalle is minimumwaardes en dek slegs ’n deel van die gids.",
+          "yieldFailed": "Die gebruikersgetalle vir die voorskou kon nie bereken word nie.",
+          "missingScope": "{{scope}} ontbreek in die teken. Verleen administrateurstoestemming en koppel Microsoft Entra dan weer.",
+          "appClientIdMismatch": "Die teken is vir ’n ander toepassing uitgereik as die een in die gekoppelde toepassingsregistrasie. Koppel Microsoft Entra weer met die regte toepassing.",
+          "client_secret_invalid": "Microsoft het die toepassing se aanmeldbesonderhede verwerp (invalid_client / AADSTS7000222). Vervang die kliëntgeheim in Azure, werk die Microsoft-toepassingsregistrasie onder Instellings > Integrasies > Microsoft by en koppel dan weer.",
+          "app_not_found": "Microsoft kon nie die toepassing vind nie (AADSTS700016). Verifieer die gekoppelde kliënt-ID en maak seker dat die toepassing veelvuldige huurders ondersteun.",
+          "partner_consent_required": "Administrateurstoestemming in die vennoot se huurder ontbreek (AADSTS65001 / consent_required). Verleen administrateurstoestemming vir die toepassing in die vennoot se huurder en koppel dan weer.",
+          "conditional_access": "Conditional Access het die versoek geblokkeer (AADSTS50076/AADSTS50079). Die rekening waarmee u koppel, moet die beleid vir MFA en toestelvoldoening nakom.",
+          "refresh_token_invalid": "Die magtiging om die teken te verfris, het verval of is herroep. Koppel Microsoft Entra weer om ’n nuwe verfrissingsteken te laat uitreik.",
+          "tenant_not_found": "Microsoft kon nie die huurder identifiseer nie (AADSTS90002). Verifieer die huurder-ID in die verbinding of kartering.",
+          "account_not_allowed": "Die rekening waarmee u koppel, word nie in die huurder toegelaat nie (AADSTS50020). Maak seker dat die rekening toegang het of ’n gasrekening is.",
+          "network_unreachable": "Microsoft Graph kon nie bereik word nie. Gaan die uitgaande verbindings, DNS en TLS-vertrouensinstellings na.",
+          "token_rejected": "Microsoft het die teken verwerp (401). Koppel Microsoft Entra weer of verifieer die kliënt se toestemming.",
+          "forbidden": "Microsoft Graph het 403 (Forbidden) teruggestuur. Verifieer die gedelegeerde toestemmings, die verleende toestemming en die roltoewysings.",
+          "request_failed": "Die versoek aan Microsoft het misluk. Vou die stap oop om die foutkode en korrelasie-ID te sien.",
+          "customer_directory_role_missing": "Microsoft Graph het leestoegang tot die kliënt se gids geweier (403). Die gedelegeerde rekening benodig ’n rol met leestoegang tot die gids in hierdie kliënt se huurder. Só ’n rol (byvoorbeeld Directory Readers) word gewoonlik via GDAP toegewys.",
+          "managedTenantsEndpointFault": "Graph het die managedTenants-versoek verwerp. Die fout lê by Alga se eindpunt. Kontak die ondersteuningspan en verskaf die versoek-ID.",
+          "cippHttpError": "CIPP het by elke eindpunt vir huurderlyste met HTTP {{status}} geantwoord. CIPP kon nie die lys verskaf nie. Dit beteken nie dat die huurderlys leeg is nie.",
+          "cippInvalidPayload": "CIPP se antwoord was nie ’n huurderlys nie. Verifieer die weergawe en eindpunt van die CIPP-API.",
+          "schedulePaused": "Outomatiese sinchronisasie is geaktiveer, maar die Temporal-skedule is onderbreek. Geen sinchronisasie sal begin nie.",
+          "temporalWorkerUnknown": "Temporal is bereikbaar, maar daar is geen inligting oor werkprosesse wat die waglys nagaan nie. Die beskikbaarheid van werkprosesse kon dus nie bevestig word nie.",
+          "managedTenantConsentMissing": "Microsoft het die aanmelding aanvaar, maar toegang tot die lys van bestuurde huurders geweier. Iemand met die rol “Global Administrator” moet administrateurstoestemming vir die aangevraagde toegangsregte verleen."
+        },
+        "connectionStatuses": {
+          "connected": "Gekoppel",
+          "disconnected": "Ontkoppel",
+          "validation_failed": "Validering het misluk"
+        }
+      }
+    }
+  }
+}

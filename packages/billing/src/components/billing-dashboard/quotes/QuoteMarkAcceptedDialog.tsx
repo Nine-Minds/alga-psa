@@ -34,7 +34,7 @@ const QuoteMarkAcceptedDialog: React.FC<QuoteMarkAcceptedDialogProps> = ({
       id="quote-mark-accepted-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quoteForm.dialogs.markAccepted.title', { defaultValue: 'Mark Quote as Accepted' })}
+      title={t('quoteForm.dialogs.markAccepted.title', { defaultValue: 'Mark quote as accepted' })}
       footer={(
         <div className="flex justify-end space-x-2">
           <Button id="quote-mark-accepted-cancel" variant="outline" onClick={onClose} disabled={isWorking}>

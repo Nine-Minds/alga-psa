@@ -9,7 +9,7 @@
   "onHold": "En pause",
   "timeline": "Chronologie",
   "milestones": "Jalons",
-  "phasesAndTasks": "Phases et Tâches",
+  "phasesAndTasks": "Phases et tâches",
   "kanbanView": "Kanban",
   "listView": "Liste",
   "ganttView": "Chronologie",
@@ -62,11 +62,9 @@
     "endDate": "Date de fin",
     "endDatePlaceholder": "Date de fin",
     "cancelEditing": "Annuler la modification",
-    "saveChanges": "Enregistrer les modifications",
     "editPhase": "Modifier la phase",
     "deletePhase": "Supprimer la phase",
     "cancel": "Annuler",
-    "save": "Enregistrer",
     "taskCount_other": "{{count}} tâches",
     "startLabel": "Début",
     "dueLabel": "Échéance",
@@ -187,18 +185,17 @@
     "updateError": "Échec de la mise à jour du projet",
     "unsavedTitle": "Modifications non enregistrées",
     "unsavedMessage": "Vous avez des modifications non enregistrées. Voulez-vous vraiment annuler ?",
-    "saveTitle": "Enregistrer les modifications",
     "saveMessage": "Voulez-vous enregistrer vos modifications et fermer le panneau ?",
     "continueEditing": "Continuer la modification",
     "discardChanges": "Ignorer les modifications",
     "saveAndClose": "Enregistrer et fermer",
-    "saving": "Enregistrement...",
     "serviceLabel": "Service par défaut (pour les saisies de temps)",
     "noService": "Aucun service",
     "servicePlaceholder": "Sélectionner un service par défaut",
     "serviceHelp": "Utilisé pour les saisies de temps de ce projet lorsque ni la tâche ni sa phase ne définit de service."
   },
   "projectDetail": {
+    "permissionDenied": "Vous n'avez pas la permission d'afficher ce projet.",
     "allAgents": "Tous les agents",
     "primaryAssigneeOnly": "Afficher uniquement les tâches où l’agent sélectionné est l’assigné principal",
     "taskType": "Type de tâche",
@@ -260,8 +257,6 @@
     "moveTaskFailed": "Échec du déplacement de la tâche. Veuillez réessayer.",
     "loading": "Chargement...",
     "loadingListView": "Chargement de la vue liste...",
-    "importSuccess": "{{phases}} phases et {{tasks}} tâches importées",
-    "importFailed": "Échec de l'import : {{error}}",
     "completionSummary": "{{completed}} / {{total}} terminées",
     "selectedPhaseCompletionHelp": "Affiche le pourcentage de tâches terminées uniquement pour la phase sélectionnée « {{phaseName}} »",
     "showStickyStatusNames": "Afficher les noms de statut figés",
@@ -318,7 +313,28 @@
     "timeline": "Chronologie",
     "loadingTimeline": "Chargement de la chronologie...",
     "bulkTagsSuccess_few": "Étiquettes ajoutées à {{count}} tâches",
-    "bulkTagsSuccess_many": "Étiquettes ajoutées à {{count}} tâches"
+    "bulkTagsSuccess_many": "Étiquettes ajoutées à {{count}} tâches",
+    "tasksLoadFailed": "Impossible de charger les tâches du projet",
+    "checklistLabel": "Liste de contrôle :",
+    "phasesLoadFailed": "Impossible de charger les phases du projet",
+    "taskMoveFailed": "Échec du déplacement de la tâche",
+    "initialDataLoadFailed": "Échec du chargement des données initiales",
+    "phaseTasksLoadFailed": "Échec du chargement des tâches de la phase sélectionnée",
+    "taskLoadFailed": "Échec du chargement de la tâche",
+    "tasksMoveFailed": "Échec du déplacement des tâches",
+    "phaseReorderFailed": "Échec du réordonnancement de la phase",
+    "taskAddFailed": "Impossible d’ajouter la nouvelle tâche. Veuillez réessayer.",
+    "taskUpdateFailed": "Impossible de mettre à jour la tâche",
+    "taskAssigneeUpdateFailed": "Impossible de mettre à jour la personne affectée à la tâche. Veuillez réessayer.",
+    "taskUpdateFailedRetry": "Impossible de mettre à jour la tâche. Veuillez réessayer.",
+    "dependencyAddFailed": "Impossible d’ajouter la dépendance. Veuillez réessayer.",
+    "dependencyRemoveFailed": "Impossible de supprimer la dépendance. Veuillez réessayer.",
+    "phaseUpdateFailed": "Impossible de mettre à jour la phase. Veuillez réessayer.",
+    "phaseDeleteFailed": "Impossible de supprimer la phase. Veuillez réessayer.",
+    "tasksReorderFailed": "Échec du réordonnancement des tâches",
+    "taskDuplicateLoadFailed": "Échec du chargement des détails de la tâche à dupliquer.",
+    "taskDuplicateFailed": "Échec de la duplication de la tâche.",
+    "taskDeleteFailed": "Échec de la suppression de la tâche."
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",
@@ -425,10 +441,6 @@
     "deleteTicketsLabel": "Supprimer les tickets",
     "keepTicketsLabel": "Conserver les tickets",
     "deleting": "Suppression…",
-    "save": "Enregistrer",
-    "update": "Mettre à jour",
-    "adding": "Ajout...",
-    "updating": "Mise à jour...",
     "deletedSuccess": "Tâche supprimée avec succès",
     "movedSuccess": "Tâche déplacée avec succès",
     "duplicatedSuccess": "Tâche \"{{taskName}}\" dupliquée avec succès !",
@@ -504,8 +516,6 @@
     "editDocumentTitle": "Modifier le document",
     "viewDocumentTitle": "Afficher le document",
     "pdfLabel": "PDF",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "downloadFile": "Télécharger le fichier",
     "selectFolderTitle": "Sélectionner le dossier pour le nouveau document",
     "selectFolderDescription": "Choisissez où enregistrer ce nouveau document"
@@ -742,18 +752,10 @@
     "largeImportConfirm": "Confirmer le grand import ({{tasks}} tâches)",
     "largeImportHelp": "Vous importez {{tasks}} tâches. Le traitement peut prendre un moment.",
     "primaryAgent": "Agent principal",
-    "processing": "Import des phases et des tâches...",
-    "importingButton": "Import…",
-    "completeTitle": "Import terminé",
-    "completeWithIssuesTitle": "Import terminé avec des problèmes",
-    "createdSummary": "{{phases}} phases et {{tasks}} tâches créées",
-    "successSummary": "{{phases}} phases et {{tasks}} tâches créées avec succès",
-    "errorsLabel": "Erreurs :",
     "emptyCsvError": "Le fichier CSV est vide ou ne contient aucune ligne de données",
     "readCsvError": "Erreur de lecture du fichier CSV",
     "requiredFieldNotMapped": "Le champ obligatoire « {{fieldLabel}} » n'est pas mappé",
     "processCsvError": "Erreur de traitement des données CSV",
-    "importDataError": "Erreur d'importation des données",
     "table": {
       "status": "Statut",
       "row": "Ligne",
@@ -795,7 +797,38 @@
     "statusFallbackTooltip": "Utilisation du statut de repli par défaut pour cette phase.",
     "inPhaseBadge": "dans {{phase}}",
     "taskCountLabel_few": "({{count}} tâches)",
-    "taskCountLabel_many": "({{count}} tâches)"
+    "taskCountLabel_many": "({{count}} tâches)",
+    "rowTooLarge": "Cette ligne est trop longue pour être importée. Raccourcissez sa description.",
+    "tooManyNewPhases": "Ce fichier créerait {{phases}} nouvelles phases. Une importation peut en créer au plus {{max}}. Vérifiez la correspondance des colonnes ou divisez le fichier.",
+    "tooManyNewStatuses": "Ce fichier créerait {{statuses}} nouveaux statuts. Une importation peut en créer au plus {{max}}. Associez-en certains à des statuts existants.",
+    "otherProjectRunning": "Cette importation ajoute des tâches à un autre projet. Vous pourrez en lancer une ici lorsqu’elle sera terminée.",
+    "otherProjectEnded": "Cette importation a ajouté des tâches à un autre projet.",
+    "openOtherProject": "Ouvrir ce projet",
+    "assigneesNotified": "Les responsables sont avertis au fur et à mesure de la création de leurs tâches",
+    "assigneesNotNotified": "Les responsables n’ont pas été avertis",
+    "notifyAssignees": "Avertir les responsables de leurs nouvelles tâches",
+    "notifyAssigneesOnHelp": "Personnes qui recevront un e-mail et une notification pour chacune de leurs tâches : {{people}}. Tâches : {{tasks}}.",
+    "notifyAssigneesOffHelp": "Aucun e-mail ni aucune notification ne sont envoyés. Les automatisations et les webhooks liés à l’affectation des tâches ne s’exécutent pas.",
+    "repeatedFile": {
+      "title": "Ce fichier semble être le dernier que vous avez importé",
+      "help": "Il porte le même nom et contient le même nombre de tâches. Je comprends que chaque tâche sera créée à nouveau."
+    },
+    "rows": {
+      "nameMissing": "Le nom de la tâche est obligatoire",
+      "noStatuses": "Le projet n’a aucun statut de tâche. Ajoutez-en d’abord un au projet.",
+      "statusNotInPhase": "Le statut sélectionné n’appartient pas à la phase {{phase}}.",
+      "agentsNotAdded": "Agents supplémentaires qui n’ont pas pu être ajoutés à la tâche : {{agents}}",
+      "imageNotPermitted": "Vous ne pouvez pas utiliser une image de cette description. La ligne n’a pas été importée.",
+      "imageUnavailable": "Une image de cette description n’est plus disponible. La ligne n’a pas été importée.",
+      "assigneeInvalid": "Cette tâche ne peut pas être affectée à la personne sélectionnée. Choisissez un utilisateur interne actif.",
+      "conflict": "La ligne entre en conflit avec une tâche, une phase ou un statut existant. Importez-la à nouveau.",
+      "referenceMissing": "Une phase, un statut, une priorité, un service ou un utilisateur de cette ligne n’existe plus. Importez à nouveau le fichier.",
+      "missingValueNamed": "Une valeur obligatoire est manquante : {{field}}.",
+      "invalidValue": "L’une des valeurs de cette ligne n’est pas valide.",
+      "created": "Tâche créée",
+      "nameNotConfirmed": "« {{name}} » n’existe pas et sa création n’a pas été confirmée"
+    },
+    "unnamedStatus": "Sans nom"
   },
   "dialogs": {
     "moveTask": {
@@ -866,12 +899,12 @@
       "openFailed": "Impossible d'ouvrir la tâche",
       "task": "Tâche",
       "tasks": "Tâches",
-      "badgeCount_other": "{{count}} Tâches",
-      "badgeCount_one": "{{count}} Tâche",
+      "badgeCount_other": "{{count}} tâches",
+      "badgeCount_one": "{{count}} tâche",
       "billsToProject": "Le temps est facturé comme temps de projet",
       "billsToClient": "Le temps est facturé au niveau du client",
-      "badgeCount_few": "{{count}} Tâches",
-      "badgeCount_many": "{{count}} Tâches"
+      "badgeCount_few": "{{count}} tâches",
+      "badgeCount_many": "{{count}} tâches"
     },
     "bulkMoveTask": {
       "title": "Déplacer les tâches",
@@ -1036,7 +1069,17 @@
       "rename_impact_following": "Reprend ce renommage immédiatement : {{columns}} colonne(s) dans {{projects}}.",
       "rename_impact_keeping": "Conserve le nom « {{name}} » : {{columns}} colonne(s) dans {{projects}}. Ces colonnes ne sont pas liées à ce statut de votre Bibliothèque des statuts de tâches, donc ces projets continueront d’afficher l’ancien nom jusqu’à ce que vous renommiez la colonne sur place.",
       "rename_impact_more": "et {{remaining}} de plus",
-      "rename_impact_none": "Ce statut n'est encore utilisé comme colonne dans aucun projet."
+      "rename_impact_none": "Ce statut n'est encore utilisé comme colonne dans aucun projet.",
+      "unnamed": "Statut sans nom",
+      "icon_categories": {
+        "Status": "Statut",
+        "Progress": "Progression",
+        "Tasks": "Tâches",
+        "Time": "Temps",
+        "Markers": "Marqueurs",
+        "Alerts": "Alertes",
+        "Actions": "Actions"
+      }
     }
   },
   "templates": {
@@ -1068,7 +1111,12 @@
       "replace_failed": "Échec du remplacement de la colonne de statut",
       "repair_status_columns": "Réparer les colonnes de statut",
       "unresolved_apply_guard": "Les colonnes de statut doivent être réparées ({{count}})",
-      "pending_row_hint": "Complétez la colonne de statut vide avant d’en ajouter une autre."
+      "pending_row_hint": "Complétez la colonne de statut vide avant d’en ajouter une autre.",
+      "add_failed": "Impossible d’ajouter la colonne de statut",
+      "remove_failed": "Impossible de supprimer la colonne de statut",
+      "reorder_failed": "Impossible de réordonner les colonnes de statut",
+      "copy_failed": "Impossible de copier les valeurs par défaut du modèle",
+      "revert_failed": "Impossible de rétablir les statuts de la phase"
     },
     "list": {
       "title": "Modèles de projet",
@@ -1256,7 +1304,6 @@
       "editTitle": "Modifier la tâche",
       "addAction": "Ajouter une tâche",
       "updateAction": "Mettre à jour la tâche",
-      "saving": "Enregistrement…",
       "saveFailed": "Échec de l'enregistrement de la tâche",
       "taskNameRequired": "Le nom de la tâche est requis",
       "taskNamePlaceholder": "Saisir le nom de la tâche",
@@ -1296,7 +1343,8 @@
       "additionalAgentsLabel": "Agents supplémentaires",
       "additionalAgentsHelp": "Membres d'équipe supplémentaires à affecter à cette tâche",
       "assignedWhenApplied": "Cet utilisateur sera affecté lorsque le modèle sera appliqué",
-      "dependenciesLabel": "Dépendances"
+      "dependenciesLabel": "Dépendances",
+      "newDependency": "Nouvelle"
     },
     "wizard": {
       "next": "Suivant",
@@ -1393,7 +1441,9 @@
         "estimatedHours": "Heures estimées",
         "taskDetailsByPhase": "Détails des tâches par phase",
         "readyToCreate": "Prêt à créer",
-        "readyDescription": "Une fois ce modèle créé, vous pourrez l'utiliser pour démarrer rapidement de nouveaux projets avec cette structure. Cliquez sur « {{action}} » pour terminer."
+        "readyDescription": "Une fois ce modèle créé, vous pourrez l'utiliser pour démarrer rapidement de nouveaux projets avec cette structure. Cliquez sur « {{action}} » pour terminer.",
+        "itemCount_one": "{{count}} élément",
+        "itemCount_other": "{{count}} éléments"
       },
       "clientPortal": {
         "title": "Visibilité sur le portail client",
@@ -1462,7 +1512,8 @@
     "onHold": "En pause",
     "cancelled": "Annulé",
     "active": "Actif",
-    "inactive": "Inactif"
+    "inactive": "Inactif",
+    "planning": "Planification"
   },
   "messages": {
     "noProjects": "Aucun projet trouvé",
@@ -1473,7 +1524,6 @@
     "errorWithMessage": "Erreur : {{message}}",
     "notFoundOrNoAccess": "Projet introuvable ou vous n'avez pas accès à ce projet."
   },
-  "backToProjects": "Retour aux Projets",
   "invalidProjectData": "Données de projet invalides",
   "viewDetails": "Voir les détails →",
   "details": "Détails",
@@ -1539,7 +1589,13 @@
     "loading": "Chargement...",
     "empty": "Pas encore de commentaires. Soyez le premier à commenter !",
     "loadError": "Impossible de charger les commentaires.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "audiences": {
+      "requester": "Demandeur et informatique",
+      "shared_it": "Partagé avec les équipes informatiques",
+      "organization_private": "Notre organisation uniquement"
+    },
+    "deletedPlaceholder": "[supprimé]"
   },
   "clientPortal": {
     "clientsWillSee": "Les clients verront :",
@@ -1607,7 +1663,8 @@
     "nameRequired": "Le nom du statut est requis",
     "duplicateName": "Un statut avec ce nom existe déjà",
     "createdSuccess": "Statut \"{{name}}\" créé avec succès",
-    "createFailed": "Échec de la création du statut"
+    "createFailed": "Échec de la création du statut",
+    "clickToChangeColor": "Cliquer pour changer la couleur"
   },
   "dependencies": {
     "dependsOn": "Dépend de",
@@ -1672,8 +1729,7 @@
     "cancel": "Annuler",
     "delete": "Supprimer",
     "done": "Terminé",
-    "edit": "Modifier",
-    "save": "Enregistrer"
+    "edit": "Modifier"
   },
   "loadError": "Impossible de charger les projets",
   "billingView": "Facturation",
@@ -1830,7 +1886,6 @@
       "date": "Date de déclenchement",
       "datePlaceholder": "Sélectionnez une date",
       "add": "Ajouter l'élément",
-      "saving": "Enregistrement...",
       "created": "Élément d'échéancier ajouté",
       "updated": "Élément d'échéancier mis à jour",
       "errorDescription": "Une description est requise",
@@ -1854,7 +1909,6 @@
       "thresholdsHint": "Pourcentages du plafond séparés par des virgules.",
       "noCap": "Aucun plafond",
       "saved": "Plafond budgétaire mis à jour",
-      "saving": "Enregistrement...",
       "errorAmount": "Saisissez un plafond supérieur à zéro"
     },
     "generateProjectInvoice": "Générer la facture du projet",
@@ -1877,7 +1931,6 @@
       "noRemap": "Aucune réaffectation",
       "saved": "Dérogation tarifaire enregistrée",
       "deleted": "Dérogation tarifaire supprimée",
-      "saving": "Enregistrement...",
       "errorPhase": "Sélectionnez une phase",
       "errorRate": "Saisissez un tarif valide",
       "errorRequirement": "Définissez un tarif ou un service de remplacement"
@@ -1973,7 +2026,7 @@
   },
   "gantt": {
     "title": "Chronologie",
-    "taskColumn": "Phase / Tâche",
+    "taskColumn": "Phase / tâche",
     "zoomLabel": "Échelle de la chronologie",
     "zoomDay": "Jour",
     "zoomWeek": "Semaine",
@@ -2066,7 +2119,10 @@
     "notConfigured": "La recherche intelligente n’est pas configurée sur ce serveur",
     "failedCount": "{{count}} projets n’ont pas pu être évalués",
     "unscored": "Non évalués",
-    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA"
+    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA",
+    "failed": "Échec de la recherche intelligente",
+    "endedEarly": "La recherche s'est terminée avant que tout soit évalué",
+    "interrupted": "La connexion s'est fermée avant la fin de la recherche"
   },
   "dependencyGuard": {
     "blockedTitle": "Cette tâche est bloquée",
@@ -2112,7 +2168,6 @@
     "actionFailed": "Cela n'a pas fonctionné. Veuillez réessayer.",
     "installed": "{{count}} article(s) installé(s). Ils sont maintenant des matériaux de projet.",
     "installFailed": "Échec de l'installation.",
-    "backToProject": "← Retour au projet",
     "title": "Préparation",
     "heading": "Préparation",
     "intro": "Réservez et préparez l'équipement avant l'installation, emballez-le dans des boîtes étiquetées, puis installez-le. Le stock n'est utilisé, et facturable, que lorsqu'un article est installé.",
@@ -2276,5 +2331,10 @@
       }
     }
   },
-  "backToSharedTasks": "← Retour aux tâches partagées"
+  "allOpenProjects": "Tous les projets ouverts",
+  "allClosedProjects": "Tous les projets clôturés",
+  "taskList": {
+    "clickToEdit": "Cliquer pour modifier"
+  },
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
 }

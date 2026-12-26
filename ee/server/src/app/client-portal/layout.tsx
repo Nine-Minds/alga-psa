@@ -10,8 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: {
       // '%s' is Next's own slot for the child route's title, not an i18next
       // placeholder — it passes through translation untouched.
-      template: t('clientPortal.layout.titleTemplate', { defaultValue: '%s | Client Portal' }),
-      default: t('clientPortal.layout.defaultTitle', { defaultValue: 'Dashboard | Client Portal' }),
+      template: t('clientPortal.layout.titleTemplate', { defaultValue: '%s | Client portal' }),
+      default: t('clientPortal.layout.defaultTitle', { defaultValue: 'Dashboard | Client portal' }),
     },
   };
 }

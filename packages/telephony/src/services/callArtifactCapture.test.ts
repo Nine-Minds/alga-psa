@@ -56,6 +56,12 @@ const hoisted = vi.hoisted(() => {
       andWhere(conditions: any, operator?: any, value?: any) {
         return query.where(conditions, operator, value);
       },
+      forUpdate() { return query; },
+      whereRaw() { return query; },
+      whereNull(name: string) {
+        predicates.push((row) => row[column(name)] == null);
+        return query;
+      },
       select() { return query; },
       orderBy() { return query; },
       limit() { return query; },
@@ -87,7 +93,14 @@ const hoisted = vi.hoisted(() => {
   knexMock.fn = { now: () => '2026-08-24T12:00:00.000Z' };
   knexMock.raw = (sql: string) => sql;
 
-  return { tables, knexMock, rowsFor };
+  // Emulate the row lock for competing transactions on the same test call.
+  let tail = Promise.resolve<unknown>(undefined);
+  const transaction = (fn: (trx: any) => Promise<unknown>) => {
+    const next = tail.then(() => fn(knexMock));
+    tail = next.catch(() => undefined);
+    return next;
+  };
+  return { tables, knexMock, rowsFor, transaction };
 });
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -96,7 +109,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: hoisted.knexMock }),
-  withTransaction: async (_knex: any, fn: (trx: any) => Promise<unknown>) => fn(hoisted.knexMock),
+  withTransaction: async (_knex: any, fn: (trx: any) => Promise<unknown>) => hoisted.transaction(fn),
   tenantDb: (conn: any, tenant: string) => ({
     table: (expression: string) => conn(expression).where({ tenant }),
     tenantJoin: (builder: any) => builder,
@@ -176,9 +189,149 @@ describe('captureCallArtifacts', () => {
     seedUser();
   });
 
+  it.each([true, false])('stores one private voicemail under concurrent capture (interaction moved=%s)', async moved => {
+    const callRecordId = seedCall({ provider: 'zoom-phone' });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: moved ? 'other' : 'client-oz' });
+    table('telephony_call_artifacts').push({
+      tenant: TENANT, artifact_id: 'pending', call_record_id: callRecordId, artifact_type: 'voicemail',
+      provider_artifact_id: recording.providerArtifactId, content_url: recording.contentUrl,
+    });
+    table('external_files').push({
+      tenant: TENANT, file_id: 'file', original_name: 'voicemail.wav', mime_type: 'audio/wav',
+      storage_path: 'audio', file_size: 100,
+    });
+    const downloadRecording = vi.fn(async () => 'file');
+    const retained: string[] = [];
+    const capture = () => captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: {
+        'zoom-phone': async (_knex, _tenant, run) => hoisted.transaction(async trx => {
+          const { value, fileIds } = await run(trx);
+          retained.push(...fileIds);
+          return value;
+        }) as any,
+      },
+      fetchArtifacts: async () => [{ ...recording, artifactType: 'voicemail' }],
+      loadSettings: async () => ({ downloadRecordings: true, exposeRecordingsInPortal: false }),
+      downloadRecording,
+      now: () => NOW,
+    });
+    await Promise.all([capture(), capture()]);
+    expect(downloadRecording).toHaveBeenCalledTimes(1);
+    expect(retained).toEqual(['file']);
+    expect(table('documents')).toHaveLength(1);
+    expect(table('document_associations')).toHaveLength(moved ? 0 : 1);
+    const [document] = table('documents');
+    expect(document).toMatchObject({ file_id: 'file', is_client_visible: false, mime_type: 'audio/wav' });
+    expect(table('telephony_call_artifacts')[0]).toMatchObject({
+      artifact_type: 'voicemail', file_id: 'file', document_id: document.document_id,
+    });
+    if (!moved) expect(table('document_associations')[0]).toMatchObject({ entity_type: 'interaction', entity_id: 'interaction-1' });
+  });
+
+  it('commits healthy Zoom pointers independently and never invokes Teams annotation', async () => {
+    const callRecordId = seedCall({ provider: 'zoom-phone', updated_at: NOW.toISOString() });
+    for (const id of ['bad', 'good']) {
+      table('telephony_call_artifacts').push({
+        tenant: TENANT, artifact_id: id, call_record_id: callRecordId, artifact_type: 'transcript',
+        provider_artifact_id: id, content_url: 'https://zoom.us/' + id,
+      });
+    }
+    const annotate = vi.fn();
+    const commits: string[] = [];
+    await expect(captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: {
+        'zoom-phone': async (_knex, _tenant, run) => {
+          const { value } = await run(hoisted.knexMock);
+          commits.push('committed');
+          return value;
+        },
+      },
+      providerFetchers: {
+        'zoom-phone': async ({ pointer }) => {
+          if (pointer?.artifact_id === 'bad') throw new Error('unavailable');
+          return { status: 'fetched', artifacts: [{ ...transcript, providerArtifactId: pointer!.provider_artifact_id }] };
+        },
+      },
+      createTranscriptDocument: async () => 'document',
+      annotateTicketFromTranscript: annotate,
+      now: () => NOW,
+    })).rejects.toThrow('unavailable');
+    expect(commits).toHaveLength(1);
+    expect(table('telephony_call_artifacts')[1].document_id).toBe('document');
+    expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
+    expect(annotate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['bad', 'worse'], ['worse', 'bad'],
+  ])('rejects a permanent failure without hiding a temporary one (%s first)', async (...ids) => {
+    const callRecordId = seedCall({ provider: 'zoom-phone', updated_at: NOW.toISOString() });
+    for (const id of ids) {
+      table('telephony_call_artifacts').push({
+        tenant: TENANT, artifact_id: id, call_record_id: callRecordId, artifact_type: 'transcript',
+        provider_artifact_id: id, content_url: 'https://zoom.us/' + id,
+      });
+    }
+    const fetcher = vi.fn(async ({ pointer }: any) => { throw new Error(pointer.artifact_id); });
+    const capture = () => captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: { 'zoom-phone': async (_knex, _tenant, run) => (await run(hoisted.knexMock)).value },
+      providerFetchers: { 'zoom-phone': fetcher },
+      permanentFailure: error => (error as Error).message === 'worse' ? 'Too large' : null,
+      now: () => NOW,
+    });
+    await expect(capture()).rejects.toThrow('bad');
+    const rows = Object.fromEntries(table('telephony_call_artifacts').map(row => [row.artifact_id, row]));
+    expect(rows.worse.failure_reason).toBe('Too large');
+    expect(rows.bad.failure_reason).toBeUndefined();
+    expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
+
+    table('telephony_call_records')[0].last_artifact_fetch_at = null;
+    fetcher.mockClear();
+    await expect(capture()).rejects.toThrow('bad');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])('settles expired Zoom failures after rollback (stored sibling=%s)', async stored => {
+    const callRecordId = seedCall({ provider: 'zoom-phone', ended_at: '2026-08-24T05:00:00Z' });
+    table('telephony_call_artifacts').push({
+      tenant: TENANT, artifact_id: 'bad', call_record_id: callRecordId, content_url: recording.contentUrl,
+    });
+    if (stored) table('telephony_call_artifacts').push({
+      tenant: TENANT, artifact_id: 'good', call_record_id: callRecordId, file_id: 'audio',
+    });
+    await expect(captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: { 'zoom-phone': async () => { throw new Error('unavailable'); } },
+      now: () => NOW,
+    })).rejects.toThrow('unavailable');
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      artifact_status: stored ? 'ready' : 'none', artifact_fetch_attempts: 1,
+    });
+  });
+
+  it.each(['teams-phone', '3cx'])('never summarizes a %s transcript onto a ticket or interaction that moved to another client', async provider => {
+    seedCall({ provider });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-other', notes: '' });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-7', client_id: 'client-other' });
+    const annotate = vi.fn();
+    const artifacts = [{ ...transcript, summary: 'Private summary' }];
+    await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, {
+      fetchArtifacts: async () => artifacts,
+      providerFetchers: { '3cx': async () => ({ status: 'fetched', artifacts }) },
+      annotateTicketFromTranscript: annotate,
+      now: () => NOW,
+    });
+    expect(table('documents')).toHaveLength(1);
+    expect(table('document_associations').map(row => row.entity_type)).toEqual(['client']);
+    expect(table('interactions')[0].notes).toBe('');
+    expect(annotate).not.toHaveBeenCalled();
+  });
+
   it('T075: files a transcript as a document and summarizes it onto the call ticket', async () => {
     seedCall();
-    const annotate = vi.fn(async () => undefined);
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-oz', notes: '' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-oz' });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-7', client_id: 'client-oz' });
+    const annotate = vi.fn(async () => table('telephony_call_artifacts')[0]?.document_id);
 
     const outcome = await captureCallArtifacts(
       { tenantId: TENANT, callRecordId: 'call-record-1' },
@@ -202,6 +355,7 @@ describe('captureCallArtifacts', () => {
       file_id: null,
     });
 
+    expect(await annotate.mock.results[0].value).toBe(document.document_id);
     expect(annotate).toHaveBeenCalledWith(expect.objectContaining({
       source: 'call',
       callRecordId: 'call-record-1',
@@ -357,16 +511,20 @@ describe('captureCallArtifacts', () => {
   it('T168/F103: a provider transcript is filed on the interaction and its summary appended to the notes', async () => {
     seedCall({ provider: '3cx', organizer_user_id: null });
     seedUser();
-    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', notes: 'Provider: 3cx' });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-oz', notes: 'Provider: 3cx' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-oz' });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-7', client_id: 'client-oz' });
     const fetcher = vi.fn(async () => ({
       status: 'fetched' as const,
       artifacts: [{ ...transcript, providerArtifactId: '42', summary: 'Laptop will not boot; replacement arranged.' }],
       complete: true,
     }));
 
+    const annotate = vi.fn();
+    const dependencies = { providerFetchers: { '3cx': fetcher }, annotateTicketFromTranscript: annotate, now: () => NOW };
     const outcome = await captureCallArtifacts(
       { tenantId: TENANT, callRecordId: 'call-record-1' },
-      { providerFetchers: { '3cx': fetcher }, now: () => NOW },
+      dependencies,
     );
 
     expect(fetcher).toHaveBeenCalledWith({ tenantId: TENANT, call: expect.objectContaining({ call_record_id: 'call-record-1' }) });
@@ -378,9 +536,13 @@ describe('captureCallArtifacts', () => {
     // A re-poll never appends the summary twice.
     table('telephony_call_records')[0].artifact_status = 'pending';
     table('telephony_call_records')[0].last_artifact_fetch_at = null;
-    await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, { providerFetchers: { '3cx': fetcher }, now: () => NOW });
+    await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, dependencies);
     expect(table('interactions')[0].notes).toBe('Provider: 3cx\n\nSummary: Laptop will not boot; replacement arranged.');
     expect(table('documents')).toHaveLength(1);
+    expect(annotate).toHaveBeenCalledTimes(1);
+    expect(annotate).toHaveBeenCalledWith(expect.objectContaining({
+      ticketId: 'ticket-7', transcriptVtt: VTT, providerArtifactId: '42',
+    }));
   });
 
   it('T169/T170: an untranscribed recording is stored but keeps the call pending inside the window', async () => {

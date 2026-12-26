@@ -292,7 +292,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
                   id={`accounting-integration-configure-${option.id}`}
                 >
                   {isDisabled
-                    ? t('integrations.accounting.setup.comingSoon', { defaultValue: 'Coming Soon' })
+                    ? t('integrations.accounting.setup.comingSoon', { defaultValue: 'Coming soon' })
                     : isSelected
                       ? t('integrations.accounting.setup.selectedAction', { defaultValue: 'Selected' })
                       : t('integrations.accounting.setup.configure', { defaultValue: 'Configure' })}
@@ -334,7 +334,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
           <h3 className="text-base font-semibold">
             {selectedOption
               ? t('integrations.accounting.setup.settingsTitle', { defaultValue: '{{title}} settings', title: selectedOption.title })
-              : t('integrations.accounting.setup.activeConfiguration', { defaultValue: 'Integration settings' })}
+              : t('integrations.accounting.setup.activeConfiguration', { defaultValue: 'Active configuration' })}
           </h3>
         </div> : null}
 

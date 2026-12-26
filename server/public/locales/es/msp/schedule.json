@@ -91,7 +91,9 @@
       "views": {
         "month": "Mes",
         "week": "Semana",
-        "day": "Día"
+        "day": "Día",
+        "agenda": "Agenda",
+        "work_week": "Semana laboral"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Ocupado",
       "close": "Cerrar",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Cargar más citas"
   },
   "weeklyEvent": {
     "actions": {
@@ -197,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Volver a la lista",
       "title": "Detalles de la solicitud",
       "section": {
         "requestInformation": "Solicitar información"
@@ -338,7 +340,7 @@
         "label": "Reserva anticipada predeterminada (días)"
       },
       "minimumNoticeHours": {
-        "label": "Aviso Mínimo (Horas)"
+        "label": "Aviso mínimo (horas)"
       },
       "actions": {
         "save": "Guardar configuración general"
@@ -412,15 +414,15 @@
       },
       "actions": {
         "save": "Guardar horas de usuario",
-        "retry": "Reintentar",
-        "saving": "Guardando..."
+        "retry": "Reintentar"
       },
       "feedback": {
         "selectUserError": "Por favor seleccione un usuario",
         "saveSuccess": "Horas de usuario guardadas",
         "saveError": "No se pudieron guardar las horas del usuario",
         "deleteSuccess": "Disponibilidad del usuario eliminada",
-        "deleteError": "No se pudo eliminar la disponibilidad del usuario"
+        "deleteError": "No se pudo eliminar la disponibilidad del usuario",
+        "loadError": "No se pudieron cargar las horas del usuario"
       },
       "deleteDialog": {
         "title": "Eliminar disponibilidad del usuario",
@@ -573,8 +575,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Guardar",
-        "saving": "Guardando...",
         "verify": "Verificar",
         "verifying": "Verificando...",
         "openRunbook": "Abrir runbook de configuración"
@@ -640,7 +640,6 @@
     "actions": {
       "cancel": "Cancelar",
       "close": "Cerrar",
-      "save": "Guardar",
       "delete": "Eliminar entrada"
     },
     "workItem": {
@@ -841,9 +840,7 @@
       "description": "Libre/ocupado solo muestra cuándo está ocupado. Ver detalles muestra sus entradas, excepto las privadas. Editar además permite añadir y cambiar entradas por usted."
     },
     "actions": {
-      "cancel": "Cancelar",
-      "saving": "Guardando...",
-      "save": "Guardar"
+      "cancel": "Cancelar"
     },
     "settings": {
       "title": "Uso compartido del calendario",

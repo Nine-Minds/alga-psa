@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Den valda interaktionstypen är inte tillgänglig. Välj en annan typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -423,6 +424,7 @@
       "typeMismatches": "Typavvikelser",
       "typeMismatchLine": "{{field}}: händelse {{eventType}} jämfört med arbetsflöde {{payloadType}}",
       "selectedEventWarningPrefix": "Den valda händelsen ({{selectedEventType}}) kanske inte matchar arbetsflödets utlösare ({{triggerEventName}}). ",
+      "noTriggerEvent": "ingen",
       "matchOptional": "Schemareferenserna matchar. Utlösarmappning tillämpas (valfritt).",
       "matchIdentity": "Schemareferenserna matchar. Identitetsmappning används (ingen mappning krävs).",
       "diffWillApply": "Schemareferenserna skiljer sig åt ({{eventSchemaRef}} → {{payloadSchemaRef}}). Utlösarmappning tillämpas.",
@@ -475,6 +477,7 @@
       "launchFailedTitle": "Körningen kunde inte startas",
       "launchFailedDescription": "Körningen registrerades och markerades som misslyckad. Öppna den för att se felet.",
       "genericTitle": "Körningen startade inte",
+      "missingRunId": "Servern returnerade inget körnings-ID för den startade körningen.",
       "technicalDetails": "Tekniska detaljer"
     },
     "startProgress": "Ansluter till arbetsflödesmotorn…",
@@ -535,7 +538,9 @@
         "renewal": "avtalets beslutsdatum för förnyelse",
         "contractEnd": "avtalets slutdatum",
         "warrantyEnd": "tillgångens slutdatum för garantin",
+        "licenseExpiration": "licensens utgångsdatum (eller påminnelsedatum)",
         "maintenanceDue": "underhållets förfallodatum för tillgången",
+        "checkinDue": "tillgångens förväntade återlämningsdatum",
         "ticketDueDate": "ärendets förfallodatum",
         "ticketStatusAge": "dagen då ärendet når antalet dagar i status"
       }
@@ -553,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Händelsenamn",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Händelsenamn…",
       "correlationKeyLabel": "Korrelationsnyckel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsnyckel…",
       "statusLabel": "Status",
       "fromLabel": "Från",
       "toLabel": "Till",
@@ -567,8 +572,7 @@
       "exportCsv": "Exportera CSV",
       "exportJson": "Exportera JSON",
       "close": "Stäng",
-      "viewRunDetails": "Visa körningsdetaljer",
-      "backToEvents": "Tillbaka till händelser"
+      "viewRunDetails": "Visa körningsdetaljer"
     },
     "table": {
       "schemaConflict": "katalog ≠ inskickat",
@@ -630,8 +634,7 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "loadMore": "Läs in fler",
-      "backToList": "Tillbaka till dead letter"
+      "loadMore": "Läs in fler"
     },
     "table": {
       "columns": {
@@ -721,10 +724,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Tillbaka till arbetsflöden",
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
-      "saving": "Sparar…",
       "publish": "Publicera",
       "publishing": "Publicerar…",
       "run": "Kör",
@@ -799,7 +800,9 @@
       "dateSourceRenewal": "Beslutsdatum för avtalsförnyelse",
       "dateSourceContractEnd": "Avtalets slutdatum",
       "dateSourceWarranty": "Tillgångens garantislut",
+      "dateSourceLicenseExpiration": "Licensen löper ut",
       "dateSourceMaintenanceDue": "Underhåll av tillgång förfaller",
+      "dateSourceCheckinDue": "Återlämning av tillgång förfaller",
       "dateOffset": "Dagar",
       "dateDirection": "Tidpunkt",
       "before": "Före",
@@ -836,8 +839,10 @@
       "statusAgeRepeatEvery": "Upprepa var (dagar)",
       "statusAgeNoActivity": "Endast om det inte har förekommit någon aktivitet (kommentarer eller ändringar av personer) under den tiden",
       "statusAgeSummary": "Körs dagligen kl. {{time}} ({{timezone}}) för varje ärende som har varit i den valda statusen under det angivna antalet dagar",
-      "saving": "Sparar…",
-      "saveSettings": "Spara inställningar"
+      "saveSettings": "Spara inställningar",
+      "eventCategoryOther": "Övrigt",
+      "eventCategoryUnknown": "Okänd händelse",
+      "unknownEventOption": "Okänd händelse ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Skrivskyddad åtkomst: stegredigering är inaktiverad.",
@@ -1119,7 +1124,7 @@
           "description": "Iterera över poster"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Hantera fel"
         },
         "control.callWorkflow": {
@@ -1326,7 +1331,8 @@
       "mapDataFromPrefix": "Mappa data från",
       "mapDataFromSuffix": "till arbetsflödets indata.",
       "viewSchema": "Visa schema",
-      "viewEffective": "Visa gällande schema"
+      "viewEffective": "Visa gällande schema",
+      "moreIssues": "+{{count}} till"
     },
     "schemaSettings": {
       "lockVersion": "Lås schemaversion",
@@ -1363,7 +1369,10 @@
       "publishedSnapshotMissing": "Publicerad ögonblicksbild av schemat saknas. Aktuellt schema från schemaregistret visas.",
       "publishedLoadFailed": "Det gick inte att läsa in det publicerade schemat.",
       "noPublishedSnapshot": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}.",
-      "noPublishedSnapshotWithRef": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Förhandsgranskningen av schemat är tillgänglig när det har lästs in.",
+      "unknownSchema": "{{schema}} (okänt)",
+      "moreFields": "+{{count}} till"
     },
     "expression": {
       "insertField": "Infoga fält",
@@ -1388,7 +1397,12 @@
       "copyPath": "Kopiera {{path}}",
       "copied": "Kopierat",
       "noPreviousSteps": "Inga tidigare steg med ”Spara resultat som” konfigurerat",
-      "globals": "Globala variabler"
+      "globals": "Globala variabler",
+      "transformedObject": "Utdata för transformerat objekt",
+      "environmentVariables": "Miljövariabler",
+      "workflowSecrets": "Arbetsflödets hemligheter",
+      "caughtErrorStep": "Fel som fångades av detta try/catch",
+      "caughtErrorOption": "error (fångat av detta try/catch)"
     },
     "logoAlt": "Arbetsflödesredigerarens logotyp",
     "nodes": {
@@ -1612,7 +1626,9 @@
       "client": "Välj kund",
       "contact": "Välj kontakt",
       "user": "Välj användare",
-      "userOrTeam": "Välj användare eller team"
+      "userOrTeam": "Välj användare eller team",
+      "field": "Välj {{field}}",
+      "users": "Välj användare"
     },
     "errors": {
       "loadTicket": "Det gick inte att läsa in ärendet",
@@ -1639,6 +1655,33 @@
       "ticket-subcategory": {
         "board_id": "Välj först en fast tavla för att läsa in underkategorialternativ.",
         "category_id": "Välj först en fast kategori för att läsa in underkategorialternativ."
+      },
+      "project-phase": {
+        "project_id": "Välj först ett fast projekt för att läsa in fasalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in fasalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in fasalternativ."
+        }
+      },
+      "project-task": {
+        "project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+        "phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+        "target_phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+          "phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+        "phase_id": "Välj först en fast fas för att läsa in statusalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+        "target_phase_id": "Välj först en fast fas för att läsa in statusalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+          "phase_id": "Välj först en fast fas för att läsa in statusalternativ."
+        }
       }
     },
     "ticketNoMatches": "Inga ärenden matchar. Prova ärendenumret (till exempel 1122) eller ord från rubriken.",
@@ -1651,7 +1694,9 @@
       "noEndDate": "Inget slutdatum",
       "warrantyEndsOn": "Garantin slutar {{date}}",
       "noWarrantyEnd": "Inget slutdatum för garantin",
-      "anyBoardStatus": "{{name}} (alla tavlor)"
+      "anyBoardStatus": "{{name}} (alla tavlor)",
+      "user": "Användare: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Visar alla kunder",
@@ -1715,7 +1760,6 @@
   },
   "taskInbox": {
     "title": "Uppgiftsinkorg",
-    "backToList": "← Tillbaka till uppgiftslistan",
     "tabs": {
       "pending": "Väntande",
       "claimed": "Påtagna",
@@ -1810,8 +1854,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mina uppgifter",
-    "viewAll": "Visa alla",
-    "backToTasks": "← Tillbaka till uppgifter"
+    "viewAll": "Visa alla"
   },
   "actionButton": {
     "processing": "Bearbetar…",
@@ -1826,7 +1869,13 @@
     "toggleLabel": "Spara utdata",
     "placeholder": "t.ex. ticketDefaults",
     "copyPathTitle": "Kopiera fullständig sökväg",
-    "accessibleAs": "Tillgängligt som:"
+    "accessibleAs": "Tillgängligt som:",
+    "validation": {
+      "reservedName": "”{{name}}” är ett reserverat variabelnamn",
+      "pointerField": "Sökvägar med JSON-pekare måste peka på ett nyttolastfält",
+      "pathShape": "Sökvägen för utdata måste vara ett variabelnamn eller en sökväg med omfång, till exempel payload.result",
+      "segmentNames": "Sökvägssegment bör börja med en bokstav och endast innehålla bokstäver, siffror och understreck"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format för AI-svar",
@@ -1879,7 +1928,17 @@
       "noCodeBlock": "Referenser kan inte infogas i kodblock. Flytta markören till ett annat block och försök igen."
     },
     "placeholder": "Skriv Markdown-text…",
-    "referenceHint": "Referenser visas som infogade etiketter och sparas som referensnoder som kan användas i arbetsflödet."
+    "referenceHint": "Referenser visas som infogade etiketter och sparas som referensnoder som kan användas i arbetsflödet.",
+    "blockTypes": {
+      "paragraph": "Stycke",
+      "heading1": "Rubrik 1",
+      "heading2": "Rubrik 2",
+      "heading3": "Rubrik 3",
+      "bulletList": "Punktlista",
+      "numberedList": "Numrerad lista",
+      "quote": "Blockcitat",
+      "codeBlock": "Kodblock"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1903,7 +1962,15 @@
     "emptyActivePrompt": "Nya steg hamnar här. Välj ett från paletten.",
     "stepCount": "({{count}} steg)",
     "stepCount_few": "({{count}} steg)",
-    "stepCount_many": "({{count}} steg)"
+    "stepCount_many": "({{count}} steg)",
+    "summary": {
+      "iterateAs": "iterera som",
+      "catchAs": "fånga som",
+      "filters": "filter: {{total}}",
+      "timeout": "tidsgräns: {{ms}} ms",
+      "waitFor": "i {{duration}}",
+      "untilExpression": "tills uttryck"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Uttrycksredigerare",
@@ -1965,12 +2032,44 @@
         }
       },
       "functionsHeading": "Funktioner",
-      "transformsPointer": "För mer krävande textbearbetning lägger du i stället till ett Transform-steg: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace och fler. Sök efter \"text\" eller \"regex\" i paletten."
+      "transformsPointer": "För mer krävande textbearbetning lägger du i stället till ett Transform-steg: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace och fler. Sök efter \"text\" eller \"regex\" i paletten.",
+      "functions": {
+        "nowIso": "Aktuell tidsstämpel som en ISO 8601-sträng.",
+        "coalesce": "Första argumentet som varken är null eller undefined, annars null.",
+        "len": "Längden på en sträng eller matris; 0 för allt annat.",
+        "toString": "Strängform av valfritt värde; tom sträng för null/undefined.",
+        "append": "Lägger till värden i en lista. Listor som inte är matriser omsluts av en matris ([] för null/undefined); matrisers element läggs till ett i taget.",
+        "contains": "Sant när text innehåller part (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "containsCI": "Sant när text finns och innehåller part, oavsett skiftläge.",
+        "notContainsCI": "Sant när text finns och inte innehåller part, oavsett skiftläge.",
+        "startsWith": "Sant när text börjar med prefix (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "endsWith": "Sant när text slutar med suffix (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "notContains": "Sant om inte text innehåller part (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element innehåller part.",
+        "notStartsWith": "Sant om inte text börjar med prefix (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element börjar med prefix.",
+        "notEndsWith": "Sant om inte text slutar med suffix (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element slutar med suffix.",
+        "lower": "Text med gemener; tom sträng för null/undefined. Använd för jämförelser utan hänsyn till skiftläge.",
+        "upper": "Text med versaler; tom sträng för null/undefined.",
+        "truncate": "Text förkortad till högst length tecken, som slutar med ”...” (eller ditt eget slut) när den har kortats. Tom sträng för null/undefined.",
+        "substring": "Del av texten från start (0 är första tecknet; negativa värden räknas från slutet), upp till length tecken. Tom sträng för null/undefined."
+      }
     },
     "preview": {
       "title": "Förhandsgranska med exempeldata",
       "emptyResult": "(tomt)",
       "cannotPreview": "Kan inte förhandsgranskas än: {{message}}"
+    },
+    "metaFields": {
+      "state": "Arbetsflödets tillstånd",
+      "traceId": "Spårnings-ID",
+      "tags": "Arbetsflödets taggar"
+    },
+    "errorFields": {
+      "message": "Vad som gick fel",
+      "code": "Felkod från åtgärden som misslyckades, t.ex. NOT_FOUND",
+      "category": "Typ av fel, t.ex. ActionError eller ValidationError",
+      "nodePath": "Vilket steg som misslyckades",
+      "at": "När det misslyckades (ISO 8601)",
+      "details": "Mer information från åtgärden som misslyckades"
     }
   },
   "sourceDataTree": {
@@ -2051,7 +2150,24 @@
     },
     "primitiveList": {
       "placeholder": "Ange ett värde per rad eller separera med kommatecken",
-      "helperText": "Separera med radbrytning, kommatecken eller semikolon."
+      "helperText": "Separera med radbrytning, kommatecken eller semikolon.",
+      "errors": {
+        "number": "Post {{index}} är inte ett giltigt tal",
+        "integer": "Post {{index}} måste vara ett heltal",
+        "minimum": "Post {{index}} måste vara >= {{value}}",
+        "maximum": "Post {{index}} måste vara <= {{value}}",
+        "boolean": "Post {{index}} måste vara true/false",
+        "email": "Post {{index}} är inte en giltig e-postadress",
+        "minLength_one": "Post {{index}} måste innehålla minst {{count}} tecken",
+        "minLength_other": "Post {{index}} måste innehålla minst {{count}} tecken",
+        "maxLength_one": "Post {{index}} får innehålla högst {{count}} tecken",
+        "maxLength_other": "Post {{index}} får innehålla högst {{count}} tecken",
+        "pattern": "Post {{index}} följer inte det format som krävs",
+        "minItems_one": "Minst {{count}} värde krävs",
+        "minItems_other": "Minst {{count}} värden krävs",
+        "maxItems_one": "Högst {{count}} värde tillåts",
+        "maxItems_other": "Högst {{count}} värden tillåts"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Fäll ihop {{title}}",
@@ -2124,7 +2240,14 @@
     "partialMatchSuffix": "(liknande namn: kontrollera före användning)",
     "kindMatchSuffix": "(samma typ av post)",
     "kindMatchSuffixAn": "(även {{kind}})",
-    "kindMatchSuffixA": "(även {{kind}})"
+    "kindMatchSuffixA": "(även {{kind}})",
+    "compatibility": {
+      "exact": "Exakt matchning",
+      "coercible": "Kan konverteras",
+      "incompatible": "Inkompatibla typer",
+      "unknown": "Okänd kompatibilitet",
+      "unknownType": "okänd"
+    }
   },
   "schemaReference": {
     "selectAction": "Välj en åtgärd för att visa dess indata- och utdataschema",
@@ -2146,7 +2269,8 @@
     "copyAllPaths": "Kopiera alla sökvägar",
     "copyAllPathsTitle": "Kopiera alla fältsökvägar",
     "copied": "Kopierat",
-    "pathsCopied": "{{count}} sökvägar kopierade",
+    "pathsCopied_one": "{{count}} sökväg kopierad",
+    "pathsCopied_other": "{{count}} sökvägar kopierade",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Värden: {{list}}{{suffix}}",
@@ -2242,7 +2366,6 @@
     },
     "actions": {
       "replay": "Kör om",
-      "cancel": "Avbryt",
       "refresh": "Uppdatera"
     },
     "status": {
@@ -2369,7 +2492,7 @@
       "action": "Åtgärd: {{actionId}}",
       "ifCondition": "Om-villkor",
       "forEach": "För varje",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Vänta på händelse",
       "waitForTime": "Vänta på tid",
       "humanTask": "Manuell uppgift",
@@ -2409,12 +2532,8 @@
     "lastRefreshed": "Senast uppdaterad {{time}}",
     "navigation": {
       "backToRuns": "← Tillbaka till arbetsflödeskörningar",
-      "breadcrumbLabel": "Körningens plats",
-      "workflows": "Arbetsflöden",
-      "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
-      "currentRun": "Körning {{id}}",
-      "backToWorkflow": "Tillbaka till arbetsflödet"
+      "currentRun": "Körning {{id}}"
     },
     "title": "Studio för arbetsflödeskörningar",
     "communityEdition": {
@@ -2440,8 +2559,6 @@
       "resume": "Återuppta",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "saveChanges": "Spara ändringar",
       "create": "Skapa schema",
       "rowMenu": "Schemaåtgärder för {{name}}"
     },
@@ -3246,7 +3363,7 @@
       "error": "Fångat fel",
       "workflow": "Arbetsflödeskörning"
     },
-    "chooseSpecific": "Välj en specifik {{entity}}…",
+    "chooseSpecific": "Välj en specifik post: {{entity}}…",
     "typeText": "Skriv text (infoga fält allteftersom)…",
     "enterValue": "Ange ett fast värde…",
     "tierSameName": "Samma namn",
@@ -3256,7 +3373,7 @@
     "placeholder": "Välj ett fält från tidigare steg eller utlösaren",
     "noMatches": "Inga passande fält. Välj ett fast värde eller skriv ett uttryck.",
     "groupSuggested": "Föreslagna",
-    "currentSpecific": "En specifik {{entity}}",
+    "currentSpecific": "En specifik post: {{entity}}",
     "currentText": "Text",
     "currentFixed": "Fast värde",
     "currentExpression": "Uttryck",
@@ -3360,5 +3477,30 @@
     "includeCustomFieldsCount": "Anpassade fält ({{n}})",
     "includeChecklistCount": "Checklista ({{total}} punkter: {{templates}} från mallar / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Punkter från mallar tillämpas på nytt från den aktuella mallen, så ändringar som gjorts på det här ärendet förs inte över."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Skriv payload., vars. eller meta. för automatisk komplettering"
+  },
+  "recordKinds": {
+    "asset": "tillgång",
+    "board": "tavla",
+    "client": "kund",
+    "clientLocation": "kundplats",
+    "contact": "kontakt",
+    "contract": "avtal",
+    "emailSender": "e-postavsändare",
+    "opportunity": "affärsmöjlighet",
+    "project": "projekt",
+    "projectPhase": "projektfas",
+    "projectTask": "projektuppgift",
+    "projectTaskStatus": "status för projektuppgift",
+    "role": "roll",
+    "ticket": "ärende",
+    "ticketCategory": "ärendekategori",
+    "ticketPriority": "ärendeprioritet",
+    "ticketStatus": "ärendestatus",
+    "ticketSubcategory": "ärendeunderkategori",
+    "user": "användare",
+    "userOrTeam": "användare eller team"
   }
 }

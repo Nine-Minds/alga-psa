@@ -97,5 +97,61 @@
     "updated_at": "2027-01-01T12:01:00Z",
     "bounce_reason": null,
     "delay_reason": null
+  },
+  "updateStatusDeliveredRequest": {
+    "status": "delivered",
+    "occurred_at": "2027-01-01T12:02:00Z"
+  },
+  "updateStatusDeliveredResponse": {
+    "delivery_id": "deliv_sandbox_001",
+    "send_reference": "send_demo_orig_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 1,
+    "communication_type": "original",
+    "owner": "psa",
+    "status": "delivered",
+    "occurred_at": "2027-01-01T12:01:00Z",
+    "updated_at": "2027-01-01T12:02:00Z",
+    "bounce_reason": null,
+    "delay_reason": null
+  },
+  "updateStatusBouncedRequest": {
+    "status": "bounced",
+    "occurred_at": "2027-01-01T12:03:00Z",
+    "bounce_reason": "550 5.1.1 Mailbox unavailable"
+  },
+  "updateStatusBouncedResponse": {
+    "delivery_id": "deliv_sandbox_001",
+    "send_reference": "send_demo_orig_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 1,
+    "communication_type": "original",
+    "owner": "psa",
+    "status": "bounced",
+    "occurred_at": "2027-01-01T12:01:00Z",
+    "updated_at": "2027-01-01T12:03:00Z",
+    "bounce_reason": "550 5.1.1 Mailbox unavailable",
+    "delay_reason": null
+  },
+  "updateStatusDelayedRequest": {
+    "status": "delayed",
+    "occurred_at": "2027-01-01T12:02:30Z",
+    "delay_reason": "Recipient MX greylisting; retrying"
+  },
+  "updateStatusDelayedResponse": {
+    "delivery_id": "deliv_sandbox_001",
+    "send_reference": "send_demo_orig_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 1,
+    "communication_type": "original",
+    "owner": "psa",
+    "status": "delayed",
+    "occurred_at": "2027-01-01T12:01:00Z",
+    "updated_at": "2027-01-01T12:02:30Z",
+    "bounce_reason": null,
+    "delay_reason": "Recipient MX greylisting; retrying"
   }
 }

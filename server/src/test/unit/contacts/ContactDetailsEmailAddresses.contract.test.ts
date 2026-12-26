@@ -14,7 +14,7 @@ const contactDetailsViewSource = readFileSync(
 describe('Contact details email address wiring', () => {
   it('T020: ContactDetailsEdit saves the hybrid email payload through the shared email editor and normalized contact update action', () => {
     expect(contactDetailsEditSource).toContain('ContactEmailAddressesEditor');
-    expect(contactDetailsEditSource).toContain('const currentEmailErrors = validateContactEmailAddresses(contact);');
+    expect(contactDetailsEditSource).toContain('const currentEmailErrors = validateContactEmailAddresses(contact, t);');
     expect(contactDetailsEditSource).toContain('const compactedEmails = compactContactEmailAddresses(contact);');
     expect(contactDetailsEditSource).toContain('...compactedEmails,');
     expect(contactDetailsEditSource).toContain("onChange={(value) => setContact((previousContact) => ({ ...previousContact, ...value }))}");

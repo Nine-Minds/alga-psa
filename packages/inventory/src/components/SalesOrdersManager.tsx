@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -23,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -258,9 +260,9 @@ export function SalesOrdersManager({
   );
   const requestedService = requestedServiceId ? serviceById.get(requestedServiceId) : undefined;
   const documentLabels: Record<string, string> = {
-    'sales-order': t('salesOrders.documents.salesOrder', 'Order Confirmation'),
-    'packing-slip': t('salesOrders.documents.packingSlip', 'Packing Slip'),
-    'pick-list': t('salesOrders.documents.pickList', 'Pick List'),
+    'sales-order': t('salesOrders.documents.salesOrder', 'Order confirmation'),
+    'packing-slip': t('salesOrders.documents.packingSlip', 'Packing slip'),
+    'pick-list': t('salesOrders.documents.pickList', 'Pick list'),
   };
   const statusLabel = (status: string): string => {
     switch (status) {
@@ -578,7 +580,7 @@ export function SalesOrdersManager({
 
   const columns: ColumnDefinition<ISalesOrder>[] = [
     {
-      title: t('salesOrders.columns.soNumber', 'SO Number'),
+      title: t('salesOrders.columns.soNumber', 'SO number'),
       dataIndex: 'so_number',
       render: (_: any, rec: ISalesOrder) => (
         <button
@@ -654,7 +656,7 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice Mode'), dataIndex: 'invoice_mode' },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode' },
     { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code' },
     {
       title: t('common.actions', 'Actions'),
@@ -745,12 +747,14 @@ export function SalesOrdersManager({
 
   return (
     <div className="p-6 space-y-4" id="sales-orders-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('salesOrders.title', 'Sales Orders')}</h1>
-        <Button id="sales-orders-add-button" onClick={openCreate}>
-          {t('salesOrders.addSalesOrder', 'Add Sales Order')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('salesOrders.title', 'Sales orders')}
+        actions={
+          <Button id="sales-orders-add-button" onClick={openCreate}>
+            {t('salesOrders.addSalesOrder', 'Add sales order')}
+          </Button>
+        }
+      />
 
       {showInvoiceableOnly && (
         <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
@@ -781,7 +785,7 @@ export function SalesOrdersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('salesOrders.addSalesOrder', 'Add Sales Order')}
+        title={t('salesOrders.addSalesOrder', 'Add sales order')}
         id="sales-order-dialog"
       >
         <div className="space-y-4 p-1">
@@ -840,7 +844,7 @@ export function SalesOrdersManager({
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
               <Button id="sales-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('salesOrders.actions.addLine', 'Add Line')}
+                {t('salesOrders.actions.addLine', 'Add line')}
               </Button>
             </div>
             {/* Column headers once, so each row carries inputs only. */}
@@ -1031,14 +1035,15 @@ export function SalesOrdersManager({
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button id="sales-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="sales-order-save" onClick={save} disabled={!canSave}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="sales-order"
+            mode="create"
+            isSaving={saving}
+            saveDisabled={!canSave}
+            onCancel={() => setDialogOpen(false)}
+            onSave={save}
+            className="pt-1"
+          />
         </div>
       </Dialog>
 
@@ -1089,7 +1094,7 @@ export function SalesOrdersManager({
           emailTarget
             ? t(
                 'salesOrders.emailDialog.message',
-                "Email the Order Confirmation for {{number}} to the client's billing contact?",
+                "Email the Order confirmation for {{number}} to the client's billing contact?",
                 { number: emailTarget.so_number },
               )
             : ''

@@ -333,6 +333,19 @@ After a merge, a target client may carry multiple billing profiles — one per a
 
 A contact designated as a profile manager with `can_view_profile_tickets: true` gains read access to tickets attributed to that billing profile. Clients that have only one billing profile do not require profile contact management and behave exactly as before.
 
+#### Invoice Copy Recipients
+
+People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient the invoice is addressed to. The client has one list; a billing profile can have its own, or ask for no copies.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/invoice-copy-recipients` | The client's own list |
+| `PUT` | `/clients/{id}/invoice-copy-recipients` | Replace the client's whole list |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
+| `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
+
+A profile with an empty list and `no_copies: false` uses the client's list. Reading requires `client:read`, changing requires `client:update`.
+
 #### Asset Procurement Fields
 
 Assets carry `manufacturer`, `model`, `vendor_id`, `purchase_cost`, `purchase_cost_currency`, and `order_number`. `purchase_cost` is an integer in minor units (cents) paired with a 3-letter `purchase_cost_currency`. Existing RMM-managed assets were backfilled from their hardware data when the fields were introduced.
@@ -430,7 +443,21 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - `{ "type": "url", "url": "https://…" }` — AlgaPSA downloads the file and streams it into storage
 - `{ "type": "base64", "content": "…" }` — base64-encoded content provided inline
 
-`file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`.
+`file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`, and to a project task through `POST /api/v1/projects/tasks/{taskId}/documents`.
+
+**Project task documents.** Project tasks have their own document routes, mirroring the ticket ones, so API-key clients such as the mobile app can list, upload and preview a task's files:
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents` | List the documents attached to the task |
+| `POST` | `/api/v1/projects/tasks/{taskId}/documents` | Upload a file (`multipart/form-data`, `file` field) and attach it to the task |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}` | Download the original file |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail` | Thumbnail image variant |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}/preview` | Preview-sized image variant |
+
+- Reading (list, download, thumbnail, preview) requires `project:read` and `document:read`; uploading requires `project:update` and `document:create`. Every route also requires record-level access to the task's parent project; a document that is not attached to the task returns `404`.
+- Uploads run through the shared `attachDocument` core (target `project_task`), so storage limits and document policies are the same as for other attachments. The route does not read `is_client_visible`: files uploaded here are always internal. Use `POST /api/v1/documents` with `is_client_visible: true` for a client-visible task document.
+- Listing and file metadata go through the shared document read authorization, and thumbnail/preview generation shares `documentVariant.ts` with the ticket document routes.
 
 **Client visibility:** documents attached through the API are internal-only by default. The optional boolean `is_client_visible` (default `false`) lets the caller make the document visible in the client portal. It is accepted in the `POST /api/v1/documents` JSON body, as a multipart form field on `POST /api/v1/tickets/{id}/documents` (the strings `true`/`false`; absent or empty means `false`), and on the `attach_file` MCP tool.
 

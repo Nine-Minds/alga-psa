@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -7,7 +8,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import CoManagedCheckout from '@enterprise/components/co-managed/CoManagedCheckout';
+const CoManagedCheckout = dynamic(() => import('@enterprise/components/co-managed/CoManagedCheckout'), { ssr: false });
 import { purchaseCoManagedUpgradeAction, retryCoManagedUpgradePaymentAction } from '@ee/lib/actions/coManagedUpgradeActions';
 import type { CoManagedUpgradePurchaseRequest } from '@alga-psa/co-managed';
 import { newCoManagedOperationId } from './coManagedOperationId';

@@ -37,8 +37,10 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'renew-teams-meeting-artifact-subscriptions', cron: '*/30 * * * *' },
   { jobName: 'renew-telephony-call-subscriptions', cron: '*/30 * * * *' },
   { jobName: 'sweep-telephony-call-artifacts', cron: '*/10 * * * *' },
+  { jobName: 'sweep-telephony-deferred-auto-tickets', cron: '*/5 * * * *' },
   { jobName: 'reconcile-threecx-call-control', cron: '*/5 * * * *' },
   { jobName: 'backfill-threecx-cdr', cron: '5 * * * *' },
+  { jobName: 'refresh-zoom-phone-extensions', cron: '25 3 * * *' },
   { jobName: 'reconcile-threecx-phonebook', cron: '10 * * * *' },
   { jobName: 'sweep-teams-online-meetings', cron: '*/10 * * * *' },
   { jobName: 'cleanup-ai-session-keys', cron: '*/10 * * * *' },
@@ -52,6 +54,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME, cron: '0 4 * * *' },
 
   { jobName: 'recover-file-uploads', cron: '*/5 * * * *' },
+  // Tenant data exports expire 7 days after they complete; the sweep deletes the bytes.
+  { jobName: 'tenant-export-retention', cron: '45 2 * * *' },
   // Resumable document uploads past their expiry: marks them expired and aborts the provider write session.
   { jobName: 'expire-document-upload-sessions', cron: '*/15 * * * *' },
   // Co-managed upload/transfer cleanup. Capability-gated in the fan-out (inert for tenants
@@ -62,6 +66,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },
   { jobName: 'project-date-readiness', cron: '15 0 * * *' },
   { jobName: 'create-next-time-periods', cron: '30 0 * * *' },
+  { jobName: 'cleanup-expired-webhook-subscriptions', cron: '45 2 * * *' },
   { jobName: 'hudu-auto-sync', cron: '0 2 * * *' },
   { jobName: 'opportunity-generators', cron: '0 6 * * *' },
   { jobName: 'opportunity-discipline', cron: '0 7 * * *' },
@@ -71,7 +76,12 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'rmm-polling-reconcile', cron: '*/5 * * * *' },
   { jobName: 'recover-comment-publications', cron: '* * * * *' },
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },
+  // Scheduled report delivery: the tick only wakes tenants that already have a
+  // due schedule, so a five-minute cadence keeps a 07:00 send close to 07:00.
+  { jobName: 'report-schedule-dispatch', cron: '*/5 * * * *' },
   { jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' },
+  { jobName: 'algapay-sync', cron: '*/1 * * * *' },
+  { jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' },
 ];
 
 /**

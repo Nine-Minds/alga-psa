@@ -108,7 +108,7 @@ export function ClientLanguagePreference({
     <div className={className}>
       <CustomSelect
         id={`client-${clientId}-language`}
-        label={t('clientLanguagePreference.label', { defaultValue: 'Default Language for Contacts' })}
+        label={t('clientLanguagePreference.label', { defaultValue: 'Default language for contacts' })}
         options={languageOptions}
         value={currentLocale || ''}
         onValueChange={handleLanguageChange}
@@ -119,7 +119,7 @@ export function ClientLanguagePreference({
       <p className="mt-1 text-sm text-gray-500">
         {t('clientLanguagePreference.description', {
           defaultValue: 'Applies to every portal user from {{clientName}} unless they have set their own preference in their profile.',
-          clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'this client' })
+          clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'client' })
         })}
       </p>
       {isChanging && (
@@ -132,12 +132,12 @@ export function ClientLanguagePreference({
     return (
       <div className={`bg-white rounded-lg border border-gray-200 p-6 ${className}`}>
         <h3 className="text-lg font-medium text-gray-900 mb-2">
-          {t('clientLanguagePreference.title', { defaultValue: 'Client Language Settings' })}
+          {t('clientLanguagePreference.title', { defaultValue: 'Client language settings' })}
         </h3>
         <p className="text-sm text-gray-600 mb-4">
           {t('clientLanguagePreference.cardDescription', {
             defaultValue: 'Set the default language for all contacts in {{clientName}}.',
-            clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'this client' })
+            clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'client' })
           })}
         </p>
         {content}

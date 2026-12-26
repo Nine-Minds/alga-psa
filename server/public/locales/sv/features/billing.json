@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Namngivna betalningsvillkor",
+    "help": "Ändringar gäller framtida fakturor. Arkiverade villkor gäller fortfarande där de redan har tilldelats. Du kan återanvända ett arkiverat namn.",
+    "add": "Lägg till villkor",
+    "name": "Namn",
+    "rule": "Förfalloregel",
+    "days": "Dagar efter fakturadatum",
+    "month_day": "Dag i denna månad eller nästa om dagen har passerat",
+    "next_month_day": "Dag i nästa månad",
+    "month_end": "Slutet av denna månad",
+    "next_month_end": "Slutet av nästa månad",
+    "after_month_end": "Dagar efter månadens slut",
+    "day": "Dag i månaden (1–31)",
+    "count": "Antal dagar (0–3650)",
+    "issue": "Fakturadatum",
+    "calculated": "Beräknad förfallodag",
+    "edit": "Redigera",
+    "archive": "Arkivera",
+    "archived": "Arkiverat",
+    "invalid": "Välj ett unikt namn och en giltig regel.",
+    "loadFailed": "Det gick inte att läsa in betalningsvillkoren. Kontrollera kunden och faktureringsprofilen och försök igen.",
+    "failed": "Det gick inte att spara betalningsvillkoret.",
+    "system": "Systemstandard (30 dagar netto)",
+    "inherit": "Ärv betalningsvillkor",
+    "restore": "Återställ beräknat datum",
+    "term": "Betalningsvillkor",
+    "partialMatch": "Betalningsvillkoret exporteras om båda reglerna ger samma förfallodatum. Annars exporteras bara förfallodatumet.",
+    "incompatible": "Den kopplade regeln är annorlunda eller okänd. Endast förfallodatumet exporteras. Kontrollera att reglerna stämmer överens och spara kopplingen igen.",
+    "moveUp": "Flytta upp",
+    "moveDown": "Flytta ned",
+    "reorderInvalid": "Välj en giltig lista med anpassade betalningsvillkor att sortera om.",
+    "legacyTitle": "Okända äldre betalningsvillkor",
+    "legacyHelp": "Dessa värden faller för närvarande tillbaka på dina standardbetalningsvillkor. Koppla dem till ett aktivt villkor eller rensa dem för att ärva standarden. Utfärdade fakturor ändras inte.",
+    "legacyCounts": "{{clients}} kunder, {{profiles}} faktureringsprofiler",
+    "legacyTargetLabel": "Koppla till",
+    "legacyTargetPlaceholder": "Välj betalningsvillkor...",
+    "legacyClearOption": "Rensa (ärv standard)",
+    "legacyMapButton": "Koppla",
+    "legacyMapSuccess": "Äldre betalningsvillkor kopplat för framtida fakturor.",
+    "legacyMapFailed": "Kunde inte koppla det äldre betalningsvillkoret.",
+    "legacyMapInvalid": "Välj ett giltigt betalningsvillkor för att koppla detta äldre värde."
+  },
   "title": "Fakturering",
   "overview": "Översikt",
   "tabs": {
@@ -34,6 +76,8 @@
     "partial": "Delbetald",
     "draft": "Utkast",
     "finalized": "Fastställd",
+    "voided": "Makulerad",
+    "voidedNotPayable": "Makulerad – kan inte betalas",
     "sendEmail": "Skicka via e-post",
     "sendEmailFailed": "Det gick inte att skicka fakturan via e-post. Försök igen.",
     "loadFailed": "Det gick inte att läsa in fakturadetaljerna. Försök igen.",
@@ -67,7 +111,24 @@
     "arrearsTiming": "Efterskott",
     "paymentSummaryServicePeriods": "Betalningen reglerar fakturans utestående belopp för dessa återkommande tjänsteperioder. Öppna fakturadetaljerna nedan för en fullständig specifikation rad för rad.",
     "creditNote": "Kreditfaktura",
-    "prepayment": "Förskottsbetalning"
+    "prepayment": "Förskottsbetalning",
+    "licenceBreakdown": {
+      "title": "Licensspecifikation",
+      "billingPeriod": "Faktureringsperiod",
+      "product": "Produkt",
+      "serviceDates": "Tjänstedatum",
+      "quantity": "Antal",
+      "unitPrice": "Enhetspris",
+      "total": "Totalt",
+      "adjustment": "Justering",
+      "prorated": "Proportionellt",
+      "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar"
+    },
+    "creditAppliedAmount": "Använt tillgodohavande: {{amount}}",
+    "sending": "Skickar…",
+    "preparing": "Förbereder…",
+    "productBadge": "Produkt",
+    "sendEmailShort": "Skicka e-post"
   },
   "invoices": {
     "locations": {
@@ -119,6 +180,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alla tjänster",
+    "pool": "Timpott",
     "title": "Tjänstetimmar",
     "remaining": "Återstående timmar",
     "used": "Förbrukade timmar",
@@ -153,7 +216,8 @@
     "backToBilling": "Tillbaka till fakturering",
     "retryFailed": "Det gick fortfarande inte att starta betalningen. Försök igen om en stund.",
     "loading": "Läser in…",
-    "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan."
+    "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan.",
+    "provisioningPending": "Din betalningslänk förbereds fortfarande. Försök igen om en stund."
   },
   "quotes": {
     "pendingQuotes": "Väntande offerter",
@@ -163,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Offertens plats",
       "changeButton": "Ändra",
-      "cancelChange": "Avbryt",
       "notSet": "Ingen plats vald",
       "groupHeading": "Plats",
       "pickerPlaceholder": "Välj en plats",
@@ -184,7 +247,6 @@
       "acceptQuote": "Acceptera offert",
       "acceptedBanner": "Offerten har accepterats.",
       "acceptedBannerOptional": "Offerten har accepterats. Dina valda tillval har skickats till leverantören.",
-      "backToQuotes": "Tillbaka till offerter",
       "cancel": "Avbryt",
       "columns": {
         "amount": "Belopp",
@@ -230,7 +292,10 @@
       "tax": "Moms",
       "termsAndConditions": "Allmänna villkor",
       "total": "Totalt",
-      "validUntil": "Giltig till"
+      "validUntil": "Giltig till",
+      "loadFailed": "Det gick inte att läsa in offertuppgifterna. Du kanske inte har åtkomst till offerten.",
+      "acceptFailed": "Det gick inte att godkänna offerten. Försök igen.",
+      "rejectFailed": "Det gick inte att avböja offerten. Försök igen."
     },
     "publicDecision": {
       "accepted": {
@@ -304,6 +369,10 @@
         "signIn": "Logga in på kundportalen",
         "signInHint": "Har du redan ett konto i kundportalen?"
       }
+    },
+    "document": {
+      "notAvailable": "Ej tillgängligt",
+      "invalidDate": "Ogiltigt datum"
     }
   },
   "quoteForm": {
@@ -332,10 +401,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicera",
       "back": "Tillbaka",
-      "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
       "moreActions": "Fler åtgärder",
-      "saving": "Sparar…",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "sendToClient": "Skicka till kund",
@@ -405,7 +472,6 @@
     },
     "footer": {
       "savedAgo": "Ändringarna har sparats · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {
@@ -558,5 +624,11 @@
       "creditCard": "Kreditkort"
     },
     "tenantDefault": "Hyresgästens standard ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Saknas",
+    "invalidDate": "Ogiltigt datum",
+    "unknownStart": "Okänd start",
+    "unknownEnd": "Okänt slut"
   }
 }

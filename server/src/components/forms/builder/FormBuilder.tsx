@@ -26,8 +26,61 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import * as Icons from 'lucide-react';
-import { ArrowLeft, Monitor, Redo2, Settings, Smartphone, Undo2, X } from 'lucide-react';
+import {
+  AlignLeft,
+  ArrowLeft,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  ChevronDownSquare,
+  CircleDot,
+  Hash,
+  Info,
+  Laptop,
+  Link as LinkIcon,
+  ListChecks,
+  Mail,
+  Minus,
+  Monitor,
+  Paperclip,
+  Phone,
+  Redo2,
+  Rows3,
+  Settings,
+  Smartphone,
+  Square,
+  Star,
+  TextQuote,
+  Type,
+  Undo2,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+const PALETTE_ICON_MAP: Record<string, LucideIcon> = {
+  AlignLeft,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  ChevronDownSquare,
+  CircleDot,
+  Hash,
+  Info,
+  Laptop,
+  Link: LinkIcon,
+  ListChecks,
+  Mail,
+  Minus,
+  Paperclip,
+  Phone,
+  Rows3,
+  Square,
+  Star,
+  TextQuote,
+  Type,
+  Users,
+};
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -61,6 +114,7 @@ import {
 import { FormRenderer } from '../FormRenderer';
 import { hostConstraintsFor, hostPaletteEntries, type FormBuilderHost } from './host';
 import { FormBuilderNamespaceContext } from './i18n';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { ratingDefaultLabelFrom } from './ratingDefaultLabels';
 import { FormBuilderCanvas } from './FormBuilderCanvas';
 import { FormBuilderInspector } from './FormBuilderInspector';
@@ -369,7 +423,15 @@ export function FormBuilder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageNamespace, documentId]);
 
-  const paletteEntries = host.paletteEntries ?? FORM_PALETTE_ENTRIES;
+  // S41 / F065: the Equipment field type is offered only while `asset-checkout` is on. A form that
+  // already holds one keeps rendering and editing it; the flag only controls adding more.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const hostPalette = host.paletteEntries ?? FORM_PALETTE_ENTRIES;
+  const paletteEntries = useMemo(
+    () => (assetCheckoutEnabled ? hostPalette : hostPalette.filter((entry) => entry.id !== 'equipment')),
+    [assetCheckoutEnabled, hostPalette]
+  );
   // An entry the host will not accept a second of is not offered a second time:
   // adding it would only produce a document every save refuses.
   const offeredPaletteEntries = useMemo(
@@ -602,6 +664,7 @@ export function FormBuilder({
   const rendererLabels = {
     selectPlaceholder: t('editor.form.selectOption'),
     datePlaceholder: t('formBuilder.canvas.datePlaceholder'),
+    unsupportedField: t('formBuilder.canvas.unsupportedField'),
   };
 
   const tabButton = (tab: LeftTab, label: string) => (
@@ -1029,9 +1092,7 @@ function PaletteTile({
     id: `palette:${id}`,
     data: { kind: 'palette' },
   });
-  const Icon =
-    (Icons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[icon] ??
-    Icons.Square;
+  const Icon = PALETTE_ICON_MAP[icon] ?? Square;
 
   return (
     <DesignerPaletteTile

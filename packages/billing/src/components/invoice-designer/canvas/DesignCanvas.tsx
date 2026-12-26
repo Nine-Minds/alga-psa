@@ -18,7 +18,7 @@ import { parseTemplateToken } from '../../../lib/invoice-template-ast/templateIn
 import { AlignmentGuide } from '../utils/layout';
 import { DesignerNode } from '../state/designerStore';
 import { DESIGNER_CANVAS_WIDTH, DESIGNER_CANVAS_HEIGHT } from '../constants/layout';
-import { resolveFieldPreviewScaffold, resolveLabelPreviewScaffold } from './previewScaffolds';
+import { resolveFieldPreviewScaffold, resolveLabelPreviewScaffold, type DesignerTranslator } from './previewScaffolds';
 import { resolveContainerLayoutStyle, resolveNodeBoxStyle } from '../utils/cssLayout';
 import { resolveMediaFrameSize } from '../utils/mediaSizing';
 import { getNodeLayout, getNodeMetadata, getNodeName, getNodeStyle } from '../utils/nodeProps';
@@ -46,7 +46,6 @@ import {
 import { evaluateTemplateAst, type TemplateEvaluationResult } from '../../../lib/invoice-template-ast/evaluator';
 import { getDocumentBindingFields } from '../fields/documentBindingCatalog';
 
-type DesignerTranslator = (key: string, options?: Record<string, unknown>) => string;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -549,16 +548,19 @@ const resolveTextInterpolationValue = (
 const isTotalsRowType = (type: DesignerNode['type']): type is 'subtotal' | 'tax' | 'discount' | 'custom-total' =>
   type === 'subtotal' || type === 'tax' || type === 'discount' || type === 'custom-total';
 
-const resolveTotalsRowLabelFallback = (type: 'subtotal' | 'tax' | 'discount' | 'custom-total'): string => {
+const resolveTotalsRowLabelFallback = (
+  type: 'subtotal' | 'tax' | 'discount' | 'custom-total',
+  t?: DesignerTranslator
+): string => {
   switch (type) {
     case 'subtotal':
-      return 'Subtotal';
+      return t?.('designer.canvas.subtotal', { defaultValue: 'Subtotal' }) ?? 'Subtotal';
     case 'tax':
-      return 'Tax';
+      return t?.('designer.canvas.tax', { defaultValue: 'Tax' }) ?? 'Tax';
     case 'discount':
-      return 'Discounts';
+      return t?.('designer.canvas.discounts', { defaultValue: 'Discounts' }) ?? 'Discounts';
     case 'custom-total':
-      return 'Total';
+      return t?.('designer.canvas.total', { defaultValue: 'Total' }) ?? 'Total';
   }
 };
 
@@ -600,7 +602,8 @@ const isCatalogInvoiceBinding = (bindingKey: string): boolean =>
 const resolveTotalsRowPreviewModel = (
   node: DesignerNode,
   previewData: WasmInvoiceViewModel | null = null,
-  locale?: string
+  locale?: string,
+  t?: DesignerTranslator
 ): TotalsRowPreviewModel => {
   const currencyCode = previewData?.currencyCode ?? 'USD';
   if (!isTotalsRowType(node.type)) {
@@ -613,7 +616,7 @@ const resolveTotalsRowPreviewModel = (
   }
 
   const metadata = getNodeMetadata(node);
-  const fallbackLabel = resolveTotalsRowLabelFallback(node.type);
+  const fallbackLabel = resolveTotalsRowLabelFallback(node.type, t);
   const label = asTrimmedString(metadata.label) || fallbackLabel;
   const bindingKey = asTrimmedString(metadata.bindingKey) || resolveTotalsRowBindingFallback(node.type);
   const format = normalizeFieldFormat(metadata.format ?? 'currency');
@@ -696,10 +699,10 @@ const renderTablePreview = (
     columns.length > 0
       ? columns
       : [
-          { id: 'col-desc', header: 'Description', key: 'item.description', type: 'text' },
-          { id: 'col-qty', header: 'Qty', key: 'item.quantity', type: 'number' },
-          { id: 'col-rate', header: 'Rate', key: 'item.unitPrice', type: 'currency' },
-          { id: 'col-total', header: 'Amount', key: 'item.total', type: 'currency' },
+          { id: 'col-desc', header: options.t?.('invoiceDesigner.tableEditor.presets.description.label', { defaultValue: 'Description' }) ?? 'Description', key: 'item.description', type: 'text' },
+          { id: 'col-qty', header: options.t?.('invoiceDesigner.tableEditor.presets.quantity.label', { defaultValue: 'Qty' }) ?? 'Qty', key: 'item.quantity', type: 'number' },
+          { id: 'col-rate', header: options.t?.('invoiceDesigner.tableEditor.presets.unitPrice.label', { defaultValue: 'Rate' }) ?? 'Rate', key: 'item.unitPrice', type: 'currency' },
+          { id: 'col-total', header: options.t?.('invoiceDesigner.tableEditor.presets.amount.label', { defaultValue: 'Amount' }) ?? 'Amount', key: 'item.total', type: 'currency' },
         ];
   const visibleColumns = resolvedColumns;
   const tableGridTemplateColumns = resolveTableGridTemplateColumns(visibleColumns);
@@ -713,7 +716,13 @@ const renderTablePreview = (
         borderConfig.outer && ['border', INVOICE_BORDER_STRONG_COLOR_CLASS]
       )}
     >
-      {diagnostic && <div role="alert">{diagnostic}</div>}
+      {diagnostic && (
+        <div role="alert">
+          {options.ast === null
+            ? options.t?.('designer.canvas.layoutNotEvaluated', { defaultValue: 'The current layout cannot be evaluated.' }) ?? diagnostic
+            : diagnostic}
+        </div>
+      )}
       <div
         className={clsx(
           'grid gap-0 pb-1 uppercase tracking-wide',
@@ -740,7 +749,7 @@ const renderTablePreview = (
             {isColumnHeaderTranslatable(column) && <TranslatableMark t={options.t} />}
             {isColumnHeaderTranslatable(column) && isTranslatableRef(column.__astHeaderI18n)
               ? options.presentationTranslator?.(column.__astHeaderI18n.i18nKey, { defaultValue: column.__astHeaderI18n.defaultValue }) ?? column.__astHeaderI18n.defaultValue
-              : String(column.header ?? column.key ?? 'Column')}
+              : String(column.header ?? column.key ?? options.t?.('invoiceDesigner.tableEditor.columns.itemLabel', { defaultValue: 'Column' }) ?? 'Column')}
           </span>
         ))}
       </div>
@@ -1102,7 +1111,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
           singleLine: !boundValue.multiline,
         };
       }
-      const preview = resolveFieldPreviewScaffold(node, previewData?.currencyCode ?? 'USD', dateFormat);
+      const preview = resolveFieldPreviewScaffold(node, previewData?.currencyCode ?? 'USD', dateFormat, t);
       if (preview.isPlaceholder) {
         return {
           content: renderPlaceholderPreview(preview.text),
@@ -1116,7 +1125,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       };
     }
     case 'label': {
-      const preview = resolveLabelPreviewScaffold(node);
+      const preview = resolveLabelPreviewScaffold(node, t);
       if (preview.isPlaceholder) {
         return {
           content: renderPlaceholderPreview(preview.text),
@@ -1146,7 +1155,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       if (parts.length === 1) {
         if (content.length === 0) {
           return {
-            content: renderPlaceholderPreview('Text'),
+            content: renderPlaceholderPreview(t?.('designer.canvas.emptyText', { defaultValue: 'Text' }) ?? 'Text'),
             isPlaceholder: true,
           };
         }
@@ -1196,7 +1205,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
     case 'tax':
     case 'discount':
     case 'custom-total': {
-      const totalsRow = resolveTotalsRowPreviewModel(node, previewData, locale);
+      const totalsRow = resolveTotalsRowPreviewModel(node, previewData, locale, t);
       const labelInlineStyle = resolveLabelInlineStyle(metadata);
       return {
         content: (
@@ -1355,7 +1364,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
         };
       }
 	    default:
-	      return { content: `Placeholder content · ${node.size.width.toFixed(0)}×${node.size.height.toFixed(0)}` };
+	      return { content: `${t?.('designer.canvas.placeholderContent', { defaultValue: 'Placeholder content' }) ?? 'Placeholder content'} · ${node.size.width.toFixed(0)}×${node.size.height.toFixed(0)}` };
 	  }
 	};
 
@@ -2179,7 +2188,7 @@ export const DesignCanvas: React.FC<DesignCanvasProps> = ({
             }}
           >
             <div className="absolute left-3 top-2 z-20 rounded bg-slate-900/80 px-2 py-0.5 text-[10px] uppercase tracking-wide text-white pointer-events-none">
-              {t('designer.canvas.templateBoundary', { defaultValue: 'Template Boundary' })}
+              {t('designer.canvas.templateBoundary', { defaultValue: 'Template boundary' })}
             </div>
             {canvasLocaleLabel && (
               // Translated labels follow the Preview language; say so, or a German canvas looks like a bug.

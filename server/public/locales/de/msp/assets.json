@@ -13,8 +13,6 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -117,8 +115,8 @@
     "description": "Asset-Dashboard-Wrapper der obersten Ebene, der das Client-Asset-Erlebnis wiedergibt"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard-Client",
-    "description": "Hauptseite der Asset-Liste mit Filtern, Tabellen- und Rasteransichten, Massenaktionen und Schubladenabläufen",
+    "title": "Asset-Arbeitsbereich",
+    "description": "Arbeiten Sie auch bei großen Beständen effizient – mit Filtern, gespeicherten Ansichten und Massenaktionen.",
     "reflection": {
       "label": "Asset-Dashboard"
     },
@@ -167,7 +165,12 @@
       "model": "Modell",
       "group": "Gruppe",
       "importSource": "Importquelle",
-      "moreImportSources": "+{{count}} weitere"
+      "moreImportSources": "+{{count}} weitere",
+      "heldBy": "Gehalten von",
+      "heldVia": "Effektiver Kontakt: {{name}}",
+      "due": "Fällig",
+      "noDueDate": "—",
+      "overdue": "Überfällig"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +235,17 @@
         "stale": "Seit 90 Tagen keine Inventur"
       },
       "sourceIdPlaceholder": "Quell-ID",
-      "sourceIdLabel": "Nach Quell-ID filtern"
+      "sourceIdLabel": "Nach Quell-ID filtern",
+      "holderKind": {
+        "any": "Beliebiger Halter"
+      },
+      "overdue": {
+        "any": "Beliebiges Fälligkeitsdatum",
+        "overdue": "Überfällig"
+      },
+      "acceptance": {
+        "any": "Beliebige Annahme"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -240,13 +253,6 @@
       "client": "Kunde: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Quell-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
     },
     "columns": {
       "select": "wählen",
@@ -259,7 +265,9 @@
       "client_name": "Kundenname",
       "location": "Standort",
       "actions": "Aktionen",
-      "import_source": "Importquelle"
+      "import_source": "Importquelle",
+      "held_by": "Gehalten von",
+      "due": "Fällig"
     },
     "print": {
       "title": "Assets",
@@ -290,7 +298,9 @@
         "assignContact": "Kontakt zuweisen",
         "addToGroup": "Zu Gruppe hinzufügen",
         "printLabels": "Etiketten drucken",
-        "printLabelsLimit": "Sie können höchstens {{max}} Etiketten auf einmal drucken"
+        "printLabelsLimit": "Sie können höchstens {{max}} Etiketten auf einmal drucken",
+        "checkOut": "Ausgeben",
+        "checkIn": "Zurücknehmen"
       },
       "actions": {
         "apply": "Anwenden",
@@ -299,7 +309,9 @@
         "deleting": "Wird gelöscht...",
         "updateLocation": "Standortaktualisierung",
         "updateStatus": "Statusaktualisierung",
-        "assignContact": "Zuweisung"
+        "assignContact": "Zuweisung",
+        "checkOut": "Ausgeben",
+        "checkIn": "Zurücknehmen"
       },
       "deleteDialog": {
         "description": "{{count}} ausgewählte(s) Asset(s) löschen. Assets mit Abhängigkeiten werden möglicherweise übersprungen.",
@@ -309,7 +321,9 @@
         "deleteFailed": "Die ausgewählten Assets konnten nicht gelöscht werden.",
         "updateLocationFailed": "Die Standorte der ausgewählten Assets konnten nicht aktualisiert werden.",
         "updateStatusFailed": "Die ausgewählten Assets konnten nicht aktualisiert werden.",
-        "assignFailed": "Ausgewählte Assets konnten nicht zugewiesen werden."
+        "assignFailed": "Ausgewählte Assets konnten nicht zugewiesen werden.",
+        "checkOutFailed": "Ausgewählte Assets konnten nicht ausgegeben werden.",
+        "checkInFailed": "Ausgewählte Assets konnten nicht zurückgenommen werden."
       },
       "locationDialog": {
         "clearLocation": "Standort entfernen",
@@ -336,6 +350,15 @@
         "title": "Zu Gruppe hinzufügen",
         "description": "{{count}} ausgewählte Asset(s) zu einer Gruppe dieses Kunden hinzufügen oder eine neue erstellen.",
         "newGroup": "Neue Gruppe erstellen"
+      },
+      "checkInNoneOpen": "Keines der ausgewählten Assets ist ausgegeben.",
+      "checkOutDialog": {
+        "title": "Ausgewählte Assets ausgeben",
+        "summary": "{{count}} ausgewählte(s) Asset(s) an einen Halter ausgeben."
+      },
+      "checkInDialog": {
+        "title": "Ausgewählte Assets zurücknehmen",
+        "message": "Jedes ausgewählte Asset mit offener Ausgabe zurücknehmen ({{count}} ausgewählt). Nicht ausgegebene Assets werden übersprungen."
       }
     }
   },
@@ -425,7 +448,8 @@
       "group": "Gruppe",
       "groupSharedWorkspace": "{{name}} · gemeinsamer Arbeitsplatz",
       "groupBundle": "{{name}} · Paket",
-      "importedFrom": "Importiert aus"
+      "importedFrom": "Importiert aus",
+      "heldBy": "Gehalten von"
     },
     "typeDetails": {
       "workstation": "Details zur Workstation",
@@ -483,7 +507,6 @@
   "assetDetailHeader": {
     "title": "Kopfzeile der Asset-Details",
     "description": "Header-Chrom für die Asset-Detailerfahrung, einschließlich Identität, Abzeichen und Aktualisierungsaktionen",
-    "backToAssets": "Zurück zu den Vermögenswerten",
     "assetTag": "Asset-Tag: {{tag}}",
     "actions": {
       "createTicket": "Ticket erstellen",
@@ -653,13 +676,15 @@
       "validation": "Bitte korrigieren Sie die markierten Felder vor dem Speichern.",
       "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden",
       "mspDefaultCompanyMissing": "Für Ihre Organisation ist kein Standardunternehmen konfiguriert. Legen Sie in den Einstellungen ein Standardunternehmen fest, bevor Sie ein MSP-eigenes Asset speichern.",
-      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden."
+      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden.",
+      "holderSaveFailed": "Asset gespeichert, der Halter wurde jedoch nicht geändert: {{message}}",
+      "holderSaveFailedCreate": "Asset {{tag}} wurde erstellt, konnte aber nicht ausgegeben werden: {{message}}"
     },
     "actions": {
       "viewClient": "Kunden ansehen",
       "manageClientLocations": "Kundenstandorte verwalten",
-      "saveChanges": "Änderungen speichern",
-      "createVendor": "Lieferant anlegen"
+      "createVendor": "Lieferant anlegen",
+      "clearHolder": "Halter entfernen"
     },
     "alerts": {
       "noLocationsSaved": "Dieser Kunde hat noch keine gespeicherten Standorte. Verwenden Sie einen benutzerdefinierten Eintrag oder erstellen Sie einen aus dem Kundendatensatz."
@@ -715,7 +740,9 @@
       "purchaseCost": "Kaufpreis",
       "orderNumber": "Bestellnr.",
       "billingProfile": "Abrechnungsprofil",
-      "ownership": "Eigentum"
+      "ownership": "Eigentum",
+      "heldBy": "Gehalten von",
+      "requestable": "Anforderbar"
     },
     "placeholders": {
       "loadingClients": "Kunden werden geladen…",
@@ -771,7 +798,8 @@
     "additionalFields": "Zusätzliche Felder",
     "help": {
       "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist.",
-      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}})."
+      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}}).",
+      "heldBy": "Beim Speichern wird das Asset an diesen Halter ausgegeben. Leeren Sie das Feld, um das Asset zurückzunehmen."
     },
     "ownership": {
       "client": "Im Kundeneigentum",
@@ -865,7 +893,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Remote-Sitzung"
     },
     "remoteDesktop": "Remote-Desktop",
     "remoteShell": "Remote-Shell",
@@ -894,10 +924,9 @@
       "addTitle": "Fernzugriffslink hinzufügen",
       "editTitle": "Fernzugriffslink bearbeiten",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "label": "Schaltflächenbeschriftung",
       "template": "URL-Vorlage",
-      "ninjaExample": "Beispiel für das NinjaOne-Geräte-Dashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Ersetzen Sie den Host durch Ihre NinjaOne-Region: app, eu, ca, oc oder us2 .ninjarmm.com.",
+      "ninjaExample": "Beispiel für das NinjaOne-Geräte-Dashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Ersetzen Sie app im Host durch Ihre NinjaOne-Region: app, eu, ca, oc oder us2.",
       "tokens": "Verwenden Sie {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} und {field.<key>} mit benutzerdefinierten Feldschlüsseln aus Einstellungen → Assets → Asset-Typen.",
       "errors": {
         "load": "Fernzugriffslinks konnten nicht geladen werden.",
@@ -996,13 +1025,6 @@
       "type": "Typ",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
-    },
     "relationshipTypes": {
       "affected": "Betroffen",
       "related": "Verwandt"
@@ -1075,7 +1097,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Clients konnten nicht abgerufen werden",
-      "createFailed": "Asset konnte nicht erstellt werden"
+      "createFailed": "Asset konnte nicht erstellt werden",
+      "holderCheckoutFailed": "Asset erstellt, konnte aber nicht ausgegeben werden: {{message}}"
     },
     "validation": {
       "client": "Kunde",
@@ -1256,7 +1279,8 @@
       "taniumCriticality": "Tanium-Kritikalität"
     },
     "values": {
-      "never": "Nie"
+      "never": "Nie",
+      "unknown": "Unbekannt"
     },
     "empty": {
       "title": "RMM Vitalwerte",
@@ -1392,10 +1416,14 @@
       "noneScheduled": "Keine geplant"
     },
     "actions": {
-      "scheduleMaintenance": "Wartung planen"
+      "scheduleMaintenance": "Wartung planen",
+      "pause": "Wartungsplan pausieren",
+      "reactivate": "Wartungsplan reaktivieren"
     },
     "errors": {
-      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden"
+      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden",
+      "noOpenOccurrence": "Für diesen Plan wurde kein offener Wartungstermin gefunden",
+      "completeFailed": "Wartung konnte nicht abgeschlossen werden"
     },
     "table": {
       "scheduleName": "Zeitplanname",
@@ -1530,6 +1558,11 @@
       "overdue": "{{count}} T. überfällig",
       "dueToday": "heute fällig",
       "inDays": "in {{count}} T."
+    },
+    "statuses": {
+      "completed": "Abgeschlossen",
+      "skipped": "Übersprungen",
+      "cancelled": "Abgebrochen"
     },
     "actions": {
       "cancel": "Abbrechen",
@@ -1676,7 +1709,13 @@
     "errors": {
       "performedDateRequired": "Ein Durchführungsdatum ist erforderlich.",
       "completeFailed": "Die Wartung konnte nicht abgeschlossen werden."
-    }
+    },
+    "nextDue": "Die nächste Fälligkeit verschiebt sich ab diesem Abschlussdatum auf den {{date}}.",
+    "nextDueUnavailable": "Die nächste Fälligkeit kann ab diesem Abschlussdatum nicht ermittelt werden.",
+    "complete": "Abschließen",
+    "performedDate": "Durchführungsdatum",
+    "checklist": "Checkliste",
+    "notes": "Notizen"
   },
   "relatedAssetsTab": {
     "title": "Zugehörige Assets ({{count}})",
@@ -1785,8 +1824,6 @@
     "dialog": {
       "addTitle": "Software hinzufügen",
       "editTitle": "Software bearbeiten",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
       "clear": "Leeren",
       "clearHint": "Ein leeres Feld löscht den gespeicherten Wert für dieses Gerät.",
       "installDatePlaceholder": "Datum auswählen",
@@ -1830,7 +1867,30 @@
     },
     "activeAlerts": "Aktive Warnungen",
     "acknowledge": "Bestätigen",
-    "createTicket": "Ticket erstellen"
+    "createTicket": "Ticket erstellen",
+    "loading": "Alarme werden geladen...",
+    "empty": "Keine aktiven Alarme",
+    "acknowledged": "Bestätigt",
+    "ticketCreated": "Ticket erstellt",
+    "severities": {
+      "critical": "Kritisch",
+      "major": "Schwerwiegend",
+      "moderate": "Mittel",
+      "minor": "Gering",
+      "none": "Keiner"
+    },
+    "activityTypes": {
+      "condition": "Zustandswarnung",
+      "deviceOffline": "Gerät offline",
+      "monitor": "Überwachungswarnung",
+      "dattoAlert": "Datto-Warnung",
+      "tacticalRmmAlert": "Tactical-RMM-Warnung",
+      "levelAlert": "Warnung von Level.io",
+      "endpointOffline": "Endpunkt offline",
+      "rebootRequired": "Neustart erforderlich",
+      "missingCriticalUpdates": "Fehlende kritische Updates",
+      "criticalVulnerabilities": "Kritische Schwachstellen"
+    }
   },
   "actions": {
     "print": "Drucken",
@@ -1930,7 +1990,8 @@
     "owner": "Eigentümer",
     "ownerMsp": "MSP",
     "physicalLocation": "Physischer Standort",
-    "inCustody": "In Verwahrung"
+    "inCustody": "In Verwahrung",
+    "diskFree": "{{free}} GB von {{total}} GB frei"
   },
   "assetTimeline": {
     "title": "Verlauf",
@@ -2057,7 +2118,8 @@
       "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
       "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
       "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
-      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden",
+      "readCheckouts": "Zugriff verweigert: Ausgaben können nicht gelesen werden"
     },
     "asset": {
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
@@ -2280,7 +2342,6 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "move": "Verschieben",
       "handOff": "Übergeben",
       "ship": "An Lieferanten versenden",
@@ -2320,8 +2381,7 @@
       "collectedBy": "Abgeholt von (optional)"
     },
     "edit": {
-      "title": "Verwahrungsdetails bearbeiten",
-      "submit": "Speichern"
+      "title": "Verwahrungsdetails bearbeiten"
     },
     "open": {
       "title": "In Verwahrung nehmen",
@@ -2459,7 +2519,8 @@
       "expected": "Erwartet",
       "present": "Vorhanden",
       "missing": "Fehlend",
-      "unexpected": "Unerwartet"
+      "unexpected": "Unerwartet",
+      "portalShared": "Geteilt"
     },
     "filters": {
       "client": "Kunde",
@@ -2542,6 +2603,15 @@
       "createTicket": "Ticket erstellen",
       "ticketTitle": "Bei Standortinventur fehlend: {{asset}}",
       "ticketDescription": "Bei der am {{date}} gestarteten Standortinventur nicht gefunden."
+    },
+    "portalShare": {
+      "shared": "Im Portal geteilt",
+      "listShared": "Ja",
+      "share": "Mit dem Kundenportal teilen",
+      "unshare": "Teilen mit dem Kunden beenden",
+      "label": "Kundenportal",
+      "sharedOn": "Geteilt am {{date}}",
+      "notShared": "Nicht geteilt"
     }
   },
   "scanLookup": {
@@ -2556,8 +2626,7 @@
   },
   "fullIntake": {
     "title": "Asset hinzufügen",
-    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei.",
-    "back": "Zurück zu Assets"
+    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei."
   },
   "labelFirstIntake": {
     "start": "Erfassung per Etikett",
@@ -2577,7 +2646,8 @@
       "user": "Benutzer",
       "location": "Standort",
       "asset": "Asset",
-      "client": "Kunde"
+      "client": "Kunde",
+      "internal": "Intern"
     },
     "acceptance": {
       "pending": "Annahme ausstehend",
@@ -2604,7 +2674,9 @@
       "transfer": "Übertragen"
     },
     "badges": {
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "requested": "Angefordert",
+      "rejected": "Abgelehnt"
     },
     "states": {
       "open": "Offen"
@@ -2612,7 +2684,20 @@
     "holderRow": {
       "heldBy": "Ausgegeben an",
       "available": "Verfügbar",
-      "dueDate": "Fällig am {{date}}"
+      "dueDate": "Fällig am {{date}}",
+      "editDueDate": "Erwartetes Rückgabedatum bearbeiten",
+      "editDueDateShort": "Bearbeiten",
+      "setDueDate": "Fälligkeitsdatum festlegen"
+    },
+    "editExpectedCheckin": {
+      "title": "Erwartete Rückgabe bearbeiten",
+      "dateLabel": "Erwartetes Rückgabedatum",
+      "heldBy": "Gehalten von:",
+      "success": "Erwartetes Rückgabedatum aktualisiert",
+      "errors": {
+        "dateRequired": "Wählen Sie ein erwartetes Rückgabedatum.",
+        "failed": "Das erwartete Rückgabedatum konnte nicht aktualisiert werden."
+      }
     },
     "checkOut": {
       "title": "Asset ausgeben",
@@ -2622,6 +2707,7 @@
       "submit": "Ausgeben",
       "submitting": "Wird ausgegeben...",
       "success": "Asset ausgegeben",
+      "requested": "Ausgabe angefragt – wartet auf Genehmigung",
       "emptyAssets": "Keine weiteren Assets für diesen Kunden verfügbar",
       "placeholders": {
         "selectUser": "Benutzer auswählen",
@@ -2642,7 +2728,9 @@
       "transferSubmit": "Übertragen",
       "transferring": "Wird übertragen...",
       "transferSuccess": "Asset übertragen",
-      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden."
+      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden.",
+      "emailHolderLabel": "Inhaber per E-Mail benachrichtigen",
+      "checkOutToOwnClient": "An {{client}} ausgeben"
     },
     "checkIn": {
       "title": "Asset zurücknehmen",
@@ -2659,7 +2747,8 @@
       },
       "errors": {
         "failed": "Asset konnte nicht zurückgenommen werden."
-      }
+      },
+      "emailHolderLabel": "Inhaber per E-Mail benachrichtigen"
     },
     "panel": {
       "title": "Ausgaben",
@@ -2677,6 +2766,50 @@
         "checkedIn": "Zurückgenommen",
         "details": "Details"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP-Benutzer",
+      "contactsGroup": "Firmenkontakte",
+      "placeholder": "MSP-Benutzer oder Firmenkontakt auswählen",
+      "search": "Personen suchen...",
+      "empty": "Keine internen Personen gefunden"
+    },
+    "requests": {
+      "pendingApproval": "Angefordert, wartet auf Genehmigung",
+      "requestedBy": "Angefordert von {{name}}",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "approveSuccess": "Ausgabe genehmigt",
+      "approveFailed": "Ausgabe konnte nicht genehmigt werden.",
+      "rejectTitle": "Ausgabeanfrage ablehnen",
+      "rejectNoteLabel": "Ablehnungsgrund",
+      "rejectNoteRequired": "Geben Sie einen Grund für die Ablehnung an.",
+      "rejectConfirm": "Anfrage ablehnen",
+      "rejectSuccess": "Anfrage abgelehnt",
+      "rejectFailed": "Anfrage konnte nicht abgelehnt werden.",
+      "requestCheckin": "Rückgabe anfordern",
+      "checkinRequestSuccess": "Rückgabe angefordert",
+      "checkinRequestFailed": "Rückgabe konnte nicht angefordert werden.",
+      "checkinPending": "Rückgabe angefordert, wartet auf Genehmiger",
+      "checkinRequestedBy": "Rückgabe angefordert von {{name}}",
+      "rejectionReason": "Grund: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Annahme erforderlich",
+      "requiresAcceptanceHint": "Der Inhaber wird gebeten, die Ausgabevereinbarung anzunehmen.",
+      "resend": "Erneut senden",
+      "resendEmailed": "Neuer Annahmelink per E-Mail an den Inhaber gesendet",
+      "resendIssuedOnly": "Neuer Annahmelink ausgestellt, aber nicht per E-Mail gesendet",
+      "resendFailed": "Die Annahmeanfrage konnte nicht erneut gesendet werden.",
+      "markAccepted": "Als angenommen markieren",
+      "markAcceptedTitle": "Ausgabe als angenommen markieren",
+      "markAcceptedDescription": "Halten Sie fest, dass {{name}} diese Ausgabe außerhalb der App angenommen hat. Ihr Name und die Notiz werden mit der Entscheidung gespeichert.",
+      "noteLabel": "Notiz",
+      "notePlaceholder": "Wie hat der Inhaber angenommen? Zum Beispiel mündlich vor Ort.",
+      "noteRequired": "Geben Sie eine Notiz ein, wie der Inhaber angenommen hat.",
+      "markAcceptedSubmit": "Als angenommen markieren",
+      "markAcceptedSuccess": "Ausgabe als angenommen markiert",
+      "markAcceptedFailed": "Die Ausgabe konnte nicht als angenommen markiert werden."
     }
   },
   "holderEquipment": {
@@ -2710,7 +2843,6 @@
     "sheet": {
       "title": "Gehaltene Ausstattung — {{name}}",
       "fallbackTitle": "Gehaltene Ausstattung",
-      "back": "Zurück",
       "previewCaption": "Druckbare Übersicht der gehaltenen Ausstattung",
       "direct": "Direkt",
       "holderKinds": {
@@ -2753,13 +2885,13 @@
         "accessories": "Derzeit kein Zubehör gehalten.",
         "components": "Keine Komponenten in gehaltenen Anlagen verbaut."
       }
-    }
+    },
+    "heldBy": "Gehalten von"
   },
   "licenses": {
     "title": "Lizenzen",
     "mspInternal": "MSP-intern",
     "loading": "Lizenz wird geladen...",
-    "backToList": "Alle Lizenzen",
     "search": "Lizenzen suchen",
     "empty": "Keine Lizenzen gefunden.",
     "noExpiry": "Kein Ablaufdatum",
@@ -2808,8 +2940,6 @@
       "createTitle": "Lizenz erstellen",
       "editTitle": "Lizenz bearbeiten",
       "create": "Lizenz erstellen",
-      "save": "Änderungen speichern",
-      "saving": "Wird gespeichert...",
       "name": "Lizenzname",
       "client": "Kunde",
       "clientPlaceholder": "MSP-intern (kein Kunde)",
@@ -2891,5 +3021,151 @@
       "checkedOut": "Ausgegeben am {{date}}",
       "expectedCheckin": "fällig am {{date}}"
     }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Annahme der Ausstattung",
+      "intro": "Bitte prüfen Sie die folgenden Gegenstände und die Vereinbarung und nehmen Sie sie dann an oder lehnen Sie sie ab.",
+      "heldBy": "Ausgegeben an",
+      "items": "Gegenstände",
+      "tag": "Kennzeichen",
+      "agreement": "Vereinbarung",
+      "version": "Version",
+      "signerName": "Geben Sie zur Annahme Ihren vollständigen Namen ein",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "declineComment": "Grund der Ablehnung",
+      "confirmDecline": "Ablehnung senden",
+      "cancel": "Zurück",
+      "nameRequired": "Geben Sie zur Annahme Ihren Namen ein.",
+      "commentRequired": "Geben Sie einen Ablehnungsgrund ein.",
+      "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "acceptedTitle": "Danke, die Annahme ist erfolgt",
+      "acceptedBody": "Ihre Annahme wurde erfasst. Sie können diese Seite schließen.",
+      "declinedTitle": "Ihre Antwort wurde gesendet",
+      "declinedBody": "Sie haben abgelehnt. Der Absender wurde benachrichtigt.",
+      "changed": "Die Vereinbarung hat sich geändert. Bitte laden Sie diese Seite neu.",
+      "outcome": {
+        "invalid": {
+          "title": "Dieser Link ist nicht verfügbar",
+          "body": "Der Link ist möglicherweise falsch eingegeben oder nicht mehr aktiv."
+        },
+        "expired": {
+          "title": "Dieser Link ist abgelaufen",
+          "body": "Aus Sicherheitsgründen funktionieren Annahmelinks nur begrenzte Zeit. Bitten Sie den Absender um einen neuen."
+        },
+        "revoked": {
+          "title": "Dieser Link wurde ersetzt",
+          "body": "Ein neuerer Link wurde gesendet. Bitte verwenden Sie den Link in der neuesten E-Mail."
+        },
+        "used": {
+          "title": "Dieser Link wurde bereits verwendet",
+          "body": "Für diesen Link wurde bereits eine Antwort erfasst."
+        },
+        "decided": {
+          "title": "Dies wurde bereits beantwortet",
+          "body": "Eine Antwort wurde bereits erfasst und kann über diesen Link nicht mehr geändert werden."
+        },
+        "rate_limited": {
+          "title": "Zu viele Versuche",
+          "body": "Bitte warten Sie einige Minuten und versuchen Sie es erneut."
+        },
+        "help": "Brauchen Sie Hilfe? Antworten Sie auf die E-Mail, in der Sie diesen Link erhalten haben."
+      }
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Verwahrungskette",
+    "empty": "Für dieses Asset wurde noch keine Verwahrungsaktivität erfasst.",
+    "loadError": "Die Verwahrungskette konnte nicht geladen werden.",
+    "showAll": "Alle anzeigen ({{count}})",
+    "showLess": "Weniger anzeigen",
+    "holder": "Inhaber: {{name}}",
+    "location": "Standort: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Von {{name}}",
+    "sources": {
+      "approval": "Genehmigung",
+      "checkout": "Ausgabe",
+      "acceptance": "Annahme",
+      "receiving": "Wareneingang",
+      "custody": "Verwahrung",
+      "delivery": "Lieferung",
+      "staging": "Bereitstellung"
+    },
+    "kinds": {
+      "checkout_requested": "Ausgabe angefragt",
+      "checkout_approved": "Ausgabe genehmigt",
+      "checkout_rejected": "Ausgabe abgelehnt",
+      "checked_out": "Ausgegeben",
+      "checked_in": "Zurückgenommen",
+      "checkin_requested": "Rücknahme angefragt",
+      "acceptance_requested": "Annahme angefragt",
+      "acceptance_accepted": "Annahme bestätigt",
+      "acceptance_declined": "Annahme abgelehnt",
+      "acceptance_cancelled": "Annahmeanfrage storniert",
+      "received": "In Verwahrung genommen",
+      "custody_opened": "Verwahrung eröffnet",
+      "custody_closed": "Verwahrung abgeschlossen",
+      "custody_moved": "Verschoben",
+      "custody_handed_off": "Übergeben",
+      "custody_shipped": "Versendet",
+      "custody_returned": "Zurückgegeben",
+      "delivered": "Geliefert",
+      "deployed": "Bereitgestellt",
+      "staging_reserved": "Für Projektbereitstellung reserviert",
+      "staging_staged": "Bereitgestellt (gestaged)",
+      "staging_installed": "Aus Bereitstellung installiert",
+      "staging_released": "Aus Bereitstellung freigegeben"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Ausgaben",
+    "description": "Alle Ausgaben von Assets, Lizenzen und Lagerbestand: wer was hält, wann die Rückgabe fällig ist und ob die Annahme erfolgt ist.",
+    "filters": {
+      "itemKind": "Artikelart",
+      "holderKind": "Empfängerart",
+      "client": "Kunde",
+      "status": "Status",
+      "acceptance": "Annahme",
+      "from": "Ausgegeben ab",
+      "to": "Ausgegeben bis",
+      "clear": "Filter zurücksetzen",
+      "allItemKinds": "Alle Artikelarten",
+      "allHolderKinds": "Alle Empfängerarten",
+      "allClients": "Alle Kunden",
+      "allStatuses": "Alle Status",
+      "allAcceptance": "Alle Annahmestatus"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Lizenz",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "closed": "Abgeschlossen"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Empfänger",
+      "client": "Kunde",
+      "checkedOut": "Ausgegeben",
+      "due": "Fällig",
+      "checkedIn": "Zurückgenommen",
+      "acceptance": "Annahme",
+      "source": "Quelle",
+      "note": "Notiz",
+      "quantity": "Menge",
+      "checkedOutBy": "Ausgegeben von"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Es wurden noch keine Ausgaben erfasst.",
+    "emptyFiltered": "Keine Ausgaben entsprechen diesen Filtern.",
+    "loading": "Ausgaben werden geladen…",
+    "loadError": "Das Ausgabenbuch konnte nicht geladen werden.",
+    "exportFailed": "Das Ausgabenbuch konnte nicht exportiert werden.",
+    "exportTruncated": "Nur die ersten {{cap}} von {{total}} Ausgaben wurden exportiert. Schränken Sie die Filter ein, um den Rest zu exportieren."
   }
 }

@@ -6,6 +6,7 @@ import { BUNDLE_RULE_RESOURCE_TYPE_CATALOG } from '@alga-psa/authorization/bundl
 import {
   Program,
   allSourceFiles,
+  canContainEntries,
   createAnalyzer,
   findEntries,
   reachesAny,
@@ -197,12 +198,12 @@ export const COMMERCIAL_TABLES: ReadonlySet<string> = new Set([
   // service catalog and prices
   'service_catalog', 'service_catalog_mode_defaults', 'service_prices', 'service_rate_tiers',
   // contracts and contract lines
-  'contracts', 'client_contracts', 'contract_pricing_schedules', 'contract_discount_assignments', 'contract_recurring_unit_adjustments',
+  'contracts', 'client_contracts', 'contract_pricing_schedules', 'contract_discount_assignments', 'contract_recurring_unit_adjustments', 'contract_recurring_unit_adjustment_segments',
   'contract_lines', 'contract_line_services', 'contract_line_service_defaults', 'contract_line_service_configuration',
   'contract_line_service_fixed_config', 'contract_line_service_hourly_config', 'contract_line_service_hourly_configs',
   'contract_line_service_usage_config', 'contract_line_service_bucket_config', 'contract_line_service_rate_tiers',
   'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
-  'contract_line_discounts', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
+  'contract_line_discounts', 'contract_line_unit_pricing_revisions', 'contract_assignment_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
   'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks',
   // contract templates
   'contract_templates', 'contract_template_lines', 'contract_template_line_defaults', 'contract_template_line_services',
@@ -285,7 +286,8 @@ export function analyzeFiles(program: Program, files: string[]): Analysis {
   const entries: Entry[] = [];
   for (const file of files) {
     const relative = relativeToRepository(file);
-    entries.push(...findEntries(program.source(file), relative, AUDITED_LIBRARY_FILES.has(relative)));
+    const includeLibraryExports = AUDITED_LIBRARY_FILES.has(relative);
+    if (canContainEntries(program, file, includeLibraryExports)) entries.push(...findEntries(program.source(file), relative, includeLibraryExports));
   }
   const analyzed = withoutControllerDelegates(entries, analyzer)
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.export < b.export ? -1 : a.export > b.export ? 1 : 0))

@@ -98,7 +98,7 @@ function TreeSelect<T extends string>({
   allowEmpty = false,
   modal,
   onAddNew,
-  addNewLabel = 'Add new',
+  addNewLabel,
   showSearch = false,
   searchPlaceholder,
   searchInputId,
@@ -525,7 +525,7 @@ function TreeSelect<T extends string>({
                       e.stopPropagation();
                       handleSelect(option, ancestors, e);
                     }}
-                    title="Include category"
+                    title={t('treeSelect.includeCategory', 'Include category')}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -548,7 +548,7 @@ function TreeSelect<T extends string>({
                         e.stopPropagation();
                         handleExclude(option, ancestors, e);
                       }}
-                      title="Exclude category"
+                      title={t('treeSelect.excludeCategory', 'Exclude category')}
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -719,7 +719,7 @@ function TreeSelect<T extends string>({
                 )}
                 {isSearching && displayedOptions.length === 0 ? (
                   <div className="px-3 py-2 text-sm text-gray-500 whitespace-nowrap">
-                    {t('form.noResults', { defaultValue: 'No results' })}
+                    {t('form.noResults', { defaultValue: 'No results found' })}
                   </div>
                 ) : (
                   displayedOptions.flatMap((option: TreeSelectOption<T>) => renderOption(option))
@@ -734,7 +734,7 @@ function TreeSelect<T extends string>({
                     onClick={handleAddNew}
                   >
                     <Plus className="h-4 w-4" />
-                    {addNewLabel}
+                    {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
                   </button>
                 </>
               )}

@@ -1,0 +1,26 @@
+{
+  "name": "@alga-psa/ee-zoom-phone",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "ee/packages/zoom-phone/src",
+  "projectType": "library",
+  "tags": [
+    "scope:ee-zoom-phone",
+    "type:vertical"
+  ],
+  "targets": {
+    "build": {
+      "executor": "nx:noop"
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": [
+        "{options.outputFile}"
+      ],
+      "options": {
+        "lintFilePatterns": [
+          "ee/packages/zoom-phone/**/*.{ts,tsx}"
+        ]
+      }
+    }
+  }
+}

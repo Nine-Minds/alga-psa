@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('clientPortal.requestServices.title', { defaultValue: 'Request Services' }),
+    title: t('clientPortal.requestServices.title', { defaultValue: 'Request services' }),
   };
 }
 import { ServiceRequestCard } from './ServiceRequestCard';

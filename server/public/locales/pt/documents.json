@@ -29,6 +29,19 @@
     "invoiceNumber": "Fatura nº",
     "invoiceTitle": "FATURA",
     "issueDate": "Data de emissão",
+    "licenceBreakdown": {
+      "title": "Detalhamento de licenças",
+      "billingPeriod": "Período de cobrança",
+      "product": "Produto",
+      "serviceDates": "Datas do serviço",
+      "quantity": "Quantidade",
+      "unitPrice": "Preço unitário",
+      "amount": "Valor",
+      "adjustment": "Ajuste no meio do período",
+      "prorated": "Proporcional",
+      "proratedDays": "Proporcional · {{coveredDays}}/{{periodDays}} dias",
+      "subtotal": "Subtotal do detalhamento de licenças"
+    },
     "locationSubtotal": "Subtotal do local",
     "unassignedLocation": "Toda a cotação",
     "monthly": "Mensal",
@@ -69,7 +82,8 @@
       "methods": {
         "emailLink": "Link por e-mail",
         "portal": "Portal do cliente",
-        "msp": "Registrado pelo MSP"
+        "msp": "Registrado pelo MSP",
+        "external": "Pedido externo"
       }
     },
     "quoteNumber": "Cotação nº",
@@ -207,6 +221,9 @@
       "typeNotAllowed": "Este tipo de arquivo não é permitido.",
       "contentMismatch": "O conteúdo deste arquivo não corresponde ao tipo de arquivo, por isso ele não foi enviado. Verifique se escolheu o arquivo correto.",
       "sessionRequired": "Sua sessão é necessária para enviar documentos. Entre novamente."
+    },
+    "productImage": {
+      "notAnImage": "Somente uma imagem JPEG, PNG ou outra imagem legível pode ser a imagem do produto."
     }
   },
   "time": {

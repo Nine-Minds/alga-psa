@@ -98,6 +98,29 @@ describe('TimeEntryProvider default ticket service', () => {
     expect(resolveDefaultTicketTimeEntryService).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the bootstrap service without making another commercial request', async () => {
+    renderProvider({
+      workItem: ticketWorkItem,
+      date: new Date('2026-09-21T09:00:00.000Z'),
+      defaultStartTime: new Date('2026-09-21T09:00:00.000Z'),
+      defaultEndTime: new Date('2026-09-21T10:00:00.000Z'),
+      initialBootstrap: {
+        clientId: 'client-1',
+        clientRegionCode: null,
+        serviceOptional: false,
+        services,
+        defaultTicketServiceId: 'svc-b',
+        eligibleContractLines: null,
+      },
+    });
+
+    await waitFor(() => expect(screen.getByTestId('service').textContent).toBe('svc-b'));
+    expect(fetchServicesForTimeEntry).not.toHaveBeenCalled();
+    expect(getClientIdForWorkItem).not.toHaveBeenCalled();
+    expect(getSchedulingClientById).not.toHaveBeenCalled();
+    expect(resolveDefaultTicketTimeEntryService).not.toHaveBeenCalled();
+  });
+
   it('prefills a resolved default in the no-default-times branch too', async () => {
     renderProvider({
       workItem: ticketWorkItem,

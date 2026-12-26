@@ -47,14 +47,15 @@
     "daysRemaining": "{{count}} {{unit}} restante"
   },
   "features": {
+    "clientServiceSummary": "Resumo de serviços do cliente",
     "integrations": "Integrações – conecte calendário, Teams, Entra e outros serviços externos",
-    "extensions": "Extensões — instale e gerencie extensões do Marketplace para seu espaço de trabalho",
+    "extensions": "Extensões — instale e gerencie extensões do marketplace para seu espaço de trabalho",
     "sso": "Login único — configure provedores de identidade SSO e OAuth para sua equipe",
     "advancedAssets": "Ativos avançados — desbloqueie a descoberta de ativos vinculados ao RMM e controles de ativos mais avançados",
     "clientPortalAdmin": "Administrador do portal do cliente — gerencie a marca e a administração avançadas do portal do cliente",
-    "workflowDesigner": "Workflow Designer — crie e mantenha automações de fluxo de trabalho personalizadas",
+    "workflowDesigner": "Workflow designer — crie e mantenha automações de fluxo de trabalho personalizadas",
     "mobileAccess": "Acesso móvel – faça login no aplicativo móvel AlgaPSA",
-    "entraSync": "Microsoft Entra Sync — descubra automaticamente locatários e sincronize contatos do Entra ID",
+    "entraSync": "Microsoft Entra sync — descubra automaticamente locatários e sincronize contatos do Entra ID",
     "cipp": "Integração CIPP — conecte sua instância CIPP para gerenciamento Entra multilocatário",
     "teamsIntegration": "Microsoft Teams — integração de reuniões e bot do Teams para notificações de tickets",
     "advancedAuthorizationBundles": "Pacotes de autorização avançados — crie e gerencie pacotes de restrição ABAC reutilizáveis",
@@ -87,7 +88,7 @@
     "trialEnds": "O teste termina {{date}}",
     "proFeaturesActive": "Os recursos Pro estão ativos",
     "billingBody": "Você ainda será cobrado no Solo durante esta avaliação. Atualize para o Pro pago antes de {{date}} para manter o acesso ao Pro após o término da avaliação.",
-    "switchToPaidPro": "Mudar para Pro Pago"
+    "switchToPaidPro": "Mudar para Pro pago"
   },
   "trialStatus": {
     "title": "Status do teste",
@@ -127,7 +128,22 @@
     "downgrade": "Fazer downgrade"
   },
   "addOns": {
-    "title": "Complementos"
+    "title": "Complementos",
+    "startCheckoutFailed": "Falha ao iniciar o pagamento de {{name}}",
+    "cancelFailed": "Falha ao cancelar o complemento {{name}}",
+    "enterprise": {
+      "description": "Ative a sincronização do Microsoft Entra para descoberta de locatários, mapeamento de clientes, sincronização de contatos, sincronização de campos e fluxos de trabalho de reconciliação.",
+      "addTitle": "Adicionar Enterprise",
+      "addBody": "Compre o complemento Enterprise para ativar a sincronização do Microsoft Entra para este locatário.",
+      "activeTitle": "Complemento Enterprise ativo",
+      "activeBody": "A sincronização do Microsoft Entra está disponível para este locatário."
+    },
+    "checkoutTitle": "Pagamento de {{name}}",
+    "checkoutBody": "Conclua o pagamento para ativar este complemento para o seu locatário.",
+    "cancelTitle": "Cancelar o complemento {{name}}?",
+    "cancelBody": "Isso cancelará a assinatura do complemento {{name}} para este locatário.",
+    "cancelAccessNote": "O acesso continua sendo controlado pelo registro ativo do complemento e pode terminar quando a Stripe confirmar o cancelamento.",
+    "removed": "Complemento {{name}} removido"
   },
   "aiAssistant": {
     "statusActive": "Ativo",
@@ -159,7 +175,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Detalhes da licença",
-    "currentPlan": "Plano Atual",
+    "currentPlan": "Plano atual",
     "planLabel": "Plano {{plan}}",
     "totalLicenses": "Total de licenças",
     "unlimited": "Ilimitado",
@@ -183,19 +199,26 @@
     "billingCycle": "Ciclo de cobrança",
     "annual": "Anual",
     "monthly": "Mensal",
-    "switchToMonthly": "Mudar para Mensal",
-    "switchToAnnual": "Mudar para Anual",
-    "currentPeriod": "Período Atual",
+    "switchToMonthly": "Mudar para mensal",
+    "switchToAnnual": "Mudar para anual",
+    "currentPeriod": "Período atual",
     "nextBillingDate": "Próxima data de cobrança",
-    "annualAmount": "Valor Anual",
-    "monthlyAmount": "Valor Mensal"
+    "annualAmount": "Valor anual",
+    "monthlyAmount": "Valor mensal"
   },
   "invoices": {
     "sectionTitle": "Faturas recentes",
     "paidOn": "Pago em {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Ver PDF",
-    "noInvoices": "Nenhuma fatura encontrada"
+    "noInvoices": "Nenhuma fatura encontrada",
+    "statuses": {
+      "draft": "Rascunho",
+      "open": "Aberta",
+      "paid": "Paga",
+      "uncollectible": "Incobrável",
+      "void": "Anulada"
+    }
   },
   "dangerZone": {
     "title": "Zona de perigo",
@@ -255,7 +278,7 @@
   "cancelAiDialog": {
     "title": "Cancelar Assistente de IA",
     "cancelling": "Cancelando...",
-    "confirm": "Confirmar Cancelar",
+    "confirm": "Confirmar cancelar",
     "body1": "Você está prestes a cancelar o complemento <strong>IA Assistant</strong>.",
     "body2": "O bate-papo com IA, a assistência com documentos e outros recursos de IA exclusivos serão desativados assim que o complemento for removido da sua assinatura."
   },
@@ -311,7 +334,18 @@
     "retrying": "Tentando novamente...",
     "close": "Fechar",
     "previewFailed": "Falha ao carregar os detalhes da atualização",
-    "startFailed": "Falha ao iniciar a atualização"
+    "startFailed": "Falha ao iniciar a atualização",
+    "steps": {
+      "preflight": "Verificando o espaço de trabalho",
+      "backfillSeeds": "Adicionando dados padrão",
+      "rbacDelta": "Atualizando papéis e permissões",
+      "clientBackfill": "Atualizando clientes",
+      "slaParity": "Configurando os SLAs",
+      "coManaged": "Configurando o acesso cogerenciado",
+      "stripeSwap": "Atualizando a assinatura",
+      "flip": "Mudando para o AlgaPSA",
+      "verify": "Executando as verificações finais"
+    }
   },
   "downgradeDialog": {
     "title": "Downgrade para Solo",
@@ -411,8 +445,7 @@
       "pack": "Pacote a comprar",
       "selectPack": "Selecione um pacote",
       "save": "Salvar recarga automática",
-      "saved": "Configurações de recarga automática salvas",
-      "saving": "Salvando…"
+      "saved": "Configurações de recarga automática salvas"
     },
     "history": {
       "title": "Histórico de uso",
@@ -426,6 +459,24 @@
       "empty": "Nenhum uso registrado ainda.",
       "loading": "Carregando…",
       "loadMore": "Carregar mais"
+    },
+    "status": {
+      "none": "Nenhuma",
+      "active": "Ativa",
+      "trialing": "Em período de teste",
+      "pastDue": "Vencida",
+      "canceled": "Cancelada",
+      "unpaid": "Não paga"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Título do chat",
+      "emailReplyAck": "Confirmação de respostas por e-mail",
+      "emailRuleClassifier": "Classificador de regras de e-mail",
+      "opportunityDrafting": "Redação de oportunidades",
+      "workflowInference": "Inferência de fluxos de trabalho",
+      "inventoryClassifier": "Classificador de estoque",
+      "documentAssist": "Assistência com documentos"
     }
   },
   "communityEdition": {

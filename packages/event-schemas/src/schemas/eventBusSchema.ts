@@ -52,6 +52,7 @@ import {
   projectTaskDependencyBlockedEventPayloadSchema,
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
+  projectTaskUnassignedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
 } from './domain/projectEventSchemas';
 import {
@@ -161,6 +162,10 @@ import {
   integrationWebhookReceivedEventPayloadSchema,
 } from './domain/integrationEventSchemas';
 import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './domain/marketplaceEventSchemas';
+import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
   assetCheckedOutEventPayloadSchema,
@@ -170,7 +175,12 @@ import {
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
+  checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
+  assetCheckinDueEventPayloadSchema,
+  checkoutRejectedEventPayloadSchema,
+  checkoutRequestedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -324,6 +334,7 @@ const CORE_EVENT_TYPES = [
   'PROJECT_STATUS_CHANGED',
   'PROJECT_TASK_CREATED',
   'PROJECT_TASK_STATUS_CHANGED',
+  'PROJECT_TASK_UNASSIGNED',
   'PROJECT_TASK_COMPLETED',
   'PROJECT_TASK_DEPENDENCY_BLOCKED',
   'PROJECT_TASK_DEPENDENCY_UNBLOCKED',
@@ -536,6 +547,8 @@ const CORE_EVENT_TYPES = [
   'INTEGRATION_TOKEN_EXPIRING',
   'INTEGRATION_TOKEN_REFRESH_FAILED',
   'EXTERNAL_MAPPING_CHANGED',
+  'MARKETPLACE_ISSUE_OPENED',
+  'MARKETPLACE_RENEWAL_WINDOW_DUE',
 
   // Messaging + mentions (legacy)
   'MESSAGE_SENT',
@@ -551,8 +564,13 @@ const CORE_EVENT_TYPES = [
   'ASSET_CUSTODY_CHANGED',
   'ASSET_CHECKED_OUT',
   'ASSET_CHECKED_IN',
+  'CHECKOUT_REQUESTED',
+  'CHECKOUT_APPROVED',
+  'CHECKOUT_REJECTED',
+  'CHECKOUT_CHECKIN_REQUESTED',
   'CHECKOUT_ACCEPTED',
   'CHECKOUT_DECLINED',
+  'ASSET_CHECKIN_DUE',
   'FILE_UPLOADED',
   'MEDIA_PROCESSING_SUCCEEDED',
   'MEDIA_PROCESSING_FAILED',
@@ -786,6 +804,38 @@ export const ProjectTaskSearchEventPayloadSchema = BasePayloadSchema.extend({
   changes: z.record(z.string(), z.unknown()).optional(),
 });
 
+/** The task as it was just before its row was removed: consumers cannot read it back. */
+export const ProjectTaskDeletedSnapshotSchema = z.object({
+  taskId: z.string().guid(),
+  taskName: z.string().nullable(),
+  description: z.string().nullable(),
+  wbsCode: z.string().nullable(),
+  projectId: z.string().guid(),
+  projectName: z.string().nullable(),
+  clientId: z.string().guid().nullable(),
+  clientName: z.string().nullable(),
+  phaseId: z.string().guid().nullable(),
+  phaseName: z.string().nullable(),
+  statusId: z.string().guid().nullable(),
+  statusName: z.string().nullable(),
+  isClosed: z.boolean(),
+  assignedTo: z.string().guid().nullable(),
+  assignedToName: z.string().nullable(),
+  assignedTeamId: z.string().guid().nullable(),
+  estimatedHours: z.number().nullable(),
+  actualHours: z.number().nullable(),
+  startDate: z.string().nullable(),
+  dueDate: z.string().nullable(),
+  priorityId: z.string().guid().nullable(),
+  priorityName: z.string().nullable(),
+});
+
+export type ProjectTaskDeletedSnapshot = z.infer<typeof ProjectTaskDeletedSnapshotSchema>;
+
+export const ProjectTaskDeletedPayloadSchema = ProjectTaskSearchEventPayloadSchema.extend({
+  task: ProjectTaskDeletedSnapshotSchema.optional(),
+});
+
 // Task comment event payload schemas
 export const TaskCommentAddedPayloadSchema = BasePayloadSchema.extend({
   taskId: z.string().guid(),
@@ -813,6 +863,10 @@ export const TaskCommentDeletedPayloadSchema = BasePayloadSchema.extend({
   projectId: z.string().guid(),
   userId: z.string().guid().optional(),
   taskCommentId: z.string().guid(),
+  // The thread row can be gone with the comment, so its identity and audience travel with the event.
+  threadId: z.string().guid().nullable().optional(),
+  parentCommentId: z.string().guid().nullable().optional(),
+  collaborationAudience: z.string().nullable().optional(),
   taskName: z.string().optional(),
   timestamp: z.string().datetime().optional(),
 });
@@ -1397,7 +1451,7 @@ export const CorePayloadSchemas = {
   PROJECT_PHASE_UPDATED: ProjectPhaseEventPayloadSchema,
   PROJECT_PHASE_DELETED: ProjectPhaseEventPayloadSchema,
   PROJECT_TASK_UPDATED: ProjectTaskSearchEventPayloadSchema,
-  PROJECT_TASK_DELETED: ProjectTaskSearchEventPayloadSchema,
+  PROJECT_TASK_DELETED: ProjectTaskDeletedPayloadSchema,
   PROJECT_TASK_ASSIGNED: ProjectTaskAssignedPayloadSchema,
   PROJECT_TASK_ADDITIONAL_AGENT_ASSIGNED: ProjectTaskAdditionalAgentPayloadSchema,
   TASK_COMMENT_ADDED: TaskCommentAddedPayloadSchema,
@@ -1410,6 +1464,7 @@ export const CorePayloadSchemas = {
   PROJECT_STATUS_CHANGED: projectStatusChangedEventPayloadSchema,
   PROJECT_TASK_CREATED: projectTaskCreatedEventPayloadSchema,
   PROJECT_TASK_STATUS_CHANGED: projectTaskStatusChangedEventPayloadSchema,
+  PROJECT_TASK_UNASSIGNED: projectTaskUnassignedEventPayloadSchema,
   PROJECT_TASK_COMPLETED: projectTaskCompletedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_BLOCKED: projectTaskDependencyBlockedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: projectTaskDependencyUnblockedEventPayloadSchema,
@@ -1622,6 +1677,8 @@ export const CorePayloadSchemas = {
   INTEGRATION_TOKEN_EXPIRING: integrationTokenExpiringEventPayloadSchema,
   INTEGRATION_TOKEN_REFRESH_FAILED: integrationTokenRefreshFailedEventPayloadSchema,
   EXTERNAL_MAPPING_CHANGED: externalMappingChangedEventPayloadSchema,
+  MARKETPLACE_ISSUE_OPENED: marketplaceIssueOpenedEventPayloadSchema,
+  MARKETPLACE_RENEWAL_WINDOW_DUE: marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Messaging + mentions (legacy)
   MESSAGE_SENT: MessageSentPayloadSchema,
@@ -1637,8 +1694,13 @@ export const CorePayloadSchemas = {
   ASSET_CUSTODY_CHANGED: assetCustodyChangedEventPayloadSchema,
   ASSET_CHECKED_OUT: assetCheckedOutEventPayloadSchema,
   ASSET_CHECKED_IN: assetCheckedInEventPayloadSchema,
+  CHECKOUT_REQUESTED: checkoutRequestedEventPayloadSchema,
+  CHECKOUT_APPROVED: checkoutApprovedEventPayloadSchema,
+  CHECKOUT_REJECTED: checkoutRejectedEventPayloadSchema,
+  CHECKOUT_CHECKIN_REQUESTED: checkoutCheckinRequestedEventPayloadSchema,
   CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
   CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
+  ASSET_CHECKIN_DUE: assetCheckinDueEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
   MEDIA_PROCESSING_SUCCEEDED: mediaProcessingSucceededEventPayloadSchema,
   MEDIA_PROCESSING_FAILED: mediaProcessingFailedEventPayloadSchema,
@@ -1814,8 +1876,15 @@ export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_
 export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
 export type AssetCheckedOutEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_OUT>;
 export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
+export type CheckoutRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_REQUESTED>;
+export type CheckoutApprovedEvent = z.infer<typeof EventSchemas.CHECKOUT_APPROVED>;
+export type CheckoutRejectedEvent = z.infer<typeof EventSchemas.CHECKOUT_REJECTED>;
+export type CheckoutCheckinRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_CHECKIN_REQUESTED>;
 export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
 export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
+export type AssetCheckinDueEvent = z.infer<typeof EventSchemas.ASSET_CHECKIN_DUE>;
+export type MarketplaceIssueOpenedEvent = z.infer<typeof EventSchemas.MARKETPLACE_ISSUE_OPENED>;
+export type MarketplaceRenewalWindowDueEvent = z.infer<typeof EventSchemas.MARKETPLACE_RENEWAL_WINDOW_DUE>;
 
 export type Event =
   {

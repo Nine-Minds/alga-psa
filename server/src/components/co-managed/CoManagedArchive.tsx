@@ -3,19 +3,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Archive, ArrowLeft, Ticket } from 'lucide-react';
+import { Archive, Ticket } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getCoManagedArchive, listCoManagedArchiveSummaries } from '@/lib/actions/coManagedArchiveActions';
 import type { CoManagedArchiveEntry, CoManagedArchiveHistory, CoManagedArchiveSummary } from '@alga-psa/co-managed';
-import { useSetPageBreadcrumbLeaf } from '@/components/layout/pageBreadcrumbLeaf';
 
 const RECORD_PARAM = 'record';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -140,32 +141,27 @@ export default function CoManagedArchive() {
   }, [entries]);
 
   const recordName = recordId && open ? clientName(open.archive.clientName) : null;
-  useSetPageBreadcrumbLeaf(pathname, recordName);
   // The tab title follows the record through the page's generateMetadata (it reads `?record=`).
 
   const showingRecord = Boolean(recordId);
-  const header = <header className="space-y-1">
-    {showingRecord
-      ? <Link id="co-managed-archive-back" href={listHref} className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]">
-          <ArrowLeft className="h-4 w-4" aria-hidden />{t('archive.backToList', { defaultValue: 'All archives' })}
-        </Link>
-      : <Link id="co-managed-archive-overview" href="/msp/co-managed" className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]">
-          <ArrowLeft className="h-4 w-4" aria-hidden />{t('archive.backToOverview', { defaultValue: 'Co-managed IT' })}
-        </Link>}
-    {showingRecord && !open
-      ? <div aria-hidden className="space-y-2 pt-1"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
+  const back = showingRecord
+    ? <BackNav id="co-managed-archive-back" href={listHref} backTo="archives" />
+    : <BackNav id="co-managed-archive-overview" href="/msp/co-managed" backTo="coManaged" />;
+  const header = showingRecord && !open
+    ? <div className="flex items-start gap-3">
+        {back}
+        <div aria-hidden className="space-y-2"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
           <div className="h-4 w-80 animate-pulse rounded bg-[rgb(var(--color-border-100))]" /></div>
-      : <>
-        <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
-          {showingRecord && open ? clientName(open.archive.clientName) : t('archive.title', { defaultValue: 'Co-managed archive' })}</h1>
-        <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">
-          {showingRecord && open
-            ? (date(open.archive.sealedAt) === date(open.archive.cutoffAt)
-              ? t('archive.recordSubtitleSameDay', { defaultValue: 'Archived {{sealed}} · Read-only', sealed: date(open.archive.sealedAt) })
-              : t('archive.recordSubtitle', { defaultValue: 'Archived {{sealed}} · Records up to {{date}} · Read-only', sealed: date(open.archive.sealedAt), date: date(open.archive.cutoffAt) }))
-            : t('archive.description', { defaultValue: 'A read-only record of co-managed relationships that have ended: what was shared with each client, kept after access closes.' })}</p>
-      </>}
-  </header>;
+      </div>
+    : <PageHeader
+        back={back}
+        title={recordName ?? t('archive.title', { defaultValue: 'Co-managed archive' })}
+        crumb={recordName}
+        subtitle={showingRecord && open
+          ? (date(open.archive.sealedAt) === date(open.archive.cutoffAt)
+            ? t('archive.recordSubtitleSameDay', { defaultValue: 'Archived {{sealed}} · Read-only', sealed: date(open.archive.sealedAt) })
+            : t('archive.recordSubtitle', { defaultValue: 'Archived {{sealed}} · Records up to {{date}} · Read-only', sealed: date(open.archive.sealedAt), date: date(open.archive.cutoffAt) }))
+          : t('archive.description', { defaultValue: 'A read-only record of co-managed relationships that have ended: what was shared with each client, kept after access closes.' })} />;
   const failureCounts = new Map<string, number>();
   for (const failure of open?.retentionFailures ?? []) failureCounts.set(failure.reason, (failureCounts.get(failure.reason) ?? 0) + 1);
   const notRetained = open ? [

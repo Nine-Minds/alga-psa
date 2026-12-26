@@ -32,6 +32,11 @@ export async function deleteEntityWithValidation(
       return validation;
     }
 
+    const refusal = await config.beforeDelete?.(trx, { tenant, entityId });
+    if (refusal) {
+      return { ...validation, canDelete: false, ...refusal };
+    }
+
     await performDelete(trx, tenant);
 
     return { ...validation, deleted: true };

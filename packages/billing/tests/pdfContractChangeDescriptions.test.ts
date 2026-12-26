@@ -83,7 +83,7 @@ describe('PDF service canonical true-up output', () => {
     expect(preview.html).toContain(explanation);
 
     const setContent = vi.fn();
-    const page = { setJavaScriptEnabled: vi.fn(), setRequestInterception: vi.fn(), on: vi.fn(), setContent, pdf: vi.fn().mockResolvedValue(Buffer.from('pdf-test')), close: vi.fn().mockResolvedValue(undefined) };
+    const page = { setJavaScriptEnabled: vi.fn(), setRequestInterception: vi.fn(), on: vi.fn(), setContent, evaluate: async () => [], pdf: vi.fn().mockResolvedValue(Buffer.from('pdf-test')), close: vi.fn().mockResolvedValue(undefined) };
     let browser: any;
     try {
       // Optional local evidence uses real Chromium with the production PDF method;

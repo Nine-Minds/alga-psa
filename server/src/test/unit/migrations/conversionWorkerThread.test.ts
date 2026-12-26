@@ -189,6 +189,22 @@ describe('migration conversion in a worker thread', () => {
     expect((failure as ConversionWorkerError).message).toMatch(/--max-old-space-size/);
   }, 60_000);
 
+  it('converts a HaloPSA directory in the worker thread', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'amp-thread-halopsa-'));
+    try {
+      const result = await runConversionTask({
+        kind: 'connector', connector: 'halopsa-rest', namespace: 'test:halopsa-worker', defaultCurrency: 'USD',
+        inputDir: join(__dirname, '../../../../../packages/migration-connectors/fixtures/halopsa'),
+        outputPath: join(directory, 'halopsa.amp'),
+      });
+      expect(result.validation?.valid).toBe(true);
+      expect(result.validation?.manifest?.source_system).toBe('halopsa');
+      expect(result.validation?.rowCounts).toMatchObject({ organizations: 2, tickets: 3, time_entries: 3, contracts: 2 });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it('converts a Snipe-IT feed directory in the worker thread with defaultCurrency', async () => {
     const snipeDir = await mkdtemp(join(tmpdir(), 'amp-thread-snipeit-'));
     try {

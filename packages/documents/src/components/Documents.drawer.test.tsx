@@ -12,6 +12,7 @@ const mockRefresh = vi.fn();
 const mockReplace = vi.fn();
 let mockSearchParams = new URLSearchParams();
 let mockRealStorageCards = false;
+const mockTranslations: Record<string, string> = {};
 const mockFolderTreeView = vi.fn((props: { selectedFolder: string | null; entityId?: string; entityType?: string }) => (
   <div
     data-testid="folder-tree-view"
@@ -36,9 +37,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String, formatNumber: String }),
   useTranslation: () => ({
     t: (_key: string, options?: Record<string, any> | string) =>
-      typeof options === 'string' ? options : (options?.defaultValue ?? _key),
+      mockTranslations[_key] ?? (typeof options === 'string' ? options : (options?.defaultValue ?? _key)),
   }),
 }));
 
@@ -310,11 +312,11 @@ describe('Documents drawer', () => {
       entityId="ticket-1" entityType="ticket" drawerOnly documentToOpen={document}
       onDocumentClosed={onDocumentClosed} />);
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
-    expect(screen.getByText('Edit Document')).toBeInTheDocument();
+    expect(screen.getByText('Edit document')).toBeInTheDocument();
     expect(screen.getByText('PDF')).toBeInTheDocument();
     expect(screen.getByText('Markdown')).toBeInTheDocument();
     expect(screen.getByText('Print')).toBeInTheDocument();
-    expect(screen.getByText('Save')).toBeInTheDocument();
+    expect(screen.getByText('Save changes')).toBeInTheDocument();
     expect(screen.queryByTestId('doc-card')).not.toBeInTheDocument();
     expect(onDocumentClosed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Cancel'));
@@ -383,7 +385,7 @@ describe('Documents drawer', () => {
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(syncCollabSnapshot).toHaveBeenCalledWith('doc-1');
@@ -516,7 +518,7 @@ describe('Documents drawer', () => {
     });
 
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await act(async () => {
       await Promise.resolve();
@@ -555,7 +557,7 @@ describe('Documents drawer', () => {
     fireEvent.click(screen.getByTestId('doc-card'));
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await act(async () => { await Promise.resolve(); });
 
     expect(screen.getByText('Permission denied: Cannot update redacted document content')).toBeInTheDocument();
@@ -624,6 +626,30 @@ describe('Documents drawer', () => {
       expect(createBlockDocument).toHaveBeenCalled();
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
     });
+  });
+
+  it('stores a blank name as "Untitled Document" when the placeholder is translated', async () => {
+    mockTranslations['documents.untitledDocument'] = 'Unbenanntes Dokument';
+    mockSearchParams = new URLSearchParams('folder=Root');
+    vi.mocked(createBlockDocument).mockClear();
+    vi.mocked(updateDocument).mockClear();
+
+    try {
+      render(
+        <Documents id="documents" documents={[]} gridColumns={3} userId="user-1" isLoading={false} />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add document' }));
+
+      expect(await screen.findByPlaceholderText('Unbenanntes Dokument')).toHaveValue('');
+      expect(createBlockDocument).toHaveBeenCalledWith(expect.objectContaining({ document_name: 'Untitled Document' }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByTestId('drawer')).not.toBeInTheDocument());
+      // Saving renames only when the name differs from the stored one.
+      expect(updateDocument).not.toHaveBeenCalled();
+    } finally {
+      delete mockTranslations['documents.untitledDocument'];
+    }
   });
 
   it('announces a creation denial in the parent interface while keeping the editor closed', async () => {
@@ -709,7 +735,7 @@ describe('Documents drawer', () => {
 
     fireEvent.click(screen.getByTestId('doc-card'));
 
-    const nameInput = await screen.findByPlaceholderText('Untitled Document');
+    const nameInput = await screen.findByPlaceholderText('Untitled document');
     fireEvent.change(nameInput, { target: { value: 'Updated Name' } });
 
     expect(nameInput).toHaveValue('Updated Name');
@@ -751,7 +777,7 @@ describe('Documents drawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved Changes');
+    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved changes');
 
     vi.useRealTimers();
   });

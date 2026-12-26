@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Bajas",
     "inventoryMargin": "Margen",
     "inventoryGhostUsage": "Uso fantasma",
+    "inventoryValue": "Valor del inventario",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Unidades en préstamo",
     "inventoryKits": "Kits",
@@ -75,7 +76,9 @@
       "taxRates": "Impuestos",
       "usageTracking": "Seguimiento de uso",
       "reports": "Informes",
-      "accountingExports": "Exportaciones contables"
+      "accountingExports": "Exportaciones contables",
+      "payments": "Pagos",
+      "marketplaceIssues": "Cola de incidencias"
     },
     "schedule": "Calendario",
     "technicianDispatch": "Despacho de técnicos",
@@ -108,6 +111,7 @@
     "ticketsTemplates": "Plantillas de tickets",
     "assetsCustody": "Equipos en custodia",
     "assetsLicenses": "Licencias",
+    "assetsCheckouts": "Entregas",
     "ticketsCannedResponses": "Respuestas predefinidas",
     "ticketsCustomer": "Tickets de clientes",
     "profile": "Perfil",
@@ -133,7 +137,9 @@
     "collapseSection": "Contraer {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo de {{appName}}",
-    "poweredBy": "Con tecnología de"
+    "poweredBy": "Con tecnología de",
+    "version": "Versión {{version}}",
+    "poweredByVersion": "Con tecnología de AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -162,7 +168,7 @@
       "timeEntry": "Registro de tiempo",
       "billing": "Facturación",
       "secrets": "Secretos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
       "extensions": "Extensiones",
@@ -269,12 +275,13 @@
       "openJobCenter": "Abrir centro de trabajos"
     },
     "breadcrumb": {
-      "label": "Ruta de navegación",
       "dashboard": "Panel de control",
       "home": "Inicio"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant activo {{tenant}}"
+    "tenantId": {
+      "label": "ID de inquilino",
+      "copyAriaLabel": "Copiar ID de inquilino",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Cambiar tema",
@@ -287,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Preguntar a la IA sobre este flujo de trabajo",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda sobre el flujo de trabajo"
+      "shortcutHint": "Abrir «Consulta rápida» para obtener ayuda sobre el flujo de trabajo"
     },
     "stopwatch": {
       "untitled": "Sin título",
@@ -377,7 +384,8 @@
       "opportunity": "Nueva oportunidad",
       "project": "Agregar proyecto",
       "service": "Agregar servicio"
-    }
+    },
+    "contactFallbackName": "Contacto"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -490,7 +498,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Guardar",
       "create": "Crear"
     },
     "actions": {
@@ -834,7 +841,7 @@
     "boundary": {
       "disabledTitle": "Marketing no está habilitado",
       "disabledDescription": "El módulo de marketing no está habilitado para esta cuenta.",
-      "permissionTitle": "Sin acceso a Marketing",
+      "permissionTitle": "Sin acceso a marketing",
       "permissionDescription": "No tiene permiso para ver marketing. Pida a un administrador el permiso de lectura de marketing.",
       "backToDashboard": "Ir al panel"
     }
@@ -882,6 +889,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Llamada",
+        "Email": "Correo electrónico",
+        "Meeting": "Reunión",
+        "Note": "Nota",
+        "General": "General",
+        "Chat": "Chat",
+        "OnlineMeeting": "Reunión en línea",
+        "MarketingPostPublished": "Publicación de marketing publicada",
+        "MarketingEmailSent": "Correo de marketing enviado",
+        "MarketingEmailOpened": "Correo de marketing abierto",
+        "MarketingEmailClicked": "Clic en correo de marketing",
+        "MarketingFormSubmitted": "Formulario de marketing enviado"
+      },
       "title": "Llamada entrante",
       "unknownCaller": "Llamante desconocido",
       "noNumber": "Sin identificador de llamada",
@@ -894,7 +915,90 @@
       "createContact": "Crear contacto",
       "dismiss": "Descartar",
       "answer": "Contestar",
-      "answerFailed": "La centralita no pudo contestar la llamada"
+      "answerFailed": "La centralita no pudo contestar la llamada",
+      "onCall": "En llamada",
+      "callEnded": "Llamada finalizada",
+      "collapse": "Contraer la tarjeta de llamada",
+      "expand": "Expandir la tarjeta de llamada",
+      "notesLabel": "Notas de la llamada",
+      "notesPlaceholder": "¿Qué solicita quien llama?",
+      "discardNotes": "Descartar las notas y cerrar",
+      "discardNotesWarning": "Al cerrar esta tarjeta se descartarán las notas escritas. Vuelva a pulsar Descartar para confirmar.",
+      "restrictedCaller": "No se puede mostrar quién llama",
+      "restrictedCallerHint": "Este número pertenece a un cliente al que usted no tiene acceso. Busque el registro correcto o pida a una persona del equipo que atienda la llamada.",
+      "ambiguousHint": "Este número pertenece a más de un registro. ¿Quién llama?",
+      "unnamedCandidate": "Registro sin nombre",
+      "notThisPerson": "¿No es esta persona?",
+      "searchLabel": "Buscar un contacto, cliente o ticket",
+      "searchPlaceholder": "Nombre, cliente o ticket",
+      "searching": "Buscando",
+      "searchResultCount": "{{count}} resultados",
+      "saveNumberToContact": "Guardar este número en el contacto",
+      "saveNumberFailed": "No se ha podido guardar ese número",
+      "numberSaved": "Número guardado en el contacto",
+      "linkToTicket": "Registrar esta llamada aquí",
+      "linked": "Llamada registrada en el ticket",
+      "linkFailed": "No se ha podido registrar la llamada ahí",
+      "pickPartyFailed": "No se ha podido abrir ese registro",
+      "interactionDialogTitle": "Interacción",
+      "interactionType": "Tipo",
+      "interactionDate": "Cuándo",
+      "interactionNotes": "Notas",
+      "interactionOpenTicket": "Abrir el ticket",
+      "errors": {
+        "noContactPermission": "No tiene permiso para ver los contactos.",
+        "contactUnavailable": "Ese contacto no está disponible para usted.",
+        "clientUnavailable": "Ese cliente no está disponible para usted.",
+        "pickParty": "Elija un contacto o un cliente para esta llamada.",
+        "badNumber": "Ese no es un número de teléfono que podamos guardar.",
+        "noTicketUpdatePermission": "No tiene permiso para actualizar tickets.",
+        "ticketUnavailable": "Ese ticket no está disponible para usted.",
+        "ticketOtherClient": "Ese ticket no pertenece al cliente al que se atribuye esta llamada.",
+        "interactionUnavailable": "No se pudo abrir esa interacción."
+      }
+    },
+    "quickCall": {
+      "heading": "Registrar esta llamada",
+      "unknownCaller": "Llamante desconocido",
+      "defaultTitle": "Llamada con {{name}}",
+      "defaultTitleNoName": "Llamada telefónica",
+      "title": "Título",
+      "description": "Qué ocurrió en la llamada",
+      "board": "Tablero",
+      "status": "Estado",
+      "priority": "Prioridad",
+      "assignedTo": "Asignado a",
+      "timeMinutes": "Tiempo a registrar (minutos)",
+      "timeFromCall": "Rellenado a partir de la llamada. Indique 0 para no registrar tiempo.",
+      "saveAndClose": "Guardar y cerrar",
+      "saveFailed": "No se ha podido guardar la llamada.",
+      "ticketExists": "El ticket {{number}} está guardado: pulse Guardar para completar el resto.",
+      "callNotLinked": "El ticket se guardó. La llamada no está vinculada a él porque pertenece a otro cliente.",
+      "alreadyTicketed": "Esta llamada ya tiene un ticket. Sus notas y su tiempo se añadirán a ese ticket.",
+      "signInRequired": "Inicie sesión para registrar esta llamada.",
+      "noTicketPermission": "No tiene permiso para crear tickets.",
+      "restricted": "Este número pertenece a un cliente al que usted no tiene acceso. Busque el registro correcto o pida a una persona del equipo que atienda la llamada.",
+      "contactWithoutClient": "{{name}} no está vinculado a ningún cliente. Elija el cliente al que se registrará esta llamada.",
+      "anonymous": "Quien llama ha ocultado su número.",
+      "noNumber": "Con este enlace no ha llegado ningún número.",
+      "badNumber": "No se ha podido leer ese número. Busque abajo a quien llama.",
+      "ambiguous": "Más de un registro comparte este número. ¿Quién llama?",
+      "unmatched": "No reconocemos este número. Busque abajo a quien llama.",
+      "searchLabel": "Buscar un contacto o cliente",
+      "searchPlaceholder": "Nombre o cliente",
+      "timeService": "Servicio para el registro de tiempo",
+      "serviceRequired": "Elija un servicio para el tiempo que registra o ponga los minutos en 0.",
+      "errors": {
+        "noTicketPermission": "No tiene permiso para crear tickets.",
+        "claimElsewhere": "Esta llamada se está gestionando en otro lugar. Vuelva a cargar la llamada e inténtelo de nuevo.",
+        "ticketUnavailable": "Ese ticket ya no está disponible para usted.",
+        "partyUnavailable": "Ese contacto o cliente no está disponible para usted.",
+        "ticketNotCreated": "No se pudo crear el ticket.",
+        "noTimePermission": "No tiene permiso para registrar tiempo. El ticket se guardó sin registro de tiempo.",
+        "noTimePeriod": "Ningún periodo de tiempo cubre {{date}}. El ticket se guardó sin registro de tiempo.",
+        "timeNotLogged": "El ticket se guardó, pero no se pudo registrar el tiempo.",
+        "notClosed": "El ticket se guardó, pero no se pudo cerrar."
+      }
     }
   }
 }

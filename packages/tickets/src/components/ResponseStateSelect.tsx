@@ -25,8 +25,8 @@ export function ResponseStateSelect({
 }: ResponseStateSelectProps) {
   const { t } = useTranslation('features/tickets');
   const responseStateOptions = [
-    { value: 'awaiting_client', label: t('responseState.awaitingClient', 'Awaiting Client') },
-    { value: 'awaiting_internal', label: t('responseState.awaitingInternal', 'Awaiting Internal') },
+    { value: 'awaiting_client', label: t('responseState.awaitingClient', 'Awaiting client') },
+    { value: 'awaiting_internal', label: t('responseState.awaitingInternal', 'Awaiting internal') },
     { value: 'clear', label: t('responseState.clear', 'Clear') },
   ];
 
@@ -47,7 +47,7 @@ export function ResponseStateSelect({
 
   // If there's no current value, show "Set Response State" as placeholder
   const displayValue = value || '';
-  const placeholder = t('responseState.setResponseState', 'Set Response State');
+  const placeholder = t('responseState.setResponseState', 'Set response state');
 
   return (
     <div className={className}>
@@ -88,7 +88,7 @@ export function ResponseStateDisplay({
   if (!editable) {
     return (
       <div className={className}>
-        {showLabel && <h5 className="font-bold mb-2">{t('responseState.label', 'Response State')}</h5>}
+        {showLabel && <h5 className="font-bold mb-2">{t('responseState.label', 'Response state')}</h5>}
         {value ? (
           <ResponseStateBadge responseState={value} size="md" />
         ) : (
@@ -100,7 +100,7 @@ export function ResponseStateDisplay({
 
   return (
     <div className={className}>
-      {showLabel && <h5 className="font-bold mb-2">{t('responseState.label', 'Response State')}</h5>}
+      {showLabel && <h5 className="font-bold mb-2">{t('responseState.label', 'Response state')}</h5>}
       {onValueChange && (
         <ResponseStateSelect
           value={value}

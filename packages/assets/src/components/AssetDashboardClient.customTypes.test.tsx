@@ -20,6 +20,15 @@ const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
 const mockGetAssetCountsByType = vi.fn();
 
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
@@ -346,8 +355,8 @@ describe('AssetDashboardClient custom types (T314)', () => {
       expect(table.textContent).toContain('Door Access System');
     });
     expect(table.textContent).toContain('Workstation');
-    // Unknown slug keeps the historical title-cased fallback.
-    expect(table.textContent).toContain('Mystery Thing');
+    // Unknown slugs use sentence case.
+    expect(table.textContent).toContain('Mystery thing');
     expect(table.textContent).not.toContain('door_access');
     // Custom registry icon renders in the type cell.
     expect(screen.getAllByTestId('custom-type-icon').length).toBeGreaterThan(0);

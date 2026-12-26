@@ -3,7 +3,16 @@
     "paymentMethods": "Payment methods & auto-pay"
   },
   "invoice": {
-    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatic payment approved for this invoice.",
+    "algapayApproveFailed": "Could not approve automatic payment. Please try again.",
+    "algapayCapApprovalNeeded": "Exceeds auto-pay cap ({{cap}}) — payer approval required",
+    "algapayScheduledNotice": "Auto-pay scheduled for {{date}} via {{method}}",
+    "approvalRequiredBadge": "Approval required",
+    "approvedBadge": "Auto-pay approved",
+    "approveAutopayAction": "Approve automatic payment",
+    "algapayAboveCapDetail": "This invoice exceeds your auto-pay cap of {{cap}} ({{method}}). Approve automatic payment for this invoice or pay now via the hosted link.",
+    "algapayScheduledDetail": "Scheduled for automatic payment on {{date}} using {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -12,22 +21,24 @@
     "appointments": "Appointments",
     "billing": "Billing",
     "assets": "Assets",
-    "clientSettings": "Client Settings",
+    "clientSettings": "Client settings",
     "profile": "Profile",
     "account": "Account",
     "signOut": "Sign out",
-    "clientPortal": "Client Portal",
+    "clientPortal": "Client portal",
     "clientPortalLabel": "Client portal",
     "portal": "Portal",
     "notifications": "Notifications",
     "documents": "Documents",
-    "knowledgeBase": "Knowledge Base",
-    "requestServices": "Service Requests",
+    "knowledgeBase": "Knowledge base",
+    "requestServices": "Service requests",
     "home": "Home",
     "myTickets": "My tickets",
     "newRequest": "New request",
     "schedule": "Schedule",
     "myDevices": "My devices",
+    "checkouts": "Checkouts",
+    "myEquipment": "My equipment",
     "helpCenter": "Help center",
     "organization": "Organization",
     "supportCard": {
@@ -40,16 +51,87 @@
       "more": "More",
       "apps": "Apps"
     },
-    "licenses": "Licenses"
+    "licenses": "Licenses",
+    "reports": "Reports",
+    "userMenu": "User menu",
+    "userFallbackName": "User"
   },
   "sidebar": {
     "goToDashboard": "Go to dashboard",
-    "logoAlt": "Client Portal Logo",
+    "logoAlt": "Client portal logo",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
     "needHelp": {
       "title": "Need help?",
       "trigger": "Show support contact"
+    }
+  },
+  "equipment": {
+    "pageTitle": "My equipment",
+    "loading": "Loading your equipment…",
+    "loadFailed": "We couldn't load your equipment. Try again in a moment.",
+    "retry": "Try again",
+    "empty": {
+      "title": "No equipment yet",
+      "body": "Equipment, license seats and accessories checked out to you will appear here."
+    },
+    "pending": {
+      "title": "Waiting for your response",
+      "subtitle": "Review and accept the equipment checked out to you.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "dueBy": "Due back {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "License seats",
+      "accessories": "Accessories"
+    },
+    "columns": {
+      "name": "Name",
+      "heldBy": "Held by",
+      "dueDate": "Due back",
+      "acceptance": "Acceptance",
+      "quantity": "Quantity"
+    },
+    "heldBy": {
+      "you": "You",
+      "via": "Through {{name}}"
+    },
+    "noDueDate": "No due date",
+    "overdue": "Overdue",
+    "loaner": "Loaner",
+    "acceptanceStates": {
+      "not_required": "Not required",
+      "pending": "Waiting for you",
+      "pendingOther": "Awaiting acceptance",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "dialog": {
+      "acceptTitle": "Accept {{item}}",
+      "declineTitle": "Decline {{item}}",
+      "agreementLabel": "Agreement",
+      "signerLabel": "Type your full name to sign",
+      "signerPlaceholder": "Your full name",
+      "commentLabel": "Comment",
+      "commentPlaceholder": "Tell your provider why you are declining (optional)",
+      "confirmAccept": "Accept equipment",
+      "confirmDecline": "Decline equipment",
+      "cancel": "Cancel"
+    },
+    "toast": {
+      "accepted": "Thanks, you have accepted this equipment.",
+      "declined": "You have declined this equipment. Your provider has been told."
+    },
+    "errors": {
+      "portalOnly": "Only client portal users can view their equipment.",
+      "permissionDenied": "You don't have permission to view or respond to equipment.",
+      "notFound": "This request could not be found.",
+      "agreementChanged": "The agreement has changed. Reload the page and review it again.",
+      "noLongerPending": "This request is no longer awaiting a decision.",
+      "invalidInput": "Check what you entered and try again.",
+      "decisionFailed": "We couldn't save your response. Try again."
     }
   },
   "devices": {
@@ -90,7 +172,49 @@
     "detailsTitle": "Asset details",
     "createTicket": "Create ticket",
     "createTicketForDevice": "Create a ticket for this device",
-    "rowActionsLabel": "Row actions"
+    "rowActionsLabel": "Row actions",
+    "loadFailed": "Failed to load devices"
+  },
+  "checkouts": {
+    "pageTitle": "Checkouts",
+    "loadError": "Failed to load checkouts",
+    "unknownItem": "Unknown item",
+    "notAvailable": "N/A",
+    "holderProviderStaff": "Provider staff",
+    "columns": {
+      "item": "Item",
+      "kind": "Type",
+      "quantity": "Qty",
+      "heldBy": "Held by",
+      "checkedOut": "Checked out",
+      "expectedBack": "Expected back",
+      "checkedIn": "Returned",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "All statuses",
+      "allKinds": "All types"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License seat",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "empty": {
+      "title": "No checkouts yet",
+      "filteredTitle": "No checkouts match these filters",
+      "body": "Equipment, licenses and products lent to your organization will appear here."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -98,10 +222,10 @@
     "loading": "Loading dashboard...",
     "error": "There was an error loading the dashboard. Please try again later.",
     "metrics": {
-      "openTickets": "Open Support Tickets",
-      "activeProjects": "Open Projects",
-      "pendingInvoices": "Pending Invoices",
-      "activeAssets": "Active Assets",
+      "openTickets": "Open support tickets",
+      "activeProjects": "Open projects",
+      "pendingInvoices": "Pending invoices",
+      "activeAssets": "Active assets",
       "upcomingVisits": "Upcoming visits",
       "activeDevices": "Active devices",
       "openTicketsHint": "Active support",
@@ -185,24 +309,24 @@
       "emptyBody": "Devices your provider manages will appear here."
     },
     "quickActions": {
-      "title": "Quick Actions",
+      "title": "Quick actions",
       "createTicket": "Create ticket",
       "requestAppointment": "Request appointment",
-      "viewLatestInvoice": "View Latest Invoice",
+      "viewLatestInvoice": "View latest invoice",
       "newServiceRequest": "New service request",
-      "createSupportTicket": "Create Support Ticket"
+      "createSupportTicket": "Create support ticket"
     },
     "appointments": {
-      "title": "Upcoming Appointments",
+      "title": "Upcoming appointments",
       "noUpcoming": "No upcoming appointments. Request one now!",
       "noUpcomingShort": "Nothing on the calendar",
       "countLabel": "{{count}} upcoming",
-      "requestButton": "Request Appointment",
+      "requestButton": "Request appointment",
       "viewAll": "View all appointments →",
       "technician": "Technician"
     },
     "recentActivity": {
-      "title": "Recent Activity"
+      "title": "Recent activity"
     },
     "viewAll": "View all {{item}} →",
     "timeAgo": {
@@ -213,8 +337,8 @@
     }
   },
   "auth": {
-    "signIn": "Sign In",
-    "signOut": "Sign Out",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
     "email": "Email",
     "password": "Password",
     "emailPlaceholder": "Enter your email",
@@ -225,51 +349,51 @@
     "forgotPasswordPage": {
       "title": "Forgot password?",
       "subtitle": "No worries, we'll send you reset instructions.",
-      "logoAlt": "Client Portal Logo",
+      "logoAlt": "Client portal logo",
       "emailLabel": "Email",
       "emailPlaceholder": "Enter your email",
-      "sendResetButton": "Send Reset Link",
+      "sendResetButton": "Send reset link",
       "backToLogin": "← Back to log in",
       "resetLinkSent": "If an account exists with this email, a password reset link has been sent.",
       "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
       "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again."
     },
-    "resetPassword": "Reset Password",
+    "resetPassword": "Reset password",
     "backToSignIn": "Back to sign in",
     "sendResetLink": "Send reset link",
     "resetLinkSent": "Password reset link has been sent to your email",
     "invalidCredentials": "Invalid email or password",
     "loginError": "An error occurred during login",
     "sessionExpired": "Your session has expired. Please sign in again.",
-    "welcomeTitle": "Welcome to Your Client Portal",
+    "welcomeTitle": "Welcome to your client portal",
     "welcomeSubtitle": "Manage your support tickets and stay connected",
     "signInDescription": "Please enter your credentials to access your account.",
-    "clientLogin": "Client Login",
-    "mspStaffLogin": "MSP Staff? Login here →",
-    "accessDeniedTitle": "Access Denied",
+    "clientLogin": "Client login",
+    "mspStaffLogin": "MSP staff? Login here →",
+    "accessDeniedTitle": "Access denied",
     "accessDeniedMessage": "You do not have permission to access the client portal.",
-    "registrationSuccessTitle": "Registration Successful",
+    "registrationSuccessTitle": "Registration successful",
     "registrationSuccessMessage": "Your account has been created. Please sign in.",
     "portalSetup": {
-      "title": "Set Up Portal Access",
+      "title": "Set up portal access",
       "subtitle": "Complete your client portal account setup",
       "loading": "Loading...",
-      "invalidInvitation": "Invalid Invitation",
+      "invalidInvitation": "Invalid invitation",
       "invalidInvitationDescription": "There was a problem with your portal invitation",
       "invalidTokenMessage": "The invitation token is invalid or has expired. Please contact your service provider for a new invitation.",
       "noTokenProvided": "No invitation token provided",
       "invalidOrExpiredToken": "Invalid or expired invitation token",
       "verificationFailed": "Failed to verify invitation token",
-      "goToPortalSignIn": "Go to Portal Sign In",
-      "accountInformation": "Account Information",
+      "goToPortalSignIn": "Go to portal sign in",
+      "accountInformation": "Account information",
       "name": "Name:",
       "email": "Email:",
       "client": "Client:",
       "password": "Password",
       "passwordPlaceholder": "Enter your password",
-      "confirmPassword": "Confirm Password",
+      "confirmPassword": "Confirm password",
       "confirmPasswordPlaceholder": "Confirm your password",
-      "passwordRequirements": "Password Requirements",
+      "passwordRequirements": "Password requirements",
       "requirements": {
         "minLength": "At least 8 characters",
         "hasUppercase": "One uppercase letter",
@@ -278,8 +402,8 @@
         "hasSpecialChar": "One special character",
         "passwordsMatch": "Passwords match"
       },
-      "createAccount": "Create Portal Account",
-      "creatingAccount": "Creating Account...",
+      "createAccount": "Create portal account",
+      "creatingAccount": "Creating account...",
       "alreadyHaveAccount": "Already have an account?",
       "signInToPortal": "Sign in to portal",
       "requirementsNotMet": "Please ensure all password requirements are met",
@@ -321,24 +445,24 @@
     },
     "features": {
       "submitTickets": {
-        "title": "Submit Support Tickets",
+        "title": "Submit support tickets",
         "description": "Create and manage your support requests"
       },
       "trackStatus": {
-        "title": "Track Ticket Status",
+        "title": "Track ticket status",
         "description": "Monitor progress in real-time"
       },
       "ticketHistory": {
-        "title": "Ticket History",
+        "title": "Ticket history",
         "description": "Access your complete support history"
       },
       "documentation": {
-        "title": "Documentation Access",
+        "title": "Documentation access",
         "description": "View shared documents and resources"
       }
     },
     "forgotPassword": "Forgot password?",
-    "sessionEndedTitle": "Session Ended",
+    "sessionEndedTitle": "Session ended",
     "sessionEndedMessage": "Your session has been signed out. Please sign in again.",
     "clientRegistration": {
       "errors": {
@@ -353,24 +477,24 @@
     "tenantRequiredMessage": "Your email is linked to more than one organization — choose your organization to continue.",
     "tenantRequiredLink": "Choose your organization",
     "tenantDiscovery": {
-      "title": "Find Your Organization",
+      "title": "Find your organization",
       "description": "Enter your email address and we'll send you login links for all organizations you have access to.",
-      "emailLabel": "Email Address",
+      "emailLabel": "Email address",
       "emailPlaceholder": "your.email@company.com",
-      "submit": "Send Login Links",
+      "submit": "Send login links",
       "submitting": "Sending...",
       "invalidEmail": "Please enter a valid email address",
       "linksSent": "Check your email for login links",
       "rateLimited_one": "Too many requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
       "rateLimited_other": "Too many requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "sent": {
-        "title": "Check Your Email",
+        "title": "Check your email",
         "description": "If an account exists with that email address, we've sent you login links for each organization you have access to.",
         "noEmailReceived": "Didn't receive an email?",
         "checkSpam": "Check your spam folder",
         "verifyAddress": "Verify the email address is correct",
         "contactSupport": "Contact your organization's support team",
-        "tryAnother": "Try Another Email"
+        "tryAnother": "Try another email"
       }
     },
     "register": {
@@ -415,28 +539,31 @@
         "unknown": "Unknown error"
       },
       "user": "User",
-      "clientPortalUser": "Client Portal User",
-      "mspUser": "MSP User",
+      "clientPortalUser": "Client portal user",
+      "mspUser": "MSP user",
       "resetExpiration": "1 hour",
       "verificationExpiration": "24 hours",
       "superadminRole": "Superadmin role"
-    }
+    },
+    "clientLogoAlt": "Client logo",
+    "logoAlt": "Logo",
+    "errorTitle": "Error"
   },
   "account": {
     "title": "Account",
     "notAvailable": "N/A",
     "licenseManagement": {
       "title": "Account",
-      "subtitle": "License management is available in the MSP Portal",
-      "howToPurchaseTitle": "How to Purchase Additional Licenses:",
-      "step1": "Sign in to the MSP Portal (if you have admin access)",
-      "step2": "Navigate to Settings → Account Management",
-      "step3": "Click \"Add Licenses\" to purchase more licenses",
+      "subtitle": "License management is available in the MSP portal",
+      "howToPurchaseTitle": "How to purchase additional licenses:",
+      "step1": "Sign in to the MSP portal (if you have admin access)",
+      "step2": "Navigate to Settings → Account management",
+      "step3": "Click \"Add licenses\" to purchase more licenses",
       "step4": "Complete the checkout process",
-      "needHelpTitle": "Need Help?",
-      "needHelpDescription": "Only users with Account Management permissions can purchase licenses. If you don't have access, please contact your AlgaPSA administrator.",
-      "backToDashboard": "Back to Dashboard",
-      "goToMSPPortal": "Go to MSP Portal",
+      "needHelpTitle": "Need help?",
+      "needHelpDescription": "Only users with account management permissions can purchase licenses. If you don't have access, please contact your AlgaPSA administrator.",
+      "backToDashboard": "Back to dashboard",
+      "goToMSPPortal": "Go to MSP portal",
       "signingOut": "Signing out..."
     },
     "services": {
@@ -444,14 +571,14 @@
       "loadContractLinesError": "Failed to load service contract lines",
       "updateError": "Failed to update service",
       "loading": "Loading services...",
-      "activeTitle": "Active Services",
+      "activeTitle": "Active services",
       "empty": "No active services found",
       "columns": {
         "service": "Service",
         "description": "Description",
         "status": "Status",
-        "currentContractLine": "Current Contract Line",
-        "nextBilling": "Next Billing"
+        "currentContractLine": "Current contract line",
+        "nextBilling": "Next billing"
       },
       "actions": {
         "manage": "Manage",
@@ -460,18 +587,18 @@
       },
       "manageTitle": "Manage {{service}}",
       "genericServiceLabel": "Service",
-      "currentContractLine": "Current Contract Line",
-      "availableContractLines": "Available Contract Lines",
+      "currentContractLine": "Current contract line",
+      "availableContractLines": "Available contract lines",
       "catalog": {
-        "title": "Available Services",
-        "learnMore": "Learn More",
+        "title": "Available services",
+        "learnMore": "Learn more",
         "managedIt": {
-          "title": "Managed IT Support",
+          "title": "Managed IT support",
           "description": "24/7 IT support and monitoring for your business. Includes proactive maintenance, security updates, and dedicated technical support.",
           "price": "Starting at $299/mo"
         },
         "cloudBackup": {
-          "title": "Cloud Backup",
+          "title": "Cloud backup",
           "description": "Secure cloud backup and disaster recovery solutions. Automated backups, quick recovery options, and data encryption included.",
           "price": "Starting at $99/mo"
         },
@@ -489,21 +616,21 @@
       "setDefaultError": "Failed to set default payment method",
       "methodUpdateError": "Could not update this payment method. Please try again.",
       "loadingBillingInfo": "Loading billing information...",
-      "overviewTitle": "Billing Overview",
-      "paymentMethodsTitle": "Payment Methods",
+      "overviewTitle": "Billing overview",
+      "paymentMethodsTitle": "Payment methods",
       "noPaymentMethods": "No payment methods on file",
-      "billingCycleTitle": "Billing Cycle",
+      "billingCycleTitle": "Billing cycle",
       "noBillingCycle": "No billing cycle found",
-      "recentInvoicesTitle": "Recent Invoices",
-      "billingHistoryTitle": "Billing History",
+      "recentInvoicesTitle": "Recent invoices",
+      "billingHistoryTitle": "Billing history",
       "labels": {
         "defaultTag": "(Default)",
         "paysFor": "Pays for {{profile}}"
       },
       "actions": {
-        "setDefault": "Set Default",
+        "setDefault": "Set default",
         "remove": "Remove",
-        "addPaymentMethod": "Add Payment Method",
+        "addPaymentMethod": "Add payment method",
         "adding": "Adding...",
         "view": "View"
       },
@@ -540,7 +667,7 @@
         "contactProvider": "Please contact your billing provider for a new link."
       },
       "fields": {
-        "cardNumber": "Card Number",
+        "cardNumber": "Card number",
         "expiryMonth": "Month",
         "expiryYear": "Year",
         "cvv": "CVV",
@@ -549,8 +676,8 @@
       },
       "history": {
         "period": "Period",
-        "startDate": "Start Date",
-        "endDate": "End Date",
+        "startDate": "Start date",
+        "endDate": "End date",
         "status": "Status",
         "empty": "No billing history available"
       },
@@ -559,11 +686,69 @@
         "expMonth": "Please enter a valid month (01-12)",
         "expYear": "Please enter a valid year (2024-2099)",
         "cvv": "Please enter a valid CVV"
+      },
+      "algapay": {
+        "cardTitle": "Saved methods & auto-pay · {{profile}}",
+        "hostedNotice": "Payment details are entered and stored exclusively on AlgaPay’s secure hosted surface.",
+        "invalidNoticeDays": "Advance notice must be between 0 and 30 days.",
+        "loading": "Loading AlgaPay payment settings…",
+        "policyError": "Could not update auto-pay preferences.",
+        "policySaved": "Auto-pay preferences updated for {{profile}}.",
+        "revokedSuccess": "Auto-pay consent revoked for {{profile}}.",
+        "revokeError": "Could not revoke auto-pay consent.",
+        "sessionError": "Could not open hosted payment method management. Please try again.",
+        "actions": {
+          "manageHosted": "Manage saved method on AlgaPay",
+          "revokeConsent": "Revoke consent",
+          "savePolicy": "Save auto-pay settings",
+          "setupHosted": "Set up saved method & auto-pay"
+        },
+        "controls": {
+          "advanceNotice": "Advance notice (days)",
+          "approvalCap": "Approval cap (optional)",
+          "approvalCapHelp": "Invoices above this amount require explicit payer approval.",
+          "scheduleTiming": "Charge timing"
+        },
+        "fields": {
+          "approvalCap": "Approval cap",
+          "nextAttempt": "Next scheduled attempt",
+          "noCap": "No cap",
+          "noMethod": "None saved",
+          "noScheduledAttempt": "None scheduled",
+          "savedMethod": "Saved method",
+          "schedule": "Schedule & notice"
+        },
+        "hostedDialog": {
+          "body": "Continue on AlgaPay’s hosted surface to manage saved payment methods and auto-pay authorization for {{profile}}.",
+          "open": "Open hosted page",
+          "title": "AlgaPay hosted setup link"
+        },
+        "method": {
+          "achDebit": "ACH bank debit",
+          "card": "Card"
+        },
+        "revokeDialog": {
+          "body": "Revoking auto-pay consent for {{profile}} stops future automatic debits immediately. You can still pay invoices manually through the hosted payment link.",
+          "title": "Revoke auto-pay consent"
+        },
+        "status": {
+          "active": "Active",
+          "none": "Not enrolled",
+          "pending": "Pending authorization",
+          "revoked": "Revoked"
+        },
+        "timing": {
+          "dueDate": "On invoice due date",
+          "dueDateSummary": "On due date ({{days}}d notice)",
+          "finalization": "Upon finalization",
+          "finalizationSummary": "On finalization ({{days}}d notice)"
+        },
+        "loadError": "Unable to load AlgaPay payment settings."
       }
     }
   },
   "licenses": {
-    "pageTitle": "Appliance Licenses",
+    "pageTitle": "Appliance licenses",
     "pageDescription": "Your Alga appliance Pro license entitlements. Key documents are also available in the Documents section.",
     "loading": "Loading licenses…",
     "empty": {
@@ -597,48 +782,48 @@
     }
   },
   "profile": {
-    "title": "My Profile",
-    "personalInfo": "Personal Information",
-    "contactInfo": "Contact Information",
-    "clientInfo": "Client Information",
+    "title": "My profile",
+    "personalInfo": "Personal information",
+    "contactInfo": "Contact information",
+    "clientInfo": "Client information",
     "preferences": "Preferences",
     "security": "Security",
     "activity": "Activity",
-    "notificationSettings": "Notification Settings",
+    "notificationSettings": "Notification settings",
     "fields": {
-      "firstName": "First Name",
-      "lastName": "Last Name",
-      "email": "Email Address",
-      "phone": "Phone Number",
-      "mobile": "Mobile Phone",
-      "title": "Job Title",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email address",
+      "phone": "Phone number",
+      "mobile": "Mobile phone",
+      "title": "Job title",
       "department": "Department",
       "client": "Client",
       "address": "Address",
       "city": "City",
-      "state": "State/Province",
-      "postalCode": "Postal Code",
+      "state": "State/province",
+      "postalCode": "Postal code",
       "country": "Country",
-      "timezone": "Time Zone",
-      "language": "Language Preference",
-      "dateFormat": "Date Format",
-      "avatar": "Profile Picture",
+      "timezone": "Time zone",
+      "language": "Language preference",
+      "dateFormat": "Date format",
+      "avatar": "Profile picture",
       "notes": "Notes"
     },
     "changePassword": {
-      "title": "Change Password",
-      "current": "Current Password",
-      "new": "New Password",
-      "confirm": "Confirm New Password",
+      "title": "Change password",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password",
       "requirements": "Password must be at least 8 characters",
-      "submit": "Update Password",
+      "submit": "Update password",
       "success": "Password updated successfully",
       "error": "Failed to update password",
       "passwordMismatch": "New passwords do not match",
       "unknownError": "An error occurred while changing password"
     },
     "twoFactorAuth": {
-      "title": "Two-Factor Authentication",
+      "title": "Two-factor authentication",
       "enable": "Enable 2FA",
       "disable": "Disable 2FA",
       "status": "Status",
@@ -648,23 +833,21 @@
     "notifications": {
       "unreadCount_one": "{{count}} unread notification",
       "unreadCount_other": "{{count}} unread notifications",
-      "title": "Notification Settings",
-      "email": "Email Notifications",
-      "ticketUpdates": "Ticket Updates",
-      "projectUpdates": "Project Updates",
-      "invoices": "Invoice Notifications",
-      "announcements": "System Announcements",
+      "title": "Notification settings",
+      "email": "Email notifications",
+      "ticketUpdates": "Ticket updates",
+      "projectUpdates": "Project updates",
+      "invoices": "Invoice notifications",
+      "announcements": "System announcements",
       "emailPreferences": "Email",
       "internalPreferences": "Internal",
       "unreadCount_few": "{{count}} unread notifications",
       "unreadCount_many": "{{count}} unread notifications"
     },
     "actions": {
-      "save": "Save Changes",
-      "cancel": "Cancel",
-      "edit": "Edit Profile",
-      "uploadPhoto": "Upload Photo",
-      "removePhoto": "Remove Photo"
+      "edit": "Edit profile",
+      "uploadPhoto": "Upload photo",
+      "removePhoto": "Remove photo"
     },
     "messages": {
       "updateSuccess": "Profile updated successfully",
@@ -678,16 +861,18 @@
       "userNotFound": "User not found",
       "loadError": "Failed to load profile",
       "loading": "Loading profile...",
-      "avatarDescription": "This avatar is shown to MSP staff when they view your contact information."
+      "avatarDescription": "This avatar is shown to MSP staff when they view your contact information.",
+      "scimManagedInactive": "This user is inactive in the connected directory. Reactivate them upstream or unlink SCIM management first.",
+      "permissionDenied": "You do not have permission to update this profile"
     },
     "imageUpload": {
-      "uploadAvatar": "Upload Avatar",
-      "uploadLogo": "Upload Logo",
-      "uploadingAvatar": "Uploading Avatar...",
-      "uploadingLogo": "Uploading Logo...",
-      "deleteAvatar": "Delete Profile Picture",
-      "deleteLogo": "Delete Client Logo",
-      "deleteProfilePicture": "Delete Profile Picture",
+      "uploadAvatar": "Upload avatar",
+      "uploadLogo": "Upload logo",
+      "uploadingAvatar": "Uploading avatar...",
+      "uploadingLogo": "Uploading logo...",
+      "deleteAvatar": "Delete profile picture",
+      "deleteLogo": "Delete client logo",
+      "deleteProfilePicture": "Delete profile picture",
       "delete": "Delete",
       "deleting": "Deleting...",
       "deleteLogoConfirm": "Are you sure you want to delete the logo? This action cannot be undone.",
@@ -702,7 +887,7 @@
       "deleteError": "Failed to delete.",
       "deleteConfirm": "Are you sure you want to delete this? This action cannot be undone.",
       "linking": "Linking...",
-      "linkDocument": "Link Document",
+      "linkDocument": "Link document",
       "cropTitle": "Choose the square mark",
       "cropHelp": "Drag the logo and zoom to pick the part shown in small, square spaces. Zoom out to leave space around it. The full logo is kept as well.",
       "zoom": "Zoom",
@@ -716,7 +901,10 @@
       "recropError": "Failed to update the mark.",
       "fileNameLabel": "Stored file",
       "changeLogo": "Change logo",
-      "changeAvatar": "Change avatar"
+      "changeAvatar": "Change avatar",
+      "logoLinked": "Logo linked successfully",
+      "avatarLinked": "Avatar linked successfully",
+      "linkError": "Failed to link document"
     },
     "validation": {
       "clientNameRequired": "Client name is required",
@@ -727,44 +915,44 @@
     }
   },
   "clientSettings": {
-    "title": "Client Settings",
-    "details": "Client Details",
-    "billing": "Billing Information",
+    "title": "Client settings",
+    "details": "Client details",
+    "billing": "Billing information",
     "description": "Manage your client settings and configurations.",
     "tabs": {
       "account": "Account",
-      "clientDetails": "Client Details",
-      "userManagement": "User Management",
-      "visibilityGroups": "Visibility Groups"
+      "clientDetails": "Client details",
+      "userManagement": "User management",
+      "visibilityGroups": "Visibility groups"
     },
     "fields": {
-      "clientLogo": "Client Logo",
-      "clientName": "Client Name",
-      "clientLocations": "Client Locations",
-      "manageLocations": "Manage Locations",
-      "mainOffice": "Main Office",
+      "clientLogo": "Client logo",
+      "clientName": "Client name",
+      "clientLocations": "Client locations",
+      "manageLocations": "Manage locations",
+      "mainOffice": "Main office",
       "warehouse": "Warehouse",
       "website": "Website",
       "industry": "Industry",
-      "companySize": "Company Size",
-      "company_size": "Company Size",
-      "annualRevenue": "Annual Revenue",
-      "size": "Company Size",
+      "companySize": "Company size",
+      "company_size": "Company size",
+      "annualRevenue": "Annual revenue",
+      "size": "Company size",
       "taxId": "Tax ID",
-      "billingAddress": "Billing Address",
-      "primaryContact": "Primary Contact",
-      "uploadLogo": "Upload Logo",
-      "deleteLogo": "Delete Client Logo"
+      "billingAddress": "Billing address",
+      "primaryContact": "Primary contact",
+      "uploadLogo": "Upload logo",
+      "deleteLogo": "Delete client logo"
     },
     "users": {
-      "title": "User Management",
+      "title": "User management",
       "searchUsers": "Search users",
-      "addNewUser": "Add New User",
-      "addUser": "Add User",
-      "editUser": "Edit User",
-      "removeUser": "Remove User",
-      "firstName": "First Name",
-      "lastName": "Last Name",
+      "addNewUser": "Add new user",
+      "addUser": "Add user",
+      "editUser": "Edit user",
+      "removeUser": "Remove user",
+      "firstName": "First name",
+      "lastName": "Last name",
       "email": "Email",
       "phone": "Phone",
       "roles": "Roles",
@@ -773,10 +961,10 @@
       "active": "Active",
       "inactive": "Inactive",
       "selectRole": "Select a role (optional)",
-      "createUser": "Create User",
-      "invite": "Send Invitation",
-      "resendInvite": "Resend Invitation",
-      "lastLogin": "Last Login",
+      "createUser": "Create user",
+      "invite": "Send invitation",
+      "resendInvite": "Resend invitation",
+      "lastLogin": "Last login",
       "never": "Never",
       "via": "via",
       "userNotFound": "User not found",
@@ -786,8 +974,8 @@
       "failedToRemoveRole": "Failed to remove role",
       "statusDescription": "Set user account status",
       "noRolesAssigned": "No roles assigned",
-      "assignRole": "Assign Role",
-      "resetPassword": "Reset User Password",
+      "assignRole": "Assign role",
+      "resetPassword": "Reset user password",
       "clientNotFound": "Client not found",
       "permissionError": "You do not have permission to manage users",
       "loadError": "Failed to load users",
@@ -797,6 +985,7 @@
       "reportsToCycle": "This would create a circular reporting chain",
       "createError": "Failed to create user",
       "deleteError": "Failed to delete user",
+      "updateFailed": "Failed to update user",
       "reportsTo": "Reports to",
       "noManager": "No manager",
       "reportsToHelp": "A manager can see the tickets, devices and projects of the people who report to them, when their visibility group is limited to their own records.",
@@ -838,7 +1027,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Save Changes",
       "failedToLoad": "Failed to load account information",
       "updateSuccess": "Client settings updated successfully",
       "userAdded": "User added successfully",
@@ -850,7 +1038,7 @@
       "updateError": "Failed to update client details"
     },
     "visibilityGroups": {
-      "title": "Visibility Groups",
+      "title": "Visibility groups",
       "description": "Manage which ticket boards each client portal contact can access.",
       "nameLabel": "Name",
       "descriptionLabel": "Description",
@@ -905,7 +1093,7 @@
       "scopeSummaryOwn": "Own"
     },
     "domain": {
-      "title": "Custom Domain",
+      "title": "Custom domain",
       "description": "Pro tenants can host the portal on a custom domain. Your default hosted address is shown below.",
       "defaultAddressLabel": "Default portal address",
       "upgradeHint": "Upgrade to Pro to configure a branded customer portal domain and automated certificates."
@@ -922,7 +1110,7 @@
     "noNotifications": "No new notifications",
     "unreadCount_one": "{{count}} unread notification",
     "unreadCount_other": "{{count}} unread notifications",
-    "settings": "Notification Settings",
+    "settings": "Notification settings",
     "viewAll": "View all notifications",
     "tabs": {
       "unread": "Unread",
@@ -930,7 +1118,7 @@
       "read": "Read"
     },
     "preferences": {
-      "title": "Notification Preferences",
+      "title": "Notification preferences",
       "description": "Manage which internal notifications you receive",
       "loading": "Loading preferences...",
       "loadError": "Failed to load preferences",
@@ -955,25 +1143,26 @@
     "needsAttention": "Needs attention ({{count}})",
     "lowPriority": "Low priority ({{count}})",
     "filters": {
-      "title": "Filter Notifications",
+      "title": "Filter notifications",
       "description": "Select criteria to filter notification activities.",
       "statusLabel": "Status",
-      "unreadOnly": "Unread Only",
-      "showRead": "Show Read",
+      "unreadOnly": "Unread only",
+      "showRead": "Show read",
       "categoryLabel": "Category",
-      "allCategories": "All Categories",
-      "categoryPlaceholder": "Select Category...",
-      "dateRangeLabel": "Date Range",
+      "allCategories": "All categories",
+      "categoryPlaceholder": "Select category...",
+      "dateRangeLabel": "Date range",
       "priorityLabel": "Priority",
-      "allPriorities": "All Priorities",
-      "priorityPlaceholder": "Select Priority...",
+      "allPriorities": "All priorities",
+      "priorityPlaceholder": "Select priority...",
       "reset": "Reset",
       "cancel": "Cancel",
-      "apply": "Apply Filters"
+      "apply": "Apply filters"
     },
     "card": {
       "unread": "Unread",
-      "noMessage": "No message"
+      "noMessage": "No message",
+      "priority": "Priority: {{priority}}"
     },
     "unreadCount_few": "{{count}} unread notifications",
     "unreadCount_many": "{{count}} unread notifications",
@@ -989,23 +1178,23 @@
       "notAvailable": "N/A"
     },
     "filters": {
-      "dateRange": "Date Range",
-      "startDate": "Start Date",
-      "endDate": "End Date",
-      "apply": "Apply Filter"
+      "dateRange": "Date range",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "apply": "Apply filter"
     },
     "export": {
       "csv": "Export CSV",
       "client": "Client",
-      "dateRange": "Date Range",
+      "dateRange": "Date range",
       "period": "Period",
       "rangeValue": "{{start}} to {{end}}"
     },
     "usageMetrics": {
-      "title": "Usage Metrics",
-      "bucketHistoryTitle": "Bucket Hours Usage History",
+      "title": "Usage metrics",
+      "bucketHistoryTitle": "Bucket hours usage history",
       "columns": {
-        "unitOfMeasure": "Unit of Measure",
+        "unitOfMeasure": "Unit of measure",
         "quantity": "Quantity"
       },
       "empty": {
@@ -1023,9 +1212,9 @@
       }
     },
     "hoursByService": {
-      "title": "Hours by Service",
+      "title": "Hours by service",
       "columns": {
-        "serviceType": "Service Type",
+        "serviceType": "Service type",
         "hours": "Hours"
       },
       "empty": {
@@ -1041,24 +1230,24 @@
         "status": "Status",
         "date": "Date"
       },
-      "draftQuote": "Draft {{count}}",
+      "draftQuote": "Draft {{quoteId}}",
       "empty": "No quotes found",
       "errors": {
         "loadFailed": "Failed to load quotes"
       }
     },
     "bucketUsage": {
-      "contractLineLabel": "Bucket Contract Line",
+      "contractLineLabel": "Bucket contract line",
       "usage": "Usage",
       "hoursUsed": "{{hours}} hours used",
       "hoursTotal": "{{hours}} hours total",
       "rolloverHours": "Includes {{hours}} rollover hours"
     },
     "bucketHistory": {
-      "title": "Usage History",
+      "title": "Usage history",
       "trendStable": "Stable",
       "current": "Current",
-      "avgUsage": "Avg Usage",
+      "avgUsage": "Avg usage",
       "peak": "Peak",
       "periods": "Periods"
     },
@@ -1073,26 +1262,26 @@
       "unknownStart": "Unknown start",
       "unknownEnd": "Unknown end",
       "verifying": {
-        "title": "Verifying Payment",
+        "title": "Verifying payment",
         "description": "Please wait while we confirm your payment..."
       },
       "success": {
-        "title": "Payment Successful!",
+        "title": "Payment successful!",
         "thankYou": "Thank you for your payment.",
         "amountPaid": "Amount paid: {{amount}}.",
         "confirmationEmail": "A confirmation email will be sent to your registered email address.",
-        "thankYouForInvoice": "Thank you for your payment for Invoice #{{invoiceNumber}}."
+        "thankYouForInvoice": "Thank you for your payment for invoice #{{invoiceNumber}}."
       },
       "servicePeriod": {
-        "title": "Service Period Summary",
+        "title": "Service period summary",
         "description": "This summary comes from the invoice's recurring detail periods, not from invoice-header billing dates alone."
       },
       "pending": {
-        "title": "Payment Processing",
+        "title": "Payment processing",
         "description": "Your payment is being processed. This may take a few moments. You will receive a confirmation email once the payment is complete."
       },
       "failed": {
-        "title": "Payment Verification Failed",
+        "title": "Payment verification failed",
         "description": "We could not confirm your payment. Please contact support."
       },
       "errors": {
@@ -1101,8 +1290,8 @@
         "unexpected": "An error occurred while verifying your payment"
       },
       "actions": {
-        "backToBilling": "Back to Billing",
-        "viewInvoice": "View Invoice"
+        "backToBilling": "Back to billing",
+        "viewInvoice": "View invoice"
       }
     },
     "segments": {
@@ -1145,27 +1334,27 @@
       "notAvailable": "N/A",
       "cpuWithModel": "{{model}} ({{count}} cores)",
       "cpuCores": "{{count}} cores",
-      "workstationTitle": "Workstation Details",
-      "networkDeviceTitle": "Network Device Details",
-      "serverTitle": "Server Details",
-      "basicInformation": "Basic Information",
+      "workstationTitle": "Workstation details",
+      "networkDeviceTitle": "Network device details",
+      "serverTitle": "Server details",
+      "basicInformation": "Basic information",
       "os": "OS",
       "cpu": "CPU",
       "ram": "RAM",
       "storage": "Storage",
-      "deviceType": "Device Type",
-      "ipAddress": "IP Address",
+      "deviceType": "Device type",
+      "ipAddress": "IP address",
       "ports": "Ports",
       "firmware": "Firmware",
       "type": "Type",
       "virtual": "Virtual",
       "physical": "Physical",
-      "assetTag": "Asset Tag",
-      "serialNumber": "Serial Number",
+      "assetTag": "Asset tag",
+      "serialNumber": "Serial number",
       "status": "Status",
       "location": "Location",
-      "purchaseDate": "Purchase Date",
-      "warrantyEndDate": "Warranty End Date"
+      "purchaseDate": "Purchase date",
+      "warrantyEndDate": "Warranty end date"
     }
   },
   "errors": {
@@ -1188,7 +1377,11 @@
       "invoiceData": "Unauthorized to access invoice data",
       "billingData": "Unauthorized to access billing data",
       "settingsUpdate": "You do not have permission to update these settings.",
-      "billingSegment": "Unauthorized to access that billing segment"
+      "billingSegment": "Unauthorized to access that billing segment",
+      "warrantyReport": "Permission denied: The warranty report is not enabled for your account",
+      "auditReport": "Permission denied: The site audit report is not enabled for your account",
+      "reports": "Unauthorized to view client portal reports",
+      "reportDisabled": "This report is not available in your portal"
     },
     "billing": {
       "quoteNotFound": "Quote not found or access denied",
@@ -1223,6 +1416,166 @@
     "roles": {
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "unauthorized": "Unauthorized",
+      "billingPermissionDenied": "Unauthorized to access billing data",
+      "invalidInput": "Invalid request.",
+      "invalidPolicy": "Invalid auto-pay policy settings.",
+      "profileAccessDenied": "You do not have access to that billing profile.",
+      "unavailable": "AlgaPay is currently unavailable for this account.",
+      "remote": "We could not complete your AlgaPay request. Please try again.",
+      "failed": "We could not complete your payment request. Please try again.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "profileNotFound": "Billing profile not found.",
+      "directMandateActive": "This billing profile uses a direct auto-pay mandate. Keep using existing direct payment controls.",
+      "directMandateInUse": "This billing profile uses a direct auto-pay mandate.",
+      "connectionNotReadyForPayer": "AlgaPay connection is not ready for payer self-service.",
+      "noPaymentMethods": "No online payment methods are enabled on this AlgaPay connection.",
+      "autopayNotEnabled": "AlgaPay auto-pay is not enabled for this merchant connection.",
+      "invalidSessionUrl": "AlgaPay returned an invalid hosted payer session URL.",
+      "connectionNotReady": "AlgaPay connection is not ready.",
+      "authorizationMissing": "No AlgaPay authorization exists for this billing profile.",
+      "invoiceNotFound": "Invoice not found.",
+      "invoiceProfileNotFound": "Billing profile not found for invoice.",
+      "invoiceProfileAccessDenied": "You do not have access to the billing profile for this invoice.",
+      "invoiceNotApprovable": "Invoice is not eligible for automatic payment approval.",
+      "invoiceNoBalance": "Invoice has no positive collectible balance.",
+      "invoiceNotDelegated": "Invoice is not actively delegated to AlgaPay.",
+      "invoiceAuthorizationRequired": "An active AlgaPay auto-pay authorization is required to approve this invoice.",
+      "invoiceCurrencyMismatch": "Invoice currency does not match the auto-pay authorization currency.",
+      "capNotApplicable": "This invoice does not exceed the billing profile auto-pay approval cap."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Export CSV"
+    },
+    "errors": {
+      "load": "This report could not be loaded. Please try again."
+    },
+    "warranty": {
+      "title": "Warranty expiry",
+      "description": "Your devices grouped by how much warranty cover they have left.",
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "empty": "None of your devices has a warranty date on file yet.",
+      "truncated": "Showing the {{count}} devices closest to expiry; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "columns": {
+        "device": "Device",
+        "serial": "Serial / tag",
+        "expiry": "Warranty ends",
+        "timeRemaining": "Time remaining",
+        "devices": "Devices"
+      },
+      "metrics": {
+        "total": "Devices with a warranty",
+        "within90": "Within 90 days",
+        "withoutWarranty": "No warranty date on file"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      }
+    },
+    "audits": {
+      "title": "Site audits",
+      "description": "What a walk of your site found, what it did not, and what was not expected there.",
+      "detailTitle": "Site audit",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Each audit lists the devices found at a site, and the ones that were not.",
+      "empty": "Your provider has not shared a site audit with you yet.",
+      "emptyRestricted": "A site audit covers every device at a location, so it is shown only to people who can see all of your devices. Your access is limited to some of them.",
+      "truncated": "Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.",
+      "noLocation": "All locations",
+      "auditedOn": "Audited {{date}}",
+      "unavailable": "This site audit is no longer available.",
+      "sectionEmpty": "Nothing in this list.",
+      "redactedDevice": "A device that is not in your inventory",
+      "sections": {
+        "present": "Devices found",
+        "missing": "Devices not found",
+        "unexpected": "Devices not expected here"
+      },
+      "metrics": {
+        "expected": "Devices expected"
+      },
+      "columns": {
+        "result": "Result",
+        "audited": "Audited"
+      }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "durationHours": "{{hours}}h"
+    },
+    "range": {
+      "lastDays": "Last {{count}} days",
+      "from": "From date",
+      "to": "To date",
+      "errors": {
+        "malformed": "The custom date range could not be read. Pick both dates again.",
+        "backwards": "The end date is before the start date.",
+        "tooLong": "A custom date range can cover at most {{maxDays}} days.",
+        "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      }
+    },
+    "serviceSummary": {
+      "title": "Service summary",
+      "period": "{{start}} to {{end}}",
+      "sections": {
+        "tickets": "Support requests",
+        "sla": "Service levels",
+        "hours": "Hours by service",
+        "buckets": "Prepaid hours",
+        "projects": "Projects",
+        "csat": "Your feedback"
+      },
+      "metrics": {
+        "opened": "Opened",
+        "closed": "Closed",
+        "openAtEnd": "Still open",
+        "responseRate": "Response on time",
+        "resolutionRate": "Resolved on time",
+        "avgResponse": "Average response",
+        "avgResolution": "Average resolution",
+        "totalHours": "Total hours",
+        "billableHours": "Billable hours",
+        "projectsOpen": "Open projects",
+        "projectsCompleted": "Projects completed in period",
+        "csatPeriod": "Average rating",
+        "csatResponses": "Responses",
+        "csatAllTime": "All-time average"
+      },
+      "bucketLine": "{{used}} used of {{purchased}} — {{remaining}} remaining",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "No hours were logged in this period.",
+        "noBuckets": "You have no prepaid hour pools.",
+        "noProjects": "No projects in this period."
+      },
+      "omitted": "{{section}} is not included in this report.",
+      "hours": {
+        "noService": "Other work"
+      },
+      "description": "Support, service levels, hours and projects for your account.",
+      "noStatus": "No status",
+      "rollover": "Rolled over: {{hours}}",
+      "completedInPeriod": "Completed in period",
+      "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
+      "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     }
   }
 }

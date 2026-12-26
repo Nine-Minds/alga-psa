@@ -1,3 +1,4 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 /**
  * Contract Line Service
  * Comprehensive service layer for contract line operations with validation, business logic, and API integration
@@ -27,22 +28,39 @@ import { assertProtectedContractLineCadenceUnchanged } from '@alga-psa/billing/l
 // Import existing models and actions for integration
 import ContractLine from '@alga-psa/billing/models/contractLine';
 import ContractLineFixedConfig from '@alga-psa/billing/models/contractLineFixedConfig';
-import { BillingEngine, ContractLineServiceConfigurationService, MidPeriodTrueUpError } from '@alga-psa/billing/services';
+import {
+  BillingEngine,
+  ContractLineServiceConfigurationService,
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  MidPeriodTrueUpError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+  type CanonicalContractTemplateLine,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+} from '@alga-psa/billing/services';
 import { publishUnregisteredEventType } from 'server/src/lib/eventBus/publishers';
 import {
   addContractLine as repositoryAddContractLine,
   removeContractLine as repositoryRemoveContractLine,
 } from 'server/src/lib/repositories/contractLineRepository';
 import {
+  adjustContractLineRates,
   ContractLineSourceNotFoundError,
-  ContractTemplateLineNotFoundError,
+  copyContractLineServices,
 } from '@alga-psa/billing/repositories/contractLineRepository';
 import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { normalizeRecurringStorageForLineType } from '@shared/billingClients/recurrenceStorageModel';
-import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
+import {
+  isContractLineTimingNotAllowedError,
+  resolveEffectiveBillingTiming,
+} from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
@@ -85,7 +103,9 @@ import {
   PlanAnalyticsResponse,
   ContractAnalyticsResponse,
   BillingOverviewAnalytics,
-  UsageMetricsResponse
+  UsageMetricsResponse,
+  ContractTemplateListQuery,
+  UpdateContractTemplateLineData,
 } from '../schemas/contractLineSchemas';
 
 import { ListOptions } from '../controllers/types';
@@ -350,12 +370,14 @@ export class ContractLineService extends BaseService<IContractLine> {
   
       // Build enhanced query with analytics if requested
       let dataQuery = this.buildContractLineQuery(knex, context, serviceOptions);
+      dataQuery = this.applyExcludeTemplateShadowLines(dataQuery, knex, context, 'cl');
       dataQuery = this.applyContractLineFilters(dataQuery, filters, knex, context);
       dataQuery = this.applySorting(dataQuery, sort, order);
       dataQuery = this.applyPagination(dataQuery, page, limit);
   
       // Build count query
       let countQuery = this.buildBaseQuery(knex, context);
+      countQuery = this.applyExcludeTemplateShadowLines(countQuery, knex, context);
       countQuery = this.applyContractLineFilters(countQuery, filters, knex, context);
   
       // Execute queries
@@ -391,12 +413,14 @@ export class ContractLineService extends BaseService<IContractLine> {
   
       // Build enhanced query with analytics if requested
       let dataQuery = this.buildContractLineQuery(knex, context, serviceOptions);
+      dataQuery = this.applyExcludeTemplateShadowLines(dataQuery, knex, context, 'cl');
       dataQuery = this.applyContractLineFilters(dataQuery, filters, knex, context);
       dataQuery = this.applySorting(dataQuery, sort, order);
       dataQuery = this.applyPagination(dataQuery, page, limit);
   
       // Build count query
       let countQuery = this.buildBaseQuery(knex, context);
+      countQuery = this.applyExcludeTemplateShadowLines(countQuery, knex, context);
       countQuery = this.applyContractLineFilters(countQuery, filters, knex, context);
   
       // Execute queries
@@ -430,6 +454,7 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async getById(id: string, context: ServiceContext): Promise<IContractLine | null> {
       const { knex } = await this.getKnex();
+      await this.assertNotContractTemplateLine(id, context, knex);
       
       const query = this.buildBaseQuery(knex, context)
         .where('contract_line_id', id)
@@ -454,6 +479,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         options: ContractLineServiceOptions = {}
       ): Promise<ContractLineResponse | null> {
         const { knex } = await this.getKnex();
+        await this.assertNotContractTemplateLine(id, context, knex);
         
         const query = this.buildContractLineQuery(knex, context, options)
           .where('cl.contract_line_id', id)
@@ -560,6 +586,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
@@ -633,6 +660,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
@@ -732,6 +760,9 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async delete(id: string, context: ServiceContext, trx?: Knex.Transaction): Promise<void> {
     const deleteInTransaction = async (conn: Knex.Transaction) => {
+      await lockTenantBilling(conn, context.tenant);
+      await this.assertNotContractTemplateLine(id, context, conn);
+
       // Check if plan is in use
       const isInUse = await this.isPlanInUse(id, context, conn);
       if (isInUse.inUse) {
@@ -774,6 +805,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext
   ): Promise<IContractLineFixedConfig | null> {
     const { knex } = await this.getKnex();
+    await this.assertNotContractTemplateLine(planId, context, knex);
     const model = new ContractLineFixedConfig(knex, context.tenant);
     return model.getByPlanId(planId);
   }
@@ -789,6 +821,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Verify plan exists and is Fixed type
       const plan = await this.getExistingPlan(planId, context, trx);
       if (plan.contract_line_type !== 'Fixed') {
@@ -846,16 +879,17 @@ export class ContractLineService extends BaseService<IContractLine> {
   // ============================================================================
 
   /**
-   * Add service to contract line
+   * Add service to contract line. Pass `outerTrx` when the caller already holds
+   * the billing lock: a second connection would wait on it until it times out.
    */
   async addServiceToPlan(
       planId: string,
       data: AddServiceToPlanData,
-      context: ServiceContext
+      context: ServiceContext,
+      outerTrx?: Knex.Transaction
     ): Promise<any> {
-      const { knex } = await this.getKnex();
-      
-      return withTransaction(knex, async (trx) => {
+      return withTransaction(outerTrx ?? (await this.getKnex()).knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Validate plan exists
         const plan = await this.getExistingPlan(planId, context, trx);
@@ -877,7 +911,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
         
         // Create service configuration
-        this.planServiceConfigService = new ContractLineServiceConfigurationService(trx, context.tenant);
+        const configurationService = new ContractLineServiceConfigurationService(trx, context.tenant);
 
         const configurationType = data.configuration_type || plan.contract_line_type;
         const requestedTypeConfig = (data.type_config || {}) as Record<string, any>;
@@ -946,13 +980,13 @@ export class ContractLineService extends BaseService<IContractLine> {
           tenant: context.tenant
         };
 
-        const configId = await this.planServiceConfigService.createConfiguration(
+        const configId = await configurationService.createConfiguration(
           baseConfigData,
           typeConfig
         ).catch(throwPlanServiceConfigurationApiError);
         
         // Return the created configuration
-        return await this.planServiceConfigService.getConfigurationWithDetails(configId);
+        return await configurationService.getConfigurationWithDetails(configId);
       });
     }
 
@@ -999,6 +1033,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Get existing configuration
         const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
@@ -1082,8 +1117,8 @@ export class ContractLineService extends BaseService<IContractLine> {
         // A changed true-up is materialized on an editable draft invoice; reprice it
         // (tax, discounts, totals) in this same transaction so a failure rolls back
         // the revision, the ledger and the draft together.
-        if (result.settledInvoiceId) {
-          await new BillingEngine().recalculateInvoice(result.settledInvoiceId, trx, context.tenant);
+        for (const invoiceId of new Set([result.settledInvoiceId, ...(result.settledInvoiceIds ?? [])])) {
+          if (invoiceId) await new BillingEngine().recalculateInvoice(invoiceId, trx, context.tenant);
         }
 
         // Return updated configuration
@@ -1875,6 +1910,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     trx: Knex.Transaction,
     divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
+    await lockTenantBilling(trx, context.tenant);
     await this.validateContractExists(contractId, context, trx);
     await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
 
@@ -1914,6 +1950,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Check if this contract is assigned to any clients via client_contracts
       // If so, we shouldn't allow removing contract lines
       const clientAssignments = await tenantDb(trx, context.tenant).table('client_contracts as cc')
@@ -1998,8 +2035,13 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
-      // Validate template line exists
-      const templateLine = await this.getExistingPlan(data.contract_line_id, context, trx);
+      await lockTenantBilling(trx, context.tenant);
+      // Validate template line exists (assignment clones a template line onto a client contract,
+      // so a matching contract_template_lines row is expected and must not trigger the
+      // /api/v1/contract-lines template-line guard).
+      const templateLine = await this.getExistingPlan(data.contract_line_id, context, trx, {
+        allowTemplateLine: true,
+      });
 
       // Validate client exists
       await this.validateClientExists(data.client_id, context, trx);
@@ -2022,6 +2064,8 @@ export class ContractLineService extends BaseService<IContractLine> {
       if (!targetContractId) {
         throw new NotFoundError('Client contract not found or missing contract_id');
       }
+      // The frequency refusal below names the owning client's billing cycle.
+      await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), targetContractId);
       if (!templateContractId) {
         throw new ConflictError(
           `Client contract ${data.client_contract_id} is missing template provenance (template_contract_id) required for template clone operations`
@@ -2165,6 +2209,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       const assignment = await tenantDb(trx, context.tenant).table('contract_lines as cl')
         .modify((q) => tenantDb(trx, context.tenant).tenantJoin(q, 'contracts as c', 'cl.contract_id', 'c.contract_id'))
         .where('cl.contract_line_id', clientContractLineId)
@@ -2203,6 +2248,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       const plan = await this.getExistingPlan(planId, context, trx);
       
       // Validate deactivation is safe
@@ -2245,6 +2291,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), data.source_contract_line_id);
       // Get source plan
       const sourcePlan = await this.getExistingPlan(data.source_contract_line_id, context, trx);
@@ -2285,14 +2332,17 @@ export class ContractLineService extends BaseService<IContractLine> {
       
       const [newPlan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');
       
-      // Copy services if requested
-      if (data.copy_services) {
-        await this.copyPlanServices(data.source_contract_line_id, newPlan.contract_line_id, data.modify_rates, context, trx);
-      }
-      
       // Copy configurations if requested
       if (data.copy_configurations) {
         await this.copyPlanConfigurations(data.source_contract_line_id, newPlan.contract_line_id, context, trx);
+      }
+
+      // Copy services if requested. This runs last: a rate change also covers
+      // the line rate and block price the configuration copy writes.
+      if (data.copy_services) {
+        await this.copyPlanServices(data.source_contract_line_id, newPlan.contract_line_id, data.modify_rates, context, trx);
+        // A rate change may have rewritten the line's own rates.
+        Object.assign(newPlan, await this.getExistingPlan(newPlan.contract_line_id, context, trx));
       }
 
       // The copy retains the source contract and active state. Persist its own
@@ -2404,7 +2454,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           configuration_type: templateService.configuration_type,
           custom_rate: rate,
           quantity: override?.quantity || templateService.quantity
-        }, context);
+        }, context, trx);
       }
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
@@ -2700,8 +2750,131 @@ export class ContractLineService extends BaseService<IContractLine> {
   }
 
   // ============================================================================
+  // CONTRACT TEMPLATE AND TEMPLATE LINE OPERATIONS (CANONICAL)
+  // ============================================================================
+
+  async listContractTemplates(
+    query: Partial<ContractTemplateListQuery>,
+    context: ServiceContext,
+  ): Promise<ListResult<ContractTemplateRecord>> {
+    const { knex } = await this.getKnex();
+    return fetchContractTemplates(knex, context.tenant, {
+      page: query.page,
+      limit: query.limit,
+      status: query.status,
+      search: query.search,
+    });
+  }
+
+  async getContractTemplate(
+    templateId: string,
+    context: ServiceContext,
+  ): Promise<ContractTemplateWithLines> {
+    const { knex } = await this.getKnex();
+    const template = await fetchContractTemplateById(knex, context.tenant, templateId);
+    if (!template) {
+      throw new NotFoundError('Contract template not found');
+    }
+    return template;
+  }
+
+  async getContractTemplateLine(
+    templateId: string,
+    templateLineId: string,
+    context: ServiceContext,
+  ): Promise<CanonicalContractTemplateLine> {
+    const { knex } = await this.getKnex();
+    const template = await tenantDb(knex, context.tenant)
+      .table('contract_templates')
+      .where('template_id', templateId)
+      .first('template_id');
+    if (!template) {
+      throw new NotFoundError('Contract template not found');
+    }
+    const line = await fetchContractTemplateLineById(knex, context.tenant, templateId, templateLineId);
+    if (!line) {
+      throw new NotFoundError('Contract template line not found');
+    }
+    return line;
+  }
+
+  async updateContractTemplateLine(
+    templateId: string,
+    templateLineId: string,
+    data: UpdateContractTemplateLineData,
+    context: ServiceContext,
+  ): Promise<CanonicalContractTemplateLine> {
+    const { knex } = await this.getKnex();
+    return withTransaction(knex, async (trx) => {
+      const template = await tenantDb(trx, context.tenant)
+        .table('contract_templates')
+        .where('template_id', templateId)
+        .first('template_id');
+      if (!template) {
+        throw new NotFoundError('Contract template not found');
+      }
+
+      try {
+        const result = await updateContractTemplateLineInTransaction(
+          trx,
+          context.tenant,
+          templateId,
+          templateLineId,
+          data,
+        );
+        return result.line;
+      } catch (error) {
+        if (error instanceof ContractTemplateLineNotFoundError) {
+          throw new NotFoundError('Contract template line not found');
+        }
+        if (error instanceof ContractTemplateLineValidationError || isContractLineTimingNotAllowedError(error)) {
+          throw new ValidationError(error instanceof Error ? error.message : 'Invalid contract template line update');
+        }
+        throw error;
+      }
+    });
+  }
+
+  // ============================================================================
   // PRIVATE HELPER METHODS
   // ============================================================================
+
+  private applyExcludeTemplateShadowLines(
+    query: Knex.QueryBuilder,
+    knex: Knex,
+    context: ServiceContext,
+    tableAlias?: string,
+  ): Knex.QueryBuilder {
+    const scopedDb = tenantDb(knex, context.tenant);
+    const idColumn = tableAlias ? `${tableAlias}.contract_line_id` : 'contract_lines.contract_line_id';
+    const templateLineProbe = scopedDb
+      .table('contract_template_lines as ctl_shadow')
+      .whereRaw('?? = ??', ['ctl_shadow.template_line_id', idColumn])
+      .select(1);
+    return query.whereNotExists(templateLineProbe);
+  }
+
+  private async assertNotContractTemplateLine(
+    planId: string,
+    context: ServiceContext,
+    knexOrTrx?: Knex | Knex.Transaction,
+  ): Promise<void> {
+    const knex = knexOrTrx ?? (await this.getKnex()).knex;
+    const templateLine = await tenantDb(knex, context.tenant)
+      .table('contract_template_lines')
+      .where('template_line_id', planId)
+      .first('template_id', 'template_line_id');
+    if (templateLine) {
+      throw new ConflictError(
+        `Contract line ${planId} is a contract template line and cannot be accessed or updated through /api/v1/contract-lines. Use /api/v1/contract-templates/${templateLine.template_id}/lines/${templateLine.template_line_id} instead.`,
+        {
+          code: 'CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT',
+          template_id: templateLine.template_id,
+          template_line_id: templateLine.template_line_id,
+        },
+      );
+    }
+  }
 
   private buildContractLineQuery(
     knex: Knex,
@@ -2863,9 +3036,13 @@ export class ContractLineService extends BaseService<IContractLine> {
   private async getExistingPlan(
     planId: string,
     context: ServiceContext,
-    trx?: Knex.Transaction
+    trx?: Knex.Transaction,
+    options: { allowTemplateLine?: boolean } = {},
   ): Promise<IContractLine> {
     const { knex } = trx ? { knex: trx } : await this.getKnex();
+    if (!options.allowTemplateLine) {
+      await this.assertNotContractTemplateLine(planId, context, knex);
+    }
     
     const plan = await tenantDb(knex, context.tenant).table('contract_lines')
       .where('contract_line_id', planId)
@@ -3096,6 +3273,11 @@ export class ContractLineService extends BaseService<IContractLine> {
     return service || null;
   }
 
+  /**
+   * Copy the source line's services with everything they bill by. `modify_rates` then
+   * applies to every stored price on the copy, rate tiers included; a price that follows
+   * the catalog keeps following it.
+   */
   private async copyPlanServices(
     sourcePlanId: string,
     targetPlanId: string,
@@ -3103,58 +3285,24 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    // Get source plan services
-    const sourceServices = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
-      .where('contract_line_id', sourcePlanId);
-    
-    // Copy each service with modifications
-    for (const sourceService of sourceServices) {
-      let customRate = sourceService.custom_rate;
+    await copyContractLineServices(trx, context.tenant, sourcePlanId, targetPlanId);
 
-      const adjust = (rate: number) => {
-        let adjusted = rate;
-        if (modifyRates?.percentage_change) {
-          adjusted = adjusted * (1 + modifyRates.percentage_change / 100);
-        }
-        if (modifyRates?.fixed_adjustment) {
-          adjusted = adjusted + modifyRates.fixed_adjustment;
-        }
-        return adjusted;
-      };
+    const percentageChange = modifyRates?.percentage_change ?? 0;
+    const fixedAdjustment = modifyRates?.fixed_adjustment ?? 0;
+    if (percentageChange === 0 && fixedAdjustment === 0) return;
 
-      // Apply rate modifications
-      if (modifyRates && customRate) {
-        customRate = adjust(customRate);
+    await adjustContractLineRates(trx, context.tenant, targetPlanId, (rate) => {
+      // Zero means free (a tier or a seat) or unset (hourly and usage rates).
+      if (rate === 0) return 0;
+      const changed = rate * (1 + percentageChange / 100) + fixedAdjustment;
+      // Rates are whole cents unless the source already prices below one cent.
+      const adjusted = Number.isInteger(rate) ? Math.round(changed) : Math.round(changed * 100) / 100;
+      // Hourly and usage billing read a zero rate as "use the catalog price".
+      if (adjusted <= 0) {
+        throw new ValidationError('modify_rates would reduce a rate on the copied line to zero or less');
       }
-
-      // A per-unit service must stay per-unit in the copy: without its fixed
-      // config it would be re-created as a bundle allocation and the seats
-      // would silently stop billing.
-      let typeConfig: { pricing_basis: 'unit'; base_rate: number | null; base_rate_basis: 'per_unit' } | undefined;
-      if (sourceService.configuration_type === 'Fixed') {
-        const sourceFixed = await tenantDb(trx, context.tenant).table('contract_line_service_fixed_config')
-          .where('config_id', sourceService.config_id)
-          .first();
-        if (isUnitFixedService({ pricing_basis: sourceFixed?.pricing_basis })) {
-          const sourceRate = sourceFixed.base_rate == null ? null : Number(sourceFixed.base_rate);
-          typeConfig = {
-            pricing_basis: 'unit',
-            base_rate_basis: 'per_unit',
-            base_rate: sourceRate === null ? null : Math.round(modifyRates ? adjust(sourceRate) : sourceRate),
-          };
-        }
-      }
-
-      // Create new service configuration
-      await this.addServiceToPlan(targetPlanId, {
-        service_id: sourceService.service_id,
-        configuration_type: sourceService.configuration_type,
-        custom_rate: typeConfig ? undefined : customRate,
-        // A bundle quantity of 0 was always normalised to 1 on copy.
-        quantity: typeConfig ? sourceService.quantity : (sourceService.quantity || 1),
-        ...(typeConfig ? { type_config: typeConfig } : {})
-      }, context);
-    }
+      return adjusted;
+    });
   }
 
   private async copyPlanConfigurations(

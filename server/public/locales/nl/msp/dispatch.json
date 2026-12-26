@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "Gegevens van ad-hoc item konden niet worden geladen",
       "failedToLoadInteractionData": "Interactiegegevens konden niet worden geladen",
       "failedToLoadAppointmentRequestData": "Gegevens van afspraakverzoek konden niet worden geladen",
-      "failedToLoadOpportunityStepData": "Kan de stapgegevens van de gelegenheid niet laden"
+      "failedToLoadOpportunityStepData": "Kan de stapgegevens van de gelegenheid niet laden",
+      "scheduleResultsTruncated": "De agendaresultaten zijn onvolledig. Open de agenda om dit item te vinden."
     },
     "errors": {
       "loadUsers": "Gebruikers konden niet worden geladen. Vernieuw de pagina en probeer het opnieuw.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Taak succesvol bijgewerkt",
       "scheduleEntryUpdated": "Schema-item succesvol bijgewerkt",
       "scheduleEntryCreated": "Schema-item succesvol aangemaakt"
-    }
+    },
+    "scheduleResultsTruncated": "Er zijn meer planningsactiviteiten beschikbaar. Laad de volgende pagina om ze te bekijken.",
+    "loadMore": "Meer laden",
+    "loading": "Laden…"
   },
   "events": {
     "actions": {
@@ -136,14 +140,16 @@
       "unassigned": "Niet toegewezen",
       "unknownAgent": "Onbekende medewerker",
       "untitled": "Zonder titel",
-      "thisScheduleEntry": "dit schema-item"
+      "thisScheduleEntry": "dit schema-item",
+      "untitledEvent": "Naamloze gebeurtenis"
     },
     "tooltip": {
       "privateEvent": "Bezet\nStart: {{start}}\nEinde: {{end}}",
       "eventDetails": "{{title}}\nToegewezen aan: {{assigned}}\nStart: {{start}}\nEinde: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Verwijdering kon niet worden gecontroleerd. Probeer het opnieuw."
+      "validateDeletion": "Verwijdering kon niet worden gecontroleerd. Probeer het opnieuw.",
+      "deleteUnavailable": "De verwijderactie is niet beschikbaar."
     }
   },
   "badges": {

@@ -20,6 +20,7 @@ current revision passed the full CI or browser matrix.
 | Huntress REST consumer and poll cycle | Alga's real `HuntressClient` over HTTP: the documented `{ account }` envelope, `listOrganizations` across pages with `limit=500` + `page_token`, `getOrganization`/`getAgent` 404 → null, the exact `listIncidentReportsPage` query string with `updated_at desc` ordering, 429 retried twice on `Retry-After` and the third propagated, 5xx propagated. `pollHuntressIncidents` then runs end to end on a migrated database: backfill window, mapped-board routing with the severity→priority map, fallback routing plus on-demand organization discovery, hostname asset match, status-change note, auto-close, cursor advancing only past successes, list failure leaving the cursor and `last_incremental_sync_at` untouched, and a retried 429. | [Client consumer test](../../ee/server/src/__tests__/integration/huntressEmulatorApiClient.integration.test.ts), [poller test](../../ee/server/src/__tests__/integration/huntressEmulatorPoller.integration.test.ts), [wire tests](huntress/tests/rest.test.ts), [escalation wire tests](huntress/tests/escalations.test.ts). Shapes follow the published OpenAPI document only; no live Huntress account was used. Secrets, the tenant Knex handle and event publishing are stubbed. Escalation ingestion is not on this branch (PR #3814), so the escalation surface has vendor-contract coverage only, no consumer coverage. Org sync (`runHuntressOrgSync`) and the settings UI are not exercised here. |
 | Temporal Stripe routing | Actual subscription-metadata POST and tenant-deletion DELETE use the configured SDK endpoint; missing override retains production default and malformed overrides fail. | [Native consumer tests](../../ee/temporal-workflows/src/config/__tests__/stripe-client-routing.test.ts). Two of five migrated constructors have individual HTTP journeys. DB/secrets/activity context are mocked; no running Temporal worker or workflow-engine routing proof. |
 | Stripe billing addresses | Customer `address`/`phone` (API and seeder) and Checkout `customer_details` filled at completion from the hosted form or `complete-session` `billingDetails`; `billing_address_collection` `auto` collects postal code and country, `required` the full address. Checkout does not write the address back to the customer. | [Billing address tests](stripe/tests/billingAddress.test.ts) read through the Stripe SDK. Stripe's country-specific postal-code rules, address validation and Link autofill are not modeled. |
+| Stripe Connect onboarding & accounts | Connected accounts (`/v1/accounts`, `/v1/account`, `/v1/accounts/:id`, `reject`, `login_links`, `capabilities`) supporting `express`, `custom`, `standard`, and `controller`-configured accounts; single-use 5-minute `/v1/account_links` (`account_onboarding` and `account_update` with `requirement_collection` enforcement); hosted Connect onboarding supporting complete, card-only, pending, early-exit, reject, and refresh flows; `account.updated` (with `event.account` and `data.previous_attributes`) and `capability.updated` events routed by `connect: true` on `/v1/webhook_endpoints` and delivered to config targets. | [Connect tests](stripe/tests/connect.test.ts) driven through the `stripe` v19.3.1 SDK and HTTP. Verified against Stripe SDK types and Stripe Connect documentation (Accounts, Account Links, Capabilities, Connect webhooks). Live Stripe KYC/identity verification, bank micro-deposits, Accounts v2 (`/v2/core/accounts`), and Connect charges/transfers are not modeled here. |
 
 ## Independent references and deliberate model choices
 
@@ -38,6 +39,7 @@ current revision passed the full CI or browser matrix.
   the local models: QBO rejects with 400; Xero returns a non-mutating 200.
 - Stripe documents [webhook HTTP status handling](https://docs.stripe.com/webhooks#fix-http-status-codes)
   and [signature verification](https://docs.stripe.com/webhooks/signature).
+- Stripe Connect semantics come from Stripe's OpenAPI-generated SDK types (`stripe` 19.3.1: `Accounts.d.ts`, `AccountsResource.d.ts`, `AccountLinksResource.d.ts`, `Capabilities.d.ts`, `Events.d.ts`, `WebhookEndpointsResource.d.ts`) and Stripe documentation for Connect Accounts, Account Links (5-minute TTL, single-use `refresh_url` redirect, `return_url` non-completion rule), `account.updated` `previous_attributes`/`account`, and `connect: true` webhook endpoints.
 
 ## Recorded execution and topology limits
 
@@ -413,3 +415,34 @@ Unverified / open:
 - The disagreement between the docs page (`missing_critical_updates`,
   `missing_other_updates`) and the spec (`missing_updates.{critical,other}`).
   The emulator follows the spec, which is what Alga parses.
+
+## Salesbuildr
+
+Modeled 2026-12-17 from the OpenAPI 3 document embedded in
+[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api).
+No live account, key or request was used.
+
+Documented and modeled:
+
+- The `api-key` header, and 500 requests per 10 minutes with `X-RateLimit-Limit`,
+  `X-RateLimit-Remaining`, `X-RateLimit-Reset` and, on a 429, `Retry-After`.
+- `GET` lists with `query`, `filters`, `sort`, `size` and `from`; `{ results, total }`
+  for products and an array for contacts.
+- Upsert by external identifier, update by id, and reading either way, for companies,
+  contacts and products. Required fields are enforced.
+- `POST /product/batch` up to 100, `PUT /product/{id}/inventory`, `GET /category`.
+- The company `number` is accepted and never returned.
+
+Emulator choices, not confirmed against Salesbuildr:
+
+- The company list as an array. The document types it as one company;
+  `companyListShape` switches to `{ results, total }`.
+- An empty body for contact writes, which the document leaves undescribed
+  (`contactWritesReturnBody` switches it).
+- Our identifier under `public-api` in `externalIdentifiers`, from the product
+  example, and a 409 when another record already holds it.
+- `X-RateLimit-Reset` as seconds from now.
+- Refusing unknown fields and incomplete addresses with 400, and refusing a whole
+  batch for one bad product.
+- `deleted` set on a contact whose `isActive` was written `false`.
+- Error bodies shaped `{ statusCode, message }`.

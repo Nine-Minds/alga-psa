@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Volver a Solicitudes de servicio",
     "loading": "Cargando el editor de definiciones…",
     "notFound": "No se encontró la definición de la solicitud de servicio.",
     "currentState": "Estado actual: {{state}}",
@@ -105,7 +104,9 @@
         "text": "Instrucciones",
         "callout": "Nota destacada",
         "divider": "Separador",
-        "rating": "Valoración"
+        "lookup": "Búsqueda",
+        "rating": "Valoración",
+        "equipment": "Equipo"
       },
       "visibility": {
         "title": "Mostrar cuando…",
@@ -170,7 +171,7 @@
         "urgencyPlaceholder": "Selecciona una urgencia",
         "priorityCalculated": "Prioridad (calculada)",
         "selectImpactAndUrgency": "Selecciona impacto y urgencia",
-        "priorityFormula": "{{label}} (Impacto {{impact}} x Urgencia {{urgency}})",
+        "priorityFormula": "{{label}} (impacto {{impact}} x urgencia {{urgency}})",
         "ticketSubject": "Asunto del ticket",
         "ticketSubjectHelp": "Las respuestas se completan cuando se envía la solicitud. Déjelo en blanco para usar la primera respuesta.",
         "insertField": "Insertar campo",
@@ -291,18 +292,18 @@
         "visibilityProvider": "Proveedor de visibilidad"
       },
       "itilImpact": {
-        "1": "1 - Alto (Función crítica del negocio afectada)",
-        "2": "2 - Medio-alto (Función importante afectada)",
-        "3": "3 - Medio (Función menor afectada)",
-        "4": "4 - Medio-bajo (Impacto mínimo)",
-        "5": "5 - Bajo (Sin impacto en el negocio)"
+        "1": "1 - Alto (función crítica del negocio afectada)",
+        "2": "2 - Medio-alto (función importante afectada)",
+        "3": "3 - Medio (función menor afectada)",
+        "4": "4 - Medio-bajo (impacto mínimo)",
+        "5": "5 - Bajo (sin impacto en el negocio)"
       },
       "itilUrgency": {
-        "1": "1 - Alta (El trabajo no puede continuar)",
-        "2": "2 - Media-alta (Trabajo gravemente afectado)",
-        "3": "3 - Media (El trabajo continúa con limitaciones)",
-        "4": "4 - Media-baja (Inconveniente menor)",
-        "5": "5 - Baja (El trabajo continúa normalmente)"
+        "1": "1 - Alta (el trabajo no puede continuar)",
+        "2": "2 - Media-alta (trabajo gravemente afectado)",
+        "3": "3 - Media (el trabajo continúa con limitaciones)",
+        "4": "4 - Media-baja (inconveniente menor)",
+        "5": "5 - Baja (el trabajo continúa normalmente)"
       }
     },
     "publishSection": {
@@ -417,7 +418,11 @@
           "failed": "Con error",
           "no_op": "Sin cambios"
         }
-      }
+      },
+      "answersTitle": "Respuestas enviadas",
+      "noResponse": "Sin respuesta",
+      "unnamedAttachment": "Archivo adjunto",
+      "lookupUnavailable": "(ya no está disponible)"
     },
     "answerMapping": {
       "title": "Asignación de respuestas",
@@ -595,7 +600,8 @@
         "choices": "Opciones",
         "datesAndNumbers": "Fechas y números",
         "files": "Archivos",
-        "layout": "Diseño"
+        "layout": "Diseño",
+        "data": "Datos"
       }
     },
     "saveStatus": {
@@ -636,7 +642,8 @@
       "validationChip": "La respuesta se comprueba",
       "datePlaceholder": "Elija una fecha",
       "emptyHint": "Aquí todavía no hay nada. Añada la primera pregunta desde la pestaña Añadir, a la izquierda.",
-      "showTemplates": "Mostrar plantillas"
+      "showTemplates": "Mostrar plantillas",
+      "unsupportedField": "Esta pregunta no está disponible."
     },
     "outline": {
       "empty": "Todavía no hay nada en el formulario.",
@@ -712,8 +719,14 @@
       "divider": {
         "description": "Una línea entre elementos"
       },
+      "lookup": {
+        "description": "Una persona elegida de una lista de registros"
+      },
       "rating": {
         "description": "Una puntuación en una escala, con emojis, estrellas o números"
+      },
+      "equipment": {
+        "description": "Uno de los activos o productos solicitables del cliente"
       }
     },
     "inspector": {
@@ -818,6 +831,21 @@
       "renameBreaksTemplates": "El asunto o la descripción del ticket sigue haciendo referencia a «{{key}}». Actualícelo en la página de la solicitud.",
       "renameKeyEmpty": "La clave de respuesta no puede estar vacía. Se mantiene la clave anterior.",
       "renameKeyTaken": "Otra pregunta ya usa la clave de respuesta «{{key}}». Se mantiene la clave anterior.",
+      "lookup": {
+        "title": "Búsqueda",
+        "help": "Las opciones son las personas registradas y se determinan para cada solicitante al abrir el formulario.",
+        "entity": "Buscar",
+        "entities": {
+          "contact": "Contacto",
+          "user": "Usuario MSP"
+        },
+        "scope": "Las opciones provienen de",
+        "scopes": {
+          "requester-client": "Cliente del solicitante",
+          "tenant": "Todo el espacio de trabajo"
+        }
+      },
+      "unsupportedType": "Tipo de campo no compatible «{{type}}». Elimine este campo y vuelva a añadirlo antes de publicar.",
       "rating": {
         "title": "Valoración",
         "description": "La escala con la que se responde a esta pregunta. Sus símbolos y sus textos son también los del correo de invitación.",
@@ -874,7 +902,8 @@
         "minDate": "Elija {{minDate}} o posterior.",
         "maxDate": "Elija {{maxDate}} o anterior.",
         "minSelected": "Elija al menos {{minSelected}}.",
-        "maxSelected": "Elija {{maxSelected}} como máximo."
+        "maxSelected": "Elija {{maxSelected}} como máximo.",
+        "equipment": "Este artículo ya no está disponible para solicitar."
       }
     },
     "templates": {

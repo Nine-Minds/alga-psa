@@ -6,11 +6,22 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'react-hot-toast';
 import type { AssetCheckoutRecord } from '@alga-psa/types';
 import { ClientDrawerContext, ContactDrawerContext } from '@alga-psa/ui';
 
 const mockGetAssetCheckouts = vi.fn();
 const mockMutate = vi.fn();
+const mockApprove = vi.fn();
+const mockReject = vi.fn();
+const mockRequestCheckin = vi.fn();
+const mockResend = vi.fn();
+const mockMarkAccepted = vi.fn();
+const featureFlag = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: featureFlag.enabled, loading: false }),
+}));
 
 vi.mock('swr', async (importOriginal) => {
   const actual = await importOriginal<typeof import('swr')>();
@@ -24,6 +35,30 @@ vi.mock('../../actions/assetCheckoutActions', () => ({
   getAssetCheckouts: (...args: unknown[]) => mockGetAssetCheckouts(...args),
   checkOutAsset: vi.fn(),
   checkInAsset: vi.fn(),
+  approveAssetCheckout: (...args: unknown[]) => mockApprove(...args),
+  rejectAssetCheckout: (...args: unknown[]) => mockReject(...args),
+  requestAssetCheckin: (...args: unknown[]) => mockRequestCheckin(...args),
+  resendAssetCheckoutAcceptance: (...args: unknown[]) => mockResend(...args),
+  markAssetCheckoutAccepted: (...args: unknown[]) => mockMarkAccepted(...args),
+}));
+
+vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({ isOpen, children, footer, id }: any) =>
+    isOpen ? (
+      <div id={id} role="dialog">
+        {children}
+        <div>{footer}</div>
+      </div>
+    ) : null,
+  DialogContent: ({ children }: any) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/ui/components/TextArea', () => ({
+  TextArea: ({ id, value, onChange, label: _l, ...props }: any) => (
+    <textarea id={id} value={value} onChange={onChange} {...props} />
+  ),
 }));
 
 vi.mock('./CheckOutDialog', () => ({
@@ -54,6 +89,28 @@ vi.mock('./CheckOutDialog', () => ({
 vi.mock('./CheckInDialog', () => ({
   CheckInDialog: ({ isOpen, id, checkoutId }: { isOpen: boolean; id?: string; checkoutId: string }) =>
     isOpen ? <div data-testid="mock-checkin-dialog" id={id} data-checkout-id={checkoutId} /> : null,
+}));
+
+vi.mock('./EditExpectedCheckinDialog', () => ({
+  EditExpectedCheckinDialog: ({
+    isOpen,
+    id,
+    checkoutId,
+    currentExpectedCheckinAt,
+  }: {
+    isOpen: boolean;
+    id?: string;
+    checkoutId: string;
+    currentExpectedCheckinAt?: string | null;
+  }) =>
+    isOpen ? (
+      <div
+        data-testid="mock-edit-expected-dialog"
+        id={id}
+        data-checkout-id={checkoutId}
+        data-current={currentExpectedCheckinAt ?? ''}
+      />
+    ) : null,
 }));
 
 const stableT = (key: string, options?: Record<string, unknown>) => {
@@ -137,8 +194,11 @@ function renderRow(
 
 describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
   beforeEach(() => {
+    featureFlag.enabled = false;
     mockGetAssetCheckouts.mockReset();
     mockMutate.mockReset();
+    mockResend.mockReset();
+    mockMarkAccepted.mockReset();
   });
 
   afterEach(cleanup);
@@ -327,6 +387,41 @@ describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
     expect(dialog).toHaveAttribute('data-checkout-id', 'co-1');
   });
 
+  it('offers an edit affordance on an open checkout that opens the edit dialog with the current date (F028)', () => {
+    renderRow({
+      openCheckoutOverride: makeCheckout({ expected_checkin_at: '2026-12-20T00:00:00.000Z' }),
+    });
+
+    const editBtn = document.getElementById('asset-edit-expected-checkin-button');
+    expect(editBtn).not.toBeNull();
+    expect(editBtn).toHaveAttribute('aria-label', 'Edit expected check-in date');
+    expect(screen.queryByTestId('mock-edit-expected-dialog')).toBeNull();
+
+    fireEvent.click(editBtn!);
+    const dialog = screen.getByTestId('mock-edit-expected-dialog');
+    expect(dialog).toHaveAttribute('data-checkout-id', 'co-1');
+    expect(dialog).toHaveAttribute('data-current', '2026-12-20T00:00:00.000Z');
+  });
+
+  it('offers "Set due date" when the open checkout has no expected check-in yet', () => {
+    renderRow({ openCheckoutOverride: makeCheckout({ expected_checkin_at: null }) });
+    expect(document.getElementById('asset-holder-expected-checkin')).toBeNull();
+    expect(document.getElementById('asset-edit-expected-checkin-button')).toHaveTextContent('Set due date');
+  });
+
+  it('has no edit affordance when nothing is checked out or the surface is read-only', () => {
+    const readOnly = { closedActions: ['create', 'update', 'delete'], closedOperations: [], closedFields: [] };
+    const { unmount } = renderRow({ openCheckoutOverride: null });
+    expect(document.getElementById('asset-edit-expected-checkin-button')).toBeNull();
+    unmount();
+    renderRow(
+      { openCheckoutOverride: makeCheckout({ expected_checkin_at: '2026-12-20T00:00:00.000Z' }) },
+      { access: readOnly }
+    );
+    expect(document.getElementById('asset-edit-expected-checkin-button')).toBeNull();
+    expect(screen.queryByTestId('mock-edit-expected-dialog')).toBeNull();
+  });
+
   it.each([
     ['pending', 'Acceptance pending'],
     ['accepted', 'Accepted'],
@@ -374,5 +469,302 @@ describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
     expect(document.getElementById('asset-holder-chip')).toBeInTheDocument();
     expect(document.getElementById('asset-transfer-button')).toBeNull();
     expect(document.getElementById('asset-checkin-button')).toBeNull();
+  });
+});
+
+
+describe('AssetHolderRow requested checkouts and strict custody (S25 / F093)', () => {
+  const VIEWER = 'viewer-user';
+  const REQUESTER = 'requester-user';
+
+  const requested = (overrides: Partial<AssetCheckoutRecord> = {}) =>
+    makeCheckout({
+      checkout_id: 'co-req',
+      state: 'requested',
+      holder_kind: 'user',
+      holder_id: REQUESTER,
+      holder_name: 'Tess Tech',
+      holder_client_id: null,
+      requested_by: REQUESTER,
+      requested_by_name: 'Tess Tech',
+      ...overrides,
+    });
+
+  const viewer = (overrides: Record<string, unknown> = {}) => ({
+    user_id: VIEWER,
+    can_approve: false,
+    strict_custody: false,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    mockApprove.mockReset();
+    mockReject.mockReset();
+    mockRequestCheckin.mockReset();
+    mockMutate.mockReset();
+  });
+
+  afterEach(cleanup);
+
+  it('shows the Requested badge and requester name with no controls for a user without the permission', () => {
+    renderRow({ openCheckoutOverride: null, pendingCheckoutOverride: requested(), viewerOverride: viewer() });
+
+    expect(document.getElementById('asset-holder-requested-badge')).toHaveTextContent('Requested');
+    expect(document.getElementById('asset-holder-requested-by')).toHaveTextContent('Requested by Tess Tech');
+    expect(document.getElementById('asset-holder-approve-button')).toBeNull();
+    expect(document.getElementById('asset-holder-reject-button')).toBeNull();
+    expect(document.getElementById('asset-holder-request-pending')).toBeNull();
+    expect(document.getElementById('asset-holder-chip')?.textContent).toContain('Tess Tech');
+    expect(document.getElementById('asset-holder-unassigned')).toBeNull();
+    expect(document.getElementById('asset-checkout-button')).toBeNull();
+  });
+
+  it('shows Approve and Reject to an approver who did not make the request, and Approve calls the action', async () => {
+    mockApprove.mockResolvedValue({ checkout: {} });
+    renderRow({
+      openCheckoutOverride: null,
+      pendingCheckoutOverride: requested(),
+      viewerOverride: viewer({ can_approve: true }),
+    });
+
+    expect(document.getElementById('asset-holder-reject-button')).not.toBeNull();
+    fireEvent.click(document.getElementById('asset-holder-approve-button')!);
+
+    await waitFor(() => expect(mockApprove).toHaveBeenCalledWith('co-req'));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    const matcher = mockMutate.mock.calls[0][0] as (key: unknown) => boolean;
+    expect(matcher(['asset', ASSET_ID, 'checkouts'])).toBe(true);
+  });
+
+  it('shows the pending state, not approve controls, to the requester even with the permission', () => {
+    renderRow({
+      openCheckoutOverride: null,
+      pendingCheckoutOverride: requested({ requested_by: VIEWER, holder_id: VIEWER }),
+      viewerOverride: viewer({ can_approve: true }),
+    });
+
+    expect(document.getElementById('asset-holder-request-pending')).toHaveTextContent(
+      'Requested, awaiting approval'
+    );
+    expect(document.getElementById('asset-holder-approve-button')).toBeNull();
+    expect(document.getElementById('asset-holder-reject-button')).toBeNull();
+  });
+
+  it('hides approve controls when the viewer is the user holder even if someone else requested', () => {
+    renderRow({
+      openCheckoutOverride: null,
+      pendingCheckoutOverride: requested({ holder_id: VIEWER, requested_by: REQUESTER }),
+      viewerOverride: viewer({ can_approve: true }),
+    });
+    expect(document.getElementById('asset-holder-approve-button')).toBeNull();
+  });
+
+  it('requires a note to reject and then calls rejectAssetCheckout with it', async () => {
+    mockReject.mockResolvedValue({ checkout: {} });
+    renderRow({
+      openCheckoutOverride: null,
+      pendingCheckoutOverride: requested(),
+      viewerOverride: viewer({ can_approve: true }),
+    });
+
+    fireEvent.click(document.getElementById('asset-holder-reject-button')!);
+    fireEvent.click(document.getElementById('asset-holder-reject-confirm')!);
+    expect(await screen.findByText('Enter a reason for rejecting this request.')).toBeInTheDocument();
+    expect(mockReject).not.toHaveBeenCalled();
+
+    fireEvent.change(document.getElementById('asset-holder-reject-note')!, {
+      target: { value: '  Not needed this week ' },
+    });
+    fireEvent.click(document.getElementById('asset-holder-reject-confirm')!);
+    await waitFor(() => expect(mockReject).toHaveBeenCalledWith('co-req', { note: 'Not needed this week' }));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows a server error from approve through the toast path without refreshing', async () => {
+    mockApprove.mockResolvedValue({ permissionError: 'Permission denied: Cannot approve asset checkouts' });
+    renderRow({
+      openCheckoutOverride: null,
+      pendingCheckoutOverride: requested(),
+      viewerOverride: viewer({ can_approve: true }),
+    });
+    fireEvent.click(document.getElementById('asset-holder-approve-button')!);
+    await waitFor(() => expect(mockApprove).toHaveBeenCalled());
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  describe('strict custody', () => {
+    const open = (overrides: Partial<AssetCheckoutRecord> = {}) =>
+      makeCheckout({
+        checkout_id: 'co-open',
+        holder_kind: 'user',
+        holder_id: VIEWER,
+        holder_name: 'Vic Viewer',
+        holder_client_id: null,
+        checkin_requested_by: null,
+        ...overrides,
+      });
+
+    it('lets the holder request a check-in, and hides Check in and Transfer', async () => {
+      mockRequestCheckin.mockResolvedValue({ checkout: {}, alreadyRequested: false });
+      renderRow({ openCheckoutOverride: open(), viewerOverride: viewer({ strict_custody: true }) });
+
+      expect(document.getElementById('asset-checkin-button')).toBeNull();
+      expect(document.getElementById('asset-transfer-button')).toBeNull();
+      fireEvent.click(document.getElementById('asset-holder-request-checkin-button')!);
+      await waitFor(() => expect(mockRequestCheckin).toHaveBeenCalledWith('co-open'));
+      await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    });
+
+    it('shows the holder a waiting state once the check-in is requested', () => {
+      renderRow({
+        openCheckoutOverride: open({ checkin_requested_by: VIEWER, checkin_requested_by_name: 'Vic Viewer' }),
+        viewerOverride: viewer({ strict_custody: true }),
+      });
+      expect(document.getElementById('asset-holder-request-checkin-button')).toBeNull();
+      expect(document.getElementById('asset-holder-checkin-pending')).toHaveTextContent(
+        'Check-in requested, awaiting an approver'
+      );
+    });
+
+    it('shows an approver who is not the holder "Check-in requested by X" with a Check in button that opens the dialog', () => {
+      renderRow({
+        openCheckoutOverride: open({
+          holder_id: 'someone-else',
+          holder_name: 'Hal Holder',
+          checkin_requested_by: 'someone-else',
+          checkin_requested_by_name: 'Hal Holder',
+        }),
+        viewerOverride: viewer({ strict_custody: true, can_approve: true }),
+      });
+
+      expect(document.getElementById('asset-holder-checkin-requested')).toHaveTextContent(
+        'Check-in requested by Hal Holder'
+      );
+      expect(document.getElementById('asset-checkin-button')).toBeNull();
+      fireEvent.click(document.getElementById('asset-holder-checkin-requested-checkin-button')!);
+      expect(screen.getByTestId('mock-checkin-dialog')).toHaveAttribute('data-checkout-id', 'co-open');
+    });
+
+    it('shows a non-approver the request text only, with no way to close it', () => {
+      renderRow({
+        openCheckoutOverride: open({
+          holder_id: 'someone-else',
+          checkin_requested_by: 'someone-else',
+          checkin_requested_by_name: 'Hal Holder',
+        }),
+        viewerOverride: viewer({ strict_custody: true }),
+      });
+      expect(document.getElementById('asset-holder-checkin-requested')).toHaveTextContent(
+        'Check-in requested by Hal Holder'
+      );
+      expect(document.getElementById('asset-checkin-button')).toBeNull();
+      expect(document.getElementById('asset-holder-checkin-requested-checkin-button')).toBeNull();
+    });
+
+    it('changes nothing when strict custody is off', () => {
+      renderRow({
+        openCheckoutOverride: open({ checkin_requested_by: 'x', checkin_requested_by_name: 'X' }),
+        viewerOverride: viewer({ strict_custody: false, can_approve: true }),
+      });
+      expect(document.getElementById('asset-checkin-button')).not.toBeNull();
+      expect(document.getElementById('asset-transfer-button')).not.toBeNull();
+      expect(document.getElementById('asset-holder-request-checkin-button')).toBeNull();
+      expect(document.getElementById('asset-holder-checkin-requested')).toBeNull();
+      expect(document.getElementById('asset-holder-checkin-pending')).toBeNull();
+    });
+
+    it('shows no requested or strict controls when the result carries no viewer', () => {
+      renderRow({ openCheckoutOverride: open(), pendingCheckoutOverride: null });
+      expect(document.getElementById('asset-holder-request-checkin-button')).toBeNull();
+      expect(document.getElementById('asset-checkin-button')).not.toBeNull();
+    });
+  });
+});
+
+describe('AssetHolderRow acceptance actions (S31 / F035)', () => {
+  const VIEWER_APPROVER = { user_id: 'u-9', can_approve: true, strict_custody: false };
+  const pending = () => makeCheckout({ acceptance_state: 'pending', acceptance_request_id: 'req-1' });
+
+  beforeEach(() => {
+    featureFlag.enabled = true;
+    mockMutate.mockReset();
+    mockResend.mockReset();
+    mockMarkAccepted.mockReset();
+  });
+
+  afterEach(cleanup);
+
+  const rowWith = (checkout: AssetCheckoutRecord, viewer: any = VIEWER_APPROVER) =>
+    renderRow({ openCheckoutOverride: checkout, pendingCheckoutOverride: null, viewerOverride: viewer });
+
+  it('shows the badge plus Resend and Mark accepted when acceptance is pending or declined', () => {
+    rowWith(pending());
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Acceptance pending');
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).not.toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).not.toBeNull();
+    cleanup();
+
+    rowWith(makeCheckout({ acceptance_state: 'declined', acceptance_request_id: 'req-1' }));
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Declined');
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).not.toBeNull();
+  });
+
+  it('offers no actions once accepted or when acceptance is not required, and none to non-approvers', () => {
+    rowWith(makeCheckout({ acceptance_state: 'accepted', acceptance_request_id: 'req-1' }));
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Accepted');
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    cleanup();
+
+    rowWith(makeCheckout());
+    expect(document.getElementById('asset-holder-acceptance-badge')).toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    cleanup();
+
+    rowWith(pending(), { ...VIEWER_APPROVER, can_approve: false });
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).toBeNull();
+  });
+
+  it('is unchanged with the flag off: badge stays, new actions are absent', () => {
+    featureFlag.enabled = false;
+    rowWith(pending());
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Acceptance pending');
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).toBeNull();
+  });
+
+  it('resends through the action, refreshes the asset cache and says the link was emailed', async () => {
+    mockResend.mockResolvedValue({ requestId: 'req-1', linkExpiresAt: '2027-01-01T00:00:00.000Z', emailed: true });
+    rowWith(pending());
+    fireEvent.click(document.getElementById('asset-holder-acceptance-resend-button')!);
+    await waitFor(() => expect(mockResend).toHaveBeenCalledWith('co-1'));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith('New acceptance link emailed to the holder');
+  });
+
+  it('does not claim an email went out when the link was only issued', async () => {
+    mockResend.mockResolvedValue({ requestId: 'req-1', linkExpiresAt: '2027-01-01T00:00:00.000Z', emailed: false });
+    rowWith(pending());
+    fireEvent.click(document.getElementById('asset-holder-acceptance-resend-button')!);
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith('New acceptance link issued, but not emailed');
+  });
+
+  it('requires a note to mark accepted, then submits it', async () => {
+    mockMarkAccepted.mockResolvedValue({ created: true });
+    rowWith(pending());
+    fireEvent.click(document.getElementById('asset-holder-acceptance-mark-button')!);
+
+    const submit = document.getElementById('asset-mark-accepted-dialog-submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    expect(document.getElementById('asset-mark-accepted-dialog-description')?.textContent).toContain('Jane Doe');
+    expect(document.getElementById('asset-mark-accepted-dialog-description')?.textContent).not.toContain(HOLDER_UUID);
+
+    fireEvent.change(document.getElementById('asset-mark-accepted-dialog-note')!, {
+      target: { value: 'Signed at the desk' },
+    });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockMarkAccepted).toHaveBeenCalledWith('co-1', 'Signed at the desk'));
   });
 });

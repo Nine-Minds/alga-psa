@@ -31,6 +31,7 @@ export async function getInvoicePreviewAction(
     remainingAmount: number;
   };
   error?: string;
+  errorCode?: string;
 }> {
   logger.warn('[CE] getInvoicePreviewAction called but Stripe integration is EE-only');
   return {
@@ -82,6 +83,7 @@ export async function getAddLicensesPreviewAction(
     trialEnd: string | null;
   };
   error?: string;
+  errorCode?: string;
 }> {
   logger.warn('[CE] getAddLicensesPreviewAction called but Stripe integration is EE-only');
   return {

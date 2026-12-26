@@ -29,6 +29,19 @@
     "invoiceNumber": "Invoice #",
     "invoiceTitle": "INVOICE",
     "issueDate": "Issue Date",
+    "licenceBreakdown": {
+      "title": "Licence Breakdown",
+      "billingPeriod": "Billing Period",
+      "product": "Product",
+      "serviceDates": "Service Dates",
+      "quantity": "Quantity",
+      "unitPrice": "Unit Price",
+      "amount": "Amount",
+      "adjustment": "Mid-period adjustment",
+      "prorated": "Prorated",
+      "proratedDays": "Prorated · {{coveredDays}}/{{periodDays}} days",
+      "subtotal": "Licence Breakdown Subtotal"
+    },
     "locationSubtotal": "Location Subtotal",
     "unassignedLocation": "Quote-wide",
     "monthly": "Monthly",
@@ -69,7 +82,8 @@
       "methods": {
         "emailLink": "Emailed link",
         "portal": "Client portal",
-        "msp": "Recorded by MSP"
+        "msp": "Recorded by MSP",
+        "external": "External order"
       }
     },
     "quoteNumber": "Quote #",
@@ -207,6 +221,9 @@
       "typeNotAllowed": "This file type is not allowed.",
       "contentMismatch": "This file's contents don't match its file type, so it was not uploaded. Check that you picked the right file.",
       "sessionRequired": "Your session is required to upload documents. Please sign in again."
+    },
+    "productImage": {
+      "notAnImage": "Only a JPEG, PNG or another readable image can be the product image."
     }
   },
   "time": {

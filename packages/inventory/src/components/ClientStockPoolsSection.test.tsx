@@ -10,6 +10,10 @@ import type { ClientStockPoolsResult } from '../actions/clientStockPoolActions';
 const mocks = vi.hoisted(() => ({
   getClientStockPools: vi.fn(),
   checkOutClientStockProduct: vi.fn(),
+  getClientStockPoolPendingRequests: vi.fn(),
+  approveClientStockProductCheckout: vi.fn(),
+  rejectClientStockProductCheckout: vi.fn(),
+  flagEnabled: false,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   lastDialogProps: null as any,
@@ -18,6 +22,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../actions/clientStockPoolActions', () => ({
   getClientStockPools: (...args: unknown[]) => mocks.getClientStockPools(...args),
   checkOutClientStockProduct: (...args: unknown[]) => mocks.checkOutClientStockProduct(...args),
+  getClientStockPoolPendingRequests: (...args: unknown[]) => mocks.getClientStockPoolPendingRequests(...args),
+  approveClientStockProductCheckout: (...args: unknown[]) => mocks.approveClientStockProductCheckout(...args),
+  rejectClientStockProductCheckout: (...args: unknown[]) => mocks.rejectClientStockProductCheckout(...args),
+}));
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: mocks.flagEnabled, loading: false }),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -183,6 +194,8 @@ describe('ClientStockPoolsSection (F059)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.lastDialogProps = null;
+    mocks.flagEnabled = false;
+    mocks.getClientStockPoolPendingRequests.mockResolvedValue([]);
   });
 
   afterEach(cleanup);
@@ -302,5 +315,66 @@ describe('ClientStockPoolsSection (F059)', () => {
     fireEvent.click(document.getElementById('client-stock-pool-action-loc-1-svc-kb')!);
     fireEvent.click(document.getElementById('client-stock-pool-checkout-dialog-submit')!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Not enough available stock at this location.');
+  });
+});
+
+describe('ClientStockPoolsSection pending product requests (asset-checkout)', () => {
+  const PENDING = [
+    {
+      checkout_id: 'co-1',
+      service_id: 'svc-kb',
+      location_id: 'loc-1',
+      quantity: 1,
+      requester_name: 'Dorothy Gale',
+      requested_at: '2026-12-10T12:00:00.000Z',
+    },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getClientStockPools.mockResolvedValue(FULL_POOLS);
+    mocks.getClientStockPoolPendingRequests.mockResolvedValue(PENDING);
+    mocks.approveClientStockProductCheckout.mockResolvedValue({ checkout: {} });
+    mocks.rejectClientStockProductCheckout.mockResolvedValue({ checkout: {} });
+  });
+  afterEach(cleanup);
+
+  it('flag off: renders no pending UI and never loads requests', async () => {
+    mocks.flagEnabled = false;
+    render(<ClientStockPoolsSection clientId="client-1" />);
+    await screen.findByText('USB-C Keyboard');
+    expect(mocks.getClientStockPoolPendingRequests).not.toHaveBeenCalled();
+    expect(screen.queryByText('Pending requests')).toBeNull();
+    expect(screen.queryByText('1 pending')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it('flag on: shows the pending count and the request with Dorothy by name', async () => {
+    mocks.flagEnabled = true;
+    render(<ClientStockPoolsSection clientId="client-1" />);
+    expect(await screen.findByText('1 pending')).toBeInTheDocument();
+    expect(screen.getByText('Pending requests')).toBeInTheDocument();
+    expect(screen.getByText(/Requested by Dorothy Gale/)).toBeInTheDocument();
+    expect(screen.queryByText(/co-1/)).toBeNull();
+  });
+
+  it('flag on: Approve and Reject call the actions and reload', async () => {
+    mocks.flagEnabled = true;
+    render(<ClientStockPoolsSection clientId="client-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(mocks.approveClientStockProductCheckout).toHaveBeenCalledWith('co-1'));
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('Request approved.'));
+    expect(mocks.getClientStockPoolPendingRequests.mock.calls.length).toBeGreaterThan(1);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    await waitFor(() => expect(mocks.rejectClientStockProductCheckout).toHaveBeenCalledWith('co-1'));
+  });
+
+  it('flag on: an engine refusal is shown, not swallowed', async () => {
+    mocks.flagEnabled = true;
+    mocks.approveClientStockProductCheckout.mockResolvedValue({ actionError: 'You cannot approve a request that you made.' });
+    render(<ClientStockPoolsSection clientId="client-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('You cannot approve a request that you made.'));
   });
 });

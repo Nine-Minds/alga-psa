@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { displayAddressField, displayCountry } from '@alga-psa/core';
+import React, { useState, useEffect, useRef } from 'react';
+import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClientLocation } from '@alga-psa/types';
 import { 
   getClientLocations, 
-  getClientLocationContacts,
+  getClientLocationsWithContacts,
   createClientLocation, 
   updateClientLocation, 
   deleteClientLocation,
@@ -147,7 +147,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
   const { t } = useTranslation('msp/clients');
   const [areContactsExpanded, setAreContactsExpanded] = useState(false);
   const [isEquipmentExpanded, setIsEquipmentExpanded] = useState(false);
-  const locationLabel = location.location_name || t('clients.locations.card.unnamed', 'Unnamed Location');
+  const locationLabel = location.location_name || t('clients.locations.card.unnamed', 'Unnamed location');
   const formattedAddress = formatAddress(location);
 
   return (
@@ -411,16 +411,16 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'location-name-field',
     type: 'formField',
     fieldType: 'textField',
-    label: t('clients.locations.form.locationName', 'Location Name'),
+    label: t('clients.locations.form.locationName', 'Location name'),
     value: formData.location_name,
-    helperText: t('clients.locations.form.locationNameHelper', 'Name for this location (e.g., Main Office, Warehouse)')
+    helperText: t('clients.locations.form.locationNameHelper', 'Name for this location (e.g., Main office, Warehouse)')
   });
 
   const { automationIdProps: addressLine1FieldProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: 'address-line1-field',
     type: 'formField',
     fieldType: 'textField',
-    label: t('clients.locations.form.addressLine1', 'Address Line 1'),
+    label: t('clients.locations.form.addressLine1', 'Address line 1'),
     value: formData.address_line1,
     helperText: t('clients.locations.form.addressLine1Helper', 'Primary address line (required)')
   });
@@ -429,7 +429,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'address-line2-field',
     type: 'formField',
     fieldType: 'textField',
-    label: t('clients.locations.form.addressLine2', 'Address Line 2'),
+    label: t('clients.locations.form.addressLine2', 'Address line 2'),
     value: formData.address_line2,
     helperText: t('clients.locations.form.addressLine2Helper', 'Additional address information (optional)')
   });
@@ -447,7 +447,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'state-province-field',
     type: 'formField',
     fieldType: 'textField',
-    label: t('clients.locations.form.stateProvince', 'State/Province'),
+    label: t('clients.locations.form.stateProvince', 'State/province'),
     value: formData.state_province,
     helperText: t('clients.locations.form.stateProvinceHelper', 'State or province name')
   });
@@ -456,7 +456,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'postal-code-field',
     type: 'formField',
     fieldType: 'textField',
-    label: t('clients.locations.form.postalCode', 'Postal Code'),
+    label: t('clients.locations.form.postalCode', 'Postal code'),
     value: formData.postal_code,
     helperText: t('clients.locations.form.postalCodeHelper', 'ZIP or postal code')
   });
@@ -492,7 +492,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'tax-region-field',
     type: 'formField',
     fieldType: 'select',
-    label: t('clients.locations.form.taxRegion', 'Tax Region'),
+    label: t('clients.locations.form.taxRegion', 'Tax region'),
     value: formData.region_code || 'none',
     helperText: t('clients.locations.form.taxRegionHelper', 'Select the applicable tax region')
   });
@@ -510,7 +510,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'is-default-field',
     type: 'formField',
     fieldType: 'checkbox',
-    label: t('clients.locations.form.defaultLocation', 'Default Location'),
+    label: t('clients.locations.form.defaultLocation', 'Default location'),
     value: formData.is_default ? t('common.yes', 'Yes') : t('common.no', 'No'),
     helperText: t('clients.locations.form.defaultLocationHelper', 'Mark this as the default location for the client')
   });
@@ -519,7 +519,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'is-billing-address-field',
     type: 'formField',
     fieldType: 'checkbox',
-    label: t('clients.locations.form.billingAddress', 'Billing Address'),
+    label: t('clients.locations.form.billingAddress', 'Billing address'),
     value: formData.is_billing_address ? t('common.yes', 'Yes') : t('common.no', 'No'),
     helperText: t('clients.locations.form.billingAddressHelper', 'Use this location as the billing address')
   });
@@ -528,7 +528,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     id: 'is-shipping-address-field',
     type: 'formField',
     fieldType: 'checkbox',
-    label: t('clients.locations.form.shippingAddress', 'Shipping Address'),
+    label: t('clients.locations.form.shippingAddress', 'Shipping address'),
     value: formData.is_shipping_address ? t('common.yes', 'Yes') : t('common.no', 'No'),
     helperText: t('clients.locations.form.shippingAddressHelper', 'Use this location as the shipping address')
   });
@@ -536,9 +536,24 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
   useEffect(() => {
     loadLocations();
-    loadTaxRegions();
-    loadCountries();
-  }, [clientId]);
+  }, [clientId, showContacts]);
+
+  // The tax-region / country lists only feed the add/edit dialog (cards render stored
+  // names), so they are fetched the first time the dialog opens.
+  const lookupsRequestedRef = useRef(false);
+  const [areLookupsLoaded, setAreLookupsLoaded] = useState(false);
+
+  const loadDialogLookups = async () => {
+    if (lookupsRequestedRef.current) return;
+    lookupsRequestedRef.current = true;
+    setIsLoadingCountries(true);
+    try {
+      await Promise.all([loadTaxRegions(), loadCountries()]);
+      setAreLookupsLoaded(true);
+    } finally {
+      setIsLoadingCountries(false);
+    }
+  };
 
   const loadTaxRegions = async () => {
     try {
@@ -555,8 +570,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   };
 
   const loadCountries = async () => {
-    if (isLoadingCountries || countries.length > 0) return;
-    setIsLoadingCountries(true);
     try {
       // A missing tenant default must not empty the picker, so it fails soft.
       const [countriesData, tenantCountry] = await Promise.all([
@@ -566,38 +579,46 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       setCountries(countriesData);
       setTenantDefaultCountry(tenantCountry);
     } catch (error) {
+      lookupsRequestedRef.current = false;
       console.error('Error loading countries:', error);
       toast({
         title: t('status.error', 'Error'),
         description: t('clients.locations.errors.loadCountries', 'Failed to load countries'),
         variant: 'destructive',
       });
-    } finally {
-      setIsLoadingCountries(false);
     }
   };
 
   const loadLocations = async () => {
     setIsLocationsLoading(true);
     try {
-      const fetchedLocations = await getClientLocations(clientId);
-      if (isClientLocationActionError(fetchedLocations)) {
-        toast({
-          title: t('status.error', 'Error'),
-          description: getErrorMessage(fetchedLocations),
-          variant: 'destructive',
-        });
-        setLocations([]);
-        return;
-      }
-      setLocations(fetchedLocations);
-
-      // One batched read for the whole tab; a failure leaves the cards without chips rather than
-      // failing the tab, because the chip is informational. Not read at all where the chip is not
-      // shown, so the portal never asks for the client's contact names.
       if (showContacts) {
-        const fetchedContacts = await getClientLocationContacts(clientId);
-        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
+        const bundle = await getClientLocationsWithContacts(clientId);
+        if (isClientLocationActionError(bundle)) {
+          toast({
+            title: t('status.error', 'Error'),
+            description: getErrorMessage(bundle),
+            variant: 'destructive',
+          });
+          setLocations([]);
+          setContactsByLocation({});
+          return;
+        }
+        setLocations(bundle.locations);
+        setContactsByLocation(bundle.contactsByLocation);
+      } else {
+        const fetchedLocations = await getClientLocations(clientId);
+        if (isClientLocationActionError(fetchedLocations)) {
+          toast({
+            title: t('status.error', 'Error'),
+            description: getErrorMessage(fetchedLocations),
+            variant: 'destructive',
+          });
+          setLocations([]);
+          return;
+        }
+        setLocations(fetchedLocations);
+        setContactsByLocation({});
       }
     } catch (error) {
       console.error('Error loading locations:', error);
@@ -623,7 +644,28 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     setIsDialogOpen(true);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    void loadDialogLookups();
   };
+
+  // Lookups arrive after the dialog opened: apply the tenant default country to an untouched
+  // add form, and repair legacy country aliases on an edit form.
+  useEffect(() => {
+    if (!areLookupsLoaded || !isDialogOpen) return;
+    setFormData((prev) => {
+      if (editingLocation) {
+        const fixed = storedCountryForPicker(editingLocation);
+        if (prev.country_code === editingLocation.country_code && prev.country_name === editingLocation.country_name) {
+          return { ...prev, ...fixed };
+        }
+        return prev;
+      }
+      if (!prev.country_code && tenantDefaultCountry) {
+        return { ...prev, country_code: tenantDefaultCountry.code, country_name: tenantDefaultCountry.name };
+      }
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areLookupsLoaded, isDialogOpen]);
 
   /**
    * The picker is keyed on the ISO code, so a row saved with a legacy alias
@@ -667,6 +709,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       is_default: location.is_default || false
     });
     setIsDialogOpen(true);
+    void loadDialogLookups();
   };
 
   const clearErrorIfSubmitted = () => {
@@ -681,7 +724,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     
     // Validate required fields
     if (!formData.address_line1.trim()) {
-      errors.push(t('clients.locations.form.addressLine1', 'Address Line 1'));
+      errors.push(t('clients.locations.form.addressLine1', 'Address line 1'));
     }
     if (!formData.city.trim()) {
       errors.push(t('clients.locations.form.city', 'City'));
@@ -909,7 +952,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
   // Editing mode - show full management interface
   return (
-    <ReflectionContainer id="client-locations-manager" label={t('clients.locations.managerLabel', 'Client Locations Manager')}>
+    <ReflectionContainer id="client-locations-manager" label={t('clients.locations.managerLabel', 'Client locations manager')}>
       <div className="space-y-4">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium">{t('clients.locations.listTitle', 'Locations')}</h3>
@@ -922,7 +965,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             disabled={isLocationsLoading}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('clients.locations.buttons.add', 'Add Location')}
+            {t('clients.locations.buttons.add', 'Add location')}
           </Button>
         </div>
       </div>
@@ -937,8 +980,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         }}
         className="max-w-2xl max-h-[90vh]"
         title={editingLocation
-          ? t('clients.locations.dialog.editTitle', 'Edit Location')
-          : t('clients.locations.dialog.addTitle', 'Add New Location')}
+          ? t('clients.locations.dialog.editTitle', 'Edit location')
+          : t('clients.locations.dialog.addTitle', 'Add new location')}
         footer={
           <div className="flex justify-end space-x-2">
             <Button
@@ -964,8 +1007,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               className={!formData.address_line1 || !formData.city || !formData.country_name ? 'opacity-50' : ''}
             >
               {isLoading
-                ? t('status.saving', 'Saving...')
-                : t('clients.locations.buttons.save', 'Save Location')}
+                ? t('common:actions.saving')
+                : t('clients.locations.buttons.save', 'Save location')}
             </Button>
           </div>
         }
@@ -986,7 +1029,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               </Alert>
             )}
             <div {...locationNameFieldProps}>
-              <Label htmlFor="location-name-input">{t('clients.locations.form.locationName', 'Location Name')}</Label>
+              <Label htmlFor="location-name-input">{t('clients.locations.form.locationName', 'Location name')}</Label>
               <Input
                 id="location-name-input"
                 value={formData.location_name}
@@ -994,12 +1037,12 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   setFormData(prev => ({ ...prev, location_name: e.target.value }));
                   clearErrorIfSubmitted();
                 }}
-                placeholder={t('clients.locations.form.placeholder.locationName', 'e.g., Main Office, Warehouse')}
+                placeholder={t('clients.locations.form.placeholder.locationName', 'e.g., Main office, Warehouse')}
               />
             </div>
             
             <div {...addressLine1FieldProps}>
-              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address Line 1')} *</Label>
+              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address line 1')} *</Label>
               <Input
                 id="address-line1-input"
                 value={formData.address_line1}
@@ -1014,7 +1057,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             </div>
             
             <div {...addressLine2FieldProps}>
-              <Label htmlFor="address-line2-input">{t('clients.locations.form.addressLine2', 'Address Line 2')}</Label>
+              <Label htmlFor="address-line2-input">{t('clients.locations.form.addressLine2', 'Address line 2')}</Label>
               <Input
                 id="address-line2-input"
                 value={formData.address_line2}
@@ -1023,7 +1066,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             </div>
             
             <div>
-              <Label htmlFor="address-line3-input">{t('clients.locations.form.addressLine3', 'Address Line 3')}</Label>
+              <Label htmlFor="address-line3-input">{t('clients.locations.form.addressLine3', 'Address line 3')}</Label>
               <Input
                 id="address-line3-input"
                 value={formData.address_line3}
@@ -1048,7 +1091,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               </div>
               
               <div {...stateProvinceFieldProps}>
-                <Label htmlFor="state-province-input">{t('clients.locations.form.stateProvince', 'State/Province')}</Label>
+                <Label htmlFor="state-province-input">{t('clients.locations.form.stateProvince', 'State/province')}</Label>
                 <Input
                   id="state-province-input"
                   value={formData.state_province}
@@ -1057,7 +1100,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               </div>
               
               <div {...postalCodeFieldProps}>
-                <Label htmlFor="postal-code-input">{t('clients.locations.form.postalCode', 'Postal Code')}</Label>
+                <Label htmlFor="postal-code-input">{t('clients.locations.form.postalCode', 'Postal code')}</Label>
                 <Input
                   id="postal-code-input"
                   value={formData.postal_code}
@@ -1079,7 +1122,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                     disabled={isLoadingCountries || isLoading}
                     placeholder={isLoadingCountries
                       ? t('clients.locations.form.placeholder.loadingCountries', 'Loading countries...')
-                      : t('clients.locations.form.placeholder.country', 'Select Country *')}
+                      : t('clients.locations.form.placeholder.country', 'Select country *')}
                     buttonWidth="full"
                   />
                 </div>
@@ -1111,7 +1154,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             </div>
             
             <div {...taxRegionFieldProps}>
-              <Label htmlFor="tax-region-select">{t('clients.locations.form.taxRegion', 'Tax Region')}</Label>
+              <Label htmlFor="tax-region-select">{t('clients.locations.form.taxRegion', 'Tax region')}</Label>
               <CustomSelect
                 id="tax-region-select"
                 value={formData.region_code || 'none'}
@@ -1124,6 +1167,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   }))
                 ]}
                 placeholder={t('clients.locations.form.placeholder.taxRegion', 'Select a tax region...')}
+                disabled={isLoadingCountries}
               />
             </div>
             
@@ -1144,7 +1188,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   checked={formData.is_default}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_default: checked }))}
                 />
-                <Label htmlFor="is-default-switch">{t('clients.locations.form.defaultLocation', 'Default Location')}</Label>
+                <Label htmlFor="is-default-switch">{t('clients.locations.form.defaultLocation', 'Default location')}</Label>
               </div>
               
               <div className="flex items-center space-x-2" {...isBillingAddressFieldProps}>
@@ -1153,7 +1197,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   checked={formData.is_billing_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_billing_address: checked }))}
                 />
-                <Label htmlFor="is-billing-address-switch">{t('clients.locations.form.billingAddress', 'Billing Address')}</Label>
+                <Label htmlFor="is-billing-address-switch">{t('clients.locations.form.billingAddress', 'Billing address')}</Label>
               </div>
               
               <div className="flex items-center space-x-2" {...isShippingAddressFieldProps}>
@@ -1162,7 +1206,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   checked={formData.is_shipping_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_shipping_address: checked }))}
                 />
-                <Label htmlFor="is-shipping-address-switch">{t('clients.locations.form.shippingAddress', 'Shipping Address')}</Label>
+                <Label htmlFor="is-shipping-address-switch">{t('clients.locations.form.shippingAddress', 'Shipping address')}</Label>
               </div>
             </div>
 
@@ -1202,15 +1246,15 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           setLocationToDelete(null);
         }}
         onConfirm={confirmDeleteLocation}
-        title={t('clients.locations.dialog.deleteTitle', 'Delete Location')}
+        title={t('clients.locations.dialog.deleteTitle', 'Delete location')}
         message={locationToDelete
           ? interpolateFallback(
               t('clients.locations.dialog.deleteMessage', {
                 defaultValue: 'Are you sure you want to delete the location "{{name}}"? This action cannot be undone.',
-                name: locationToDelete.location_name || t('clients.locations.card.unnamed', 'Unnamed Location'),
+                name: locationToDelete.location_name || t('clients.locations.card.unnamed', 'Unnamed location'),
               }),
               {
-                name: locationToDelete.location_name || t('clients.locations.card.unnamed', 'Unnamed Location'),
+                name: locationToDelete.location_name || t('clients.locations.card.unnamed', 'Unnamed location'),
               }
             )
           : ''}
@@ -1258,7 +1302,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <div className="text-center py-8 text-gray-500">
                 <MapPin className="h-12 w-12 mx-auto mb-4 text-gray-300" />
                 <p>{t('clients.locations.empty.title', 'No locations added yet')}</p>
-                <p className="text-sm">{t('clients.locations.empty.description', 'Click "Add Location" to get started')}</p>
+                <p className="text-sm">{t('clients.locations.empty.description', 'Click "Add location" to get started')}</p>
               </div>
             )}
           </>

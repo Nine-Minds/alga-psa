@@ -6,7 +6,8 @@
     "tax": "Belasting",
     "payments": "Betalingen",
     "costRates": "Kostentarieven",
-    "priceBooks": "Prijslijsten"
+    "priceBooks": "Prijslijsten",
+    "pricingPolicies": "Prijsbeleid"
   },
   "general": {
     "currency": {
@@ -79,9 +80,6 @@
           "placeholder": "bijvoorbeeld 30, 7, 1",
           "help": "Dagen vóór de vervaldatum voor het verzenden van meldingen (door komma's gescheiden)"
         }
-      },
-      "actions": {
-        "save": "Redden"
       },
       "toast": {
         "updated": "Instellingen voor het verlopen van tegoeden zijn bijgewerkt."
@@ -156,10 +154,6 @@
       "states": {
         "unnamedBoard": "Naamloos bord"
       },
-      "actions": {
-        "save": "Redden",
-        "saving": "Opslaan..."
-      },
       "toast": {
         "updated": "De automatiseringsinstellingen voor verlenging zijn bijgewerkt."
       },
@@ -192,9 +186,6 @@
           "help": "Nieuwe offertes zijn dit aantal dagen geldig."
         }
       },
-      "actions": {
-        "save": "Opslaan"
-      },
       "toast": {
         "updated": "Offerte-instellingen zijn bijgewerkt."
       },
@@ -212,9 +203,6 @@
           "label": "Betalingsvoorwaarden",
           "help": "Geldt alleen voor nieuwe facturen. Bestaande facturen en klanten met eigen voorwaarden behouden die."
         }
-      },
-      "actions": {
-        "save": "Opslaan"
       },
       "toast": {
         "updated": "De standaard betalingsvoorwaarden zijn bijgewerkt."
@@ -252,8 +240,7 @@
       },
       "help": "Zonder standaard blijven nieuwe catalogusitems onbelast en gebruiken klanten het oudste actieve tarief, indien aanwezig.",
       "actions": {
-        "save": "Standaard opslaan",
-        "saving": "Opslaan..."
+        "save": "Standaard opslaan"
       },
       "toast": {
         "saved": "Standaardtarief opgeslagen."
@@ -323,8 +310,7 @@
       "loading": "Instellingen laden...",
       "actions": {
         "cancel": "Annuleren",
-        "save": "Instellingen opslaan",
-        "saving": "Opslaan..."
+        "save": "Instellingen opslaan"
       },
       "toast": {
         "saved": "Belastingbroninstellingen zijn succesvol opgeslagen."
@@ -359,10 +345,7 @@
         "add": "Belastingregio toevoegen",
         "edit": "Bewerking",
         "activate": "Activeren",
-        "deactivate": "Deactiveren",
-        "cancel": "Annuleren",
-        "save": "Wijzigingen opslaan",
-        "saving": "Opslaan..."
+        "deactivate": "Deactiveren"
       },
       "toast": {
         "created": "Belastingregio is succesvol aangemaakt.",
@@ -429,6 +412,12 @@
           "validateDeletion": "Verwijderen kon niet worden gecontroleerd. Probeer het opnieuw.",
           "delete": "Het belastingtarief kon niet worden verwijderd."
         }
+      },
+      "validation": {
+        "codeRequired": "Regiocode is verplicht",
+        "codeMax": "Regiocode mag maximaal 10 tekens bevatten",
+        "nameRequired": "Regionaam is verplicht",
+        "nameMax": "Regionaam mag maximaal 100 tekens bevatten"
       }
     },
     "thresholds": {
@@ -477,8 +466,6 @@
         "edit": "Bewerking",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
-        "save": "Redden",
-        "saving": "Opslaan...",
         "deleting": "Verwijderen..."
       },
       "delete": {
@@ -495,6 +482,12 @@
         "create": "Kan belastingschijf niet maken.",
         "update": "Kan de belastingschijf niet updaten.",
         "delete": "Kan de belastingschijf niet verwijderen."
+      },
+      "validation": {
+        "rateMin": "Tarief moet 0 of hoger zijn",
+        "rateMax": "Tarief mag niet hoger zijn dan 100%",
+        "minAmountMin": "Minimumbedrag moet 0 of hoger zijn",
+        "maxAboveMin": "Maximumbedrag moet hoger zijn dan het minimumbedrag"
       }
     },
     "components": {
@@ -547,8 +540,6 @@
         "edit": "Bewerking",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
-        "save": "Redden",
-        "saving": "Opslaan...",
         "deleting": "Verwijderen..."
       },
       "delete": {
@@ -564,6 +555,13 @@
         "create": "Kan belastingcomponent niet maken.",
         "update": "Kan de belastingcomponent niet bijwerken.",
         "delete": "Kan belastingcomponent niet verwijderen."
+      },
+      "validation": {
+        "rateMin": "Tarief moet 0 of hoger zijn",
+        "rateMax": "Tarief mag niet hoger zijn dan 100%",
+        "nameRequired": "Naam is verplicht",
+        "nameMax": "Naam mag maximaal 100 tekens bevatten",
+        "sequenceMin": "Volgorde moet minimaal 1 zijn"
       }
     },
     "holidays": {
@@ -599,8 +597,6 @@
         "edit": "Bewerking",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
-        "save": "Redden",
-        "saving": "Opslaan...",
         "deleting": "Verwijderen..."
       },
       "delete": {
@@ -617,6 +613,12 @@
         "create": "Kan tax holiday niet maken.",
         "update": "Kan tax holiday niet updaten.",
         "delete": "Kan tax holiday niet verwijderen."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum is verplicht",
+        "endDateRequired": "Einddatum is verplicht",
+        "descriptionMax": "Beschrijving mag maximaal 255 tekens bevatten",
+        "endAfterStart": "De einddatum moet na de startdatum liggen"
       }
     },
     "delegation": {
@@ -762,7 +764,6 @@
     "actions": {
       "add": "Aangepast type toevoegen",
       "importFromStandard": "Importeren uit standaard servicetypen",
-      "save": "Redden",
       "close": "Dichtbij"
     },
     "validation": {
@@ -855,7 +856,7 @@
       },
       "taxRate": {
         "label": "Belastingtarief (optioneel)",
-        "placeholder": "Selecteer belastingtarief (of laat leeg voor Niet-belastbaar)",
+        "placeholder": "Selecteer belastingtarief (of laat leeg voor niet-belastbaar)",
         "loading": "Tarieven laden..."
       },
       "sku": {
@@ -880,8 +881,7 @@
       "delete": "Verwijderen",
       "addCurrency": "+ Valuta toevoegen",
       "remove": "Verwijderen",
-      "cancel": "Annuleren",
-      "saveChanges": "Wijzigingen opslaan"
+      "cancel": "Annuleren"
     },
     "bulk": {
       "selectedCount": "{{count}} geselecteerd",
@@ -1101,6 +1101,7 @@
       "summary": "Los de volgende fouten op:",
       "serviceNameRequired": "Servicenaam is vereist",
       "serviceTypeRequired": "Servicetype is vereist",
+      "currencyRequired": "Selecteer een valuta of wacht tot de standaardvaluta is geladen.",
       "priceRequired": "Er is minimaal één prijs vereist",
       "billingMethodRequired": "Factureringsmethode is vereist",
       "skuRequiredForHardware": "SKU is vereist voor hardware",
@@ -1123,8 +1124,7 @@
       "addCurrency": "+ Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
-      "create": "Creëren",
-      "save": "Redden"
+      "create": "Creëren"
     },
     "fields": {
       "productName": {
@@ -1217,10 +1217,16 @@
         "assetRoleAccessory": "Accessoire",
         "assetRoleConsumable": "Verbruiksartikel",
         "assetRoleComponent": "Onderdeel",
-        "assetRoleSerializedHint": "Productuitgiftes vanuit reservevoorraadpools van klanten worden alleen ondersteund voor niet-geserialiseerde producten."
+        "assetRoleSerializedHint": "Productuitgiftes vanuit reservevoorraadpools van klanten worden alleen ondersteund voor niet-geserialiseerde producten.",
+        "requestable": "Aanvraagbaar via serviceaanvragen"
       },
       "barcode": {
         "label": "Streepjescode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Afbeeldingen en bestanden",
+        "help": "Alleen intern zichtbaar. Gebruik een JPEG of PNG voor de productafbeelding; HEIC-bestanden kunnen niet worden weergegeven.",
+        "saveFirst": "Als u afbeeldingen en bestanden wilt toevoegen, maakt u eerst het product aan en bewerkt u het daarna."
       }
     },
     "options": {
@@ -1242,6 +1248,18 @@
     "errors": {
       "create": "Kan product niet maken",
       "update": "Kan product niet updaten"
+    },
+    "inventory": {
+      "settingsFailed": "Kan voorraadinstellingen niet bijwerken",
+      "trackingEnabled": "Voorraadbeheer ingeschakeld",
+      "trackingFailed": "Kan voorraadbeheer niet bijwerken",
+      "serializationFailed": "Kan serialisatie niet bijwerken",
+      "kitFailed": "Kan kitmarkering niet bijwerken",
+      "createdWithError": "Product aangemaakt, maar: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Aanbiedingen van leveranciers",
+      "preferred": "Voorkeur"
     }
   },
   "clientTaxSettings": {
@@ -1290,8 +1308,7 @@
       },
       "actions": {
         "cancel": "Annuleren",
-        "save": "Belastingvrijstellingsstatus opslaan",
-        "saving": "Opslaan..."
+        "save": "Belastingvrijstellingsstatus opslaan"
       }
     },
     "advanced": {
@@ -1344,7 +1361,6 @@
       "importWithResolutions": "Importeren met resoluties",
       "remove": "Verwijderen",
       "reset": "Opnieuw instellen",
-      "save": "Redden",
       "update": "Bijwerken"
     },
     "columns": {
@@ -1434,10 +1450,13 @@
       "missingFieldNamed": "Er ontbreekt een verplicht veld van het belastingtarief: {{field}}.",
       "capInvalid": "Het belastingplafond moet een niet-negatief, exact weer te geven geheel getal in kleinste valuta-eenheden zijn.",
       "capCurrencyRequired": "Kies een valuta voordat u een belastingplafond instelt of wijzigt.",
-      "currencyInvalid": "Kies een ondersteunde valuta voor het tarief."
+      "currencyInvalid": "Kies een ondersteunde valuta voor het tarief.",
+      "defaultMutationBlocked": "Dit belastingtarief is de standaard van de tenant en zou door deze wijzigingen ongeldig worden. Kies eerst een andere standaard en bewerk daarna dit tarief.",
+      "defaultDeleteBlocked": "Dit belastingtarief is de standaard van de tenant. Kies een andere standaard in de facturatie-instellingen voordat u het verwijdert."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configureer minstens één actief belastingtarief voordat u standaardbelastinginstellingen aanmaakt.",
+      "componentInUse": "Verwijder dit onderdeel eerst uit de samengestelde belastingtarieven voordat u het wist.",
       "componentNotFound": "Belastingcomponent niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "bracketNotFound": "Belastingschijf niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "holidayNotFound": "Belastingvrijstelling niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -1446,11 +1465,13 @@
       "duplicate": "Er bestaat al een belastingrecord met deze gegevens.",
       "notAllowed": "Een van de belastingwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht belastingveld.",
-      "missingFieldNamed": "Er ontbreekt een verplicht belastingveld: {{field}}."
+      "missingFieldNamed": "Er ontbreekt een verplicht belastingveld: {{field}}.",
+      "backfillPreviewRequired": "Het standaardbelastingtarief uit het voorbeeld is vereist. Laad het voorbeeld opnieuw en probeer het opnieuw."
     },
     "taxRegion": {
       "duplicateCode": "Er bestaat al een belastingregio met de code ‘{{code}}’.",
-      "notFoundCode": "Belastingregio met de code ‘{{code}}’ niet gevonden."
+      "notFoundCode": "Belastingregio met de code ‘{{code}}’ niet gevonden.",
+      "defaultRegionBlocked": "Deze regio bevat het standaardbelastingtarief van de tenant. Kies een andere standaard voordat u de regio deactiveert."
     }
   },
   "toast": {
@@ -1488,10 +1509,6 @@
         "label": "Voorbeeld van volgend nummer",
         "help": "Dit is het nummer dat aan het volgende record wordt toegewezen."
       }
-    },
-    "actions": {
-      "save": "Wijzigingen opslaan",
-      "cancel": "Annuleren"
     },
     "dialog": {
       "title": "Nummeringsinstellingen bijwerken",
@@ -1658,8 +1675,7 @@
         "description": "Hoe lang de betaallink in factuurmails werkt (1 uur tot 30 dagen). Elke klik opent een nieuwe beveiligde betaalpagina zolang de factuur openstaat."
       },
       "actions": {
-        "save": "Instellingen opslaan",
-        "saving": "Opslaan..."
+        "save": "Instellingen opslaan"
       },
       "autopay": {
         "label": "Automatische betaling toestaan",
@@ -1766,8 +1782,6 @@
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Bezig met opslaan...",
       "continue": "Doorgaan"
     },
     "warning": {
@@ -1804,7 +1818,6 @@
     "previewFailed": "Kan de voorvertoning van de prijswijziging niet laden.",
     "skip": "Alleen de prijs opslaan",
     "apply": "Toepassen op overgenomen regels",
-    "applying": "Opslaan…",
     "effectiveDate": "Ingangsdatum",
     "effectiveDateHint": "Standaard de volgende grens van de factuurperiode.",
     "willChange": "Verandert",
@@ -1938,7 +1951,11 @@
         "monthly": "Maandelijkse omzetwijziging ({{currency}}): {{amount}}",
         "title": "Gevolgen voor contracten",
         "unreviewed": "Nog niet beoordeeld",
-        "willChange": "Wordt gewijzigd"
+        "willChange": "Wordt gewijzigd",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / uur (tarief per gebruikerstype)",
+        "tierRate": "{{min}}–{{max}} eenheden: {{rate}} / eenheid (ingestelde staffel)",
+        "alreadyInvoiced": "Al gefactureerd: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Product",
@@ -2029,7 +2046,37 @@
         "create": "Artikel aanmaken",
         "match": "Bestaand koppelen"
       },
-      "resume": "Opgeslagen import controleren en hervatten"
+      "resume": "Opgeslagen import controleren en hervatten",
+      "marketplace": {
+        "destWholesale": "Inkoopkosten → Gedateerde kosten leveranciersaanbieding",
+        "destMsrp": "Adviesprijs (MSRP) → Alleen ter referentie (nooit gepubliceerd als MSP-verkoopprijs)",
+        "destSellCurrency": "MSP-verkoopprijs ({{currency}}) → Catalogusprijslijst",
+        "destSell": "MSP-verkoopprijs → Catalogusprijslijst",
+        "destinationsTitle": "Bestemmingen van valutakolommen",
+        "columns": {
+          "product": "Product",
+          "offer": "Leveranciersaanbieding",
+          "wholesale": "Inkoopkosten (aanbieding)",
+          "msrp": "Adviesprijs (alleen referentie)",
+          "sell": "MSP-verkoopprijs (catalogus)",
+          "authority": "Gezaghebbende bron"
+        },
+        "competingBadge": "Concurrerend: {{sources}}",
+        "chooseAuthority": "Selecteer leidend bronsysteem",
+        "authorityConflictMessage": "Een of meer rijen delen een leveranciersaanbieding-ID met een bestaande API- of afschriftkostenwaarneming. Kies vóór het toepassen welke bron leidend is; alle concurrerende waarnemingen blijven bewaard voor reconciliatie.",
+        "defaultAuthorityLabel": "Beleid voor gezaghebbende bron toepassen op conflicterende rijen",
+        "rowsTitle_one": "Voorbeeld inkoopkosten en referentie leveranciersaanbiedingen ({{count}} rij)",
+        "rowsTitle_other": "Voorbeeld inkoopkosten en referentie leveranciersaanbiedingen ({{count}} rijen)",
+        "authorityOptions": {
+          "providerApi": "Provider-API is leidend",
+          "csvImport": "CSV-import is leidend",
+          "statement": "Afschrift is leidend",
+          "manual": "Handmatig is leidend",
+          "providerApiRetainCsv": "Provider-API is leidend (CSV bewaren voor reconciliatie)",
+          "csvImportRetainApi": "CSV-import is leidend (API bewaren voor reconciliatie)",
+          "manualCost": "Handmatige kosten zijn leidend"
+        }
+      }
     },
     "reactivate": {
       "confirm": "Prijslijst aanmaken",
@@ -2090,6 +2137,235 @@
       "discarded": "Concept verworpen.",
       "reactivated": "Prijslijst aangemaakt.",
       "withdrawn": "Prijslijst ingetrokken."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "permissionDenied": "Toegang geweigerd: algapay:manage_connection is vereist.",
+      "invalidInput": "Ongeldige aanvraag.",
+      "not_found": "AlgaPay-verbinding niet gevonden.",
+      "no_credentials": "De AlgaPay-verbinding heeft geen inloggegevens. Start of autoriseer de verbinding opnieuw.",
+      "credentials_rejected": "AlgaPay heeft de opgeslagen inloggegevens geweigerd. Autoriseer de verbinding opnieuw.",
+      "invalid_state": "Deze actie is niet toegestaan in de huidige verbindingsstatus.",
+      "identity_mismatch": "De AlgaPay-verbinding komt niet overeen met deze installatie.",
+      "not_connected": "AlgaPay is niet verbonden.",
+      "connection_unusable": "De AlgaPay-verbinding kan niet worden gebruikt voor deze bewerking.",
+      "remote_revoke_pending": "De vorige AlgaPay-verbinding heeft nog een openstaande externe ontkoppeling.",
+      "no_default_merchant": "Er is geen actieve standaard AlgaPay-handelaar geconfigureerd voor dit account.",
+      "mapping_not_active": "Deze handelaarskoppeling is niet actief.",
+      "transfer_reconciliation_pending": "Een installatieoverdracht wacht op afstemming.",
+      "immutable_routing": "Bestaande gedelegeerde facturen kunnen niet opnieuw worden gerouteerd naar een andere handelaar of verbinding.",
+      "missing_grant": "De AlgaPay-verbinding beschikt niet over de vereiste machtiging.",
+      "capability_disabled": "De gevraagde AlgaPay-mogelijkheid is niet ingeschakeld voor deze handelaar.",
+      "stale_writer_generation": "Deze installatie is vervangen door een nieuwere geautoriseerde schrijver. Voltooi de installatieoverdracht en afstemming.",
+      "connection_revoked": "Deze AlgaPay-verbinding is ingetrokken.",
+      "notConfigured": "AlgaPay is niet geconfigureerd voor deze installatie.",
+      "remote": "AlgaPay kon niet worden bereikt of heeft het verzoek geweigerd. Er zijn geen wijzigingen aangebracht.",
+      "failed": "De AlgaPay-actie is mislukt."
+    }
+  },
+  "marketplace": {
+    "costSources": {
+      "provider_api": "Provider-API",
+      "csv_import": "CSV-import",
+      "statement": "Afschrift",
+      "manual": "Handmatig"
+    },
+    "errors": {
+      "notEnabled": "Marketplace-kern is niet ingeschakeld voor dit account.",
+      "permissionDenied": "Toestemming geweigerd voor marketplace-configuratie."
+    },
+    "policies": {
+      "title": "Marketplace-prijsbeleid",
+      "description": "Herbruikbare prijsregels met versiehistorie voor opslag, doelmarge, vast tarief of cataloguspublicatie.",
+      "showArchived": "Gearchiveerd beleid tonen",
+      "loading": "Prijsbeleid laden...",
+      "autoApply": "Automatisch toepassen",
+      "actions": {
+        "new": "Nieuw prijsbeleid",
+        "newVersion": "Nieuwe versie",
+        "archive": "Archiveren",
+        "createPolicy": "Beleid aanmaken",
+        "saveVersion": "Versie toevoegen"
+      },
+      "errors": {
+        "nameRequired": "Beleidsnaam is verplicht.",
+        "nonNegativeRate": "Voer een niet-negatief percentage in.",
+        "marginBelow100": "De doelbrutomarge moet strikt onder 100% liggen.",
+        "fixedAmountRequired": "Voer een niet-negatieve vaste eenheidsprijs in."
+      },
+      "toast": {
+        "versionCreated": "Nieuwe versie van prijsbeleid opgeslagen.",
+        "created": "Prijsbeleid aangemaakt.",
+        "archived": "Prijsbeleid gearchiveerd."
+      },
+      "columns": {
+        "name": "Beleid",
+        "mode": "Regel",
+        "timing": "Moment van herprijzing",
+        "authority": "Kostenautoriteit",
+        "version": "Versie",
+        "status": "Status",
+        "actions": "Acties"
+      },
+      "modeSummary": {
+        "markup": "Opslag {{rate}}",
+        "targetMargin": "Doelmarge {{rate}}",
+        "fixedRate": "Vast {{amount}}",
+        "catalogPrice": "Catalogusprijs"
+      },
+      "timing": {
+        "renewalOnly": "Alleen bij verlenging",
+        "nextBoundary": "Volgende serviceperiodegrens"
+      },
+      "authority": {
+        "inheritOffer": "Van aanbieding",
+        "providerApi": "Provider-API",
+        "csvImport": "CSV-/XLSX-import",
+        "statement": "Factureringsafschrift",
+        "manual": "Handmatige kosten"
+      },
+      "dialog": {
+        "versionTitle": "Nieuwe versie voor {{name}}",
+        "createTitle": "Prijsbeleid aanmaken"
+      },
+      "fields": {
+        "name": "Beleidsnaam",
+        "namePlaceholder": "bijv. Standaard 20% doelmarge",
+        "description": "Beschrijving",
+        "mode": "Prijsmodus",
+        "currency": "Valutabeperking",
+        "targetMarginPercent": "Doelbrutomarge (%) — strikt onder 100%",
+        "markupPercent": "Opslagpercentage (%) — niet-negatief",
+        "fixedPrice": "Vaste eenheidsverkoopprijs",
+        "repricingTiming": "Timing herprijzing",
+        "costAuthority": "Beleid kostenautoriteit",
+        "unit": "Eenheidsbeperking (optioneel)",
+        "unitPlaceholder": "bijv. licentie",
+        "effectiveStart": "Geldig vanaf",
+        "autoApply": "Geautoriseerde automatische herprijzing op geldige grenzen toestaan"
+      },
+      "modes": {
+        "markup": "Kostenopslag (%)",
+        "targetMargin": "Doelbrutomarge (%)",
+        "fixedRate": "Vast eenheidstarief",
+        "catalogPrice": "Catalogusprijs"
+      },
+      "archive": {
+        "title": "Prijsbeleid archiveren",
+        "message": "\"{{name}}\" archiveren? Bestaande historische prijsbeslissingen blijven bewaard."
+      },
+      "status": {
+        "active": "Actief",
+        "archived": "Gearchiveerd"
+      }
+    },
+    "product": {
+      "title": "Leveranciersaanbiedingen & marketplace-prijzen",
+      "subtitle": "Koppel meerdere distributeur-SKU's en voorwaarden aan dit product, kies de kostenautoriteit bij concurrerende bronnen en bekijk op regels gebaseerde verkoopprijzen.",
+      "loading": "Leveranciersaanbiedingen en prijsregels laden...",
+      "actions": {
+        "linkOffer": "Leveranciersaanbieding koppelen"
+      },
+      "toast": {
+        "authorityUpdated": "Beleid voor gezaghebbende bron bijgewerkt. Alle concurrerende kostenwaarnemingen blijven bewaard.",
+        "offerLinked": "Leveranciersaanbieding gekoppeld aan product.",
+        "manualCostSaved": "Toegewezen handmatige kosten geregistreerd.",
+        "policyRemoved": "Productprijsbeleid gewist.",
+        "policyAssigned": "Productprijsbeleid opgeslagen.",
+        "alreadyPublished": "Catalogusprijs was al gepubliceerd (idempotente no-op).",
+        "published": "Catalogusprijs gepubliceerd."
+      },
+      "errors": {
+        "invalidCost": "Voer een niet-negatieve eenheidskost in.",
+        "loadFailed": "Kan marketplace-configuratie van het product niet laden.",
+        "noteRequired": "Geef een toewijzingsnotitie op met uitleg over de handmatige inkoopkosten.",
+        "publishBlocked": "Cataloguspublicatie geblokkeerd door een beoordelingsconflict."
+      },
+      "offers": {
+        "vendor": "Leverancier",
+        "offer": "Aanbieding / SKU",
+        "term": "Looptijd",
+        "effectiveCost": "Effectieve inkoopkosten",
+        "governing": "Leidend: {{source}}",
+        "competingSources": "Concurrerend: {{sources}}",
+        "msrpRef": "Ref. adviesprijs: {{amount}}",
+        "authorityPolicy": "Gezaghebbende bron",
+        "authorityUnset": "Niet ingesteld",
+        "recordManualCost": "Handmatige kosten",
+        "empty": "Er zijn nog geen marketplace-leveranciersaanbiedingen aan dit product gekoppeld."
+      },
+      "policy": {
+        "title": "Productprijsbeleid",
+        "selectPolicy": "Prijsbeleid",
+        "none": "Geen (handmatige catalogusprijzen)",
+        "costBasisOffer": "Aanbieding voor kostenbasis",
+        "autoSingleOffer": "Auto (wanneer één aanbieding is gekoppeld)",
+        "authorityOverride": "Kostenautoriteit overschrijven",
+        "inheritAuthority": "Standaard van aanbieding / beleid gebruiken",
+        "timingOverride": "Herprijzingstiming overschrijven",
+        "inheritTiming": "Standaard van beleid gebruiken",
+        "effectiveDate": "Ingangsdatum publicatie",
+        "saveRule": "Productregel opslaan",
+        "previewPublish": "Voorbeeld catalogusprijs"
+      },
+      "preview": {
+        "title": "Voorbeeld cataloguspublicatie",
+        "proposedPrice": "Voorgestelde verkoopprijs:",
+        "effectiveDate": "Ingangsdatum:",
+        "costBasis": "Inkoopkosten: {{cost}} ({{source}})",
+        "apply": "Catalogusprijs toepassen"
+      },
+      "linkDialog": {
+        "title": "Leveranciersaanbieding koppelen",
+        "save": "Aanbieding koppelen",
+        "existingOffer": "Een niet-gekoppelde aanbieding linken (optioneel)",
+        "createNew": "Nieuwe leveranciersaanbieding aanmaken",
+        "vendor": "Leverancier / distributeur",
+        "noVendor": "Niet opgegeven",
+        "offerName": "Naam aanbieding",
+        "offerCode": "Leveranciers-SKU / aanbiedingscode",
+        "commitmentTerm": "Verbintenis",
+        "billingTerm": "Facturatieperiode",
+        "currency": "Valuta",
+        "authority": "Initiële kostenautoriteit"
+      },
+      "manualCost": {
+        "title": "Handmatige inkoopkosten registreren — {{offer}}",
+        "save": "Handmatige kosten opslaan",
+        "amount": "Inkoopkosten per eenheid",
+        "currency": "Valuta",
+        "unit": "Meeteenheid",
+        "effectiveDate": "Geldig vanaf",
+        "note": "Toewijzingsnotitie (verplicht)",
+        "notePlaceholder": "bijv. Offerte per e-mail distributeur ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Ontbreekt",
+        "authority_conflict": "Autoriteitsconflict",
+        "currency_conflict": "Valutaconflict"
+      },
+      "previewStatus": {
+        "ready": "Gereed",
+        "already_applied": "Al toegepast",
+        "noop_no_policy": "Geen wijziging (geen beleid)",
+        "blocked": "Geblokkeerd"
+      }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Ontbrekende kosten",
+      "unit_mismatch": "Afwijkende eenheid",
+      "currency_mismatch": "Afwijkende valuta",
+      "invalid_margin": "Ongeldige marge",
+      "ambiguous_authority": "Dubbelzinnige autoriteit",
+      "competing_price_book": "Concurrerende prijslijst",
+      "pending_manual_revision": "Handmatige herziening in behandeling",
+      "concurrent_policy_edit": "Gelijktijdige beleidswijziging",
+      "billed_period_protected": "Gefactureerde periode beschermd",
+      "shared_template_conflict": "Conflict met gedeelde sjabloon",
+      "unauthorized_auto_apply": "Niet-geautoriseerde automatische herprijzing",
+      "ineligible_target": "Doel komt niet in aanmerking"
     }
   }
 }

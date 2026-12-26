@@ -272,9 +272,8 @@ function renderGrid(dataSource: TicketDataSource) {
 function tagMutationControls(container: HTMLElement) {
   return {
     add: container.querySelectorAll('#tag-add-button, [id$="-input-button"]'),
-    remove: screen.queryAllByTitle('Remove tag'),
-    edit: Array.from(container.querySelectorAll('span[title="Escalated"] button, span[title="VIP"] button'))
-      .filter((button) => button.getAttribute('title') !== 'Remove tag'),
+    remove: screen.queryAllByRole('button', { name: 'Remove tag' }),
+    edit: screen.queryAllByRole('button', { name: 'Edit tag' }),
   };
 }
 

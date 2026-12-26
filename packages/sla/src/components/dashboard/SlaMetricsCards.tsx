@@ -52,7 +52,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
 
   const metrics = [
     {
-      title: t('sla.dashboard.metrics.overallCompliance', { defaultValue: 'Overall Compliance' }),
+      title: t('sla.dashboard.metrics.overallCompliance', { defaultValue: 'Overall compliance' }),
       value: `${data.compliance.overallRate}%`,
       subtitle: t('sla.dashboard.metrics.ticketsTracked', {
         defaultValue_one: '{{count}} ticket tracked',
@@ -74,7 +74,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       ...responseStatus
     },
     {
-      title: t('sla.dashboard.metrics.atRisk', { defaultValue: 'At Risk' }),
+      title: t('sla.dashboard.metrics.atRisk', { defaultValue: 'At risk' }),
       value: data.atRiskCount.toString(),
       subtitle: t('sla.dashboard.metrics.approachingBreach', { defaultValue: 'tickets approaching breach' }),
       icon: AlertTriangle,
@@ -82,7 +82,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       bgColor: 'bg-warning/10'
     },
     {
-      title: t('sla.dashboard.metrics.currentlyPaused', { defaultValue: 'Currently Paused' }),
+      title: t('sla.dashboard.metrics.currentlyPaused', { defaultValue: 'Currently paused' }),
       value: data.pausedCount.toString(),
       subtitle: t('sla.dashboard.metrics.pausedSla', { defaultValue: 'tickets with paused SLA' }),
       icon: PauseCircle,

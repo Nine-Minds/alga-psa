@@ -30,6 +30,7 @@ import {
 import { AssetDetailDrawerClient } from '@alga-psa/assets/components/AssetDetailDrawerClient';
 import { ClientStockPoolsSection } from '@alga-psa/inventory/components/ClientStockPoolsSection';
 import { useAssetStatusRegistry } from '@alga-psa/assets/components/shared/useAssetStatusOptions';
+import { assetTypeLabel } from '@alga-psa/assets/components/shared/useAssetTypeOptions';
 import {
   ASSET_DRAWER_TABS,
   type AssetDrawerTab,
@@ -37,6 +38,8 @@ import {
   type AssetDrawerServerData,
 } from '@alga-psa/assets/components/AssetDetailDrawer.types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { CheckoutHolderChip } from '@alga-psa/assets/components/checkouts/CheckoutHolderChip';
 
 interface ClientAssetsProps {
   clientId: string;
@@ -44,6 +47,10 @@ interface ClientAssetsProps {
 
 const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: tAssets } = useTranslation('msp/assets');
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const searchParams = useSearchParams();
   const router = useRouter();
   // A tech already looking at the client's devices can open a walk from here;
@@ -51,11 +58,11 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { canUpdate: canStartAudit } = useAssetAuditCapability();
   const [isStartAuditOpen, setIsStartAuditOpen] = useState(false);
   const assetTypeOptions: SelectOption[] = [
-    { value: 'all', label: t('clientTabs.assets.types.all', { defaultValue: 'All Asset Types' }) },
+    { value: 'all', label: t('clientTabs.assets.types.all', { defaultValue: 'All asset types' }) },
     { value: 'workstation', label: t('clientTabs.assets.types.workstation', { defaultValue: 'Workstation' }) },
-    { value: 'network_device', label: t('clientTabs.assets.types.networkDevice', { defaultValue: 'Network Device' }) },
+    { value: 'network_device', label: t('clientTabs.assets.types.networkDevice', { defaultValue: 'Network device' }) },
     { value: 'server', label: t('clientTabs.assets.types.server', { defaultValue: 'Server' }) },
-    { value: 'mobile_device', label: t('clientTabs.assets.types.mobileDevice', { defaultValue: 'Mobile Device' }) },
+    { value: 'mobile_device', label: t('clientTabs.assets.types.mobileDevice', { defaultValue: 'Mobile device' }) },
     { value: 'printer', label: t('clientTabs.assets.types.printer', { defaultValue: 'Printer' }) }
   ];
   const [summary, setSummary] = useState<ClientMaintenanceSummary | null>(null);
@@ -293,7 +300,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       render: (value: string, record: Asset) => (
         <div className="min-w-0">
           <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{value}</span>
-          <AssetIdentityMeta asset={record} />
+          <AssetIdentityMeta asset={record} typeLabel={assetTypeLabel(tAssets, record.asset_type, assetTypeEntries)} />
         </div>
       )
     },
@@ -321,12 +328,29 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     },
         {
       // FR-C6: who has the device is as much a part of "the client's assets"
-      // as where it is.
-      title: t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
+      // as where it is. S37 / F025: with `asset-checkout` on, every holder kind
+      // renders the shared holder chip (name resolved by `listAssets`, never an ID).
+      title: assetCheckoutFlag
+        ? t('clientTabs.assets.columns.heldBy', { defaultValue: 'Held by' })
+        : t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
       dataIndex: 'contact_name',
-      render: (value: string | null) => (
-        <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
-      )
+      render: (value: string | null, record: Asset) =>
+        assetCheckoutFlag && record.holder_kind && record.holder_id ? (
+          // The chip is itself a link/drawer trigger; keep it from also opening the row's asset drawer.
+          <span className="inline-flex max-w-full" onClick={(event) => event.stopPropagation()}>
+            <CheckoutHolderChip
+              id={`client-asset-holder-${record.asset_id}`}
+              holderKind={record.holder_kind}
+              holderId={record.holder_id}
+              holderName={record.holder_name}
+              holderClientId={record.holder_client_id}
+              revalidateAssetId={record.asset_id}
+              className="text-sm"
+            />
+          </span>
+        ) : (
+          <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
+        )
     },
         {
       title: t('clientTabs.assets.columns.location', { defaultValue: 'Location' }),
@@ -416,7 +440,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex-1 max-w-xs">
             <label className="block text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-700))] mb-2">
-              {t('clientTabs.assets.filterByType', { defaultValue: 'Filter by Type' })}
+              {t('clientTabs.assets.filterByType', { defaultValue: 'Filter by type' })}
             </label>
             <CustomSelect
               options={typeFilterOptions}

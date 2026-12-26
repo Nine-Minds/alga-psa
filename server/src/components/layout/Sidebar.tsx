@@ -3,7 +3,7 @@ import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
-import { getAppVersion } from '@alga-psa/core';
+import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -59,7 +59,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onBackToMain,
   onMenuItemClick,
   appDisplayName = 'AlgaPSA',
-  appLogoAlt = 'AlgaPSA Logo',
+  appLogoAlt,
   settingsSectionsOverride,
   billingSectionsOverride,
   extensionsSectionsOverride,
@@ -288,7 +288,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const sectionsToRender = rawSectionsToRender.map(translateSection);
   const translatedBottomMenuItems = bottomMenuItems.map(translateMenuItem);
-  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to Main' });
+  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to main' });
   // A swapped nav with no name of its own leaves the user guessing which section
   // replaced the main menu, so each sub mode states it.
   const modeTitle = isSettingsMode
@@ -352,7 +352,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <div className="w-8 h-8 bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                 <Image
                   src="/images/avatar-purple-background.png"
-                  alt={t('sidebar.logoAlt', { defaultValue: appLogoAlt })}
+                  alt={appLogoAlt ?? t('sidebar.logoAlt', { defaultValue: 'AlgaPSA logo' })}
                   width={32}
                   height={32}
                   className="w-full h-full object-cover"
@@ -491,7 +491,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-sidebar-text/60 hover:text-sidebar-text transition-colors flex items-center gap-1"
-            title={sidebarOpen ? undefined : `Version ${appVersion}`}
+            title={sidebarOpen ? undefined : t('sidebar.version', { defaultValue: 'Version {{version}}', version: appVersion })}
           >
             {sidebarOpen ? (
               <>
@@ -510,7 +510,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             href="https://github.com/Nine-Minds/alga-psa/releases"
             target="_blank"
             rel="noopener noreferrer"
-            title={`Powered by AlgaPSA v${appVersion}`}
+            title={t('sidebar.poweredByVersion', { defaultValue: 'Powered by AlgaPSA v{{version}}', version: appVersion })}
             className={`mt-1.5 flex items-center gap-1.5 text-[11px] text-sidebar-text/60 hover:text-sidebar-text transition-colors ${
               sidebarOpen ? '' : 'justify-center'
             }`}

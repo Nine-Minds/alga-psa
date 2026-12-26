@@ -9,6 +9,13 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+// The delegation core imports hasPermission from the rbac subpath, which the
+// package root only re-exports; both specifiers need the same stub.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(async () => true),
+}));
+
 vi.mock('../../../../packages/scheduling/src/actions/timeEntryDelegationAuth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../packages/scheduling/src/actions/timeEntryDelegationAuth')>()),
   // Management makes the subject readable absent the bundle's own-only rule.

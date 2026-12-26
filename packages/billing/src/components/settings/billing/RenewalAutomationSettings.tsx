@@ -9,7 +9,7 @@ import { updateDefaultBillingSettings } from '../../../actions/billingSettingsAc
 import type { BillingSettings } from '../../../actions/billingSettingsActions';
 import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 import type { IStatus } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -246,7 +246,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
     <div className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="renewal-due-date-action-policy">
-          {t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due Date Action' })}
+          {t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due date action' })}
         </Label>
         <CustomSelect
           id="renewal-due-date-action-policy"
@@ -272,7 +272,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
         <>
           <div className="space-y-2">
             <Label htmlFor="renewal-ticket-board">
-              {t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal Ticket Board' })}
+              {t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal ticket board' })}
             </Label>
             <CustomSelect
               id="renewal-ticket-board"
@@ -295,7 +295,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
 
           <div className="space-y-2">
             <Label htmlFor="renewal-ticket-status">
-              {t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal Ticket Status' })}
+              {t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal ticket status' })}
             </Label>
             <CustomSelect
               id="renewal-ticket-status"
@@ -328,17 +328,15 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
         </>
       )}
 
-      <div>
-        <Button
-          id="save-renewal-automation-settings"
-          onClick={handleSave}
-          disabled={loading || saving}
-        >
-          {saving
-            ? t('general.renewal.actions.saving', { defaultValue: 'Saving...' })
-            : t('general.renewal.actions.save', { defaultValue: 'Save' })}
-        </Button>
-      </div>
+      <FormActions
+        id="renewal-automation-settings"
+        saveId="save-renewal-automation-settings"
+        mode="edit"
+        isSaving={saving}
+        saveDisabled={loading}
+        onSave={handleSave}
+        className="justify-start"
+      />
     </div>
   );
 };

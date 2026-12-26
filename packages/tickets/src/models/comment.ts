@@ -1,3 +1,4 @@
+import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { reconcileCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import type { Knex } from 'knex';
 import type { IComment } from '@alga-psa/types';
@@ -112,10 +113,11 @@ const Comment = {
 
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
-      const comments = await commentsQuery
+      const rows = await commentsQuery
         .where('comments.ticket_id', ticket_id)
         .orderBy('comments.created_at', 'asc');
 
+      const comments = await resolveVoicemailComments(knexOrTrx, tenant, rows);
       return (comments as Array<Record<string, unknown>>).map((comment) => {
         const createdAtIso = comment.created_at_iso;
         delete comment.created_at_iso;
@@ -152,7 +154,7 @@ const Comment = {
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) query.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const comment = await query.first();
-      return comment;
+      return comment && (await resolveVoicemailComments(knexOrTrx, tenant, [comment]))[0];
     } catch (error) {
       console.error(`Error getting comment with id ${id}:`, error);
       throw error;
@@ -244,12 +246,15 @@ const Comment = {
             'parent.thread_id',
             'parent.deleted_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', parentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist. This must stay
+        // ahead of the client re-root below, which would otherwise publish the reply.
+        if (!parent || parent.thread_conversation_id) {
           throw new Error('Parent comment not found');
         }
 

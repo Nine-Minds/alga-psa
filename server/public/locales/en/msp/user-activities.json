@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "User Activities",
+    "title": "User activities",
     "viewSwitcher": {
       "cards": "Cards",
       "table": "Table"
@@ -9,31 +9,33 @@
       "notifications": "Notifications",
       "schedule": "Schedule"
     },
-    "filteredTitle": "Filtered Activities",
-    "allActivitiesTitle": "All Activities"
+    "filteredTitle": "Filtered activities",
+    "allActivitiesTitle": "All activities"
   },
   "table": {
     "title": {
-      "all": "All Activities"
+      "all": "All activities"
     },
     "columns": {
       "type": "Type",
       "title": "Title",
       "status": "Status",
       "priority": "Priority",
-      "dueDate": "Due Date",
+      "dueDate": "Due date",
       "actions": "Actions"
     },
     "values": {
       "noDueDate": "No due date",
       "emDash": "—",
       "unread": "Unread",
-      "recurringEvent": "Recurring Event",
+      "recurringEvent": "Recurring event",
       "adHocBadge": "Ad hoc"
     },
     "actions": {
       "refresh": "Refresh",
-      "print": "Print"
+      "print": "Print",
+      "loadingMore": "Loading…",
+      "loadMoreSchedule": "Load more schedule activities"
     },
     "viewSwitcher": {
       "flat": "Flat",
@@ -49,10 +51,10 @@
     },
     "activityTypes": {
       "schedule": "Schedule",
-      "projectTask": "Project Task",
+      "projectTask": "Project task",
       "ticket": "Ticket",
-      "timeEntry": "Time Entry",
-      "workflowTask": "Workflow Task",
+      "timeEntry": "Time entry",
+      "workflowTask": "Workflow task",
       "notification": "Notification",
       "unknown": "Unknown",
       "activity": "Activity"
@@ -64,7 +66,7 @@
       }
     },
     "adHoc": {
-      "addPlaceholder": "Add Activity",
+      "addPlaceholder": "Add activity",
       "addButton": "Add",
       "markDone": "Mark as done",
       "markNotDone": "Mark as not done",
@@ -79,7 +81,7 @@
   "card": {
     "noDescription": "No description provided",
     "due": "Due: {{date}}",
-    "recurringEvent": "Recurring Event",
+    "recurringEvent": "Recurring event",
     "unread": "Unread",
     "noMessage": "No message",
     "estimatedHours": "Est: {{hours}}h",
@@ -94,29 +96,25 @@
     "userNotAuthenticated": "User not authenticated",
     "scheduleEntryNotFound": "Schedule entry not found",
     "timeEntryNotFound": "Time entry not found",
-    "unknownWorkItem": "Unknown Work Item",
-    "timeEntryDetailsTitle": "Time Entry Details",
+    "unknownWorkItem": "Unknown work item",
+    "timeEntryDetailsTitle": "Time entry details",
     "errorLoadingTimeEntry": "Error loading time entry",
-    "workflowTaskTitle": "Workflow Task",
+    "workflowTaskTitle": "Workflow task",
     "noAdditionalDetails": "No additional details available.",
     "failedToLoadDocument": "Failed to load document content",
     "notificationNotFound": "Notification not found",
     "failedToLoadTicket": "Failed to load ticket details",
     "failedToLoadTask": "Failed to load task details",
-    "unsupportedTitle": "Unsupported Activity Type",
+    "unsupportedTitle": "Unsupported activity type",
     "unsupportedDescription": "This activity type ({{activityType}}) is not supported in the detail viewer.",
     "saveDocumentSuccess": "Document saved successfully",
     "saveDocumentError": "Failed to save document",
     "timeEntryUpdatedSuccess": "Time entry updated successfully",
     "timeEntryUpdatedError": "Failed to update time entry",
-    "backToNotification": "Back to Notification",
-    "documentTitleEdit": "Edit Document",
-    "documentTitleViewer": "Document Viewer",
+    "documentTitleEdit": "Edit document",
+    "documentTitleViewer": "Document viewer",
     "actions": {
-      "edit": "Edit",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving..."
+      "edit": "Edit"
     },
     "menu": {
       "openMenu": "Open menu",
@@ -157,11 +155,12 @@
     "hardware": "Hardware",
     "contact": "Contact",
     "linkedQuotes": "Linked quotes",
-    "openOpportunity": "Open Opportunity",
-    "opportunityNotFound": "Opportunity not found."
+    "openOpportunity": "Open opportunity",
+    "opportunityNotFound": "Opportunity not found.",
+    "scheduleEntrySearchTruncated": "Schedule results are incomplete. Open the schedule to find this entry."
   },
   "groupedView": {
-    "addGroup": "Add Group",
+    "addGroup": "Add group",
     "groupNamePlaceholder": "Group name",
     "ariaLabels": {
       "dragToReorder": "Drag to reorder",
@@ -179,7 +178,7 @@
       "title": "Title",
       "status": "Status",
       "priority": "Priority",
-      "dueDate": "Due Date"
+      "dueDate": "Due date"
     },
     "defaultBadge": "Default",
     "defaultBadgeHint": "Activities you haven't placed in a group appear here, including newly assigned work.",
@@ -199,13 +198,13 @@
   },
   "sections": {
     "projects": {
-      "title": "Project Tasks",
+      "title": "Project tasks",
       "actions": {
         "refresh": "Refresh",
-        "viewAll": "View All"
+        "viewAll": "View all"
       },
       "ariaLabels": {
-        "refresh": "Refresh Project Tasks"
+        "refresh": "Refresh project tasks"
       },
       "states": {
         "loading": "Loading project activities...",
@@ -219,10 +218,10 @@
       "title": "Tickets",
       "actions": {
         "refresh": "Refresh",
-        "viewAll": "View All"
+        "viewAll": "View all"
       },
       "ariaLabels": {
-        "refresh": "Refresh Tickets"
+        "refresh": "Refresh tickets"
       },
       "states": {
         "loading": "Loading ticket activities...",
@@ -233,14 +232,14 @@
       }
     },
     "workflowTasks": {
-      "title": "Workflow Tasks",
-      "drawerTitle": "Workflow Tasks",
+      "title": "Workflow tasks",
+      "drawerTitle": "Workflow tasks",
       "actions": {
         "refresh": "Refresh",
-        "viewAll": "View All"
+        "viewAll": "View all"
       },
       "ariaLabels": {
-        "refresh": "Refresh Workflow Tasks"
+        "refresh": "Refresh workflow tasks"
       },
       "states": {
         "loading": "Loading workflow task activities...",
@@ -256,8 +255,8 @@
         "sortBy": "Sort by:",
         "sortOptions": {
           "priority": "Priority",
-          "dueDate": "Due Date",
-          "createdAt": "Created Date",
+          "dueDate": "Due date",
+          "createdAt": "Created date",
           "title": "Title"
         },
         "ascending": "Ascending",
@@ -275,7 +274,7 @@
       "title": "Schedule",
       "actions": {
         "refresh": "Refresh",
-        "viewAll": "View All"
+        "viewAll": "View all"
       },
       "states": {
         "loading": "Loading schedule activities...",
@@ -292,10 +291,10 @@
       "actions": {
         "refresh": "Refresh",
         "reset": "Reset",
-        "viewAll": "View All"
+        "viewAll": "View all"
       },
       "ariaLabels": {
-        "refresh": "Refresh Notifications"
+        "refresh": "Refresh notifications"
       },
       "tabs": {
         "unread": "Unread",
@@ -312,22 +311,22 @@
       "filterDialog": {
         "fields": {
           "category": "Category",
-          "categoryPlaceholder": "Select Category...",
-          "allCategories": "All Categories",
+          "categoryPlaceholder": "Select category...",
+          "allCategories": "All categories",
           "categories": {
             "tickets": "Tickets",
             "projects": "Projects",
             "invoices": "Invoices",
             "system": "System"
           },
-          "dateRange": "Date Range"
+          "dateRange": "Date range"
         }
       },
       "priority": {
         "label": "Priority",
         "all": "All",
-        "allPriorities": "All Priorities",
-        "placeholder": "Select Priority...",
+        "allPriorities": "All priorities",
+        "placeholder": "Select priority...",
         "high": "High",
         "normal": "Normal",
         "low": "Low"
@@ -353,7 +352,7 @@
       "tasks": "Tasks:",
       "priority": "Priority",
       "search": "Search",
-      "dueDate": "Due Date",
+      "dueDate": "Due date",
       "showClosed": "Show closed",
       "client": "Client",
       "dueDateShort": "Due",
@@ -366,21 +365,21 @@
     },
     "activityTypeOptions": {
       "schedule": "Schedule",
-      "projectTask": "Project Tasks",
+      "projectTask": "Project tasks",
       "ticket": "Tickets",
-      "workflowTask": "Workflow Tasks"
+      "workflowTask": "Workflow tasks"
     },
     "placeholders": {
-      "allBoards": "All Boards",
-      "allStatuses": "All Statuses",
-      "allProjects": "All Projects",
-      "allPriorities": "All Priorities",
-      "selectPriority": "Select Priority...",
+      "allBoards": "All boards",
+      "allStatuses": "All statuses",
+      "allProjects": "All projects",
+      "allPriorities": "All priorities",
+      "selectPriority": "Select priority...",
       "search": "Search activities...",
       "searchBoards": "Search boards...",
       "searchStatuses": "Search statuses...",
       "searchProjects": "Search projects...",
-      "allClients": "All Clients",
+      "allClients": "All clients",
       "fromDateShort": "From",
       "projectTaskTags": "Filter task tags...",
       "ticketTags": "Filter ticket tags...",

@@ -1,8 +1,13 @@
 import { AMP_PRICE_ERROR_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
 import type { CsvConversionDiagnostic, EntityRowsInput, StreamingEntityRowsInput } from './engine';
-import { isPriceBookTarget, priceColumnCurrency } from './mapping';
+import {
+  describePriceBookMonetaryDestinations,
+  isPriceBookTarget,
+  priceColumnCurrency,
+  type PriceBookMonetaryDestination,
+} from './mapping';
 import type { StreamingSheet } from './parse';
-import { normalizeCurrencyCode, parseMoneyToMinorUnits } from './values';
+import { normalizeCurrencyCode, normalizeDateOnly, parseMoneyToMinorUnits } from './values';
 
 /**
  * Expands one price book spreadsheet into the AMP entity streams the existing
@@ -25,6 +30,44 @@ export interface PriceBookExpandOptions {
   defaultCurrency?: string;
   /** Receives warnings carrying original row numbers. */
   diagnostics?: CsvConversionDiagnostic[];
+  /** Enable marketplace extended targets (wholesale cost, suggested retail reference, supplier offer metadata). */
+  includeMarketplace?: boolean;
+}
+
+export interface MarketplaceSpreadsheetSellPriceCell {
+  header: string;
+  currency: string | null;
+  amountText: string;
+  error: string | null;
+}
+
+export interface MarketplaceSpreadsheetRow {
+  sourceRow: number;
+  itemRef: string | null;
+  sku: string | null;
+  name: string | null;
+  vendorName: string | null;
+  offerCode: string | null;
+  offerName: string | null;
+  billingTerm: string | null;
+  commitmentTerm: string | null;
+  unitOfMeasure: string | null;
+  effectiveDate: string | null;
+  effectiveDateError: string | null;
+  wholesaleCost: string | null;
+  wholesaleCostRaw: string | null;
+  wholesaleCostError: string | null;
+  wholesaleCurrency: string | null;
+  wholesaleCurrencyError: string | null;
+  suggestedRetail: string | null;
+  suggestedRetailRaw: string | null;
+  suggestedRetailCurrency: string | null;
+  sellPrices: MarketplaceSpreadsheetSellPriceCell[];
+}
+
+export interface MarketplaceSpreadsheetExtraction {
+  monetaryDestinations: PriceBookMonetaryDestination[];
+  rows: MarketplaceSpreadsheetRow[];
 }
 
 const SOURCE_ID = '__source_id';
@@ -80,7 +123,7 @@ export function expandPriceBookSheet(
   const { label, defaultCurrency, diagnostics } = options;
   const targetHeaders = new Map<string, string[]>();
   for (const [header, target] of Object.entries(mapping)) {
-    if (!isPriceBookTarget(target)) {
+    if (!isPriceBookTarget(target, { includeMarketplace: options.includeMarketplace })) {
       throw new Error(`${label}: mapping target "${target}" is not a price book column.`);
     }
     if (!sheet.headers.includes(header)) {
@@ -336,4 +379,185 @@ export async function* streamPriceBookInputs(
       }
     } } };
   }
+}
+
+const EXACT_DECIMAL_PATTERN = /^([+-]?)(\d+)(?:\.(\d+))?$/;
+
+/**
+ * Parses a decimal money cell for exact `numeric(20, 6)` wholesale/reference
+ * storage without float drift. Strips common leading currency glyphs and
+ * thousands separators only when unambiguous.
+ */
+function parseExactNonNegativeDecimal6(
+  raw: string
+): { ok: true; decimal: string } | { ok: false; reason: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false, reason: 'empty' };
+  const stripped = trimmed
+    .replace(/^(?:[$€£¥]|US\$|CA\$|A\$)\s*/i, '')
+    .replace(/,/g, '')
+    .trim();
+  const match = EXACT_DECIMAL_PATTERN.exec(stripped);
+  if (!match) return { ok: false, reason: 'invalid' };
+  const sign = match[1];
+  const rawInt = match[2].replace(/^0+(?=\d)/, '');
+  const rawFrac = match[3] ?? '';
+  if (rawInt.length > 14) return { ok: false, reason: 'overflow' };
+  if (rawFrac.length > 6) return { ok: false, reason: 'precision' };
+  const isZero = rawInt === '0' && /^0*$/.test(rawFrac);
+  if (sign === '-' && !isZero) return { ok: false, reason: 'negative' };
+  return { ok: true, decimal: `${rawInt}.${rawFrac.padEnd(6, '0')}` };
+}
+
+/**
+ * Extracts marketplace wholesale cost, suggested retail (MSRP reference-only),
+ * and MSP sell price rows alongside supplier offer identity/terms from a sheet.
+ * Suggested retail values are strictly preserved as reference metadata and are
+ * NEVER emitted as MSP sell prices.
+ */
+export function extractMarketplacePriceBookRows(
+  sheet: { headers: string[]; rows: Array<Record<string, string>> },
+  mapping: Record<string, string>,
+  options: { defaultCurrency?: string; defaultEffectiveDate?: string } = {}
+): MarketplaceSpreadsheetExtraction {
+  const targetHeaders = new Map<string, string[]>();
+  for (const [header, target] of Object.entries(mapping)) {
+    if (!isPriceBookTarget(target, { includeMarketplace: true })) {
+      throw new Error(`Mapping target "${target}" is not a valid marketplace price book column.`);
+    }
+    if (!sheet.headers.includes(header)) {
+      throw new Error(`Mapped source column "${header}" is not present in the file header.`);
+    }
+    targetHeaders.set(target, [...(targetHeaders.get(target) ?? []), header]);
+  }
+
+  const priceTargets = [...targetHeaders.keys()].filter((target) => priceColumnCurrency(target) !== null);
+  const rows: MarketplaceSpreadsheetRow[] = [];
+
+  sheet.rows.forEach((row, index) => {
+    const sourceRow = index + 1;
+    const cell = (target: string): string | null => {
+      for (const header of targetHeaders.get(target) ?? []) {
+        const value = row[header];
+        if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+      }
+      return null;
+    };
+
+    const rowCurrencyRaw = cell('currency');
+    const rowCurrency = rowCurrencyRaw ? normalizeCurrencyCode(rowCurrencyRaw) ?? null : null;
+
+    // Wholesale / buy cost (supports both explicit `wholesale_cost` and legacy `cost`)
+    const wholesaleCostRaw = cell('wholesale_cost') ?? cell('cost');
+    const wholesaleCurrencyRaw = cell('wholesale_currency') ?? cell('cost_currency') ?? rowCurrencyRaw;
+    let wholesaleCost: string | null = null;
+    let wholesaleCostError: string | null = null;
+    let wholesaleCurrency: string | null = null;
+    let wholesaleCurrencyError: string | null = null;
+
+    if (wholesaleCostRaw !== null) {
+      const parsed = parseExactNonNegativeDecimal6(wholesaleCostRaw);
+      if (parsed.ok) {
+        wholesaleCost = parsed.decimal;
+      } else {
+        wholesaleCostError = 'reason' in parsed ? parsed.reason : 'invalid_amount';
+      }
+      if (wholesaleCurrencyRaw) {
+        const normalized = normalizeCurrencyCode(wholesaleCurrencyRaw);
+        if (normalized) wholesaleCurrency = normalized;
+        else wholesaleCurrencyError = 'currency_unsupported';
+      } else if (options.defaultCurrency) {
+        wholesaleCurrency = normalizeCurrencyCode(options.defaultCurrency) ?? null;
+        if (!wholesaleCurrency) wholesaleCurrencyError = 'currency_unsupported';
+      } else {
+        wholesaleCurrencyError = 'currency_unresolved';
+      }
+    }
+
+    // Suggested retail (MSRP) — reference only, NEVER published as MSP sell price
+    const suggestedRetailRaw = cell('suggested_retail');
+    const suggestedRetailCurrencyRaw = cell('suggested_retail_currency') ?? rowCurrencyRaw;
+    let suggestedRetail: string | null = null;
+    let suggestedRetailCurrency: string | null = null;
+    if (suggestedRetailRaw !== null) {
+      const parsed = parseExactNonNegativeDecimal6(suggestedRetailRaw);
+      if (parsed.ok) suggestedRetail = parsed.decimal;
+      if (suggestedRetailCurrencyRaw) {
+        suggestedRetailCurrency = normalizeCurrencyCode(suggestedRetailCurrencyRaw) ?? null;
+      } else if (options.defaultCurrency) {
+        suggestedRetailCurrency = normalizeCurrencyCode(options.defaultCurrency) ?? null;
+      }
+    }
+
+    // Effective date
+    const rawDate = cell('cost_effective_date');
+    let effectiveDate: string | null = options.defaultEffectiveDate ?? null;
+    let effectiveDateError: string | null = null;
+    if (rawDate !== null) {
+      const normalized = normalizeDateOnly(rawDate);
+      if (normalized) effectiveDate = normalized;
+      else {
+        effectiveDate = null;
+        effectiveDateError = 'invalid_date';
+      }
+    }
+
+    // MSP sell prices (strictly from `price` / `price:<CCY>`, NEVER from `suggested_retail`)
+    const sellPrices: MarketplaceSpreadsheetSellPriceCell[] = [];
+    for (const header of targetHeaders.get('price') ?? []) {
+      const text = row[header]?.trim();
+      if (!text) continue;
+      const currency = rowCurrency ?? (options.defaultCurrency ? normalizeCurrencyCode(options.defaultCurrency) ?? null : null);
+      let error: string | null = null;
+      if (rowCurrencyRaw && !rowCurrency) error = 'currency_unsupported';
+      else if (!currency) error = 'currency_unresolved';
+      else {
+        const parsed = parseMoneyToMinorUnits(text, currency);
+        if (!parsed.ok && 'reason' in parsed) error = parsed.reason;
+      }
+      sellPrices.push({ header, currency, amountText: text, error });
+    }
+    for (const target of priceTargets) {
+      const currency = priceColumnCurrency(target);
+      for (const header of targetHeaders.get(target) ?? []) {
+        const text = row[header]?.trim();
+        if (!text) continue;
+        let error: string | null = null;
+        if (currency) {
+          const parsed = parseMoneyToMinorUnits(text, currency);
+          if (!parsed.ok && 'reason' in parsed) error = parsed.reason;
+        }
+        sellPrices.push({ header, currency, amountText: text, error });
+      }
+    }
+
+    rows.push({
+      sourceRow,
+      itemRef: cell('item_ref'),
+      sku: cell('sku'),
+      name: cell('name'),
+      vendorName: cell('supplier_vendor'),
+      offerCode: cell('supplier_offer_code'),
+      offerName: cell('supplier_offer_name'),
+      billingTerm: cell('billing_term'),
+      commitmentTerm: cell('commitment_term'),
+      unitOfMeasure: cell('unit_of_measure'),
+      effectiveDate,
+      effectiveDateError,
+      wholesaleCost,
+      wholesaleCostRaw,
+      wholesaleCostError,
+      wholesaleCurrency,
+      wholesaleCurrencyError,
+      suggestedRetail,
+      suggestedRetailRaw,
+      suggestedRetailCurrency,
+      sellPrices,
+    });
+  });
+
+  return {
+    monetaryDestinations: describePriceBookMonetaryDestinations(mapping),
+    rows,
+  };
 }

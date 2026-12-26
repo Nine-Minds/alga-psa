@@ -296,6 +296,28 @@ describe('StopwatchApiService and legacy tracking adapters (real DB)', () => {
       expect(time_entry.notes).toBe('override');
     });
 
+    it('log and stop-tracking store the instant of a time sent with an offset and any fractional precision', async () => {
+      // 1 fractional digit: valid for the request schema, refused by the save path unless canonicalised first.
+      const eastern = (at: Date) => new Date(at.getTime() - 4 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, '.0-04:00');
+      const minute = (at: Date) => new Date(Math.floor(at.getTime() / 60_000) * 60_000);
+      const start = minute(new Date(Date.now() - 2 * 3_600_000));
+      const end = new Date(start.getTime() + 90 * 60_000);
+
+      const a = await userWithSheet('api-log-offset');
+      const logged = await asTenant(() => stopwatch.start({ work_item_type: 'ticket', work_item_id: bucket.ticketId, service_id: bucket.serviceId }, a.ctx));
+      const { time_entry } = await asTenant(() => stopwatch.log(logged.session_id, { start_time: eastern(start), end_time: eastern(end) }, a.ctx));
+      expect(new Date(time_entry.start_time as string).toISOString()).toBe(start.toISOString());
+      expect(new Date(time_entry.end_time as string).toISOString()).toBe(end.toISOString());
+
+      const b = await userWithSheet('legacy-stop-offset');
+      const tracked = await asTenant(() => timeEntries.startTimeTracking({
+        work_item_id: bucket.ticketId, work_item_type: 'ticket', service_id: bucket.serviceId,
+      } as any, b.ctx));
+      const stopAt = minute(new Date(Date.now() + 10 * 60_000));
+      const entry = await asTenant(() => timeEntries.stopTimeTracking(tracked.session_id, { end_time: eastern(stopAt) } as any, b.ctx));
+      expect(new Date(entry.end_time).toISOString()).toBe(stopAt.toISOString());
+    });
+
     it('log on a locked sheet is a 409 and the session stays open and loggable', async () => {
       const { ctx, userId, sheetId } = await userWithSheet('api-locked', 'SUBMITTED');
       const started = await asTenant(() => stopwatch.start({ work_item_type: 'ticket', work_item_id: bucket.ticketId, service_id: bucket.serviceId }, ctx));

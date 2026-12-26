@@ -201,7 +201,7 @@ describe('HourlyServicesStep alternate frequency control', () => {
         updateData={mocks.updateData}
       />,
     );
-    expect(screen.getByText(/Alternate Billing Frequency:/).parentElement?.textContent).toContain('monthly');
+    expect(screen.getByText(/Alternate billing frequency:/).parentElement?.textContent).toContain('monthly');
   });
 
   it('clearing the control drops the line frequency too', () => {

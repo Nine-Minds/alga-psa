@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readChangedFiles } from './lib/integration-selection.mjs';
 import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
-import { changedFunctions, importDistances } from './lib/impact-graph.mjs';
-import { rankTests, scoreWithJev, strategies } from './lib/impact-ranking.mjs';
+import { changedFunctions, buildImportGraph } from './lib/impact-graph.mjs';
+import { changedDirectories } from './lib/impact-inputs.mjs';
+import { rankTests, strategies } from './lib/impact-ranking.mjs';
 import { evaluate, nextState, observe, shardInventory } from './lib/impact-evidence.mjs';
 
 export function readBaseline(root, file, base, revision) {
@@ -23,25 +24,40 @@ export function readBaseline(root, file, base, revision) {
   return prior;
 }
 
-export async function predict({ root, tests, durations, base, changed, prior, fraction, client }) {
-  const fallback = changed === null ? 'missing diff' : changed.find(file =>
+export async function predict({ root, tests, durations, base, changed, prior, fraction, minimum, requireBaseline = false }) {
+  const fallback = requireBaseline && !prior ? 'missing runtime map' : changed === null ? 'missing diff' : changed.find(file =>
     /(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|vitest[^/]*|nx\.json)$|^server\/src\/test\/setup[./]/.test(file));
   const files = changed ?? [];
   const names = fallback ? new Map() : changedFunctions(root, base, files);
-  const distances = fallback ? new Map() : importDistances(root, tests, files);
-  const rows = rankTests({ tests, changed: files, names, distances, prior, durations });
-  const models = client && !fallback ? await scoreWithJev(client, files, names, rows) : [];
-  const plans = strategies(rows, fraction, fallback);
-  if (prior) {
-    plans.runtime = rows.filter(row => fallback || row.changed || row.loaded).map(row => row.test);
-    plans.union = rows.filter(row => fallback || row.changed || row.loaded || row.distance).map(row => row.test);
+  const distances = fallback ? new Map() : buildImportGraph(root, tests)(files);
+  const directories = prior?.inputs && !fallback ? changedDirectories(root, base, files) : new Set();
+  return planImpact({ tests, durations, changed, prior, fraction, minimum, requireBaseline, names, distances, directories, fallback });
+}
+
+export async function planImpact({ tests, durations, changed, prior, fraction, minimum, requireBaseline, names, distances, directories, fallback }) {
+  const files = changed ?? [];
+  const rows = rankTests({ tests, changed: files, names, distances, directories, prior, durations });
+  if (requireBaseline && prior) {
+    for (const row of rows) {
+      row.unobserved = !Object.hasOwn(prior.hits, row.test) || !Object.hasOwn(prior.inputs, row.test);
+    }
   }
-  return { fallback: fallback ?? null, baseline: prior?.revision ?? null, changed, fraction, models, plans, rows };
+  const plans = strategies(rows, fraction, fallback, minimum);
+  if (prior) {
+    // Preserve the historical plan name in longitudinal comparisons.
+    plans.runtimeFloor = plans.combined;
+    plans.runtime = rows.filter(row => fallback || row.changed || row.loaded).map(row => row.test);
+    if (prior.inputs && Object.keys(prior.inputs).length) {
+      plans.inputs = rows.filter(row => fallback || row.changed || row.input).map(row => row.test);
+    }
+    plans.union = rows.filter(row => fallback || row.changed || row.loaded || row.input || row.distance).map(row => row.test);
+  }
+  return { fallback: fallback ?? null, baseline: prior?.revision ?? null, changed, fraction, plans, rows };
 }
 
 function summarize(report) {
-  const lines = ['### Server unit test selection (shadow)', '',
-    'All required checks are unchanged. ' + (report.fallback ? 'Full selection due to diff or configuration.' :
+  const lines = ['### Server unit selection preview', '',
+    (report.fallback ? 'Full selection due to diff or configuration.' :
       report.baseline ? 'Prior runtime map available.' : 'Cold start without a prior runtime map.'), '',
     '| Strategy | Files | Observed worker time retained | Caught a failing file |',
     '| --- | ---: | ---: | --- |'];
@@ -59,7 +75,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     base: { type: 'string' }, state: { type: 'string' }, shards: { type: 'string' },
     output: { type: 'string', default: 'test-results/test-impact' },
-    fraction: { type: 'string', default: '0.2' }, jev: { type: 'boolean' },
+    fraction: { type: 'string', default: '0.2' },
   } });
   const root = process.cwd();
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
@@ -68,25 +84,22 @@ async function main() {
   const prior = readBaseline(root, values.state, base, revision);
   const durations = readServerUnitDurations(root)?.durationsMs ?? {};
   const inventory = values.shards && shardInventory(values.shards);
+  if (inventory?.shards.some(dir => JSON.parse(readFileSync(path.join(dir, 'evidence.json'), 'utf8')).selection?.mode === 'impact')) {
+    throw new Error('A partial run requires its frozen plan. Use server-unit-impact.mjs observe.');
+  }
   // Local previews can use the last recorded inventory without installing or
   // running the application. CI always uses the actual collected file list.
   const tests = inventory?.tests ?? Object.keys(durations).filter(file => existsSync(file));
   if (!tests.length) throw new Error('No server unit inventory');
-  let client;
-  if (values.jev) {
-    if (process.env.GITHUB_ACTIONS || !process.env.TYPESAFE_API_KEY) throw new Error('--jev requires a local TYPESAFE_API_KEY');
-    const { TypeSafeClient } = await import('@typesafe-ai/sdk');
-    client = new TypeSafeClient({ apiKey: process.env.TYPESAFE_API_KEY, timeout: 20000, retry: { maxRetries: 0 } });
-  }
   const report = { version: 1, revision, base, inventory: inventory ? 'collected' : 'duration sample',
-    ...await predict({ root, tests, durations, base, changed, prior, fraction: Number(values.fraction), client }) };
+    ...await predict({ root, tests, durations, base, changed, prior, fraction: Number(values.fraction) }) };
   mkdirSync(values.output, { recursive: true });
   const save = (name, data) => writeFileSync(path.join(values.output, name + '.json'), JSON.stringify(data) + '\n');
   save('prediction', report);
   if (inventory) {
     const observed = observe(root, revision, inventory);
     report.observation = evaluate(report.plans, observed);
-    save('observation', { revision, base, baseline: report.baseline, fallback: report.fallback, ...report.observation });
+    save('observation', { revision, base, durations: observed.durations, baseline: report.baseline, fallback: report.fallback, ...report.observation });
     save('state', nextState({ revision, changed, prior }, observed));
   }
   const summary = summarize(report);

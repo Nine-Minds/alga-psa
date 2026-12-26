@@ -209,7 +209,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Upload className="h-5 w-5" />
-          {t('integrations.csv.taxImport.qbo.title', { defaultValue: 'Import Tax from QuickBooks CSV' })}
+          {t('integrations.csv.taxImport.qbo.title', { defaultValue: 'Import tax from QuickBooks CSV' })}
         </CardTitle>
         <CardDescription>
           {t('integrations.csv.taxImport.qbo.description', { defaultValue: 'Import tax amounts from a QuickBooks tax report CSV file.' })}
@@ -260,7 +260,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
         <div>
           <StringDateRangePicker
             id="csv-tax-import-date-range"
-            label={t('integrations.csv.taxImport.fields.dateRangeRequired', { defaultValue: 'Date Range (required)' })}
+            label={t('integrations.csv.taxImport.fields.dateRangeRequired', { defaultValue: 'Date range (required)' })}
             value={dateRange}
             onChange={setDateRange}
           />
@@ -271,7 +271,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
 
         {/* File Upload */}
         <div className="space-y-2">
-          <Label>{t('integrations.csv.taxImport.fields.csvFile', { defaultValue: 'CSV File' })}</Label>
+          <Label>{t('integrations.csv.taxImport.fields.csvFile', { defaultValue: 'CSV file' })}</Label>
           <div
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
@@ -357,7 +357,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
             ) : (
               <>
                 <Upload className="h-4 w-4 mr-2" />
-                {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import Tax Data' })}
+                {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}
           </Button>

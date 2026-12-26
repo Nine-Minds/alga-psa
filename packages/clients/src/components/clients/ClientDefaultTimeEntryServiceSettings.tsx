@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import toast from 'react-hot-toast';
 import {
@@ -8,22 +7,24 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync,
-  getServicesAsync,
-} from '../../lib/billingHelpers';
+import { getServicesAsync } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from '../../lib/clientContractLineSettingsClient';
 
 interface ClientDefaultTimeEntryServiceSettingsProps {
   clientId: string;
+  initialSettings?: any | null;
+  initialServices?: Awaited<ReturnType<typeof getServicesAsync>>;
 }
 
 /**
  * Per-client default service for new ticket time entries. Clearing the select
  * reverts the client to the tenant default.
  */
-const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServiceSettingsProps> = ({ clientId }) => {
+const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServiceSettingsProps> = ({ clientId, initialSettings, initialServices }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
+  const initialServicesRef = React.useRef(initialServices);
   const [serviceId, setServiceId] = useState<string>('');
   const [options, setOptions] = useState<Array<{ value: string; label: string }>>([]);
   // No control may be interactive before the async loads settle: a pre-load
@@ -43,8 +44,8 @@ const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServ
       setLoadState('loading');
       try {
         const [clientSettings, servicesResult] = await Promise.all([
-          getClientContractLineSettingsAsync(clientId),
-          getServicesAsync(1, 999, { item_kind: 'service', is_active: true, billing_method: 'hourly' }),
+          consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId)),
+          consumeInitial(initialServicesRef, () => getServicesAsync(1, 999, { item_kind: 'service', is_active: true, billing_method: 'hourly' })),
         ]);
         if (cancelled) return;
 
@@ -101,9 +102,9 @@ const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServ
 
   return (
     <div className="mt-6">
-      <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+      <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
         {t('clientDefaultTimeEntryServiceSettings.title', { defaultValue: 'Default time-entry service' })}
-      </Text>
+      </div>
       {loadState === 'ready' ? (
         <div className="space-y-2">
           <CustomSelect

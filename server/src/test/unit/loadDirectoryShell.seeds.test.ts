@@ -32,6 +32,7 @@ vi.mock('@alga-psa/integrations/actions', () => ({ getIntegrationHealthAlerts: v
 vi.mock('@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions', () => ({ getNotificationsAction: mocks.notifications }));
 
 import { loadDirectoryShell } from '@/lib/loadDirectoryShell';
+import { MSP_SUBMIT_PERMISSION_KEYS } from '@/lib/service-requests/mspSubmitPermissions';
 
 beforeEach(() => {
   mocks.enterprise.value = true;
@@ -92,4 +93,23 @@ it('makes no call-link read on Community', async () => {
   const shell = loadDirectoryShell('u1', 't1', Promise.resolve(false));
   expect(shell.callLinkState).toBeNull();
   expect(mocks.callLink).not.toHaveBeenCalled();
+});
+
+it('includes MSP_SUBMIT_PERMISSION_KEYS in shell permissions so QuickCreateMenu reuses the seed', async () => {
+  const shell = loadDirectoryShell('u1', 't1', Promise.resolve(false));
+  for (const key of MSP_SUBMIT_PERMISSION_KEYS) {
+    expect(shell.permissions.keys).toContain(key);
+  }
+  expect(mocks.grants).toHaveBeenCalledWith(expect.arrayContaining([...MSP_SUBMIT_PERMISSION_KEYS]));
+  await expect(shell.permissions.granted).resolves.toEqual(['ticket:create', 'workflow:admin']);
+  await expect(shell.coManagedPurchase).resolves.toBe(false);
+});
+
+it('streams the shell seed across non-onboarding MSP routes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const layoutSource = readFileSync(join(process.cwd(), 'src/app/msp/layout.tsx'), 'utf8');
+
+  expect(layoutSource).toContain("pathname !== '/msp/onboarding' && (pathname === '/msp' || pathname.startsWith('/msp/'))");
+  expect(layoutSource).toContain("productCode !== 'algadesk' && productCode !== 'co_managed'");
 });

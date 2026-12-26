@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Falha ao carregar artigos",
       "createError": "Falha ao criar o artigo",
-      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível."
+      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível.",
+      "categoryLoadError": "Falha ao carregar categorias"
     },
     "newArticleTitle": "Novo artigo"
   },
@@ -135,17 +136,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artigo sem título",
-      "back": "Voltar"
+      "untitled": "Artigo sem título"
     },
     "actions": {
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
       "archive": "Arquivo",
       "delete": "Excluir permanentemente",
-      "saveMetadata": "Salvar metadados",
-      "saving": "Salvando...",
-      "saveContent": "Salvar"
+      "saveMetadata": "Salvar metadados"
     },
     "feedback": {
       "permissionDenied": "Permissão negada",
@@ -160,7 +158,10 @@
       "submitForReviewSuccess": "Artigo enviado para revisão",
       "archiveSuccess": "Artigo arquivado",
       "deleteError": "Falha ao excluir o artigo",
-      "deleteSuccess": "Artigo excluído permanentemente"
+      "deleteSuccess": "Artigo excluído permanentemente",
+      "snapshotSyncFailed": "Falha na sincronização do snapshot",
+      "contentSaveSuccess": "Conteúdo do artigo salvo",
+      "contentSaveError": "Falha ao salvar o conteúdo do artigo"
     },
     "dialogs": {
       "delete": {
@@ -190,7 +191,7 @@
         "articleType": "Tipo de artigo",
         "audience": "Público",
         "category": "Categoria",
-        "reviewCycle": "Ciclo de Revisão",
+        "reviewCycle": "Ciclo de revisão",
         "nextReview": "Próxima revisão",
         "noCategory": "Nenhuma categoria",
         "clientScope": "Visível para",

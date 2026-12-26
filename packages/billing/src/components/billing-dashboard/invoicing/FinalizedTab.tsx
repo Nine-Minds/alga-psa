@@ -1,5 +1,6 @@
 'use client'
 
+import { invoiceDisplayStatus } from '@alga-psa/shared/billingClients/invoiceDisplayStatus';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
@@ -44,6 +45,7 @@ import {
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { InvoiceSyncBadge } from '../../invoices/InvoiceSyncBadge';
 import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
+import { InvoiceSyncColumnHeader } from '../../invoices/InvoiceSyncColumnHeader';
 import { getInvoiceAutopayContexts } from '@alga-psa/billing/actions/paymentActions';
 
 interface FinalizedTabProps {
@@ -460,7 +462,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       ),
     },
     {
-      title: t('finalizedTab.columns.invoiceNumber', { defaultValue: 'Invoice Number' }),
+      title: t('finalizedTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
     },
     {
@@ -475,7 +477,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
 	      render: (value, record) => formatCurrencyFromMinorUnits(Number(value), locale, record.currencyCode || 'USD'),
 	    },
     {
-      title: t('finalizedTab.columns.finalizedDate', { defaultValue: 'Finalized Date' }),
+      title: t('finalizedTab.columns.finalizedDate', { defaultValue: 'Finalized date' }),
       dataIndex: 'finalized_at',
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
@@ -484,15 +486,21 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       id: 'finalized_status',
       dataIndex: 'status',
       sortable: false,
-      // The real invoice status, not a hard-coded "Finalized": a Stripe- or
-      // manually-paid invoice has to read as Paid here, otherwise the MSP
-      // concludes nothing synced (alga-2026-0003329).
       render: (_: unknown, record: DbInvoiceViewModel) => (
-        <Badge variant={invoiceStatusBadgeVariant(record.status)}>
-          {record.status
-            ? formatInvoiceStatus(record.status)
-            : t('finalizedTab.status.finalized', { defaultValue: 'Finalized' })}
-        </Badge>
+        invoiceDisplayStatus(record) === 'voided' ? (
+          <Badge variant="secondary">
+            {t('finalizedTab.status.voided', { defaultValue: 'Voided' })}
+          </Badge>
+        ) : (
+          // The real invoice status, not a hard-coded "Finalized": a Stripe- or
+          // manually-paid invoice has to read as Paid here, otherwise the MSP
+          // concludes nothing synced (alga-2026-0003329).
+          <Badge variant={invoiceStatusBadgeVariant(record.status)}>
+            {record.status
+              ? formatInvoiceStatus(record.status)
+              : t('finalizedTab.status.finalized', { defaultValue: 'Finalized' })}
+          </Badge>
+        )
       ),
     },
     {
@@ -505,7 +513,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       },
     },
     ...(syncHidden ? [] : [{
-      title: t('finalizedTab.columns.quickbooks', { defaultValue: 'QuickBooks' }),
+      title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="finalizedTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
       sortable: false,
@@ -561,7 +569,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 className="flex items-center gap-2"
               >
                 <Mail className="h-4 w-4" />
-                {t('finalizedTab.actions.sendEmail', { defaultValue: 'Send Email' })}
+                {t('finalizedTab.actions.sendEmail', { defaultValue: 'Send email' })}
               </DropdownMenuItem>
               {canRecordPaymentForInvoice(record) && (
                 <DropdownMenuItem
@@ -570,7 +578,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                   className="flex items-center gap-2"
                 >
                   <Banknote className="h-4 w-4" />
-                  {t('finalizedTab.actions.recordPayment', { defaultValue: 'Record Payment' })}
+                  {t('finalizedTab.actions.recordPayment', { defaultValue: 'Record payment' })}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
@@ -641,13 +649,13 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
           },
           {
             id: 'email',
-            label: t('finalizedTab.actions.sendEmails', { defaultValue: 'Send Emails' }),
+            label: t('finalizedTab.actions.sendEmails', { defaultValue: 'Send emails' }),
             icon: <Mail className="h-4 w-4" />,
             onClick: handleBulkEmail,
           },
           {
             id: 'unfinalize',
-            label: t('finalizedTab.actions.unfinalizeSelected', { defaultValue: 'Unfinalize Selected' }),
+            label: t('finalizedTab.actions.unfinalizeSelected', { defaultValue: 'Unfinalize selected' }),
             icon: <RotateCcw className="h-4 w-4" />,
             onClick: () => { void handleBulkUnfinalize(); },
             destructive: true,
@@ -693,15 +701,15 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
           <div className="p-12 text-center">
             <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
-              {t('finalizedTab.empty.title', { defaultValue: 'No Finalized Invoices' })}
+              {t('finalizedTab.empty.title', { defaultValue: 'No finalized invoices' })}
             </h3>
             <p className="text-muted-foreground mb-4">
               {t('finalizedTab.empty.description', {
-                defaultValue: "Finalized invoices will appear here once you've approved and finalized your drafts.",
+                defaultValue: "Finalize draft invoices to see them here.",
               })}
             </p>
             <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-2">
-              {t('finalizedTab.empty.viewDrafts', { defaultValue: 'View Drafts' })}
+              {t('finalizedTab.empty.viewDrafts', { defaultValue: 'View drafts' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>

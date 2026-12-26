@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { toast } from 'react-hot-toast'; // Import toast
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -139,16 +139,16 @@ const ContractLinesOverview: React.FC = () => {
 
   const contractLineColumns: ColumnDefinition<IContractLinePreset>[] = [
     {
-      title: t('overview.columns.contractLineName', { defaultValue: 'Contract Line Name' }),
+      title: t('overview.columns.contractLineName', { defaultValue: 'Contract line name' }),
       dataIndex: 'preset_name',
     },
     {
-      title: t('overview.columns.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      title: t('overview.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
       render: (value) => formatBillingFrequency(value),
     },
     {
-      title: t('overview.columns.contractLineType', { defaultValue: 'Contract Line Type' }),
+      title: t('overview.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
       render: (value) => formatContractLineType(value),
     },
@@ -207,12 +207,12 @@ const ContractLinesOverview: React.FC = () => {
   };
 
   return (
-    <Card size="2">
-      <Box p="4">
+    <Card>
+      <div className="p-4">
         <div className="flex justify-between items-center mb-4">
-          <Heading as="h3" size="4">
-            {t('overview.heading', { defaultValue: 'Contract Line Presets' })}
-          </Heading>
+          <h3 className="text-lg font-semibold">
+            {t('overview.heading', { defaultValue: 'Contract line presets' })}
+          </h3>
           <ContractLineDialog
             onPlanAdded={(newPresetId) => {
               if (newPresetId) {
@@ -225,7 +225,7 @@ const ContractLinesOverview: React.FC = () => {
             triggerButton={
               <Button id='add-contract-line-button'>
                 <Plus className="h-4 w-4 mr-2" />
-                {t('overview.actions.addContractLinePreset', { defaultValue: 'Add Contract Line Preset' })}
+                {t('overview.actions.addContractLinePreset', { defaultValue: 'Add contract line preset' })}
               </Button>
             }
             allServiceTypes={allServiceTypes} // Pass the fetched service types
@@ -308,7 +308,7 @@ const ContractLinesOverview: React.FC = () => {
             rowClassName={() => "cursor-pointer"}
           />
         )}
-      </Box>
+      </div>
     </Card>
   );
 };
