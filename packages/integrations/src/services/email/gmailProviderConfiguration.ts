@@ -1,11 +1,13 @@
-'use server'
-
+// Deliberately NOT a 'use server' module. Everything exported from a
+// 'use server' file becomes a client-invokable server action, and this function
+// has no auth guard: it acts for whatever tenant it is given. Callers authorize
+// first (or are trusted system jobs). Keep this file out of every 'use server'
+// barrel and package export.
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
-import { setupPubSub } from './setupPubSub';
-import { GmailWebhookService } from '../../services/email/GmailWebhookService';
+import { provisionGmailPubSub } from './gmailPubSubProvisioning';
+import { GmailWebhookService } from './GmailWebhookService';
 import type { GoogleEmailProviderConfig } from '../../components/email/types';
 import type { EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
-import { getGmailPubSubNames } from '../../utils/email/gmailPubSub';
 import { isActionableGoogleOAuthMessage } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
 const RECONCILE_FAILED_PREFIX = 'Gmail reconnected but';
@@ -72,6 +74,9 @@ export async function configureGmailProvider({
   let recoveringFromError = false;
   let savedHistoryId: string | null = null;
   let outageSince = new Date();
+  // Set when the id names no Google provider of this tenant: nothing is
+  // provisioned and no row is written.
+  let providerNotFound = false;
 
   try {
     await runWithTenant(tenant, async () => {
@@ -81,9 +86,14 @@ export async function configureGmailProvider({
       const { knex: boundaryKnex } = await createTenantKnex(tenant);
       const boundaryDb = tenantDb(boundaryKnex, tenant);
       const [boundaryProvider, boundaryGoogleConfig] = await Promise.all([
-        boundaryDb.table('email_providers').where({ id: providerId }).first('inbound_paused_at', 'inbound_pause_reason', 'status', 'last_sync_at', 'created_at'),
+        boundaryDb.table('email_providers').where({ id: providerId }).first('provider_type', 'inbound_paused_at', 'inbound_pause_reason', 'status', 'last_sync_at', 'created_at'),
         boundaryDb.table('google_email_provider_config').where({ email_provider_id: providerId }).first('history_id'),
       ]);
+      if (boundaryProvider?.provider_type !== 'google' || !boundaryGoogleConfig) {
+        providerNotFound = true;
+        result.error = `Gmail provider or config not found for provider ${providerId}`;
+        return;
+      }
       savedHistoryId = boundaryGoogleConfig?.history_id ? String(boundaryGoogleConfig.history_id) : null;
       pausedForAuthFailure = Boolean(
         boundaryProvider?.inbound_paused_at && boundaryProvider.inbound_pause_reason === 'auth_failure'
@@ -97,25 +107,15 @@ export async function configureGmailProvider({
       // Claiming a working watch without checking is what let broken Gmail
       // providers sit green for days; provisioning is idempotent, so the honest
       // answer costs a few API calls and nothing else.
-      const pubsubNames = await getGmailPubSubNames(tenant);
       console.log(`🔧 Configuring Gmail provider ${providerId} with Pub/Sub:`, {
         tenant,
         providerId,
         projectId,
-        topicName: pubsubNames.topicName,
-        subscriptionName: pubsubNames.subscriptionName,
-        webhookUrl: pubsubNames.webhookUrl,
         force
       });
       
       // Step 1: Set up Pub/Sub topic and subscription
-      await setupPubSub({
-        tenantId: tenant,
-        projectId,
-        topicName: pubsubNames.topicName,
-        subscriptionName: pubsubNames.subscriptionName,
-        webhookUrl: pubsubNames.webhookUrl
-      });
+      const pubsubNames = await provisionGmailPubSub({ tenant, projectId });
       
       console.log(`✅ Successfully set up Pub/Sub for Gmail provider ${providerId}:`, {
         tenant,
@@ -359,6 +359,10 @@ export async function configureGmailProvider({
     // This is a critical failure - Pub/Sub setup failed
     result.error = errorMessage || 'Unable to configure Gmail Pub/Sub.';
     result.success = false;
+  }
+
+  if (providerNotFound) {
+    return result;
   }
 
   // The provider card renders from the stored row, not from this result.

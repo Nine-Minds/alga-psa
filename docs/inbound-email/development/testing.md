@@ -8,8 +8,8 @@ This file merges the previous *e2e-quick-reference* and *e2e-testing-guide* into
 
 | Scenario | Layer | Tools |
 |----------|-------|-------|
-| Unit – `setupPubSub` happy-path | jest + nock | `__tests__/setupPubSub.spec.ts` |
-| Unit – Adapter does **not** call `setupPubSub` | jest spy | `__tests__/gmailAdapter.spec.ts` |
+| Integration – who may reach Gmail provisioning | vitest + Postgres | `server/src/test/integration/gmailProvisioningAuthorization.integration.test.ts` |
+| Unit – Adapter does **not** call `provisionGmailPubSub` | jest spy | `__tests__/gmailAdapter.spec.ts` |
 | Integration – OAuth callback | Playwright | `tests/oauth/google.spec.ts` |
 | E2E – Email converts to Ticket | Playwright + Mailosaur | `tests/inbound-email.e2e.ts` |
 

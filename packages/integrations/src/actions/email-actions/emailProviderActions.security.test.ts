@@ -155,8 +155,7 @@ vi.mock('imapflow', () => ({
   },
 }));
 vi.mock('node:dns/promises', () => ({ default: { lookup: mocks.lookup } }));
-vi.mock('./setupPubSub', () => ({ setupPubSub: vi.fn() }));
-vi.mock('./configureGmailProvider', () => ({ configureGmailProvider: vi.fn() }));
+vi.mock('../../services/email/gmailProviderConfiguration', () => ({ configureGmailProvider: vi.fn() }));
 vi.mock('../../services/email/EmailProviderService', () => ({
   EmailProviderService: class {
     deleteProvider = mocks.deleteProvider;

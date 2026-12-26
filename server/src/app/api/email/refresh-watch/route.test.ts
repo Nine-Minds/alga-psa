@@ -12,7 +12,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: mocks.get
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: mocks.tenantDb }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: mocks.getAdminConnection }));
-vi.mock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
+vi.mock('@alga-psa/integrations/services/email/gmailProviderConfiguration', () => ({
   configureGmailProvider: mocks.configureGmailProvider,
 }));
 

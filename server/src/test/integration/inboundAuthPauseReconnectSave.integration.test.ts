@@ -124,9 +124,13 @@ vi.mock('imapflow', () => ({
 // Google transport surface of configureGmailProvider: Pub/Sub provisioning
 // and the Gmail watch registration are stubbed so the REAL orchestrator
 // (and its DB pause-state decisions) runs against the test database.
-vi.mock('@alga-psa/integrations/actions/email-actions/setupPubSub', () => ({
-  setupPubSub: async (params: any) => {
-    pubsubMock.calls.push(params);
+vi.mock('@alga-psa/integrations/services/email/gmailPubSubProvisioning', () => ({
+  provisionGmailPubSub: async ({ tenant }: { tenant: string }) => {
+    // The real derivation, so an unreachable base URL still refuses here.
+    const { getGmailPubSubNames } = await import('@alga-psa/integrations/utils/email/gmailPubSub');
+    const names = await getGmailPubSubNames(tenant);
+    pubsubMock.calls.push(names);
+    return names;
   },
 }));
 
