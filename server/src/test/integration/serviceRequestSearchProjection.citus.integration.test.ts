@@ -13,7 +13,7 @@ import { prepareServiceRequestSearchAccess } from '../../../../packages/search/s
 import { flattenJsonbPayload } from '../../../../packages/search/src/normalize';
 
 const connection = process.env.SERVICE_REQUEST_CITUS_URL;
-const migration = createRequire(import.meta.url)('../../../migrations/20261224023000_add_service_request_search_answer_projection.cjs');
+const migration = createRequire(import.meta.url)('../../../migrations/20261226120200_add_service_request_search_answer_projection.cjs');
 
 describe.skipIf(!connection)('service request search projection on distributed Citus', () => {
   it('matches permitted live content while excluding hidden terms and malformed index rows on worker shards', async () => {

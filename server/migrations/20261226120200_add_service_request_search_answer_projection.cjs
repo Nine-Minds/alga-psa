@@ -1,6 +1,7 @@
 // SQL counterpart of flattenJsonbPayload for the submission search fast path.
 // Walk JSON values only and prune whole subtrees below secret-like keys.
 exports.up = async function up(knex) {
+  // migration-lint: allow UNRESOLVED - constant SQL without substitutions; it only creates a function
   await knex.raw(String.raw`
     CREATE OR REPLACE FUNCTION public.search_service_request_answers(payload jsonb)
     RETURNS text
