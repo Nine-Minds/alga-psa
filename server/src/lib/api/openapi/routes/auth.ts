@@ -39,7 +39,7 @@ export function registerAuthRoutes(
         .string()
         .optional()
         .describe(
-          'Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.',
+          'Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.',
         ),
       error: zOpenApi
         .string()
@@ -295,7 +295,7 @@ export function registerAuthRoutes(
     path: '/api/auth/google/callback',
     summary: 'Handle Google OAuth callback',
     description:
-      'Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler decodes the state to find the tenant and email provider, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.',
+      'Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, checks the provider, OAuth client and redirect URI, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.',
     tags: [tag],
     security: [],
     request: {
@@ -304,7 +304,7 @@ export function registerAuthRoutes(
     responses: {
       200: {
         description:
-          'HTML popup callback page. The embedded postMessage payload reports success, provider=google, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.',
+          'HTML popup callback page. The embedded postMessage payload carries status only: success, provider=google and providerId, or an error code and description. Tokens, code and state are never included.',
         contentType: 'text/html',
         schema: OAuthHtmlResponse,
       },
@@ -317,7 +317,7 @@ export function registerAuthRoutes(
     path: '/api/auth/microsoft/callback',
     summary: 'Handle Microsoft OAuth callback',
     description:
-      'Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler decodes tenant/provider context from state, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.',
+      'Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.',
     tags: [tag],
     security: [],
     request: {
@@ -326,7 +326,7 @@ export function registerAuthRoutes(
     responses: {
       200: {
         description:
-          'HTML popup callback page. The embedded postMessage payload reports success, provider=microsoft, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.',
+          'HTML popup callback page. The embedded postMessage payload carries status only: success, provider=microsoft and providerId, or an error code and description. Tokens, code and state are never included.',
         contentType: 'text/html',
         schema: OAuthHtmlResponse,
       },

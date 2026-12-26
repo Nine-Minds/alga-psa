@@ -1329,7 +1329,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+            "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
           },
           "error": {
             "type": "string",
@@ -15300,12 +15300,12 @@
           "redirectUri": {
             "type": "string",
             "format": "uri",
-            "description": "Optional OAuth callback URI. If omitted, the server builds /api/auth/{provider}/callback from the configured base URL."
+            "description": "Optional OAuth callback URI. For Google it must be this deployment's own /api/auth/google/callback, which is also the default."
           },
           "providerId": {
             "type": "string",
             "format": "uuid",
-            "description": "Email provider configuration ID to carry through OAuth state and use during callback token persistence."
+            "description": "Email provider configuration ID. Required for Google, and must be a Google provider in the caller's tenant."
           }
         },
         "required": [
@@ -15337,7 +15337,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Base64-encoded OAuth state containing tenant, userId, providerId, redirectUri, timestamp, nonce, and hosted flag."
+            "description": "Opaque signed OAuth state. Single-use and expires after 10 minutes. Clients must not decode or modify it."
           }
         },
         "required": [
@@ -15345,46 +15345,6 @@
           "authUrl",
           "provider",
           "state"
-        ]
-      },
-      "EmailOAuthState": {
-        "type": "object",
-        "properties": {
-          "tenant": {
-            "type": "string",
-            "description": "Tenant identifier from the authenticated user session."
-          },
-          "userId": {
-            "type": "string",
-            "description": "User UUID from the authenticated session."
-          },
-          "providerId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Email provider configuration UUID from the initiate request."
-          },
-          "redirectUri": {
-            "type": "string",
-            "description": "OAuth redirect URI included in the authorization request."
-          },
-          "timestamp": {
-            "type": "number",
-            "description": "Epoch milliseconds when state was generated."
-          },
-          "nonce": {
-            "type": "string",
-            "description": "Random hex nonce for CSRF correlation."
-          },
-          "hosted": {
-            "type": "boolean",
-            "description": "Whether hosted credentials are used for the flow."
-          }
-        },
-        "required": [
-          "tenant",
-          "redirectUri",
-          "timestamp",
-          "nonce"
         ]
       },
       "EmailRefreshWatchRequest": {
@@ -40508,7 +40468,7 @@
     "/api/auth/google/callback": {
       "get": {
         "summary": "Handle Google OAuth callback",
-        "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler decodes the state to find the tenant and email provider, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+        "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, checks the provider, OAuth client and redirect URI, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
         "tags": [
           "Auth"
         ],
@@ -40530,10 +40490,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+              "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
             },
             "required": false,
-            "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+            "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
             "name": "state",
             "in": "query"
           },
@@ -40560,7 +40520,7 @@
         ],
         "responses": {
           "200": {
-            "description": "HTML popup callback page. The embedded postMessage payload reports success, provider=google, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.",
+            "description": "HTML popup callback page. The embedded postMessage payload carries status only: success, provider=google and providerId, or an error code and description. Tokens, code and state are never included.",
             "content": {
               "text/html": {
                 "schema": {
@@ -40575,7 +40535,7 @@
     "/api/auth/microsoft/callback": {
       "get": {
         "summary": "Handle Microsoft OAuth callback",
-        "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler decodes tenant/provider context from state, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+        "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
         "tags": [
           "Auth"
         ],
@@ -40597,10 +40557,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+              "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
             },
             "required": false,
-            "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+            "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
             "name": "state",
             "in": "query"
           },
@@ -40627,7 +40587,7 @@
         ],
         "responses": {
           "200": {
-            "description": "HTML popup callback page. The embedded postMessage payload reports success, provider=microsoft, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.",
+            "description": "HTML popup callback page. The embedded postMessage payload carries status only: success, provider=microsoft and providerId, or an error code and description. Tokens, code and state are never included.",
             "content": {
               "text/html": {
                 "schema": {
@@ -76417,7 +76377,7 @@
     "/api/email/oauth/initiate": {
       "post": {
         "summary": "Initiate email OAuth flow",
-        "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie. The handler builds secure OAuth state containing tenant, user, providerId, redirect URI, timestamp, and nonce, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
+        "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie for an internal user with ticket_settings:update, and a providerId. The handler issues signed, single-use state bound to the tenant, user, provider, OAuth client and redirect URI, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
         "tags": [
           "Email"
         ],
@@ -76457,7 +76417,7 @@
             }
           },
           "400": {
-            "description": "Provider is missing or not supported.",
+            "description": "Provider is missing or not supported, providerId is missing or is not a Google provider in the tenant, or redirectUri is not the deployment callback.",
             "content": {
               "application/json": {
                 "schema": {
@@ -76476,8 +76436,28 @@
               }
             }
           },
+          "403": {
+            "description": "The user may not configure email providers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Google OAuth client ID is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
-            "description": "OAuth client ID was not configured or initiation failed unexpectedly.",
+            "description": "Initiation failed unexpectedly, including when no state signing secret is configured.",
             "content": {
               "application/json": {
                 "schema": {

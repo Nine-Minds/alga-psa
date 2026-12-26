@@ -37,6 +37,7 @@ const gmailMock = vi.hoisted(() => ({
 const axiosMock = vi.hoisted(() => ({ post: vi.fn() }));
 const enqueueMock = vi.hoisted(() => ({ enqueueUnifiedInboundEmailQueueJob: vi.fn() }));
 const sessionMock = vi.hoisted(() => ({ tenant: '' }));
+const REDIRECT_URI = 'https://psa.example.test/api/auth/google/callback';
 
 vi.mock('redis', () => ({
   createClient: () => {
@@ -119,8 +120,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: async () => ({ tenant: sessionMock.tenant, user_id: 'u1' }),
+  getCurrentUser: async () => ({ tenant: sessionMock.tenant, user_id: 'u1', user_type: 'internal' }),
 }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../../lib/db', () => ({
   createTenantKnex: async () => ({ knex: testDb, tenant: testTenant }),
   runWithTenant: async (_t: string, fn: () => Promise<unknown>) => fn(),
@@ -169,6 +171,18 @@ async function seedGoogleProvider(opts: {
   return providerId;
 }
 
+/** Run the real callback with a state issued for this provider. */
+async function completeCallback(providerId: string, tenant: string = testTenant) {
+  const { issueGoogleEmailOAuthState } = await import('@alga-psa/integrations/utils/email/googleEmailOAuthState');
+  const { GET } = await import('../../app/api/auth/google/callback/route');
+  const state = await issueGoogleEmailOAuthState({
+    tenant, userId: 'u1', providerId, clientId: 'tenant-client', redirectUri: REDIRECT_URI,
+  });
+  const response = await GET({ nextUrl: new URL(`${REDIRECT_URI}?code=abc&state=${encodeURIComponent(state)}`) } as any);
+  const encoded = /atob\('([^']+)'\)/.exec(await response.text())![1];
+  return JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+}
+
 const provider = (id: string) => t('email_providers').where({ id }).first();
 const googleCfg = (id: string) => t('google_email_provider_config').where({ email_provider_id: id }).first();
 const ingressCount = async (providerId: string) =>
@@ -210,6 +224,8 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
     tenantSecrets.google_client_secret = 'tenant-secret';
     process.env.GOOGLE_CLIENT_ID = 'alga-env-client';
     process.env.GOOGLE_CLIENT_SECRET = 'alga-env-secret';
+    process.env.NEXT_PUBLIC_BASE_URL = 'https://psa.example.test';
+    process.env.NEXTAUTH_SECRET = 'gmail-recovery-test-secret';
     gmailMock.listMessagesSince.mockReset().mockResolvedValue(['m-1', 'm-2']);
     gmailMock.listMessageIdsSinceTime.mockReset().mockResolvedValue(['m-fb-1']);
     gmailMock.refreshAccessToken.mockReset();
@@ -232,11 +248,7 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
     vi.doMock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
       configureGmailProvider: async () => ({ success: true, warnings: [] }),
     }));
-    const { GET } = await import('../../app/api/auth/google/callback/route');
-    const state = Buffer.from(
-      JSON.stringify({ tenant: testTenant, providerId, redirectUri: 'https://psa.example.test/api/auth/google/callback' })
-    ).toString('base64');
-    await GET({ nextUrl: new URL(`https://psa.example.test/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`) } as any);
+    await completeCallback(providerId);
 
     // The code was exchanged with the tenant's client, never the env client.
     expect(axiosMock.post.mock.calls[0][1]).toContain('client_id=tenant-client');
@@ -258,6 +270,49 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
     adapter.refreshToken = 'new-refresh';
     await expect(adapter.refreshAccessToken()).rejects.toThrow(/client changed/i);
     expect(gmailMock.refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('keeps the same client\'s refresh token when Google returns none', async () => {
+    const providerId = await seedGoogleProvider({ status: 'error', clientId: 'tenant-client' });
+    axiosMock.post.mockResolvedValue({ data: { access_token: 'new-access', expires_in: 3600 } });
+    vi.doMock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
+      configureGmailProvider: async () => ({ success: true, warnings: [] }),
+    }));
+
+    expect(await completeCallback(providerId)).toMatchObject({ success: true });
+
+    expect(await googleCfg(providerId)).toMatchObject({ access_token: 'new-access', refresh_token: 'refresh' });
+    expect((await provider(providerId)).status).toBe('connected');
+  });
+
+  it.each([['another', 'old-client'], ['an unknown', null]])(
+    'writes nothing when Google returns no refresh token and the stored one is from %s client',
+    async (_label, clientId) => {
+      const providerId = await seedGoogleProvider({ status: 'error', clientId });
+      const before = await googleCfg(providerId);
+      axiosMock.post.mockResolvedValue({ data: { access_token: 'new-access', expires_in: 3600 } });
+
+      expect(await completeCallback(providerId)).toMatchObject({ success: false, error: 'reconnect_required' });
+
+      expect(await googleCfg(providerId)).toEqual(before);
+      expect((await provider(providerId)).status).toBe('error');
+    }
+  );
+
+  it('denies a provider ID that belongs to another tenant', async () => {
+    const providerId = await seedGoogleProvider({ status: 'connected' });
+    const before = await googleCfg(providerId);
+    sessionMock.tenant = uuidv4();
+    try {
+      expect(await completeCallback(providerId, sessionMock.tenant)).toMatchObject({
+        success: false,
+        error: 'provider_mismatch',
+      });
+    } finally {
+      sessionMock.tenant = testTenant;
+    }
+    expect(axiosMock.post).not.toHaveBeenCalled();
+    expect(await googleCfg(providerId)).toEqual(before);
   });
 
   it('T005: renewal recovers a status=error provider and enqueues the missed interval once', async () => {

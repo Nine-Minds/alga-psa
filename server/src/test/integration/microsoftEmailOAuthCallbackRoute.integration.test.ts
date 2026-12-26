@@ -249,7 +249,7 @@ async function invokeCallback(
   session: { user_id?: string; tenant?: string } = { user_id: sessionUserId, tenant: testTenant }
 ): Promise<{ response: Response; payload: Record<string, any> }> {
   const response = await runWithApiKeyUser(
-    { user_id: session.user_id ?? sessionUserId, tenant: session.tenant ?? testTenant },
+    { user_id: session.user_id ?? sessionUserId, tenant: session.tenant ?? testTenant, user_type: 'internal' },
     () => GET(callbackRequest(params))
   );
   return { response, payload: await parsePostMessage(response) };
@@ -435,6 +435,70 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       expect(provider.status).toBe('connected');
     });
 
+    it('the success page carries status only and posts to no wildcard origin', async () => {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+
+      const response = await runWithApiKeyUser(
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
+        () => GET(callbackRequest({ code: 'auth-code-status-only', state }))
+      );
+      const html = await response.text();
+      const decoded = Buffer.from(/atob\('([^']+)'\)/.exec(html)![1], 'base64').toString('utf8');
+
+      expect(JSON.parse(decoded).success).toBe(true);
+      for (const secret of ['new-access-token', 'new-refresh-token', 'auth-code-status-only', state]) {
+        expect(decoded).not.toContain(secret);
+        expect(html).not.toContain(secret);
+      }
+      expect(html).not.toContain("'*'");
+    });
+
+    it('a persistence failure whose message carries tokens exposes none to the browser', async () => {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+      // Database errors interpolate bound values, so the message can hold tokens.
+      failSetupWebhook = true;
+      failSetupWebhookMessage = `update failed: 'new-access-token', 'new-refresh-token'`;
+
+      const response = await runWithApiKeyUser(
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
+        () => GET(callbackRequest({ code: 'auth-code-leak', state }))
+      );
+      const html = await response.text();
+      const decoded = Buffer.from(/atob\('([^']+)'\)/.exec(html)![1], 'base64').toString('utf8');
+
+      expect(JSON.parse(decoded).success).toBe(false);
+      expect(decoded).not.toContain('new-access-token');
+      expect(decoded).not.toContain('new-refresh-token');
+    });
+
+    it.each(['a code', 'a Microsoft error'])(
+      'a user without the permission changes nothing when the callback carries %s',
+      async (kind) => {
+        const providerId = await seedProvider({});
+        const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+        const before = await readProviderRow(providerId);
+        const statusBefore = await readProviderStatus(providerId);
+
+        // A client-portal user is refused whatever the permission check says.
+        const response = await runWithApiKeyUser(
+          { user_id: sessionUserId, tenant: testTenant, user_type: 'client' },
+          () => GET(callbackRequest(
+            kind === 'a code' ? { code: 'auth-code-denied', state } : { error: 'access_denied', state }
+          ))
+        );
+
+        expect(await parsePostMessage(response)).toMatchObject({
+          success: false,
+          error: kind === 'a code' ? 'forbidden' : 'access_denied',
+        });
+        expect(await readProviderRow(providerId)).toEqual(before);
+        expect(await readProviderStatus(providerId)).toEqual(statusBefore);
+        expect(capturedAdapterConfigs).toHaveLength(0);
+      }
+    );
+
     it('success reconnect: refreshes tokens and keeps the pinned issuer', async () => {
       const providerId = await seedProvider({});
       const state = await signAndStoreState({ purpose: 'reconnect', providerId });
@@ -492,14 +556,28 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       expect(String(body.error)).toContain('explicit application selection');
     });
 
-    it('still serves the unsigned Google initiate (legacy path unaffected)', async () => {
+    it('still serves the Google initiate, with a signed state', async () => {
       tenantSecrets.set(`${testTenant}:google_client_id`, 'google-client');
       // Google initiate resolves the tenant's client as an ID + secret pair.
       tenantSecrets.set(`${testTenant}:google_client_secret`, 'google-secret');
+      vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://psa.example.com');
+      vi.stubEnv('NEXTAUTH_SECRET', 'initiate-route-test-secret');
+      const providerId = uuidv4();
+      await tenantTable('email_providers').insert({
+        id: providerId,
+        tenant: testTenant,
+        provider_type: 'google',
+        provider_name: 'Gmail',
+        mailbox: `gmail-${providerId.slice(0, 8)}@client.com`,
+        is_active: true,
+        status: 'configuring',
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
       const request = new NextRequest('http://localhost:3000/api/email/oauth/initiate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ provider: 'google' }),
+        body: JSON.stringify({ provider: 'google', providerId }),
       });
 
       const response = await runWithApiKeyUser(
@@ -513,6 +591,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       const body = await response.json();
       expect(body.success).toBe(true);
       expect(body.provider).toBe('google');
+      expect(body.state.split('.')).toHaveLength(2);
     });
   });
 
