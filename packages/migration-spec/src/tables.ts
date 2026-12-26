@@ -1,4 +1,4 @@
-import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
+import { AMP_WORKSPACE_TABLES, workspaceFields, type AmpCoreDetailEntity } from './workspace';
 /**
  * AMP v2 table allowlist.
  *
@@ -56,6 +56,12 @@ export const AMP_ENTITY_IDENTITY_COLUMNS = [
   'extension_json',
 ] as const;
 
+/** Declared references of an entity as edges. */
+const declaredEdges = (table: string) => Object.entries(workspaceFields(table)).filter(([, field]) => field.kind === 'reference')
+  .map(([column, field]) => ({ column, targetTable: field.target as AmpEntityType, required: Boolean(field.required), deferred: Boolean(field.deferred) }));
+/** Columns 2.10 added to a core table, after the ones listed by hand. */
+const coreDetails = (table: AmpCoreDetailEntity): readonly string[] => Object.keys(workspaceFields(table));
+
 /**
  * Exact column set per allowlisted table. Validators reject packages whose
  * tables carry any other column, and treat a missing column as a schema error.
@@ -76,7 +82,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'attachments_sha256',
     'capabilities_json',
   ],
-  organizations: [...AMP_ENTITY_IDENTITY_COLUMNS, 'name', 'website', 'phone'],
+  organizations: [...AMP_ENTITY_IDENTITY_COLUMNS, 'name', 'website', 'phone', ...coreDetails('organizations')],
   locations: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
     'organization_package_record_id',
@@ -88,6 +94,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'postal_code',
     'country_code',
     'phone',
+    ...coreDetails('locations'),
   ],
   contacts: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -98,6 +105,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'email',
     'phone',
     'title',
+    ...coreDetails('contacts'),
   ],
   tickets: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -120,6 +128,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     // own `ticket_number`, which stays under model control). Carried so a tech
     // or client quoting the old number still finds the ticket.
     'source_ticket_number',
+    ...coreDetails('tickets'),
   ],
   ticket_comments: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -136,6 +145,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'author_person_package_record_id',
     'parent_package_record_id',
     'is_internal',
+    ...coreDetails('ticket_comments'),
   ],
   assets: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -157,6 +167,7 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     // instead of allocating a fresh sequence tag. Legacy `tag` remains accepted
     // and resolves as `asset_tag ?? tag`.
     'asset_tag',
+    ...coreDetails('assets'),
   ],
   contracts: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -296,14 +307,16 @@ export const AMP_ENTITY_REFERENCES: Record<
   AmpEntityType,
   ReadonlyArray<{ column: string; targetTable: AmpEntityType; required: boolean; deferred?: boolean }>
 > = {
-  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, field]) => field.kind === 'reference').map(([column, field]) => ({ column, targetTable: field.target as AmpEntityType, required: Boolean(field.required), deferred: Boolean(field.deferred) }))])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Array<{ column: string; targetTable: AmpEntityType; required: boolean; deferred?: boolean }>>,
-  organizations: [],
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, declaredEdges(table)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Array<{ column: string; targetTable: AmpEntityType; required: boolean; deferred?: boolean }>>,
+  organizations: declaredEdges('organizations'),
   locations: [
     { column: 'organization_package_record_id', targetTable: 'organizations', required: true },
+    ...declaredEdges('locations'),
   ],
   contacts: [
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
+    ...declaredEdges('contacts'),
   ],
   tickets: [
     { column: 'board_package_record_id', targetTable: 'work_boards', required: false },
@@ -314,6 +327,7 @@ export const AMP_ENTITY_REFERENCES: Record<
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
     { column: 'requester_package_record_id', targetTable: 'contacts', required: false },
+    ...declaredEdges('tickets'),
   ],
   ticket_comments: [
     { column: 'author_historical_package_record_id', targetTable: 'historical_people', required: false },
@@ -322,12 +336,14 @@ export const AMP_ENTITY_REFERENCES: Record<
     { column: 'parent_package_record_id', targetTable: 'ticket_comments', required: false },
     { column: 'ticket_package_record_id', targetTable: 'tickets', required: true },
     { column: 'author_package_record_id', targetTable: 'contacts', required: false },
+    ...declaredEdges('ticket_comments'),
   ],
   assets: [
     { column: 'assignee_package_record_id', targetTable: 'contacts', required: false },
     { column: 'notes_document_package_record_id', targetTable: 'documents', required: false },
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
+    ...declaredEdges('assets'),
   ],
   contracts: [
     { column: 'organization_package_record_id', targetTable: 'organizations', required: true },
@@ -415,7 +431,9 @@ export const AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY = '__billing_frequency_tex
 export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers'] as const;
 
 /** Polymorphic association targets are canonical records, never other association edges. */
-export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => entity !== 'asset_links' && entity !== 'document_links');
+export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => !['asset_links', 'document_links', 'tag_links', 'tag_references'].includes(entity));
+/** The kinds of record a tag can be on. */
+export const AMP_TAG_TARGETS: readonly AmpEntityType[] = ['organizations', 'contacts', 'tickets', 'projects', 'work_items', 'workflow_forms', 'documents', 'knowledge_articles'];
 export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, {
   typeColumn: string;
   idColumn: string;
@@ -431,6 +449,8 @@ export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, {
   document_folders: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS, optional: true },
   document_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
   asset_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
+  tag_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_TAG_TARGETS },
+  tag_references: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: ['tag_display_rules', 'checklist_rules'] },
   checkouts: {
     typeColumn: 'item_kind',
     idColumn: 'item_package_record_id',

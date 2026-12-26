@@ -2816,6 +2816,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): arrivano con lo stato «annullato».",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): arrivano con lo stato «terminato» e non è più possibile partecipare.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): arrivano disattivate.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): il loro orologio SLA arriva in pausa.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): restano solo nel registro di audit e non compaiono tra le attività.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano, ma alcuni dei loro dati di fatturazione no. Questi dati restano nello spazio di lavoro esportato.",
@@ -2858,7 +2859,9 @@
         "assistant_chats": "Conversazioni con l’assistente IA",
         "saved_views": "Report personalizzati e viste salvate",
         "report_schedules": "Report pianificati",
+        "report_runs": "Registro delle esecuzioni passate dei report",
         "email_setup": "Modelli di e-mail e regole per le e-mail in entrata",
+        "email_senders": "Indirizzi mittente e relativo instradamento",
         "notification_settings": "Impostazioni di notifica",
         "document_templates": "Modelli di documento",
         "access_policies": "Criteri di accesso e livelli di approvazione",
@@ -2871,6 +2874,13 @@
         "marketplace_renewals": "Regole sui termini di rinnovo del marketplace",
         "webhooks": "Webhook",
         "price_list_drafts": "Prezzi in attesa in importazioni di listini prezzi non completate"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Contengono segreti di firma, che non lasciano mai uno spazio di lavoro.",
+        "extensions": "Un’estensione viene installata separatamente in ogni spazio di lavoro e i suoi dati appartengono a quell’installazione.",
+        "monitoring_alerts": "Gli avvisi e le loro regole appartengono a una connessione di monitoraggio, che si crea di nuovo in ogni spazio di lavoro. Le finestre di manutenzione silenziano soltanto questi avvisi.",
+        "email_senders": "Un indirizzo viene verificato per un solo spazio di lavoro e l’instradamento dipende dagli indirizzi verificati.",
+        "report_runs": "Registra soltanto le esecuzioni passate."
       },
       "uncarriedDetails": {
         "notes": "note",
@@ -2909,7 +2919,12 @@
         "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
         "record_links": "alcuni collegamenti ad altri record",
         "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono",
-        "check_out": "collegamento al prestito o alla custodia dell’asset"
+        "check_out": "collegamento al prestito o alla custodia dell’asset",
+        "asset_holder": "chi li ha in uso",
+        "inbound_defaults": "valori predefiniti dei ticket in entrata",
+        "calendar": "calendario in cui si trovano",
+        "document_template": "modello di documento da cui sono stati creati",
+        "service_request": "condizione della richiesta di servizio"
       },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
@@ -3824,7 +3839,13 @@
         "tax_composites": "Parti delle aliquote composte",
         "external_tax_imports": "Record fiscali esterni importati",
         "billing_profile_contacts": "Contatti dei profili di fatturazione",
-        "portal_billing_profile_access": "Accesso del portale ai profili di fatturazione"
+        "portal_billing_profile_access": "Accesso del portale ai profili di fatturazione",
+        "tags": "Tag",
+        "tag_links": "Record con tag",
+        "tag_display_rules": "Regole di visualizzazione dei tag",
+        "tag_references": "Impostazioni che usano un tag",
+        "invoice_custom_fields": "Campi personalizzati delle fatture",
+        "attribute_definitions": "Definizioni degli attributi"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3887,6 +3908,7 @@
         "AMP_27_REQUIRED": "Questa tabella richiede AMP 2.7.0 o una versione successiva.",
         "AMP_28_REQUIRED": "Questa tabella richiede AMP 2.8.0 o una versione successiva.",
         "AMP_29_REQUIRED": "Questa tabella richiede AMP 2.9.0 o una versione successiva.",
+        "AMP_210_REQUIRED": "Questa tabella richiede AMP 2.10.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
@@ -3898,7 +3920,8 @@
         "AMP_UNKNOWN_TABLE": "AMP non riconosce la tabella «{{table}}».",
         "RECONCILIATION_CONFLICT": "Record con conflitti di riconciliazione ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare.",
         "ASSET_TAG_CONFLICT": "Record con tag asset in conflitto ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare.",
-        "BILLING_CARRIED_NOT_APPLIED": "Record di fatturazione inclusi come riferimento e non creati: {{count}}. Si tratta di un’importazione parziale, non di un trasferimento completo del tenant. Mantenga disponibile l’installazione di origine; utilizzi una destinazione che supporti il ripristino della fatturazione prima di trasferire il tenant."
+        "BILLING_CARRIED_NOT_APPLIED": "Record di fatturazione inclusi come riferimento e non creati: {{count}}. Si tratta di un’importazione parziale, non di un trasferimento completo del tenant. Mantenga disponibile l’installazione di origine; utilizzi una destinazione che supporti il ripristino della fatturazione prima di trasferire il tenant.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Record con dettagli che solo un’importazione completa dello spazio di lavoro applica ({{entity}}): {{count}}. I record vengono importati senza di essi, ad esempio senza date di scadenza, note o tempi SLA."
       },
       "failures": {
         "memoryLimit": "Questa importazione ha richiesto più memoria di quella consentita a una conversione. Suddividere l’esportazione in file più piccoli e riprovare.",
@@ -4223,6 +4246,7 @@
         "noUndo": "Un’importazione non può essere annullata. Se si ferma, può riprenderla e nulla viene importato due volte.",
         "hold": "Dall’avvio fino alla Sua conferma del risultato, questo spazio di lavoro non invia e-mail e non esegue processi pianificati, chiavi API o webhook. Tutti gli utenti connessi vedono un avviso.",
         "ownCompany": "L’azienda proprietaria dello spazio di lavoro esportato arriva come un cliente ordinario. Il record della Sua azienda resta.",
+        "reminders": "Dopo la conferma dell’importazione, questi flussi di lavoro attivi di questo spazio di lavoro possono agire sui record importati, per esempio il giorno di scadenza di un ticket: {{names}}. Li metta prima in pausa se non lo desidera.",
         "accept": "Ho letto che cosa non verrà trasferito com’era e lo accetto. L’importazione resterà contrassegnata come parziale."
       },
       "running": "I record sono in fase di importazione. Può lasciare questa pagina; l’importazione prosegue. Non crei né modifichi record finché non è confermata.",
@@ -4269,7 +4293,7 @@
       },
       "gaps": {
         "money": "Fatturazione e denaro: verifichi questi punti prima di inviare la prossima fattura",
-        "changed": "Arriva annullato o disattivato: lo configuri di nuovo prima che qualcuno ci faccia affidamento",
+        "changed": "Arriva annullato, in pausa o disattivato: lo configuri di nuovo prima che qualcuno ci faccia affidamento",
         "files": "File",
         "records": "Altri record e dettagli",
         "unknown": "Dichiarato inoltre dal pacchetto, con parole proprie"
@@ -4315,6 +4339,8 @@
         "emails": "Gli indirizzi e-mail già usati qui da un altro contatto sono stati omessi dal contatto importato: {{names}}.",
         "access": "I permessi e le assegnazioni di ruoli che non si applicano qui, o che avrebbero modificato un account esistente, non sono stati ripresi: {{number}}.",
         "tickets": "I ticket il cui numero è già in uso qui hanno ricevuto un numero libero: {{names}}.",
+        "projects": "I progetti il cui numero è già in uso qui hanno ricevuto un numero libero: {{names}}.",
+        "assetPrefixes": "I prefissi degli asset già usati qui da un altro cliente sono stati omessi dal cliente importato: {{names}}.",
         "folders": "Le cartelle di documenti il cui record non è nel pacchetto sono state escluse ({{number}}): {{names}}.",
         "workflowVersions": "Le versioni di workflow già presenti qui sono state escluse, perché i workflow di qui mantengono le proprie: {{number}}.",
         "costRates": "Le tariffe del costo del lavoro delle persone che qui ne hanno già di proprie sono state escluse: {{number}}.",
@@ -4329,7 +4355,8 @@
         "workflows": "Esamini i flussi di lavoro importati e riprenda quelli di cui ha bisogno",
         "billing": "Verifichi la fatturazione, poi riattivi la fatturazione automatica per ogni cliente",
         "schedule": "Pianifichi di nuovo le prossime voci del calendario, gli appuntamenti e le riunioni",
-        "rules": "Attivi le regole delle liste di controllo, di manutenzione degli asset e dei periodi di tempo di cui ha bisogno"
+        "rules": "Attivi le regole delle liste di controllo, di manutenzione degli asset e dei periodi di tempo di cui ha bisogno",
+        "clocks": "Controlli i ticket il cui orologio SLA è arrivato in pausa ({{number}}). Un orologio riparte quando il ticket passa a uno stato che non mette in pausa lo SLA, o quando il ticket non attende più il cliente, purché nient’altro lo tenga in pausa"
       },
       "banner": {
         "message": "Qui si stanno importando dati da un altro spazio di lavoro. Finché un amministratore non conferma, non crei né modifichi record. E-mail, processi pianificati, chiavi API e webhook sono disattivati.",

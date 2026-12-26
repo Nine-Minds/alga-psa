@@ -2816,6 +2816,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): they arrive cancelled.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): they arrive as ended and cannot be joined.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): they arrive switched off.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): their SLA clock arrives paused.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
@@ -2858,7 +2859,9 @@
         "assistant_chats": "AI Assistant conversations",
         "saved_views": "Custom reports and saved views",
         "report_schedules": "Scheduled reports",
+        "report_runs": "Log of past report runs",
         "email_setup": "Email templates and inbound email rules",
+        "email_senders": "Email sender addresses and their routing",
         "notification_settings": "Notification settings",
         "document_templates": "Document templates",
         "access_policies": "Access policies and approval levels",
@@ -2871,6 +2874,13 @@
         "marketplace_renewals": "Marketplace renewal window rules",
         "webhooks": "Webhooks",
         "price_list_drafts": "Prices waiting in unfinished price book imports"
+      },
+      "stayBehindReasons": {
+        "webhooks": "They hold signing secrets, which never leave a workspace.",
+        "extensions": "An extension is installed in each workspace separately, and its data belongs to that installation.",
+        "monitoring_alerts": "Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.",
+        "email_senders": "An address is verified for one workspace, and the routing depends on the verified addresses.",
+        "report_runs": "It only records past runs."
       },
       "uncarriedDetails": {
         "notes": "notes",
@@ -2909,7 +2919,12 @@
         "catalog_information": "manufacturer, vendor, barcode and license information",
         "record_links": "some links to other records",
         "work_link": "link to the interaction, appointment request or opportunity step they belong to",
-        "check_out": "link to the asset check-out or custody record"
+        "check_out": "link to the asset check-out or custody record",
+        "asset_holder": "who holds them",
+        "inbound_defaults": "inbound ticket defaults",
+        "calendar": "calendar they are on",
+        "document_template": "document template they were made from",
+        "service_request": "service request condition"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
@@ -3824,7 +3839,13 @@
         "tax_composites": "Parts of combined tax rates",
         "external_tax_imports": "Imported external tax records",
         "billing_profile_contacts": "Billing profile contacts",
-        "portal_billing_profile_access": "Portal access to billing profiles"
+        "portal_billing_profile_access": "Portal access to billing profiles",
+        "tags": "Tags",
+        "tag_links": "Tagged records",
+        "tag_display_rules": "Tag display rules",
+        "tag_references": "Settings that use a tag",
+        "invoice_custom_fields": "Invoice custom fields",
+        "attribute_definitions": "Attribute definitions"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3887,6 +3908,7 @@
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
         "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
         "AMP_29_REQUIRED": "This table requires AMP 2.9.0 or later.",
+        "AMP_210_REQUIRED": "This table requires AMP 2.10.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -3898,7 +3920,8 @@
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not a recognized AMP table.",
         "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.",
         "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.",
-        "BILLING_CARRIED_NOT_APPLIED": "Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant."
+        "BILLING_CARRIED_NOT_APPLIED": "Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Records with details that only a full workspace import applies ({{entity}}): {{count}}. The records are imported without them, for example without due dates, notes or SLA times."
       },
       "failures": {
         "memoryLimit": "This import needed more memory than one conversion may use. Split the export into smaller files and try again.",
@@ -4223,6 +4246,7 @@
         "noUndo": "An import cannot be undone. If it stops, you resume it and nothing is imported twice.",
         "hold": "From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.",
         "ownCompany": "The company that owns the exported workspace arrives as an ordinary client. Your own company record stays.",
+        "reminders": "Once you confirm the import, these active workflows of this workspace can act on imported records, for example on the day a ticket is due: {{names}}. Pause them first if you do not want that.",
         "accept": "I have read what will not come across as it was, and I accept it. The import will stay marked as partial."
       },
       "running": "The records are being imported. You can leave this page; the import goes on. Please do not create or change records until it is confirmed.",
@@ -4269,7 +4293,7 @@
       },
       "gaps": {
         "money": "Billing and money: check these before you send the next invoice",
-        "changed": "Arrives cancelled or switched off: set these up again before anyone relies on them",
+        "changed": "Arrives cancelled, paused or switched off: set these up again before anyone relies on them",
         "files": "Files",
         "records": "Other records and details",
         "unknown": "Also stated by the package, in its own words"
@@ -4315,6 +4339,8 @@
         "emails": "Contact emails that another contact here already uses were left off the imported contact: {{names}}.",
         "access": "Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.",
         "tickets": "Tickets whose number is taken here got a free one: {{names}}.",
+        "projects": "Projects whose number is taken here got a free one: {{names}}.",
+        "assetPrefixes": "Asset prefixes that another client here already uses were left off the imported client: {{names}}.",
         "folders": "Document folders whose record is not in the package were left out ({{number}}): {{names}}.",
         "workflowVersions": "Versions of workflows that are already here were left out, because the workflows here keep their own: {{number}}.",
         "costRates": "Labor cost rates of people who already have their own here were left out: {{number}}.",
@@ -4329,7 +4355,8 @@
         "workflows": "Review the imported workflows and resume the ones you need",
         "billing": "Check billing, then turn automatic invoicing back on for each client",
         "schedule": "Plan upcoming calendar entries, appointments and meetings again",
-        "rules": "Switch on the checklist, asset maintenance and time period rules you need"
+        "rules": "Switch on the checklist, asset maintenance and time period rules you need",
+        "clocks": "Check the tickets whose SLA clock arrived paused ({{number}}). A clock runs again when its ticket is moved to a status that does not pause the SLA, or when the ticket stops waiting for the client, as long as nothing else keeps it paused"
       },
       "banner": {
         "message": "Data from another workspace is being imported here. Until an administrator confirms it, please do not create or change records. Emails, scheduled jobs, API keys and webhooks are off.",

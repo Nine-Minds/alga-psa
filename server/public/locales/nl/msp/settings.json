@@ -2816,6 +2816,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): komen geannuleerd aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): komen als beëindigd aan; deelnemen is niet meer mogelijk.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): komen uitgeschakeld aan.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): hun SLA-klok komt gepauzeerd aan.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): worden alleen in het auditlogboek bewaard en verschijnen niet als taken.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
@@ -2858,7 +2859,9 @@
         "assistant_chats": "Gesprekken met de AI-assistent",
         "saved_views": "Aangepaste rapporten en opgeslagen weergaven",
         "report_schedules": "Geplande rapporten",
+        "report_runs": "Logboek van eerdere rapportuitvoeringen",
         "email_setup": "E-mailsjablonen en regels voor inkomende e-mail",
+        "email_senders": "E-mailafzenderadressen en hun routering",
         "notification_settings": "Meldingsinstellingen",
         "document_templates": "Documentsjablonen",
         "access_policies": "Toegangsbeleid en goedkeuringsniveaus",
@@ -2871,6 +2874,13 @@
         "marketplace_renewals": "Regels voor marketplace-verlengingstermijnen",
         "webhooks": "Webhooks",
         "price_list_drafts": "Prijzen in onafgemaakte imports van prijsboeken"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Ze bevatten ondertekeningsgeheimen, die een werkruimte nooit verlaten.",
+        "extensions": "Een extensie wordt in elke werkruimte apart geïnstalleerd en de gegevens horen bij die installatie.",
+        "monitoring_alerts": "Waarschuwingen en hun regels horen bij een bewakingsverbinding, die in elke werkruimte opnieuw wordt gemaakt. Onderhoudsvensters dempen alleen deze waarschuwingen.",
+        "email_senders": "Een adres wordt voor één werkruimte geverifieerd en de routering hangt af van de geverifieerde adressen.",
+        "report_runs": "Het legt alleen eerdere uitvoeringen vast."
       },
       "uncarriedDetails": {
         "notes": "notities",
@@ -2909,7 +2919,12 @@
         "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
         "record_links": "enkele koppelingen met andere records",
         "work_link": "koppeling met de interactie, afspraakaanvraag of verkoopkansstap waar ze bij horen",
-        "check_out": "koppeling met de uitgifte of bewaring van het asset"
+        "check_out": "koppeling met de uitgifte of bewaring van het asset",
+        "asset_holder": "wie ze heeft",
+        "inbound_defaults": "standaardwaarden voor inkomende tickets",
+        "calendar": "agenda waarin ze staan",
+        "document_template": "documentsjabloon waarmee ze zijn gemaakt",
+        "service_request": "serviceaanvraagvoorwaarde"
       },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
@@ -3824,7 +3839,13 @@
         "tax_composites": "Onderdelen van samengestelde belastingtarieven",
         "external_tax_imports": "Geïmporteerde externe belastingrecords",
         "billing_profile_contacts": "Contactpersonen van factureringsprofielen",
-        "portal_billing_profile_access": "Portaaltoegang tot factureringsprofielen"
+        "portal_billing_profile_access": "Portaaltoegang tot factureringsprofielen",
+        "tags": "Labels",
+        "tag_links": "Records met labels",
+        "tag_display_rules": "Weergaveregels voor labels",
+        "tag_references": "Instellingen die een label gebruiken",
+        "invoice_custom_fields": "Aangepaste factuurvelden",
+        "attribute_definitions": "Kenmerkdefinities"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3887,6 +3908,7 @@
         "AMP_27_REQUIRED": "Voor deze tabel is AMP 2.7.0 of hoger vereist.",
         "AMP_28_REQUIRED": "Voor deze tabel is AMP 2.8.0 of hoger vereist.",
         "AMP_29_REQUIRED": "Voor deze tabel is AMP 2.9.0 of hoger vereist.",
+        "AMP_210_REQUIRED": "Voor deze tabel is AMP 2.10.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -3898,7 +3920,8 @@
         "AMP_UNKNOWN_TABLE": "AMP herkent de tabel ‘{{table}}’ niet.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
         "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
-        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt."
+        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Records met details die alleen een volledige import van de werkruimte overneemt ({{entity}}): {{count}}. De records worden zonder deze details geïmporteerd, bijvoorbeeld zonder vervaldatums, notities of SLA-tijden."
       },
       "failures": {
         "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",
@@ -4223,6 +4246,7 @@
         "noUndo": "Een import kan niet ongedaan worden gemaakt. Als de import stopt, hervat u deze en wordt niets dubbel geïmporteerd.",
         "hold": "Vanaf de start totdat u het resultaat bevestigt, verstuurt deze werkruimte geen e-mails en voert ze geen geplande taken, API-sleutels of webhooks uit. Iedereen die is aangemeld ziet een melding.",
         "ownCompany": "Het bedrijf dat eigenaar is van de geëxporteerde werkruimte komt aan als gewone klant. Uw eigen bedrijfsrecord blijft.",
+        "reminders": "Zodra u de import bevestigt, kunnen deze actieve workflows van deze werkruimte iets doen met geïmporteerde records, bijvoorbeeld op de vervaldag van een ticket: {{names}}. Pauzeer ze eerst als u dat niet wilt.",
         "accept": "Ik heb gelezen wat niet ongewijzigd meekomt en accepteer dat. De import blijft gemarkeerd als gedeeltelijk."
       },
       "running": "De records worden geïmporteerd. U kunt deze pagina verlaten; de import gaat door. Maak of wijzig geen records totdat de import is bevestigd.",
@@ -4269,7 +4293,7 @@
       },
       "gaps": {
         "money": "Facturering en geld: controleer dit voordat u de volgende factuur verstuurt",
-        "changed": "Komt geannuleerd of uitgeschakeld aan: stel dit opnieuw in voordat iemand erop vertrouwt",
+        "changed": "Komt geannuleerd, gepauzeerd of uitgeschakeld aan: stel dit opnieuw in voordat iemand erop vertrouwt",
         "files": "Bestanden",
         "records": "Overige records en gegevens",
         "unknown": "Ook door het pakket vermeld, in eigen bewoordingen"
@@ -4315,6 +4339,8 @@
         "emails": "E-mailadressen die een ander contact hier al gebruikt, zijn bij het geïmporteerde contact weggelaten: {{names}}.",
         "access": "Rechten en roltoewijzingen die hier niet gelden of een bestaand account zouden hebben gewijzigd, zijn niet overgenomen: {{number}}.",
         "tickets": "Tickets waarvan het nummer hier al in gebruik is, hebben een vrij nummer gekregen: {{names}}.",
+        "projects": "Projecten waarvan het nummer hier al in gebruik is, hebben een vrij nummer gekregen: {{names}}.",
+        "assetPrefixes": "Assetvoorvoegsels die een andere klant hier al gebruikt, zijn bij de geïmporteerde klant weggelaten: {{names}}.",
         "folders": "Documentmappen waarvan het record niet in het pakket zit, zijn weggelaten ({{number}}): {{names}}.",
         "workflowVersions": "Versies van workflows die hier al bestaan, zijn weggelaten, omdat de workflows hier hun eigen versies houden: {{number}}.",
         "costRates": "Tarieven voor arbeidskosten van mensen die hier al eigen tarieven hebben, zijn weggelaten: {{number}}.",
@@ -4329,7 +4355,8 @@
         "workflows": "Controleer de geïmporteerde workflows en hervat de workflows die u nodig hebt",
         "billing": "Controleer de facturering en schakel daarna automatisch factureren voor elke klant weer in",
         "schedule": "Plan komende agenda-items, afspraken en vergaderingen opnieuw",
-        "rules": "Schakel de controlelijst-, assetonderhouds- en tijdperioderegels in die u nodig hebt"
+        "rules": "Schakel de controlelijst-, assetonderhouds- en tijdperioderegels in die u nodig hebt",
+        "clocks": "Controleer de tickets waarvan de SLA-klok gepauzeerd is aangekomen ({{number}}). Een klok loopt weer wanneer het ticket een status krijgt die de SLA niet pauzeert, of wanneer het ticket niet meer op de klant wacht, zolang niets anders de klok gepauzeerd houdt"
       },
       "banner": {
         "message": "Hier worden gegevens uit een andere werkruimte geïmporteerd. Maak of wijzig geen records totdat een beheerder de import heeft bevestigd. E-mails, geplande taken, API-sleutels en webhooks staan uit.",
