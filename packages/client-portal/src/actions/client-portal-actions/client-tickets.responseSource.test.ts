@@ -161,6 +161,8 @@ describe('addClientTicketComment response source metadata', () => {
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -284,6 +286,8 @@ describe('addClientTicketComment response source metadata', () => {
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -396,6 +400,8 @@ describe('addClientTicketComment response source metadata', () => {
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }

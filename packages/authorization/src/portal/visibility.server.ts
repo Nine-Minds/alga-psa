@@ -478,7 +478,6 @@ export async function getClientContactVisibilityContext(
   const visibleContactIds = needsSubtree
     ? await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id)
     : undefined;
-
   const contactGrants = visibleContactIds ? { ...contactTicketGrants, visibleContactIds } : contactTicketGrants;
   // The shared-workspace grants (FR-E7 / FR-E7b) are resolved to id lists here
   // so the predicates stay plain `IN (...)` restrictions; see

@@ -131,6 +131,8 @@ function createClientPortalTrx(overrides: {
         return {
           where: vi.fn().mockReturnValue({
             first: vi.fn().mockResolvedValue({ contact_name_id: 'contact-1', client_id: 'client-1' }),
+            // Nobody reports to the contact.
+            whereNotNull: () => ({ select: async () => [] }),
           }),
         };
       }

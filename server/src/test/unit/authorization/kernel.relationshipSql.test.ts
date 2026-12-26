@@ -93,7 +93,7 @@ describe('relationship template SQL compiler', () => {
     );
   });
 
-  it('compiles same_visibility_group from everyone in the viewer's contact groups and denies without it', () => {
+  it('compiles same_visibility_group from everyone who shares a contact group and denies without it', () => {
     const contactVisibility = {
       ticketScope: 'contact' as const,
       effectiveTicketScope: 'contact' as const,

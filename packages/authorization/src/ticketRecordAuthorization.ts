@@ -79,7 +79,13 @@ export async function resolveClientVisibility(
   // `null` = client principal whose visibility cannot be established: deny all.
   const contactId = user.contact_id;
   if (!contactId) return null;
-  const load = () => getClientContactVisibilityContext(trx as Knex.Transaction, tenant, contactId).catch(() => null);
+  const load = async () => {
+    try {
+      return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, contactId);
+    } catch {
+      return null;
+    }
+  };
   if (!requestCache) return load();
   const key = `portal-contact-visibility:${tenant}:${contactId}`;
   const cached = requestCache.get<Promise<ContactVisibilityContext | null>>(key);
