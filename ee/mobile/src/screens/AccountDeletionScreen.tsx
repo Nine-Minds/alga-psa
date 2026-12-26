@@ -5,10 +5,16 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "../ui/ThemeContext";
 import { PrimaryButton } from "../ui/components/PrimaryButton";
 import { getAppConfig } from "../config/appConfig";
-import { createApiClient } from "../api";
+import { createApiClient, type ApiError } from "../api";
 import { deleteAccount } from "../api/iap";
 import { useAuth } from "../auth/AuthContext";
 import { logger } from "../logging/logger";
+
+/** The server's `details.reason`; the client only exposes it on the raw error body. */
+function errorReason(error: ApiError): string | undefined {
+  const body = "body" in error ? error.body : undefined;
+  return (body as { error?: { details?: { reason?: string } } } | null | undefined)?.error?.details?.reason;
+}
 
 /**
  * Account deletion screen. Required by App Store guideline 5.1.1(v): any
@@ -45,7 +51,7 @@ export function AccountDeletionScreen() {
       const result = await deleteAccount(client);
       if (!result.ok) {
         setError(
-          result.status === 409
+          result.status === 409 && errorReason(result.error) === "last_msp_admin"
             ? t(
                 "accountDelete.errors.lastAdmin",
                 "You are the only administrator. Make another user an administrator, then try again.",

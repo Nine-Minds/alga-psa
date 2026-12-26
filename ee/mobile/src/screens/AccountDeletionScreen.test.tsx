@@ -69,6 +69,15 @@ async function pressAndConfirm(renderer: ReactTestRenderer) {
   });
 }
 
+/** A 409 failure as the API client returns it, carrying the server's error body. */
+function conflict(error: { code: string; message: string; details?: { reason: string } }) {
+  return {
+    ok: false,
+    status: 409,
+    error: { kind: "http", status: 409, message: error.message, code: error.code, body: { error } },
+  };
+}
+
 describe("AccountDeletionScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -108,7 +117,13 @@ describe("AccountDeletionScreen", () => {
   });
 
   it("tells the only administrator what to do on a 409 and stays signed in", async () => {
-    mocks.deleteAccount.mockResolvedValue({ ok: false, status: 409, error: { kind: "http", status: 409 } });
+    mocks.deleteAccount.mockResolvedValue(
+      conflict({
+        code: "CONFLICT",
+        message: "Cannot remove the last MSP Admin",
+        details: { reason: "last_msp_admin" },
+      }),
+    );
     const renderer = await renderScreen();
     await pressAndConfirm(renderer);
     expect(texts(renderer)).toContain(
@@ -117,6 +132,18 @@ describe("AccountDeletionScreen", () => {
     expect(mocks.logout).not.toHaveBeenCalled();
     expect(mocks.reset).not.toHaveBeenCalled();
     expect(deleteButton(renderer).props.disabled).toBe(false);
+  });
+
+  it("shows the failure message for a 409 that is not the last-admin refusal", async () => {
+    mocks.deleteAccount.mockResolvedValue(
+      conflict({ code: "CO_MANAGED_NOT_ACTIVE", message: "Co-managed workspace is awaiting acceptance" }),
+    );
+    const renderer = await renderScreen();
+    await pressAndConfirm(renderer);
+    expect(texts(renderer)).toContain("Unable to delete your account. Please try again.");
+    expect(texts(renderer)).not.toContain(
+      "You are the only administrator. Make another user an administrator, then try again.",
+    );
   });
 
   it("logs and shows the failure message when the request throws", async () => {
