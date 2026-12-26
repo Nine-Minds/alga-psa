@@ -2633,6 +2633,7 @@
     }
   },
   "importExport": {
+    "heading": "Import- und Exporteinstellungen",
     "title": "Import & Export Arbeitsbereich",
     "description": "Konfigurieren Sie Importe und Exporte der Daten dieses Mandanten von einer zentralen Steuerungsstelle aus.",
     "history": {

@@ -2633,6 +2633,7 @@
     }
   },
   "importExport": {
+    "heading": "Configurações de importação e exportação",
     "title": "Espaço de trabalho de importação e exportação",
     "description": "Configure importações e exportações dos dados deste inquilino a partir de um único centro de controle.",
     "history": {

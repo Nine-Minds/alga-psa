@@ -2633,6 +2633,7 @@
     }
   },
   "importExport": {
+    "heading": "Invoer- en uitvoerinstellings",
     "title": "Werkruimte vir invoer en uitvoer",
     "description": "Stel die invoer en uitvoer van hierdie huurder se data op een sentrale plek op.",
     "history": {
