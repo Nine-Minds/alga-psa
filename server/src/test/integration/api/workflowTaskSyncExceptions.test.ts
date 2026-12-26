@@ -1,8 +1,11 @@
 /**
  * Accounting sync exceptions are inbox tasks assigned to a role. They must go to the MSP
- * Admin role, or no MSP user can open them under the task access rule. Real Postgres.
+ * Admin role, or no MSP user can open them under the task access rule. When that role cannot
+ * be resolved they must not be left unassigned, which would open them to every internal user.
+ * Real Postgres.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import { v4 as uuidv4 } from 'uuid';
 
 import { TestContext } from '../../../../test-utils/testContext';
 import { createActor, createRole, snapshotTask } from '../../helpers/workflowTaskAccessFixtures';
@@ -22,7 +25,13 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { getCurrentUser } from '@alga-psa/auth';
-import { dismissTask } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
+import logger from '@alga-psa/core/logger';
+import {
+  claimTask,
+  dismissTask,
+  getTaskDetails,
+  submitTaskForm,
+} from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
 import { WorkflowTaskSyncExceptionService } from '../../../../../packages/billing/src/services/accountingSync/syncExceptionService';
 
 const exception = {
@@ -32,6 +41,25 @@ const exception = {
   title: 'Invoice drifted',
   context: { realm: 'realm-1' },
 };
+
+/**
+ * The connection with the `roles` lookup rejecting in JavaScript. A real SQL error would
+ * abort the test's transaction and hide what the service writes afterwards.
+ */
+function withFailingRoleLookup(db: any, failures = Infinity): any {
+  let remaining = failures;
+  return new Proxy(db, {
+    apply(target, thisArg, args) {
+      const builder = Reflect.apply(target, thisArg, args);
+      if (String(args[0]) === 'roles' && remaining > 0) {
+        remaining -= 1;
+        builder.then = (onFulfilled: any, onRejected: any) =>
+          Promise.reject(new Error('role lookup unavailable')).then(onFulfilled, onRejected);
+      }
+      return builder;
+    },
+  });
+}
 
 describe('accounting sync exception tasks', () => {
   const testHelpers = TestContext.createHelpers();
@@ -99,5 +127,172 @@ describe('accounting sync exception tasks', () => {
 
     expect(await snapshotTask(ctx.db, tenantId, taskId)).toEqual(before);
     await expect(service().countOpen()).resolves.toBe(1);
+  });
+
+  const allTasks = () => ctx.db('workflow_tasks').where({ tenant: tenantId });
+  const removeMspAdminRole = () => ctx.db('roles')
+    .where({ tenant: tenantId, role_id: mspAdminRole })
+    .update({ role_name: 'Former Admin' });
+  const restoreMspAdminRole = () => ctx.db('roles')
+    .where({ tenant: tenantId, role_id: mspAdminRole })
+    .update({ role_name: 'Admin' });
+
+  /** A non-admin internal user can neither read nor change the task, and it stays open. */
+  async function expectClosedToNonAdmin(taskId: string) {
+    const outsider = await createActor(ctx.db, tenantId);
+    vi.mocked(getCurrentUser).mockResolvedValue(outsider as any);
+    const before = await snapshotTask(ctx.db, tenantId, taskId);
+
+    await expect(getTaskDetails(taskId)).rejects.toThrow(/not found/i);
+    await expect(claimTask(taskId)).rejects.toThrow(/not found/i);
+    await expect(submitTaskForm({ taskId, formData: {} })).rejects.toThrow(/not found/i);
+    await expect(dismissTask(taskId)).rejects.toThrow(/not found/i);
+
+    expect(await snapshotTask(ctx.db, tenantId, taskId)).toEqual(before);
+    await expect(service().countOpen()).resolves.toBe(1);
+  }
+
+  const unresolved = [
+    {
+      name: 'the role is missing',
+      cause: /no MSP role/i,
+      arrange: async () => {
+        await removeMspAdminRole();
+        return service();
+      },
+    },
+    {
+      name: 'the role lookup fails',
+      cause: /role lookup unavailable/,
+      arrange: async () => new WorkflowTaskSyncExceptionService(withFailingRoleLookup(ctx.db), tenantId),
+    },
+  ];
+
+  describe.each(unresolved)('when $name', ({ arrange, cause }) => {
+    it('files a new exception closed to non-admins and logs an error', async () => {
+      const unresolvedService = await arrange();
+      const errorLog = vi.spyOn(logger, 'error');
+
+      await expect(unresolvedService.createOrUpdate({
+        ...exception,
+        context: { realm: 'realm-1', secret: 'not-for-logs' },
+      })).resolves.toEqual({ created: true });
+
+      expect(errorLog).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        tenantId,
+        type: exception.type,
+        entityType: exception.entityType,
+        entityId: exception.entityId,
+        cause: expect.stringMatching(cause),
+      }));
+      expect(JSON.stringify(errorLog.mock.calls)).not.toContain('not-for-logs');
+      errorLog.mockRestore();
+
+      await expectClosedToNonAdmin((await onlyTask()).task_id);
+    });
+
+    it.each([
+      ['SQL NULL', null],
+      ['JSON null', 'null'],
+      ['an empty array', '[]'],
+    ])('closes an existing exception whose roles are %s', async (_label, roles) => {
+      await service().createOrUpdate(exception);
+      await allTasks().update({ assigned_roles: roles });
+      const unresolvedService = await arrange();
+
+      await expect(unresolvedService.createOrUpdate(exception)).resolves.toEqual({ created: false });
+
+      await expectClosedToNonAdmin((await onlyTask()).task_id);
+    });
+  });
+
+  it('closes an exception assigned to another role when the Admin role is missing', async () => {
+    await service().createOrUpdate(exception);
+    await allTasks().update({ assigned_roles: JSON.stringify([portalAdminRole]) });
+    await removeMspAdminRole();
+
+    await service().createOrUpdate(exception);
+
+    const task = await onlyTask();
+    expect(task.assigned_roles).toHaveLength(1);
+    expect(task.assigned_roles).not.toContain(portalAdminRole);
+    await expectClosedToNonAdmin(task.task_id);
+  });
+
+  it('keeps the assignment when the lookup fails for an assigned exception', async () => {
+    await service().createOrUpdate(exception);
+    const failing = new WorkflowTaskSyncExceptionService(withFailingRoleLookup(ctx.db), tenantId);
+
+    await failing.createOrUpdate({ ...exception, title: 'Drifted again' });
+
+    const task = await onlyTask();
+    expect(task.assigned_roles).toEqual([mspAdminRole]);
+    expect(task.context_data.message).toBe('Drifted again');
+  });
+
+  it.each(unresolved)('hands the exception to Admins once the role resolves after $name', async ({ name }) => {
+    // One service throughout: an unresolved role must not be remembered.
+    const missing = name === 'the role is missing';
+    if (missing) await removeMspAdminRole();
+    const recovering = new WorkflowTaskSyncExceptionService(
+      missing ? ctx.db : withFailingRoleLookup(ctx.db, 1),
+      tenantId,
+    );
+    await recovering.createOrUpdate(exception);
+    expect((await onlyTask()).assigned_roles).not.toEqual([mspAdminRole]);
+    if (missing) await restoreMspAdminRole();
+
+    await expect(recovering.createOrUpdate(exception)).resolves.toEqual({ created: false });
+
+    const task = await onlyTask();
+    expect(task.assigned_roles).toEqual([mspAdminRole]);
+    const admin = await createActor(ctx.db, tenantId, { roleIds: [mspAdminRole] });
+    vi.mocked(getCurrentUser).mockResolvedValue(admin as any);
+    await expect(getTaskDetails(task.task_id)).resolves.toMatchObject({ taskId: task.task_id });
+  });
+
+  describe('a claimed exception', () => {
+    beforeEach(async () => {
+      await service().createOrUpdate(exception);
+      const claimant = await createActor(ctx.db, tenantId);
+      await allTasks().update({
+        status: 'claimed',
+        claimed_by: claimant.user_id,
+        assigned_roles: JSON.stringify([portalAdminRole]),
+      });
+    });
+
+    it('is repaired on recurrence instead of being filed again', async () => {
+      await expect(service().createOrUpdate(exception)).resolves.toEqual({ created: false });
+      expect((await onlyTask()).assigned_roles).toEqual([mspAdminRole]);
+    });
+
+    it('is counted as open', async () => {
+      await expect(service().countOpen()).resolves.toBe(1);
+    });
+
+    it('is closed by resolve', async () => {
+      await service().resolve(exception.type, exception.entityType, exception.entityId);
+      expect((await onlyTask()).status).toBe('completed');
+    });
+  });
+
+  it('updates every open row left for one entity', async () => {
+    await service().createOrUpdate(exception);
+    const first = await onlyTask();
+    await ctx.db('workflow_tasks').insert({
+      ...first,
+      task_id: uuidv4(),
+      status: 'claimed',
+      assigned_roles: JSON.stringify([portalAdminRole]),
+      context_data: JSON.stringify(first.context_data),
+    });
+    await allTasks().where({ task_id: first.task_id })
+      .update({ assigned_roles: JSON.stringify([portalAdminRole]) });
+
+    await expect(service().createOrUpdate(exception)).resolves.toEqual({ created: false });
+
+    const rows = await allTasks();
+    expect(rows.map((row: any) => row.assigned_roles)).toEqual([[mspAdminRole], [mspAdminRole]]);
   });
 });

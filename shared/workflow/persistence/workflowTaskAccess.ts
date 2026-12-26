@@ -172,7 +172,7 @@ export async function loadAuthorizedWorkflowTask<TTask extends WorkflowTaskAcces
   return task;
 }
 
-const OPEN_STATUSES: string[] = [WorkflowTaskStatus.PENDING, WorkflowTaskStatus.CLAIMED];
+export const OPEN_STATUSES: string[] = [WorkflowTaskStatus.PENDING, WorkflowTaskStatus.CLAIMED];
 
 /** Completing, dismissing and cancelling are only possible while the task is open. */
 export function assertWorkflowTaskOpen(task: WorkflowTaskAccessFields, verb: string): void {
