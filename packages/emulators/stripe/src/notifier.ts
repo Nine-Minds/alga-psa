@@ -19,7 +19,9 @@ export function signStripePayload(payload: string, secret: string, timestamp?: n
  */
 export async function deliverEvent(core: StripeEmulatorCore, event: StripeEvent, env: HostEnv): Promise<void> {
   const payload = JSON.stringify(event);
-  for (const { url: target, secret, endpointId } of core.webhookDeliveryTargets(event.type)) {
+  for (const { url: target, secret, endpointId } of core.webhookDeliveryTargets(event.type, {
+    isConnectEvent: Boolean(event.account),
+  })) {
     // Sign delivery time, not event creation time. Old events and virtual-clock
     // scenarios still pass the provider SDK's webhook timestamp tolerance.
     const signature = signStripePayload(payload, secret);

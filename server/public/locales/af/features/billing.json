@@ -216,8 +216,8 @@
     "backToBilling": "Terug na rekeningadministrasie",
     "retryFailed": "Ons kon steeds nie die betaling begin nie. Probeer asseblief oor ’n oomblik weer.",
     "loading": "Laai tans...",
-    "offlinePaymentMethod": "Hierdie faktuur is per tjek of bankoorplasing betaalbaar. Aanlynbetaling is dus nie beskikbaar nie. Volg asseblief die betaalinstruksies op die faktuur.",
-    "provisioningPending": "U betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
+    "provisioningPending": "U betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer.",
+    "offlinePaymentMethod": "Hierdie faktuur is per tjek of bankoorplasing betaalbaar. Aanlynbetaling is dus nie beskikbaar nie. Volg asseblief die betaalinstruksies op die faktuur."
   },
   "quotes": {
     "pendingQuotes": "Hangende kwotasies",

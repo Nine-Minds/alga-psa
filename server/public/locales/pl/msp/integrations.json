@@ -793,7 +793,9 @@
         "pendingCreate": "Zatwierdzeni nowi klienci ({{count}}) zostaną utworzeni przez tę jawną synchronizację. Zaplanowane synchronizacje nie mogą ich tworzyć.",
         "previewPrompt": "Zobacz podgląd zmian dla tego klienta, zanim cokolwiek zostanie zapisane.",
         "remainingStarted": "Uruchomiono synchronizację dla pozostałych {{count}} klientów.",
-        "started": "Uruchomiono synchronizację dla {{client}}."
+        "started": "Uruchomiono synchronizację dla {{client}}.",
+        "unnamedClient": "Zmapowany klient",
+        "sharedDirectoryContext": "Współdzielony katalog · {{count}} klientów"
       },
       "preflight": {
         "buckets": {
@@ -826,7 +828,134 @@
         "showNames": "Pokaż nazwy",
         "summary": "Sprawdzono {{count}} tożsamości o {{time}}. Nic nie zostało zmienione.",
         "summaryNoTime": "Sprawdzono {{count}} tożsamości. Nic nie zostało zmienione.",
-        "title": "Co zrobiłaby ta synchronizacja"
+        "title": "Co zrobiłaby ta synchronizacja",
+        "unnamedPerson": "Użytkownik katalogu",
+        "unnamedClient": "Zmapowany klient",
+        "sharedDirectoryBadge": "Współdzielony katalog · {{count}} klientów",
+        "clientIdentityCount": "{{count}} tożsamości",
+        "showDetails": "Pokaż szczegóły",
+        "hideDetails": "Ukryj szczegóły",
+        "incompleteSnapshotNotice": "Odczyt katalogu był niepełny. Dotyczące tego decyzje własnościowe zostały odroczone i żaden kontakt nie zostanie dezaktywowany na podstawie brakujących danych.",
+        "reasons": {
+          "noMatchingRule": "Nie pasuje do reguł klienta",
+          "guestUser": "Konto gościa",
+          "unlicensed": "Brak licencji Microsoft",
+          "excludedGroup": "W wykluczonej grupie",
+          "notInIncludeGroup": "Poza wymaganą grupą",
+          "excludedPattern": "Pasuje do wzorca wykluczenia",
+          "accountDisabled": "Wyłączony w Entra",
+          "accountDeleted": "Usunięty w Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Wszyscy uprawnieni użytkownicy",
+          "group": "Grupa: {{value}}",
+          "unnamedGroupOne": "Skonfigurowana grupa katalogu",
+          "unnamedGroupMany": "{{count}} skonfigurowane grupy katalogu",
+          "emailDomain": "Domena e-mail: {{value}}",
+          "upnSuffix": "Sufiks UPN: {{value}}",
+          "department": "Dział: {{value}}",
+          "companyName": "Firma: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Dostęp do portalu źródłowego zostanie cofnięty",
+          "sourcePortalInviteRevokedOne": "1 oczekujące zaproszenie do portalu zostanie cofnięte",
+          "sourcePortalInviteRevokedMany": "{{count}} oczekujących zaproszeń do portalu zostanie cofniętych",
+          "destPortalEnable": "Dostęp do portalu docelowego zostanie włączony",
+          "destPortalEnableWithRole": "Dostęp do portalu docelowego zostanie włączony ({{role}})",
+          "destPortalDeny": "Dostęp do portalu docelowego zostanie odrzucony",
+          "destPortalDenyMissingGroup": "Dostęp do portalu docelowego zostanie odrzucony (brak w grupie {{group}})",
+          "destPortalWorkflow": "Portal docelowy zarządzany przez workflow",
+          "destPortalDisabled": "Udostępnianie portalu docelowego jest wyłączone",
+          "destPortalUnknown": "Dostęp do portalu docelowego zostanie oceniony przy synchronizacji",
+          "withdrawCoManagedInvitation": "Oczekujące zaproszenie współzarządzane zostanie wycofane",
+          "revokeCoManagedSeat": "Aktywne stanowisko współzarządzane zostanie cofnięte",
+          "legacySeatReviewOne": "1 niepowiązane starsze stanowisko współzarządzane oznaczone do ręcznej weryfikacji (pozostawione bez zmian)",
+          "legacySeatReviewMany": "{{count}} niepowiązanych starszych stanowisk współzarządzanych oznaczonych do ręcznej weryfikacji (pozostawione bez zmian)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Dołączenia i powroty",
+            "description": "Nowe kontakty zostaną utworzone, istniejące powiązane lub nieaktywne ponownie włączone u tego klienta.",
+            "createdCount": "{{count}} nowych",
+            "linkedCount": "{{count}} powiązanych",
+            "returnedCount": "{{count}} powrotów",
+            "actionCreate": "Nowy kontakt",
+            "actionLink": "Powiąż istniejący",
+            "actionReturn": "Powracający kontakt"
+          },
+          "updates": {
+            "label": "Aktualizacje",
+            "description": "Już powiązane z tym klientem z polami synchronizowanymi do aktualizacji."
+          },
+          "transfers": {
+            "label": "Przeniesienia",
+            "description": "Użytkownicy katalogu przenoszący się między klientami. Poniżej pokazano obie strony przeniesienia oraz wpływ na portal, zaproszenia i stanowiska współzarządzane.",
+            "incomingCount": "{{count}} przychodzących",
+            "outgoingCount": "{{count}} wychodzących"
+          },
+          "exclusions": {
+            "label": "Wykluczenia",
+            "description": "Wcześniej powiązane kontakty, które nie pasują już do tego klienta lub zostały wykluczone przez filtry.",
+            "deactivatedCount": "{{count}} dezaktywowanych",
+            "retainedCount": "{{count}} pozostawionych aktywnych"
+          },
+          "departures": {
+            "label": "Odejścia",
+            "description": "Powiązane kontakty, których konta Microsoft zostały wyłączone lub usunięte."
+          },
+          "unchanged": {
+            "label": "Bez zmian",
+            "description": "Już powiązane z tym klientem bez zmian do synchronizacji."
+          },
+          "ambiguous": {
+            "label": "Wymaga decyzji",
+            "description": "Tożsamości wstrzymane do weryfikacji z powodu wielu pasujących kontaktów lub nakładających się reguł klientów."
+          },
+          "ownershipConflictBadge": "Konflikt własności",
+          "localAmbiguousBadge": "Wiele pasujących kontaktów",
+          "priorOwnerHeld": "Obecna własność dla {{client}} pozostaje bez zmian."
+        },
+        "transfers": {
+          "sourceDeactivate": "Źródło ({{client}}): kontakt zostanie oznaczony jako nieaktywny.",
+          "sourceRetain": "Źródło ({{client}}): kontakt pozostanie aktywny zgodnie z polityką klienta.",
+          "destCreate": "Cel ({{client}}): zostanie utworzony nowy kontakt.",
+          "destLink": "Cel ({{client}}): zostanie powiązany istniejący kontakt.",
+          "destAmbiguous": "Cel ({{client}}): znaleziono wiele pasujących kontaktów; przeniesienie wstrzymane do decyzji.",
+          "destBlocked": "Cel ({{client}}): przeniesienie zablokowane."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Dezaktywowany zgodnie z polityką",
+          "retainedBadge": "Pozostawiony aktywny do weryfikacji"
+        },
+        "departures": {
+          "disabledBadge": "Wyłączony w Entra",
+          "deletedBadge": "Usunięty w Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Konflikty własności ({{count}})",
+          "conflictsDescription": "Ci użytkownicy pasują do reguł więcej niż jednego klienta. Do czasu usunięcia nakładania nie zostaną wprowadzone żadne zmiany własności ani uprawnień.",
+          "unassignedTitle": "Nieprzypisani użytkownicy ({{count}})",
+          "deferredTitle": "Odroczone z powodu niepełnych danych katalogu ({{count}})",
+          "deferredDescription": "Wymagane dane katalogowe były niedostępne podczas odczytu. Dotknięci użytkownicy zostali odroczeni bez domniemanych odejść."
+        },
+        "accessConsequences": {
+          "title": "Wpływ na stanowiska i zaproszenia współzarządzane",
+          "withdrawInvitations": "Oczekujące zaproszenia współzarządzane do wycofania: {{count}}",
+          "revokeSeats": "Aktywne stanowiska współzarządzane do cofnięcia: {{count}}",
+          "legacyReviews": "Niepowiązane starsze stanowiska współzarządzane do ręcznej weryfikacji (bez zmian): {{count}}",
+          "stateInvited": "Oczekujące zaproszenie",
+          "stateActive": "Aktywne stanowisko"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Członkostwo w grupach niedostępne",
+          "incomplete_directory_read": "Niepełny odczyt katalogu",
+          "incomplete_delta": "Niepełna synchronizacja różnicowa",
+          "incomplete_user_facts": "Niepełne dane użytkownika",
+          "unavailable_attribute": "Atrybut użytkownika niedostępny",
+          "unknown_eligibility_group": "Grupa uprawnień niedostępna",
+          "fresh_read_required": "Wymagany ponowny odczyt katalogu",
+          "fallback": "Niepełne dane katalogu"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -856,9 +985,97 @@
         "success": {
           "dismissed": "Odrzucono {{identity}}. Nie wróci przy następnej synchronizacji.",
           "resolvedExisting": "Rozwiązano element kolejki {{queueItemId}} do istniejącego kontaktu {{contactNameId}}.",
-          "resolvedNew": "Rozwiązano element kolejki {{queueItemId}} przez utworzenie kontaktu {{contactNameId}}."
+          "resolvedNew": "Rozwiązano element kolejki {{queueItemId}} przez utworzenie kontaktu {{contactNameId}}.",
+          "resolvedExistingNamed": "Powiązano {{identity}} z kontaktem {{contact}}.",
+          "resolvedNewNamed": "Utworzono nowy kontakt dla {{identity}}."
         },
-        "title": "Kolejka niejednoznacznych dopasowań"
+        "title": "Kolejka niejednoznacznych dopasowań",
+        "unnamedPerson": "Użytkownik katalogu",
+        "unnamedClient": "Zmapowany klient",
+        "selectedContactFallback": "wybrany kontakt",
+        "scopedToNamedClient": "Lista istniejących kontaktów jest ograniczona do {{client}}.",
+        "filters": {
+          "all": "Wszystkie ({{count}})",
+          "conflicts": "Konflikty własności ({{count}})",
+          "access": "Nierozwiązany dostęp ({{count}})",
+          "incomplete": "Nieukończone uzgodnienia ({{count}})",
+          "matches": "Dopasowania kontaktów ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Konflikty własności ({{count}})",
+            "description": "Ci użytkownicy pasowali do reguł więcej niż jednego klienta. Istniejąca własność pozostaje bez zmian do czasu aktualizacji reguł lub grup."
+          },
+          "unresolvedAccess": {
+            "title": "Nierozwiązane pozycje dostępu ({{count}})"
+          },
+          "incomplete": {
+            "title": "Nieukończone uzgodnienia ({{count}})",
+            "description": "Działania dla portalu i stanowisk współzarządzanych oczekujące na zakończenie lub wymagające uwagi."
+          },
+          "ambiguousMatches": {
+            "title": "Niejednoznaczne dopasowania kontaktów ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Konflikt własności",
+          "priorOwnerHeld": "Istniejąca własność dla {{client}} pozostaje bez zmian.",
+          "competingClients": "Konkurujący klienci i dopasowane reguły",
+          "correction": "Dostosuj nakładające się reguły partycjonowania klientów lub zaktualizuj członkostwo w grupach albo atrybuty użytkownika, a następnie ponów podgląd i synchronizację. Pozycja zniknie automatycznie po uzyskaniu jednoznacznej własności."
+        },
+        "legacySeats": {
+          "badge": "Starsze stanowisko współzarządzane",
+          "stateActive": "Aktywne stanowisko",
+          "stateInvited": "Oczekujące zaproszenie",
+          "untouchedReason": "Pozostawiono bez zmian, ponieważ to starsze stanowisko nie ma zweryfikowanego powiązania z kontaktem. Synchronizacja Entra nigdy nie cofa stanowisk wyłącznie po adresie e-mail.",
+          "correction": "Sprawdź tego użytkownika w ustawieniach współzarządzanego IT i powiąż stanowisko z kontaktem lub ręcznie cofnij dostęp."
+        },
+        "portalConflicts": {
+          "badge": "Konflikt tożsamości portalu",
+          "sources": {
+            "entraSync": "Synchronizacja Entra",
+            "microsoftSignIn": "Logowanie Microsoft"
+          },
+          "reasons": {
+            "emailConflict": "Adres e-mail jest już używany przez inne konto.",
+            "oauthLinkConflict": "Tożsamość logowania Microsoft jest już powiązana z innym kontem.",
+            "contactConflict": "Z tym kontaktem powiązano wiele kont portalu.",
+            "roleConflict": "Nie udało się ustalić skonfigurowanej domyślnej roli portalu klienta.",
+            "signInConflict": "Dane logowania Microsoft nie zgadzają się z powiązanym kontaktem klienta."
+          },
+          "correction": "Sprawdź istniejące konto użytkownika oraz ustawienia portalu klienta, rozwiąż konflikt, a następnie ponów synchronizację lub logowanie."
+        },
+        "retainedExclusion": {
+          "badge": "Wykluczony kontakt pozostawiony aktywny",
+          "explanation": "Ten kontakt nie mieści się już w zakresie Entra klienta, ale pozostał aktywny zgodnie z polityką wykluczeń.",
+          "correction": "Dezaktywuj kontakt ręcznie, jeśli nie powinien być aktywny, zaktualizuj reguły klienta lub odrzuć to powiadomienie."
+        },
+        "triggers": {
+          "transfer": "Przeniesienie",
+          "departure": "Odejście",
+          "exclusion": "Wykluczenie",
+          "overlap": "Konflikt własności",
+          "join": "Dołączenie",
+          "return": "Powrót",
+          "sameOwner": "Aktualizacja"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Wymagana ręczna weryfikacja",
+          "statusInProgress": "W toku",
+          "statusRetrying": "Ponawianie",
+          "statusPending": "Oczekuje",
+          "phaseBlock": "Zablokuj stary dostęp",
+          "phaseEnable": "Włącz nowy dostęp",
+          "attempts": "Próba {{count}} z {{max}}",
+          "waitingOnBlockPhase": "Oczekiwanie na zakończenie cofania dostępu źródłowego przed włączeniem dostępu docelowego.",
+          "nextActionManual": "Wyczerpano automatyczne próby. Sprawdź błąd, usuń przyczynę źródłową i uruchom synchronizację ponownie.",
+          "nextActionAutomatic": "Uzgodnienie zostanie ponowione automatycznie przy kolejnej synchronizacji.",
+          "effects": {
+            "portalAccess": "Uzgodnienie dostępu do portalu klienta",
+            "coManagedSeat": "Uzgodnienie stanowiska współzarządzanego",
+            "pendingLinkPromotion": "Oczekująca aktywacja powiązania kontaktu"
+          }
+        }
       },
       "settings": {
         "actions": {

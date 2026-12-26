@@ -325,7 +325,7 @@
     "prdRefs": [
       "3. Administrator and end-user journeys"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F042",
@@ -333,7 +333,7 @@
     "prdRefs": [
       "3. Administrator and end-user journeys"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F043",

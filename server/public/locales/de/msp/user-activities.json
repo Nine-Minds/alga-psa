@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "print": "Drucken"
+      "print": "Drucken",
+      "loadingMore": "Wird geladen…",
+      "loadMoreSchedule": "Weitere Termine laden"
     },
     "viewSwitcher": {
       "flat": "Flach",
@@ -154,7 +156,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Verknüpfte Angebote",
     "openOpportunity": "Opportunity öffnen",
-    "opportunityNotFound": "Opportunity nicht gefunden."
+    "opportunityNotFound": "Opportunity nicht gefunden.",
+    "scheduleEntrySearchTruncated": "Die Terminergebnisse sind unvollständig. Öffnen Sie den Kalender, um diesen Eintrag zu finden."
   },
   "groupedView": {
     "addGroup": "Gruppe hinzufügen",

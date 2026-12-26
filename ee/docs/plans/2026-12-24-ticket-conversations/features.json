@@ -21,7 +21,7 @@
     "id": "F003",
     "area": "Gate",
     "description": "A tenant with a named conversation keeps reading it and receiving replies after the flag is turned off",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -30,7 +30,7 @@
     "id": "F004",
     "area": "Gate",
     "description": "The kill switch closes every conversation surface and leaves stored data intact",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -75,7 +75,7 @@
     "id": "F009",
     "area": "Core",
     "description": "Every native comment writer refuses a reply to a thread that belongs to a named conversation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -84,7 +84,7 @@
     "id": "F010",
     "area": "Core",
     "description": "A conversation kind registry decides which kinds can be created and how they publish",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -93,7 +93,7 @@
     "id": "F011",
     "area": "Core",
     "description": "An access provider decides ticket authority, and tickets shared between tenants resolve to not supported",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

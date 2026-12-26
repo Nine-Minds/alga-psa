@@ -11,7 +11,7 @@
   {
     "id": "T002",
     "description": "Gate: with a named conversation stored, flag off still reads and receives; kill switch closes reads, writes, routes and jobs, and data is intact when lifted",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F003",
       "F004"
@@ -38,7 +38,7 @@
   {
     "id": "T005",
     "description": "Migrated database: action, REST, inbound, workflow and portal writers all refuse a reply to a named thread, and a main-stream reply is unchanged",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F009"
     ]
@@ -46,7 +46,7 @@
   {
     "id": "T006",
     "description": "Migrated database: an unregistered kind cannot be created or posted to but still reads; a ticket shared between tenants refuses creation and its partner tenant sees no named content",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F010",
       "F011"

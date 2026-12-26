@@ -25,6 +25,7 @@ export const OPERATIONAL_WRITE_TABLES: Readonly<Record<string, OperationalWriteT
   comments: { reason: 'ticket comments (including scheduled comments) are operational conversation', retainedCommand: 'scheduled-comments' },
   comment_reactions: { reason: 'reactions on ticket comments' },
   comment_threads: { reason: 'comment thread structure' },
+  conversations: { reason: 'named ticket conversations are operational conversation' },
   ticket_resources: { reason: 'ticket assignment' },
   ticket_materials: { reason: 'materials billed against a ticket' },
   ticket_fixed_fee_services: { reason: 'fixed-fee services billed against a ticket' },

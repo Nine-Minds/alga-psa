@@ -55,34 +55,71 @@ export function fakeDb(store: FakeStore): any {
 function makeBuilder(store: FakeStore, table: string, tenant: string | undefined) {
   const name = table.split(' as ')[0];
   const filters: Array<(row: Row) => boolean> = [];
+  let rowLimit: number | undefined;
+  let order: { key: string; direction: 'asc' | 'desc' } | undefined;
+  const compare = (row: Row, a: any, b?: any, c?: any) => {
+    const cmp: Record<string, (x: any, y: any) => boolean> = { '>': (x, y) => x > y, '<=': (x, y) => x <= y, '<': (x, y) => x < y, '>=': (x, y) => x >= y };
+    if (c !== undefined) return c && typeof c === 'object' && '__raw' in c ? true : !!cmp[b]?.(row[col(a)], c);
+    if (typeof a === 'object') return Object.entries(a).every(([k, v]) => row[col(k)] === v);
+    return row[col(a)] === b;
+  };
+  const ordered = () => {
+    const rows = selected();
+    if (order) rows.sort((a, b) => String(a[order!.key]).localeCompare(String(b[order!.key])) * (order!.direction === 'asc' ? 1 : -1));
+    return rowLimit === undefined ? rows : rows.slice(0, rowLimit);
+  };
+  const grouped = (callback: Function) => {
+    const terms: Array<{ or: boolean; predicate: (row: Row) => boolean }> = [];
+    const condition: any = {};
+    const addTerm = (method: string, predicate: (row: Row) => boolean) => {
+      terms.push({ or: method.startsWith('or'), predicate });
+      return condition;
+    };
+    for (const method of ['where', 'andWhere', 'orWhere']) condition[method] = (a: any, b?: any, c?: any) =>
+      addTerm(method, typeof a === 'function' ? grouped(a) : row => compare(row, a, b, c));
+    for (const method of ['whereIn', 'andWhereIn', 'orWhereIn']) condition[method] = (column: string, values: unknown[]) =>
+      addTerm(method, row => values.includes(row[col(column)]));
+    for (const method of ['whereNull', 'andWhereNull', 'orWhereNull']) condition[method] = (column: string) =>
+      addTerm(method, row => row[col(column)] == null);
+    for (const method of ['whereNotNull', 'andWhereNotNull', 'orWhereNotNull']) condition[method] = (column: string) =>
+      addTerm(method, row => row[col(column)] != null);
+    for (const method of ['whereExists', 'andWhereExists', 'orWhereExists']) condition[method] = (subquery: any) =>
+      addTerm(method, row => subquery.__existsFor?.(row) ?? false);
+    for (const method of ['whereNotExists', 'andWhereNotExists', 'orWhereNotExists']) condition[method] = () =>
+      addTerm(method, row => !store.rows('schedule_entry_assignees').some(item => item.tenant === row.tenant && item.entry_id === row.entry_id));
+    condition.orWhereRaw = () => { terms.push({ or: true, predicate: () => true }); return condition; };
+    callback.call(condition, condition);
+    return (row: Row) => terms.reduce((value, term, index) => index === 0 ? term.predicate(row) : term.or ? value || term.predicate(row) : value && term.predicate(row), false);
+  };
   if (tenant) filters.push(row => row.tenant === tenant);
   const selected = () => store.rows(name).filter(row => filters.every(f => f(row)));
   const builder: any = {
     where(a: any, b?: any, c?: any) {
-      if (typeof a === 'function') return builder;
-      if (c !== undefined) {
-        const cmp: Record<string, (x: any, y: any) => boolean> = { '>': (x, y) => x > y, '<=': (x, y) => x <= y, '<': (x, y) => x < y, '>=': (x, y) => x >= y };
-        // A raw SQL operand (clock_timestamp() etc.) is not interpreted: treat the bound as already reached.
-        filters.push(row => c && typeof c === 'object' && '__raw' in c ? true : cmp[b](row[col(a)], c)); return builder;
-      }
-      if (typeof a === 'object') for (const [k, v] of Object.entries(a)) filters.push(row => row[col(k)] === v);
-      else filters.push(row => row[col(a)] === b);
+      if (typeof a === 'function') filters.push(grouped(a));
+      else filters.push(row => compare(row, a, b, c));
       return builder;
     },
+    andWhere(a: any, b?: any, c?: any) { return builder.where(a, b, c); },
+    orWhere(a: any, b?: any, c?: any) { filters.push(row => typeof a === 'function' ? grouped(a)(row) : compare(row, a, b, c)); return builder; },
     whereNot(a: string, b: unknown) { filters.push(row => row[col(a)] !== b); return builder; },
     whereNull(a: string) { filters.push(row => row[col(a)] == null); return builder; },
     whereNotNull(a: string) { filters.push(row => row[col(a)] != null); return builder; },
     whereIn(a: string, values: unknown[]) { filters.push(row => values.includes(row[col(a)])); return builder; },
+    whereExists(subquery: any) { filters.push(row => subquery.__existsFor?.(row) ?? false); return builder; },
+    whereNotExists() { filters.push(row => !store.rows('schedule_entry_assignees').some(item => item.tenant === row.tenant && item.entry_id === row.entry_id)); return builder; },
     forUpdate() { store.locks.push(`${tenant}:${name}:update`); return builder; },
     forNoKeyUpdate() { store.locks.push(`${tenant}:${name}:no-key-update`); return builder; },
     forShare() { store.locks.push(`${tenant}:${name}:share`); return builder; },
     /** Raw SQL predicates are not interpreted; tests seed no rows that rely on them. */
-    whereRaw() { return builder; },
-    orderBy() { return builder; },
-    /** Row limits are not applied: seed fewer rows than the page size. */
-    limit() { return builder; },
+    whereRaw(sql: string) {
+      const match = /([a-z_]+)\.entry_id\s*=\s*schedule_entries\.entry_id/i.exec(sql);
+      if (match) builder.__correlatedEntryAlias = match[1];
+      return builder;
+    },
+    orderBy(key: string, direction: 'asc' | 'desc' = 'asc') { order = { key: col(key), direction }; return builder; },
+    limit(value: number) { rowLimit = value; return builder; },
     select() { return builder; },
-    async first() { const row = selected()[0]; return row ? { ...row } : undefined; },
+    async first() { const row = ordered()[0]; return row ? { ...row } : undefined; },
     /** Awaitable (row count) and `.returning()`-able, like knex. */
     update(patch: Row) {
       const rows = selected();
@@ -125,8 +162,10 @@ function makeBuilder(store: FakeStore, table: string, tenant: string | undefined
       };
       return op;
     },
-    then(resolve: any, reject: any) { return Promise.resolve(selected().map(row => ({ ...row }))).then(resolve, reject); },
+    then(resolve: any, reject: any) { return Promise.resolve(ordered().map(row => ({ ...row }))).then(resolve, reject); },
   };
+  builder.__existsFor = (outer: Row) => store.rows(name).some(row =>
+    filters.every(filter => filter(row)) && (!builder.__correlatedEntryAlias || row.entry_id === outer.entry_id));
   return builder;
 }
 
