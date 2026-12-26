@@ -4,6 +4,7 @@ import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { readRmaCases } from '../lib/rma/rmaReadAccess';
 import type {
   ClientEquipmentRow,
   ClientRmaRow,
@@ -123,31 +124,18 @@ export const listClientRmas = withAuth(async (
   if (!(await hasPermission(user, 'inventory', 'read'))) return [];
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const rows = await trx('rma_cases as r')
-      .leftJoin('service_catalog as sc', function () {
-        this.on('sc.service_id', '=', 'r.service_id').andOn('sc.tenant', '=', 'r.tenant');
-      })
-      .leftJoin('stock_units as u', function () {
-        this.on('u.unit_id', '=', 'r.returned_unit_id').andOn('u.tenant', '=', 'r.tenant');
-      })
-      .where({ 'r.tenant': tenant, 'r.client_id': clientId })
-      .select(
-        'r.rma_id as rma_id',
-        'r.rma_reference as rma_number',
-        'r.status as status',
-        'r.created_at as created_at',
-        'sc.service_name as service_name',
-        'u.serial_number as serial_number',
-      )
-      .orderBy('r.created_at', 'desc');
+    const rows = await readRmaCases(trx, tenant, user, { unitCases: true }, (query) =>
+      query.andWhere({ 'r.client_id': clientId }).orderBy('r.created_at', 'desc'),
+    );
 
-    return rows.map((r: any): ClientRmaRow => ({
+    return rows.map((r): ClientRmaRow => ({
       rma_id: r.rma_id,
-      rma_number: r.rma_number ?? null,
+      // This tab's "RMA number" is the vendor's reference, not the case's own `rma_number`.
+      rma_number: r.rma_reference ?? null,
       status: r.status,
       created_at: toIso(r.created_at) ?? new Date(0).toISOString(),
       service_name: r.service_name ?? null,
-      serial_number: r.serial_number ?? null,
+      serial_number: r.returned_serial_number ?? null,
     }));
   });
 });

@@ -16,8 +16,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { publishInventoryEvent, recordStockMovement, timestampPayload } from '../lib';
 import { resolveTenantCurrency } from '../lib';
-import { rmaCaseQuery } from '../lib/rmaCaseQuery';
-import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
+import { readRmaCases, resolveRmaReadScope, readDeadUnitsOwed } from '../lib/rma/rmaReadAccess';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 
 /**
@@ -820,13 +819,13 @@ export const listRmaCases = withAuth(
       const scope = await requireRmaReadScope(user);
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
-        const query = rmaCaseQuery(trx, tenant);
-        if (filter?.status) query.andWhere({ 'r.status': filter.status });
-        if (filter?.rma_type) query.andWhere({ 'r.rma_type': filter.rma_type });
-        if (filter?.asset_id) query.andWhere({ 'r.asset_id': filter.asset_id });
-        if (filter?.ticket_id) query.andWhere({ 'r.ticket_id': filter.ticket_id });
-        const rows = (await query.orderBy('r.opened_at', 'desc')) as IRmaCase[];
-        return filterReadableRmaCases(trx, tenant, user, rows, scope);
+        return readRmaCases(trx, tenant, user, scope, (query) => {
+          if (filter?.status) query.andWhere({ 'r.status': filter.status });
+          if (filter?.rma_type) query.andWhere({ 'r.rma_type': filter.rma_type });
+          if (filter?.asset_id) query.andWhere({ 'r.asset_id': filter.asset_id });
+          if (filter?.ticket_id) query.andWhere({ 'r.ticket_id': filter.ticket_id });
+          return query.orderBy('r.opened_at', 'desc');
+        });
       });
     });
   },
@@ -843,10 +842,8 @@ export const getRmaCase = withAuth(
       const scope = await requireRmaReadScope(user);
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
-        const row = await rmaCaseQuery(trx, tenant).andWhere({ 'r.rma_id': rmaId }).first();
-        if (!row) return null;
         // A case the caller cannot read looks exactly like a missing one.
-        const [visible] = await filterReadableRmaCases(trx, tenant, user, [row as IRmaCase], scope);
+        const [visible] = await readRmaCases(trx, tenant, user, scope, (query) => query.andWhere({ 'r.rma_id': rmaId }));
         if (!visible) return null;
         const timeZone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
         return { ...visible, calendar_today: toCalendarDateStringInTimeZone(new Date(), timeZone), calendar_time_zone: timeZone };
@@ -863,35 +860,7 @@ export const deadUnitsOwedReport = withAuth(async (user, { tenant }): Promise<De
     await requireInvPerm(user, 'read');
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-      const rows = (await trx('rma_cases as r')
-        .leftJoin('clients as c', function () {
-          this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
-        })
-        .leftJoin('vendors as v', function () {
-          this.on('r.vendor_id', '=', 'v.vendor_id').andOn('r.tenant', '=', 'v.tenant');
-        })
-        .leftJoin('service_catalog as sc', function () {
-          this.on('r.service_id', '=', 'sc.service_id').andOn('r.tenant', '=', 'sc.tenant');
-        })
-        .leftJoin('stock_units as su', function () {
-          this.on('r.returned_unit_id', '=', 'su.unit_id').andOn('r.tenant', '=', 'su.tenant');
-        })
-        // Stock-unit track only: a warranty case in dead_unit_owed is a client-asset dead unit owed to the VENDOR,
-        // not a stock unit owed by a client, and it has no unit/cost/product to report.
-        .where({ 'r.tenant': tenant, 'r.status': 'dead_unit_owed' })
-        .whereNotNull('r.returned_unit_id')
-        .select(
-          'r.*',
-          'c.client_name',
-          'v.vendor_name',
-          'sc.service_name',
-          'sc.sku as service_sku',
-          'su.serial_number as returned_serial_number',
-          'su.mac_address as returned_mac_address',
-          'su.unit_cost as returned_unit_cost',
-          'su.cost_currency as returned_unit_cost_currency',
-        )
-        .orderBy('r.dead_unit_due_date', 'asc')) as IRmaCase[];
+      const rows = await readDeadUnitsOwed(trx, tenant, user);
       const now = Date.now();
       return rows.map((r) => ({
         ...r,
