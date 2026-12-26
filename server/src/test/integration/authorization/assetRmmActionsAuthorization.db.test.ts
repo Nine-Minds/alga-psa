@@ -15,11 +15,29 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const holder = vi.hoisted(() => ({ knex: undefined as unknown as Knex, tenant: '', user: null as any }));
 const provider = vi.hoisted(() => ({ calls: [] as Array<{ op: string; deviceId?: string }> }));
 
-vi.mock('@alga-psa/auth', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
-  withAuth: (fn: any) => (...args: any[]) => fn(holder.user, { tenant: holder.tenant }, ...args),
-  getCurrentUser: async () => holder.user,
-}));
+vi.mock('@alga-psa/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+  // An API-key caller resolves through the real getCurrentUser, so the action receives exactly the user
+  // production gives it. Only the browser session is stood in.
+  const currentUser = async () => actual.getApiKeyUserOverride() ? actual.getCurrentUser() : holder.user;
+  return {
+    ...actual,
+    withAuth: (fn: any) => async (...args: any[]) => fn(await currentUser(), { tenant: holder.tenant }, ...args),
+    getCurrentUser: currentUser,
+  };
+});
+vi.mock('../../../lib/api/middleware/apiAuthMiddleware', async () => {
+  const { buildAuthenticatedApiContext } = await import('../../../lib/api/middleware/apiMiddleware');
+  return {
+    // Key lookup and rate limiting are stood in (the header carries the key id); the context is the real one.
+    authenticateApiKeyRequest: async (request: any) => {
+      request.context = await buildAuthenticatedApiContext({
+        user_id: holder.user.user_id, tenant: holder.tenant, api_key_id: request.headers.get('x-api-key'),
+      });
+      return request;
+    },
+  };
+});
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: async () => ({ knex: holder.knex, tenant: holder.tenant }),
@@ -51,6 +69,7 @@ vi.mock('../../../../../packages/integrations/src/lib/rmm/assetDeviceActions', (
   };
 });
 
+import { runWithApiKeyUser } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import {
   createAuthorizationBundle,
@@ -68,6 +87,7 @@ import {
 } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
 import { getAssetRmmDataForApi, refreshAssetRmmDataForApi } from '@alga-psa/integrations/lib/rmm/assetRmmApi';
 import { POST as rebootRoute } from '../../../app/api/v1/assets/[id]/rmm/reboot/route';
+import { POST as refreshRoute } from '../../../app/api/v1/assets/[id]/rmm/refresh/route';
 import { buildAuthenticatedApiContext } from '../../../lib/api/middleware/apiMiddleware';
 import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../../../packages/inventory/src/test-utils/inventoryTestDatabase';
@@ -335,23 +355,51 @@ describe('asset RMM actions: per-asset authorization', () => {
     expect(await rows(assetA)).toEqual(before);
   });
 
-  it('applies the bundle assigned to an API key, not just the ones assigned to its owner', async () => {
-    const apiKeyId = randomUUID();
-    await db().table('api_keys').insert({
-      tenant: holder.tenant, api_key_id: apiKeyId, api_key: `test-${randomUUID()}`, user_id: unrestricted.user_id,
-      active: true, description: 'client A only',
-    });
-    await assignBundle({ type: 'api_key', id: apiKeyId }, onlyClientA());
-    // The same stamping REST authentication performs on the key's owner.
-    const context = await buildAuthenticatedApiContext({ user_id: unrestricted.user_id, tenant: holder.tenant, api_key_id: apiKeyId });
-    holder.user = context.user;
+  describe('API key with its own bundle, owned by an unrestricted technician', () => {
+    beforeEach(() => { holder.user = unrestricted; });
 
-    const before = await rows(assetB);
-    for (const name of ACTION_NAMES) {
-      expect(await observe(() => ACTIONS[name](assetB)), name).toEqual(refused(AS_MISSING[name]));
+    async function createApiKey(rules: Parameters<typeof assignBundle>[1]): Promise<string> {
+      const apiKeyId = randomUUID();
+      await db().table('api_keys').insert({
+        tenant: holder.tenant, api_key_id: apiKeyId, api_key: `test-${randomUUID()}`, user_id: unrestricted.user_id,
+        active: true, description: 'client A only',
+      });
+      await assignBundle({ type: 'api_key', id: apiKeyId }, rules);
+      return apiKeyId;
     }
-    expect(await rows(assetB)).toEqual(before);
-    expect((await observe(() => getAssetRemoteControlUrl(assetA, 'splashtop'))).result)
-      .toEqual({ value: 'https://remote.example/agent-a' });
+
+    /** Runs `fn` the way `runWithApiKeyOrSession` does: as the key's owner, stamped by REST authentication. */
+    async function asApiKey<T>(apiKeyId: string, fn: () => Promise<T>): Promise<T> {
+      const context = await buildAuthenticatedApiContext({ user_id: unrestricted.user_id, tenant: holder.tenant, api_key_id: apiKeyId });
+      return runWithApiKeyUser(context.user as any, fn);
+    }
+
+    it('refuses every action on a client the key excludes', async () => {
+      const apiKeyId = await createApiKey(onlyClientA());
+      const before = await rows(assetB);
+      for (const name of ACTION_NAMES) {
+        expect(await asApiKey(apiKeyId, () => observe(() => ACTIONS[name](assetB))), name).toEqual(refused(AS_MISSING[name]));
+      }
+      expect(await rows(assetB)).toEqual(before);
+      expect((await asApiKey(apiKeyId, () => observe(() => getAssetRemoteControlUrl(assetA, 'splashtop')))).result)
+        .toEqual({ value: 'https://remote.example/agent-a' });
+    });
+
+    it.each([
+      ['reboot', rebootRoute],
+      ['refresh', refreshRoute],
+    ] as const)('answers 403 on REST %s when the key only narrows update', async (command, route) => {
+      const apiKeyId = await createApiKey([
+        { action: 'update', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+      ]);
+      const post = (assetId: string) => route(
+        new Request(`http://localhost/api/v1/assets/${assetId}/rmm/${command}`, { method: 'POST', headers: { 'x-api-key': apiKeyId } }),
+        { params: Promise.resolve({ id: assetId }) },
+      );
+      provider.calls.length = 0;
+      const response = await post(assetB);
+      expect({ status: response.status, providerCalls: provider.calls }).toEqual({ status: 403, providerCalls: [] });
+      expect((await post(assetA)).status).toBe(200);
+    });
   });
 });
