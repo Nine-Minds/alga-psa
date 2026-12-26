@@ -141,6 +141,12 @@ vi.mock('@alga-psa/db', async () => {
     getConnection: vi.fn(() => Promise.resolve(mockDb)),
   };
 });
+// The webhook route discovers tenants through the admin connection, which would
+// otherwise follow DB_NAME_SERVER to a database other than this suite's.
+vi.mock('@alga-psa/db/admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/admin')>()),
+  getAdminConnection: vi.fn(() => Promise.resolve(mockDb)),
+}));
 
 // Mock tenant utilities
 let testTenantId: string;

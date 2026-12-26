@@ -18,7 +18,9 @@ const vault = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
 }));
 
+const hasPermission = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@alga-psa/auth', () => ({
+  hasPermission,
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
@@ -93,7 +95,7 @@ vi.mock('@alga-psa/db', () => ({
   })),
 }));
 
-import { connectStripeAction, disconnectStripeAction, retryStripeWebhookConfigurationAction, saveStripeWebhookSecretAction } from '../../../lib/actions/payment-actions';
+import { connectStripeAction, disconnectStripeAction, retryStripeWebhookConfigurationAction, saveStripeWebhookSecretAction, testStripeConnectionAction } from '../../../lib/actions/payment-actions';
 import { reconcileStripeWebhookEvents } from '../../../lib/payments/stripeWebhookEvents';
 import { StripePaymentProvider } from '../../../lib/payments/StripePaymentProvider';
 import { DEFAULT_PAYMENT_SETTINGS } from '@alga-psa/types';
@@ -394,5 +396,23 @@ describe('connectStripeAction settings preservation', () => {
     expect(store.row).toEqual(original);
     expect(vault.values).toEqual(originalSecrets);
     expect(endpoints.del).not.toHaveBeenCalled();
+  });
+});
+
+describe('testStripeConnectionAction permission', () => {
+  it('refuses a user without billing:update before contacting Stripe or binding the account', async () => {
+    const legacy = {
+      config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true,
+      credentials_vault_path: 'tenant/tenant-1/stripe_payment_secret_key',
+      configuration: { publishable_key: 'pk_test_x' },
+    };
+    store.row = structuredClone(legacy);
+    store.stripeOptions.length = 0;
+    hasPermission.mockResolvedValueOnce(false);
+
+    expect(await testStripeConnectionAction()).toMatchObject({ success: false, error: expect.stringContaining('Permission denied') });
+    expect(hasPermission).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: 'user-1' }), 'billing', 'update', fakeKnex);
+    expect(store.stripeOptions).toHaveLength(0);
+    expect(store.row).toEqual(legacy);
   });
 });

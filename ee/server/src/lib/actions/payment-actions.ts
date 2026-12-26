@@ -9,7 +9,7 @@
  */
 
 import { createTenantKnex } from '@/lib/db';
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, hasPermission } from '@alga-psa/auth';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
@@ -362,6 +362,10 @@ export const updatePaymentSettingsAction = withAuth(async (
 export const testStripeConnectionAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ status: string }>> => {
   try {
     const { knex } = await createTenantKnex();
+    // Verification can write the tenant's first account binding, so it needs the same permission as import.
+    if (!(await hasPermission(user, 'billing', 'update', knex))) {
+      return { success: false, error: 'Permission denied: Cannot test the Stripe connection' };
+    }
     const config = await stripeConfigQuery(knex, tenant).where({ is_enabled: true }).first();
     const { accountId } = await verifyStripeTenantConfiguration(knex, tenant, config);
     return { success: true, data: { status: `Connected to Stripe account: ${accountId}` } };
