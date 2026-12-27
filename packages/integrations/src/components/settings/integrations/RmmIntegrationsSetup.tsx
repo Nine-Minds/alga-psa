@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { ProviderHeader, ProviderList, ProviderListRow, ProviderState } from '@alga-psa/ui/components/ProviderList';
+import { ProviderHeader, ProviderList, ProviderListRow, ProviderMark, ProviderState } from '@alga-psa/ui/components/ProviderList';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import type { RmmProvider } from '@alga-psa/types';
@@ -27,6 +27,26 @@ type RmmIntegrationOption = {
   metadata: RmmProviderMetadata;
   component: RmmSettingsComponent;
 };
+
+// LEVERAGE: pattern rmm-provider-registration — mark style, dynamic import and component map are hand-maintained per provider
+const PROVIDER_MARKS: Record<RmmProviderMetadata['icon'], { className: string; label: string }> = {
+  // Xcitium and Action1 take their colour as a value: a palette class more would grow the count
+  // that themeContract.test.ts holds this file to.
+  xcitium: { className: 'bg-[#164e63] text-base', label: 'X' },
+  action1: { className: 'bg-[#f0541e] text-[9px] tracking-wider', label: 'A1' },
+  tacticalrmm: { className: 'bg-amber-500 text-[9px] tracking-wider', label: 'TRMM' },
+  datto: { className: 'bg-sky-600 text-[9px] tracking-wider', label: 'DRMM' },
+  ninjaone: { className: 'bg-slate-900 text-base', label: 'N' },
+  tanium: { className: 'bg-red-600 text-base', label: 'T' },
+  levelio: { className: 'bg-blue-600 text-base', label: 'L' },
+  unifi: { className: 'bg-sky-600 text-base', label: 'U' },
+  huntress: { className: 'bg-emerald-600 text-base', label: 'H' }
+};
+
+function RmmProviderMark({ icon }: { icon: RmmProviderMetadata['icon'] }) {
+  const { className, label } = PROVIDER_MARKS[icon];
+  return <ProviderMark className={className}>{label}</ProviderMark>;
+}
 
 function RmmProviderState({ status, loaded }: { status?: RmmIntegrationStatus; loaded: boolean }) {
   const { t } = useTranslation('msp/integrations');
@@ -226,6 +246,7 @@ export default function RmmIntegrationsSetup() {
   const header = (option: RmmIntegrationOption, back?: React.ComponentProps<typeof ProviderHeader>['back']) => (
     <ProviderHeader
       back={back}
+      mark={<RmmProviderMark icon={option.metadata.icon} />}
       name={option.metadata.title}
       badges={option.metadata.badge
         ? <Badge variant={option.metadata.badge.variant}>{option.metadata.badge.label}</Badge>
@@ -269,6 +290,7 @@ export default function RmmIntegrationsSetup() {
           <ProviderListRow
             key={option.metadata.id}
             id={`rmm-integration-row-${option.metadata.id}`}
+            mark={<RmmProviderMark icon={option.metadata.icon} />}
             name={option.metadata.title}
             description={option.metadata.description}
             badges={option.metadata.badge

@@ -96,4 +96,11 @@ describe('RmmIntegrationsSetup registry rendering', () => {
 
     expect(await screen.findByText('Connected · 2 devices')).toBeInTheDocument();
   });
+
+  it('T005: shows the mark of a provider in its row and beside its name once opened', () => {
+    render(<RmmIntegrationsSetup />);
+    expect(screen.getByText('TRMM')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Registry Tactical/ }));
+    expect(screen.getByText('TRMM')).toBeInTheDocument();
+  });
 });

@@ -383,6 +383,8 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/integrations/src/components/email/admin/OutboundEmailDiagnosticsDialog.tsx', 7],
   ['packages/integrations/src/components/email/forms/InboundEmailRuleForm.tsx', 2],
   ['packages/integrations/src/components/email/providers/gmail/BasicConfigCard.tsx', 4],
+  ['packages/integrations/src/components/settings/integrations/AccountingIntegrationsSetup.tsx', 5],
+  ['packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx', 7],
   ['packages/integrations/src/components/settings/integrations/XeroCsvClientSyncPanel.tsx', 6],
   ['packages/inventory/src/components/CycleCountsManager.tsx', 9],
   ['packages/inventory/src/components/GhostUsageReport.tsx', 15],

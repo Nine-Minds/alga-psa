@@ -34,6 +34,21 @@ export function ProviderState({ tone, label }: { tone: ProviderTone; label: Reac
   );
 }
 
+/** The round mark of a provider: its colour (`className`) and its letters or icon. A picture only; the name stands beside it. */
+export function ProviderMark({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white shadow-sm ring-1 ring-border',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 const LayoutContext = React.createContext<ProviderLayout>('list');
 
 interface ProviderListProps {
@@ -79,6 +94,8 @@ export function ProviderList({ id, lead, actions, layout = 'list', children, 'ar
 
 interface ProviderListRowProps {
   id: string;
+  /** `ProviderMark`, before the name. */
+  mark?: React.ReactNode;
   name: string;
   /** One sentence. It wraps and is never cut. */
   description: React.ReactNode;
@@ -92,7 +109,7 @@ interface ProviderListRowProps {
   action: { id: string; label: string; onClick: () => void; disabled?: boolean };
 }
 
-export function ProviderListRow({ id, name, description, badges, state, note, action }: ProviderListRowProps) {
+export function ProviderListRow({ id, mark, name, description, badges, state, note, action }: ProviderListRowProps) {
   const cards = React.useContext(LayoutContext) === 'cards';
 
   const title = (
@@ -126,7 +143,10 @@ export function ProviderListRow({ id, name, description, badges, state, note, ac
     return (
       <Card id={id} role="listitem" className={cn('relative flex flex-col gap-card-head p-card', !action.disabled && 'hover:bg-muted/50')}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          {title}
+          <div className="flex min-w-0 items-center gap-3">
+            {mark}
+            {title}
+          </div>
           {state}
         </div>
         <div className="space-y-title">{text}</div>
@@ -144,9 +164,12 @@ export function ProviderListRow({ id, name, description, badges, state, note, ac
         !action.disabled && 'hover:bg-muted/50',
       )}
     >
-      <div className="min-w-0 flex-1 space-y-title">
-        {title}
-        {text}
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {mark}
+        <div className="min-w-0 flex-1 space-y-title">
+          {title}
+          {text}
+        </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
         {state}
@@ -160,17 +183,20 @@ interface ProviderHeaderProps {
   id?: string;
   /** The way back to the list. Leave out where there is no list. */
   back?: { id: string; onBack: () => void; backTo: Exclude<BackToKey, 'previous'> };
+  /** `ProviderMark`, the same as in the list. */
+  mark?: React.ReactNode;
   name: string;
   badges?: React.ReactNode;
   /** `ProviderState`. */
   state?: React.ReactNode;
 }
 
-/** The line above an opened provider: the way back, its name and its state, each once. Its setting groups follow. */
-export function ProviderHeader({ id, back, name, badges, state }: ProviderHeaderProps) {
+/** The line above an opened provider: the way back, its mark, name and state, each once. Its setting groups follow. */
+export function ProviderHeader({ id, back, mark, name, badges, state }: ProviderHeaderProps) {
   return (
-    <div id={id} className="flex items-start gap-3">
+    <div id={id} className={cn('flex gap-3', mark ? 'items-center' : 'items-start')}>
       {back ? <BackNav {...back} /> : null}
+      {mark}
       <div className="flex min-h-control min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="min-w-0 break-words text-lg font-semibold leading-6">{name}</h2>
         {badges}

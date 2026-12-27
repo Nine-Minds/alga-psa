@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { ProviderHeader, ProviderList, ProviderListRow, ProviderState } from './ProviderList';
+import { ProviderHeader, ProviderList, ProviderListRow, ProviderMark, ProviderState } from './ProviderList';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
@@ -80,6 +80,24 @@ describe('ProviderList', () => {
     expect(screen.getByText('Most companies set up one.').parentElement).toContainElement(screen.getByRole('button', { name: 'Open sign-on' }));
     expect(within(document.getElementById('row-Google')!).getByText('Not configured')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Configure Microsoft' })).toBeInTheDocument();
+  });
+});
+
+describe('ProviderMark', () => {
+  it('stands before the name and is hidden from a screen reader', () => {
+    const mark = <ProviderMark className="bg-primary-500">X</ProviderMark>;
+    render(
+      <>
+        <ProviderHeader name="Opened" mark={mark} />
+        <ProviderList aria-label="Providers">{row('Listed', { mark })}</ProviderList>
+      </>,
+    );
+    const marks = screen.getAllByText('X');
+    expect(marks).toHaveLength(2);
+    marks.forEach((item) => expect(item).toHaveAttribute('aria-hidden', 'true'));
+    [screen.getByText('Opened'), screen.getByText('Listed')].forEach((name, index) => {
+      expect(marks[index].compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
 });
 

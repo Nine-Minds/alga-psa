@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { ProviderHeader, ProviderList, ProviderListRow, ProviderState } from '@alga-psa/ui/components/ProviderList';
+import { ProviderHeader, ProviderList, ProviderListRow, ProviderMark, ProviderState } from '@alga-psa/ui/components/ProviderList';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { getQboConnectionStatus } from '../../../actions/qboActions';
@@ -24,6 +24,19 @@ type AccountingIntegrationOption = {
   description: string;
   requiresPro?: boolean;
 };
+
+const INTEGRATION_MARKS: Record<AccountingIntegrationId, { className: string; label: string }> = {
+  quickbooks_online: { className: 'bg-green-500 text-base', label: 'Q' },
+  xero: { className: 'bg-sky-500 text-base', label: 'X' },
+  quickbooks_csv: { className: 'bg-slate-800 text-[9px] tracking-wider', label: 'CSV' },
+  xero_csv: { className: 'bg-sky-500 text-[9px]', label: 'X·CSV' },
+  quickbooks_desktop: { className: 'bg-green-700 text-[9px] tracking-wider', label: 'IIF' }
+};
+
+function IntegrationMark({ id }: { id: AccountingIntegrationId }) {
+  const { className, label } = INTEGRATION_MARKS[id];
+  return <ProviderMark className={className}>{label}</ProviderMark>;
+}
 
 type LiveIntegrationId = 'quickbooks_online' | 'xero';
 type ConnectionState = 'connected' | 'notConnected' | 'reconnectRequired' | 'needsAttention';
@@ -238,6 +251,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
             <ProviderListRow
               key={option.id}
               id={`accounting-integration-card-${option.id}`}
+              mark={<IntegrationMark id={option.id} />}
               name={option.title}
               description={option.description}
               badges={proBadge(option)}
@@ -263,6 +277,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
           onBack: () => selectIntegration(null),
           backTo: 'accountingIntegrations'
         }}
+        mark={<IntegrationMark id={selectedOption.id} />}
         name={selectedOption.title}
         badges={proBadge(selectedOption)}
         state={connectionState(selectedOption.id)}

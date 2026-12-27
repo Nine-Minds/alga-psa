@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ProviderHeader, ProviderList, ProviderListRow } from '@alga-psa/ui/components/ProviderList';
+import { Phone } from 'lucide-react';
+import { ProviderHeader, ProviderList, ProviderListRow, ProviderMark } from '@alga-psa/ui/components/ProviderList';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -36,6 +37,12 @@ const PROVIDER_DESCRIPTION_DEFAULTS: Record<string, string> = {
   yeastar:
     'Journal Yeastar P-Series calls as interactions, show the caller to the technician whose extension rings, and dial from AlgaPSA.',
 };
+
+const PHONE_MARK = (
+  <ProviderMark className="bg-[rgb(var(--color-primary-500))]">
+    <Phone className="h-5 w-5" />
+  </ProviderMark>
+);
 
 export function TelephonyIntegrationSettings() {
   const { t } = useTranslation('msp/integrations');
@@ -204,6 +211,7 @@ export function TelephonyIntegrationSettings() {
             <ProviderListRow
               key={provider.provider}
               id={`telephony-provider-card-${provider.provider}`}
+              mark={PHONE_MARK}
               name={providerLabel(provider.provider)}
               description={providerDescription(provider.provider)}
               state={<TelephonyProviderState status={provider.status} />}
@@ -232,6 +240,7 @@ export function TelephonyIntegrationSettings() {
               onBack: () => selectProvider(null),
               backTo: 'telephonyProviders',
             }}
+            mark={PHONE_MARK}
             name={providerLabel(selected)}
             state={selectedProvider ? <TelephonyProviderState status={selectedProvider.status} /> : undefined}
           />
