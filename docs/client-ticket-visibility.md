@@ -44,6 +44,8 @@ For tickets, devices and projects only groups that limit the portal count. For s
 
 A service request form offered to a contact group is offered to everyone who is in it, whatever other groups they are in.
 
+A group can also fill **Also send invoices to**, in the client's billing settings or on a billing profile: **Add group** copies its active members with a valid email address into the list, once. The list does not follow the group, so people who join or leave it later are not added or removed. A group is never a billing contact.
+
 ## Managers: who reports to whom
 
 Each contact can have a **Reports to** contact. Set it on the contact in the PSA (**Contacts → Edit**), on the portal user's profile in **Client Settings → Users**, or through the REST API (`manager_contact_id`). The manager must be a different contact at the same client, and the chain cannot loop. Changing a contact's client clears their manager, their reports and all their contact groups; deleting a contact clears the link on everyone who reported to them.
