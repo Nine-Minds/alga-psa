@@ -182,19 +182,36 @@ describe('tag workflow actions (DB-backed)', () => {
     expect(noop).toMatchObject({ removed_count: 0, missing_count: 1, tags: [b] });
   });
 
+  it('adds and removes an exact definition after a rename', async () => {
+    const ticketId = await makeTicket();
+    const seed = await makeTicket();
+    const name = `stable-${uuidv4().slice(0, 8)}`;
+    await invoke('tags.add', { entity_type: 'ticket', entity_id: seed, tags: [name] });
+    const { tag_id } = (await mappings(seed))[0];
+    const renamed = `${name}-renamed`;
+    await db('tag_definitions').where({ tenant: tenant(), tag_id }).update({ tag_text: renamed });
+    const tags = [{ tag_ids: { ticket: tag_id } }];
+    const target = { entity_type: 'ticket', entity_id: ticketId, tags };
+    expect(await invoke('tags.add', target)).toMatchObject({ added_count: 1, tags: [renamed] });
+    expect((await mappings(ticketId))[0].tag_id).toBe(tag_id);
+    expect(await invoke('tags.remove', target)).toMatchObject({ removed_count: 1, tags: [] });
+  });
+
   it('tickets.update_fields patch.tags replaces real tags as a diff, does not write attributes.tags, and [] clears', async () => {
     const ticketId = await makeTicket({ attributes: JSON.stringify({ keep: 'me' }) });
     const keep = `keep-${uuidv4().slice(0, 8)}`;
     const drop = `drop-${uuidv4().slice(0, 8)}`;
     const fresh = `new-${uuidv4().slice(0, 8)}`;
     await invoke('tags.add', { entity_type: 'ticket', entity_id: ticketId, tags: [keep, drop] });
-    const keptMapping = (await mappings(ticketId)).find((m: any) => m.tag_text === keep)!.mapping_id;
-
-    const out = await invoke('tickets.update_fields', { ticket_id: ticketId, patch: { tags: [keep, fresh] } });
-    expect(out.tags).toEqual([keep, fresh].sort((a, b) => a.localeCompare(b)));
-    expect(await texts(ticketId)).toEqual([keep, fresh].sort((a, b) => a.localeCompare(b)));
-    // Unchanged mapping keeps its identity; the dropped tag's definition survives.
-    expect((await mappings(ticketId)).find((m: any) => m.tag_text === keep)!.mapping_id).toBe(keptMapping);
+    const keptMapping = (await mappings(ticketId)).find((m: any) => m.tag_text === keep)!;
+    const renamed = `${keep}-renamed`;
+    await db('tag_definitions').where({ tenant: tenant(), tag_id: keptMapping.tag_id }).update({ tag_text: renamed });
+    const out = await invoke('tickets.update_fields', {
+      ticket_id: ticketId, patch: { tags: [{ tag_ids: { ticket: keptMapping.tag_id } }, fresh] },
+    });
+    expect(out.tags).toEqual([renamed, fresh].sort((a, b) => a.localeCompare(b)));
+    expect(await texts(ticketId)).toEqual([renamed, fresh].sort((a, b) => a.localeCompare(b)));
+    expect((await mappings(ticketId)).find((m: any) => m.tag_text === renamed)!.mapping_id).toBe(keptMapping.mapping_id);
     expect(await definitionCount(drop, 'ticket')).toBe(1);
     const row = await db('tickets').where({ tenant: tenant(), ticket_id: ticketId }).first('attributes');
     const attrs = typeof row.attributes === 'string' ? JSON.parse(row.attributes) : row.attributes;

@@ -6,7 +6,15 @@ const TICKET_CONFIGS = [
   ['ticket_templates', 'template_id', 'ticket_template'],
   ['recurring_ticket_definitions', 'definition_id', 'recurring_ticket_definition'],
 ];
+const GENERIC_TAG_TYPES = ['ticket', 'client', 'contact', 'project_task', 'document', 'knowledge_base_article', 'opportunity'];
 const WORKFLOW_TAG_TYPES = {
+  'clients.create': ['client'],
+  'clients.search': ['client'],
+  'contacts.create': ['contact'],
+  'projects.search_tasks': ['project_task'],
+  'tickets.update_fields': ['ticket'],
+  'tags.add': GENERIC_TAG_TYPES,
+  'tags.remove': GENERIC_TAG_TYPES,
   'clients.add_tag': ['client'],
   'contacts.add_tag': ['contact'],
   'contacts.search': ['contact'],
@@ -62,10 +70,13 @@ async function visitWorkflowTags(steps, rewrite) {
     }
     const { actionId, inputMapping } = step.config ?? {};
     if (!Object.hasOwn(WORKFLOW_TAG_TYPES, actionId) || !inputMapping) continue;
-    const mapping = actionId === 'contacts.search' ? inputMapping.filters : inputMapping;
+    const container = ['clients.search', 'contacts.search', 'projects.search_tasks'].includes(actionId)
+      ? 'filters'
+      : actionId === 'tickets.update_fields' ? 'patch' : null;
+    const mapping = container ? inputMapping[container] : inputMapping;
     if (mapping?.$expr === undefined && mapping?.$secret === undefined && Array.isArray(mapping?.tags)) {
       const tags = [];
-      for (const value of mapping.tags) tags.push(await rewrite(actionId, value));
+      for (const value of mapping.tags) tags.push(await rewrite(actionId, value, inputMapping));
       mapping.tags = tags;
     }
   }
@@ -74,16 +85,26 @@ async function visitWorkflowTags(steps, rewrite) {
 async function bindWorkflow(db, tenant, definition, actor) {
   const bindings = {};
   const ids = new Set();
-  await visitWorkflowTags(definition?.steps, async (actionId, value) => {
+  await visitWorkflowTags(definition?.steps, async (actionId, value, mapping) => {
     if (typeof value !== 'string' || !value.trim()) return value;
-    // Invalid CRM literals already failed runtime validation. Leave them as text.
-    if (actionId === 'crm.tag_activity' && (value.trim().length > 50
+    // Invalid write literals already failed runtime validation. Leave them as text.
+    if (['crm.tag_activity', 'tags.add', 'tickets.update_fields'].includes(actionId) && (value.trim().length > 50
       || !/^[a-zA-Z0-9\-_\s!@#$%^&*()+=\][{};':",./<>?]+$/.test(value.trim()))) return value;
-    const key = JSON.stringify([actionId, value]);
+    const generic = actionId === 'tags.add' || actionId === 'tags.remove';
+    const types = generic && typeof mapping.entity_type === 'string'
+      ? GENERIC_TAG_TYPES.filter((type) => type === mapping.entity_type)
+      : WORKFLOW_TAG_TYPES[actionId];
+    if (!types.length) return value;
+    const key = JSON.stringify(generic ? [actionId, value, types] : [actionId, value]);
     if (!bindings[key]) {
       const tag_ids = {};
-      for (const type of WORKFLOW_TAG_TYPES[actionId]) {
-        const id = await getDefinition(db, tenant, type, value.trim(), actor);
+      for (const type of types) {
+        const label = value.trim();
+        const definitions = generic || actionId === 'tickets.update_fields'
+          ? await db.table('tag_definitions').where({ tagged_type: type }).orderBy('tag_text').select('tag_id', 'tag_text')
+          : [];
+        const existing = definitions.reverse().find((tag) => tag.tag_text.toLowerCase() === label.toLowerCase());
+        const id = existing?.tag_id ?? await getDefinition(db, tenant, type, label, actor);
         tag_ids[type] = id;
         ids.add(id);
       }
@@ -110,11 +131,8 @@ async function bindWebhook(db, tenant, row) {
   for (const type of types) {
     const definitions = await db.table('tag_definitions').where({ tagged_type: type }).select('tag_id', 'tag_text');
     for (const name of names) {
-      const matches = definitions.filter((tag) => tag.tag_text.toLowerCase() === name).map((tag) => tag.tag_id);
-      if (!matches.length && name === name.trim()) {
-        matches.push(await getDefinition(db, tenant, type, name, row.created_by_user_id));
-      }
-      tag_bindings[JSON.stringify([type, name])] = matches;
+      tag_bindings[JSON.stringify([type, name])] = definitions
+        .filter((tag) => tag.tag_text.toLowerCase() === name).map((tag) => tag.tag_id);
     }
   }
   await db.table('webhooks').where({ webhook_id: row.webhook_id }).update({ event_filter: { ...filter, tag_bindings } });

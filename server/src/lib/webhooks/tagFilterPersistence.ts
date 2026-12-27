@@ -28,7 +28,6 @@ export async function persistWebhookTagFilter(
   eventTypes: readonly string[],
   filter: Record<string, unknown> | null,
   previousFilter: WebhookEventFilter | null,
-  creator?: string,
 ): Promise<Record<string, unknown> | null> {
   const publicFilter = publicWebhookEventFilter(filter);
   const tags = Array.isArray(publicFilter?.tags)
@@ -45,16 +44,14 @@ export async function persistWebhookTagFilter(
   for (const type of types) {
     if (!type || !tags.length) continue;
     const existing = await TagDefinition.getAllByType(trx, tenant, type);
+    const existingIds = new Set(existing.map((tag) => tag.tag_id));
     const byName = new Map<string, string[]>();
     for (const text of tags) {
       const key = JSON.stringify([type, text]);
       const old = previousFilter?.tag_bindings?.[key];
       const matching = existing.filter((tag) => tag.tag_text.toLowerCase() === text).map((tag) => tag.tag_id);
-      // Keep the documented exact (apart from case) whitespace semantics.
-      const resolved = old ?? (matching.length || text.trim() !== text
-        ? matching
-        : [(await TagModel.getOrCreateTagDefinition(text, type, tenant, trx, { created_by: creator })).tag_id]);
-      byName.set(key, resolved);
+      const retained = (old ?? []).filter((id) => existingIds.has(id));
+      byName.set(key, [...new Set([...retained, ...matching])]);
     }
     const scopedIds = [...byName.values()].flat();
     await TagModel.getDefinitionsByIds(trx, tenant, type, scopedIds, true);

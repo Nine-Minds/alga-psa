@@ -849,6 +849,22 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     expect(legacy.contacts[0].contact_name_id).toBe(contactId);
   });
 
+  it('contacts.create writes the definition ID supplied before a rename', async () => {
+    const clientId = await createClient(db, runtimeState.tenantId, 'Tag reference client');
+    const contactId = await createContactRaw(db, runtimeState.tenantId, { client_id: clientId });
+    const seed = await invokeAction('contacts.add_tag', { contact_id: contactId, tags: ['Contact before rename'] });
+    const tagId = seed.added[0].tag_id;
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions')
+      .where({ tag_id: tagId }).update({ tag_text: 'Contact after rename' });
+    const created = await invokeAction('contacts.create', {
+      full_name: 'Stable contact tag', email: 'stable-tags@example.com', client_id: clientId,
+      tags: [{ tag_ids: { contact: tagId } }],
+    });
+    const mappings = await tenantTable(db, runtimeState.tenantId, 'tag_mappings')
+      .where({ tagged_id: created.contact.contact_name_id, tagged_type: 'contact' });
+    expect(mappings.map((mapping) => mapping.tag_id)).toEqual([tagId]);
+  });
+
   it('T009: contacts.duplicate requires new email, supports overrides and tag copy, and excludes historical relationships', async () => {
     const sourceClient = await createClient(db, runtimeState.tenantId, 'Source Client');
     const targetClient = await createClient(db, runtimeState.tenantId, 'Target Client');

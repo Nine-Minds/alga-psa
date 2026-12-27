@@ -1722,6 +1722,11 @@ describe('project business operation db actions', () => {
     expect(second.added_count).toBe(0);
     expect(second.existing_count).toBe(2);
 
+    const search = await invokeAction('projects.search_tasks', {
+      filters: { project_id: projectId, tags: [{ tag_ids: { project_task: first.added[0].tag_id } }] },
+    });
+    expect(search.tasks.map((task: { task_id: string }) => task.task_id)).toEqual([taskId]);
+
     const taskMappings = await tenantTable(db, runtimeState.tenantId, 'tag_mappings')
       .where({ tenant: runtimeState.tenantId, tagged_type: 'project_task', tagged_id: taskId });
     expect(taskMappings).toHaveLength(2);

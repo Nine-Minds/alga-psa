@@ -7,6 +7,7 @@
  * trim, drop empties, validate, dedupe case-insensitively keeping the first-seen
  * casing. Matching against existing definitions and mappings is case-insensitive,
  * so a workflow-added "urgent" reuses the UI's "Urgent" instead of duplicating it.
+ * Saved selections use exact definition IDs.
  */
 import type { Knex } from 'knex';
 import { TagModel, validateTagText } from '../../models/tagModel';
@@ -16,6 +17,7 @@ export interface TagChangeTarget {
   entityType: TaggedEntityType;
   entityId: string;
   tags: string[];
+  tagDefinitionIds?: string[];
 }
 
 export interface AddTagsInput extends TagChangeTarget {
@@ -54,14 +56,10 @@ export function normalizeTagTexts(tags: string[], options: { validate?: boolean 
   return Array.from(seen.values());
 }
 
-async function currentMappings(
-  trx: Knex.Transaction,
-  tenant: string,
-  entityType: TaggedEntityType,
-  entityId: string
-): Promise<Map<string, { mapping_id: string; tag_text: string }>> {
-  const rows = await TagModel.getTagsByEntity(entityId, entityType, tenant, trx);
-  return new Map(rows.map((r) => [String(r.tag_text).toLowerCase(), { mapping_id: r.mapping_id, tag_text: r.tag_text }]));
+type CurrentMapping = { mapping_id: string; tag_id: string; tag_text: string };
+
+async function currentMappings(trx: Knex.Transaction, tenant: string, input: TagChangeTarget): Promise<CurrentMapping[]> {
+  return TagModel.getTagsByEntity(input.entityId, input.entityType, tenant, trx);
 }
 
 export async function addTagsToEntity(
@@ -70,13 +68,25 @@ export async function addTagsToEntity(
   input: AddTagsInput
 ): Promise<AddTagsResult> {
   const texts = normalizeTagTexts(input.tags, { validate: true });
-  const mapped = await currentMappings(trx, tenant, input.entityType, input.entityId);
+  const mappings = await currentMappings(trx, tenant, input);
   let definitionsByLower: Map<string, string> | null = null;
   let added = 0;
   let skipped = 0;
 
+  const mappedIds = new Set(mappings.map((tag) => tag.tag_id));
+  const mappedNames = new Set(mappings.map((tag) => tag.tag_text.toLowerCase()));
+  for (const definition of await TagModel.getDefinitionsByIds(trx, tenant, input.entityType, input.tagDefinitionIds ?? [], true)) {
+    if (mappedIds.has(definition.tag_id)) {
+      skipped += 1;
+      continue;
+    }
+    await TagModel.createTagMapping(definition.tag_id, input.entityId, input.entityType, tenant, trx, input.actorUserId ?? undefined);
+    mappedNames.add(definition.tag_text.toLowerCase());
+    added += 1;
+  }
+
   for (const text of texts) {
-    if (mapped.has(text.toLowerCase())) {
+    if (mappedNames.has(text.toLowerCase())) {
       skipped += 1;
       continue;
     }
@@ -112,17 +122,22 @@ export async function removeTagsFromEntity(
   input: TagChangeTarget
 ): Promise<RemoveTagsResult> {
   const texts = normalizeTagTexts(input.tags);
-  const mapped = await currentMappings(trx, tenant, input.entityType, input.entityId);
+  const mappings = await currentMappings(trx, tenant, input);
   let removed = 0;
   let missing = 0;
 
-  for (const text of texts) {
-    const mapping = mapped.get(text.toLowerCase());
+  const byId = new Map(mappings.map((tag) => [tag.tag_id, tag]));
+  const byText = new Map(mappings.map((tag) => [tag.tag_text.toLowerCase(), tag]));
+  const ids = await TagModel.getDefinitionsByIds(trx, tenant, input.entityType, input.tagDefinitionIds ?? [], true);
+  const removedMappings = new Set<string>();
+  for (const mapping of [...ids.map((tag) => byId.get(tag.tag_id)), ...texts.map((text) => byText.get(text.toLowerCase()))]) {
     if (!mapping) {
       missing += 1;
       continue;
     }
-    // Only the mapping goes; the definition may still be used by other entities.
+    if (removedMappings.has(mapping.mapping_id)) continue;
+    removedMappings.add(mapping.mapping_id);
+    // The definition may still be used by other entities.
     await TagModel.deleteTagMapping(mapping.mapping_id, tenant, trx);
     removed += 1;
   }
@@ -141,12 +156,15 @@ export async function replaceTagsOnEntity(
 ): Promise<ReplaceTagsResult> {
   const target = normalizeTagTexts(input.tags, { validate: true });
   const targetLower = new Set(target.map((t) => t.toLowerCase()));
-  const mapped = await currentMappings(trx, tenant, input.entityType, input.entityId);
+  const mappings = await currentMappings(trx, tenant, input);
   // Delete surplus mappings directly (not via removeTagsFromEntity) so a legacy tag whose
   // text would fail today's validation can still be cleared.
   let removed = 0;
-  for (const [lower, mapping] of mapped) {
-    if (targetLower.has(lower)) continue;
+  const targetIds = new Set((await TagModel.getDefinitionsByIds(
+    trx, tenant, input.entityType, input.tagDefinitionIds ?? [], true,
+  )).map((tag) => tag.tag_id));
+  for (const mapping of mappings) {
+    if (targetIds.has(mapping.tag_id) || targetLower.has(mapping.tag_text.toLowerCase())) continue;
     await TagModel.deleteTagMapping(mapping.mapping_id, tenant, trx);
     removed += 1;
   }

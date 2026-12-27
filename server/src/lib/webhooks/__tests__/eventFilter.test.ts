@@ -243,7 +243,7 @@ describe('matchesEventFilter', () => {
     const getTags = vi.fn(() => ['new name']);
     await expect(matchesEventFilter(filter, ctx({ getTags, getTagIds: () => ['stable-id'] }))).resolves.toBe(true);
     await expect(matchesEventFilter(filter, ctx({ getTags, getTagIds: () => ['different-id'] }))).resolves.toBe(false);
-    expect(getTags).not.toHaveBeenCalled();
+    expect(getTags).toHaveBeenCalledOnce();
   });
 
   it('matches tags case-insensitively on an any-of basis', async () => {

@@ -1,10 +1,10 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { deleteOrphanedTagDefinitions, deleteTagReferences, replaceTagReferences } from '../../models/tagReferences';
-import { TagModel } from '../../models/tagModel';
+import { TagModel, validateTagText } from '../../models/tagModel';
 import type { InputMapping } from '../runtime/types';
 import {
-  bindLegacyWorkflowTags, mapWorkflowTagArray, workflowTagArray, workflowTagBindingKey, workflowTagTypes,
+  bindLegacyWorkflowTags, isGenericWorkflowTagAction, mapWorkflowTagArray, workflowTagArray, workflowTagBindingKey, workflowTagTypes,
   type WorkflowTagBindings, type WorkflowTagType,
 } from '../runtime/actions/workflowTagMappings';
 import { crmTagTextSchema, workflowTagReferenceSchema } from '../runtime/actions/workflowTagValues';
@@ -23,20 +23,32 @@ export async function bindWorkflowTagSelections(
   const bindings: WorkflowTagBindings = {};
   const selected = new Map<WorkflowTagType, Set<string>>();
 
+  const resolveLabel = async (actionId: string, type: WorkflowTagType, label: string) => {
+    if ((isGenericWorkflowTagAction(actionId) || actionId === 'tickets.update_fields') && type !== 'project') {
+      const definitions = await TagModel.getTagDefinitionsByType(type, tenant, trx);
+      const existing = definitions.reverse().find((tag) => tag.tag_text.toLowerCase() === label.toLowerCase());
+      if (existing) return existing.tag_id;
+    }
+    return (await TagModel.getOrCreateTagDefinition(label, type, tenant, trx, { created_by: actor })).tag_id;
+  };
+
   for (const config of workflowTagConfigs(definition.steps)) {
     const { actionId, inputMapping } = config;
-    const types = workflowTagTypes(actionId)!;
+    const types = workflowTagTypes(actionId, inputMapping.entity_type)!;
     const portable = new Map<unknown, unknown>();
     for (const tag of workflowTagArray(actionId, inputMapping) ?? []) {
       if (typeof tag === 'string' && tag.trim()) {
         if (actionId === 'crm.tag_activity' && !crmTagTextSchema.safeParse(tag).success) continue;
-        const key = workflowTagBindingKey(actionId, tag);
+        if ((actionId === 'tags.add' || actionId === 'tickets.update_fields') && !validateTagText(tag).valid) {
+          throw new Error('Invalid workflow tag name');
+        }
+        const key = workflowTagBindingKey(actionId, tag, inputMapping);
         if (!bindings[key]) {
           const tag_ids: Record<string, string> = {};
           for (const type of types) {
-            tag_ids[type] = (await TagModel.getOrCreateTagDefinition(tag.trim(), type, tenant, trx, { created_by: actor })).tag_id;
+            tag_ids[type] = await resolveLabel(actionId, type, tag.trim());
           }
-          bindings[key] = { tag_ids };
+          if (Object.keys(tag_ids).length) bindings[key] = { tag_ids };
         }
       } else if (tag && typeof tag === 'object' && 'tag_labels' in tag) {
         const labels = z.record(z.string(), z.string().trim().min(1)).parse(tag.tag_labels);
@@ -116,7 +128,7 @@ export async function exportWorkflowTagSelections(
         return [type, tag.tag_text];
       });
       const names = new Set(labels.map(([, label]) => label));
-      return names.size === 1 && labels.length === workflowTagTypes(config.actionId)?.length
+      return names.size === 1 && labels.length === workflowTagTypes(config.actionId, config.inputMapping.entity_type)?.length
         ? labels[0][1]
         : { tag_labels: Object.fromEntries(labels) };
     });

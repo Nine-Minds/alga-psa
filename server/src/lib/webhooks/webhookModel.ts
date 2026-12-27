@@ -601,7 +601,7 @@ async function insert(input: InsertWebhookInput, trx?: Knex.Transaction): Promis
     }
     return await withTransaction(knex, async (transaction) => {
       const filter = await persistWebhookTagFilter(
-        transaction, input.tenant, webhookId, input.eventTypes, input.eventFilter ?? null, null, input.createdByUserId,
+        transaction, input.tenant, webhookId, input.eventTypes, input.eventFilter ?? null, null,
       );
       return write(transaction, filter);
     });
@@ -675,13 +675,13 @@ async function update(
     const changesFilter = input.eventFilter !== undefined || input.eventTypes !== undefined;
     const [row] = changesFilter ? await withTransaction(knex, async (trx) => {
       const current = await tenantDb(trx, tenant).table(WEBHOOKS_TABLE)
-        .where({ webhook_id: webhookId }).forUpdate().first('event_filter', 'event_types', 'created_by_user_id');
+        .where({ webhook_id: webhookId }).forUpdate().first('event_filter', 'event_types');
       if (!current) return [];
       if (current.event_filter?.tags?.length || input.eventFilter?.tags) {
         updatePayload.event_filter = await persistWebhookTagFilter(
           trx, tenant, webhookId, input.eventTypes ?? current.event_types,
           input.eventFilter === undefined ? current.event_filter : input.eventFilter,
-          current.event_filter, current.created_by_user_id,
+          current.event_filter,
         );
       }
       return write(trx);

@@ -55,9 +55,20 @@ it('binds scoped configuration tags and leaves published version JSON intact', a
     const version = randomUUID();
     const webhook = randomUUID();
     const expression = { $expr: 'payload.tag' };
-    const definition = { steps: [{ type: 'control.tryCatch', try: [{
-      type: 'action.call', config: { actionId: 'contacts.search', inputMapping: { filters: { tags: ['Priority', expression] } } },
-    }] }] };
+    const cases = [
+      ['contacts.search', { filters: { tags: ['Priority', expression] } }, 'contact'],
+      ['clients.create', { tags: ['Priority', expression] }, 'client'],
+      ['contacts.create', { tags: ['Priority', expression] }, 'contact'],
+      ['clients.search', { filters: { tags: ['Priority', expression] } }, 'client'],
+      ['projects.search_tasks', { filters: { tags: ['Priority', expression] } }, 'project_task'],
+      ['tickets.update_fields', { patch: { tags: ['Priority', expression] } }, 'ticket'],
+      ['tags.add', { entity_type: 'contact', tags: ['Priority', expression] }, 'contact'],
+      ['tags.remove', { entity_type: 'ticket', tags: ['Priority', expression] }, 'ticket'],
+      ['tags.remove', { entity_type: 'contact', tags: ['Priority', expression] }, 'contact'],
+    ] as const;
+    const definition = { steps: [{ type: 'control.tryCatch', try: cases.map(([actionId, inputMapping]) => ({
+      type: 'action.call', config: { actionId, inputMapping },
+    })) }] };
     await trx('ticket_templates').insert([
       { tenant, template_id: template, created_by: actor, tags: JSON.stringify(['Priority', ' New ', 'New', '', null, 12]) },
       { tenant: other, template_id: otherTemplate, created_by: null, tags: JSON.stringify(['Priority']) },
@@ -66,7 +77,7 @@ it('binds scoped configuration tags and leaves published version JSON intact', a
     await trx('workflow_definitions').insert({ tenant, workflow_id: workflow, draft_definition: definition });
     await trx('workflow_definition_versions').insert({ tenant, version_id: version, definition_json: definition });
     await trx('webhooks').insert({
-      tenant, webhook_id: webhook, event_filter: { tags: ['PRIORITY'] }, event_types: ['ticket.created'], created_by_user_id: actor,
+      tenant, webhook_id: webhook, event_filter: { tags: ['PRIORITY', 'VIP'] }, event_types: ['ticket.created'], created_by_user_id: actor,
     });
 
     await migration.up(trx);
@@ -80,7 +91,9 @@ it('binds scoped configuration tags and leaves published version JSON intact', a
     expect((await trx('recurring_ticket_definitions').where({ definition_id: schedule }).first()).tags).toEqual([ticketTag]);
     const published = await trx('workflow_definition_versions').where({ version_id: version }).first();
     expect(published.definition_json).toEqual(definition);
-    expect(Object.values(published.legacy_tag_bindings.by_literal)).toEqual([{ tag_ids: { contact: contactTag } }]);
+    const migratedWebhook = await trx('webhooks').where({ webhook_id: webhook }).first();
+    expect(migratedWebhook.event_filter.tag_bindings['["ticket","vip"]']).toEqual([]);
+    expect(await trx('tag_definitions').where({ tenant }).whereRaw('lower(tag_text) = ?', ['vip'])).toHaveLength(0);
     const draft = await trx('workflow_definitions').where({ workflow_id: workflow }).first();
     expect(draft.draft_definition.steps[0].try[0].config.inputMapping.filters.tags)
       .toEqual([{ tag_ids: { contact: contactTag } }, expression]);
@@ -89,8 +102,17 @@ it('binds scoped configuration tags and leaves published version JSON intact', a
       [JSON.stringify(draft.draft_definition), published.legacy_tag_bindings.draft_comparison_digest],
     );
     expect(comparison.rows[0].unchanged).toBe(true);
-    const { bindLegacyWorkflowTags } = await import('../../../shared/workflow/runtime/actions/workflowTagMappings');
+    const { bindWorkflowTagSelections } = await import('../../../shared/workflow/persistence/workflowTagReferences');
+    expect((await bindWorkflowTagSelections(trx, tenant, definition)).definition).toEqual(draft.draft_definition);
+    const { bindLegacyWorkflowTags, workflowTagArray } = await import('../../../shared/workflow/runtime/actions/workflowTagMappings');
     const { resolveInputMapping } = await import('../../../shared/workflow/runtime/utils/mappingResolver');
+    for (const [index, [actionId, , type]] of cases.entries()) {
+      const original = published.definition_json.steps[0].try[index].config.inputMapping;
+      const bound = bindLegacyWorkflowTags(actionId, original, published.legacy_tag_bindings.by_literal);
+      const tags = workflowTagArray(actionId, bound);
+      expect(tags).toEqual([{ tag_ids: { [type]: expect.any(String) } }, expression]);
+      expect(workflowTagArray(actionId, draft.draft_definition.steps[0].try[index].config.inputMapping)).toEqual(tags);
+    }
     const config = published.definition_json.steps[0].try[0].config;
     const resolved = await resolveInputMapping(
       bindLegacyWorkflowTags(config.actionId, config.inputMapping, published.legacy_tag_bindings.by_literal),
@@ -176,6 +198,49 @@ it('retains version references across draft edits and rolls back a failed workfl
     await scoped.table('workflow_definition_versions').where({ version_id: version.version_id }).del();
     await writeWorkflowTagReferences(trx, tenant, 'workflow_version', version.version_id, null);
     expect(await scoped.table('tag_definitions').where({ tag_id: tagId })).toHaveLength(0);
+  } finally {
+    await trx.rollback();
+  }
+});
+
+
+it('persists a webhook tag filter before a name exists and delivers for both saved IDs and new case variants', async () => {
+  const { persistWebhookTagFilter } = await import('../../src/lib/webhooks/tagFilterPersistence');
+  const { matchesEventFilter } = await import('../../src/lib/webhooks/eventFilter');
+  const { fetchTagIdsForEntity, fetchTagTextsForEntity } = await import('../../src/lib/webhooks/entityTags');
+  const { createTenant } = await import('../../test-utils/testDataFactory');
+  const trx = await db.transaction();
+  try {
+    const tenant = await createTenant(trx, 'Webhook tag references');
+    const webhookId = randomUUID();
+    const vipId = randomUUID();
+    const ticketId = randomUUID();
+    const save = (previous: Parameters<typeof persistWebhookTagFilter>[5]) =>
+      persistWebhookTagFilter(trx, tenant, webhookId, ['ticket.created'], { tags: ['VIP'] }, previous);
+
+    const before = await save(null);
+    expect(before).toMatchObject({ tags: ['VIP'], tag_bindings: { '["ticket","vip"]': [] } });
+    expect(await trx('tag_definitions').where({ tenant })).toHaveLength(0);
+
+    await trx('tag_definitions').insert({ tenant, tag_id: vipId, tag_text: 'VIP', tagged_type: 'ticket' });
+    await trx('tag_mappings').insert({
+      tenant, tag_id: vipId, tagged_id: ticketId, tagged_type: 'ticket',
+    });
+    const delivery = {
+      entityType: 'ticket', candidateIds: [ticketId], payload: {},
+      getTags: () => fetchTagTextsForEntity(trx, tenant, ticketId, 'ticket'),
+      getTagIds: () => fetchTagIdsForEntity(trx, tenant, ticketId, 'ticket'),
+    };
+    await expect(matchesEventFilter(before, delivery)).resolves.toBe(true);
+    const bound = await save(before);
+    expect(await trx('tag_references').where({ tenant, referrer_id: webhookId }).pluck('tag_id')).toEqual([vipId]);
+    await trx('tag_definitions').where({ tenant, tag_id: vipId }).update({ tag_text: 'Renamed' });
+    await expect(matchesEventFilter(bound, delivery)).resolves.toBe(true);
+
+    const laterId = randomUUID();
+    await trx('tag_definitions').insert({ tenant, tag_id: laterId, tag_text: 'viP', tagged_type: 'ticket' });
+    await trx('tag_mappings').where({ tenant, tagged_id: ticketId }).update({ tag_id: laterId });
+    await expect(matchesEventFilter(bound, delivery)).resolves.toBe(true);
   } finally {
     await trx.rollback();
   }

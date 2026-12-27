@@ -1,3 +1,5 @@
+import { GENERIC_WORKFLOW_TAG_TYPES } from '../workflowTagMappings';
+import { resolveWorkflowTags, workflowTagSchema } from '../workflowTagValues';
 import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
@@ -33,13 +35,13 @@ const TAGGED_ENTITY_TABLES: Record<TaggedEntityType, { table: string; idColumn: 
 };
 
 const entityTypeSchema = z
-  .enum(Object.keys(TAGGED_ENTITY_TABLES) as [TaggedEntityType, ...TaggedEntityType[]])
+  .enum(GENERIC_WORKFLOW_TAG_TYPES)
   .describe('Type of entity to tag');
 
 const tagInputSchema = z.object({
   entity_type: entityTypeSchema,
   entity_id: uuidSchema.describe('Id of the entity to tag'),
-  tags: z.array(z.string()).min(1).describe('Tag texts (trimmed; matched case-insensitively against existing tags)'),
+  tags: z.array(workflowTagSchema).min(1).describe('Tag definitions or case-insensitive tag names'),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 
@@ -101,10 +103,12 @@ export function registerTagActions(): void {
 
         let result;
         try {
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, input.entity_type, input.tags, true);
           result = await addTagsToEntity(tx.trx, tx.tenantId, {
             entityType: input.entity_type,
             entityId: input.entity_id,
-            tags: input.tags,
+            tags: selection.texts,
+            tagDefinitionIds: selection.definitions.map((tag) => tag.tag_id),
             actorUserId: tx.actorUserId,
           });
         } catch (error) {
@@ -153,10 +157,12 @@ export function registerTagActions(): void {
 
         let result;
         try {
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, input.entity_type, input.tags, true);
           result = await removeTagsFromEntity(tx.trx, tx.tenantId, {
             entityType: input.entity_type,
             entityId: input.entity_id,
-            tags: input.tags,
+            tags: selection.texts,
+            tagDefinitionIds: selection.definitions.map((tag) => tag.tag_id),
           });
         } catch (error) {
           rethrowAsStandardError(ctx, error);

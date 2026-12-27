@@ -107,7 +107,7 @@ const contactCreateInputSchema = z.object({
   primary_email_custom_type: z.string().nullable().optional(),
   phone_numbers: z.array(contactPhoneInputSchema).optional(),
   additional_email_addresses: z.array(contactAdditionalEmailInputSchema).optional(),
-  tags: z.array(z.string().min(1)).optional(),
+  tags: z.array(workflowRequiredTagSchema).optional(),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 

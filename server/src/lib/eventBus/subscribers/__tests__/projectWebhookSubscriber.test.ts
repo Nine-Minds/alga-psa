@@ -309,6 +309,19 @@ describe('projectWebhookSubscriber', () => {
     expect(queueState.enqueueMock.mock.calls.map((c) => c[0].webhookId)).toEqual(['tag-match']);
   });
 
+  it('delivers a persisted name filter for case variants created after configuration', async () => {
+    tagState.getByEntityMock.mockResolvedValue([{ tag_id: 'new-variant', tag_text: 'VIP' }]);
+    webhookModelState.listForEventTypeMock.mockResolvedValue([{
+      webhookId: 'tag-match',
+      eventFilter: { tags: ['VIP'], tag_bindings: { '["project","vip"]': ['existing-variant'] } },
+      payloadFields: null,
+    }]);
+
+    await emitProjectCreated();
+
+    expect(queueState.enqueueMock.mock.calls.map((c) => c[0].webhookId)).toEqual(['tag-match']);
+  });
+
   it('does not look up tags when no subscriber filters on them', async () => {
     webhookModelState.listForEventTypeMock.mockResolvedValue([
       { webhookId: 'plain', eventFilter: { entity_ids: ['project-1'] }, payloadFields: null },

@@ -1820,7 +1820,7 @@ export function registerProjectActions(): void {
         project_status_mapping_id: withWorkflowPicker(uuidSchema.optional(), 'Filter by project task status mapping id', 'project-task-status', ['filters.project_id', 'filters.phase_id']),
         status_id: uuidSchema.optional().describe('Filter by underlying status id where supported'),
         assigned_to: withWorkflowPicker(uuidSchema.optional(), 'Filter by assigned user id', 'user'),
-        tags: z.array(z.string().min(1)).optional(),
+        tags: z.array(workflowRequiredTagSchema).optional(),
       }).optional(),
       page: z.number().int().positive().default(1),
       page_size: z.number().int().positive().max(100).default(25),
@@ -1884,9 +1884,11 @@ export function registerProjectActions(): void {
         if (Array.isArray(filters.tags) && filters.tags.length > 0) {
           tenantJoin(tx, base, 'tag_mappings as tm', 'tm.tagged_id', 'pt.task_id');
           tenantJoin(tx, base, 'tag_definitions as td', 'td.tag_id', 'tm.tag_id');
-          base = base
-            .where('tm.tagged_type', 'project_task')
-            .whereIn('td.tag_text', filters.tags);
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, 'project_task', filters.tags);
+          base = base.where('tm.tagged_type', 'project_task').where('td.tagged_type', 'project_task').where((query) => {
+            query.whereIn('td.tag_text', selection.texts)
+              .orWhereIn('td.tag_id', selection.definitions.map((tag) => tag.tag_id));
+          });
         }
 
         const rows = await base

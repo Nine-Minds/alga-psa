@@ -264,11 +264,12 @@ export async function matchesEventFilter(
     if (eventFilter.tag_bindings) {
       const type = context.taggedType ?? context.entityType;
       const ids = wantedTags.flatMap((tag) => eventFilter.tag_bindings?.[JSON.stringify([type, tag.toLowerCase()])] ?? []);
-      return ids.length > 0 && evaluateClause(
+      if (ids.length > 0 && evaluateClause(
         { path: 'tags', operator: 'in', value: ids },
         { tags: (await context.getTagIds?.()) ?? [] },
-      );
+      )) return true;
     }
+    // Names remain live so definitions added after configuration can match too.
     return evaluateClause(
       { path: 'tags', operator: 'in', value: wantedTags.map((tag) => tag.toLowerCase()) },
       { tags: ((await context.getTags?.()) ?? []).filter((tag) => typeof tag === 'string').map((tag) => tag.toLowerCase()) },

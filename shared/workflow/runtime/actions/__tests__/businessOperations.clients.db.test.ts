@@ -633,6 +633,18 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['automation', 'vip']);
   });
 
+  it('creates and finds clients by the same definition after it is renamed', async () => {
+    const seed = await invokeAction('clients.create', { client_name: 'Stable tag seed', tags: ['Client before rename'] });
+    const tagId = seed.tags[0].tag_id;
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions')
+      .where({ tag_id: tagId }).update({ tag_text: 'Client after rename' });
+    const tags = [{ tag_ids: { client: tagId } }];
+    const created = await invokeAction('clients.create', { client_name: 'Stable tag target', tags });
+    expect(created.tags[0]).toMatchObject({ tag_id: tagId, tag_text: 'Client after rename' });
+    const result = await invokeAction('clients.search', { query: 'Stable tag target', filters: { tags } });
+    expect(result.clients.map((client: { client_id: string }) => client.client_id)).toEqual([created.client.client_id]);
+  });
+
   it('T005: clients.update applies patch and rejects cross-tenant client id as not found', async () => {
     const ownClientId = await createClient(db, runtimeState.tenantId, 'Own Client');
 

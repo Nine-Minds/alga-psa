@@ -1,4 +1,4 @@
-import { resolveWorkflowTags, workflowRequiredTagSchema, type WorkflowTagValue } from '../workflowTagValues';
+import { resolveWorkflowTags, workflowRequiredTagSchema, workflowTagSchema, type WorkflowTagValue } from '../workflowTagValues';
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
 import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
 import { INVOICE_COPY_RECIPIENTS_TABLE } from '../../../../billingClients/invoiceCopyRecipients';
@@ -151,7 +151,7 @@ const clientCreateInputSchema = z.object({
   parent_client_id: withWorkflowPicker(nullableUuidSchema.optional(), 'Parent client id', 'client'),
   contract_line_id: nullableUuidSchema.optional(),
   is_default: z.boolean().optional(),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(workflowTagSchema).optional(),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 
@@ -1239,7 +1239,7 @@ export function registerClientActions(): void {
       filters: z
         .object({
           include_inactive: z.boolean().optional(),
-          tags: z.array(z.string()).optional(),
+          tags: z.array(workflowTagSchema).optional(),
           sort_by: z.enum(['name', 'updated_at']).optional(),
           sort_order: z.enum(['asc', 'desc']).optional(),
         })
@@ -1286,15 +1286,17 @@ export function registerClientActions(): void {
           });
         }
 
-        base = base.andWhereRaw(`client_name ILIKE ? ESCAPE '\\\\'`, [pattern]);
+        base = base.andWhereRaw('clients.client_name ILIKE ? ESCAPE ?', [pattern, '\\']);
 
         if (filters.tags?.length) {
           const db = tenantDb(tx.trx, tx.tenantId);
           db.tenantJoin(base, 'tag_mappings as tm', 'tm.tagged_id', 'clients.client_id');
           db.tenantJoin(base, 'tag_definitions as td', 'td.tag_id', 'tm.tag_id');
-          base = base
-            .where('tm.tagged_type', 'client')
-            .whereIn('td.tag_text', filters.tags);
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, 'client', filters.tags);
+          base = base.where('tm.tagged_type', 'client').where('td.tagged_type', 'client').where((query) => {
+            query.whereIn('td.tag_text', selection.texts)
+              .orWhereIn('td.tag_id', selection.definitions.map((tag) => tag.tag_id));
+          });
         }
 
         const countRow = await base.clone().clearSelect().clearOrder().countDistinct({ count: 'clients.client_id' }).first();
