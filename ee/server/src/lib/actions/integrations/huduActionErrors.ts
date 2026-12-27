@@ -23,6 +23,9 @@ export function huduActionErrorMessage(
         return 'Hudu rate limit exceeded. Please try again later.';
       case 'server_error':
         return 'Hudu is temporarily unavailable. Please try again later.';
+      case 'redirect-blocked':
+      case 'invalid_response':
+        return error.hudu.message;
       case 'network_error':
         return 'Unable to reach Hudu. Check the Hudu base URL and network connectivity.';
       default:

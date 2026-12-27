@@ -1,25 +1,19 @@
-/**
- * Hudu credential resolution.
- *
- * Hudu auth is `x-api-key` + per-instance base URL (NOT OAuth). Credentials are
- * stored per tenant in the secret provider as `hudu_api_key` + `hudu_base_url`,
- * with env-var fallback for development. Mirrors the credential-layering style of
- * ninjaOneClient's resolveNinjaOneClientCredentials (tenant secret -> env).
- *
- * SECURITY: never log the resolved api key. Callers must redact it from errors.
- */
-
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getAdminConnection } from '@alga-psa/db/admin';
+import type { Knex } from 'knex';
+import { parseCredentialEnvelope, readCommittedSecret, readLegacySecrets, withCredentialLock } from '../credentialPersistence';
+import { getHuduIntegration } from './huduIntegrationRepository';
+import { buildHuduApiBaseUrl } from './outboundUrl';
 
-/** Secret-provider key names for Hudu credentials (per tenant). */
 export const HUDU_SECRET_KEYS = {
+  envelope: 'hudu_credential',
   apiKey: 'hudu_api_key',
   baseUrl: 'hudu_base_url',
 } as const;
-
 export type HuduSecretKey = (typeof HUDU_SECRET_KEYS)[keyof typeof HUDU_SECRET_KEYS];
 
-/** Env-var fallbacks (development / single-tenant deployments). */
+const legacyNames = [HUDU_SECRET_KEYS.apiKey, HUDU_SECRET_KEYS.baseUrl];
+
 export const HUDU_ENV_VARS = {
   apiKey: 'HUDU_API_KEY',
   baseUrl: 'HUDU_BASE_URL',
@@ -37,48 +31,74 @@ export class HuduCredentialsError extends Error {
   }
 }
 
-/**
- * Resolve Hudu credentials for a tenant.
- *
- * Precedence: tenant secret (`hudu_api_key` / `hudu_base_url`) -> env fallback
- * (`HUDU_API_KEY` / `HUDU_BASE_URL`). Each field is resolved independently so a
- * base URL stored in the tenant secret can coexist with an env-provided key (and
- * vice versa). Throws HuduCredentialsError when either field is missing.
- */
-export async function resolveHuduCredentials(tenantId?: string): Promise<HuduCredentials> {
-  const secretProvider = await getSecretProviderInstance();
-
-  let apiKey: string | undefined;
-  let baseUrl: string | undefined;
-
-  if (tenantId) {
-    apiKey = nonEmpty(await secretProvider.getTenantSecret(tenantId, HUDU_SECRET_KEYS.apiKey));
-    baseUrl = nonEmpty(await secretProvider.getTenantSecret(tenantId, HUDU_SECRET_KEYS.baseUrl));
-  }
-
-  if (!apiKey) {
-    apiKey = nonEmpty(process.env[HUDU_ENV_VARS.apiKey]);
-  }
-  if (!baseUrl) {
-    baseUrl = nonEmpty(process.env[HUDU_ENV_VARS.baseUrl]);
-  }
-
-  const missing: string[] = [];
-  if (!apiKey) missing.push('API key');
-  if (!baseUrl) missing.push('base URL');
-
-  if (missing.length > 0) {
-    // SECURITY: message names only which field is missing, never any value.
-    throw new HuduCredentialsError(
-      `Hudu ${missing.join(' and ')} not configured. Set the ${HUDU_SECRET_KEYS.apiKey}/${HUDU_SECRET_KEYS.baseUrl} tenant secrets or ${HUDU_ENV_VARS.apiKey}/${HUDU_ENV_VARS.baseUrl} environment variables.`
-    );
-  }
-
-  return { apiKey: apiKey as string, baseUrl: baseUrl as string };
+function reconnect() {
+  return new HuduCredentialsError('Reconnect Hudu with the instance URL and a new API key.');
 }
 
-function nonEmpty(value: string | undefined): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+export function normalizeHuduCredentials(apiKey: unknown, baseUrl: unknown): HuduCredentials {
+  if (typeof apiKey !== 'string' || !apiKey.trim() || typeof baseUrl !== 'string' || !baseUrl.trim()) {
+    throw reconnect();
+  }
+  try {
+    // Store the normalized instance URL, preserving paths for subpath installs.
+    return { apiKey: apiKey.trim(), baseUrl: buildHuduApiBaseUrl(baseUrl).slice(0, -'/api/v1'.length) };
+  } catch {
+    throw reconnect();
+  }
+}
+
+function decode(raw: string): HuduCredentials {
+  const payload = parseCredentialEnvelope(raw) as Partial<HuduCredentials & { version: number }> | null;
+  if (payload?.version !== 1) throw reconnect();
+  const credentials = normalizeHuduCredentials(payload.apiKey, payload.baseUrl);
+  if (payload.baseUrl !== credentials.baseUrl) throw reconnect();
+  return credentials;
+}
+
+/** Caller holds the tenant credential lock. */
+export async function writeHuduCredentials(tenant: string, credentials: HuduCredentials): Promise<void> {
+  const provider = await getSecretProviderInstance();
+  await provider.setTenantSecret(tenant, HUDU_SECRET_KEYS.envelope, JSON.stringify({ version: 1, ...credentials }));
+  // Cleanup must not make a committed write appear to have failed.
+  for (const name of legacyNames) await provider.deleteTenantSecret(tenant, name).catch(() => undefined);
+}
+
+/** Caller holds the tenant credential lock. Delete fallback names before the envelope. */
+export async function deleteHuduCredentials(tenant: string): Promise<void> {
+  const provider = await getSecretProviderInstance();
+  for (const name of legacyNames) await provider.deleteTenantSecret(tenant, name);
+  if ((await readLegacySecrets(provider, tenant, legacyNames)).some((value) => value != null)) throw reconnect();
+  await provider.deleteTenantSecret(tenant, HUDU_SECRET_KEYS.envelope);
+}
+
+export async function resolveHuduCredentials(tenantId?: string, knex?: Knex): Promise<HuduCredentials> {
+  if (tenantId) {
+    const provider = await getSecretProviderInstance();
+    const read = () => readCommittedSecret(provider, tenantId, HUDU_SECRET_KEYS.envelope);
+    const raw = await read();
+    if (raw != null) return decode(raw);
+    const hasLegacy = (await readLegacySecrets(provider, tenantId, legacyNames)).some((value) => value != null);
+    if (hasLegacy) {
+      return withCredentialLock(knex ?? await getAdminConnection(), tenantId, async (trx) => {
+        const committed = await read();
+        if (committed != null) return decode(committed);
+        const [key, url] = await readLegacySecrets(provider, tenantId, legacyNames);
+        const credentials = normalizeHuduCredentials(key, url);
+        const row = await getHuduIntegration(trx, tenantId);
+        if (row?.base_url && buildHuduApiBaseUrl(row.base_url) !== buildHuduApiBaseUrl(credentials.baseUrl)) {
+          throw reconnect();
+        }
+        try {
+          await writeHuduCredentials(tenantId, credentials);
+        } catch {
+          throw reconnect();
+        }
+        return credentials;
+      });
+    }
+    // A concurrent migration may have removed the legacy names after our first read.
+    const committed = await read();
+    if (committed != null) return decode(committed);
+  }
+  return normalizeHuduCredentials(process.env[HUDU_ENV_VARS.apiKey], process.env[HUDU_ENV_VARS.baseUrl]);
 }

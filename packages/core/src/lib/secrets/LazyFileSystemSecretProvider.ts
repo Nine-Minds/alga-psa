@@ -101,6 +101,15 @@ export class FileSystemSecretProvider implements ISecretProvider {
     return readFileContentSafe(filePath);
   }
 
+  async getCommittedTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+    const filePath = await tenantSecretPath(await this.getBasePath(), tenantId, name);
+    return readFileContentSafe(filePath, true);
+  }
+
+  async getTenantSecretGroup(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>> {
+    return Promise.all(names.map((name) => this.getCommittedTenantSecret(tenantId, name)));
+  }
+
   async setTenantSecret(tenantId: string, name: string, value: string | null): Promise<void> {
     validateSecretComponent(tenantId, 'tenantId');
     validateSecretComponent(name, 'secret name');

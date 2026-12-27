@@ -3902,7 +3902,9 @@
           "modeSiteManager": "Site Manager (nube)",
           "modeLocal": "Controlador local",
           "localBaseUrl": "URL del controlador",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Certificado del controlador (opcional)",
+          "controllerCaHelp": "Pega un certificado PEM de una autoridad de certificación privada o de un controlador con certificado autofirmado. Para cambiarlo o eliminarlo, se necesita una nueva clave de API."
         },
         "mappings": {
           "site": "Sitio de UniFi",
@@ -3945,7 +3947,8 @@
             "actions": "Acciones"
           },
           "statusActive": "Activa",
-          "statusReconnect": "Clave rechazada",
+          "statusReconnect": "Es necesario volver a conectar",
+          "certificateConfigured": "Certificado personalizado configurado",
           "statusDisabled": "Desactivada",
           "noConsoles": "Ninguna todavía",
           "unreachableTitle": "Algunas consolas son visibles, pero ninguna de sus claves puede acceder a ellas.",

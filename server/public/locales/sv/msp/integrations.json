@@ -3925,7 +3925,9 @@
           "modeSiteManager": "Site Manager (moln)",
           "modeLocal": "Lokal styrenhet",
           "localBaseUrl": "Styrenhetens URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Kontrollerns certifikat (valfritt)",
+          "controllerCaHelp": "Klistra in ett PEM-certifikat för en privat certifikatutfärdare eller en kontroller med självsignerat certifikat. En ny API-nyckel krävs för att ändra eller ta bort certifikatet."
         },
         "mappings": {
           "site": "UniFi-plats",
@@ -3968,7 +3970,8 @@
             "actions": "Åtgärder"
           },
           "statusActive": "Aktiv",
-          "statusReconnect": "Nyckel avvisad",
+          "statusReconnect": "Återanslutning krävs",
+          "certificateConfigured": "Anpassat certifikat konfigurerat",
           "statusDisabled": "Inaktiverad",
           "noConsoles": "Inga ännu",
           "unreachableTitle": "Vissa konsoler syns, men ingen av dina nycklar kan nå dem.",

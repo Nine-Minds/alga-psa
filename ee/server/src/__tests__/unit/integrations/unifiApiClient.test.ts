@@ -15,7 +15,7 @@ function makeClient(responses: Array<Response | Error>, extra: Record<string, un
   const calls: Array<{ url: string; headers: Record<string, string> }> = [];
   const queue = [...responses];
   const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
-    calls.push({ url: String(url), headers: init.headers as Record<string, string> });
+    calls.push({ url: String(url), headers: Object.fromEntries(new Headers(init.headers)) });
     const next = queue.shift();
     if (!next) throw new Error('no more responses');
     if (next instanceof Error) throw next;
@@ -35,7 +35,7 @@ describe('UniFiApiClient', () => {
   it('sends the key only in the X-API-KEY header', async () => {
     const { client, calls } = makeClient([json({ data: [] })]);
     await client.testConnection();
-    expect(calls[0].headers['X-API-KEY']).toBe(KEY);
+    expect(calls[0].headers['x-api-key']).toBe(KEY);
     expect(calls[0].url).not.toContain(KEY);
     expect(calls[0].url).toContain('https://api.ui.com/v1/hosts');
   });
@@ -165,7 +165,7 @@ describe('UniFiApiClient', () => {
     const { client } = makeClient([new Response(`upstream echoed ${KEY} back`, { status: 502 })]);
     const error = await client.testConnection().catch((e) => e);
     expect(error.message).not.toContain(KEY);
-    expect(error.message).toContain('[redacted]');
+    expect(error.message).toBe('UniFi request failed with status 502.');
 
     const net = makeClient([new Error(`connect failed for ${KEY}`)]);
     const netError = await net.client.testConnection().catch((e) => e);

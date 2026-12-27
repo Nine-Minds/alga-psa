@@ -3902,7 +3902,9 @@
           "modeSiteManager": "Site Manager (Cloud)",
           "modeLocal": "Lokaler Controller",
           "localBaseUrl": "Controller-URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Controller-Zertifikat (optional)",
+          "controllerCaHelp": "Fügen Sie ein PEM-Zertifikat für eine private Zertifizierungsstelle oder einen Controller mit selbstsigniertem Zertifikat ein. Zum Ändern oder Entfernen ist ein neuer API-Schlüssel erforderlich."
         },
         "mappings": {
           "site": "UniFi-Standort",
@@ -3945,7 +3947,8 @@
             "actions": "Aktionen"
           },
           "statusActive": "Aktiv",
-          "statusReconnect": "Schlüssel abgelehnt",
+          "statusReconnect": "Erneute Verbindung erforderlich",
+          "certificateConfigured": "Benutzerdefiniertes Zertifikat eingerichtet",
           "statusDisabled": "Deaktiviert",
           "noConsoles": "Noch keine",
           "unreachableTitle": "Einige Konsolen sind sichtbar, aber keiner Ihrer Schlüssel hat Zugriff darauf.",

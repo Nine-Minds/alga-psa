@@ -3925,7 +3925,9 @@
           "modeSiteManager": "Site Manager (wolk)",
           "modeLocal": "Plaaslike beheerder",
           "localBaseUrl": "Beheerder-URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Beheerdersertifikaat (opsioneel)",
+          "controllerCaHelp": "Plak een PEM-sertifikaat vir ’n private sertifikaatowerheid of ’n selfondertekende beheerder. Om dit te verander of te verwyder, het jy ’n nuwe API-sleutel nodig."
         },
         "mappings": {
           "site": "UniFi-vestiging",
@@ -3968,7 +3970,8 @@
             "actions": "Aksies"
           },
           "statusActive": "Aktief",
-          "statusReconnect": "Sleutel verwerp",
+          "statusReconnect": "Herkoppeling vereis",
+          "certificateConfigured": "Pasgemaakte sertifikaat opgestel",
           "statusDisabled": "Gedeaktiveer",
           "noConsoles": "Nog geen nie",
           "unreachableTitle": "Sommige konsoles is sigbaar, maar geen van u sleutels het toegang daartoe nie.",

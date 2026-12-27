@@ -3914,7 +3914,9 @@
           "modeSiteManager": "Site Manager (chmura)",
           "modeLocal": "Kontroler lokalny",
           "localBaseUrl": "Adres URL kontrolera",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Certyfikat kontrolera (opcjonalnie)",
+          "controllerCaHelp": "Wklej jeden certyfikat PEM prywatnego urzędu certyfikacji lub kontrolera z certyfikatem samopodpisanym. Zmiana lub usunięcie certyfikatu wymaga nowego klucza API."
         },
         "mappings": {
           "site": "Witryna UniFi",
@@ -3957,7 +3959,8 @@
             "actions": "Akcje"
           },
           "statusActive": "Aktywny",
-          "statusReconnect": "Klucz odrzucony",
+          "statusReconnect": "Wymagane ponowne połączenie",
+          "certificateConfigured": "Skonfigurowano własny certyfikat",
           "statusDisabled": "Wyłączony",
           "noConsoles": "Jeszcze brak",
           "unreachableTitle": "Niektóre konsole są widoczne, ale żaden z Twoich kluczy nie ma do nich dostępu.",

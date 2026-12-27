@@ -88,6 +88,26 @@ const item = (over: Record<string, unknown> = {}) => ({
 describe('UniFiCredentialsPanel', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('T021 displays and can clear the saved certificate when replacing a local key', async () => {
+    m.replaceUniFiCredentialKey.mockResolvedValue({ success: true });
+    render(<UniFiCredentialsPanel
+      items={[item({ mode: 'local', controllerCa: 'fixture PEM certificate' })]}
+      unreachableConsoles={[]} onChanged={vi.fn()} onError={vi.fn()}
+    />);
+    expect(screen.getByText('Custom certificate configured')).toBeTruthy();
+    fireEvent.click(screen.getByText('Replace key'));
+    const certificate = screen.getByLabelText('Controller certificate (optional)') as HTMLTextAreaElement;
+    expect(certificate.value).toBe('fixture PEM certificate');
+    fireEvent.change(certificate, { target: { value: '' } });
+    const key = screen.getByLabelText('New API key') as HTMLInputElement;
+    expect(key.value).toBe('');
+    fireEvent.change(key, { target: { value: 'fixture replacement key' } });
+    fireEvent.click(screen.getAllByText('Replace key').at(-1)!);
+    await waitFor(() => expect(m.replaceUniFiCredentialKey).toHaveBeenCalledWith(expect.objectContaining({
+      apiKey: 'fixture replacement key', controllerCa: '',
+    })));
+  });
+
   it('lists labels, kind and consoles without ever rendering ids', () => {
     const { container } = render(
       <UniFiCredentialsPanel

@@ -24,6 +24,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -42,6 +43,7 @@ export type UniFiCredentialItem = {
   consoles: string[];
   lastError: string | null;
   lastCheckedAt: string | null;
+  controllerCa?: string | null;
 };
 
 type Props = {
@@ -63,11 +65,13 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
   const [newLabel, setNewLabel] = useState('');
   const [newMode, setNewMode] = useState<Mode>('site_manager');
   const [newUrl, setNewUrl] = useState('');
+  const [newCa, setNewCa] = useState('');
   const [newKey, setNewKey] = useState('');
 
   const [replacing, setReplacing] = useState<UniFiCredentialItem | null>(null);
   const [replaceKey, setReplaceKey] = useState('');
   const [replaceUrl, setReplaceUrl] = useState('');
+  const [replaceCa, setReplaceCa] = useState('');
 
   const [renaming, setRenaming] = useState<UniFiCredentialItem | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -92,6 +96,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     setNewLabel('');
     setNewKey('');
     setNewUrl('');
+    setNewCa('');
     setNewMode('site_manager');
   };
 
@@ -103,6 +108,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         apiKey: newKey.trim(),
         connectionMode: newMode,
         localBaseUrl: newMode === 'local' ? newUrl.trim() : undefined,
+        controllerCa: newMode === 'local' ? newCa : undefined,
       };
       // The very first key also creates the integration row.
       const result = isFirstKey ? await saveUniFiConfiguration(payload) : await addUniFiCredential(payload);
@@ -122,6 +128,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         credentialId: replacing.credentialId,
         apiKey: replaceKey.trim(),
         localBaseUrl: replacing.mode === 'local' && replaceUrl.trim() ? replaceUrl.trim() : undefined,
+        controllerCa: replacing.mode === 'local' ? replaceCa : undefined,
       });
       if (result.success) {
         setReplacing(null);
@@ -172,9 +179,23 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     }
   };
 
+  const certificateField = (id: string, value: string, onChange: (value: string) => void) => (
+    <div className="space-y-1">
+      <label className="text-sm font-medium" htmlFor={id}>
+        {t('integrations.rmm.unifi.fields.controllerCa', { defaultValue: 'Controller certificate (optional)' })}
+      </label>
+      <TextArea id={id} value={value} onChange={(event) => onChange(event.target.value)} rows={4} maxLength={16 * 1024} />
+      <p className="text-xs text-muted-foreground">
+        {t('integrations.rmm.unifi.fields.controllerCaHelp', {
+          defaultValue: 'Paste one PEM certificate for a private CA or self-signed controller. Changing or clearing it requires a new API key.',
+        })}
+      </p>
+    </div>
+  );
+
   const statusBadge = (status: UniFiCredentialItem['status']) => {
     if (status === 'reconnect_required') {
-      return <Badge variant="error">{t('integrations.rmm.unifi.credentials.statusReconnect', { defaultValue: 'Key rejected' })}</Badge>;
+      return <Badge variant="error">{t('integrations.rmm.unifi.credentials.statusReconnect', { defaultValue: 'Reconnect required' })}</Badge>;
     }
     if (status === 'disabled') {
       return <Badge variant="outline">{t('integrations.rmm.unifi.credentials.statusDisabled', { defaultValue: 'Disabled' })}</Badge>;
@@ -191,7 +212,14 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'mode',
-      render: (_v, item) => modeLabel(item.mode),
+      render: (_v, item) => (
+        <div>
+          {modeLabel(item.mode)}
+          {item.controllerCa && <div className="text-sm text-muted-foreground">
+            {t('integrations.rmm.unifi.credentials.certificateConfigured', { defaultValue: 'Custom certificate configured' })}
+          </div>}
+        </div>
+      ),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.status', { defaultValue: 'Status' }),
@@ -259,6 +287,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                 setReplacing(item);
                 setReplaceKey('');
                 setReplaceUrl('');
+                setReplaceCa(item.controllerCa ?? '');
               }}
             >
               {t('integrations.rmm.unifi.credentials.replaceKey', { defaultValue: 'Replace key' })}
@@ -358,17 +387,20 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
             />
           </div>
           {newMode === 'local' ? (
-            <div className="space-y-1">
-              <label className="text-sm font-medium" htmlFor="unifi-new-url">
-                {t('integrations.rmm.unifi.fields.localBaseUrl', { defaultValue: 'Controller URL' })}
-              </label>
-              <Input
-                id="unifi-new-url"
-                value={newUrl}
-                onChange={(e) => setNewUrl(e.target.value)}
-                placeholder={t('integrations.rmm.unifi.fields.localBaseUrlPlaceholder', { defaultValue: 'https://unifi.example.com' })}
-              />
-            </div>
+            <>
+              <div className="space-y-1">
+                <label className="text-sm font-medium" htmlFor="unifi-new-url">
+                  {t('integrations.rmm.unifi.fields.localBaseUrl', { defaultValue: 'Controller URL' })}
+                </label>
+                <Input
+                  id="unifi-new-url"
+                  value={newUrl}
+                  onChange={(e) => setNewUrl(e.target.value)}
+                  placeholder={t('integrations.rmm.unifi.fields.localBaseUrlPlaceholder', { defaultValue: 'https://unifi.example.com' })}
+                />
+              </div>
+              {certificateField('unifi-new-ca', newCa, setNewCa)}
+            </>
           ) : null}
           <div className="space-y-1">
             <label className="text-sm font-medium" htmlFor="unifi-new-key">
@@ -419,12 +451,15 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
               })}
             </p>
             {replacing?.mode === 'local' ? (
-              <div className="space-y-1">
-                <label className="text-sm font-medium" htmlFor="unifi-replace-url">
-                  {t('integrations.rmm.unifi.credentials.replaceUrlField', { defaultValue: 'Controller URL (leave empty to keep the saved one)' })}
-                </label>
-                <Input id="unifi-replace-url" value={replaceUrl} onChange={(e) => setReplaceUrl(e.target.value)} />
-              </div>
+              <>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium" htmlFor="unifi-replace-url">
+                    {t('integrations.rmm.unifi.credentials.replaceUrlField', { defaultValue: 'Controller URL (leave empty to keep the saved one)' })}
+                  </label>
+                  <Input id="unifi-replace-url" value={replaceUrl} onChange={(e) => setReplaceUrl(e.target.value)} />
+                </div>
+                {certificateField('unifi-replace-ca', replaceCa, setReplaceCa)}
+              </>
             ) : null}
             <div className="space-y-1">
               <label className="text-sm font-medium" htmlFor="unifi-replace-key">

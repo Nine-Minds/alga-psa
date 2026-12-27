@@ -3,7 +3,8 @@ import { assertSafeImapHost } from '../email/imapOutboundTarget';
 import dns from 'node:dns/promises';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 
-// LEVERAGE: pattern outbound-url-policy — server safeFetch and webhook SSRF policy still duplicate address ranges.
+// LEVERAGE: pattern outbound-url-policy — preserve this email/OAuth compatibility
+// policy and its deployment-specific exceptions while those callers use this API.
 
 export class UnsafeOutboundAddressError extends Error {
   constructor(message: string) {

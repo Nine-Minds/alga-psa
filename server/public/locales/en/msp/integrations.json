@@ -3925,7 +3925,9 @@
           "modeSiteManager": "Site Manager (cloud)",
           "modeLocal": "Local controller",
           "localBaseUrl": "Controller URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Controller certificate (optional)",
+          "controllerCaHelp": "Paste one PEM certificate for a private CA or self-signed controller. Changing or clearing it requires a new API key."
         },
         "mappings": {
           "site": "UniFi site",
@@ -3968,7 +3970,8 @@
             "actions": "Actions"
           },
           "statusActive": "Active",
-          "statusReconnect": "Key rejected",
+          "statusReconnect": "Reconnect required",
+          "certificateConfigured": "Custom certificate configured",
           "statusDisabled": "Disabled",
           "noConsoles": "None yet",
           "unreachableTitle": "Some consoles are visible but none of your keys can access them.",

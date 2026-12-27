@@ -8,7 +8,7 @@ import { DESTINATION_CHANGE_NEEDS_KEY, decideDestination } from '../../../lib/in
 import { verifyKey } from '../../../lib/integrations/unifi/credentials/credentialService';
 
 const STORED_LOCAL = { mode: 'local' as const, localBaseUrl: 'https://10.0.0.5' };
-const STORED_CLOUD = { mode: 'site_manager' as const, localBaseUrl: null };
+const STORED_CLOUD = { mode: 'site_manager' as const, localBaseUrl: null, siteManagerBaseUrl: 'https://api.ui.com' };
 
 describe('decideDestination: a stored key only goes to the destination it was saved with (T009)', () => {
   it('rejects a new controller URL without a new key', () => {
@@ -53,7 +53,7 @@ describe('decideDestination: a stored key only goes to the destination it was sa
       stored: STORED_LOCAL,
       request: { mode: 'local', localBaseUrl: 'https://10.0.0.9', apiKey: ' fresh ' },
     });
-    expect(decision).toEqual({ ok: true, keySource: 'new', destination: { mode: 'local', localBaseUrl: 'https://10.0.0.9' } });
+    expect(decision).toEqual({ ok: true, keySource: 'new', destination: { mode: 'local', localBaseUrl: 'https://10.0.0.9', controllerCa: null } });
   });
 
   it('requires a key when nothing is stored, and a URL for local mode', () => {

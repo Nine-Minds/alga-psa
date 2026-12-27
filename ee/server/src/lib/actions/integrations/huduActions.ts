@@ -16,7 +16,6 @@
  */
 
 import logger from '@alga-psa/core/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
@@ -24,7 +23,10 @@ import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createTenantKnex } from 'server/src/lib/db';
 import { HuduClient, buildHuduApiBaseUrl } from '../../integrations/hudu/huduClient';
 import type { HuduErrorKind, HuduValidationResult } from '../../integrations/hudu/huduClient';
-import { HUDU_SECRET_KEYS, resolveHuduCredentials } from '../../integrations/hudu/secrets';
+import {
+  deleteHuduCredentials, normalizeHuduCredentials, resolveHuduCredentials, writeHuduCredentials,
+} from '../../integrations/hudu/secrets';
+import { withCredentialLock } from '../../integrations/credentialPersistence';
 import { clearHuduReferenceCacheForTenant } from '../../integrations/hudu/referenceData';
 import {
   connectHuduIntegration,
@@ -145,7 +147,7 @@ async function resolveCredentialsForCandidate(
   apiKey: string | undefined
 ): Promise<HuduCredentialsInput | null> {
   if (baseUrl && apiKey) {
-    return { baseUrl, apiKey };
+    return normalizeHuduCredentials(apiKey, baseUrl);
   }
 
   const stored = await resolveHuduCredentials(tenant);
@@ -153,7 +155,7 @@ async function resolveCredentialsForCandidate(
   const candidateApiKey = apiKey || stored.apiKey;
 
   if (!baseUrl || apiKey || sameHuduBaseUrl(candidateBaseUrl, stored.baseUrl)) {
-    return { baseUrl: candidateBaseUrl, apiKey: candidateApiKey };
+    return normalizeHuduCredentials(candidateApiKey, candidateBaseUrl);
   }
 
   return null;
@@ -207,23 +209,28 @@ export const connectHudu = withHuduSettingsAccess(
       const { knex } = await createTenantKnex(tenant);
       // Whether this connection now points at a DIFFERENT Hudu. Read before the
       // row is written, because the stored base URL is what it is compared to.
-      const previous = await getHuduIntegration(knex, tenant);
-      const previousBaseUrl = previous?.base_url?.trim();
-      const instanceChanged = Boolean(previousBaseUrl) && !sameHuduBaseUrl(previousBaseUrl as string, credentials.baseUrl);
+      const { row, instanceChanged } = await withCredentialLock(knex, tenant, async (trx) => {
+        const previous = await getHuduIntegration(trx, tenant);
+        const previousBaseUrl = previous?.base_url?.trim();
+        let instanceChanged = Boolean(previousBaseUrl);
+        if (previousBaseUrl) {
+          try {
+            instanceChanged = !sameHuduBaseUrl(previousBaseUrl, credentials.baseUrl);
+          } catch {
+            // An old HTTP or otherwise invalid endpoint is a different destination.
+          }
+        }
 
-      const secretProvider = await getSecretProviderInstance();
-      await secretProvider.setTenantSecret(tenant, HUDU_SECRET_KEYS.apiKey, credentials.apiKey);
-      await secretProvider.setTenantSecret(tenant, HUDU_SECRET_KEYS.baseUrl, credentials.baseUrl);
-
-      // The sync configuration is the tenant's, not the key's: a rotated API
-      // key (or a disconnect/reconnect on the same base URL) keeps contact_sync,
-      // kb_sync, the asset-layout map and autoSync. Only a different instance
-      // drops the ids and caches that named records in the old one.
-      const row = await connectHuduIntegration(knex, tenant, {
-        baseUrl: credentials.baseUrl,
-        connectedAt: new Date().toISOString(),
-        passwordAccess: validation.passwordAccess,
-        resetInstanceScopedSettings: instanceChanged,
+        await writeHuduCredentials(tenant, credentials);
+        // Preserve sync configuration on key rotation. Different instances
+        // invalidate settings that refer to records on the old instance.
+        const row = await connectHuduIntegration(trx, tenant, {
+          baseUrl: credentials.baseUrl,
+          connectedAt: new Date().toISOString(),
+          passwordAccess: validation.passwordAccess,
+          resetInstanceScopedSettings: instanceChanged,
+        });
+        return { row, instanceChanged };
       });
 
       if (instanceChanged) {
@@ -361,12 +368,11 @@ export const disconnectHudu = withHuduSettingsAccess(
   'update',
   async (_user, { tenant }): Promise<HuduActionResult<{ disconnected: true }>> => {
     try {
-      const secretProvider = await getSecretProviderInstance();
-      await secretProvider.deleteTenantSecret(tenant, HUDU_SECRET_KEYS.apiKey);
-      await secretProvider.deleteTenantSecret(tenant, HUDU_SECRET_KEYS.baseUrl);
-
       const { knex } = await createTenantKnex(tenant);
-      await setHuduIntegrationActive(knex, tenant, false);
+      await withCredentialLock(knex, tenant, async (trx) => {
+        await deleteHuduCredentials(tenant);
+        await setHuduIntegrationActive(trx, tenant, false);
+      });
 
       // T111: drop this tenant's cached Hudu lists so a reconnect with a new
       // key can never be served data fetched under the old credentials.

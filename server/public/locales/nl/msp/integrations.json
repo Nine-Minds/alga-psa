@@ -3902,7 +3902,9 @@
           "modeSiteManager": "Site Manager (in de cloud)",
           "modeLocal": "Lokale controller",
           "localBaseUrl": "Controller-URL",
-          "localBaseUrlPlaceholder": "https://unifi.example.com"
+          "localBaseUrlPlaceholder": "https://unifi.example.com",
+          "controllerCa": "Controllercertificaat (optioneel)",
+          "controllerCaHelp": "Plak één PEM-certificaat van een particuliere certificeringsinstantie of een controller met een zelfondertekend certificaat. Voor wijzigen of verwijderen is een nieuwe API-sleutel vereist."
         },
         "mappings": {
           "site": "UniFi-site",
@@ -3945,7 +3947,8 @@
             "actions": "Acties"
           },
           "statusActive": "Actief",
-          "statusReconnect": "Sleutel geweigerd",
+          "statusReconnect": "Opnieuw verbinden vereist",
+          "certificateConfigured": "Aangepast certificaat ingesteld",
           "statusDisabled": "Uitgeschakeld",
           "noConsoles": "Nog geen",
           "unreachableTitle": "Sommige consoles zijn zichtbaar, maar geen van uw sleutels heeft er toegang toe.",

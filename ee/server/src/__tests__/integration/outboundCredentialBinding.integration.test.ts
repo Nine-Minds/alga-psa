@@ -1,0 +1,404 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer as httpsServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Knex } from 'knex';
+import knexFactory from 'knex';
+import { createTestDbConnection } from '@main-test-utils/dbConfig';
+import { buildMergedEeMigrationsDir } from '@main-test-utils/eeMigrations';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  knex: vi.fn(), tenant: '', secrets: new Map<string, string>(),
+  get: vi.fn(), set: vi.fn(), delete: vi.fn(),
+}));
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({
+    getAppSecret: async () => undefined,
+    getTenantSecret: state.get, setTenantSecret: state.set, deleteTenantSecret: state.delete,
+  }),
+}));
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: state.knex }));
+vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (callback: Function) => (...args: unknown[]) => callback({}, { tenant: state.tenant }, ...args),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
+vi.mock('server/src/lib/eventBus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
+vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', () => ({ reconcileRmmPollingSchedules: vi.fn() }));
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
+
+import { isAllowedOutboundAddress } from '@alga-psa/core/net/safeFetch';
+import { tenantDb } from '@alga-psa/db';
+import {
+  addUniFiCredential, saveUniFiConfiguration, updateUniFiCredential, replaceUniFiCredentialKey, testUniFiConnection,
+} from '../../lib/actions/integrations/uniFiActions';
+import {
+  credentialApiKeySecretName, credentialEnvelopeName, credentialLocalUrlSecretName, insertCredential,
+  LEGACY_API_KEY_SECRET, LEGACY_CREDENTIAL_ID, LEGACY_LOCAL_BASE_URL_SECRET, readCredentialSecrets,
+} from '../../lib/integrations/unifi/credentials/credentialStore';
+import { DESTINATION_CHANGE_NEEDS_KEY } from '../../lib/integrations/unifi/credentials/destinationBinding';
+import { addCredential, listCredentialViews, removeCredential, replaceCredentialKey, updateCredential } from '../../lib/integrations/unifi/credentials/credentialService';
+import { createUniFiClient, UNIFI_HTTPS_REQUIRED, UniFiApiClient } from '../../lib/integrations/unifi/unifiApiClient';
+import { runUniFiFullSync } from '../../lib/integrations/unifi/sync/syncEngine';
+import { createUniFiAlertFetcher } from '../../lib/integrations/unifi/alerts/reconciliationFetcher';
+import { connectHuduIntegration } from '../../lib/integrations/hudu/huduIntegrationRepository';
+import { HUDU_SECRET_KEYS, resolveHuduCredentials } from '../../lib/integrations/hudu/secrets';
+
+let db: Knex;
+let mergedMigrations: string | undefined;
+let trx: Knex.Transaction;
+let integrationId: string;
+let otherTenant: string;
+let otherIntegrationId: string;
+let ca: string;
+let tlsKey: Buffer;
+const lanIp = Object.values(networkInterfaces()).flat().find((entry) =>
+  entry?.family === 'IPv4' && isAllowedOutboundAddress(entry.address, true) && !isAllowedOutboundAddress(entry.address)
+)?.address;
+const originalUrl = 'https://192.168.1.15';
+const otherUrl = 'https://192.168.1.16';
+const originalKey = 'fixture-unifi-original';
+const otherKey = 'fixture-unifi-replacement';
+const recordFetch = vi.fn<typeof fetch>();
+
+function insertSecret(tenant: string, name: string, value: string) {
+  state.secrets.set(`${tenant}:${name}`, value);
+}
+
+function readSecret(tenant: string, name: string) {
+  return state.secrets.get(`${tenant}:${name}`);
+}
+
+const clientFactory = (options: ConstructorParameters<typeof UniFiApiClient>[0]) =>
+  new UniFiApiClient({ ...options, fetchImpl: recordFetch });
+
+async function addLocal() {
+  return addCredential(trx, state.tenant, {
+    integrationId, label: 'Controller', mode: 'local', localBaseUrl: originalUrl, apiKey: originalKey, controllerCa: ca, clientFactory,
+  });
+}
+
+beforeAll(async () => {
+  if (process.env.OUTBOUND_TEST_DB_NAME) {
+    const path = join(import.meta.dirname, '../../../../../secrets/postgres_password');
+    let password = process.env.OUTBOUND_TEST_DB_PASSWORD ?? process.env.DB_PASSWORD_ADMIN;
+    if (!password || password.startsWith('/')) password = readFileSync(path, 'utf8').trim();
+    db = knexFactory({
+      client: 'pg',
+      connection: {
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: Number(process.env.DB_PORT || 5432),
+        user: process.env.DB_USER_ADMIN || 'postgres',
+        password,
+        database: process.env.OUTBOUND_TEST_DB_NAME,
+      },
+    });
+  } else {
+    mergedMigrations = buildMergedEeMigrationsDir();
+    db = await createTestDbConnection({
+      databaseName: 'outbound_credential_binding_ee_test', migrationsDir: mergedMigrations, runSeeds: false,
+    });
+  }
+  for (const table of ['unifi_credentials', 'unifi_console_routes', 'hudu_integrations']) {
+    expect(await db.schema.hasTable(table), `Migrated table ${table}`).toBe(true);
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'alga-outbound-db-cert-'));
+  try {
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=fixture',
+        '-addext', `subjectAltName=IP:${lanIp ?? '10.0.0.5'}`, '-out', join(dir, 'ca.pem'), '-keyout', join(dir, 'key.pem')], { stdio: 'ignore' });
+    ca = readFileSync(join(dir, 'ca.pem'), 'utf8').trim();
+    tlsKey = readFileSync(join(dir, 'key.pem'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  state.secrets.clear();
+  state.get.mockImplementation(async (tenant, name) => readSecret(tenant, name));
+  state.set.mockImplementation(async (tenant, name, value) => insertSecret(tenant, name, value));
+  state.delete.mockImplementation(async (tenant, name) => { state.secrets.delete(`${tenant}:${name}`); });
+  recordFetch.mockImplementation(async () => Response.json({ data: [], totalCount: 0 }));
+  vi.stubGlobal('fetch', recordFetch);
+  vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', 'http://127.0.0.1:65535');
+  trx = await db.transaction();
+  state.knex.mockResolvedValue(trx);
+  state.tenant = randomUUID();
+  otherTenant = randomUUID();
+  integrationId = randomUUID();
+  otherIntegrationId = randomUUID();
+  for (const [tenant, id] of [[state.tenant, integrationId], [otherTenant, otherIntegrationId]]) {
+    await trx('tenants').insert({ tenant, client_name: 'Fixture MSP', email: `${tenant}@example.test` });
+    await tenantDb(trx, tenant).table('rmm_integrations').insert({
+      tenant, integration_id: id, provider: 'unifi', settings: { connectionMode: 'local' }, is_active: true,
+    });
+  }
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  await trx?.rollback();
+});
+afterAll(async () => {
+  await db?.destroy();
+  if (mergedMigrations) rmSync(mergedMigrations, { recursive: true, force: true });
+});
+
+describe('outbound credential lifecycle on migrated Postgres', () => {
+  it('T003/T021 persists one credential envelope, round-trips trust settings, and isolates two tenants', async () => {
+    const credential = await addLocal();
+    expect(state.set).toHaveBeenCalledTimes(1);
+    expect(await readCredentialSecrets(trx, state.tenant, credential)).toMatchObject({
+      mode: 'local', localBaseUrl: originalUrl, controllerCa: ca, apiKey: originalKey,
+    });
+    const name = credentialEnvelopeName(credential.credentialId);
+    expect(readSecret(otherTenant, name)).toBeUndefined();
+    expect(await listCredentialViews(trx, otherTenant, integrationId)).toMatchObject({ credentials: [] });
+    const view = (await listCredentialViews(trx, state.tenant, integrationId)).credentials[0];
+    expect(view.controllerCa).toBe(ca);
+    expect(view).not.toHaveProperty('apiKey');
+    expect(await listCredentialViews(trx, otherTenant, otherIntegrationId)).toMatchObject({ credentials: [] });
+
+    expect(() => new UniFiApiClient({ apiKey: originalKey, mode: 'local', localBaseUrl: originalUrl, controllerCa: 'x'.repeat(16385) }))
+      .toThrow(/16 KiB/);
+    await expect(updateCredential(trx, state.tenant, {
+      integrationId, credentialId: credential.credentialId, controllerCa: '',
+    })).rejects.toThrow(DESTINATION_CHANGE_NEEDS_KEY);
+    await expect(replaceCredentialKey(trx, state.tenant, {
+      integrationId, credentialId: credential.credentialId, controllerCa: '', apiKey: '',
+    })).rejects.toThrow(DESTINATION_CHANGE_NEEDS_KEY);
+    await expect(replaceCredentialKey(trx, state.tenant, {
+      integrationId, credentialId: credential.credentialId, controllerCa: 'invalid PEM', apiKey: otherKey,
+    })).rejects.toThrow(/PEM/);
+
+    await replaceCredentialKey(trx, state.tenant, {
+      integrationId, credentialId: credential.credentialId, localBaseUrl: otherUrl, controllerCa: '', apiKey: otherKey, clientFactory,
+    });
+    await updateCredential(trx, state.tenant, {
+      integrationId, credentialId: credential.credentialId, label: 'Renamed', controllerCa: ca, apiKey: otherKey, clientFactory,
+    });
+    expect(await readCredentialSecrets(trx, state.tenant, credential)).toMatchObject({ apiKey: otherKey, localBaseUrl: otherUrl, controllerCa: ca });
+    expect((await listCredentialViews(trx, state.tenant, integrationId)).credentials[0].label).toBe('Renamed');
+    await expect(readCredentialSecrets(trx, state.tenant, { ...credential, mode: 'site_manager' })).rejects.toThrow(/unavailable/i);
+    await removeCredential(trx, state.tenant, { integrationId, credentialId: credential.credentialId, confirm: true });
+    expect(readSecret(state.tenant, name)).toBeUndefined();
+  });
+
+  it('T001/T022 rejects draft changes at the actions, then sync and polling use the original committed destination', async () => {
+    const credential = await addLocal();
+    const credentialId = credential.credentialId;
+    const clientId = randomUUID();
+    await tenantDb(trx, state.tenant).table('clients').insert({ tenant: state.tenant, client_id: clientId, client_name: 'Fixture customer' });
+    await tenantDb(trx, state.tenant).table('rmm_organization_mappings').insert({
+      tenant: state.tenant, integration_id: integrationId, client_id: clientId, external_organization_id: 'local:fixture-site', external_organization_name: 'Fixture site',
+    });
+    recordFetch.mockClear();
+
+    for (const change of [{ localBaseUrl: otherUrl, connectionMode: 'local' as const }, { connectionMode: 'site_manager' as const }]) {
+      const payload = { apiKey: ' ', ...change };
+      for (const request of [
+        () => saveUniFiConfiguration(payload),
+        () => updateUniFiCredential({ credentialId, ...payload }),
+        () => replaceUniFiCredentialKey({ credentialId, ...payload }),
+        () => testUniFiConnection({ credentialId, ...payload }),
+      ]) {
+        expect(await request()).toEqual({ success: false, error: DESTINATION_CHANGE_NEEDS_KEY });
+      }
+    }
+    expect(recordFetch).not.toHaveBeenCalled();
+
+    const fleet = await createUniFiClient(state.tenant, 'local');
+    expect(await runUniFiFullSync({ tenant: state.tenant, integrationId }, {
+      knex: trx, client: fleet, publishEvent: async () => undefined,
+    })).toMatchObject({ success: true });
+    expect(recordFetch).toHaveBeenCalledOnce();
+    const alertFetcher = createUniFiAlertFetcher();
+    await alertFetcher.fetchActiveAlerts({ tenantId: state.tenant, integrationId });
+    expect(recordFetch).toHaveBeenCalledTimes(2);
+    for (const [url, init] of recordFetch.mock.calls) {
+      expect(String(url)).toMatch(/^https:\/\/192\.168\.1\.15\/proxy\/network\/integration\/v1\/sites\/fixture-site\/devices/);
+      expect(new Headers(init?.headers).get('x-api-key')).toBe(originalKey);
+      // The actual request dispatcher is installed on the fleet's default child.
+      expect(init).toHaveProperty('dispatcher');
+    }
+  });
+
+  it('T022 uses the committed certificate when the fleet builds a real TLS child', async () => {
+    expect(lanIp, 'A private LAN fixture address is required').toBeDefined();
+    const received = vi.fn();
+    const server = httpsServer({ key: tlsKey, cert: ca }, (request, response) => {
+      received(request.headers['x-api-key'], request.url);
+      response.end(JSON.stringify({ data: [] }));
+    });
+    await new Promise<void>((resolve, reject) => server.listen(0, lanIp!, resolve).once('error', reject));
+    try {
+      const localBaseUrl = `https://${lanIp}:${(server.address() as AddressInfo).port}`;
+      await addCredential(trx, state.tenant, {
+        integrationId, label: 'TLS controller', mode: 'local', localBaseUrl, apiKey: originalKey, controllerCa: ca, clientFactory,
+      });
+      vi.unstubAllGlobals();
+      const fleet = await createUniFiClient(state.tenant, 'local');
+      await fleet.listSitesForHost({ hostId: 'local', name: 'Local' });
+      expect(received).toHaveBeenCalledExactlyOnceWith(originalKey, '/proxy/network/integration/v1/sites?offset=0&limit=200');
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
+  });
+
+  it('T002 leaves the old tuple committed when replacement publication fails', async () => {
+    const credential = await addLocal();
+    let splitWrites = 0;
+    state.set.mockImplementation(async (tenant, name, value) => {
+      if (name === credentialEnvelopeName(credential.credentialId) || ++splitWrites === 2) throw new Error('interrupted write');
+      insertSecret(tenant, name, value);
+    });
+    await expect(replaceCredentialKey(trx, state.tenant, {
+      integrationId, credentialId: credential.credentialId, apiKey: otherKey, localBaseUrl: otherUrl, clientFactory,
+    })).rejects.toThrow(/interrupted/);
+    expect(await readCredentialSecrets(trx, state.tenant, credential)).toMatchObject({ apiKey: originalKey, localBaseUrl: originalUrl });
+    recordFetch.mockClear();
+    const fleet = await createUniFiClient(state.tenant, 'local');
+    await fleet.listSitesForHost({ hostId: 'local', name: 'Local' });
+    const [url, init] = recordFetch.mock.calls[0];
+    expect(new URL(String(url)).origin).toBe(originalUrl);
+    expect(new Headers(init?.headers).get('x-api-key')).toBe(originalKey);
+  });
+
+  it('T003/T019 migrates named and unnamed split secrets, preserving the envelope through cleanup failures', async () => {
+    const named = await insertCredential(trx, state.tenant, { integrationId, label: 'Named', mode: 'local', localHostId: 'local' });
+    const keyName = credentialApiKeySecretName(named.credentialId);
+    const urlName = credentialLocalUrlSecretName(named.credentialId);
+    insertSecret(state.tenant, keyName, originalKey);
+    insertSecret(state.tenant, urlName, originalUrl);
+    state.set.mockRejectedValueOnce(new Error('interrupted write'));
+    await expect(readCredentialSecrets(trx, state.tenant, named)).rejects.toThrow(/unavailable/i);
+    expect(state.delete).not.toHaveBeenCalled();
+    expect(readSecret(state.tenant, keyName)).toBe(originalKey);
+    expect(readSecret(state.tenant, urlName)).toBe(originalUrl);
+    expect(readSecret(state.tenant, credentialEnvelopeName(named.credentialId))).toBeUndefined();
+
+    state.delete.mockRejectedValueOnce(new Error('cleanup failed'));
+    expect(await readCredentialSecrets(trx, state.tenant, named)).toMatchObject({ apiKey: originalKey, localBaseUrl: originalUrl });
+    expect(state.delete.mock.invocationCallOrder[0]).toBeGreaterThan(state.set.mock.invocationCallOrder[1]);
+    expect(readSecret(state.tenant, keyName)).toBe(originalKey);
+    expect(await readCredentialSecrets(trx, state.tenant, named)).toMatchObject({ apiKey: originalKey, localBaseUrl: originalUrl });
+
+    const ambiguous = await insertCredential(trx, state.tenant, {
+      integrationId, label: 'Conflicting copies', mode: 'local', localHostId: 'local-2',
+    });
+    insertSecret(state.tenant, credentialApiKeySecretName(ambiguous.credentialId), originalKey);
+    insertSecret(state.tenant, credentialLocalUrlSecretName(ambiguous.credentialId), originalUrl);
+    insertSecret(state.tenant, LEGACY_API_KEY_SECRET, otherKey);
+    insertSecret(state.tenant, LEGACY_LOCAL_BASE_URL_SECRET, otherUrl);
+    await expect(readCredentialSecrets(trx, state.tenant, { ...ambiguous, adoptsLegacySecret: true }))
+      .rejects.toThrow(/unavailable/i);
+    expect(readSecret(state.tenant, credentialEnvelopeName(ambiguous.credentialId))).toBeUndefined();
+
+    insertSecret(otherTenant, LEGACY_API_KEY_SECRET, otherKey);
+    insertSecret(otherTenant, LEGACY_LOCAL_BASE_URL_SECRET, otherUrl);
+    const synthetic = { ...named, integrationId: otherIntegrationId, credentialId: LEGACY_CREDENTIAL_ID };
+    expect(await readCredentialSecrets(trx, otherTenant, synthetic)).toMatchObject({ apiKey: otherKey, localBaseUrl: otherUrl });
+    const adopted = await insertCredential(trx, otherTenant, {
+      integrationId: otherIntegrationId, label: 'Adopted', mode: 'local', localHostId: 'local',
+    });
+    expect(await readCredentialSecrets(trx, otherTenant, { ...adopted, adoptsLegacySecret: true }))
+      .toMatchObject({ apiKey: otherKey, localBaseUrl: otherUrl });
+    expect(readSecret(otherTenant, credentialEnvelopeName(LEGACY_CREDENTIAL_ID))).toBeUndefined();
+  });
+
+  it('T012/T019/T022 never constructs a usable child for legacy HTTP, incomplete credentials, or a mode mismatch', async () => {
+    const credential = await insertCredential(trx, state.tenant, { integrationId, label: 'Legacy', mode: 'local', localHostId: 'local' });
+    const keyName = credentialApiKeySecretName(credential.credentialId);
+    const urlName = credentialLocalUrlSecretName(credential.credentialId);
+    insertSecret(state.tenant, keyName, originalKey);
+    for (const kind of ['half', 'http', 'mismatch']) {
+      if (kind === 'http') insertSecret(state.tenant, urlName, 'http://192.168.1.15');
+      if (kind === 'mismatch') insertSecret(state.tenant, credentialEnvelopeName(credential.credentialId), JSON.stringify({
+        version: 1, apiKey: originalKey, mode: 'site_manager', localBaseUrl: null, siteManagerBaseUrl: process.env.UNIFI_SITE_MANAGER_BASE_URL,
+      }));
+      const fleet = await createUniFiClient(state.tenant, 'local');
+      await expect(fleet.listSitesForHost({ hostId: 'local', name: 'Legacy' })).rejects.toMatchObject({ kind: 'credential_unavailable' });
+      if (kind === 'http') {
+        expect((await listCredentialViews(trx, state.tenant, integrationId)).credentials[0]).toMatchObject({
+          lastError: UNIFI_HTTPS_REQUIRED, status: 'reconnect_required',
+        });
+        expect(readSecret(state.tenant, urlName)).toBe('http://192.168.1.15');
+      }
+    }
+    expect(recordFetch).not.toHaveBeenCalled();
+  });
+
+  it('T017 ignores tenant Site Manager URLs on action payloads and rejects overrides in committed secrets', async () => {
+    const tenantClientFactory = vi.fn();
+    const attempts = {
+      localBaseUrl: otherUrl, siteManagerBaseUrl: otherUrl, connectionMode: 'site_manager' as const,
+      clientFactory: tenantClientFactory,
+    };
+    const added = await addUniFiCredential({ ...attempts, label: 'Cloud', apiKey: originalKey });
+    expect(added.success).toBe(true);
+    if (!('credentialId' in added) || !added.credentialId) throw new Error('Fixture credential was not added.');
+    const credentialId = added.credentialId;
+    expect(await replaceUniFiCredentialKey({ ...attempts, credentialId, apiKey: otherKey })).toMatchObject({ success: true });
+    expect(await updateUniFiCredential({ ...attempts, credentialId, apiKey: originalKey })).toMatchObject({ success: true });
+    expect(await testUniFiConnection({ ...attempts, credentialId })).toMatchObject({ success: true });
+    expect(recordFetch).toHaveBeenCalledTimes(4);
+    expect(tenantClientFactory).not.toHaveBeenCalled();
+    for (const [url] of recordFetch.mock.calls) {
+      expect(String(url)).toBe('http://127.0.0.1:65535/v1/hosts?pageSize=1');
+    }
+
+    recordFetch.mockClear();
+    const name = credentialEnvelopeName(credentialId);
+    const previous = JSON.parse(readSecret(state.tenant, name)!);
+    for (const patch of [{ localBaseUrl: otherUrl }, { siteManagerBaseUrl: otherUrl }, { controllerCa: ca }]) {
+      insertSecret(state.tenant, name, JSON.stringify({ ...previous, ...patch }));
+      const client = await createUniFiClient(state.tenant);
+      await expect(client.listConsoles()).rejects.toMatchObject({ kind: 'credential_unavailable' });
+    }
+    state.secrets.delete(`${state.tenant}:${name}`);
+    insertSecret(state.tenant, credentialApiKeySecretName(credentialId), originalKey);
+    insertSecret(state.tenant, credentialLocalUrlSecretName(credentialId), otherUrl);
+    await expect((await createUniFiClient(state.tenant)).listConsoles()).rejects.toMatchObject({ kind: 'credential_unavailable' });
+    expect(recordFetch).not.toHaveBeenCalled();
+  });
+
+  it('T020 migrates Hudu from a single legacy pair and fails closed on detectable mismatches', async () => {
+    const baseUrl = 'https://docs.example.test/subpath';
+    const tenant = state.tenant;
+    await connectHuduIntegration(trx, tenant, {
+      baseUrl, connectedAt: new Date().toISOString(), passwordAccess: false, resetInstanceScopedSettings: false,
+    });
+    vi.stubEnv('HUDU_API_KEY', 'fixture-env-key');
+    vi.stubEnv('HUDU_BASE_URL', 'https://env.example.test');
+    const read = () => resolveHuduCredentials(tenant, trx);
+    expect(await read()).toEqual({ apiKey: 'fixture-env-key', baseUrl: 'https://env.example.test' });
+
+    insertSecret(tenant, HUDU_SECRET_KEYS.apiKey, originalKey);
+    await expect(read()).rejects.toThrow(/Reconnect/);
+    insertSecret(tenant, HUDU_SECRET_KEYS.baseUrl, 'https://wrong.example.test');
+    await expect(read()).rejects.toThrow(/Reconnect/);
+    insertSecret(tenant, HUDU_SECRET_KEYS.baseUrl, baseUrl);
+    state.set.mockRejectedValueOnce(new Error('interrupted write'));
+    await expect(read()).rejects.toThrow(/Reconnect/);
+    expect(state.delete).not.toHaveBeenCalled();
+    expect(readSecret(tenant, HUDU_SECRET_KEYS.apiKey)).toBe(originalKey);
+    expect(readSecret(tenant, HUDU_SECRET_KEYS.baseUrl)).toBe(baseUrl);
+
+    state.delete.mockRejectedValueOnce(new Error('cleanup failed'));
+    expect(await read()).toEqual({ apiKey: originalKey, baseUrl });
+    expect(state.delete.mock.invocationCallOrder[0]).toBeGreaterThan(state.set.mock.invocationCallOrder[1]);
+    expect(await read()).toEqual({ apiKey: originalKey, baseUrl });
+    expect(readSecret(tenant, HUDU_SECRET_KEYS.apiKey)).toBe(originalKey);
+  });
+});
