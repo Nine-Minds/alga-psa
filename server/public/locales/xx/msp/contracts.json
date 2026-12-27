@@ -701,6 +701,7 @@
     "serviceCountPlural": "⟦{{count}} şḗřṽīƈḗş⟧",
     "serviceCountSingle": "⟦{{count}} şḗřṽīƈḗ⟧",
     "services": {
+      "unknown": "⟦Ŭƞķƞȯẇƞ şḗřṽīƈḗ⟧",
       "empty": "⟦Ƞȯ şḗřṽīƈḗş ƈȯƞƒīɠŭřḗḓ ƒȯř ŧħīş ƈȯƞŧřȧƈŧ ŀīƞḗ.⟧",
       "hourlyRate": "⟦Ħȯŭřŀẏ řȧŧḗ⟧",
       "quantity": "⟦Ɋŭȧƞŧīŧẏ⟧",

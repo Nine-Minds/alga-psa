@@ -701,6 +701,7 @@
     "serviceCountPlural": "Liczba usług: {{count}}",
     "serviceCountSingle": "Liczba usług: {{count}}",
     "services": {
+      "unknown": "Nieznana usługa",
       "empty": "Nie skonfigurowano usług dla tej linii kontraktowej.",
       "hourlyRate": "Stawka godzinowa",
       "quantity": "Ilość",

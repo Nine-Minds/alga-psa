@@ -701,6 +701,7 @@
     "serviceCountPlural": "Serviços {{count}}",
     "serviceCountSingle": "Serviço {{count}}",
     "services": {
+      "unknown": "Serviço desconhecido",
       "empty": "Nenhum serviço configurado para esta linha de contrato.",
       "hourlyRate": "Taxa horária",
       "quantity": "Quantidade",

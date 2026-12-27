@@ -701,6 +701,7 @@
     "serviceCountPlural": "{{count}} tjänster",
     "serviceCountSingle": "{{count}} tjänst",
     "services": {
+      "unknown": "Okänd tjänst",
       "empty": "Inga tjänster är konfigurerade för den här avtalsraden.",
       "hourlyRate": "Timtaxa",
       "quantity": "Antal",

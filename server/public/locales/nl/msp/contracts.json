@@ -701,6 +701,7 @@
     "serviceCountPlural": "{{count}} diensten",
     "serviceCountSingle": "{{count}} dienst",
     "services": {
+      "unknown": "Onbekende service",
       "empty": "Geen services geconfigureerd voor deze contractregel.",
       "hourlyRate": "Uurtarief",
       "quantity": "Hoeveelheid",
