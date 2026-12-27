@@ -1313,7 +1313,7 @@ export interface TenantExportEstimate {
   totalRows: number;
   fileCount: number;
   fileBytes: number;
-  /** Finalized invoices and credit notes without a stored PDF: an export with files makes one for each. */
+  /** Finalized invoices and credit notes without a PDF that can be confirmed as the issued one: an export with files makes one for each. */
   invoicePdfsToRender: number;
   /** Limits that would stop the export from being written as asked. */
   exceeded: TenantExportLimitOverage[];

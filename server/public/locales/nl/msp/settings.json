@@ -2769,7 +2769,7 @@
         "formatHelp": "Kies AMP {{version}} met bestanden om de gegevens in een nieuwe werkruimte te importeren. CSV levert één spreadsheet per recordtype en kan niet opnieuw worden geïmporteerd.",
         "includeFilesLabel": "Bestanden meenemen",
         "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
-        "invoicePdfs": "Definitieve facturen en creditnota’s zonder opgeslagen pdf: {{number}}. De export maakt voor elk een pdf en markeert die als gemaakt voor de export. Dat kost extra tijd.",
+        "invoicePdfs": "Definitieve facturen en creditnota’s zonder pdf waarvan kan worden bevestigd dat die is uitgereikt: {{number}}. De export maakt voor elk een pdf en markeert die als gemaakt voor de export. Dat kost extra tijd.",
         "start": "Export starten",
         "starting": "Starten…"
       },
@@ -2790,8 +2790,8 @@
       "invoicePdfs": {
         "title": "Pdf’s van definitieve facturen en creditnota’s",
         "stored": "De pdf die bij de factuur is opgeslagen, ongewijzigd",
-        "rendered": "Op {{date}} gemaakt voor deze export, omdat er geen was opgeslagen. De pdf kan afwijken van wat de klant heeft ontvangen, en de bestandsnaam vermeldt dat.",
-        "missing": "Geen pdf: er was er geen opgeslagen en er kon er geen worden gemaakt. Voer de export opnieuw uit om het nog eens te proberen.",
+        "rendered": "Op {{date}} gemaakt voor deze export, omdat van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt. De pdf kan afwijken van wat de klant heeft ontvangen, en de bestandsnaam vermeldt dat.",
+        "missing": "Geen pdf: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt. Voer de export opnieuw uit om het nog eens te proberen.",
         "missingList": "Zonder pdf",
         "showAll": "Alle {{number}} tonen",
         "showFirst": "Alleen de eerste {{number}} tonen"
@@ -2844,8 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Vermeldingen in het auditlogboek die om veiligheidsredenen zijn weggelaten en nooit worden geëxporteerd ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Vermeldingen in het auditlogboek die in de geëxporteerde werkruimte blijven ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Vermeldingen in het auditlogboek die zonder een deel van hun details meegaan ({{count}}): technische verwijzingen, vervangen factuurregels en velden met een naam die op een geheim wijst, blijven achter.",
-        "INVOICE_PDFS_RENDERED": "Definitieve facturen en creditnota’s zonder opgeslagen pdf ({{count}}): de export bevat er een die ervoor is gemaakt en die kan afwijken van wat de klant heeft ontvangen.",
-        "INVOICE_PDF_MISSING": "Een definitieve factuur of creditnota gaat zonder pdf mee: er was er geen opgeslagen en er kon er geen worden gemaakt.",
+        "INVOICE_PDFS_RENDERED": "Definitieve facturen en creditnota’s zonder opgeslagen pdf waarvan kon worden bevestigd dat die is uitgereikt ({{count}}): de export bevat er een die ervoor is gemaakt en die kan afwijken van wat de klant heeft ontvangen.",
+        "INVOICE_PDF_MISSING": "Een definitieve factuur of creditnota gaat zonder pdf mee: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} documentmap(pen) van records die zijn verwijderd of niet in deze export zitten, zijn weggelaten."

@@ -238,11 +238,14 @@ files.csv       The exported file records. When files were included, each row
                 and their byte size.
 invoices.csv    When files were included, pdf_path names the PDF of each finalized
                 invoice and credit note under files/. pdf_origin is "stored"
-                for the PDF kept with the invoice, "rendered_for_export" for
-                one made for this export because none was kept (pdf_rendered_at
-                says when; it may differ from what the client received, and
-                its file name says that it is not the original), and "none"
-                when there is no PDF. A draft has none of the three.
+                for the PDF that was emailed, shown to the client or made
+                after the invoice was finalized, "rendered_for_export" for one
+                made for this export because no stored PDF could be confirmed
+                as the issued one (pdf_rendered_at says when; it may differ
+                from what the client received, and its file name says that it
+                is not the original), and "none" when there is no PDF. A copy
+                that could not be confirmed is among the other files. A draft
+                has none of the three.
 attachments.csv Present when files were included: every exported byte stream,
                 including conversation attachments that belong to a comment
                 rather than to a file record, mapped to its path under files/.
@@ -269,19 +272,23 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     // Every staged byte, named once, so the files entity and the byte index agree.
     const stagedByDigest = new Map(input.attachments.map(attachment => [attachment.sha256, attachment]));
     const files: Array<{ name: string; staged: AmpAttachmentInput; record: Record<string, unknown> }> = [];
+    /** What the ZIP holds under `files/`. */
+    const packed: Array<{ name: string; staged: AmpAttachmentInput }> = [];
+    const nameByAttachment = new Map<string, string>();
     if (input.includeFiles) {
       const taken = new Set<string>();
       for (const attachment of input.rows.attachments ?? []) {
         const staged = stagedByDigest.get(attachment.sha256);
         if (!staged) continue;
-        files.push({
-          name: sanitizedFileEntryName(attachment.file_name, attachment.sha256, taken),
-          staged,
-          record: attachment as unknown as Record<string, unknown>,
-        });
+        // A stored PDF that is attached to its invoice as well is one file with two owners.
+        const pdf = attachment.entity_type === 'invoices' ? input.invoicePdfs?.get(attachment.entity_package_record_id) : undefined;
+        const shared = pdf?.attachmentId === attachment.package_record_id ? undefined : nameByAttachment.get(pdf?.attachmentId ?? '');
+        const name = shared ?? sanitizedFileEntryName(attachment.file_name, attachment.sha256, taken);
+        nameByAttachment.set(attachment.package_record_id, name);
+        if (!shared) packed.push({ name, staged });
+        files.push({ name, staged, record: attachment as unknown as Record<string, unknown> });
       }
     }
-    const nameByAttachment = new Map(files.map(file => [String(file.record.package_record_id), file.name]));
     const bytesByOwner = new Map(files.map(file => [String(file.record.entity_package_record_id), file]));
 
     // Display names are resolved from the snapshot itself, so a reference never
@@ -434,7 +441,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       export_completed_at: input.manifest.exportCompletedAt,
       include_files: input.includeFiles,
       row_counts: Object.fromEntries(Object.entries(rowCounts).filter(([entity]) => !entity.endsWith('.csv'))),
-      file_count: files.length,
+      file_count: packed.length,
       exclusion_count: (input.rows.exclusions ?? []).length,
     }, null, 2)}\n`);
     entries.push({ name: 'manifest.json', path: manifestPath });
@@ -443,8 +450,8 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     await writeTextFile(readmePath, README);
     entries.push({ name: 'README.txt', path: readmePath });
 
-    if (entries.length + files.length > AMP_LIMITS.zipEntries) {
-      throw new Error(`The CSV bundle would need ${entries.length + files.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
+    if (entries.length + packed.length > AMP_LIMITS.zipEntries) {
+      throw new Error(`The CSV bundle would need ${entries.length + packed.length} ZIP entries, more than the ${AMP_LIMITS.zipEntries} allowed.`);
     }
 
     const bundlePath = join(directory, 'export-csv.zip');
@@ -455,7 +462,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
         writer.addFile(entry.name, entry.path, size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
         await setImmediate();
       }
-      for (const file of files) {
+      for (const file of packed) {
         writer.addFile(file.name, file.staged.filePath, file.staged.size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
         input.signal?.throwIfAborted();
         await setImmediate();
@@ -471,7 +478,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     return {
       path: bundlePath,
       size: (await stat(bundlePath)).size,
-      entryCount: entries.length + files.length,
+      entryCount: entries.length + packed.length,
       rowCounts,
       dispose,
     };

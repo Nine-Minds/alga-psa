@@ -7,8 +7,8 @@ import { appendRow, workspaceId, type WorkspaceExportSignals } from './workspace
 import type { exportWorkspaceFiles } from './workspaceFiles';
 
 /**
- * A PDF for every finalized invoice and credit note of an export with files: the stored one unchanged, or, where
- * there is none, one rendered for the export and named and stated as such. It is never taken for the original.
+ * A PDF for every finalized invoice and credit note of an export with files: the stored one unchanged, or, where no
+ * stored one can be confirmed as the issued one, one rendered for the export and named and stated as such.
  */
 
 const HOUR = 60 * 60 * 1000;
@@ -16,8 +16,12 @@ const HOUR = 60 * 60 * 1000;
 const FINALIZING_DAY_ENDS_AFTER = 36 * HOUR;
 
 export interface StoredInvoicePdf {
-  documentId: string; documentName: string; fileId: string;
+  fileId: string;
+  /** Absent for a file without a document: until August 2026 an invoice PDF was stored as a file only. */
+  documentId?: string; documentName?: string;
   clientVisible: boolean;
+  /** The email job records it as the file it attached, and that email went out. */
+  emailed: boolean;
   /** Written by the billing renderer, whatever the document is called today. */
   generated: boolean;
   filedAt: Date; createdAt: Date;
@@ -32,15 +36,15 @@ export interface FinalizedInvoice {
 }
 
 /**
- * The stored PDF an export may present as the invoice's own. A copy the client can see is what the client got, so it
- * always counts. A copy only the MSP sees may show the draft: it counts only when it was made after the finalizing.
+ * The stored PDF an export may present as the invoice's own. A copy the client can see or was emailed is what the client
+ * got, so it always counts. Any other copy may show the draft: it counts only when it was made after the finalizing.
  */
 export function storedInvoicePdf(invoice: FinalizedInvoice): StoredInvoicePdf | undefined {
   const name = `Invoice_${invoice.invoiceNumber}.pdf`;
   const issuedAfter = invoice.auditedAt?.getTime() ?? (invoice.finalizedAt ? invoice.finalizedAt.getTime() + FINALIZING_DAY_ENDS_AFTER : Infinity);
-  const rank = (copy: StoredInvoicePdf) => [Number(copy.clientVisible), Number(copy.documentName === name), copy.filedAt.getTime(), copy.createdAt.getTime()];
+  const rank = (copy: StoredInvoicePdf) => [Number(copy.clientVisible), Number(copy.emailed), Number(copy.documentName === name), copy.filedAt.getTime(), copy.createdAt.getTime()];
   return invoice.copies
-    .filter(copy => (copy.generated || copy.documentName === name) && (copy.clientVisible || copy.createdAt.getTime() > issuedAfter))
+    .filter(copy => (copy.generated || copy.documentName === name) && (copy.clientVisible || copy.emailed || copy.createdAt.getTime() > issuedAfter))
     .sort((left, right) => {
       const [first, second] = [rank(left), rank(right)], decisive = first.findIndex((value, index) => value !== second[index]);
       return decisive < 0 ? 0 : second[decisive] - first[decisive];
@@ -50,7 +54,50 @@ export function storedInvoicePdf(invoice: FinalizedInvoice): StoredInvoicePdf | 
 const finalizedInvoices = (db: Knex, tenant: string) => tenantDb(db, tenant).table('invoices')
   .where(state => state.whereNotNull('finalized_at').orWhereRaw(`lower(coalesce(status, 'draft')) <> 'draft'`));
 
-/** Every finalized invoice and credit note, each with the PDFs filed with it. */
+/** The files that went out attached to an invoice email, by invoice, as the email job recorded them. */
+async function emailedInvoiceFiles(db: Knex, tenant: string): Promise<Map<string, Set<string>>> {
+  const steps = await tenantDb(db, tenant).table('job_details').where({ status: 'completed' })
+    .whereRaw(`metadata->>'invoiceId' IS NOT NULL AND (metadata->>'file_id' IS NOT NULL OR metadata->>'recipientEmail' IS NOT NULL)`)
+    .orderBy('processed_at')
+    .select('job_id', db.raw(`metadata->>'invoiceId' AS invoice_id`), db.raw(`metadata->>'file_id' AS file_id`));
+  // A retried job repeats both steps, so an email belongs to the last PDF its job had made by then.
+  const made = new Map<string, string>(), emailed = new Map<string, Set<string>>();
+  for (const step of steps) {
+    const key = `${step.job_id}:${step.invoice_id}`, fileId = made.get(key);
+    if (step.file_id) made.set(key, String(step.file_id));
+    else if (fileId) emailed.set(String(step.invoice_id), (emailed.get(String(step.invoice_id)) ?? new Set()).add(fileId));
+  }
+  return emailed;
+}
+
+/**
+ * The invoice PDFs that are files without a document. An emailed one is known by its id, any other only by the name the
+ * renderer gave it, `<invoice number>.pdf`; where a quote or a document may have made a file of that name, it is left out.
+ */
+async function fileOnlyCopies(db: Knex, tenant: string, invoices: ReadonlyArray<{ invoice_id: unknown; invoice_number: unknown }>, emailed: ReadonlyMap<string, ReadonlySet<string>>) {
+  const own = tenantDb(db, tenant);
+  const emailedFor = new Map([...emailed].flatMap(([invoiceId, fileIds]) => [...fileIds].map(fileId => [fileId, invoiceId] as const)));
+  const query = own.table('external_files as f').where({ 'f.is_deleted': false, 'f.mime_type': 'application/pdf' }).whereNull('d.document_id')
+    .whereRaw(`(ltrim(f.storage_path, '/') LIKE ? OR f.file_id::text = ANY(?::text[]))`, [`pdfs/${tenant}/%`, [...emailedFor.keys()]])
+    .select('f.file_id', 'f.original_name', 'f.created_at');
+  own.tenantJoin(query, 'documents as d', 'f.file_id', 'd.file_id', { type: 'left' });
+  const files: Array<{ file_id: string; original_name: string; created_at: string }> = await query;
+  if (!files.length) return [];
+
+  const byName = new Map(invoices.filter(row => row.invoice_number).map(row => [`${row.invoice_number}.pdf`, String(row.invoice_id)]));
+  const numbers = [...new Set(files.map(file => file.original_name).filter(name => byName.has(name)))].map(name => name.slice(0, -'.pdf'.length));
+  for (const [table, column] of [['quotes', 'quote_number'], ['documents', 'document_name']]) {
+    for (const name of await own.table(table).whereRaw('?? = ANY(?::text[])', [column, numbers]).pluck(column)) byName.delete(`${name}.pdf`);
+  }
+  return files.flatMap(file => {
+    const fileId = String(file.file_id), sentFor = emailedFor.get(fileId), invoiceId = sentFor ?? byName.get(file.original_name);
+    const createdAt = new Date(file.created_at);
+    const copy: StoredInvoicePdf = { fileId, clientVisible: false, emailed: sentFor != null, generated: true, filedAt: createdAt, createdAt };
+    return invoiceId ? [{ invoiceId, copy }] : [];
+  });
+}
+
+/** Every finalized invoice and credit note, each with the PDFs stored for it. */
 export async function loadFinalizedInvoices(db: Knex, tenant: string): Promise<FinalizedInvoice[]> {
   const own = tenantDb(db, tenant);
   const invoices = await finalizedInvoices(db, tenant).select('invoice_id', 'invoice_number', 'finalized_at').orderBy('invoice_id');
@@ -61,13 +108,15 @@ export async function loadFinalizedInvoices(db: Knex, tenant: string): Promise<F
     .select('da.entity_id', 'da.created_at as filed_at', 'd.document_id', 'd.document_name', 'd.is_client_visible', 'd.source_template_id', 'f.file_id', 'f.created_at');
   own.tenantJoin(copies, 'documents as d', 'da.document_id', 'd.document_id');
   own.tenantJoin(copies, 'external_files as f', 'd.file_id', 'f.file_id');
+  const emailed = await emailedInvoiceFiles(db, tenant);
   const byInvoice = new Map<string, StoredInvoicePdf[]>();
+  const add = (invoiceId: string, copy: StoredInvoicePdf) => { byInvoice.set(invoiceId, [...byInvoice.get(invoiceId) ?? [], copy]); };
   for (const row of await copies) {
-    const list = byInvoice.get(String(row.entity_id)) ?? [];
-    list.push({ documentId: String(row.document_id), documentName: String(row.document_name), fileId: String(row.file_id), clientVisible: row.is_client_visible === true,
-      generated: row.source_template_id != null, filedAt: new Date(row.filed_at), createdAt: new Date(row.created_at) });
-    byInvoice.set(String(row.entity_id), list);
+    const invoiceId = String(row.entity_id), fileId = String(row.file_id);
+    add(invoiceId, { documentId: String(row.document_id), documentName: String(row.document_name), fileId, clientVisible: row.is_client_visible === true,
+      emailed: emailed.get(invoiceId)?.has(fileId) === true, generated: row.source_template_id != null, filedAt: new Date(row.filed_at), createdAt: new Date(row.created_at) });
   }
+  for (const { invoiceId, copy } of await fileOnlyCopies(db, tenant, invoices, emailed)) add(invoiceId, copy);
 
   const audited = new Map<string, Date>();
   const note = (id: unknown, at: unknown) => {
@@ -93,6 +142,9 @@ export async function loadFinalizedInvoices(db: Knex, tenant: string): Promise<F
 export const countInvoicePdfsToRender = async (db: Knex, tenant: string): Promise<number> =>
   (await loadFinalizedInvoices(db, tenant)).filter(invoice => !storedInvoicePdf(invoice)).length;
 
+/** A slash in an invoice number would look like a folder. */
+const fileNamePart = (invoiceNumber: string) => invoiceNumber.replace(/[\\/\x00-\x1f]/g, '-');
+
 export interface InvoicePdf {
   origin: 'stored' | 'rendered_for_export' | 'none';
   /** The `attachments` row that holds the bytes. */
@@ -106,20 +158,29 @@ export interface InvoicePdfPlan {
   toRender: Array<{ invoiceId: string; invoiceNumber: string }>;
 }
 
-/** Decide from the snapshot, once the files are staged: a stored PDF counts only when its bytes and its document travel. */
+/**
+ * Decide from the snapshot, once the files are staged: a stored PDF counts only when its bytes and its document travel.
+ * One that is a file without a document is also attached to its invoice, or nothing in the package would link the two.
+ */
 export async function planInvoicePdfs(trx: Knex.Transaction, tenant: string, rows: AmpPackageRows): Promise<InvoicePdfPlan> {
   const ids = (records: ReadonlyArray<{ package_record_id: string }> | undefined) => new Set((records ?? []).map(row => row.package_record_id));
-  const invoices = ids(rows.invoices), documents = ids(rows.documents), attachments = ids(rows.attachments);
+  const invoices = ids(rows.invoices), documents = ids(rows.documents);
+  const attachments = new Map((rows.attachments ?? []).map(row => [row.package_record_id, row]));
   const plan: InvoicePdfPlan = { pdfs: new Map(), toRender: [] };
   if (!invoices.size) return plan;
   for (const invoice of await loadFinalizedInvoices(trx, tenant)) {
     const id = workspaceId('invoices', invoice.invoiceId);
     if (!invoices.has(id)) continue;
     const stored = storedInvoicePdf({ ...invoice, copies: invoice.copies.filter(copy =>
-      documents.has(workspaceId('documents', copy.documentId)) && attachments.has(`file-content:${copy.fileId}`)) });
-    if (stored) plan.pdfs.set(id, { origin: 'stored', attachmentId: `file-content:${stored.fileId}` });
-    else plan.toRender.push({ invoiceId: invoice.invoiceId, invoiceNumber: invoice.invoiceNumber });
+      (!copy.documentId || documents.has(workspaceId('documents', copy.documentId))) && attachments.has(`file-content:${copy.fileId}`)) });
+    if (!stored) { plan.toRender.push({ invoiceId: invoice.invoiceId, invoiceNumber: invoice.invoiceNumber }); continue; }
+    const attachmentId = `file-content:${stored.fileId}`;
+    plan.pdfs.set(id, { origin: 'stored', attachmentId });
+    if (!stored.documentId) appendRow(rows, 'attachments', { ...attachments.get(attachmentId)!, package_record_id: `invoice-pdf-stored:${invoice.invoiceId}`,
+      entity_type: 'invoices', entity_package_record_id: id, file_name: `Invoice_${fileNamePart(invoice.invoiceNumber)}.pdf` });
   }
+  // The invoices left without a PDF are listed in this order.
+  plan.toRender.sort((left, right) => left.invoiceNumber.localeCompare(right.invoiceNumber, 'en', { numeric: true }));
   return plan;
 }
 
@@ -160,7 +221,7 @@ function recordBytes(rows: AmpPackageRows): number {
   return total * 1.5;
 }
 
-const missingDetail = 'This finalized invoice or credit note has no PDF in this export: none was stored, and none could be made. Its record travels.';
+const missingDetail = 'This finalized invoice or credit note has no PDF in this export: no stored PDF could be confirmed as the issued one, and none could be made. Its record travels.';
 
 /**
  * Render what the plan lacks, outside the snapshot, and add it to `rows`. Whatever cannot be rendered is stated and
@@ -207,7 +268,7 @@ export async function renderInvoicePdfs(input: {
       const attachmentId = `invoice-pdf-rendered:${invoiceId}`;
       appendRow(rows, 'attachments', {
         package_record_id: attachmentId, entity_type: 'invoices', entity_package_record_id: workspaceId('invoices', invoiceId), ...content,
-        file_name: `Invoice_${invoiceNumber.replace(/[\\/\x00-\x1f]/g, '-')}_rendered-for-export_${renderedAt.slice(0, 10)}.pdf`, media_type: 'application/pdf',
+        file_name: `Invoice_${fileNamePart(invoiceNumber)}_rendered-for-export_${renderedAt.slice(0, 10)}.pdf`, media_type: 'application/pdf',
       });
       pdfs.set(workspaceId('invoices', invoiceId), { origin: 'rendered_for_export', attachmentId, renderedAt });
       entries += 1;
@@ -220,7 +281,7 @@ export async function renderInvoicePdfs(input: {
   if (rendered) {
     const renderedAt = [...pdfs.values()].reduce((last, pdf) => pdf.renderedAt && pdf.renderedAt > last ? pdf.renderedAt : last, '');
     const packageRecordId = 'invoice-pdfs-rendered', reason = 'deferred';
-    const detail = `${rendered} finalized invoice(s) and credit note(s) had no stored PDF. The one in this export was made on ${renderedAt.slice(0, 10)} for the export and may differ from what the client received; its file name says so.`;
+    const detail = `For ${rendered} finalized invoice(s) and credit note(s), no stored PDF could be confirmed as the issued one. The one in this export was made on ${renderedAt.slice(0, 10)} for the export and may differ from what the client received; its file name says so.`;
     appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, code: 'INVOICE_PDFS_RENDERED', entity: 'invoices', count: rendered, fields: renderedAt });
   }

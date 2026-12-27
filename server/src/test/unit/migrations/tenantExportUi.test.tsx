@@ -298,9 +298,9 @@ describe('the new export dialog (T051, T052)', () => {
   it('says how many invoice PDFs an export with files has to make', async () => {
     actions.estimateTenantExport.mockResolvedValue(estimate({ invoicePdfsToRender: 1240 }));
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
-    expect(await screen.findByText(/without a stored PDF: 1,240\./)).toBeTruthy();
+    expect(await screen.findByText(/without a PDF that can be confirmed as the issued one: 1,240\./)).toBeTruthy();
     await userEvent.click(document.getElementById('tenant-export-include-files-switch')!);
-    expect(screen.queryByText(/without a stored PDF/)).toBeNull();
+    expect(screen.queryByText(/without a PDF that can be confirmed/)).toBeNull();
   });
 
   it('offers records only when the files cannot fit, and turns them off', async () => {
@@ -438,8 +438,8 @@ describe('one export in detail (T055, T056, T058)', () => {
 
     expect(await screen.findByText('PDFs of finalized invoices and credit notes')).toBeTruthy();
     expect(screen.getByText('The PDF stored with the invoice, unchanged').nextSibling?.textContent).toBe('11');
-    expect(screen.getByText(/^Made for this export on 12.*, because none was stored/).nextSibling?.textContent).toBe('6');
-    expect(screen.getByText(/^No PDF: none was stored/).nextSibling?.textContent).toBe('73');
+    expect(screen.getByText(/^Made for this export on 12.*, because no stored PDF could be confirmed as the issued one/).nextSibling?.textContent).toBe('6');
+    expect(screen.getByText(/^No PDF: no stored PDF could be confirmed/).nextSibling?.textContent).toBe('73');
     const listed = () => document.getElementById('tenant-export-invoices-without-pdf')!.textContent!.split(', ');
     expect(listed()).toEqual(numbers.slice(0, 50));
     await userEvent.click(screen.getByRole('button', { name: 'Show all 73' }));

@@ -204,8 +204,9 @@ The same content digest may have more than one owner row.
 | `media_type` / `file_name` | no | Descriptive source metadata; neither is used to form a path |
 
 An attachment of an invoice whose key is `invoice-pdf-rendered:<invoice id>` is a PDF that was rendered for the export
-because none was stored. It may differ from what the client received, and its file name says so. The invoice itself is
-the owner; a stored PDF belongs to its document instead.
+because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file
+name says so. The key `invoice-pdf-stored:<invoice id>` is a stored PDF that has no document, as before August 2026: the
+same bytes as its file record. Both belong to the invoice itself; any other stored PDF belongs to its document.
 
 ## exclusions
 
@@ -221,8 +222,8 @@ This table is distinct from `package_diagnostics`.
 
 An export with files makes two kinds of statements about invoice PDFs, with fixed ids:
 
-- `invoice-pdfs-rendered` (`deferred`): how many finalized invoices and credit notes had no stored PDF and got one
-  rendered for the export, and when
+- `invoice-pdfs-rendered` (`deferred`): for how many finalized invoices and credit notes no stored PDF could be
+  confirmed as the issued one, so that one was rendered for the export, and when
 - `invoice-pdf-missing:<invoice id>` (`attachment_unreadable`): a finalized invoice or credit note without a PDF, one
   statement each. The record itself travels
 

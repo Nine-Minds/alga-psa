@@ -22,7 +22,7 @@ describe('tenant_export handler registration', () => {
     expect(source).toContain('await handleTenantExportJob(job);');
   });
 
-  // Without it an export still completes, but lists every invoice that had no stored PDF as one without a PDF.
+  // Without it an export still completes, but lists every invoice it would have to render as one without a PDF.
   it('loads a renderer for the missing invoice PDFs in every process that runs it', () => {
     for (const path of ['src/lib/jobs/registerAllHandlers.ts', 'src/lib/jobs/index.ts']) {
       expect(read(path), path).toMatch(/await import\('@alga-psa\/billing\/services\/invoicePdfExportRenderer'\);\s+await handleTenantExportJob\(/);

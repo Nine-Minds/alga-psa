@@ -341,10 +341,10 @@ const InvoicePdfs = ({ record }: { record: TenantExportDetails['export'] }): Rea
   const lines: Array<[string, number, string]> = [
     ['stored', stored, t('importExport.export.invoicePdfs.stored', { defaultValue: 'The PDF stored with the invoice, unchanged' })],
     ['rendered', rendered, t('importExport.export.invoicePdfs.rendered', {
-      defaultValue: 'Made for this export on {{date}}, because none was stored. It may differ from what the client received, and its file name says so.',
+      defaultValue: 'Made for this export on {{date}}, because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file name says so.',
       date: formatMigrationTimestamp(statement('INVOICE_PDFS_RENDERED')?.fields ?? record.completedAt, i18n.language),
     })],
-    ['missing', missing, t('importExport.export.invoicePdfs.missing', { defaultValue: 'No PDF: none was stored, and none could be made. Run the export again to try once more.' })],
+    ['missing', missing, t('importExport.export.invoicePdfs.missing', { defaultValue: 'No PDF: no stored PDF could be confirmed as the issued one, and none could be made. Run the export again to try once more.' })],
   ];
   return (
     <SettingsSection id="tenant-export-invoice-pdfs" title={t('importExport.export.invoicePdfs.title', { defaultValue: 'PDFs of finalized invoices and credit notes' })}>

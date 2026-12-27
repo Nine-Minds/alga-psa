@@ -44,8 +44,8 @@ export function exclusionCode(packageRecordId: string): string | undefined {
 export const fixedStatementId = (code: string): string | undefined => Object.keys(FIXED_CODES).find(id => FIXED_CODES[id] === code);
 
 /**
- * Omissions a complete export has. Nothing of the tenant's own data is missing because of them: an invoice
- * without a PDF had none stored, and its record travels whole.
+ * Omissions a complete export has. Nothing of the tenant's own data is missing because of them: the record
+ * of an invoice without a PDF travels whole, and a stored file that does not travel has a statement of its own.
  */
 const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES',
   'AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', 'INVOICE_PDF_MISSING']);

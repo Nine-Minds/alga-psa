@@ -36,7 +36,8 @@ import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 type Row = Record<string, any>;
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const TODAY = new Date().toISOString().slice(0, 10);
-const RENDERED: InvoicePdfCase[] = ['neverRendered', 'creditNote', 'draftCopySameDay', 'draftCopyNoAudit'];
+const RENDERED: InvoicePdfCase[] = ['neverRendered', 'creditNote', 'draftCopySameDay', 'draftCopyNoAudit', 'unsentFileOnly', 'quoteOfThatNumber'];
+const STORED: InvoicePdfCase[] = ['emailed', 'downloadedAfterFinalizing', 'emailedFileOnly', 'downloadedFileOnly'];
 
 afterAll(() => { vi.unstubAllEnvs(); });
 
@@ -104,7 +105,7 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
   });
 
   it('gives every finalized invoice its stored PDF or a marked one, and says which have none', async () => {
-    const { tenant, user, id, stored } = await invoiced();
+    const { tenant, user, id, stored, fileOnly } = await invoiced();
     const { requests } = registerFakeInvoicePdfRenderer(new Set([id.failing]));
     const before = await db('external_files').where({ tenant }).orderBy('file_id');
     expect(await countInvoicePdfsToRender(db, tenant)).toBe(RENDERED.length + 1);
@@ -123,6 +124,17 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
       expect(pdf(name), name).toMatchObject({ origin: 'stored', renderedAt: '', bytes: stored[name].bytes });
       expect(tables.attachments).toContainEqual(expect.objectContaining({ package_record_id: `file-content:${stored[name].fileId}`, sha256: sha256(stored[name].bytes) }));
     }
+    // A PDF without a document as well. It is in the ZIP once and belongs to its file record and to its invoice.
+    for (const name of ['emailedFileOnly', 'downloadedFileOnly'] as const) {
+      const { bytes, fileId } = fileOnly[name], { path } = pdf(name);
+      expect(pdf(name), name).toMatchObject({ origin: 'stored', renderedAt: '', bytes });
+      expect(tables.attachments.filter(row => row.sha256 === sha256(bytes)).map(row => [row.package_record_id, row.entity_package_record_id, row.file_name]).sort()).toEqual([
+        [`file-content:${fileId}`, `files:${fileId}`, `${INVOICE_PDF_NUMBERS[name]}.pdf`],
+        [`invoice-pdf-stored:${id[name]}`, `invoices:${id[name]}`, `Invoice_${INVOICE_PDF_NUMBERS[name]}.pdf`],
+      ]);
+      expect([...files.values()].filter(content => content.equals(bytes))).toHaveLength(1);
+      expect(csvRows(files.get('attachments.csv')!).filter(row => row.path === path).map(row => row.entity_type).sort()).toEqual(['files', 'invoices']);
+    }
     for (const name of RENDERED) {
       const file = `Invoice_${INVOICE_PDF_NUMBERS[name]}_rendered-for-export_${TODAY}.pdf`;
       expect(pdf(name), name).toMatchObject({ origin: 'rendered_for_export', renderedAt: expect.stringContaining(TODAY), path: `files/${file}`, bytes: Buffer.from(`%PDF-1.7 rendered ${id[name]}`) });
@@ -134,11 +146,11 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
 
     expect(tables.exclusions.filter(row => String(row.package_record_id).startsWith('invoice-pdf'))).toEqual([
       expect.objectContaining({ package_record_id: `invoice-pdf-missing:${id.failing}`, reason: 'attachment_unreadable', entity_type: 'invoices', entity_package_record_id: `invoices:${id.failing}` }),
-      expect.objectContaining({ package_record_id: 'invoice-pdfs-rendered', reason: 'deferred', detail: expect.stringMatching(new RegExp(`^4 .*${TODAY}`)) }),
+      expect.objectContaining({ package_record_id: 'invoice-pdfs-rendered', reason: 'deferred', detail: expect.stringMatching(new RegExp(`^For ${RENDERED.length} .*no stored PDF could be confirmed.*${TODAY}`)) }),
     ]);
-    expect(record.rowCounts).toMatchObject({ 'invoices.pdf_stored': 2, 'invoices.pdf_rendered': 4, 'invoices.pdf_missing': 1 });
+    expect(record.rowCounts).toMatchObject({ 'invoices.pdf_stored': STORED.length, 'invoices.pdf_rendered': RENDERED.length, 'invoices.pdf_missing': 1 });
     expect(record.exclusions.filter(note => note.code?.startsWith('INVOICE_PDF'))).toEqual([
-      expect.objectContaining({ code: 'INVOICE_PDFS_RENDERED', count: 4, fields: expect.stringContaining(TODAY) }),
+      expect.objectContaining({ code: 'INVOICE_PDFS_RENDERED', count: RENDERED.length, fields: expect.stringContaining(TODAY) }),
       expect.objectContaining({ code: 'INVOICE_PDF_MISSING', names: ['INV-6'] }),
     ]);
     expect(exportRestoreVerdict(record).reasons.filter(reason => reason.code?.startsWith('INVOICE_PDF'))).toEqual([]);
@@ -148,7 +160,7 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
   }, 300_000);
 
   it('keeps the mark over an import, and takes neither a marked PDF nor a moved draft copy for the original', async () => {
-    const { tenant, user, id, stored } = await invoiced();
+    const { tenant, user, id, stored, fileOnly } = await invoiced();
     registerFakeInvoicePdfRenderer(new Set([id.failing]));
     const { amp } = await runExport(tenant, user);
     const target = randomUUID(), installer = new AmpWorkspaceImportService(db);
@@ -171,9 +183,11 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
     const { files } = await runExport(target, (await own('users').first()).user_id);
     const origins = Object.fromEntries(csvRows(files.get('invoices.csv')!).map(row => [row.number, row.pdf_origin]));
     expect(origins).toEqual(Object.fromEntries(Object.entries(INVOICE_PDF_NUMBERS).map(([name, number]) => [number,
-      name === 'draft' ? '' : ['emailed', 'downloadedAfterFinalizing'].includes(name) ? 'stored' : 'rendered_for_export'])));
-    const emailed = csvRows(files.get('invoices.csv')!).find(row => row.number === INVOICE_PDF_NUMBERS.emailed)!;
-    expect(files.get(emailed.pdf_path)).toEqual(stored.emailed.bytes);
+      name === 'draft' ? '' : STORED.includes(name as InvoicePdfCase) ? 'stored' : 'rendered_for_export'])));
+    // The email job stays behind, so the PDF it had sent is known here by the document the import made of it.
+    for (const [number, { bytes }] of [[INVOICE_PDF_NUMBERS.emailed, stored.emailed], [INVOICE_PDF_NUMBERS.emailedFileOnly, fileOnly.emailedFileOnly]] as const) {
+      expect(files.get(csvRows(files.get('invoices.csv')!).find(row => row.number === number)!.pdf_path), number).toEqual(bytes);
+    }
   }, 300_000);
 
   it('renders nothing for an export of records only, and leaves the co-managed export as it was', async () => {
@@ -187,7 +201,8 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
 
     const shared = await new AmpExportService(db, tenant).exportWorkspace(), reader = new AmpSqliteReader(shared.path);
     try {
-      expect(reader.allRows('attachments')).toEqual([]);
+      // Files without a document travel there as they always have, and none is tied to an invoice.
+      expect((reader.allRows('attachments') as Row[]).filter(row => row.entity_type !== 'files' || String(row.package_record_id).startsWith('invoice-pdf'))).toEqual([]);
       expect((reader.allRows('exclusions') as Row[]).filter(row => String(row.package_record_id).startsWith('invoice-pdf'))).toEqual([]);
     } finally { reader.close(); await shared.dispose(); }
     expect(requests).toEqual([]);

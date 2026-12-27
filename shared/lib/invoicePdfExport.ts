@@ -17,7 +17,7 @@ export type InvoicePdfExportResult =
   | { invoiceId: string; error: string };
 
 /**
- * Renders invoices that have no stored PDF, for a workspace export. Billing owns
+ * Renders invoices without a confirmed stored PDF, for a workspace export. Billing owns
  * the rendering and registers itself here when a host loads it, so the export
  * never imports it. One result per invoice; an invoice that cannot be rendered
  * is a result too. Only an aborted signal rejects.

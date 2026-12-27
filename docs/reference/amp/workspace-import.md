@@ -125,10 +125,17 @@ are. The storage limit per file, 500 MiB by default, applies to both. An import 
 (20,000 in 125 s), so 300,000 take about half an hour.
 
 **Invoice PDFs.** An export with files holds a PDF for every finalized invoice and credit note; a draft gets none.
-The stored PDF travels unchanged where there is one. A copy the client can see always counts. A copy only the MSP sees
-may show the draft, so it counts only when it was made after the last `invoice_finalized` audit entry or, for invoices
-without one, after the day of finalizing; in doubt it travels as an ordinary document and the invoice gets a rendered
-PDF. A PDF rendered for an export exists only in that export: it is named
+The stored PDF travels unchanged where one can be confirmed as the issued one. A copy the client can see always counts,
+and so does the file an invoice email job recorded as attached to an email that went out. Any other copy may show the
+draft, so it counts only when it was made after the last `invoice_finalized` audit entry or, for invoices without one,
+after the day of finalizing; in doubt it travels as an ordinary file and the invoice gets a rendered PDF.
+
+Until August 2026 an invoice PDF was stored as a file without a document. The export finds those too: an emailed one by
+the record of its email job, any other by its name, `<invoice number>.pdf` under `pdfs/<tenant>/`. It attaches the one it
+takes to the invoice (`invoice-pdf-stored:<invoice id>`), so an import files it there. Invoices sent from the invoice
+dialog in that time left no record of the file, so those PDFs follow the rule for any other copy.
+
+A PDF rendered for an export exists only in that export: it is named
 `Invoice_<number>_rendered-for-export_<date>.pdf`, it is not filed with the invoice, and it never replaces an issued
 one. Rendering starts after the snapshot is closed. What cannot be rendered is listed on the finished export and never
 fails it. An export without files, and the co-managed export, render nothing.

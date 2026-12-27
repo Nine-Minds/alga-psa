@@ -2769,7 +2769,7 @@
         "formatHelp": "Choisissez AMP {{version}} avec fichiers pour importer les données dans un nouvel espace de travail. CSV fournit une feuille de calcul par type d’enregistrement et ne peut pas être réimporté.",
         "includeFilesLabel": "Inclure les fichiers",
         "includeFilesHelp": "Le contenu des documents et des pièces jointes accompagne les enregistrements. Désactivez cette option pour une exportation limitée aux enregistrements.",
-        "invoicePdfs": "Factures et avoirs finalisés sans PDF enregistré : {{number}}. L’exportation crée un PDF pour chacun et le signale comme créé pour l’exportation, ce qui prend plus de temps.",
+        "invoicePdfs": "Factures et avoirs finalisés sans PDF pouvant être confirmé comme celui émis : {{number}}. L’exportation crée un PDF pour chacun et le signale comme créé pour l’exportation, ce qui prend plus de temps.",
         "start": "Lancer l’exportation",
         "starting": "Lancement…"
       },
@@ -2790,8 +2790,8 @@
       "invoicePdfs": {
         "title": "PDF des factures et avoirs finalisés",
         "stored": "Le PDF enregistré avec la facture, inchangé",
-        "rendered": "Créé pour cette exportation le {{date}}, car aucun n’était enregistré. Il peut différer de ce que le client a reçu, et le nom du fichier l’indique.",
-        "missing": "Aucun PDF : aucun n’était enregistré et aucun n’a pu être créé. Relancez l’exportation pour réessayer.",
+        "rendered": "Créé pour cette exportation le {{date}}, car aucun PDF enregistré n’a pu être confirmé comme celui émis. Il peut différer de ce que le client a reçu, et le nom du fichier l’indique.",
+        "missing": "Aucun PDF : aucun PDF enregistré n’a pu être confirmé comme celui émis et aucun n’a pu être créé. Relancez l’exportation pour réessayer.",
         "missingList": "Sans PDF",
         "showAll": "Tout afficher ({{number}})",
         "showFirst": "Afficher seulement les {{number}} premiers"
@@ -2844,8 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Entrées du journal d’audit omises pour des raisons de sécurité et jamais exportées ({{count}}) : {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Entrées du journal d’audit qui restent dans l’espace de travail exporté ({{count}}) : {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Entrées du journal d’audit incluses sans certains de leurs détails ({{count}}) : les références techniques, les lignes de facture remplacées et les champs dont le nom évoque un secret sont omis.",
-        "INVOICE_PDFS_RENDERED": "Factures et avoirs finalisés sans PDF enregistré ({{count}}) : l’exportation en contient un créé pour elle, qui peut différer de ce que le client a reçu.",
-        "INVOICE_PDF_MISSING": "Une facture ou un avoir finalisé est exporté sans PDF : aucun n’était enregistré et aucun n’a pu être créé.",
+        "INVOICE_PDFS_RENDERED": "Factures et avoirs finalisés sans PDF enregistré ayant pu être confirmé comme celui émis ({{count}}) : l’exportation en contient un créé pour elle, qui peut différer de ce que le client a reçu.",
+        "INVOICE_PDF_MISSING": "Une facture ou un avoir finalisé est exporté sans PDF : aucun PDF enregistré n’a pu être confirmé comme celui émis et aucun n’a pu être créé.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés, mais pas certaines de leurs informations de facturation. Ces informations restent dans l’espace de travail exporté.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dossier(s) de documents d’enregistrements supprimés ou absents de cet export ont été omis."

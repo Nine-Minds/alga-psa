@@ -2769,7 +2769,7 @@
         "formatHelp": "Scelga AMP {{version}} con i file per importare i dati in un nuovo spazio di lavoro. CSV fornisce un foglio di calcolo per tipo di record e non può essere reimportato.",
         "includeFilesLabel": "Includi i file",
         "includeFilesHelp": "Il contenuto di documenti e allegati viaggia con i record. Disattivi questa opzione per esportare solo i record.",
-        "invoicePdfs": "Fatture e note di credito finalizzate senza PDF salvato: {{number}}. L’esportazione crea un PDF per ciascuna e lo contrassegna come creato per l’esportazione, il che richiede più tempo.",
+        "invoicePdfs": "Fatture e note di credito finalizzate senza un PDF confermabile come quello emesso: {{number}}. L’esportazione crea un PDF per ciascuna e lo contrassegna come creato per l’esportazione, il che richiede più tempo.",
         "start": "Avvia esportazione",
         "starting": "Avvio…"
       },
@@ -2790,8 +2790,8 @@
       "invoicePdfs": {
         "title": "PDF di fatture e note di credito finalizzate",
         "stored": "Il PDF salvato con la fattura, invariato",
-        "rendered": "Creato per questa esportazione il {{date}}, perché non ne era salvato nessuno. Può differire da ciò che il cliente ha ricevuto, e il nome del file lo indica.",
-        "missing": "Nessun PDF: non ne era salvato nessuno e non è stato possibile crearlo. Esegua di nuovo l’esportazione per riprovare.",
+        "rendered": "Creato per questa esportazione il {{date}}, perché non è stato possibile confermare nessun PDF salvato come quello emesso. Può differire da ciò che il cliente ha ricevuto, e il nome del file lo indica.",
+        "missing": "Nessun PDF: non è stato possibile confermare nessun PDF salvato come quello emesso, né crearne uno. Esegua di nuovo l’esportazione per riprovare.",
         "missingList": "Senza PDF",
         "showAll": "Mostra tutti ({{number}})",
         "showFirst": "Mostra solo i primi {{number}}"
@@ -2844,8 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Voci del registro di audit escluse per sicurezza e mai esportate ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Voci del registro di audit che restano nello spazio di lavoro esportato ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Voci del registro di audit incluse senza alcuni dettagli ({{count}}): restano esclusi i riferimenti tecnici, le righe di fattura sostituite e i campi il cui nome indica un segreto.",
-        "INVOICE_PDFS_RENDERED": "Fatture e note di credito finalizzate senza PDF salvato ({{count}}): l’esportazione ne contiene uno creato apposta, che può differire da ciò che il cliente ha ricevuto.",
-        "INVOICE_PDF_MISSING": "Una fattura o nota di credito finalizzata viaggia senza PDF: non ne era salvato nessuno e non è stato possibile crearlo.",
+        "INVOICE_PDFS_RENDERED": "Fatture e note di credito finalizzate senza un PDF salvato confermabile come quello emesso ({{count}}): l’esportazione ne contiene uno creato apposta, che può differire da ciò che il cliente ha ricevuto.",
+        "INVOICE_PDF_MISSING": "Una fattura o nota di credito finalizzata viaggia senza PDF: non è stato possibile confermare nessun PDF salvato come quello emesso, né crearne uno.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano, ma alcuni dei loro dati di fatturazione no. Questi dati restano nello spazio di lavoro esportato.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} cartelle di documenti di record eliminati o non presenti in questa esportazione sono state escluse."

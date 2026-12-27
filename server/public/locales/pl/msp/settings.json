@@ -2775,7 +2775,7 @@
         "formatHelp": "Wybierz AMP {{version}} z plikami, aby zaimportować dane do nowego obszaru roboczego. CSV zawiera jeden arkusz na typ rekordu i nie można go ponownie zaimportować.",
         "includeFilesLabel": "Dołącz pliki",
         "includeFilesHelp": "Treść dokumentów i załączników wędruje razem z rekordami. Wyłącz tę opcję, aby wyeksportować tylko rekordy.",
-        "invoicePdfs": "Sfinalizowane faktury i noty kredytowe bez zapisanego pliku PDF: {{number}}. Eksport utworzy plik PDF dla każdej z nich i oznaczy go jako utworzony na potrzeby eksportu, co wydłuży czas pracy.",
+        "invoicePdfs": "Sfinalizowane faktury i noty kredytowe bez pliku PDF, który można potwierdzić jako wystawiony: {{number}}. Eksport utworzy plik PDF dla każdej z nich i oznaczy go jako utworzony na potrzeby eksportu, co wydłuży czas pracy.",
         "start": "Rozpocznij eksport",
         "starting": "Rozpoczynanie…"
       },
@@ -2796,8 +2796,8 @@
       "invoicePdfs": {
         "title": "Pliki PDF sfinalizowanych faktur i not kredytowych",
         "stored": "Plik PDF zapisany z fakturą, bez zmian",
-        "rendered": "Utworzony na potrzeby tego eksportu {{date}}, ponieważ żaden nie był zapisany. Może się różnić od tego, co otrzymał klient, a nazwa pliku o tym informuje.",
-        "missing": "Brak pliku PDF: żaden nie był zapisany i nie udało się go utworzyć. Uruchom eksport ponownie, aby spróbować jeszcze raz.",
+        "rendered": "Utworzony na potrzeby tego eksportu {{date}}, ponieważ żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego. Może się różnić od tego, co otrzymał klient, a nazwa pliku o tym informuje.",
+        "missing": "Brak pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć. Uruchom eksport ponownie, aby spróbować jeszcze raz.",
         "missingList": "Bez pliku PDF",
         "showAll": "Pokaż wszystkie ({{number}})",
         "showFirst": "Pokaż tylko pierwsze {{number}}"
@@ -2850,8 +2850,8 @@
         "AUDIT_SECURITY_WITHHELD": "Wpisy dziennika audytu pominięte ze względów bezpieczeństwa, które nigdy nie są eksportowane ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Wpisy dziennika audytu, które pozostają w wyeksportowanym obszarze roboczym ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Wpisy dziennika audytu przenoszone bez części szczegółów ({{count}}): pominięto odwołania techniczne, zastąpione pozycje faktur i pola, których nazwa wskazuje na sekret.",
-        "INVOICE_PDFS_RENDERED": "Sfinalizowane faktury i noty kredytowe bez zapisanego pliku PDF ({{count}}): eksport zawiera plik utworzony na jego potrzeby, który może się różnić od tego, co otrzymał klient.",
-        "INVOICE_PDF_MISSING": "Sfinalizowana faktura lub nota kredytowa jest przenoszona bez pliku PDF: żaden nie był zapisany i nie udało się go utworzyć.",
+        "INVOICE_PDFS_RENDERED": "Sfinalizowane faktury i noty kredytowe bez zapisanego pliku PDF, który udałoby się potwierdzić jako wystawiony ({{count}}): eksport zawiera plik utworzony na jego potrzeby, który może się różnić od tego, co otrzymał klient.",
+        "INVOICE_PDF_MISSING": "Sfinalizowana faktura lub nota kredytowa jest przenoszona bez pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć.",
         "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
         "FOLDER_OWNER_UNAVAILABLE": "Liczba pominiętych folderów dokumentów, których rekord usunięto lub nie ma go w tym eksporcie: {{count}}."

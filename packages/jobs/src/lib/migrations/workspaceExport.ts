@@ -242,7 +242,7 @@ export type WorkspaceExclusionCode =
   | 'AUDIT_ENTRIES_NOT_CARRIED'
   /** The entries travel, each without some of its fields. */
   | 'AUDIT_DETAILS_WITHHELD'
-  /** `count` invoices had no stored PDF; the package holds one made for the export, at the moment in `fields`. */
+  /** For `count` invoices no stored PDF could be confirmed as the issued one; the package holds one made for the export, at the moment in `fields`. */
   | 'INVOICE_PDFS_RENDERED'
   /** One finalized invoice or credit note travels without a PDF. */
   | 'INVOICE_PDF_MISSING';

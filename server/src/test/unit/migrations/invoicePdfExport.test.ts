@@ -37,7 +37,7 @@ afterEach(async () => {
 
 describe('which stored PDF counts as the invoice’s own', () => {
   const copy = (overrides: Partial<StoredInvoicePdf> & { createdAt: Date }): StoredInvoicePdf =>
-    ({ documentId: 'd', documentName: 'Invoice_INV-1.pdf', fileId: 'f', clientVisible: false, generated: true, filedAt: overrides.createdAt, ...overrides });
+    ({ documentId: 'd', documentName: 'Invoice_INV-1.pdf', fileId: 'f', clientVisible: false, emailed: false, generated: true, filedAt: overrides.createdAt, ...overrides });
   const invoice = (copies: StoredInvoicePdf[], overrides: Partial<FinalizedInvoice> = {}): FinalizedInvoice =>
     ({ invoiceId: 'i', invoiceNumber: 'INV-1', finalizedAt: new Date('2026-10-05T00:00:00Z'), auditedAt: new Date('2026-10-05T15:00:00Z'), copies, ...overrides });
   const at = (time: string) => new Date(time);
@@ -47,6 +47,13 @@ describe('which stored PDF counts as the invoice’s own', () => {
     const later = copy({ fileId: 'later', createdAt: at('2026-10-09T09:00:00Z') });
     expect(storedInvoicePdf(invoice([later, published]))?.fileId).toBe('published');
     expect(storedInvoicePdf(invoice([copy({ fileId: 'older', clientVisible: true, createdAt: at('2026-10-01T09:00:00Z') }), published]))?.fileId).toBe('published');
+  });
+
+  it('takes the copy that was emailed, whenever it was made, before a later one', () => {
+    const emailed = copy({ fileId: 'emailed', documentId: undefined, documentName: undefined, emailed: true, createdAt: at('2026-10-05T09:00:00Z') });
+    const later = copy({ fileId: 'later', createdAt: at('2026-10-09T09:00:00Z') });
+    expect(storedInvoicePdf(invoice([later, emailed]))?.fileId).toBe('emailed');
+    expect(storedInvoicePdf(invoice([emailed, { ...later, clientVisible: true }]))?.fileId).toBe('later');
   });
 
   it('takes no copy from before the finalizing, also when both are of one day', () => {

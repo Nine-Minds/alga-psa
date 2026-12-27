@@ -2769,7 +2769,7 @@
         "formatHelp": "Escolha AMP {{version}} com arquivos para importar os dados em um novo espaço de trabalho. O CSV fornece uma planilha por tipo de registro e não pode ser importado de volta.",
         "includeFilesLabel": "Incluir arquivos",
         "includeFilesHelp": "O conteúdo dos documentos e anexos viaja com os registros. Desligue esta opção para exportar apenas registros.",
-        "invoicePdfs": "Faturas e notas de crédito finalizadas sem PDF armazenado: {{number}}. A exportação cria um PDF para cada uma e o marca como criado para a exportação, o que leva mais tempo.",
+        "invoicePdfs": "Faturas e notas de crédito finalizadas sem um PDF que possa ser confirmado como o emitido: {{number}}. A exportação cria um PDF para cada uma e o marca como criado para a exportação, o que leva mais tempo.",
         "start": "Iniciar exportação",
         "starting": "Iniciando…"
       },
@@ -2790,8 +2790,8 @@
       "invoicePdfs": {
         "title": "PDFs de faturas e notas de crédito finalizadas",
         "stored": "O PDF armazenado com a fatura, sem alterações",
-        "rendered": "Criado para esta exportação em {{date}}, porque não havia nenhum armazenado. Pode ser diferente do que o cliente recebeu, e o nome do arquivo indica isso.",
-        "missing": "Sem PDF: não havia nenhum armazenado e não foi possível criar um. Execute a exportação novamente para tentar outra vez.",
+        "rendered": "Criado para esta exportação em {{date}}, porque nenhum PDF armazenado pôde ser confirmado como o emitido. Pode ser diferente do que o cliente recebeu, e o nome do arquivo indica isso.",
+        "missing": "Sem PDF: nenhum PDF armazenado pôde ser confirmado como o emitido e não foi possível criar um. Execute a exportação novamente para tentar outra vez.",
         "missingList": "Sem PDF",
         "showAll": "Mostrar todos ({{number}})",
         "showFirst": "Mostrar apenas os primeiros {{number}}"
@@ -2844,8 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Entradas do log de auditoria deixadas de fora por segurança, que nunca são exportadas ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Entradas do log de auditoria que permanecem no espaço de trabalho exportado ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Entradas do log de auditoria incluídas sem alguns dos seus detalhes ({{count}}): referências técnicas, linhas de fatura substituídas e campos com nome de segredo ficam de fora.",
-        "INVOICE_PDFS_RENDERED": "Faturas e notas de crédito finalizadas sem PDF armazenado ({{count}}): a exportação contém um criado para ela, que pode ser diferente do que o cliente recebeu.",
-        "INVOICE_PDF_MISSING": "Uma fatura ou nota de crédito finalizada viaja sem PDF: não havia nenhum armazenado e não foi possível criar um.",
+        "INVOICE_PDFS_RENDERED": "Faturas e notas de crédito finalizadas sem um PDF armazenado que pudesse ser confirmado como o emitido ({{count}}): a exportação contém um criado para ela, que pode ser diferente do que o cliente recebeu.",
+        "INVOICE_PDF_MISSING": "Uma fatura ou nota de crédito finalizada viaja sem PDF: nenhum PDF armazenado pôde ser confirmado como o emitido e não foi possível criar um.",
         "unknown": "Este pacote informa uma exclusão que esta versão não descreve: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: os registros seguem, mas alguns de seus dados de faturamento não. Esses dados permanecem no espaço de trabalho exportado.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} pastas de documentos de registros excluídos ou que não estão nesta exportação foram omitidas."
