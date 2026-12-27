@@ -34,9 +34,6 @@ describe('phase-aware project status action contracts', () => {
     expect(statusMappingUtilsSource).toContain("query.andWhere('psm.phase_id', phaseId);");
     expect(statusMappingUtilsSource).toContain("query.whereNull('psm.phase_id');");
     expect(projectTaskStatusActionsSource).toContain(
-      "import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';"
-    );
-    expect(projectTaskStatusActionsSource).toContain(
       'export const getProjectStatusMappings = withAuth(async ('
     );
     expect(projectTaskStatusActionsSource).toContain(
@@ -45,8 +42,12 @@ describe('phase-aware project status action contracts', () => {
     expect(projectTaskStatusActionsSource).toContain(
       'export const reorderProjectStatuses = withAuth(async ('
     );
-    expect(projectTaskStatusActionsSource).toContain("query.andWhere('phase_id', phaseId);");
-    expect(projectTaskStatusActionsSource).toContain("query.whereNull('phase_id');");
+    expect(projectTaskStatusActionsSource).toContain(
+      'await reorderProjectStatusMappings(trx, tenant, projectId, statusOrder, phaseId);'
+    );
+    const mutationsSource = readActionSource('../lib/projectStatusMutations.ts');
+    expect(mutationsSource).toContain("query.andWhere('phase_id', phaseId);");
+    expect(mutationsSource).toContain("query.whereNull('phase_id');");
   });
 
   it('T018: getProjectTaskStatuses threads phaseId into effective resolution', () => {

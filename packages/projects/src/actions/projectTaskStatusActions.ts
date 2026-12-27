@@ -6,7 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { DeletionValidationResult, IProjectStatusMapping, IStatus } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
-import ProjectModel, { statusMappingSemanticKey } from '@alga-psa/projects/models/project';
+import ProjectModel from '@alga-psa/projects/models/project';
 import {
   actionError,
   permissionError,
@@ -15,7 +15,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import { assertProjectMutationAllowed, assertProjectReadAllowed } from '../lib/projectReadAuthorization';
-import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
+import { getScopedProjectStatusMappings } from '../lib/projectStatusMappingUtils';
+import { removePhaseStatusMappings, reorderProjectStatusMappings } from '../lib/projectStatusMutations';
 import {
   bucketProjectStatusRenameImpact,
   type ProjectStatusRenameImpact,
@@ -222,41 +223,6 @@ export async function buildTenantProjectStatusDeletionValidation(
     dependencies: [],
     alternatives: []
   };
-}
-
-function resolveReplacementStatusMapping(
-  sourceMapping: ProjectStatusMappingDetails,
-  targetMappings: ProjectStatusMappingDetails[]
-): ProjectStatusMappingDetails | null {
-  const sourceKey = statusMappingSemanticKey(sourceMapping);
-  if (sourceKey) {
-    const matches = targetMappings.filter(mapping => statusMappingSemanticKey(mapping) === sourceKey);
-    const original = matches.find(mapping => mapping.display_order === sourceMapping.display_order && mapping.custom_name === sourceMapping.custom_name)
-      ?? matches.find(mapping => mapping.display_order === sourceMapping.display_order)
-      ?? matches.find(mapping => mapping.custom_name === sourceMapping.custom_name)
-      ?? matches[0];
-    if (original) return original;
-  }
-  // A phase-only status has no corresponding default; retain the established
-  // name/closed-state fallback for that case.
-  const sourceName = sourceMapping.name ?? sourceMapping.status_name ?? null;
-
-  if (sourceName) {
-    const sameNameTarget = targetMappings.find((mapping) => {
-      const targetName = mapping.name ?? mapping.status_name ?? null;
-      return targetName === sourceName;
-    });
-
-    if (sameNameTarget) {
-      return sameNameTarget;
-    }
-  }
-
-  const sameClosedStateTarget = targetMappings.find(
-    (mapping) => Boolean(mapping.is_closed) === Boolean(sourceMapping.is_closed)
-  );
-
-  return sameClosedStateTarget ?? targetMappings[0] ?? null;
 }
 
 /**
@@ -510,49 +476,13 @@ export const removePhaseStatuses = withAuth(async (
 
     return await withTransaction(knex, async (trx) => {
       const phase = await tenantScopedTable(trx, 'project_phases', tenant)
-      .where({ phase_id: phaseId })
-      .first();
-
-    if (!phase) {
-      throw new Error('Project phase not found');
-    }
-    await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id, 'update');
-
-    const phaseMappings = await getScopedProjectStatusMappings(trx, tenant, phase.project_id, phaseId);
-    if (phaseMappings.length === 0) {
-      return;
-    }
-
-    const defaultMappings = await getScopedProjectStatusMappings(trx, tenant, phase.project_id);
-    if (defaultMappings.length === 0) {
-      throw new Error('Cannot remove phase statuses without project default statuses');
-    }
-
-    // Group phase mappings by their replacement target to batch updates
-    const updatesByReplacement = new Map<string, string[]>();
-    for (const phaseMapping of phaseMappings) {
-      const replacementMapping = resolveReplacementStatusMapping(phaseMapping, defaultMappings);
-
-      if (!replacementMapping) {
-        throw new Error('Phase task status removal could not resolve a replacement status mapping.');
+        .where({ phase_id: phaseId })
+        .first('project_id');
+      if (!phase) {
+        throw new Error('Project phase not found');
       }
-
-      const existing = updatesByReplacement.get(replacementMapping.project_status_mapping_id) || [];
-      existing.push(phaseMapping.project_status_mapping_id);
-      updatesByReplacement.set(replacementMapping.project_status_mapping_id, existing);
-    }
-
-    // Batch update: one UPDATE per replacement target
-    for (const [replacementId, oldIds] of updatesByReplacement) {
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where({ phase_id: phaseId })
-        .whereIn('project_status_mapping_id', oldIds)
-        .update({ project_status_mapping_id: replacementId });
-    }
-
-      await tenantScopedTable(trx, 'project_status_mappings', tenant)
-        .where({ phase_id: phaseId })
-        .del();
+      await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id, 'update');
+      await removePhaseStatusMappings(trx, tenant, phase.project_id, phaseId);
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
@@ -751,21 +681,7 @@ export const reorderProjectStatuses = withAuth(async (
     return await withTransaction(knex, async (trx) => {
       await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
-    for (const { mapping_id, display_order } of statusOrder) {
-      const query = tenantScopedTable(trx, 'project_status_mappings', tenant)
-        .where({
-          project_status_mapping_id: mapping_id,
-          project_id: projectId
-        });
-
-      if (phaseId) {
-        query.andWhere('phase_id', phaseId);
-      } else {
-        query.whereNull('phase_id');
-      }
-
-      await query.update({ display_order });
-    }
+      await reorderProjectStatusMappings(trx, tenant, projectId, statusOrder, phaseId);
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);

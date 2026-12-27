@@ -10,11 +10,12 @@ import ProjectModel from '../models/project';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 
 const state = vi.hoisted(() => ({
-  db: null as Knex.Transaction | null,
+  db: null as Knex | null,
   tenant: '',
   user: { user_id: '', user_type: 'internal', roles: [], tenant: '' },
   canReadClients: true,
   hideProjectContact: false,
+  restrictDescription: false,
   update: vi.fn(),
   error: vi.fn(),
 }));
@@ -42,9 +43,14 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOrigina
       const decide = await actual.createProjectActionDecider(...args);
       return async (project: Parameters<typeof decide>[0]) => {
         const decision = await decide(project);
-        return state.hideProjectContact
-          ? { ...decision, redactedFields: [...decision.redactedFields, 'contact_name_id', 'contact_name'] }
-          : decision;
+        return {
+          ...decision,
+          redactedFields: [
+            ...decision.redactedFields,
+            ...(state.hideProjectContact ? ['contact_name_id', 'contact_name'] : []),
+            ...(state.restrictDescription ? ['description'] : []),
+          ],
+        };
       };
     },
   };
@@ -52,7 +58,7 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOrigina
 vi.mock('../actions/projectActions', async (importOriginal) => {
   const actions = await importOriginal<typeof import('../actions/projectActions')>();
   state.update.mockImplementation(actions.updateProject);
-  return { ...actions, updateProject: state.update, getProjectStatuses: async () => [] };
+  return { ...actions, updateProject: state.update, getProjectStatuses: async () => [], getProjectMetadata: async () => ({ phases: [] }) };
 });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
@@ -65,10 +71,14 @@ vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getAllUsersBasic: async () => [], getUserAvatarUrlsBatchAction: vi.fn() }));
 vi.mock('../context/ClientIntegrationContext', () => ({
-  useClientIntegration: () => ({ getContactsByClient: async () => [], getAllContacts: async () => [] }),
+  useClientIntegration: () => ({
+    getContactsByClient: async (clientId: string) => state.db!('contacts')
+      .where({ tenant: state.tenant, client_id: clientId }).select('contact_name_id', 'full_name'),
+    getAllContacts: async () => [],
+  }),
 }));
-vi.mock('./settings/projects/ProjectTaskStatusSettings', () => ({ ProjectTaskStatusSettings: () => null }));
 vi.mock('./ClientPortalConfigEditor', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/QuickAddStatus', () => ({ QuickAddStatus: () => null }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
@@ -101,6 +111,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   state.canReadClients = true;
   state.hideProjectContact = false;
+  state.restrictDescription = false;
   state.update.mockClear();
   state.error.mockClear();
   vi.stubGlobal('ResizeObserver', class {
@@ -131,7 +142,17 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
-  await fixture?.rollback();
+  if (!fixture.isCompleted()) {
+    await fixture.rollback();
+  } else {
+    await db.transaction(async (trx) => {
+      const tenant = state.tenant;
+      await trx('project_phases').where({ tenant, project_id: projectId }).del();
+      await trx('projects').where({ tenant, project_id: projectId }).del();
+      await trx('contacts').where({ tenant }).whereIn('client_id', [sourceId, destinationId]).del();
+      await trx('clients').where({ tenant }).where('client_name', 'like', 'Paging Branch %').del();
+    });
+  }
 });
 afterAll(async () => { await db?.destroy(); });
 
@@ -163,7 +184,7 @@ it.each([true, false])('saves and reopens a second-page selection with client re
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
-    await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, { client_id: destinationId }));
+    await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, { client_id: destinationId }, undefined));
     await state.update.mock.results[0].value;
   });
   const result = await state.update.mock.results[0].value;
@@ -212,7 +233,7 @@ it.each([true, false])('handles an existing source contact with the project cont
     await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, {
       client_id: destinationId,
       ...(hidden ? {} : { contact_name_id: null }),
-    }));
+    }, undefined));
     await state.update.mock.results[0].value;
   });
 
@@ -266,4 +287,173 @@ it('only accepts a replacement project contact from the destination client', asy
   const saved = await state.update(projectId, { client_id: destinationId, contact_name_id: destinationContact });
   expect(saved).toMatchObject({ client_id: destinationId, contact_name_id: destinationContact });
   expect(await readRelationship()).toEqual({ client_id: destinationId, contact_name_id: destinationContact });
+});
+
+async function commitStatusFixture() {
+  const mappingIds = [randomUUID(), randomUUID()];
+  await fixture('project_status_mappings').insert(mappingIds.map((id, index) => ({
+    tenant: state.tenant,
+    project_id: projectId,
+    project_status_mapping_id: id,
+    custom_name: ['Ready for work', 'Working on it'][index],
+    display_order: index + 1,
+  })));
+  await fixture.commit();
+  // The action opens its own transaction. These assertions read committed
+  // values through the pool, independently of the action result and UI.
+  state.db = db;
+  return mappingIds;
+}
+
+const readStoredProject = () => db('projects')
+  .where({ tenant: state.tenant, project_id: projectId })
+  .first('client_id', 'contact_name_id', 'description');
+
+const readStoredOrder = () => db('project_status_mappings')
+  .where({ tenant: state.tenant, project_id: projectId })
+  .whereNull('phase_id').orderBy('display_order').pluck('project_status_mapping_id');
+
+async function renderAndReorder(firstMappingId: string) {
+  const project = await getProject(projectId);
+  if (!project || !('project_id' in project)) throw new Error('Could not load project');
+  const initial = project;
+  const onSave = vi.fn();
+  function Editor() {
+    const [open, setOpen] = React.useState(true);
+    return open ? <ProjectDetailsEdit initialProject={initial} onSave={(project) => {
+      onSave(project);
+      setOpen(false);
+    }} onCancel={vi.fn()} /> : null;
+  }
+  render(<Editor />);
+  await screen.findByText('Ready for work');
+  fireEvent.click(document.getElementById(`project-status-move-down-${firstMappingId}`)!);
+  expect(screen.getByText('Working on it').closest('[role=list]')?.firstElementChild?.textContent).toContain('Working on it');
+  expect(screen.getByText('Unsaved status column changes')).toBeTruthy();
+  return onSave;
+}
+
+async function saveEditor() {
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement).disabled).toBe(false));
+  const callIndex = state.update.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+    await waitFor(() => expect(state.update).toHaveBeenCalledTimes(callIndex + 1));
+    await state.update.mock.results[callIndex].value;
+  });
+}
+
+it('keeps committed column order and the editor draft on rejected reassignment, then saves the corrected draft', async () => {
+  const contactId = await assignSourceContact();
+  state.hideProjectContact = true;
+  const order = await commitStatusFixture();
+  const onSave = await renderAndReorder(order[0]);
+  await selectDestinationClient();
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Pending description' } });
+  expect(await readStoredOrder()).toEqual(order);
+
+  await saveEditor();
+
+  expect(state.error).toHaveBeenCalledWith(expect.stringContaining('Ask someone who can edit the project contact'));
+  expect(onSave).not.toHaveBeenCalled();
+  expect(await readStoredProject()).toEqual({ client_id: sourceId, contact_name_id: contactId, description: null });
+  expect(await readStoredOrder()).toEqual(order);
+  expect(screen.getByText('Paging Branch 25')).toBeTruthy();
+  expect(screen.getByDisplayValue('Pending description')).toBeTruthy();
+  expect(screen.getByText('Unsaved status column changes')).toBeTruthy();
+  expect(screen.getByText('Working on it').closest('[role=list]')?.firstElementChild?.textContent).toContain('Working on it');
+
+  fireEvent.click(document.getElementById('client-picker-trigger')!);
+  fireEvent.click(await screen.findByText('Paging Branch 00'));
+  await saveEditor();
+
+  expect(await readStoredOrder()).toEqual([...order].reverse());
+  expect(await readStoredProject()).toEqual({
+    client_id: sourceId, contact_name_id: contactId, description: 'Pending description',
+  });
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Save Changes')).toBeNull();
+});
+
+it('saves a status-only reorder with the existing client and contact intact', async () => {
+  const contactId = await assignSourceContact();
+  const order = await commitStatusFixture();
+  const onSave = await renderAndReorder(order[0]);
+
+  await saveEditor();
+
+  expect(await readStoredOrder()).toEqual([...order].reverse());
+  expect(await readStoredProject()).toEqual({ client_id: sourceId, contact_name_id: contactId, description: null });
+  expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+it('saves a compatible replacement contact and the reordered columns together', async () => {
+  await assignSourceContact();
+  const destinationContact = randomUUID();
+  await fixture('contacts').insert({
+    tenant: state.tenant, contact_name_id: destinationContact, client_id: destinationId,
+    full_name: 'Destination contact', email: 'destination-contact@example.invalid',
+  });
+  const order = await commitStatusFixture();
+  const onSave = await renderAndReorder(order[0]);
+  await selectDestinationClient();
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Select Contact' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Destination contact' }));
+
+  await saveEditor();
+
+  expect(await readStoredOrder()).toEqual([...order].reverse());
+  expect(await readStoredProject()).toEqual({ client_id: destinationId, contact_name_id: destinationContact, description: null });
+  expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+it('rejects a newly restricted project field without committing the reordered columns', async () => {
+  const order = await commitStatusFixture();
+  const onSave = await renderAndReorder(order[0]);
+  await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Restricted pending description' } });
+  state.restrictDescription = true;
+
+  await saveEditor();
+
+  expect(state.error).toHaveBeenCalledWith(expect.stringContaining('permissions restrict these fields'));
+  expect(onSave).not.toHaveBeenCalled();
+  expect(await readStoredProject()).toEqual({ client_id: sourceId, contact_name_id: null, description: null });
+  expect(await readStoredOrder()).toEqual(order);
+});
+
+it('rolls back the project and phase scope change if a later reorder refers to a missing column', async () => {
+  const phaseId = randomUUID();
+  await fixture('project_phases').insert({
+    tenant: state.tenant, project_id: projectId, phase_id: phaseId,
+    phase_name: 'Phase with staged columns', status: 'active', order_number: 1, wbs_code: 'PAGING.1',
+  });
+  const order = await commitStatusFixture();
+  const readPhaseOrder = () => db('project_status_mappings')
+    .where({ tenant: state.tenant, project_id: projectId, phase_id: phaseId })
+    .orderBy('display_order').pluck('custom_name');
+
+  const phaseScopes = [{ phaseId, mode: 'custom' as const }];
+  const rejected = await state.update(projectId, { description: 'Staged phase settings' }, {
+    phaseScopes,
+    orders: [{ phaseId: null, mappingIds: [order[1], randomUUID()] }],
+  });
+
+  expect(rejected).toHaveProperty('actionError', expect.stringContaining('Please refresh and try again'));
+  expect(await readStoredProject()).toHaveProperty('description', null);
+  expect(await readStoredOrder()).toEqual(order);
+  expect(await readPhaseOrder()).toEqual([]);
+
+  const saved = await state.update(projectId, { description: 'Staged phase settings' }, {
+    phaseScopes,
+    orders: [{ phaseId: null, mappingIds: [...order].reverse() }],
+  });
+  expect(saved).toHaveProperty('description', 'Staged phase settings');
+  expect(await readStoredProject()).toHaveProperty('description', 'Staged phase settings');
+  expect(await readStoredOrder()).toEqual([...order].reverse());
+  expect(await readPhaseOrder()).toEqual(['Ready for work', 'Working on it']);
+
+  await state.update(projectId, {}, { phaseScopes: [{ phaseId, mode: 'defaults' }], orders: [] });
+  expect(await readPhaseOrder()).toEqual([]);
 });

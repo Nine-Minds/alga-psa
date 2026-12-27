@@ -82,7 +82,7 @@ it('keeps a masked client out of the editor and submits only the changed status'
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(saved));
-  expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { status: 'ready' });
+  expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { status: 'ready' }, undefined);
   view.rerender(<ProjectDetailsEdit initialProject={saved} {...props} />);
   expect(screen.queryByText(clients[0].client_name)).toBeNull();
 });
@@ -101,7 +101,7 @@ it('keeps the authorized client picker and ordinary title editing', async () => 
   fireEvent.change(screen.getByLabelText('Project Name *'), { target: { value: 'Renamed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
-  await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed', description: 'New description' }));
+  await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed', description: 'New description' }, undefined));
 });
 
 it('searches and pages through the authorized client picker with a linked client beyond the first page', async () => {
@@ -158,7 +158,7 @@ it('keeps the editor open and reports a stale field restriction after save', asy
   fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
 
   await waitFor(() => expect(state.error).toHaveBeenCalledWith(message));
-  expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { description: 'Stale edit' });
+  expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { description: 'Stale edit' }, undefined);
   expect(state.success).not.toHaveBeenCalled();
   expect(onSave).not.toHaveBeenCalled();
   expect(description.value).toBe('Stale edit');

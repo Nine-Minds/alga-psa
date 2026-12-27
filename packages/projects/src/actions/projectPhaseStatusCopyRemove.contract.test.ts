@@ -28,19 +28,13 @@ describe('phase status copy/remove action contracts', () => {
 
   it('T022/T023/T024: removePhaseStatuses remaps phase tasks to project defaults before deleting phase mappings', () => {
     expect(source).toContain('export const removePhaseStatuses = withAuth(async (');
-    expect(source).toContain(
-      'const phaseMappings = await getScopedProjectStatusMappings(trx, tenant, phase.project_id, phaseId);'
-    );
-    expect(source).toContain(
-      'const defaultMappings = await getScopedProjectStatusMappings(trx, tenant, phase.project_id);'
-    );
-    expect(source).toContain(
-      'const replacementMapping = resolveReplacementStatusMapping(phaseMapping, defaultMappings);'
-    );
-    expect(source).toContain("await tenantScopedTable(trx, 'project_tasks', tenant)");
-    expect(source).toContain('replacementMapping.project_status_mapping_id');
-    expect(source).toContain('phaseMapping.project_status_mapping_id');
-    expect(source).toContain(".where({ phase_id: phaseId })");
-    expect(source).toContain('.del();');
+    expect(source).toContain('await removePhaseStatusMappings(trx, tenant, phase.project_id, phaseId);');
+    const mutationsSource = readFileSync(path.resolve(__dirname, '../lib/projectStatusMutations.ts'), 'utf8');
+    expect(mutationsSource).toContain('const phaseMappings = await getScopedProjectStatusMappings(trx, tenant, projectId, phaseId);');
+    expect(mutationsSource).toContain('const defaultMappings = await getScopedProjectStatusMappings(trx, tenant, projectId);');
+    expect(mutationsSource).toContain('const replacementMapping = resolveReplacementStatusMapping(phaseMapping, defaultMappings);');
+    expect(mutationsSource).toContain("await db.table('project_tasks')");
+    expect(mutationsSource).toContain('.update({ project_status_mapping_id: replacementId })');
+    expect(mutationsSource).toContain("await db.table('project_status_mappings').where({ project_id: projectId, phase_id: phaseId }).del();");
   });
 });

@@ -83,6 +83,7 @@ import { authorizeReadableAssets, createAssetReadContext } from '@alga-psa/autho
 import { isFieldHiddenByRedaction } from '@alga-psa/authorization/redaction';
 import { loadHolderEquipment } from '@alga-psa/shared/models/holderEquipmentModel';
 import { projectFamilyRows } from '../lib/projectFamilyProjection';
+import { applyProjectStatusChanges, type ProjectStatusChanges } from '../lib/projectStatusMutations';
 import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 
 type ProjectActionError = ActionMessageError | ActionPermissionError;
@@ -2623,7 +2624,9 @@ export const getProjectEditAccess = withAuth(async (
     }
 });
 
-export const updateProject = withAuth(async (user, { tenant }, projectId: string, projectData: Partial<IProject>): Promise<ProjectUpdateResult | ProjectActionError> => {
+export const updateProject = withAuth(async (
+    user, { tenant }, projectId: string, projectData: Partial<IProject>, statusChanges?: ProjectStatusChanges,
+): Promise<ProjectUpdateResult | ProjectActionError> => {
     try {
         // Remove tenant field if present in projectData
         const { tenant: tenantField, ...safeProjectData } = projectData;
@@ -2692,6 +2695,10 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
             if (!updatedRead.allowed || !updatedWrite.allowed || !projectReadProjection(project, responseFields)) {
                 throw new Error('Permission denied: Cannot update project');
             }
+            if (statusChanges !== undefined) {
+                await applyProjectStatusChanges(trx, tenant, projectId, statusChanges);
+            }
+
             const transitionedToClosed = beforeProject.is_closed !== true && project.is_closed === true;
             const billingCloseResult = transitionedToClosed
                 ? await closeProjectBillingSchedule(trx, tenant, projectId)

@@ -185,13 +185,6 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
     setIsSubmitting(true);
 
     try {
-      // Staged status column changes first: a failure there keeps the drawer
-      // open with its toast instead of silently dropping them on close.
-      const statusesCommitted = await statusSettingsRef.current?.commitPendingChanges();
-      if (statusesCommitted === false) {
-        return;
-      }
-
       const editableFields = [
         'project_name', 'description', 'start_date', 'end_date', 'assigned_to',
         'contact_name_id', 'is_inactive', 'status', 'budgeted_hours',
@@ -201,7 +194,8 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
       const patch = Object.fromEntries(editableFields
         .filter((field) => !isRestricted(field) && project[field] !== initialProject[field])
         .map((field) => [field, project[field]]));
-      const updatedProject = await updateProject(project.project_id, patch);
+      const statusChanges = statusSettingsRef.current?.getPendingChanges();
+      const updatedProject = await updateProject(project.project_id, patch, statusChanges);
       if (isReturnedActionError(updatedProject)) {
         handleError(getErrorMessage(updatedProject));
         return;
