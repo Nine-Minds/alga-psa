@@ -22,14 +22,24 @@ export type CoManagedTaskEditPatch = Partial<Record<CoManagedTaskEditField, stri
 export interface CoManagedTaskEditRequest { /** Client-generated per submit attempt; a repeat of the same id replays the original receipt. */ operationId?: string; expectedRevision: number; expectedTaskUpdatedAt: string; patch: CoManagedTaskEditPatch }
 export interface CoManagedTaskEditReceipt { revision: number; taskUpdatedAt: string }
 /** `assignee` is the current MSP assignee as a display name and kind only; ids never leave the server. */
-export interface CoManagedTaskSnapshot { revision: number | null; taskUpdatedAt: string | null; values: CoManagedTaskEditPatch; assignee: { kind: 'user' | 'team'; name: string | null } | null }
+export interface CoManagedTaskSnapshot {
+  revision: number | null;
+  taskUpdatedAt: string | null;
+  values: CoManagedTaskEditPatch;
+  isAssigned: boolean | null;
+  assignedToMe: boolean | null;
+  assignee: { kind: 'user' | 'team' | null; name: string | null } | null;
+}
 export function projectCoManagedTaskSnapshot(reference: CoManagedProjectTaskReference, row: { updated_at: unknown } & Record<string, unknown>, redactedFields: readonly string[]): CoManagedTaskSnapshot {
   const participation = projectCoManagedProjectTaskReferenceSummary(redactedFields, reference);
   const baseline = projectCoManagedRow(redactedFields, TASK_EDIT_BASELINE_FIELDS, {
     revision: participation?.revision ?? null, taskUpdatedAt: iso(row.updated_at),
   });
   return { revision: baseline?.revision ?? null, taskUpdatedAt: baseline?.taskUpdatedAt ?? null, values: values(row, redactedFields),
-    assignee: participation?.isAssigned && reference.assigneeKind ? { kind: reference.assigneeKind, name: participation.assigneeName } : null };
+    isAssigned: participation?.isAssigned ?? null,
+    assignedToMe: participation?.assignedToMe ?? null,
+    assignee: participation && (participation.isAssigned || participation.assigneeName)
+      ? { kind: participation.isAssigned === true ? reference.assigneeKind : null, name: participation.assigneeName } : null };
 }
 
 export type CoManagedTaskEditErrorCode = 'INVALID_TASK_EDIT' | 'TASK_EDIT_CONFLICT';

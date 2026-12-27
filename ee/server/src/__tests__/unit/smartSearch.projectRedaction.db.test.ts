@@ -139,6 +139,53 @@ describe('masked project SQL on a real database', () => {
     expect(masked).toContain(PROJECT_NAME);
   });
 
+  it.each([
+    { redactions: [], showPhase: true, showPhaseStatuses: true },
+    { redactions: ['project_tasks.phase_id'], showPhase: false, showPhaseStatuses: false },
+    { redactions: ['project_status_mappings.phase_id'], showPhase: true, showPhaseStatuses: false },
+  ])('T002 projects phase associations for $redactions', async ({ redactions, showPhase, showPhaseStatuses }) => {
+    const [phase] = await trx('project_phases').where({ tenant, project_id: project }).select('phase_id');
+    const fallback = randomUUID();
+    await trx('statuses').insert({
+      tenant, status_id: fallback, name: 'Private phase fallback status', status_type: 'project', order_number: 2, is_closed: true,
+    });
+    const tasks = [
+      { task: 'Phase task with custom status', customName: 'Private phase custom status' },
+      { task: 'Phase task with fallback status', customName: null },
+    ];
+    for (const [index, { task, customName }] of tasks.entries()) {
+      const mapping = randomUUID();
+      await trx('project_status_mappings').insert({
+        tenant, project_status_mapping_id: mapping, project_id: project, phase_id: phase.phase_id,
+        status_id: fallback, custom_name: customName, display_order: index + 2, is_visible: true, is_standard: false,
+      });
+      await trx('project_tasks').insert({
+        tenant, phase_id: phase.phase_id, project_status_mapping_id: mapping, task_name: task, wbs_code: `test.${index}`,
+      });
+    }
+
+    const [projectRow] = await loadProjectTextRows(trx, tenant, [project], redactions);
+    const rows = await loadProjectTaskRows(trx, tenant, [project], redactions);
+    expect(rows).toHaveLength(4);
+    expect(rows.find(row => row.task_name === 'Tag rack 1')).toMatchObject({
+      phase_name: showPhase ? 'Tagging' : null, status_name: 'Task status label',
+    });
+    for (const { task, customName } of tasks) {
+      expect(rows.find(row => row.task_name === task)).toMatchObject({
+        phase_name: showPhase ? 'Tagging' : null,
+        status_name: showPhaseStatuses ? customName ?? 'Private phase fallback status' : null,
+        is_closed: showPhaseStatuses ? true : null,
+      });
+    }
+    const candidate = JSON.stringify(assembleProjectCandidate(projectRow, rows, []));
+    expect(candidate).toContain('Task status label');
+    expect(candidate).toContain('Phase task with fallback status');
+    expect(candidate.includes('"phase":"Tagging"')).toBe(showPhase);
+    expect(candidate.includes('Private phase custom status')).toBe(showPhaseStatuses);
+    expect(candidate.includes('Private phase fallback status')).toBe(showPhaseStatuses);
+    expect(candidate.includes('"is_closed":true')).toBe(showPhaseStatuses);
+  });
+
   it('getMaskedByIds: the emitted column list matches the live projects table, and a hidden identifier drops the row', async () => {
     const columns = (await trx('information_schema.columns').where({ table_name: 'projects', table_schema: 'public' }).pluck('column_name')) as string[];
     expect([...PROJECT_MASKED_ROW_COLUMNS].sort()).toEqual(columns.sort());

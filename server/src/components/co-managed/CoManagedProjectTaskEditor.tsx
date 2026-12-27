@@ -71,7 +71,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
         operationId: attempt.current.operationId, expectedRevision: snapshot.revision, expectedTaskUpdatedAt: snapshot.taskUpdatedAt, patch });
       attempt.current = null;
       if (result.success) {
-        const next = { revision: result.receipt.revision, taskUpdatedAt: result.receipt.taskUpdatedAt, values: { ...snapshot.values, ...patch }, assignee: snapshot.assignee };
+        const next = { ...snapshot, revision: result.receipt.revision, taskUpdatedAt: result.receipt.taskUpdatedAt, values: { ...snapshot.values, ...patch } };
         setSnapshot(next); setStatus('saved'); setHistoryKey(key => key + 1);
       } else setStatus(result.error === 'CONFLICT' ? 'conflict' : 'rejected');
       if (!result.success && result.error === 'CONFLICT') conflictSnapshot.current = result.snapshot;
@@ -85,8 +85,9 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
     setStatus('idle');
   };
 
-  const assignment = <CoManagedProjectTaskAssignment customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} userId={userId}
-    revision={snapshot?.revision ?? null} assigneeName={snapshot?.assignee?.name ?? null} isAssigned={snapshot?.assignee != null}
+  const assignmentSnapshot = status === 'conflict' ? conflictSnapshot.current : snapshot;
+  const assignment = <CoManagedProjectTaskAssignment key={taskId} customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} userId={userId}
+    revision={assignmentSnapshot?.revision ?? null} assigneeName={assignmentSnapshot?.assignee?.name ?? null} isAssigned={assignmentSnapshot?.isAssigned ?? null}
     onChanged={() => { void reload(); }} />;
   const statusNames = Object.fromEntries(statuses.map(option => [option.statusMappingId, option.name]));
 

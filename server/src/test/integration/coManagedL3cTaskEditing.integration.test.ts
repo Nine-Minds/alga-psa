@@ -577,6 +577,15 @@ describe('CM L3c task editing and assignment', () => {
         const screen = await getCoManagedSharedProjectScreen(db, actor(), target);
         expect(screen.tasks.find(task => task.taskId === id)?.reference).toMatchObject({ isAssigned: true, assigneeName: null, assignedToMe: null });
       }
+      await setRedactions(['co_managed_project_task_references.has_assignment', 'assignee_name']);
+      const screen = await getCoManagedSharedProjectScreen(db, actor(), target);
+      expect(screen.tasks.find(task => task.taskId === id)?.reference).toMatchObject({ isAssigned: null, assigneeName: null, assignedToMe: null });
+      await expect(getCoManagedProjectTaskSnapshot(db, actor(), resource(id))).resolves.toMatchObject({ isAssigned: null, assignee: null, assignedToMe: null });
+      const hiddenPresenceConflict = await conflictOf(editCoManagedProjectTask(db, actor(), resource(id), {
+        expectedRevision: original.revision + 1, expectedTaskUpdatedAt: original.taskUpdatedAt, patch: { task_name: 'Must not be written' },
+      }, writeCoManagedSharedTask));
+      expect(hiddenPresenceConflict.snapshot).toMatchObject({ isAssigned: null, assignee: null, assignedToMe: null });
+
       for (const alias of ['taskName', 'co_managed_project_task_references.task_name']) {
         await setRedactions([alias]);
         expect((await getCoManagedSharedProjectScreen(db, actor(), target)).tasks).toEqual([]);
@@ -693,7 +702,7 @@ describe('CM L3c task editing and assignment', () => {
     const snapshot = await openTask(id);
     const { name: assigneeName } = snapshot.assignee!;
     expect(assigneeName).toBeTruthy();
-    expect(snapshot).toEqual({ revision: 1, taskUpdatedAt: new Date((await taskRow(id)).updated_at).toISOString(),
+    expect(snapshot).toEqual({ revision: 1, isAssigned: true, assignedToMe: true, taskUpdatedAt: new Date((await taskRow(id)).updated_at).toISOString(),
       values: { task_name: 'control', project_status_mapping_id: todo, due_date: '2026-03-01T00:00:00.000Z' }, assignee: { kind: 'user', name: assigneeName } });
     expect(await listCoManagedProjectTaskStatusOptions(db, actor(), resource(id))).toEqual(expect.arrayContaining([
       { statusMappingId: todo, name: 'Control Todo' }, { statusMappingId: doing, name: 'Control Doing' }]));

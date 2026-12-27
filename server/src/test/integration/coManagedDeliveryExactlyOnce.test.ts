@@ -21,6 +21,12 @@ vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOrigina
     return h.projectionUnavailable ? { ...access, decision: { ...access.decision, redactedFields: undefined } } : access;
   } };
 });
+const sponsorAuthorization = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/co-managed/sharedWorkIdentity', async importOriginal => ({
+  ...(await importOriginal<typeof import('@alga-psa/co-managed/sharedWorkIdentity')>()),
+  authorizeCoManagedWorkRecord: sponsorAuthorization,
+}));
+
 // Provider boundary stubs. Both honour the real ledger protocol (claimDelivery / finishDelivery) exactly as the
 // production senders do, so the assertions exercise the real co_management_deliveries table.
 vi.mock('../../lib/notifications/sendEventEmail', () => ({
@@ -154,6 +160,76 @@ describe('co-managed delivery: exactly once, query cost, kill switch (migrated P
     const t = randomUUID(), ticket = randomUUID();
     expect(coManagedInboundOperationId(t, ticket, '<m1@x>')).toBe(coManagedInboundOperationId(t, ticket, '<m1@x>'));
     expect(coManagedInboundOperationId(t, ticket, '<m1@x>')).not.toBe(coManagedInboundOperationId(t, ticket, '<m2@x>'));
+  });
+
+  it('T010 requires an evaluated sponsor projection before delivering either channel', async () => {
+    const customer = await createTenant(conn, 'Routing projection customer', { productCode: 'co_managed' });
+    const sponsor = await createTenant(conn, 'Routing projection sponsor', { productCode: 'psa' });
+    const client = await createClient(conn, customer, 'Routing projection client');
+    const sponsorClient = await createClient(conn, sponsor, 'Routing projection sponsor client');
+    const email = 'routing-sponsor@example.test';
+    const tech = await createUser(conn, sponsor, { email, user_type: 'internal' });
+    const customerUser = await createUser(conn, customer, { user_type: 'internal' });
+    const relationshipId = randomUUID(), ticketId = randomUUID(), board = randomUUID(), status = randomUUID(), priority = randomUUID();
+    await conn('boards').insert({ tenant: customer, board_id: board, board_name: 'Support' });
+    await conn('statuses').insert({ tenant: customer, status_id: status, board_id: board, name: 'Open',
+      status_type: 'ticket', item_type: 'ticket', order_number: 1, is_closed: false });
+    await conn('priorities').insert({ tenant: customer, priority_id: priority, priority_name: 'Normal', order_number: 1, item_type: 'ticket' });
+    await conn('co_management_relationships').insert({
+      tenant: customer, relationship_id: relationshipId, sponsor_tenant: sponsor, sponsor_client_id: sponsorClient,
+      state: 'active', visibility_mode: 'board_scope', accepted_by: customerUser, accepted_at: new Date(), redacted_fields: [],
+    });
+    await conn('co_management_board_scopes').insert({
+      tenant: customer, relationship_id: relationshipId, board_id: board, can_collaborate: true,
+    });
+    await conn('co_management_staff_assignments').insert({
+      tenant: sponsor, customer_tenant: customer, relationship_id: relationshipId,
+      principal_type: 'user', principal_id: tech, relationship_role: 'technician',
+    });
+    const values = { title: 'Protected sponsor title', number: 'SP-215', actor: 'Protected actor', organization: 'Protected organization' };
+    await conn('tickets').insert({
+      tenant: customer, ticket_id: ticketId, ticket_number: values.number, title: values.title,
+      client_id: client, board_id: board, status_id: status, priority_id: priority, entered_by: customerUser,
+    });
+
+    const provider = createCoManagedDeliveryProvider();
+    const deliver = async () => {
+      const sourceId = randomUUID();
+      const payload = { event: 'escalation_received', ticketId, relationshipId, sponsorTenant: sponsor,
+        principalId: tech, actorName: values.actor, actorOrganization: values.organization };
+      await conn('co_management_deliveries').insert([['routing_email', email], ['routing_in_app', tech]].map(([kind, recipient]) => ({
+        tenant: customer, delivery_kind: kind, source_id: sourceId, recipient, recipient_kind: 'msp_user', payload, state: 'pending', attempts: 0,
+      })));
+      const tally = await deliverRouting(provider, customer, { sourceId });
+      const ledgerRows = await conn('co_management_deliveries').where({ tenant: customer, source_id: sourceId }).select('state', 'error_code');
+      return { tally, ledgerRows };
+    };
+
+    sponsorAuthorization.mockResolvedValue({ allowed: true, redactedFields: [] });
+    expect((await deliver()).tally).toEqual({ sent: 2, skipped: 0, failed: 0 });
+    expect(sponsorAuthorization).toHaveBeenCalledWith(expect.anything(), { kind: 'notification_recipient', tenant: sponsor, userId: tech },
+      expect.anything(), 'ticket', 'read', expect.anything());
+    for (const payload of [h.emailParams.at(-1), h.inAppParams.at(-1)]) {
+      for (const value of Object.values(values)) expect(JSON.stringify(payload)).toContain(value);
+    }
+
+    sponsorAuthorization.mockResolvedValue({ allowed: true, redactedFields: ['tickets.title', 'ticket_number', 'actor'] });
+    await conn('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId })
+      .update({ redacted_fields: ['client_name'] });
+    expect((await deliver()).tally).toEqual({ sent: 2, skipped: 0, failed: 0 });
+    for (const payload of [h.emailParams.at(-1), h.inAppParams.at(-1)]) {
+      for (const value of Object.values(values)) expect(JSON.stringify(payload)).not.toContain(value);
+    }
+
+    sponsorAuthorization.mockResolvedValue({ allowed: true });
+    await conn('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId }).update({ redacted_fields: [] });
+    expect(await deliver()).toEqual({
+      tally: { sent: 0, skipped: 2, failed: 0 },
+      ledgerRows: Array(2).fill({ state: 'sent', error_code: 'recipient_not_permitted' }),
+    });
+    expect(h.emailParams).toHaveLength(2);
+    expect(h.inAppParams).toHaveLength(2);
+    expect(h.sent).toHaveLength(4);
   });
 
   describe('customer recipient re-authorization at delivery (alga-2026-0003007) — ledger key vs current email', () => {

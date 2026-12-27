@@ -116,6 +116,7 @@ export async function loadCoManagedHomeFacts(trx: Knex.Transaction, actor: CoMan
   const update = read ? await attempt('update') : null;
   return {
     facts: { read: Boolean(read), update: Boolean(update) },
+    readProjectionAvailable: Array.isArray(read?.redactedFields) && read.redactedFields.every(field => typeof field === 'string'),
     readRedactedFields: [...(read?.redactedFields ?? [])],
     updateRedactedFields: [...(update?.redactedFields ?? [])],
   };
@@ -197,6 +198,9 @@ async function withCoManagedSharedPrincipal<T, Action extends 'read' | 'update' 
     const home = await loadCoManagedHomeFacts(trx, actor, subject, resource.kind === 'ticket' ? 'ticket' : 'project', record);
     const decision = evaluateCoManagedAccess({ lifecycle: lifecycle.lifecycle, staff: { roles }, grant, home: home.facts });
     if (!(action === 'update' ? decision.write : decision.read)) return deny();
+    // A notification recipient must have an evaluated projection. Interactive
+    // consumers retain the existing action-specific redaction contract.
+    if (actor.kind === 'notification_recipient' && !home.readProjectionAvailable) return deny();
     // Recheck session expiry and lifecycle after any lock wait.
     const assertCurrent = async () => {
       await credential?.assertCurrent();

@@ -64,7 +64,7 @@ export interface LoadedCoManagedSharedProjectDataSource {
   /** Re-reads the project and refreshes the per-task baselines (call after an assignment bumps a reference revision). */
   refresh(): Promise<boolean>;
   /** The MSP reference as last loaded or saved (display name only), for the drawer's assignment panel. */
-  baselineOf(taskId: string): { revision: number | null; assigneeName: string | null; isAssigned: boolean; assignedToMe: boolean } | null;
+  baselineOf(taskId: string): { revision: number | null; assigneeName: string | null; isAssigned: boolean | null; assignedToMe: boolean } | null;
   /** Status display names by mapping id, for the history panel. */
   statusNames(): Record<string, string>;
   /** Called after a refresh and after every edit receipt or conflict; returns an unsubscribe. */
@@ -198,7 +198,10 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
         if ('project_status_mapping_id' in fresh.values) row.statusMappingId = fresh.values.project_status_mapping_id ?? null;
         if ('due_date' in fresh.values) row.dueDate = fresh.values.due_date ?? null;
         row.taskUpdatedAt = fresh.taskUpdatedAt;
-        if (row.reference) row.reference = { ...row.reference, revision: fresh.revision };
+        row.reference = {
+          revision: fresh.revision, isAssigned: fresh.isAssigned,
+          assigneeName: fresh.assignee?.name ?? null, assignedToMe: fresh.assignedToMe,
+        };
       }
       emit();
       return { ok: false, code: 'conflict', task: toTask(row) as never };
@@ -287,7 +290,7 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
     },
     baselineOf: taskId => {
       const row = rows.get(taskId);
-      return row ? { revision: baselines.get(taskId)?.revision ?? null, assigneeName: row.reference?.assigneeName ?? null, isAssigned: row.reference?.isAssigned ?? false, assignedToMe: row.reference?.assignedToMe === true } : null;
+      return row ? { revision: baselines.get(taskId)?.revision ?? null, assigneeName: row.reference?.assigneeName ?? null, isAssigned: row.reference?.isAssigned ?? null, assignedToMe: row.reference?.assignedToMe === true } : null;
     },
     statusNames: () => Object.fromEntries(Object.values(read.statusesByPhase).flat().concat(read.statuses).map(status => [status.statusMappingId, status.name ?? ''])),
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },

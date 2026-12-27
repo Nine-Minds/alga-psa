@@ -52,7 +52,7 @@ beforeEach(() => { nativeCalls.n = 0; });
 
 describe('shared project data source contract', () => {
   it('preserves assignment presence independently of masked names and reference existence', () => {
-    for (const isAssigned of [true, false]) {
+    for (const isAssigned of [true, false, null]) {
       const data = read();
       data.tasks[0].reference = { revision: 3, isAssigned, assigneeName: null, assignedToMe: null };
       expect(build(data).baselineOf('t1')).toMatchObject({ isAssigned, assigneeName: null, assignedToMe: false });
@@ -204,11 +204,13 @@ describe('shared project editTask', () => {
 
   it.each(['revision', 'customer_drift'] as const)('maps a %s conflict to the fresh task and adopts the fresh baseline', async reason => {
     const edit = vi.fn()
-      .mockResolvedValueOnce({ success: false, error: 'CONFLICT', reason, snapshot: { revision: 5, taskUpdatedAt: '2026-10-03T00:00:00.000Z', values: { task_name: 'Renamed' }, assignee: null } })
+      .mockResolvedValueOnce({ success: false, error: 'CONFLICT', reason, snapshot: { revision: 5, taskUpdatedAt: '2026-10-03T00:00:00.000Z', values: { task_name: 'Renamed' }, isAssigned: null, assignee: null, assignedToMe: null } })
       .mockResolvedValueOnce({ success: true, receipt: { revision: 6, taskUpdatedAt: '2026-10-04T00:00:00.000Z' } });
-    const { source } = build({}, edit);
+    const { source, baselineOf } = build({}, edit);
     const result = await source.editTask({ taskId: 't1', changes: { task_name: 'Mine' } });
     expect(result).toMatchObject({ ok: false, code: 'conflict', task: { task_name: 'Renamed' } });
+    expect(baselineOf('t1')).toEqual({ revision: 5, isAssigned: null, assigneeName: null, assignedToMe: false });
+    expect(await source.tasks.get('t1')).toMatchObject({ assigned_to_name: undefined });
     await source.editTask({ taskId: 't1', changes: { task_name: 'Retry' } });
     expect(edit).toHaveBeenLastCalledWith('t1', expect.objectContaining({ expectedRevision: 5, expectedTaskUpdatedAt: '2026-10-03T00:00:00.000Z' }));
   });
