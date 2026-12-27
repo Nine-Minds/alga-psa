@@ -711,6 +711,7 @@
       "shareOfLineFee": "Udział w opłacie pozycji",
       "title": "Usługi ({{count}})",
       "typeLabel": "Usługa {{type}}",
+      "usagePoolOnly": "Użycie rozliczane tylko z puli",
       "unitOfMeasure": "Jednostka miary",
       "unitPlaceholder": "jednostka",
       "unitRate": "Stawka jednostkowa",

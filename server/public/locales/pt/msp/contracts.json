@@ -711,6 +711,7 @@
       "shareOfLineFee": "Parcela da tarifa da linha",
       "title": "Serviços ({{count}})",
       "typeLabel": "Serviço {{type}}",
+      "usagePoolOnly": "Utilização coberta apenas pelo pacote",
       "unitOfMeasure": "Unidade de medida",
       "unitPlaceholder": "unidade",
       "unitRate": "Taxa unitária",

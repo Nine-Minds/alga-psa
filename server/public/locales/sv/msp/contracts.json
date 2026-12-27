@@ -711,6 +711,7 @@
       "shareOfLineFee": "Andel av radavgiften",
       "title": "Tjänster ({{count}})",
       "typeLabel": "Tjänst av typen {{type}}",
+      "usagePoolOnly": "Användning som endast täcks av potten",
       "unitOfMeasure": "Måttenhet",
       "unitPlaceholder": "enhet",
       "unitRate": "Enhetstaxa",
