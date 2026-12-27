@@ -5,13 +5,14 @@ import type {
   RmmActiveAlertSnapshot,
 } from '@alga-psa/shared/rmm/alerts';
 import { reconcileConditionObservations } from '@alga-psa/shared/rmm/alerts';
+import { observeMappedRmmDevice } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { randomUUID } from 'node:crypto';
 import {
-  classifyUniFiState,
   deriveDeviceKind,
   mapDeviceKindToNetworkType,
+  observeUniFiDeviceState,
   resolveExternalDeviceId,
   severityForKind,
 } from '../mappers/deviceMapper';
@@ -64,7 +65,7 @@ export async function initializeUniFiConditionState(knex: any, tenantId: string,
     const db = tenantDb(trx, tenantId);
     const integration = await db
       .table('rmm_integrations')
-      .where({ integration_id: integrationId })
+      .where({ integration_id: integrationId, provider: 'unifi' })
       .forUpdate()
       .first('settings');
     if (!integration) return;
@@ -275,10 +276,12 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
     integrationId: string;
   }): Promise<RmmActiveAlertSnapshot> => {
     const knex = await deps.getKnex();
-    await initializeUniFiConditionState(knex, tenantId, integrationId);
     const db = tenantDb(knex, tenantId);
-    const integration = await db.table('rmm_integrations').where({ integration_id: integrationId }).first('settings');
-    const settings = parseSettings(integration?.settings);
+    const integration = await db.table('rmm_integrations')
+      .where({ integration_id: integrationId, provider: 'unifi' }).first('settings');
+    if (!integration) throw new Error('UniFi alert reconciliation does not match a configured integration');
+    const settings = parseSettings(integration.settings);
+    await initializeUniFiConditionState(knex, tenantId, integrationId);
     const mode: UniFiConnectionMode = settings.connectionMode === 'local' ? 'local' : 'site_manager';
     const managementObservedAt = deps.now().toISOString();
     const sites = await loadAlertSites(knex, tenantId, integrationId);
@@ -303,51 +306,64 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
       if (!client) continue;
       const requestedAt = deps.now();
       scopeObservationTimes[site.scopeKey] = requestedAt.toISOString();
+      let devices: Awaited<ReturnType<UniFiClientSurface['listDevices']>>;
       try {
-        const devices = await client.listDevices(site);
-        successfulScopes.push(site.scopeKey);
-        for (const device of devices) {
-          const kind = deriveDeviceKind(device);
-          const deviceId = resolveExternalDeviceId(device);
-          if (!kind || !deviceId) continue;
-          const state = classifyUniFiState(device.state);
-          const evidence = state === 'offline' ? 'failing' : state === 'online' ? 'healthy' : 'uncertain';
-          const observedAt = requestedAt.toISOString();
-          const failingSince = evidence === 'failing' ? toIso(device.stateChangedAt) : null;
-          const label = device.name || device.model || deviceId;
-          const alertClass = kind === 'gateway' ? mapDeviceKindToNetworkType(kind, device.model) : kind;
-          observations.push({
-            scopeKey: site.scopeKey,
-            subjectKey: deviceId,
-            conditionKey: 'device_offline',
-            evidence,
-            observedAt,
-            failingSince,
-            event: {
-              tenantId,
-              integrationId,
-              provider: 'unifi',
-              externalDeviceId: deviceId,
-              conditionIdentity: 'device_offline',
-              activityType: UNIFI_OFFLINE_ACTIVITY_TYPE,
-              alertClass,
-              sourceType: 'unifi_device_state',
-              severity: evidence === 'healthy' ? 'none' : severityForKind(kind),
-              message: `${label} is ${evidence === 'failing' ? 'offline' : evidence === 'healthy' ? 'online' : 'in an uncertain state'}${site.siteName ? ` at ${site.siteName}` : ''}`,
-              deviceName: label,
-              externalOrganizationId: site.scopeKey,
-              raw: {
-                deviceId,
-                scopeKey: site.scopeKey,
-                state: device.state ?? null,
-                kind,
-              },
-            },
-          });
-        }
+        devices = await client.listDevices(site);
       } catch {
         // A failed site contributes no evidence. Other scopes remain processable.
         failedScopes.push(site.scopeKey);
+        continue;
+      }
+      successfulScopes.push(site.scopeKey);
+      for (const device of devices) {
+        const kind = deriveDeviceKind(device);
+        const deviceId = resolveExternalDeviceId(device);
+        if (!kind || !deviceId) continue;
+        const { agentStatus, connectivityObservedAt, lastSeenAt, stateChangedAt } = observeUniFiDeviceState(device, requestedAt);
+        const persisted = (connectivityObservedAt || lastSeenAt) && await observeMappedRmmDevice(knex, tenantId, {
+          provider: 'unifi',
+          integrationId,
+          externalScopeId: site.scopeKey,
+          externalDeviceId: deviceId,
+          agentStatus,
+          connectivityObservedAt,
+          lastSeenAt,
+        });
+        // Keep the condition grace clock on poll time. A device reading that
+        // contradicts newer asset evidence is uncertain for the alert too.
+        const observationIsCurrent = connectivityObservedAt && persisted && !persisted.conflictsWithCurrentStatus;
+        const evidence = !observationIsCurrent ? 'uncertain' : agentStatus === 'offline' ? 'failing' : 'healthy';
+        const failingSince = evidence === 'failing' ? stateChangedAt : null;
+        const label = device.name || device.model || deviceId;
+        const alertClass = kind === 'gateway' ? mapDeviceKindToNetworkType(kind, device.model) : kind;
+        observations.push({
+          scopeKey: site.scopeKey,
+          subjectKey: deviceId,
+          conditionKey: 'device_offline',
+          evidence,
+          observedAt: scopeObservationTimes[site.scopeKey],
+          failingSince,
+          event: {
+            tenantId,
+            integrationId,
+            provider: 'unifi',
+            externalDeviceId: deviceId,
+            conditionIdentity: 'device_offline',
+            activityType: UNIFI_OFFLINE_ACTIVITY_TYPE,
+            alertClass,
+            sourceType: 'unifi_device_state',
+            severity: evidence === 'healthy' ? 'none' : severityForKind(kind),
+            message: `${label} is ${evidence === 'failing' ? 'offline' : evidence === 'healthy' ? 'online' : 'in an uncertain state'}${site.siteName ? ` at ${site.siteName}` : ''}`,
+            deviceName: label,
+            externalOrganizationId: site.scopeKey,
+            raw: {
+              deviceId,
+              scopeKey: site.scopeKey,
+              state: device.state ?? null,
+              kind,
+            },
+          },
+        });
       }
     }
 

@@ -21,18 +21,106 @@ type ExternalMappingRow = {
   id: string;
   alga_entity_id: string;
   external_realm_id?: string | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 type ExistingAssetRow = {
   asset_id: string;
   asset_type: SupportedAssetType;
   client_id?: string | null;
+  agent_status?: string | null;
+  last_seen_at?: Date | string | null;
 };
 
-function parseIsoDate(value?: string | null): Date | null {
+function parseIsoDate(value?: Date | string | null): Date | null {
   if (!value) return null;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+type DeviceIdentity = Pick<NormalizedRmmExternalDeviceSnapshot,
+  'provider' | 'integrationId' | 'externalDeviceId' | 'externalScopeId'>;
+type DeviceConnectivity = Pick<NormalizedRmmExternalDeviceSnapshot,
+  'agentStatus' | 'lastSeenAt' | 'connectivityObservedAt'>;
+
+function exactAssetMapping(db: ReturnType<typeof tenantDb>, device: DeviceIdentity) {
+  return db.table('tenant_external_entity_mappings')
+    .where({
+      integration_type: device.provider,
+      alga_entity_type: 'asset',
+      external_entity_id: device.externalDeviceId,
+      external_realm_id: device.externalScopeId,
+    })
+    .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
+}
+
+function lockDeviceIntegration(db: ReturnType<typeof tenantDb>, device: DeviceIdentity) {
+  // One integration per tenant/provider. The row lock also serializes the
+  // first sync with observations that arrive before the asset mapping exists.
+  return db.table('rmm_integrations')
+    .where({ integration_id: device.integrationId, provider: device.provider })
+    .forUpdate()
+    .first('integration_id');
+}
+
+function orderedConnectivityPatch(
+  observation: DeviceConnectivity,
+  asset?: ExistingAssetRow | null,
+  metadata?: ExternalMappingRow['metadata'],
+) {
+  const patch: { agent_status?: string; last_seen_at?: Date } = {};
+  const observedAt = parseIsoDate(observation.connectivityObservedAt);
+  const previousValue = metadata?.connectivityObservedAt;
+  const previousAt = typeof previousValue === 'string' ? parseIsoDate(previousValue) : null;
+  let statusTime = previousAt?.toISOString();
+
+  // As in the condition lifecycle, an equal-time replay or conflict retains
+  // the committed status. A sighting has its own independent ordering.
+  if (observation.agentStatus && observedAt && (!previousAt || observedAt > previousAt)) {
+    patch.agent_status = observation.agentStatus;
+    statusTime = observedAt.toISOString();
+  }
+  const lastSeenAt = parseIsoDate(observation.lastSeenAt);
+  const previousSighting = parseIsoDate(asset?.last_seen_at);
+  if (lastSeenAt && (!previousSighting || lastSeenAt > previousSighting)) {
+    patch.last_seen_at = lastSeenAt;
+  }
+  return { patch, statusTime };
+}
+
+/** Observe a linked device without creating assets or stamping inventory sync. */
+export async function observeMappedRmmDevice(
+  knex: Knex,
+  tenant: string,
+  device: DeviceIdentity & DeviceConnectivity,
+): Promise<{ conflictsWithCurrentStatus: boolean }> {
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    if (!await lockDeviceIntegration(db, device)) {
+      throw new Error('RMM device observation does not match a configured integration');
+    }
+    const mapping = await exactAssetMapping(db, device);
+    if (!mapping) return { conflictsWithCurrentStatus: false };
+    const asset = await db.table('assets')
+      .where({ asset_id: mapping.alga_entity_id })
+      .forUpdate()
+      .first<ExistingAssetRow>('asset_id', 'agent_status', 'last_seen_at');
+    if (!asset) return { conflictsWithCurrentStatus: false };
+
+    const { patch, statusTime } = orderedConnectivityPatch(device, asset, mapping.metadata);
+    if (Object.keys(patch).length > 0) {
+      await db.table('assets').where({ asset_id: asset.asset_id }).update(patch);
+    }
+    if (patch.agent_status) {
+      await db.table('tenant_external_entity_mappings').where({ id: mapping.id })
+        .update({ metadata: { ...mapping.metadata, connectivityObservedAt: statusTime } });
+    }
+    return {
+      conflictsWithCurrentStatus: Boolean(
+        device.agentStatus && !patch.agent_status && asset.agent_status && device.agentStatus !== asset.agent_status
+      ),
+    };
+  });
 }
 
 function normalizeAssetType(assetType: NormalizedRmmDeviceType): SupportedAssetType {
@@ -229,6 +317,7 @@ async function markMappedAssetDeleted(
     externalDeviceId: string;
     externalScopeId: string;
     metadata?: Record<string, unknown>;
+    preserveConnectivity?: boolean;
   }
 ): Promise<NormalizedRmmIngestionResult> {
   const now = new Date().toISOString();
@@ -240,7 +329,7 @@ async function markMappedAssetDeleted(
       // FR-B6: a deleted/tombstoned device is retired; connectivity lives in
       // agent_status.
       status: 'retired',
-      agent_status: 'offline',
+      ...(args.preserveConnectivity ? {} : { agent_status: 'offline' }),
       last_rmm_sync_at: trx.fn.now(),
       updated_at: now,
     });
@@ -274,17 +363,14 @@ export async function ingestNormalizedRmmDeviceSnapshot(
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
+    const ordered = snapshot.connectivityObservedAt !== undefined;
+    if (ordered && !await lockDeviceIntegration(db, snapshot)) {
+      throw new Error('RMM device snapshot does not match a configured integration');
+    }
 
-    const exactMapping = await db.table('tenant_external_entity_mappings')
-      .where({
-        integration_type: snapshot.provider,
-        alga_entity_type: 'asset',
-        external_entity_id: snapshot.externalDeviceId,
-        external_realm_id: snapshot.externalScopeId,
-      })
-      .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
+    const exactMapping = await exactAssetMapping(db, snapshot);
 
-    const anyRealmMapping = exactMapping
+    const anyRealmMapping = exactMapping || ordered
       ? null
       : await db.table('tenant_external_entity_mappings')
           .where({
@@ -312,7 +398,8 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         assetId: String(existingMapping.alga_entity_id),
         externalDeviceId: snapshot.externalDeviceId,
         externalScopeId: snapshot.externalScopeId,
-        metadata: snapshot.metadata,
+        metadata: ordered ? { ...existingMapping.metadata, ...snapshot.metadata } : snapshot.metadata,
+        preserveConnectivity: ordered,
       });
     }
 
@@ -320,22 +407,23 @@ export async function ingestNormalizedRmmDeviceSnapshot(
     let mappingId: string | null = null;
 
     if (existingMapping?.alga_entity_id) {
-      existingAsset = await db.table('assets')
-        .where({ asset_id: existingMapping.alga_entity_id })
-        .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id');
+      const assets = db.table('assets').where({ asset_id: existingMapping.alga_entity_id });
+      if (ordered) assets.forUpdate();
+      existingAsset = await assets.first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'agent_status', 'last_seen_at');
       mappingId = existingMapping.id;
     }
 
     if (!existingAsset) {
-      existingAsset = await db.table('assets')
+      const assets = db.table('assets')
         .where({
           rmm_provider: snapshot.provider,
           rmm_device_id: snapshot.externalDeviceId,
-        })
-        .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id');
+        });
+      if (ordered) assets.where({ rmm_organization_id: snapshot.externalScopeId }).forUpdate();
+      existingAsset = await assets.first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'agent_status', 'last_seen_at');
     }
 
-    if (!mappingId && existingAsset?.asset_id) {
+    if (!ordered && !mappingId && existingAsset?.asset_id) {
       const assetScopedMapping = await db.table('tenant_external_entity_mappings')
         .where({
           integration_type: snapshot.provider,
@@ -360,6 +448,14 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       : null;
     const assetStatus = snapshotStatus ?? (snapshot.lifecycleState === 'offline' ? 'inactive' : 'active');
     const agentStatus = snapshot.agentStatus ?? (snapshot.lifecycleState === 'offline' ? 'offline' : 'online');
+    const connectivity = ordered
+      ? orderedConnectivityPatch(snapshot, existingAsset, existingMapping?.metadata)
+      : null;
+    const connectivityPatch = connectivity?.patch ?? { agent_status: agentStatus, last_seen_at: lastSeenAt };
+    const mappingMetadata = {
+      ...snapshot.metadata,
+      ...(connectivity?.statusTime ? { connectivityObservedAt: connectivity.statusTime } : {}),
+    };
     const scopeMapping = await loadScopeMapping(trx, {
       tenant,
       integrationId: snapshot.integrationId,
@@ -382,8 +478,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         rmm_provider: snapshot.provider,
         rmm_device_id: snapshot.externalDeviceId,
         rmm_organization_id: snapshot.externalScopeId,
-        agent_status: agentStatus,
-        last_seen_at: lastSeenAt,
+        ...connectivityPatch,
         last_rmm_sync_at: trx.fn.now(),
         ...buildHardwareIdentityPatch(snapshot),
         ...buildWarrantyPatch(snapshot),
@@ -428,7 +523,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             external_realm_id: snapshot.externalScopeId,
             sync_status: 'synced',
             last_synced_at: trx.fn.now(),
-            metadata: snapshot.metadata ?? {},
+            metadata: mappingMetadata,
           });
       } else {
         await db.table('tenant_external_entity_mappings').insert({
@@ -440,7 +535,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           external_realm_id: snapshot.externalScopeId,
           sync_status: 'synced',
           last_synced_at: trx.fn.now(),
-          metadata: snapshot.metadata ?? {},
+          metadata: mappingMetadata,
         });
       }
 
@@ -477,8 +572,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         rmm_provider: snapshot.provider,
         rmm_device_id: snapshot.externalDeviceId,
         rmm_organization_id: snapshot.externalScopeId,
-        agent_status: agentStatus,
-        last_seen_at: lastSeenAt,
+        ...connectivityPatch,
         last_rmm_sync_at: now,
         ...buildHardwareIdentityPatch(snapshot),
         ...buildWarrantyPatch(snapshot),
@@ -515,7 +609,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       external_realm_id: snapshot.externalScopeId,
       sync_status: 'synced',
       last_synced_at: trx.fn.now(),
-      metadata: snapshot.metadata ?? {},
+      metadata: mappingMetadata,
       created_at: now,
       updated_at: now,
     });

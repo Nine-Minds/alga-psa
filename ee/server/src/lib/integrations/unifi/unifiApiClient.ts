@@ -94,8 +94,9 @@ export interface UniFiDevice {
   firmwareUpdatable: boolean | null;
   features: string[];
   uplinkDeviceId: string | null;
-  /** ISO timestamp of the last state change / last seen, when the API exposes one. */
-  stateChangedAt: string | null;
+  /** Optional provider timestamps. The mapper validates their format and meaning. */
+  stateChangedAt: unknown;
+  lastSeenAt?: unknown;
   raw: Record<string, unknown>;
 }
 
@@ -475,8 +476,8 @@ export function parseDevice(row: Record<string, unknown>): UniFiDevice {
     firmwareUpdatable: typeof row.firmwareUpdatable === 'boolean' ? row.firmwareUpdatable : null,
     features,
     uplinkDeviceId: asString(uplink.deviceId),
-    stateChangedAt:
-      asString(row.lastStateChangeAt) ?? asString(row.stateChangedAt) ?? asString(row.lastSeenAt) ?? asString(row.lastSeen),
+    stateChangedAt: row.lastStateChangeAt ?? row.stateChangedAt ?? null,
+    lastSeenAt: row.lastSeenAt ?? row.lastSeen ?? null,
     raw: row,
   };
 }

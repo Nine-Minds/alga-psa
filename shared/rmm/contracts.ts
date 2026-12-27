@@ -80,6 +80,11 @@ export interface NormalizedRmmExternalDeviceSnapshot {
   assetTag?: string | null;
   agentStatus?: RmmAgentStatus | null;
   lastSeenAt?: string | null;
+  /**
+   * Opt in to ordered connectivity and exact-scope asset identity. Null
+   * means the snapshot carries no ordered status evidence.
+   */
+  connectivityObservedAt?: string | null;
   extension?: NormalizedRmmDeviceExtensionSnapshot;
   metadata?: Record<string, unknown>;
 }

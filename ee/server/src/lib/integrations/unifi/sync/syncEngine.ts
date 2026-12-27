@@ -29,6 +29,7 @@ export interface UniFiSyncDeps {
   ingest?: typeof ingestNormalizedRmmDeviceSnapshot;
   upsertFact?: typeof upsertAssetFact;
   publishEvent?: (event: Record<string, unknown>) => Promise<void>;
+  now?: () => Date;
 }
 
 export interface UniFiSyncArgs {
@@ -358,6 +359,7 @@ async function tombstoneMissingDevices(
         externalDeviceId: externalId,
         externalScopeId: args.scopeKey,
         lifecycleState: 'tombstoned',
+        connectivityObservedAt: null,
         assetType: 'network_device',
         displayName: externalId,
       },
@@ -411,6 +413,7 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
 
     for (const site of sites) {
       let listed: UniFiDevice[];
+      const requestedAt = deps.now?.() ?? new Date();
       try {
         listed = await deps.client.listDevices(site);
       } catch (error) {
@@ -429,6 +432,7 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
           device,
           scopeKey: site.scopeKey,
           siteName: site.siteName,
+          requestedAt,
         });
         if (!snapshot) {
           skipped += 1;
@@ -554,12 +558,14 @@ export async function runUniFiDeviceSync(
     return { externalDeviceId: args.deviceId, action: 'skipped', error: 'UniFi site is not mapped to a client' };
   }
 
+  const requestedAt = deps.now?.() ?? new Date();
   const device = await deps.client.getDevice(site, args.deviceId);
   const snapshot = mapUniFiDeviceToSnapshot({
     integrationId: args.integrationId,
     device: { ...device, id: device.id ?? resolveExternalDeviceId({ id: args.deviceId, macAddress: device.macAddress }) },
     scopeKey: site.scopeKey,
     siteName: site.siteName,
+    requestedAt,
   });
   if (!snapshot) {
     return { externalDeviceId: args.deviceId, action: 'skipped', error: 'Device is not an adopted gateway, switch or access point' };

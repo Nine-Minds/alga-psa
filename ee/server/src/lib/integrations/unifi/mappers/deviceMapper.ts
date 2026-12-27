@@ -11,6 +11,7 @@ import type {
   NormalizedRmmNetworkDeviceType,
 } from '@alga-psa/shared/rmm/contracts';
 import type { RmmAlertSeverity } from '../../../../interfaces/rmm.interfaces';
+import { Temporal } from '@js-temporal/polyfill';
 import type { UniFiDevice } from '../unifiApiClient';
 
 const PROVIDER = 'unifi' as const;
@@ -42,6 +43,47 @@ export function classifyUniFiState(state: string | null | undefined): UniFiState
   if (OFFLINE_STATES.has(value)) return 'offline';
   if (TRANSITIONAL_STATES.has(value)) return 'transitional';
   return 'unknown';
+}
+
+function parseProviderTime(value: unknown, requestedAt: Date): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    return null;
+  }
+  try {
+    const instant = Temporal.Instant.from(value);
+    const time = instant.epochMilliseconds;
+    return time > 0 && time <= requestedAt.getTime() ? new Date(time).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function observeUniFiDeviceState(device: UniFiDevice, requestedAt: Date) {
+  const state = classifyUniFiState(device.state);
+  const agentStatus = state === 'online' || state === 'offline' ? state : null;
+  const stateChangedAt = parseProviderTime(device.stateChangedAt, requestedAt);
+  const providerSighting = parseProviderTime(device.lastSeenAt, requestedAt);
+  const polledAt = requestedAt.toISOString();
+
+  // Adopted-device list/detail return current state, often without timestamps.
+  // Use request start as the conservative observation time for those reads.
+  // An invalid transition time cannot order a status change.
+  const stateObservationTime = device.stateChangedAt == null ? polledAt : stateChangedAt;
+  let connectivityObservedAt = agentStatus ? stateObservationTime : null;
+  let lastSeenAt: string | null = null;
+  if (agentStatus === 'online') {
+    // Prefer the provider check-in time, using a transition to ONLINE when
+    // no reliable check-in was supplied.
+    lastSeenAt = providerSighting ?? stateChangedAt;
+    if (device.lastSeenAt == null && device.stateChangedAt == null) lastSeenAt = polledAt;
+    // A newer confirmed check-in also orders this ONLINE observation. Both
+    // timestamps are normalized to UTC, so lexical order is chronological.
+    if (connectivityObservedAt && lastSeenAt && lastSeenAt > connectivityObservedAt) {
+      connectivityObservedAt = lastSeenAt;
+    }
+  }
+
+  return { state, agentStatus, connectivityObservedAt, lastSeenAt, stateChangedAt };
 }
 
 /** Returns null for models that are not gateways/switches/APs (e.g. protect/access hardware). */
@@ -89,6 +131,7 @@ export function mapUniFiDeviceToSnapshot(args: {
   integrationId: string;
   device: UniFiDevice;
   scopeKey: string;
+  requestedAt: Date;
   siteName?: string | null;
 }): NormalizedRmmExternalDeviceSnapshot | null {
   const { device } = args;
@@ -96,9 +139,9 @@ export function mapUniFiDeviceToSnapshot(args: {
   const externalDeviceId = resolveExternalDeviceId(device);
   if (!kind || !externalDeviceId) return null;
 
-  const stateClass = classifyUniFiState(device.state);
-  if (stateClass === 'not_adopted') return null;
-  const isOffline = stateClass === 'offline';
+  const { state, agentStatus, lastSeenAt, connectivityObservedAt } = observeUniFiDeviceState(device, args.requestedAt);
+  if (state === 'not_adopted') return null;
+  const isOffline = state === 'offline';
   const mac = normalizeMac(device.macAddress);
   const networkType = mapDeviceKindToNetworkType(kind, device.model);
 
@@ -114,8 +157,9 @@ export function mapUniFiDeviceToSnapshot(args: {
     status: isOffline ? 'inactive' : 'active',
     location: args.siteName ?? null,
     assetTag: `unifi:${externalDeviceId}`,
-    agentStatus: isOffline ? 'offline' : stateClass === 'online' ? 'online' : null,
-    lastSeenAt: device.stateChangedAt && !isOffline ? device.stateChangedAt : null,
+    agentStatus,
+    lastSeenAt,
+    connectivityObservedAt,
     extension: {
       lanIp: device.ipAddress ?? null,
       networkDevice: {

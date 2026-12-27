@@ -5,6 +5,7 @@ import {
   mapDeviceKindToNetworkType,
   mapUniFiDeviceToSnapshot,
   normalizeMac,
+  observeUniFiDeviceState,
   resolveExternalDeviceId,
   severityForKind,
 } from '../../../lib/integrations/unifi/mappers/deviceMapper';
@@ -28,6 +29,8 @@ function device(overrides: Partial<UniFiDevice> = {}): UniFiDevice {
     ...overrides,
   } as UniFiDevice;
 }
+
+const requestedAt = new Date('2026-12-20T12:00:00Z');
 
 describe('unifi device mapper', () => {
   it('normalizes MACs to lowercase colon-separated, rejecting malformed input', () => {
@@ -64,7 +67,7 @@ describe('unifi device mapper', () => {
   });
 
   it('maps an online switch into a network_device snapshot', () => {
-    const snap = mapUniFiDeviceToSnapshot({ integrationId: 'int-1', device: device(), scopeKey: 'h:s', siteName: 'HQ' })!;
+    const snap = mapUniFiDeviceToSnapshot({ integrationId: 'int-1', device: device(), scopeKey: 'h:s', requestedAt, siteName: 'HQ' })!;
     expect(snap.assetType).toBe('network_device');
     expect(snap.externalDeviceId).toBe('dev-1');
     expect(snap.externalScopeId).toBe('h:s');
@@ -74,11 +77,34 @@ describe('unifi device mapper', () => {
   });
 
   it('marks offline devices offline and skips pending-adoption and unsupported hardware', () => {
-    const off = mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ state: 'OFFLINE' }), scopeKey: 'h:s' })!;
+    const off = mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ state: 'OFFLINE' }), scopeKey: 'h:s', requestedAt })!;
     expect(off.lifecycleState).toBe('offline');
     expect(off.agentStatus).toBe('offline');
-    expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ state: 'PENDING_ADOPTION' }), scopeKey: 'h:s' })).toBeNull();
-    expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ model: 'UP-Sense', features: [] }), scopeKey: 'h:s' })).toBeNull();
-    expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ id: null, macAddress: null }), scopeKey: 'h:s' })).toBeNull();
+    expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ state: 'PENDING_ADOPTION' }), scopeKey: 'h:s', requestedAt })).toBeNull();
+    expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ model: 'UP-Sense', features: [] }), scopeKey: 'h:s', requestedAt })).toBeNull();
+    expect(mapUniFiDeviceToSnapshot({ integrationId: 'i', device: device({ id: null, macAddress: null }), scopeKey: 'h:s', requestedAt })).toBeNull();
+  });
+
+  it('uses a trustworthy sighting separately from an untimestamped state observation', () => {
+    expect(observeUniFiDeviceState(device({ lastSeenAt: '2026-12-20T10:30:00+01:00' }), requestedAt))
+      .toMatchObject({
+        agentStatus: 'online',
+        lastSeenAt: '2026-12-20T09:30:00.000Z',
+        connectivityObservedAt: requestedAt.toISOString(),
+      });
+    expect(observeUniFiDeviceState(device({
+      lastSeenAt: '2026-12-20T11:45:00Z',
+      stateChangedAt: '2026-12-20T10:00:00Z',
+    }), requestedAt)).toMatchObject({
+      lastSeenAt: '2026-12-20T11:45:00.000Z',
+      connectivityObservedAt: '2026-12-20T11:45:00.000Z',
+    });
+    expect(observeUniFiDeviceState(device({
+      state: 'OFFLINE',
+      lastSeenAt: '2026-12-20T10:00:00Z',
+    }), requestedAt)).toMatchObject({
+      lastSeenAt: null,
+      connectivityObservedAt: requestedAt.toISOString(),
+    });
   });
 });

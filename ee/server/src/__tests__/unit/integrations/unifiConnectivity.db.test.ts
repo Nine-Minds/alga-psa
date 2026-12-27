@@ -1,0 +1,282 @@
+import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestDbConnection } from '../../../../../../server/test-utils/dbConfig';
+import { createTenant } from '../../../../../../shared/workflow/runtime/actions/__tests__/_dbTestUtils';
+import {
+  processRmmAlertEvent,
+  registerRmmAlertFetcher,
+  runRmmAlertReconciliation,
+} from '@alga-psa/shared/rmm/alerts';
+import { ingestNormalizedRmmDeviceSnapshot, observeMappedRmmDevice } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
+import { createUniFiAlertFetcher } from '../../../lib/integrations/unifi/alerts/reconciliationFetcher';
+import { runUniFiDeviceSync, runUniFiFullSync } from '../../../lib/integrations/unifi/sync/syncEngine';
+import { parseDevice, type UniFiClientSurface } from '../../../lib/integrations/unifi/unifiApiClient';
+
+const scopeKey = 'console:site';
+const deviceId = 'shared-device-id';
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 12, minute));
+const iso = (minute: number) => at(minute).toISOString();
+const device = (state: string, fields: Record<string, unknown> = {}) =>
+  parseDevice({ id: deviceId, model: 'USW-Pro', state, ...fields });
+
+let db: Knex;
+
+beforeAll(async () => {
+  db = await createTestDbConnection({ recreate: false });
+});
+
+afterAll(async () => {
+  await db?.destroy();
+});
+
+async function fixture(site = scopeKey) {
+  const tenant = await createTenant(db, 'UniFi connectivity');
+  const clientId = randomUUID();
+  const integrationId = randomUUID();
+  await db('clients').insert({ tenant, client_id: clientId, client_name: 'UniFi client', billing_cycle: 'monthly' });
+  await db('rmm_integrations').insert({
+    tenant,
+    integration_id: integrationId,
+    provider: 'unifi',
+    is_active: true,
+    settings: { offlineGraceMinutes: 0 },
+  });
+  await db('rmm_organization_mappings').insert({
+    tenant,
+    integration_id: integrationId,
+    external_organization_id: site,
+    client_id: clientId,
+  });
+  return { tenant, integrationId, site };
+}
+
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+function syncInput(
+  reading: ReturnType<typeof device>,
+  minute: number,
+  listDevices = async () => [reading],
+) {
+  const client: UniFiClientSurface = {
+    testConnection: async () => undefined,
+    listConsoles: async () => [],
+    listSites: async () => ({ sites: [], failures: [] }),
+    listSitesForHost: async () => [],
+    listDevices,
+    getDevice: async () => reading,
+  };
+  return { knex: db, client, now: () => at(minute), publishEvent: async () => undefined };
+}
+
+async function reconcile(
+  target: Fixture,
+  reading: ReturnType<typeof device>,
+  minute: number,
+  listDevices = async () => [reading],
+) {
+  registerRmmAlertFetcher('unifi', createUniFiAlertFetcher({
+    getKnex: async () => db,
+    createClient: async () => ({ listDevices }),
+    now: () => at(minute),
+  }));
+  return runRmmAlertReconciliation(
+    { knex: db },
+    { tenantId: target.tenant, integrationId: target.integrationId, provider: 'unifi' },
+  );
+}
+
+function asset(target: Fixture, site = target.site) {
+  return db('assets').where({
+    tenant: target.tenant,
+    rmm_provider: 'unifi',
+    rmm_device_id: deviceId,
+    rmm_organization_id: site,
+  }).first();
+}
+
+async function expectConnectivity(target: Fixture, state: string | null, minute: number | null) {
+  const row = await asset(target);
+  expect(row.agent_status).toBe(state);
+  expect(row.last_seen_at?.toISOString() ?? null).toBe(minute === null ? null : iso(minute));
+}
+
+describe('UniFi connectivity persistence', () => {
+  it('shares ordering across full sync, recovery, and the durable alert pipeline', async () => {
+    const target = await fixture();
+    const initial = await runUniFiFullSync(target, syncInput(device('ONLINE', { lastSeenAt: iso(0) }), 1));
+    expect(initial.items_created).toBe(1);
+    await expectConnectivity(target, 'online', 0);
+
+    const current = device('ONLINE', { lastSeenAt: iso(2) });
+    const single = await runUniFiDeviceSync({ ...target, scopeKey, deviceId }, syncInput(current, 2));
+    expect(single.assetId).toBe((await asset(target)).asset_id);
+    await expectConnectivity(target, 'online', 2);
+    const syncTime = (await asset(target)).last_rmm_sync_at;
+
+    const outage = device('OFFLINE', { lastStateChangeAt: iso(3) });
+    expect((await reconcile(target, outage, 3)).ingested).toBe(1);
+    await expectConnectivity(target, 'offline', 2);
+    const alert = await db('rmm_alerts').where({ tenant: target.tenant, status: 'active' }).first();
+    expect(alert.asset_id).toBe(single.assetId);
+    expect((await asset(target)).last_rmm_sync_at).toEqual(syncTime);
+    expect((await reconcile(target, outage, 3)).ingested).toBe(0);
+
+    // Both a stale request and an equal-time conflicting response retain Offline.
+    await runUniFiFullSync(target, syncInput(current, 2));
+    await runUniFiFullSync(target, syncInput(device('ONLINE', { lastStateChangeAt: iso(3), lastSeenAt: iso(2) }), 4));
+    await expectConnectivity(target, 'offline', 2);
+
+    expect((await reconcile(target, device('ONLINE'), 5)).resolved).toBe(1);
+    await expectConnectivity(target, 'online', 5);
+
+    // A later reconciliation can carry an older provider state transition.
+    expect((await reconcile(target, outage, 6)).ingested).toBe(0);
+    await expectConnectivity(target, 'online', 5);
+
+    // Other alert classes use the same pipeline without writing connectivity.
+    await processRmmAlertEvent({ knex: db }, {
+      tenantId: target.tenant,
+      integrationId: target.integrationId,
+      provider: 'unifi',
+      externalDeviceId: deviceId,
+      externalOrganizationId: scopeKey,
+      externalAlertId: 'firmware',
+      activityType: 'FIRMWARE',
+      alertClass: 'firmware',
+      severity: 'moderate',
+      occurredAt: iso(7),
+      kind: 'triggered',
+      raw: {},
+    });
+    const unrelated = await db('rmm_alerts').where({ tenant: target.tenant, external_alert_id: 'firmware' }).first();
+    expect(unrelated.asset_id).toBe(single.assetId);
+    await expectConnectivity(target, 'online', 5);
+  });
+
+  it('keeps uncertainty, invalid provider times and failed reads from creating evidence', async () => {
+    const target = await fixture();
+    await runUniFiFullSync(target, syncInput(device('UPDATING'), 1));
+    await expectConnectivity(target, null, null);
+    await runUniFiFullSync(target, syncInput(device('ONLINE', {
+      lastSeenAt: '2026-02-30T00:00:00Z',
+      lastStateChangeAt: '2026-12-20T12:00:00',
+    }), 2));
+    await expectConnectivity(target, null, null);
+
+    await reconcile(target, device('ONLINE'), 3);
+    await expectConnectivity(target, 'online', 3);
+    await reconcile(target, device('OFFLINE', { lastStateChangeAt: iso(10) }), 4);
+    await reconcile(target, device('OFFLINE'), 5, async () => { throw new Error('unavailable'); });
+    await runUniFiFullSync(target, syncInput(device('OFFLINE'), 6, async () => { throw new Error('unavailable'); }));
+    await expectConnectivity(target, 'online', 3);
+  });
+
+  it('keeps identical device IDs scoped to their tenant, integration and site', async () => {
+    const target = await fixture();
+    const other = await fixture();
+    const otherSite = 'other-console:site';
+    const mapped = await db('rmm_organization_mappings').where({ tenant: target.tenant }).first();
+    await db('rmm_organization_mappings').insert({
+      tenant: target.tenant,
+      integration_id: target.integrationId,
+      external_organization_id: otherSite,
+      client_id: mapped.client_id,
+    });
+    const otherIntegrationId = randomUUID();
+    await db('rmm_integrations').insert({
+      tenant: target.tenant,
+      integration_id: otherIntegrationId,
+      provider: 'ninjaone',
+    });
+    const otherProviderAsset = await ingestNormalizedRmmDeviceSnapshot({
+      tenant: target.tenant,
+      knex: db,
+      resolvedClientId: mapped.client_id,
+      snapshot: {
+        provider: 'ninjaone',
+        integrationId: otherIntegrationId,
+        externalDeviceId: deviceId,
+        externalScopeId: scopeKey,
+        lifecycleState: 'active',
+        assetType: 'workstation',
+        displayName: 'Other integration',
+        lastSeenAt: iso(0),
+      },
+    });
+    for (const owner of [target, other]) {
+      await runUniFiFullSync(owner, syncInput(device('ONLINE'), 1));
+    }
+    expect((await asset(target, otherSite)).asset_id).not.toBe((await asset(target)).asset_id);
+
+    // A valid integration ID from another tenant cannot authorize the write.
+    await expect(observeMappedRmmDevice(db, target.tenant, {
+      provider: 'unifi',
+      integrationId: other.integrationId,
+      externalDeviceId: deviceId,
+      externalScopeId: scopeKey,
+      agentStatus: 'offline',
+      connectivityObservedAt: iso(2),
+    })).rejects.toThrow('does not match a configured integration');
+    await expectConnectivity(target, 'online', 1);
+
+    registerRmmAlertFetcher('unifi', createUniFiAlertFetcher({
+      getKnex: async () => db,
+      createClient: async () => ({
+        listDevices: async ({ hostId }) => hostId === 'other-console' ? [device('OFFLINE')] : [],
+      }),
+      now: () => at(3),
+    }));
+    await runRmmAlertReconciliation(
+      { knex: db },
+      { tenantId: target.tenant, integrationId: target.integrationId, provider: 'unifi' },
+    );
+    await expectConnectivity(target, 'online', 1);
+    await expectConnectivity(other, 'online', 1);
+    const offlineAsset = await asset(target, otherSite);
+    expect(offlineAsset.agent_status).toBe('offline');
+    expect(offlineAsset.last_seen_at.toISOString()).toBe(iso(1));
+    const alert = await db('rmm_alerts').where({ tenant: target.tenant, status: 'active' }).first();
+    expect(alert.asset_id).toBe(offlineAsset.asset_id);
+    const otherIntegrationAsset = await db('assets')
+      .where({ tenant: target.tenant, asset_id: otherProviderAsset.assetId }).first();
+    expect(otherIntegrationAsset.agent_status).toBe('online');
+    expect(otherIntegrationAsset.last_seen_at.toISOString()).toBe(iso(0));
+  });
+
+  it('serializes a slow older sync against a newer reconciliation write', async () => {
+    const target = await fixture();
+    await runUniFiFullSync(target, syncInput(device('ONLINE'), 1));
+
+    let markStarted!: () => void;
+    let finishListing!: (value: ReturnType<typeof device>[]) => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const listing = new Promise<ReturnType<typeof device>[]>((resolve) => { finishListing = resolve; });
+    const reading = device('ONLINE', { lastSeenAt: iso(0) });
+    const olderSync = runUniFiFullSync(target, syncInput(reading, 2, () => {
+      markStarted();
+      return listing;
+    }));
+
+    try {
+      await started;
+      await reconcile(target, device('OFFLINE'), 3);
+    } finally {
+      finishListing([reading]);
+      await olderSync;
+    }
+    await expectConnectivity(target, 'offline', 1);
+  });
+
+  it('serializes concurrent first syncs and keeps the newer status and older positive sighting', async () => {
+    const target = await fixture();
+    const syncTarget = { ...target, scopeKey, deviceId };
+    const results = await Promise.all([
+      runUniFiDeviceSync(syncTarget, syncInput(device('OFFLINE'), 2)),
+      runUniFiDeviceSync(syncTarget, syncInput(device('ONLINE'), 1)),
+    ]);
+    expect(results.map(({ action }) => action).sort()).toEqual(['created', 'updated']);
+    expect(results[0].assetId).toBe(results[1].assetId);
+    await expectConnectivity(target, 'offline', 1);
+  });
+});
