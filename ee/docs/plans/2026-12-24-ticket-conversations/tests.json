@@ -76,7 +76,7 @@
   {
     "id": "T009",
     "description": "Migrated database: a named post leaves response state, SLA, first response, status and bundles unchanged and sends no external email",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F017",
       "F018"
