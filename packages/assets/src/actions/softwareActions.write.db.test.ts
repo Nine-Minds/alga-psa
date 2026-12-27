@@ -182,7 +182,10 @@ it('preserves a migrated installation when Add repeats its identity and installs
       getMigration: async migration => require(`../../../../server/migrations/${migration}`),
     },
   });
-  const { cutoverSoftwareInstallations } = require('../../../../server/migrations/utils/softwareInstallationCutover.cjs');
+  // Load the server-side cutover at test runtime, as with the PUT route below.
+  const { cutoverSoftwareInstallations } = await vi.importActual<{
+    cutoverSoftwareInstallations: (connection: Knex) => Promise<void>;
+  }>('../../../../server/migrations/utils/softwareInstallationCutover.cjs');
 
   let created = false;
   try {
