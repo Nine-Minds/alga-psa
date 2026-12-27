@@ -39,12 +39,14 @@ export interface AutoCloseTicketsJobData extends Record<string, unknown> {
 
 /**
  * Audit events written by the engine itself must not count as ticket activity,
- * or every warning would push back the close it warned about.
+ * or every warning would push back the close it warned about. Neither does the
+ * record of an email round: the change that caused it is already counted.
  */
 const NON_ACTIVITY_AUDIT_EVENTS = [
   TICKET_ACTIVITY_EVENT.AUTO_CLOSE_WARNING_SENT,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_BYPASSED,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_OVERRIDDEN,
+  TICKET_ACTIVITY_EVENT.CONTACT_GROUP_NOTIFIED,
 ];
 
 /**

@@ -226,6 +226,21 @@ describe('auto-close engine', () => {
     expect(initialScheduled).toBeGreaterThan(Date.now());
     expect(initialScheduled).toBeLessThan(Date.now() + 3 * DAY_MS);
 
+    // The record of an email round to the contact group is not activity
+    await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+      tenant: fixture.tenantId,
+      ticket_id: ticketId,
+      event_type: 'TICKET_CONTACT_GROUP_NOTIFIED',
+      entity_type: 'ticket',
+      actor_type: 'system',
+      source: 'system',
+      occurred_at: db.fn.now(),
+      changes: '{}',
+      details: '{}',
+    });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBe(initialScheduled);
+
     // New activity (a fresh audit row) pushes the schedule back
     await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
       tenant: fixture.tenantId,

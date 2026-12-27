@@ -2644,6 +2644,8 @@ export const getTicketChangeCounts = withAuth(async (
       const activityRows = await tenantDb(trx, tenant).table('ticket_audit_logs')
         .where('occurred_at', '>', new Date(recoverySince))
         .andWhere('occurred_at', '<=', new Date(asOf))
+        // Follows a change that is counted itself, and would show it to its own author as someone else's.
+        .whereNot('event_type', TICKET_ACTIVITY_EVENT.CONTACT_GROUP_NOTIFIED)
         .select('ticket_id', 'actor_user_id', 'occurred_at');
       const historyByTicket = new Map<string, Array<{ actorUserId: string | null; occurredAt: Date | string }>>();
       const appendHistory = (ticketId: string, entry: { actorUserId: string | null; occurredAt: Date | string }) => {

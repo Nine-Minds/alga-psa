@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} heeft {{reference}} gekoppeld",
       "externalLinkUpdated": "{{actor}} heeft de koppeling met {{reference}} bijgewerkt",
       "externalLinkRemoved": "{{actor}} heeft {{reference}} ontkoppeld",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Contactgroep {{group}} op de hoogte gebracht: {{count}} lid",
+      "contactGroupNotified_few": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
+      "contactGroupNotified_many": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
+      "contactGroupNotified_other": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
+      "contactGroupNotifiedPartly_one": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} lid",
+      "contactGroupNotifiedPartly_few": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} leden",
+      "contactGroupNotifiedPartly_many": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} leden",
+      "contactGroupNotifiedPartly_other": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} leden",
+      "contactGroupNotifiedNobody": "Niemand in contactgroep {{group}} is op de hoogte gebracht: geen enkel actief lid heeft een e-mailadres"
     },
     "comment": {
       "added": "Opmerking toegevoegd",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",
-        "bundleStatusPropagated": "Bundelstatus doorgevoerd"
+        "bundleStatusPropagated": "Bundelstatus doorgevoerd",
+        "contactGroupNotified": "Contactgroep op de hoogte gebracht"
       },
       "sources": {
         "all": "Alle bronnen",

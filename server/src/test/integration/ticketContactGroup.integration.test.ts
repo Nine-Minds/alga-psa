@@ -48,7 +48,7 @@ import { tenantDb } from '@alga-psa/db';
 import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { addTicket, getTicketById, updateTicket } from '@alga-psa/tickets/actions/ticketActions';
-import { fetchBundleChildrenForMaster, getConsolidatedTicketData, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { fetchBundleChildrenForMaster, getConsolidatedTicketData, getTicketChangeCounts, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { exportTicketsToCSV } from '@alga-psa/tickets/actions/ticketExportActions';
 import { listTicketContactGroupOptions } from '@alga-psa/tickets/actions/clientLookupActions';
 import { TicketService } from '../../lib/api/services/TicketService';
@@ -246,6 +246,24 @@ describe('ticket contact group (migrated database)', () => {
         }
       }
     );
+
+    it('an email round to the group does not mark the ticket as changed in the list', async () => {
+      const ticketId = await addSharedTicket();
+      const past = new Date(Date.now() - 60 * 60_000);
+      await table('tickets').where({ ticket_id: ticketId }).update({ updated_at: past });
+      await table('ticket_audit_logs').where({ ticket_id: ticketId }).update({ occurred_at: past });
+      const changed = async () => ((await getTicketChangeCounts({ boardFilterState: 'all' } as any, [ticketId], Date.now() - 30 * 60_000)) as any).loadedChanged;
+      const log = (event_type: string) => table('ticket_audit_logs').insert({
+        tenant: ref.tenant, ticket_id: ticketId, event_type, entity_type: 'ticket', actor_type: 'system', source: 'system',
+        occurred_at: new Date(Date.now() - 60_000), changes: '{}', details: '{}',
+      });
+      await log('TICKET_CONTACT_GROUP_NOTIFIED');
+      expect(await changed()).toEqual([false]);
+      await log('TICKET_CLOSED');
+      expect(await changed()).toEqual([true]);
+      // Later cases count the tickets that carry a group.
+      await table('tickets').where({ ticket_id: ticketId }).update({ contact_group_id: null });
+    });
 
     it('offers the client’s groups with members, and counts only portal users who cannot open the board', async () => {
       const portalUser = await createUser(db, ref.tenant, { user_type: 'client', first_name: 'Ann', last_name: 'Portal' });

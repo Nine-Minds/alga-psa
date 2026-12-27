@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} ha collegato {{reference}}",
       "externalLinkUpdated": "{{actor}} ha aggiornato il collegamento a {{reference}}",
       "externalLinkRemoved": "{{actor}} ha rimosso il collegamento a {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Gruppo di contatti {{group}} avvisato: {{count}} membro",
+      "contactGroupNotified_few": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
+      "contactGroupNotified_many": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
+      "contactGroupNotified_other": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
+      "contactGroupNotifiedPartly_one": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membro",
+      "contactGroupNotifiedPartly_few": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membri",
+      "contactGroupNotifiedPartly_many": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membri",
+      "contactGroupNotifiedPartly_other": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membri",
+      "contactGroupNotifiedNobody": "Nessuno nel gruppo di contatti {{group}} è stato avvisato: nessun membro attivo ha un indirizzo e-mail"
     },
     "comment": {
       "added": "Commento aggiunto",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
-        "bundleStatusPropagated": "Stato del gruppo propagato"
+        "bundleStatusPropagated": "Stato del gruppo propagato",
+        "contactGroupNotified": "Gruppo di contatti avvisato"
       },
       "sources": {
         "all": "Tutte le origini",

@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} linked {{reference}}",
       "externalLinkUpdated": "{{actor}} updated the {{reference}} link",
       "externalLinkRemoved": "{{actor}} unlinked {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Contact group {{group}} notified: {{count}} member",
+      "contactGroupNotified_few": "Contact group {{group}} notified: {{count}} members",
+      "contactGroupNotified_many": "Contact group {{group}} notified: {{count}} members",
+      "contactGroupNotified_other": "Contact group {{group}} notified: {{count}} members",
+      "contactGroupNotifiedPartly_one": "Contact group {{group}} notified: {{notified}} of {{count}} member",
+      "contactGroupNotifiedPartly_few": "Contact group {{group}} notified: {{notified}} of {{count}} members",
+      "contactGroupNotifiedPartly_many": "Contact group {{group}} notified: {{notified}} of {{count}} members",
+      "contactGroupNotifiedPartly_other": "Contact group {{group}} notified: {{notified}} of {{count}} members",
+      "contactGroupNotifiedNobody": "Nobody in contact group {{group}} was notified: no active member has an email address"
     },
     "comment": {
       "added": "Comment added",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
-        "bundleStatusPropagated": "Bundle status propagated"
+        "bundleStatusPropagated": "Bundle status propagated",
+        "contactGroupNotified": "Contact group notified"
       },
       "sources": {
         "all": "All sources",

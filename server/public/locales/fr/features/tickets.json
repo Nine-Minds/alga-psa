@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} a ajouté un lien vers {{reference}}",
       "externalLinkUpdated": "{{actor}} a mis à jour le lien vers {{reference}}",
       "externalLinkRemoved": "{{actor}} a supprimé le lien vers {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Groupe de contacts {{group}} notifié: {{count}} membre",
+      "contactGroupNotified_few": "Groupe de contacts {{group}} notifié: {{count}} membres",
+      "contactGroupNotified_many": "Groupe de contacts {{group}} notifié: {{count}} membres",
+      "contactGroupNotified_other": "Groupe de contacts {{group}} notifié: {{count}} membres",
+      "contactGroupNotifiedPartly_one": "Groupe de contacts {{group}} notifié: {{notified}} sur {{count}} membre",
+      "contactGroupNotifiedPartly_few": "Groupe de contacts {{group}} notifié: {{notified}} sur {{count}} membres",
+      "contactGroupNotifiedPartly_many": "Groupe de contacts {{group}} notifié: {{notified}} sur {{count}} membres",
+      "contactGroupNotifiedPartly_other": "Groupe de contacts {{group}} notifié: {{notified}} sur {{count}} membres",
+      "contactGroupNotifiedNobody": "Personne dans le groupe de contacts {{group}} n'a été notifié : aucun membre actif n'a d'adresse e-mail"
     },
     "comment": {
       "added": "Commentaire ajouté",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Créé par duplication",
         "duplicatedTo": "Dupliqué vers un autre ticket",
         "bundleReopened": "Groupe rouvert",
-        "bundleStatusPropagated": "Statut du groupe propagé"
+        "bundleStatusPropagated": "Statut du groupe propagé",
+        "contactGroupNotified": "Groupe de contacts notifié"
       },
       "sources": {
         "all": "Toutes les sources",

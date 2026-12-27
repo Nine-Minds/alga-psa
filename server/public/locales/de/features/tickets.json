@@ -3366,7 +3366,16 @@
       "externalLinkAdded": "{{actor}} hat {{reference}} verknüpft",
       "externalLinkUpdated": "{{actor}} hat die Verknüpfung zu {{reference}} aktualisiert",
       "externalLinkRemoved": "{{actor}} hat die Verknüpfung zu {{reference}} entfernt",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglied",
+      "contactGroupNotified_few": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotified_many": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotified_other": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotifiedPartly_one": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitglied",
+      "contactGroupNotifiedPartly_few": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedPartly_many": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedPartly_other": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedNobody": "Niemand in der Kontaktgruppe {{group}} wurde benachrichtigt: Kein aktives Mitglied hat eine E-Mail-Adresse"
     },
     "comment": {
       "added": "Kommentar hinzugefügt",
@@ -3401,7 +3410,8 @@
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
-        "bundleStatusPropagated": "Bündelstatus übertragen"
+        "bundleStatusPropagated": "Bündelstatus übertragen",
+        "contactGroupNotified": "Kontaktgruppe benachrichtigt"
       },
       "sources": {
         "all": "Alle Quellen",

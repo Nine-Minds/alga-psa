@@ -29,6 +29,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { useTranslation, useFormatters, translate } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { ticketActivityAttribution } from '../../lib/ticketActivityAttribution';
+import { contactGroupNotifiedLabel } from '../../lib/contactGroupNotifiedLabel';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -196,6 +197,7 @@ function eventIcon(eventType: string): React.ReactElement {
     case 'TICKET_DOCUMENT_REMOVED':
       return <Paperclip className="h-4 w-4" />;
     case 'TICKET_INBOUND_EMAIL_RECEIVED':
+    case 'TICKET_CONTACT_GROUP_NOTIFIED':
       return <Mail className="h-4 w-4" />;
     case 'TICKET_EXTERNAL_LINK_ADDED':
     case 'TICKET_EXTERNAL_LINK_UPDATED':
@@ -408,6 +410,8 @@ function describeActivity(
         subtitle: subject ?? undefined,
       };
     }
+    case 'TICKET_CONTACT_GROUP_NOTIFIED':
+      return { title: contactGroupNotifiedLabel(activity, t) };
     case 'TICKET_UPDATED': {
       const fields = Object.keys(activity.changes ?? {});
       return {
@@ -531,6 +535,7 @@ const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: 'TICKET_DOCUMENT_ATTACHED', label: t('activityTimeline.filters.events.documentAttached', { defaultValue: 'Document attached' }) },
   { value: 'TICKET_DOCUMENT_REMOVED', label: t('activityTimeline.filters.events.documentRemoved', { defaultValue: 'Document removed' }) },
   { value: 'TICKET_INBOUND_EMAIL_RECEIVED', label: t('activityTimeline.filters.events.inboundEmail', { defaultValue: 'Inbound email' }) },
+  { value: 'TICKET_CONTACT_GROUP_NOTIFIED', label: t('activityTimeline.filters.events.contactGroupNotified', { defaultValue: 'Contact group notified' }) },
   { value: 'TICKET_CREATED_FROM_TEMPLATE', label: t('activityTimeline.filters.events.createdFromTemplate', { defaultValue: 'Created from template' }) },
   { value: 'TICKET_BOARD_FIELD_ADJUSTED', label: t('activityTimeline.filters.events.boardFieldAdjusted', { defaultValue: 'Board values applied' }) },
   { value: 'TICKET_DUPLICATED_FROM', label: t('activityTimeline.filters.events.duplicatedFrom', { defaultValue: 'Duplicated from' }) },

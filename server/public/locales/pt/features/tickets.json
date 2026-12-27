@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} vinculou {{reference}}",
       "externalLinkUpdated": "{{actor}} atualizou o link de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculou {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Grupo de contatos {{group}} notificado: {{count}} membro",
+      "contactGroupNotified_few": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotified_many": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotified_other": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotifiedPartly_one": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membro",
+      "contactGroupNotifiedPartly_few": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedPartly_many": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedPartly_other": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedNobody": "Ninguém do grupo de contatos {{group}} foi notificado: nenhum membro ativo tem um endereço de e-mail"
     },
     "comment": {
       "added": "Comentário adicionado",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",
-        "bundleStatusPropagated": "Status do pacote propagado"
+        "bundleStatusPropagated": "Status do pacote propagado",
+        "contactGroupNotified": "Grupo de contatos notificado"
       },
       "sources": {
         "all": "Todas as origens",

@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "〖{{actor}} ŀīƞķḗḓ {{reference}} ············〗",
       "externalLinkUpdated": "〖{{actor}} ŭƥḓȧŧḗḓ ŧħḗ {{reference}} ŀīƞķ ················〗",
       "externalLinkRemoved": "〖{{actor}} ŭƞŀīƞķḗḓ {{reference}} ·············〗",
-      "fallback": "〖{{actor}} • {{eventType}} ··········〗"
+      "fallback": "〖{{actor}} • {{eventType}} ··········〗",
+      "contactGroupNotified_one": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{count}} ḿḗḿƀḗř ····················〗",
+      "contactGroupNotified_few": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{count}} ḿḗḿƀḗřş ·····················〗",
+      "contactGroupNotified_many": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{count}} ḿḗḿƀḗřş ·····················〗",
+      "contactGroupNotified_other": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{count}} ḿḗḿƀḗřş ·····················〗",
+      "contactGroupNotifiedPartly_one": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{notified}} ȯƒ {{count}} ḿḗḿƀḗř ···························〗",
+      "contactGroupNotifiedPartly_few": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{notified}} ȯƒ {{count}} ḿḗḿƀḗřş ···························〗",
+      "contactGroupNotifiedPartly_many": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{notified}} ȯƒ {{count}} ḿḗḿƀḗřş ···························〗",
+      "contactGroupNotifiedPartly_other": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ƞȯŧīƒīḗḓ: {{notified}} ȯƒ {{count}} ḿḗḿƀḗřş ···························〗",
+      "contactGroupNotifiedNobody": "〖Ƞȯƀȯḓẏ īƞ ƈȯƞŧȧƈŧ ɠřȯŭƥ {{group}} ẇȧş ƞȯŧīƒīḗḓ: ƞȯ ȧƈŧīṽḗ ḿḗḿƀḗř ħȧş ȧƞ ḗḿȧīŀ ȧḓḓřḗşş ··································〗"
     },
     "comment": {
       "added": "〖Ƈȯḿḿḗƞŧ ȧḓḓḗḓ ······〗",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "〖Ḓŭƥŀīƈȧŧḗḓ ƒřȯḿ ······〗",
         "duplicatedTo": "〖Ḓŭƥŀīƈȧŧḗḓ ŧȯ ······〗",
         "bundleReopened": "〖Ɓŭƞḓŀḗ řḗȯƥḗƞḗḓ ······〗",
-        "bundleStatusPropagated": "〖Ɓŭƞḓŀḗ şŧȧŧŭş ƥřȯƥȧɠȧŧḗḓ ··········〗"
+        "bundleStatusPropagated": "〖Ɓŭƞḓŀḗ şŧȧŧŭş ƥřȯƥȧɠȧŧḗḓ ··········〗",
+        "contactGroupNotified": "〖Ƈȯƞŧȧƈŧ ɠřȯŭƥ ƞȯŧīƒīḗḓ ·········〗"
       },
       "sources": {
         "all": "〖Ȧŀŀ şȯŭřƈḗş ·····〗",

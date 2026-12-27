@@ -3526,7 +3526,16 @@
       "externalLinkAdded": "{{actor}}: dodano powiązanie z {{reference}}",
       "externalLinkUpdated": "{{actor}}: zaktualizowano powiązanie z {{reference}}",
       "externalLinkRemoved": "{{actor}}: usunięto powiązanie z {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Powiadomiono grupę kontaktów {{group}}: {{count}} członek",
+      "contactGroupNotified_few": "Powiadomiono grupę kontaktów {{group}}: {{count}} członków",
+      "contactGroupNotified_many": "Powiadomiono grupę kontaktów {{group}}: {{count}} członków",
+      "contactGroupNotified_other": "Powiadomiono grupę kontaktów {{group}}: {{count}} członka",
+      "contactGroupNotifiedPartly_one": "Powiadomiono grupę kontaktów {{group}}: {{notified}} z {{count}} członka",
+      "contactGroupNotifiedPartly_few": "Powiadomiono grupę kontaktów {{group}}: {{notified}} z {{count}} członków",
+      "contactGroupNotifiedPartly_many": "Powiadomiono grupę kontaktów {{group}}: {{notified}} z {{count}} członków",
+      "contactGroupNotifiedPartly_other": "Powiadomiono grupę kontaktów {{group}}: {{notified}} z {{count}} członka",
+      "contactGroupNotifiedNobody": "Nikt z grupy kontaktów {{group}} nie został powiadomiony: żaden aktywny członek nie ma adresu e-mail"
     },
     "comment": {
       "added": "Dodano komentarz",
@@ -3561,7 +3570,8 @@
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",
-        "bundleStatusPropagated": "Zastosowano status do zgłoszeń w pakiecie"
+        "bundleStatusPropagated": "Zastosowano status do zgłoszeń w pakiecie",
+        "contactGroupNotified": "Powiadomiono grupę kontaktów"
       },
       "sources": {
         "all": "Wszystkie źródła",

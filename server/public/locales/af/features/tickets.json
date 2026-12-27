@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} het {{reference}} gekoppel.",
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontakgroep {{group}} in kennis gestel: {{count}} lid",
+      "contactGroupNotified_few": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
+      "contactGroupNotified_many": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
+      "contactGroupNotified_other": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
+      "contactGroupNotifiedPartly_one": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lid",
+      "contactGroupNotifiedPartly_few": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lede",
+      "contactGroupNotifiedPartly_many": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lede",
+      "contactGroupNotifiedPartly_other": "Kontakgroep {{group}} in kennis gestel: {{notified}} van {{count}} lede",
+      "contactGroupNotifiedNobody": "Niemand in kontakgroep {{group}} is in kennis gestel nie: geen aktiewe lid het ’n e-posadres nie"
     },
     "comment": {
       "added": "Opmerking bygevoeg",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Gedupliseer vanaf",
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
-        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas"
+        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "contactGroupNotified": "Kontakgroep in kennis gestel"
       },
       "sources": {
         "all": "Alle bronne",

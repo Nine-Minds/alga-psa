@@ -60,6 +60,8 @@ export const TICKET_ACTIVITY_EVENT = {
    * configured and what was used.
    */
   BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
+  /** One email round to the ticket's contact group, and how many of its members it reached. */
+  CONTACT_GROUP_NOTIFIED: 'TICKET_CONTACT_GROUP_NOTIFIED',
 } as const;
 
 export type TicketActivityEvent =

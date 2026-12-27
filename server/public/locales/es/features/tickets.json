@@ -3504,7 +3504,16 @@
       "externalLinkAdded": "{{actor}} vinculó {{reference}}",
       "externalLinkUpdated": "{{actor}} actualizó el vínculo de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculó {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Grupo de contactos {{group}} notificado: {{count}} miembro",
+      "contactGroupNotified_few": "Grupo de contactos {{group}} notificado: {{count}} miembros",
+      "contactGroupNotified_many": "Grupo de contactos {{group}} notificado: {{count}} miembros",
+      "contactGroupNotified_other": "Grupo de contactos {{group}} notificado: {{count}} miembros",
+      "contactGroupNotifiedPartly_one": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembro",
+      "contactGroupNotifiedPartly_few": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembros",
+      "contactGroupNotifiedPartly_many": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembros",
+      "contactGroupNotifiedPartly_other": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembros",
+      "contactGroupNotifiedNobody": "No se notificó a nadie del grupo de contactos {{group}}: ningún miembro activo tiene una dirección de correo electrónico"
     },
     "comment": {
       "added": "Comentario agregado",
@@ -3539,7 +3548,8 @@
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado como",
         "bundleReopened": "Agrupación reabierta",
-        "bundleStatusPropagated": "Estado de la agrupación propagado"
+        "bundleStatusPropagated": "Estado de la agrupación propagado",
+        "contactGroupNotified": "Grupo de contactos notificado"
       },
       "sources": {
         "all": "Todos los orígenes",

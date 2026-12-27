@@ -3366,7 +3366,16 @@
       "externalLinkAdded": "{{actor}} länkade {{reference}}",
       "externalLinkUpdated": "{{actor}} uppdaterade länken till {{reference}}",
       "externalLinkRemoved": "{{actor}} tog bort länken till {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontaktgruppen {{group}} har meddelats: {{count}} medlem",
+      "contactGroupNotified_few": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
+      "contactGroupNotified_many": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
+      "contactGroupNotified_other": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
+      "contactGroupNotifiedPartly_one": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlem",
+      "contactGroupNotifiedPartly_few": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlemmar",
+      "contactGroupNotifiedPartly_many": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlemmar",
+      "contactGroupNotifiedPartly_other": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlemmar",
+      "contactGroupNotifiedNobody": "Ingen i kontaktgruppen {{group}} har meddelats: ingen aktiv medlem har en e-postadress"
     },
     "comment": {
       "added": "Kommentar tillagd",
@@ -3401,7 +3410,8 @@
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",
-        "bundleStatusPropagated": "Gruppstatus överförd till underärenden"
+        "bundleStatusPropagated": "Gruppstatus överförd till underärenden",
+        "contactGroupNotified": "Kontaktgrupp meddelad"
       },
       "sources": {
         "all": "Alla källor",
