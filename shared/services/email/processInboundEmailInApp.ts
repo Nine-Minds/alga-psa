@@ -4,6 +4,7 @@ import { classifyReplyToken, coManagedDeliverySeam, coManagedInboundCommentSeam,
 import { resolveCommentAudienceForRead, type CommentAudience } from '../../lib/commentAudience';
 import { readNotificationAudience, resolveInboundReplyAudience } from '../../lib/notificationAudience';
 import type { TenantDb } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { htmlToVisibleText } from '../../lib/email/replyParser';
 import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 import type { IEventPublisher } from '@alga-psa/types';
@@ -1115,9 +1116,19 @@ async function retargetAwayFromInternalThread(params: {
   });
 }
 
-export async function processInboundEmailInApp(
+export function processInboundEmailInApp(
   input: ProcessInboundEmailInAppInput,
   options: ProcessInboundEmailInAppOptions = {}
+): Promise<ProcessInboundEmailInAppResult> {
+  return runWithWriteOrigin(
+    { kind: 'inbound_email', id: input?.providerId || undefined },
+    () => processInboundEmail(input, options),
+  );
+}
+
+async function processInboundEmail(
+  input: ProcessInboundEmailInAppInput,
+  options: ProcessInboundEmailInAppOptions
 ): Promise<ProcessInboundEmailInAppResult> {
   if (!input?.tenantId || !input?.providerId || !input?.emailData?.id) {
     const diagnostics = options.collectDiagnostics

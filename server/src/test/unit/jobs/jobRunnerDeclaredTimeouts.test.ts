@@ -71,6 +71,24 @@ describe('declared job timeouts', () => {
   });
 });
 
+describe('pg-boss execution', () => {
+  it('runs a handler as the system, whoever scheduled the job', async () => {
+    const { PgBossJobRunner } = await import('@/lib/jobs/runners/PgBossJobRunner');
+    const { getWriteOrigin, runWithWriteOrigin } = await import('@alga-psa/db/writeOrigin');
+    const work = vi.fn(async (..._args: any[]) => undefined);
+    const runner = new (PgBossJobRunner as any)(
+      { createQueue: vi.fn(async () => undefined), work },
+      { updateJobStatus: vi.fn(async () => undefined) },
+      {},
+    );
+    let seen: unknown;
+    await runWithWriteOrigin({ kind: 'ui' }, () => runner.registerHandler({ name: 'croquet', handler: async () => { seen = getWriteOrigin(); } }));
+    const worker = work.mock.calls[0].at(-1) as (jobs: unknown[]) => Promise<void>;
+    await runWithWriteOrigin({ kind: 'ui' }, () => worker([{ id: 'job-1', name: 'croquet', data: { tenantId: 'tenant-1' } }]));
+    expect(seen).toEqual({ kind: 'system' });
+  });
+});
+
 describe('pg-boss expiry', () => {
   it('expires a job no sooner than the handler says, and never sooner than pg-boss would', async () => {
     // The runner is wired to a real PgBoss and a real JobService, so the module

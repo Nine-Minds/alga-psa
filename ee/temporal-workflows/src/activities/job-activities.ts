@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
 import { getAdminConnection, withAdminTransactionRetryReadOnly } from '@alga-psa/db/admin';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { getEventBus } from '@alga-psa/event-bus';
 import type { Knex } from 'knex';
 import {
@@ -713,11 +714,11 @@ export async function executeJobHandler(input: {
     // and polling. Holding an outer tenant transaction across publication and
     // completion waiting can consume every connection in the shared admin pool.
     const invokeHandler = async () => {
-      const maybeResult = await handler(jobId, {
+      const maybeResult = await runWithWriteOrigin({ kind: 'system' }, () => handler(jobId, {
         ...data,
         tenantId,
         jobExecutionId,
-      });
+      }));
       if (maybeResult && typeof maybeResult === 'object') {
         return maybeResult as Record<string, unknown>;
       }
