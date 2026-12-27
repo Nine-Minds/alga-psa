@@ -50,6 +50,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
     myViews,
     sharedViews,
     isDirty,
+    canSaveMigratedSettings,
     isSaving,
     canShare,
     defaultViewId,
@@ -225,7 +226,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
     </div>
   );
 
-  const canSaveChanges = Boolean(activeView?.canEdit) && isDirty && !isSaving;
+  const canSaveChanges = Boolean(activeView?.canEdit) && (isDirty || canSaveMigratedSettings) && !isSaving;
 
   return (
     <>

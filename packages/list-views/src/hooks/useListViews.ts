@@ -114,6 +114,8 @@ export interface ListViewsController<F = Record<string, unknown>> {
   canShare: boolean;
   /** A view is applied and the live list has drifted from it. */
   isDirty: boolean;
+  /** An editable view has migrated settings that can be saved without a live edit. */
+  canSaveMigratedSettings: boolean;
   isSaving: boolean;
   /** The list's current search, trimmed; a view never keeps it. */
   currentSearch: string;
@@ -469,7 +471,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     activeView,
     defaultViewId: collection?.defaultViewId ?? null,
     canShare: collection?.canShare ?? false,
-    isDirty: isDirty || canSaveMigratedSettings,
+    isDirty,
+    canSaveMigratedSettings,
     isSaving,
     currentSearch: searchText.trim(),
     keeps,

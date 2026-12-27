@@ -56,6 +56,7 @@ function controller(overrides: Partial<ListViewsController> = {}): ListViewsCont
     defaultViewId: MINE.view_id,
     canShare: false,
     isDirty: false,
+    canSaveMigratedSettings: false,
     isSaving: false,
     currentSearch: '',
     keeps: { columns: false, density: false },
@@ -107,7 +108,7 @@ describe('ListViewPicker', () => {
     expect(mineRow.querySelector('#tickets-view-picker-manage-view-button')).not.toBeNull();
   });
 
-  it('enables "Save changes" only when the applied view is dirty and editable', () => {
+  it('enables "Save changes" when the applied view is dirty and editable', () => {
     const { unmount } = render(<ListViewPicker id="tickets-view-picker" controller={controller({ activeView: MINE, isDirty: false })} />);
     openPicker();
     expect(byId('tickets-view-picker-save-changes-button')?.disabled).toBe(true);
@@ -130,6 +131,19 @@ describe('ListViewPicker', () => {
     expect(save.textContent).toContain('Save changes to "My overdue P1s"');
     fireEvent.click(save);
     expect(ctrl.saveChanges).toHaveBeenCalled();
+  });
+
+  it('offers to save a migration without showing an edit or enabling discard', () => {
+    const ctrl = controller({ activeView: MINE, canSaveMigratedSettings: true });
+    render(<ListViewPicker id="tickets-view-picker" controller={ctrl} />);
+    expect(document.querySelector('[data-automation-id="tickets-view-picker-dirty-dot"]')).toBeNull();
+    openPicker();
+
+    expect(byId('tickets-view-picker-discard-changes-button')?.disabled).toBe(true);
+    const save = byId('tickets-view-picker-save-changes-button')!;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(ctrl.saveChanges).toHaveBeenCalledOnce();
   });
 
   it('applies a view, or the baseline, from the list', () => {
