@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} verletzt",
+    "measuredTickets": "{{count}} gemessen",
     "title": "SLA-Verletzungsquote",
     "description": "Verletzungsquoten für Reaktion und Lösung pro Bearbeiter und pro Kunde, jeweils bezogen auf die Tickets, deren Uhr tatsächlich lief.",
     "notMeasured": "Nicht gemessen",

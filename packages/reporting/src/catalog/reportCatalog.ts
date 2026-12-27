@@ -165,7 +165,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'bar-chart',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     // Tickets are client-owned; already narrowed through clientScopedTenantDb.
     clientScope: 'narrowed',
@@ -181,7 +181,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'timer',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'none',
@@ -230,7 +230,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'users',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'roster-or-self',
@@ -540,7 +540,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
     minimumTier: 'essentials',
-    requiredPermissions: [READ_INVENTORY],
+    requiredPermissions: [READ_INVENTORY, READ_TICKETS],
     href: '/msp/inventory/ghost-usage',
     rangeMode: 'days',
     // Every row is a closed ticket, so unlike the other two inventory reports this one does narrow.

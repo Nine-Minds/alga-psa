@@ -1025,6 +1025,8 @@
     "notMeasured": "Not measured",
     "ratePercent": "{{rate}}%",
     "ofTickets": "({{breached}} of {{total}})",
+    "breachedTickets": "{{count}} breached",
+    "measuredTickets": "{{count}} measured",
     "unassigned": "Unassigned",
     "noClient": "No client",
     "printTable": "Breach rate by {{dimension}}",

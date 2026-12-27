@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { formatLocalYMD } from '@alga-psa/ui/components/DateRangePicker';
 import { resolveReportRange } from '@alga-psa/reporting/actions/reportRange';
-import { formatHours } from '../reportPrimitives';
+import { formatHours, ReportTicketLink } from '../reportPrimitives';
 import type { ReportBucket, ReportRangeEcho } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import type { ReportRangeInput } from '@alga-psa/reporting/actions/reportRange';
 import type { ReportRosterScope } from '@alga-psa/reporting/catalog';
@@ -131,16 +131,23 @@ export function BucketList({ title, buckets, emptyText }: { title: string; bucke
         {buckets.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
         ) : (
-          buckets.map((bucket) => (
-            <div key={bucket.label}>
-              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label}</span>
-                <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
-              </div>
+          buckets.map((bucket, index) => (
+            <div key={bucket.href ?? `${bucket.label}-${index}`}>
+              {bucket.href && bucket.count > 0 ? (
+                <ReportTicketLink href={bucket.href} className="mb-1 flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate">{bucket.label}</span>
+                  <span className="font-medium">{bucket.count}</span>
+                </ReportTicketLink>
+              ) : (
+                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label}</span>
+                  <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
+                </div>
+              )}
               <div className="h-2 rounded-full bg-[rgb(var(--color-border-200))]">
                 <div
                   className="h-2 rounded-full bg-[rgb(var(--color-primary-500))]"
-                  style={{ width: `${Math.max(6, (bucket.count / max) * 100)}%` }}
+                  style={{ width: `${bucket.count > 0 ? Math.max(6, (bucket.count / max) * 100) : 0}%` }}
                 />
               </div>
             </div>

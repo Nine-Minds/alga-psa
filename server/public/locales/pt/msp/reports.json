@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} violados",
+    "measuredTickets": "{{count}} medidos",
     "title": "Taxa de violação de SLA",
     "description": "Taxas de violação de resposta e resolução por técnico e por cliente, cada uma sobre os tickets cujo relógio realmente correu.",
     "notMeasured": "Não medido",

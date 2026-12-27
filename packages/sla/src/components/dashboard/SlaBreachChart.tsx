@@ -19,6 +19,7 @@ import {
   Cell
 } from 'recharts';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { ISlaBreachRateByDimension } from '../../types';
 
 interface SlaBreachChartProps {
@@ -142,6 +143,21 @@ export const SlaBreachChart: React.FC<SlaBreachChartProps> = ({
             </BarChart>
           </ResponsiveContainer>
         </div>
+        {data.some(item => item.ticketsHref) && (
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {data.map(item => (
+              <li key={item.dimensionId} className="flex flex-wrap items-center gap-2">
+                <span>{item.dimensionName}</span>
+                <SlaReportTicketLink href={item.breachedCount ? item.breachesHref : undefined}>
+                  {t('sla.dashboard.metrics.responseBreached', { defaultValue: '{{count}} breached', count: item.breachedCount })}
+                </SlaReportTicketLink>
+                <SlaReportTicketLink href={item.totalTickets ? item.ticketsHref : undefined}>
+                  {t('sla.dashboard.breachChart.measured', { defaultValue: '{{count}} measured', count: item.totalTickets })}
+                </SlaReportTicketLink>
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );

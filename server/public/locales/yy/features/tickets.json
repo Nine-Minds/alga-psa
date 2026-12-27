@@ -674,6 +674,20 @@
     "uploadFile": "〖Ŭƥŀȯȧḓ ƒīŀḗ ·····〗"
   },
   "dashboard": {
+    "stats": {
+      "title": "WWWWW",
+      "open": "WWWWW",
+      "unassigned": "WWWWW",
+      "slaAtRisk": "WWWWW",
+      "slaBreached": "WWWWW",
+      "awaitingCustomer": "WWWWW",
+      "clear": "WWWWW",
+      "loading": "WWWWW",
+      "unavailable": "WWWWW",
+      "reports": "WWWWW",
+      "reportFilter": "WWWWW",
+      "clearReport": "WWWWW"
+    },
     "title": "〖Ŧīƈķḗŧīƞɠ ḓȧşħƀȯȧřḓ ········〗",
     "addTicket": "〖Ȧḓḓ ŧīƈķḗŧ ····〗",
     "shareTooltip": "〖Ƥřīƞŧ, īḿƥȯřŧ ȧƞḓ ḗẋƥȯřŧ ··········〗",

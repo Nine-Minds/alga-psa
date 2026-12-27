@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "Przekroczone: {{count}}",
+    "measuredTickets": "Zmierzone: {{count}}",
     "title": "Wskaźnik naruszeń SLA",
     "description": "Wskaźniki naruszeń reakcji i rozwiązania według technika i klienta, każdy wobec zgłoszeń, w których zegar faktycznie działał.",
     "notMeasured": "Nie zmierzono",

@@ -24,6 +24,13 @@ const SAMPLE_VALUES: Record<string, PredicateClause['value']> = {
   category_id: UUID,
   subcategory_id: UUID,
   sla_state: 'breached',
+  sla_at_risk_at: NOW,
+  sla_measured: true,
+  sla_recorded_breach: true,
+  open_before: NOW,
+  closed_in_period: [NOW],
+  ghost_closed: true,
+  has_materials: true,
   involves_user: UUID,
   seat_responsibility: 'client_it',
 };
@@ -72,10 +79,10 @@ describe('ticket query schema: computed attributes (T032)', () => {
   });
 
   it('every sla_state value compiles to a two-valued boolean on the pinned clock', () => {
-    for (const state of ['on_track', 'breached', 'paused', 'unknown']) {
+    for (const state of ['on_track', 'breached', 'at_risk', 'paused', 'unknown']) {
       const fragment = compilePredicateFragment(schema, { path: 'sla_state', operator: 'equals', value: state }, { rootAlias: 't' });
       expect(fragment.sql.length).toBeGreaterThan(0);
-      if (state === 'breached' || state === 'on_track') expect(fragment.bindings).toContain(NOW);
+      if (state === 'breached' || state === 'on_track' || state === 'at_risk') expect(fragment.bindings).toContain(NOW);
     }
   });
 

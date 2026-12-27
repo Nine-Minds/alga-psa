@@ -1,5 +1,11 @@
 'use server';
 
+import type { PredicateClause } from '@alga-psa/predicates';
+import { tenantDb } from '@alga-psa/db';
+import { openTicket, ticketReportHref, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { filterReportTickets, ticketAgeGroups, ticketBucketDimension, ticketRange, ticketReportCount, ticketReportPredicate } from './ticketReportPopulation';
+
 import { withAuth } from '@alga-psa/auth';
 import { getReportExecutionClock } from '../lib/reportExecutionClock';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -35,6 +41,7 @@ export interface ReportBucket {
   label: string;
   labelKey?: string;
   count: number;
+  href?: string;
 }
 
 /** Window a report covered: a preset day count, plus the custom bounds when one was picked. */
@@ -51,6 +58,7 @@ export interface TicketWorkloadReport extends ReportRangeEcho {
     awaitingCustomer: number;
     awaitingInternal: number;
   };
+  summaryLinks?: Partial<Record<keyof TicketWorkloadReport['summary'], string>>;
   byStatus: ReportBucket[];
   byPriority: ReportBucket[];
   byAssignee: ReportBucket[];
@@ -64,6 +72,7 @@ export interface TicketAgingReport extends ReportRangeEcho {
     days8To30: number;
     over30Days: number;
   };
+  summaryLinks?: Partial<Record<keyof TicketAgingReport['summary'], string>>;
   byAge: ReportBucket[];
   byResponseState: ReportBucket[];
   oldestOpenTickets: Array<{
@@ -142,6 +151,7 @@ export interface TeamPerformanceReport extends ReportRangeEcho, RosterScopeEcho 
     activeAssignees: number;
     avgResolutionHours: number | null;
   };
+  summaryLinks?: Partial<Record<keyof TeamPerformanceReport['summary'], string>>;
   byAssignee: Array<{
     userId: string;
     name: string;
@@ -149,6 +159,7 @@ export interface TeamPerformanceReport extends ReportRangeEcho, RosterScopeEcho 
     createdTickets: number;
     closedTickets: number;
     openTickets: number;
+    links?: { created: string; closed: string; open: string; resolutionTime: string };
     avgResolutionHours: number | null;
   }>;
   openByAssignee: ReportBucket[];
@@ -211,6 +222,7 @@ function toIsoString(value: unknown): string {
 }
 
 function toNullableNumber(value: unknown): number | null {
+  if (value == null) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -236,87 +248,62 @@ export const getTicketWorkloadReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'ticket-workload', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', passthrough: [] });
-      const withStatus = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
-      const withPriority = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
-      const withAssignee = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
+      const scope = await resolveTicketPopulationScope(knex, tenant, user, 'client');
+      const db = tenantDb(knex, tenant);
+      const base = scope.apply(db.table('tickets as t'));
+      const open = filterReportTickets(base.clone(), tenant, [openTicket]);
+      const asOf = new Date();
+      const metrics = {
+        created: ticketRange('entered_at', reportWindow, timeZone, asOf),
+        closed: ticketRange('closed_at', reportWindow, timeZone, asOf),
+        open: [openTicket],
+        awaitingCustomer: ticketStatPopulation('awaitingCustomer').clauses as PredicateClause[],
+        awaitingInternal: [openTicket, ticketBucketDimension('response_state', 'awaiting_internal')],
+      };
 
-    const [
-      createdRow,
-      closedRow,
-      openRow,
-      awaitingCustomerRow,
-      awaitingInternalRow,
-      statusRows,
-      priorityRows,
-      assigneeRows,
-    ] = await Promise.all([
-      withinRange(scopedDb.table('tickets'), 'entered_at', reportWindow, timeZone)
-        .count<{ count: string }[]>('* as count')
-        .first(),
-      withinRange(scopedDb.table('tickets').whereNotNull('closed_at'), 'closed_at', reportWindow, timeZone)
-        .count<{ count: string }[]>('* as count')
-        .first(),
-      withStatus(scopedDb.table('tickets as t'))
-        .where('s.is_closed', false)
-        .count<{ count: string }[]>('* as count')
-        .first(),
-      withStatus(scopedDb.table('tickets as t'))
-        .where('s.is_closed', false)
-        .where('t.response_state', 'awaiting_client')
-        .count<{ count: string }[]>('* as count')
-        .first(),
-      withStatus(scopedDb.table('tickets as t'))
-        .where('s.is_closed', false)
-        .where('t.response_state', 'awaiting_internal')
-        .count<{ count: string }[]>('* as count')
-        .first(),
-      withStatus(scopedDb.table('tickets as t'))
-        .where('s.is_closed', false)
-        .select('s.name as label')
-        .count<{ label: string | null; count: string }[]>('* as count')
-        .groupBy('s.name')
-        .orderBy('count', 'desc')
-        .limit(8),
-      withPriority(withStatus(scopedDb.table('tickets as t')))
-        .where('s.is_closed', false)
-        .select('p.priority_name as label')
-        .count<{ label: string | null; count: string }[]>('* as count')
-        .groupBy('p.priority_name')
-        .orderBy('count', 'desc')
-        .limit(8),
-      withAssignee(withStatus(scopedDb.table('tickets as t')))
-        .where('s.is_closed', false)
-        .select(knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as label"))
-        .count<{ label: string | null; count: string }[]>('* as count')
-        .groupBy('u.first_name', 'u.last_name')
-        .orderBy('count', 'desc')
-        .limit(8),
-    ]);
+      const status = db.tenantJoin(open.clone(), 'statuses as s', 't.status_id', 's.status_id');
+      const priority = db.tenantJoin(open.clone(), 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
+      const assignee = db.tenantJoin(open.clone(), 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
+      const bucketCounts = (query: Knex.QueryBuilder, column: string) => query
+        .select({ id: column }).count('* as count').groupBy(column).orderBy('count', 'desc').orderBy(column).limit(8);
+      const [counts, statuses, priorities, assignees] = await Promise.all([
+        base.select(Object.entries(metrics).map(([key, clauses]) => ticketReportCount(knex, tenant, key, clauses))).first(),
+        status.select('s.name as label', knex.raw('ARRAY_AGG(DISTINCT t.status_id ORDER BY t.status_id) as ids'))
+          .count('* as count').groupBy('s.name').orderBy('count', 'desc').orderBy('s.name').limit(8),
+        bucketCounts(priority, 't.priority_id').select('p.priority_name as label').groupBy('p.priority_name'),
+        bucketCounts(assignee, 't.assigned_to')
+          .select(knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as label"))
+          .groupBy('u.first_name', 'u.last_name'),
+      ]);
 
-    const mapBuckets = (rows: Array<{ label: string | null; count: string }>, fallback = 'Unknown', labelKey = 'scheduledReports.labels.unknown'): ReportBucket[] =>
-      rows.map((row) => ({
-        label: row.label || fallback,
-        ...(!row.label ? { labelKey } : {}),
-        count: toCount(row.count),
-      }));
+      const buckets = (rows: Array<{ id: string | null; label: string | null; count: string }>,
+        path: 'priority_id' | 'assigned_to', fallback: string, labelKey: string): ReportBucket[] =>
+        rows.map(row => ({
+          label: row.label || (row.id ? 'Unknown' : fallback),
+          ...(!row.label ? { labelKey: row.id ? 'scheduledReports.labels.unknown' : labelKey } : {}),
+          count: toCount(row.count),
+          href: ticketReportHref('client', [openTicket, ticketBucketDimension(path, row.id)]),
+        }));
 
       return {
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
         summary: {
-          created: toCount(createdRow?.count),
-          closed: toCount(closedRow?.count),
-          open: toCount(openRow?.count),
-          awaitingCustomer: toCount(awaitingCustomerRow?.count),
-          awaitingInternal: toCount(awaitingInternalRow?.count),
+          created: toCount(counts?.created),
+          closed: toCount(counts?.closed),
+          open: toCount(counts?.open),
+          awaitingCustomer: toCount(counts?.awaitingCustomer),
+          awaitingInternal: toCount(counts?.awaitingInternal),
         },
-        byStatus: mapBuckets(statusRows),
-        byPriority: mapBuckets(priorityRows, 'No priority', 'scheduledReports.labels.noPriority'),
-        byAssignee: mapBuckets(assigneeRows, 'Unassigned', 'scheduledReports.labels.unassigned'),
+        summaryLinks: Object.fromEntries(Object.entries(metrics).map(([key, clauses]) => [key, ticketReportHref('client', clauses)])),
+        byStatus: statuses.map((row: { label: string | null; ids: string[]; count: string }) => ({
+          label: row.label || 'Unknown',
+          ...(!row.label ? { labelKey: 'scheduledReports.labels.unknown' } : {}),
+          count: toCount(row.count),
+          href: ticketReportHref('client', [openTicket, { path: 'status_id', operator: 'in', value: row.ids }]),
+        })),
+        byPriority: buckets(priorities, 'priority_id', 'No priority', 'scheduledReports.labels.noPriority'),
+        byAssignee: buckets(assignees, 'assigned_to', 'Unassigned', 'scheduledReports.labels.unassigned'),
       };
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
@@ -423,24 +410,24 @@ export const getTeamPerformanceReport = withAuth(
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'team-performance', knex);
-      const roster = await resolveRosterScope(user, knex);
-      // Without the roster permission the report is about the caller's own queue, so only tickets
-      // assigned to them are counted — including in the summary aggregate.
-      const ownAssigned = rosterFilter(roster, 't.assigned_to');
+      const scope = await resolveTicketPopulationScope(knex, tenant, user, 'roster');
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', passthrough: [] });
-      const withAssignee = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
-      const withStatus = (query: Knex.QueryBuilder, type: 'inner' | 'left' = 'inner') =>
-        scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', type === 'left' ? { type: 'left' } : undefined);
+      const db = tenantDb(knex, tenant);
+      const base = scope.apply(db.table('tickets as t'));
+      const withAssignee = () => db.tenantJoin(base.clone(), 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
       const userNameExpression = knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as name");
-      // The summary row counts both windows inside one aggregate, so it needs
-      // the window as a fragment rather than a where clause.
-      const enteredInRange = rangeConditionSql('t.entered_at', reportWindow, timeZone);
-      const closedInRange = rangeConditionSql('t.closed_at', reportWindow, timeZone);
+      const asOf = new Date();
+      const created = ticketRange('entered_at', reportWindow, timeZone, asOf);
+      const closed = ticketRange('closed_at', reportWindow, timeZone, asOf);
+      const resolved: PredicateClause[] = [...closed, { path: 'entered_at', operator: 'is_not_empty' }];
+      const assignedOpen: PredicateClause[] = [openTicket, { path: 'assigned_to', operator: 'is_not_empty' }];
+      const enteredInRange = ticketReportPredicate(tenant, created);
+      const closedInRange = ticketReportPredicate(tenant, closed);
+      const resolutionPredicate = ticketReportPredicate(tenant, resolved);
+      const openPredicate = ticketReportPredicate(tenant, [openTicket]);
 
     const [createdRows, closedRows, openRows, summaryRow] = await Promise.all([
-      withinRange(ownAssigned(withAssignee(scopedDb.table('tickets as t'))), 't.entered_at', reportWindow, timeZone)
+      filterReportTickets(withAssignee(), tenant, created)
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
@@ -449,7 +436,7 @@ export const getTeamPerformanceReport = withAuth(
         .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(10),
-      withinRange(ownAssigned(withAssignee(scopedDb.table('tickets as t')).whereNotNull('t.closed_at')), 't.closed_at', reportWindow, timeZone)
+      filterReportTickets(withAssignee(), tenant, closed)
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
@@ -459,8 +446,7 @@ export const getTeamPerformanceReport = withAuth(
         .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(10),
-      ownAssigned(withAssignee(withStatus(scopedDb.table('tickets as t'))))
-        .where('s.is_closed', false)
+      filterReportTickets(withAssignee(), tenant, [openTicket])
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
@@ -469,23 +455,24 @@ export const getTeamPerformanceReport = withAuth(
         .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(10),
-      ownAssigned(withStatus(scopedDb.table('tickets as t'), 'left'))
+      base
         .select(
-          knex.raw(`SUM(CASE WHEN ${enteredInRange.sql} THEN 1 ELSE 0 END)::int as created_tickets`, enteredInRange.bindings),
-          knex.raw(`SUM(CASE WHEN t.closed_at IS NOT NULL AND ${closedInRange.sql} THEN 1 ELSE 0 END)::int as closed_tickets`, closedInRange.bindings),
-          knex.raw('SUM(CASE WHEN s.is_closed = false AND t.assigned_to IS NOT NULL THEN 1 ELSE 0 END)::int as open_assigned_tickets'),
+          ticketReportCount(knex, tenant, 'created_tickets', created),
+          ticketReportCount(knex, tenant, 'closed_tickets', closed),
+          ticketReportCount(knex, tenant, 'open_assigned_tickets', assignedOpen),
           knex.raw(
-            `COUNT(DISTINCT CASE WHEN ${enteredInRange.sql} OR (t.closed_at IS NOT NULL AND ${closedInRange.sql}) OR s.is_closed = false THEN t.assigned_to END)::int as active_assignees`,
-            [...enteredInRange.bindings, ...closedInRange.bindings],
+            `COUNT(DISTINCT CASE WHEN ${enteredInRange.sql} OR (t.closed_at IS NOT NULL AND ${closedInRange.sql}) OR (${openPredicate.sql}) THEN t.assigned_to END)::int as active_assignees`,
+            [...enteredInRange.bindings, ...closedInRange.bindings, ...openPredicate.bindings],
           ),
           knex.raw(
-            `AVG(CASE WHEN t.closed_at IS NOT NULL AND ${closedInRange.sql} THEN EXTRACT(EPOCH FROM (t.closed_at - t.entered_at)) / 3600 END) as avg_resolution_hours`,
-            closedInRange.bindings,
+            `AVG(EXTRACT(EPOCH FROM (t.closed_at - t.entered_at)) / 3600) FILTER (WHERE ${resolutionPredicate.sql}) as avg_resolution_hours`,
+            resolutionPredicate.bindings,
           ),
         )
         .first(),
     ]);
 
+    const assignee = (id: string) => ticketBucketDimension('assigned_to', id === 'unassigned' ? null : id);
     const rowsByUser = new Map<string, TeamPerformanceReport['byAssignee'][number]>();
     const ensureUser = (userId: string, name: string): TeamPerformanceReport['byAssignee'][number] => {
       const existing = rowsByUser.get(userId);
@@ -497,6 +484,12 @@ export const getTeamPerformanceReport = withAuth(
         createdTickets: 0,
         closedTickets: 0,
         openTickets: 0,
+        links: {
+          created: ticketReportHref('roster', [...created, assignee(userId)]),
+          closed: ticketReportHref('roster', [...closed, assignee(userId)]),
+          open: ticketReportHref('roster', [openTicket, assignee(userId)]),
+          resolutionTime: ticketReportHref('roster', [...resolved, assignee(userId)]),
+        },
         avgResolutionHours: null,
       };
       rowsByUser.set(userId, row);
@@ -522,7 +515,13 @@ export const getTeamPerformanceReport = withAuth(
       return {
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
-        rosterScope: roster.scope,
+        rosterScope: scope.roster?.scope ?? 'all',
+        summaryLinks: {
+          createdTickets: ticketReportHref('roster', created),
+          closedTickets: ticketReportHref('roster', closed),
+          openAssignedTickets: ticketReportHref('roster', assignedOpen),
+          avgResolutionHours: summaryRow?.avg_resolution_hours == null ? undefined : ticketReportHref('roster', resolved),
+        },
         summary: {
           createdTickets: toCount((summaryRow as any)?.created_tickets),
           closedTickets: toCount((summaryRow as any)?.closed_tickets),
@@ -535,11 +534,13 @@ export const getTeamPerformanceReport = withAuth(
           label: row.name || 'Unassigned',
           ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
           count: toCount(row.count),
+          href: ticketReportHref('roster', [openTicket, assignee(row.user_id)]),
         })),
         closedByAssignee: closedRows.map((row) => ({
           label: row.name || 'Unassigned',
           ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
           count: toCount(row.count),
+          href: ticketReportHref('roster', [...closed, assignee(row.user_id)]),
         })),
       };
     } catch (error) {
@@ -674,60 +675,42 @@ export const getTicketAgingReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'ticket-aging', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_aging', passthrough: [] });
-      const withStatus = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
-      const withClient = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
+      const scope = await resolveTicketPopulationScope(knex, tenant, user, 'client');
+      const db = tenantDb(knex, tenant);
+      const base = scope.apply(db.table('tickets as t'));
+      const open = filterReportTickets(base, tenant, [openTicket]);
+      const asOf = new Date();
+      const ageKeys = ['under2Days', 'days2To7', 'days8To30', 'over30Days'] as const;
+      const ageLabels = ['Under 2 days', '2 to 7 days', '8 to 30 days', 'Over 30 days'];
+      const ages = ticketAgeGroups(asOf);
+      const responses: Array<{ label: string; clauses: PredicateClause[] }> = [
+        { label: 'Awaiting customer', clauses: [ticketBucketDimension('response_state', 'awaiting_client')] },
+        { label: 'Awaiting internal', clauses: [ticketBucketDimension('response_state', 'awaiting_internal')] },
+        { label: 'No response state', clauses: [{ path: 'response_state', operator: 'not_in', value: ['awaiting_client', 'awaiting_internal'] }] },
+      ];
+      const oldest = db.tenantJoin(open.clone(), 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
 
-    const [agingRows, responseRows, oldestRows] = await Promise.all([
-      withStatus(scopedDb.table('tickets as t'))
-        .where('s.is_closed', false)
-        .select(
-          knex.raw("SUM(CASE WHEN t.entered_at >= NOW() - INTERVAL '2 days' THEN 1 ELSE 0 END)::int as under_2_days"),
-          knex.raw("SUM(CASE WHEN t.entered_at < NOW() - INTERVAL '2 days' AND t.entered_at >= NOW() - INTERVAL '7 days' THEN 1 ELSE 0 END)::int as days_2_to_7"),
-          knex.raw("SUM(CASE WHEN t.entered_at < NOW() - INTERVAL '7 days' AND t.entered_at >= NOW() - INTERVAL '30 days' THEN 1 ELSE 0 END)::int as days_8_to_30"),
-          knex.raw("SUM(CASE WHEN t.entered_at < NOW() - INTERVAL '30 days' THEN 1 ELSE 0 END)::int as over_30_days"),
-          knex.raw('COUNT(*)::int as open_count'),
-        )
-        .first(),
-      withStatus(scopedDb.table('tickets as t'))
-        .where('s.is_closed', false)
-        .select(
-          knex.raw(
-            "CASE t.response_state WHEN 'awaiting_client' THEN 'Awaiting customer' WHEN 'awaiting_internal' THEN 'Awaiting internal' ELSE 'No response state' END as label",
-          ),
-        )
-        .count<{ label: string; count: string }[]>('* as count')
-        .groupBy('t.response_state')
-        .orderBy('count', 'desc'),
-      withinRange(withClient(withStatus(scopedDb.table('tickets as t'))).where('s.is_closed', false), 't.entered_at', reportWindow, timeZone)
-        .select(
-          't.ticket_id',
-          't.ticket_number',
-          't.title',
-          't.entered_at',
-          knex.raw("COALESCE(c.client_name, 'No client') as client_name"),
-          knex.raw("GREATEST(FLOOR(EXTRACT(EPOCH FROM (NOW() - t.entered_at)) / 86400), 0)::int as age_days"),
-        )
-        .orderBy('t.entered_at', 'asc')
-        .limit(10),
-    ]);
+      const [counts, oldestRows] = await Promise.all([
+        open.select(
+          knex.raw('COUNT(*)::int as open'),
+          ...ageKeys.map((key, i) => ticketReportCount(knex, tenant, key, ages[i])),
+          ...responses.map(({ clauses }, i) => ticketReportCount(knex, tenant, `response_${i}`, clauses)),
+        ).first(),
+        filterReportTickets(oldest, tenant, ticketRange('entered_at', reportWindow, timeZone, asOf))
+          .select(
+            't.ticket_id', 't.ticket_number', 't.title', 't.entered_at',
+            knex.raw("COALESCE(c.client_name, 'No client') as client_name"),
+            knex.raw("GREATEST(FLOOR(EXTRACT(EPOCH FROM (?::timestamptz - t.entered_at)) / 86400), 0)::int as age_days", [asOf.toISOString()]),
+          )
+          .orderBy('t.entered_at', 'asc')
+          .limit(10),
+      ]);
+      const byAge = ageKeys.map((key, i) => ({
+        label: ageLabels[i],
+        count: toCount(counts?.[key]),
+        href: ticketReportHref('client', [openTicket, ...ages[i]]),
+      }));
 
-    const aging = agingRows as {
-      open_count?: number;
-      under_2_days?: number;
-      days_2_to_7?: number;
-      days_8_to_30?: number;
-      over_30_days?: number;
-    } | undefined;
-
-    const byAge = [
-      { label: 'Under 2 days', count: toCount(aging?.under_2_days) },
-      { label: '2 to 7 days', count: toCount(aging?.days_2_to_7) },
-      { label: '8 to 30 days', count: toCount(aging?.days_8_to_30) },
-      { label: 'Over 30 days', count: toCount(aging?.over_30_days) },
-    ];
     const typedOldestRows = oldestRows as Array<{
       ticket_id: string;
       ticket_number: string | number | null;
@@ -741,17 +724,22 @@ export const getTicketAgingReport = withAuth(
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
         summary: {
-          open: toCount(aging?.open_count),
-          under2Days: toCount(aging?.under_2_days),
-          days2To7: toCount(aging?.days_2_to_7),
-          days8To30: toCount(aging?.days_8_to_30),
-          over30Days: toCount(aging?.over_30_days),
+          open: toCount(counts?.open),
+          under2Days: byAge[0].count,
+          days2To7: byAge[1].count,
+          days8To30: byAge[2].count,
+          over30Days: byAge[3].count,
+        },
+        summaryLinks: {
+          open: ticketReportHref('client', [openTicket]),
+          ...Object.fromEntries(ageKeys.map((key, i) => [key, byAge[i].href])),
         },
         byAge,
-        byResponseState: responseRows.map((row) => ({
-          label: row.label,
-          count: toCount(row.count),
-        })),
+        byResponseState: responses.map(({ label, clauses }, i) => ({
+          label,
+          count: toCount(counts?.[`response_${i}`]),
+          href: ticketReportHref('client', [openTicket, ...clauses]),
+        })).filter(row => row.count > 0).sort((a, b) => b.count - a.count),
         oldestOpenTickets: typedOldestRows.map((row) => ({
           ticketId: row.ticket_id,
           ticketNumber: String(row.ticket_number ?? ''),

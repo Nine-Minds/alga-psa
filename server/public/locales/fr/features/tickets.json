@@ -674,6 +674,20 @@
     "uploadFile": "Téléverser un fichier"
   },
   "dashboard": {
+    "stats": {
+      "title": "Statistiques des tickets",
+      "open": "Ouverts",
+      "unassigned": "Non attribués",
+      "slaAtRisk": "SLA à risque",
+      "slaBreached": "SLA dépassé",
+      "awaitingCustomer": "En attente du client",
+      "clear": "Effacer le filtre « {{filter}} »",
+      "loading": "Chargement des compteurs de tickets…",
+      "unavailable": "Les compteurs de tickets sont indisponibles dans cette vue.",
+      "reports": "Rapports",
+      "reportFilter": "Filtre du rapport actif",
+      "clearReport": "Effacer le filtre du rapport"
+    },
     "title": "Tableau de bord des tickets",
     "addTicket": "Ajouter un ticket",
     "shareTooltip": "Imprimer, importer et exporter",

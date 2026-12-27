@@ -1,3 +1,4 @@
+import { readTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { migrateTicketFilters } from '@alga-psa/list-views';
@@ -168,13 +169,17 @@ export function foldLegacyClientId<T extends Partial<ITicketListFilters>>(filter
  * Only non-default values are encoded, so we must apply defaults for missing keys.
  */
 export function parseReturnFilters(returnFiltersEncoded: string): ITicketListFilters {
-  const decoded = decodeURIComponent(returnFiltersEncoded);
+  const decoded = returnFiltersEncoded.includes('=')
+    ? returnFiltersEncoded
+    : decodeURIComponent(returnFiltersEncoded);
   const params = new URLSearchParams(decoded);
 
   const statusId = params.get('statusId') || TICKET_STATUS_FILTER_OPEN;
   const assignedTo = normalizeAssignedToIds(params.get('assignedToIds'));
 
   return foldLegacyClientId({
+    ...readTicketPopulationParams(params, true),
+    listView: params.get('listView') || undefined,
     boardId: params.get('boardId') || undefined,
     boardIds: params.get('boardIds') ? params.get('boardIds')!.split(',').filter(Boolean) : undefined,
     excludeBoardIds: params.get('excludeBoardIds') ? params.get('excludeBoardIds')!.split(',').filter(Boolean) : undefined,

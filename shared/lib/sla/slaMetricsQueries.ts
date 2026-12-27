@@ -14,6 +14,9 @@
 
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { PredicateClause } from '@alga-psa/predicates';
+import { compilePredicateFragment } from '@alga-psa/predicates/sql';
+import { createTicketQuerySchema } from '../ticketQuery/ticketQuerySchema';
 
 export interface SlaMetricsFilters {
   /** Tickets raised at or after this instant */
@@ -48,47 +51,46 @@ export interface SlaAverageTimes {
   avgTargetResolutionMinutes: number;
 }
 
-/** Apply the common SLA reporting filters to a query over `tickets as <alias>`. */
-export function applySlaMetricsFilters(
-  query: Knex.QueryBuilder,
-  filters: SlaMetricsFilters,
-  tableAlias: string = 't',
-): Knex.QueryBuilder {
-  if (filters.dateFrom) {
-    query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
-  }
+export const SLA_TRACKED: PredicateClause = { path: 'sla_policy_id', operator: 'is_not_empty' };
+export const SLA_MEASURED: PredicateClause = { path: 'sla_measured', operator: 'equals', value: true };
+export const SLA_RECORDED_BREACH: PredicateClause = { path: 'sla_recorded_breach', operator: 'equals', value: true };
+
+/** Calendar-only values are interpreted in UTC after any caller-specific zone conversion. */
+export function slaReportPopulation(filters: SlaMetricsFilters, datePath: 'entered_at' | 'closed_at' = 'entered_at'): PredicateClause[] {
+  const clauses: PredicateClause[] = [];
+  if (filters.dateFrom) clauses.push({ path: datePath, operator: 'gte', value: filters.dateFrom });
   if (filters.dateTo) {
-    // A calendar day includes its whole final day; an instant retains its precision.
     const day = filters.dateTo.trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
       const next = new Date(`${day}T00:00:00.000Z`);
       next.setUTCDate(next.getUTCDate() + 1);
-      query.where(`${tableAlias}.entered_at`, '<', next.toISOString().slice(0, 10));
+      clauses.push({ path: datePath, operator: 'lt', value: next.toISOString().slice(0, 10) });
     } else {
-      query.where(`${tableAlias}.entered_at`, filters.endExclusive === false ? '<=' : '<', filters.dateTo);
+      clauses.push({ path: datePath, operator: filters.endExclusive === false ? 'lte' : 'lt', value: filters.dateTo });
     }
   }
-  if (filters.boardId) {
-    query.where(`${tableAlias}.board_id`, filters.boardId);
+  if (filters.boardIds) clauses.push({ path: 'board_id', operator: 'in', value: filters.boardIds });
+  const dimensions = {
+    board_id: filters.boardId,
+    client_id: filters.clientId,
+    priority_id: filters.priorityId,
+    assigned_to: filters.technicianId,
+    sla_policy_id: filters.slaPolicyId,
+  };
+  for (const [path, value] of Object.entries(dimensions)) {
+    if (value) clauses.push({ path, operator: 'equals', value });
   }
-  if (filters.boardIds) {
-    // Empty list = nothing visible, which knex renders as a false predicate.
-    query.whereIn(`${tableAlias}.board_id`, filters.boardIds);
-  }
-  if (filters.clientId) {
-    query.where(`${tableAlias}.client_id`, filters.clientId);
-  }
-  if (filters.priorityId) {
-    query.where(`${tableAlias}.priority_id`, filters.priorityId);
-  }
-  if (filters.technicianId) {
-    query.where(`${tableAlias}.assigned_to`, filters.technicianId);
-  }
-  if (filters.slaPolicyId) {
-    query.where(`${tableAlias}.sla_policy_id`, filters.slaPolicyId);
-  }
+  return clauses;
+}
 
-  return query;
+export function applySlaMetricsFilters(
+  query: Knex.QueryBuilder,
+  filters: SlaMetricsFilters,
+  tableAlias = 't',
+): Knex.QueryBuilder {
+  const { sql, bindings } = compilePredicateFragment(createTicketQuerySchema(),
+    { join: 'and', clauses: slaReportPopulation(filters) }, { rootAlias: tableAlias });
+  return query.whereRaw(sql, bindings as Knex.RawBinding[]);
 }
 
 /** Met and breached counts, and the rates they imply, for SLA-tracked tickets. */
@@ -99,33 +101,21 @@ export async function querySlaComplianceRate(
   scopedDb: ReturnType<typeof tenantDb> = tenantDb(conn, tenant),
 ): Promise<SlaComplianceCounts> {
 
-  // Tickets with SLA tracking that have been responded to or resolved
-  let query = scopedDb.table<any>('tickets as t')
-    .whereNotNull('t.sla_policy_id')
-    .where(function (this: Knex.QueryBuilder) {
-      this.whereNotNull('t.sla_response_met')
-        .orWhereNotNull('t.sla_resolution_met');
-    });
-
-  query = applySlaMetricsFilters(query, filters);
-
-  const tickets = await query.select(
-    't.sla_response_met',
-    't.sla_resolution_met',
-  );
-
-  const totalTickets = tickets.length;
-  let responseMetCount = 0;
-  let responseBreachedCount = 0;
-  let resolutionMetCount = 0;
-  let resolutionBreachedCount = 0;
-
-  for (const ticket of tickets) {
-    if (ticket.sla_response_met === true) responseMetCount++;
-    if (ticket.sla_response_met === false) responseBreachedCount++;
-    if (ticket.sla_resolution_met === true) resolutionMetCount++;
-    if (ticket.sla_resolution_met === false) resolutionBreachedCount++;
-  }
+  const query = scopedDb.table<any>('tickets as t');
+  const clauses = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(filters)];
+  const { sql, bindings } = compilePredicateFragment(createTicketQuerySchema(), { join: 'and', clauses }, { rootAlias: 't', tenant });
+  const counts = await query.whereRaw(sql, bindings as Knex.RawBinding[]).select(conn.raw(`
+    COUNT(*)::int AS total,
+    COUNT(*) FILTER (WHERE t.sla_response_met IS TRUE)::int AS response_met,
+    COUNT(*) FILTER (WHERE t.sla_response_met IS FALSE)::int AS response_breached,
+    COUNT(*) FILTER (WHERE t.sla_resolution_met IS TRUE)::int AS resolution_met,
+    COUNT(*) FILTER (WHERE t.sla_resolution_met IS FALSE)::int AS resolution_breached
+  `)).first();
+  const totalTickets = Number(counts?.total ?? 0);
+  const responseMetCount = Number(counts?.response_met ?? 0);
+  const responseBreachedCount = Number(counts?.response_breached ?? 0);
+  const resolutionMetCount = Number(counts?.resolution_met ?? 0);
+  const resolutionBreachedCount = Number(counts?.resolution_breached ?? 0);
 
   const responseTotal = responseMetCount + responseBreachedCount;
   const resolutionTotal = resolutionMetCount + resolutionBreachedCount;

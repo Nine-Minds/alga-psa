@@ -674,6 +674,20 @@
     "uploadFile": "⟦Ŭƥŀȯȧḓ ƒīŀḗ⟧"
   },
   "dashboard": {
+    "stats": {
+      "title": "11111",
+      "open": "11111",
+      "unassigned": "11111",
+      "slaAtRisk": "11111",
+      "slaBreached": "11111",
+      "awaitingCustomer": "11111",
+      "clear": "11111",
+      "loading": "11111",
+      "unavailable": "11111",
+      "reports": "11111",
+      "reportFilter": "11111",
+      "clearReport": "11111"
+    },
     "title": "⟦Ŧīƈķḗŧīƞɠ ḓȧşħƀȯȧřḓ⟧",
     "addTicket": "⟦Ȧḓḓ ŧīƈķḗŧ⟧",
     "shareTooltip": "⟦Ƥřīƞŧ, īḿƥȯřŧ ȧƞḓ ḗẋƥȯřŧ⟧",

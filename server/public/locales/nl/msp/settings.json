@@ -5243,6 +5243,7 @@
         "title": "Tickets met risico"
       },
       "breachChart": {
+        "measured": "{{count}} gemeten",
         "breachRate": "Overschrijdingspercentage",
         "empty": "Geen gegevens over SLA-overschrijdingen beschikbaar",
         "title": "Overschrijdingen per prioriteit"
@@ -5268,6 +5269,8 @@
         "responseSla": "Reactie-SLA"
       },
       "metrics": {
+        "responseMet": "{{count}} gehaald",
+        "responseBreached": "{{count}} overschreden",
         "approachingBreach": "tickets die een SLA-overschrijding naderen",
         "atRisk": "Risico",
         "currentlyPaused": "Momenteel gepauzeerd",
@@ -5285,6 +5288,9 @@
         "unassigned": "Niet toegewezen"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets per dag",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "SLA-overschrijdingen",
         "compliance": "Naleving",
         "compliancePercent": "Naleving %",

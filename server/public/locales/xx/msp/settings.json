@@ -5243,6 +5243,7 @@
         "title": "⟦Ŧīƈķḗŧş ȧŧ řīşķ⟧"
       },
       "breachChart": {
+        "measured": "11111",
         "breachRate": "⟦Ɓřḗȧƈħ řȧŧḗ⟧",
         "empty": "⟦Ƞȯ ƀřḗȧƈħ ḓȧŧȧ ȧṽȧīŀȧƀŀḗ⟧",
         "title": "⟦Ɓřḗȧƈħḗş ƀẏ ƥřīȯřīŧẏ⟧"
@@ -5268,6 +5269,8 @@
         "responseSla": "⟦Řḗşƥȯƞşḗ ŞĿȦ⟧"
       },
       "metrics": {
+        "responseMet": "11111",
+        "responseBreached": "11111",
         "approachingBreach": "⟦ŧīƈķḗŧş ȧƥƥřȯȧƈħīƞɠ ƀřḗȧƈħ⟧",
         "atRisk": "⟦Ȧŧ řīşķ⟧",
         "currentlyPaused": "⟦Ƈŭřřḗƞŧŀẏ ƥȧŭşḗḓ⟧",
@@ -5285,6 +5288,9 @@
         "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧"
       },
       "trendChart": {
+        "ticketsByDay": "11111",
+        "ticketCount_one": "11111",
+        "ticketCount_other": "11111",
         "breaches": "⟦Ɓřḗȧƈħḗş⟧",
         "compliance": "⟦Ƈȯḿƥŀīȧƞƈḗ⟧",
         "compliancePercent": "⟦Ƈȯḿƥŀīȧƞƈḗ %⟧",

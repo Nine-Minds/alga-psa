@@ -24,6 +24,7 @@ export default defineConfig({
       { find: /^@alga-psa\/authorization\/kernel$/, replacement: path.resolve(__dirname, '../authorization/src/kernel/index.ts') },
       { find: /^@alga-psa\/authorization\/(.*)$/, replacement: path.resolve(__dirname, '../authorization/src/$1') },
       { find: /^@alga-psa\/db$/, replacement: path.resolve(__dirname, '../db/src/index.ts') },
+      { find: /^@alga-psa\/db\/models\/(.*)$/, replacement: path.resolve(__dirname, '../db/src/models/$1') },
       { find: /^@alga-psa\/db\/(.*)$/, replacement: path.resolve(__dirname, '../db/src/lib/$1') },
       { find: /^@alga-psa\/shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },

@@ -10,6 +10,7 @@ import {
   isReportActionError,
   LoadingReport,
   MetricCard,
+  ReportTicketLink,
   PrintHeader,
   PrintReportRoot,
   PrintSummary,
@@ -78,11 +79,11 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
       <div className="space-y-4">
       <RosterScopeNote scope={report.rosterScope} t={t} />
         <div className="grid gap-3 md:grid-cols-5">
-          <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.createdTickets} />
-          <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closedTickets} />
-          <MetricCard label={t('reportsPage.metrics.openAssigned', { defaultValue: 'Open assigned' })} value={report.summary.openAssignedTickets} />
+          <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.createdTickets} href={report.summaryLinks?.createdTickets} />
+          <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closedTickets} href={report.summaryLinks?.closedTickets} />
+          <MetricCard label={t('reportsPage.metrics.openAssigned', { defaultValue: 'Open assigned' })} value={report.summary.openAssignedTickets} href={report.summaryLinks?.openAssignedTickets} />
           <MetricCard label={t('reportsPage.metrics.activeAssignees', { defaultValue: 'Active assignees' })} value={report.summary.activeAssignees} />
-          <MetricCard label={t('reportsPage.metrics.avgResolutionTime', { defaultValue: 'Avg. resolution time' })} value={formatHoursDuration(report.summary.avgResolutionHours, emptyDuration)} />
+          <MetricCard label={t('reportsPage.metrics.avgResolutionTime', { defaultValue: 'Avg. resolution time' })} value={formatHoursDuration(report.summary.avgResolutionHours, emptyDuration)} href={report.summaryLinks?.avgResolutionHours} />
         </div>
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
           <div className="rounded-md border border-[rgb(var(--color-border-200))]">
@@ -113,10 +114,10 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
                     report.byAssignee.map((assignee) => (
                       <tr key={assignee.userId}>
                         <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(assignee, t)}</td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{assignee.createdTickets}</td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{assignee.closedTickets}</td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{assignee.openTickets}</td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{formatHoursDuration(assignee.avgResolutionHours, emptyDuration)}</td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.createdTickets ? assignee.links?.created : undefined}>{assignee.createdTickets}</ReportTicketLink></td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.closedTickets ? assignee.links?.closed : undefined}>{assignee.closedTickets}</ReportTicketLink></td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.openTickets ? assignee.links?.open : undefined}>{assignee.openTickets}</ReportTicketLink></td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.avgResolutionHours === null ? undefined : assignee.links?.resolutionTime}>{formatHoursDuration(assignee.avgResolutionHours, emptyDuration)}</ReportTicketLink></td>
                       </tr>
                     ))
                   )}

@@ -192,6 +192,24 @@ describe('ticket list URL sync after navigating away', () => {
     pushState.mockRestore();
   });
 
+  it('round-trips a stat through history and clears its filter and pagination together', async () => {
+    window.history.replaceState(null, '', '/msp/tickets?page=4&statusId=all');
+    const { props } = renderContainer();
+    const quickStat = { key: 'slaBreached', asOf: '2026-10-25T12:00:00.000Z' } as const;
+    act(() => props.onFilterChange({ quickStat }, { pushHistory: true }));
+    const selected = window.location.search;
+    expect(new URLSearchParams(selected).get('ticketStatAt')).toBe(quickStat.asOf);
+    expect(new URLSearchParams(selected).has('page')).toBe(false);
+    expect(dashboardProps?.filterValues?.quickStat).toEqual(quickStat);
+    act(() => dashboardProps?.onFilterChange({ quickStat: undefined }, { pushHistory: true }));
+    expect(new URLSearchParams(window.location.search).has('ticketStat')).toBe(false);
+    act(() => {
+      window.history.replaceState(null, '', `/msp/tickets${selected}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => expect(dashboardProps?.filterValues?.quickStat).toEqual(quickStat));
+  });
+
   it('writes no history entry once the dashboard reports a navigation', () => {
     const { props } = renderContainer();
     const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});

@@ -248,9 +248,9 @@ function SummaryBody({
       <div className="space-y-4">
         {report.includedSections.includes('tickets') && report.tickets ? (
           <div className="grid gap-3 md:grid-cols-3">
-            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpened', { defaultValue: 'Tickets opened' })} value={report.tickets.openedInPeriod} />
-            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsClosed', { defaultValue: 'Tickets closed' })} value={report.tickets.closedInPeriod} />
-            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpenAtEnd', { defaultValue: 'Open at period end' })} value={report.tickets.openAtPeriodEnd} />
+            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpened', { defaultValue: 'Tickets opened' })} value={report.tickets.openedInPeriod} href={report.tickets.links?.opened} />
+            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsClosed', { defaultValue: 'Tickets closed' })} value={report.tickets.closedInPeriod} href={report.tickets.links?.closed} />
+            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpenAtEnd', { defaultValue: 'Open at period end' })} value={report.tickets.openAtPeriodEnd} href={report.tickets.links?.openAtEnd} />
           </div>
         ) : null}
 
@@ -260,10 +260,12 @@ function SummaryBody({
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' })}
                 value={formatCompliance(report.sla.responseMet, report.sla.responseMissed, report.sla.responseRate)}
+                href={report.sla.responseRate === null ? undefined : report.sla.links?.response}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' })}
                 value={formatCompliance(report.sla.resolutionMet, report.sla.resolutionMissed, report.sla.resolutionRate)}
+                href={report.sla.resolutionRate === null ? undefined : report.sla.links?.resolution}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}

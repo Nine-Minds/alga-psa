@@ -676,6 +676,20 @@
     "uploadFile": "Prześlij plik"
   },
   "dashboard": {
+    "stats": {
+      "title": "Statystyki zgłoszeń",
+      "open": "Otwarte",
+      "unassigned": "Nieprzypisane",
+      "slaAtRisk": "Zagrożone SLA",
+      "slaBreached": "Przekroczone SLA",
+      "awaitingCustomer": "Oczekuje na klienta",
+      "clear": "Wyczyść filtr „{{filter}}”",
+      "loading": "Wczytywanie liczby zgłoszeń…",
+      "unavailable": "Liczby zgłoszeń nie są dostępne w tym widoku.",
+      "reports": "Raporty",
+      "reportFilter": "Filtr raportu jest aktywny",
+      "clearReport": "Wyczyść filtr raportu"
+    },
     "title": "Panel zgłoszeń",
     "addTicket": "Dodaj zgłoszenie",
     "shareTooltip": "Drukuj, importuj i eksportuj",

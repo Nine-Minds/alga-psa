@@ -4,7 +4,8 @@ import type { PredicateClause, PredicateGroup } from '@alga-psa/predicates';
 import { ticketQuerySchema } from './ticketQuerySchema';
 
 /** Wire/storage shape of `ITicketListFilters.where`: a flat `and` group of clauses on known paths. */
-export const TICKET_WHERE_MAX_CLAUSES = 50;
+import { TICKET_WHERE_MAX_CLAUSES } from './ticketWhereUrl';
+export { TICKET_WHERE_MAX_CLAUSES } from './ticketWhereUrl';
 
 /**
  * Ticket `where` is one flat `and` group in storage, URLs and the toolbar. The predicate model

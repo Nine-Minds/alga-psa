@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const BOARD_ID = 'b1111111-1111-4111-8111-111111111111';
 
+const loadAccessibleReportsMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getCurrentUserPermissionsMock = vi.fn();
 const getUserPreferenceMock = vi.fn();
@@ -46,6 +47,8 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUserPermissions: getCurrentUserPermissionsMock,
   getUserPreference: getUserPreferenceMock,
 }));
+
+vi.mock('@/lib/reportsHubAccess', () => ({ loadAccessibleReports: loadAccessibleReportsMock }));
 
 vi.mock('@/lib/productAccess', () => ({
   getCurrentTenantProduct: getCurrentTenantProductMock,
@@ -103,6 +106,7 @@ const initialFiltersOf = (props: Record<string, unknown>) =>
   props.initialFilters as Record<string, unknown>;
 
 function seedServerLoadMocks() {
+  loadAccessibleReportsMock.mockResolvedValue([]);
   getCurrentUserMock.mockResolvedValue({ user_id: 'user-1', tenant: 'tenant-1' });
   getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
   getCurrentTenantProductMock.mockResolvedValue('psa');
@@ -322,4 +326,35 @@ describe('MSP tickets page presentation gates', () => {
     expect(props.initialCanManageViewDefaults).toBe(false);
     expect(props.initialTemplatePermissions).toMatchObject({ read: false, create: false, loaded: true });
   });
+  it('loads a report population in individual mode without the default view, requested view or remembered board', async () => {
+    const { ticketReportHref, openTicket } = await import('@alga-psa/shared/lib/ticketQuery/ticketPopulation');
+    const href = ticketReportHref('client', [openTicket, { path: 'priority_id', operator: 'equals', value: BOARD_ID }]);
+    const search = new URL(href, 'http://tickets.test').searchParams;
+    search.set('view', 'saved-view');
+    listListViewsMock.mockResolvedValue({
+      views: [{ view_id: 'saved-view', settings: { pageSize: 99, filters: { boardIds: [BOARD_ID] } } }],
+      defaultViewId: 'saved-view', canShare: false,
+    });
+
+    const first = await renderProps(Object.fromEntries(search));
+    const refreshed = await renderProps(Object.fromEntries(search));
+    expect(first.initialAppliedListView).toBeNull();
+    expect(initialFiltersOf(first)).toMatchObject({
+      reportScope: 'client', statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
+    });
+    expect(initialFiltersOf(first).boardIds).toBeUndefined();
+    expect(first.initialPage).toBe(1);
+    expect(first.initialPageSize).toBe(10);
+    expect(initialFiltersOf(refreshed)).toEqual(initialFiltersOf(first));
+    expect(getUserPreferenceMock).not.toHaveBeenCalledWith(expect.anything(), 'tickets_last_active_board');
+  });
+
+  it('offers Reports only when the hub grants at least one report', async () => {
+    expect((await renderProps({})).canOpenReports).toBe(false);
+    loadAccessibleReportsMock.mockResolvedValue([{ id: 'ticket-workload' }]);
+    expect((await renderProps({})).canOpenReports).toBe(true);
+    loadAccessibleReportsMock.mockRejectedValue(new Error('access lookup failed'));
+    expect((await renderProps({})).canOpenReports).toBe(false);
+  });
+
 });

@@ -674,6 +674,20 @@
     "uploadFile": "Subir archivo"
   },
   "dashboard": {
+    "stats": {
+      "title": "Estadísticas de tickets",
+      "open": "Abiertos",
+      "unassigned": "Sin asignar",
+      "slaAtRisk": "SLA en riesgo",
+      "slaBreached": "SLA incumplido",
+      "awaitingCustomer": "En espera del cliente",
+      "clear": "Quitar filtro «{{filter}}»",
+      "loading": "Cargando recuentos de tickets…",
+      "unavailable": "Los recuentos de tickets no están disponibles en esta vista.",
+      "reports": "Informes",
+      "reportFilter": "Filtro de informe aplicado",
+      "clearReport": "Quitar filtro de informe"
+    },
     "title": "Panel de tickets",
     "addTicket": "Agregar ticket",
     "shareTooltip": "Imprimir, importar y exportar",

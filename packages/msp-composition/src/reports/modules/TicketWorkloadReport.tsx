@@ -68,11 +68,11 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
     <>
       <div className="space-y-4">
         <div className="grid gap-3 md:grid-cols-5">
-          <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.created} />
-          <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closed} />
-          <MetricCard label={t('reportsPage.metrics.openNow', { defaultValue: 'Open now' })} value={report.summary.open} />
-          <MetricCard label={t('reportsPage.metrics.awaitingCustomer', { defaultValue: 'Awaiting customer' })} value={report.summary.awaitingCustomer} />
-          <MetricCard label={t('reportsPage.metrics.awaitingInternal', { defaultValue: 'Awaiting internal' })} value={report.summary.awaitingInternal} />
+          <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.created} href={report.summaryLinks?.created} />
+          <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closed} href={report.summaryLinks?.closed} />
+          <MetricCard label={t('reportsPage.metrics.openNow', { defaultValue: 'Open now' })} value={report.summary.open} href={report.summaryLinks?.open} />
+          <MetricCard label={t('reportsPage.metrics.awaitingCustomer', { defaultValue: 'Awaiting customer' })} value={report.summary.awaitingCustomer} href={report.summaryLinks?.awaitingCustomer} />
+          <MetricCard label={t('reportsPage.metrics.awaitingInternal', { defaultValue: 'Awaiting internal' })} value={report.summary.awaitingInternal} href={report.summaryLinks?.awaitingInternal} />
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           <BucketList title={t('reportsPage.sections.openByStatus', { defaultValue: 'Open by status' })} buckets={byStatus} emptyText={emptyText} />

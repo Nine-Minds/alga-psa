@@ -20,6 +20,7 @@ const teamMemberRows = vi.fn<() => Promise<{ user_id: string }[]>>();
 const reportsToIds = vi.fn<() => Promise<string[]>>();
 
 vi.mock('@alga-psa/auth', () => ({ hasPermission: hasPermissionMock }));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: hasPermissionMock }));
 // The two tables the managed-roster half of `resolveRosterScope` reads.
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({

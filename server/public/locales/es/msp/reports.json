@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} incumplidos",
+    "measuredTickets": "{{count}} medidos",
     "title": "Tasa de incumplimiento de SLA",
     "description": "Tasas de incumplimiento de respuesta y resolución por técnico y por cliente, cada una sobre los tickets cuyo reloj realmente corrió.",
     "notMeasured": "Sin medición",

@@ -39,6 +39,8 @@ import {
 } from '../lib/boardTabs';
 import { shouldWriteTicketListUrl, TICKET_LIST_PATHNAME } from '../lib/ticketListUrlSync';
 import { foldLegacyClientId, normalizeAssignedToIds } from '../lib/ticketFilterUtils';
+import { readTicketPopulationParams, writeTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import type { TicketStats } from '@alga-psa/types';
 import { decodeTicketWhere, encodeTicketWhere } from '../lib/ticketWhereUrl';
 import {
   DEFAULT_TICKET_LIST_SORT_KEY,
@@ -133,6 +135,7 @@ function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = t
   const decodedWhere = decodeTicketWhere(params.get('where'));
 
   const filters: Partial<ITicketListFilters> = foldLegacyClientId({
+    ...readTicketPopulationParams(params, allowSlaStatusFilter),
     boardId: params.get('boardId') || undefined,
     where: decodedWhere.where,
     listView: params.get('listView') || undefined,
@@ -205,12 +208,15 @@ interface TicketingDashboardContainerProps {
     metadata?: TicketListMetadata;
     /** Named views the caller's list offers, with their counts. Present only for a principal that has views. */
     views?: ITicketListViewSummary[];
+    stats?: TicketStats;
     /** The reader is offered the responsibility column and filter (the seat shape is released and the reader is MSP staff). */
     seatResponsibilityOffered?: boolean;
     /** The handoff the reader may start on selected tickets (MSP staff: to client IT; a seat technician: to the MSP). Absent: none. */
     seatHandoffDirection?: 'client_it' | 'msp';
   };
   currentUser: IUser;
+  showTicketStats?: boolean;
+  canOpenReports?: boolean;
   initialFilters?: Partial<ITicketListFilters>;
   initialPage?: number;
   initialPageSize?: number;
@@ -258,6 +264,8 @@ interface TicketingDashboardContainerProps {
 
 export default function TicketingDashboardContainer({
   consolidatedData,
+  showTicketStats = false,
+  canOpenReports = false,
   currentUser,
   initialFilters,
   initialPage = 1,
@@ -318,6 +326,7 @@ export default function TicketingDashboardContainer({
   const [loadedAt, setLoadedAt] = useState(() => consolidatedData.loadedAt ?? Date.now());
   const [loadedFilters, setLoadedFilters] = useState<Partial<ITicketListFilters>>(initialFilters ?? {});
   const [totalCount, setTotalCount] = useState<number>(consolidatedData.totalCount);
+  const [stats, setStats] = useState(consolidatedData.stats);
   const [namedViews, setNamedViews] = useState<ITicketListViewSummary[] | undefined>(consolidatedData.views);
   const [seatResponsibilityOffered, setSeatResponsibilityOffered] = useState<boolean>(consolidatedData.seatResponsibilityOffered === true);
   const [seatHandoffDirection, setSeatHandoffDirection] = useState<'client_it' | 'msp' | undefined>(consolidatedData.seatHandoffDirection);
@@ -461,6 +470,7 @@ export default function TicketingDashboardContainer({
     }
 
     const params = new URLSearchParams();
+    writeTicketPopulationParams(params, filters);
 
     // Add pagination params
     if (page && page !== 1) params.set('page', String(page));
@@ -540,7 +550,7 @@ export default function TicketingDashboardContainer({
     const activeNamedView = namedViewId === undefined
       ? new URLSearchParams(window.location.search).get(LIST_VIEW_URL_PARAM)
       : namedViewId;
-    if (activeNamedView) {
+    if (activeNamedView && !filters.reportScope && !filters.quickStat) {
       params.set(LIST_VIEW_URL_PARAM, activeNamedView);
     }
 
@@ -575,6 +585,8 @@ export default function TicketingDashboardContainer({
         overrides?.sortDirection ?? filters.sortDirection ?? sortDirection ?? 'desc';
 
       const currentFiltersWithDefaults: ITicketListFilters = {
+        reportScope: filters.reportScope,
+        quickStat: filters.quickStat,
         boardId: filters.boardId || undefined,
         boardIds: filters.boardIds && filters.boardIds.length > 0 ? filters.boardIds : undefined,
         excludeBoardIds: filters.excludeBoardIds && filters.excludeBoardIds.length > 0 ? filters.excludeBoardIds : undefined,
@@ -608,7 +620,8 @@ export default function TicketingDashboardContainer({
       const result = await fetchTicketsWithPagination(
         currentFiltersWithDefaults,
         page,
-        pageSize
+        pageSize,
+        ...(showTicketStats ? [true] as const : []),
       );
 
       if (requestId !== latestFetchRequestIdRef.current) {
@@ -629,6 +642,7 @@ export default function TicketingDashboardContainer({
       setLoadedFilters(currentFiltersWithDefaults);
       setTotalCount(result.totalCount);
       setNamedViews(result.views);
+      setStats(result.stats);
       setSeatResponsibilityOffered(result.seatResponsibilityOffered === true);
       setSeatHandoffDirection(result.seatHandoffDirection);
       if (result.metadata) {
@@ -654,7 +668,7 @@ export default function TicketingDashboardContainer({
         setIsLoading(false);
       }
     }
-  }, [allowSlaStatusFilter, currentUser, sortBy, sortDirection, t]);
+  }, [allowSlaStatusFilter, currentUser, showTicketStats, sortBy, sortDirection, t]);
 
   // Refs to avoid putting activeFilters/fetchTickets in the storedPageSize effect deps.
   // These values are needed when the effect fires, but changes to them should NOT re-trigger it.
@@ -1324,6 +1338,9 @@ export default function TicketingDashboardContainer({
       <TicketingDashboard
       id="ticketing-dashboard"
       initialTickets={tickets}
+      showTicketStats={showTicketStats}
+      ticketStats={stats}
+      canOpenReports={canOpenReports}
       loadedAt={loadedAt}
       loadedFilters={loadedFilters}
       onRefreshListForChanges={refreshListForChanges}

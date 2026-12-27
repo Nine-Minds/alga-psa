@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} oorskry",
+    "measuredTickets": "{{count}} gemeet",
     "title": "SLA-oortredingskoers",
     "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, elkeen gemeet teen die ondersteuningskaartjies waarvan die horlosie werklik geloop het.",
     "notMeasured": "Nie gemeet nie",

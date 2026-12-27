@@ -19,6 +19,7 @@ import {
   Legend
 } from 'recharts';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { ISlaTrendDataPoint } from '../../types';
 
 interface SlaTrendChartProps {
@@ -28,7 +29,7 @@ interface SlaTrendChartProps {
 
 export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) => {
   const { t } = useTranslation('msp/settings');
-  const { formatDate } = useFormatters();
+  const { formatCalendarDate } = useFormatters();
 
   if (loading) {
     return (
@@ -60,7 +61,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
 
   // Format data for chart; formatDate follows the app locale, 'en-US' did not
   const chartData = data.map(point => ({
-    date: formatDate(new Date(point.date), { month: 'short', day: 'numeric' }),
+    date: formatCalendarDate(point.date, { month: 'short', day: 'numeric' }),
     compliance: point.complianceRate,
     tickets: point.ticketCount,
     breaches: point.breachCount
@@ -125,6 +126,26 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
             </LineChart>
           </ResponsiveContainer>
         </div>
+        {data.some(point => point.ticketsHref) && (
+          <details className="mt-3 text-sm">
+            <summary id="sla-trend-ticket-days" className="cursor-pointer font-medium">
+              {t('sla.dashboard.trendChart.ticketsByDay', { defaultValue: 'Tickets by day' })}
+            </summary>
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {data.map((point, i) => (
+                <li key={point.date} className="flex flex-wrap items-center gap-2">
+                  <span>{chartData[i].date}</span>
+                  <SlaReportTicketLink href={point.ticketCount ? point.ticketsHref : undefined}>
+                    {t('sla.dashboard.trendChart.ticketCount', { defaultValue: '{{count}} tickets', count: point.ticketCount })}
+                  </SlaReportTicketLink>
+                  <SlaReportTicketLink href={point.breachCount ? point.breachesHref : undefined}>
+                    {t('sla.dashboard.metrics.responseBreached', { defaultValue: '{{count}} breached', count: point.breachCount })}
+                  </SlaReportTicketLink>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </CardContent>
     </Card>
   );

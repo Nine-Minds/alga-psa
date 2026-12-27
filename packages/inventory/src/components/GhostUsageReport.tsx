@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { buildGhostUsageCsv, ghostVerdictLabel } from '../lib/GhostUsageReportCsv';
 export { buildGhostUsageCsv } from '../lib/GhostUsageReportCsv';
 
@@ -440,10 +442,10 @@ export function GhostUsageReport({
   const funnelDenom = Math.max(funnel?.closed_in_scope ?? 0, 1);
   const funnelStages = funnel
     ? [
-        { label: t('ghostUsage.funnel.closedInWindow', 'Closed in window'), value: funnel.closed_in_scope, amber: false },
-        { label: t('ghostUsage.funnel.inHardwareScope', 'In hardware scope'), value: funnel.hardware_scoped, amber: false },
-        { label: t('ghostUsage.funnel.hasMaterials', 'Has materials'), value: funnel.with_consumption, amber: false },
-        { label: t('ghostUsage.funnel.ghostCandidates', 'Ghost candidates'), value: funnel.candidates, amber: true },
+        { label: t('ghostUsage.funnel.closedInWindow', 'Closed in window'), value: funnel.closed_in_scope, href: report?.funnelLinks?.closed_in_scope, key: 'closed_in_scope', amber: false },
+        { label: t('ghostUsage.funnel.inHardwareScope', 'In hardware scope'), value: funnel.hardware_scoped, href: report?.funnelLinks?.hardware_scoped, key: 'hardware_scoped', amber: false },
+        { label: t('ghostUsage.funnel.hasMaterials', 'Has materials'), value: funnel.with_consumption, href: report?.funnelLinks?.with_consumption, key: 'with_consumption', amber: false },
+        { label: t('ghostUsage.funnel.ghostCandidates', 'Ghost candidates'), value: funnel.candidates, href: report?.funnelLinks?.candidates, key: 'candidates', amber: true },
       ]
     : [];
 
@@ -518,7 +520,18 @@ export function GhostUsageReport({
           <div className="space-y-2" id="ghost-usage-funnel">
             {funnelStages.map((s) => (
               <div key={s.label} className="flex items-center gap-3">
-                <div className="w-36 shrink-0 text-sm text-gray-600">{s.label}</div>
+                <div className="w-36 shrink-0 text-sm text-gray-600">
+                  {s.href && s.value > 0 ? (
+                    <Link
+                      id={`ghost-usage-${s.key.replaceAll('_', '-')}-tickets`}
+                      href={s.href}
+                      className="text-[rgb(var(--color-primary-600))] underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                      aria-label={`${s.label} (${s.value})`}
+                    >
+                      {s.label}
+                    </Link>
+                  ) : s.label}
+                </div>
                 <div className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
                   <div
                     className={`h-full ${s.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}

@@ -28,7 +28,7 @@
  */
 import { tagSet } from '@alga-psa/predicates/sql';
 import type { Attribute, ComputedAttribute, PredicateLiteral, PredicateOperator, PredicateValue, QuerySchema, SqlFragment } from '@alga-psa/predicates';
-import { ticketSlaBreachedSql } from './ticketSlaSql';
+import { ticketSlaAtRiskSql, ticketSlaBreachedSql } from './ticketSlaSql';
 
 type Resolver = (alias: string, value: PredicateValue | undefined, nowIso: string, operator: PredicateOperator, tenant: string | undefined) => SqlFragment;
 
@@ -159,6 +159,8 @@ const COMPUTED_RESOLVERS = (() => {
           sql: `COALESCE(${ticketSlaBreachedSql(alias)}, FALSE)`,
           bindings: [nowIso, nowIso],
         };
+      case 'at_risk':
+        return ticketSlaAtRiskSql(alias, nowIso);
       case 'paused':
         return {
           sql: '?? IS NOT NULL AND ?? IS NOT NULL',
@@ -191,6 +193,74 @@ const COMPUTED_RESOLVERS = (() => {
       default:
         return { sql: 'FALSE', bindings: [] };
     }
+  },
+
+  sla_at_risk_at: (alias, value) => ticketSlaAtRiskSql(alias, String(scalar(value))),
+
+  sla_measured: (alias, value) => ({
+    sql: '(?? IS NOT NULL OR ?? IS NOT NULL) = ?',
+    bindings: [`${alias}.sla_response_met`, `${alias}.sla_resolution_met`, scalar(value)],
+  }),
+
+  sla_recorded_breach: (alias, value) => ({
+    sql: '(?? IS FALSE OR ?? IS FALSE) = ?',
+    bindings: [`${alias}.sla_response_met`, `${alias}.sla_resolution_met`, scalar(value)],
+  }),
+
+  open_before: (alias, value, _now, _op, tenant) => {
+    const audit = tenantScope('__ca', alias, tenant);
+    const status = tenantScope('__cs', '__ca', tenant);
+    const before = scalar(value);
+    const transitionStatus = (side: 'old' | 'new', comparison: '<' | '>=', direction: 'ASC' | 'DESC') =>
+      `(SELECT __cs.is_closed FROM ticket_audit_logs AS __ca
+        JOIN statuses AS __cs ON ${status.sql} AND __cs.status_id::text = __ca.changes->'status_id'->>'${side}'
+        WHERE ${audit.sql} AND __ca.ticket_id = ?? AND __ca.occurred_at ${comparison} ?::timestamptz
+        ORDER BY __ca.occurred_at ${direction}, __ca.created_at ${direction}, __ca.audit_id ${direction} LIMIT 1)`;
+    const bindings = [...status.bindings, ...audit.bindings, `${alias}.ticket_id`, before];
+    return {
+      sql: `NOT COALESCE(${transitionStatus('old', '>=', 'ASC')}, ${transitionStatus('new', '<', 'DESC')}, ?? < ?::timestamptz, FALSE)`,
+      bindings: [...bindings, ...bindings, `${alias}.closed_at`, before],
+    };
+  },
+
+  closed_in_period: (alias, value, _now, _op, tenant) => {
+    const bounds = list(value);
+    if (bounds.length < 1 || bounds.length > 2) return { sql: 'FALSE', bindings: [] };
+    const audit = tenantScope('__ha', alias, tenant);
+    const next = tenantScope('__hn', '__ha', tenant);
+    const previous = tenantScope('__ho', '__ha', tenant);
+    const upper = bounds.length === 2 ? ' AND ?? < ?::timestamptz' : '';
+    const range = (column: string): PredicateLiteral[] => [column, bounds[0], ...(upper ? [column, bounds[1]] : [])];
+    return {
+      sql: `(EXISTS (SELECT 1 FROM ticket_audit_logs AS __ha
+        JOIN statuses AS __hn ON ${next.sql} AND __hn.status_id::text = __ha.changes->'status_id'->>'new'
+        JOIN statuses AS __ho ON ${previous.sql} AND __ho.status_id::text = __ha.changes->'status_id'->>'old'
+        WHERE ${audit.sql} AND __ha.ticket_id = ?? AND __hn.is_closed IS TRUE AND __ho.is_closed IS NOT TRUE
+        AND ?? >= ?::timestamptz${upper}) OR COALESCE(?? >= ?::timestamptz${upper}, FALSE))`,
+      bindings: [...next.bindings, ...previous.bindings, ...audit.bindings, `${alias}.ticket_id`,
+        ...range('__ha.occurred_at'), ...range(`${alias}.closed_at`)],
+    };
+  },
+
+  ghost_closed: (alias, value, _now, _op, tenant) => {
+    const status = tenantScope('__gs', alias, tenant);
+    const statusRef = [...status.bindings, `${alias}.status_id`];
+    return {
+      sql: `((?? IS TRUE OR EXISTS (SELECT 1 FROM statuses AS __gs WHERE ${status.sql}
+        AND __gs.status_id = ?? AND __gs.is_closed IS TRUE))
+        AND NOT EXISTS (SELECT 1 FROM statuses AS __gs WHERE ${status.sql}
+        AND __gs.status_id = ?? AND LOWER(__gs.name) IN ('cancelled', 'canceled', 'void'))) = ?`,
+      bindings: [`${alias}.is_closed`, ...statusRef, ...statusRef, scalar(value)],
+    };
+  },
+
+  has_materials: (alias, value, _now, _op, tenant) => {
+    const material = tenantScope('__tm', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM ticket_materials AS __tm WHERE ${material.sql}
+        AND __tm.ticket_id = ??) = ?`,
+      bindings: [...material.bindings, `${alias}.ticket_id`, scalar(value)],
+    };
   },
 
   /**
@@ -354,6 +424,13 @@ const COMPUTED_META: Record<TicketComputedAttributeName, Pick<ComputedAttribute,
   category_id: { type: 'uuid', operators: ['equals', 'not_equals', 'in', 'not_in', 'is_empty', 'is_not_empty'] },
   subcategory_id: { type: 'uuid', operators: ['equals', 'not_equals', 'in', 'not_in', 'is_empty', 'is_not_empty'] },
   sla_state: { type: 'string', operators: ['equals'] },
+  sla_at_risk_at: { type: 'timestamp', operators: ['equals'] },
+  sla_measured: { type: 'boolean', operators: ['equals'] },
+  sla_recorded_breach: { type: 'boolean', operators: ['equals'] },
+  open_before: { type: 'timestamp', operators: ['equals'] },
+  closed_in_period: { type: 'timestamp', operators: ['in'] },
+  ghost_closed: { type: 'boolean', operators: ['equals'] },
+  has_materials: { type: 'boolean', operators: ['equals'] },
   involves_user: { type: 'uuid', operators: ['equals'] },
   seat_responsibility: { type: 'string', operators: ['equals'] },
 };
@@ -390,6 +467,9 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       service_request_definition_id: computed('service_request_definition_id', nowIso),
       board_id: uuidColumn('board_id'),
       status_id: uuidColumn('status_id'),
+      client_id: uuidColumn('client_id'),
+      sla_response_met: { kind: 'column', column: 'sla_response_met', type: 'boolean' },
+      sla_resolution_met: { kind: 'column', column: 'sla_resolution_met', type: 'boolean' },
       priority_id: uuidColumn('priority_id'),
       category_id: computed('category_id', nowIso),
       subcategory_id: computed('subcategory_id', nowIso),
@@ -397,15 +477,24 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       assigned_to: uuidColumn('assigned_to'),
       assigned_team_id: uuidColumn('assigned_team_id'),
       master_ticket_id: uuidColumn('master_ticket_id', ['is_empty', 'is_not_empty']),
-      sla_policy_id: uuidColumn('sla_policy_id', ['is_empty', 'is_not_empty']),
+      sla_policy_id: uuidColumn('sla_policy_id', ['equals', 'is_empty', 'is_not_empty']),
       due_date: { kind: 'column', column: 'due_date', type: 'timestamp' },
-      response_state: { kind: 'column', column: 'response_state', type: 'string', castToText: true, operators: ['equals', 'not_equals', 'in', 'is_empty', 'is_not_empty'] },
+      entered_at: { kind: 'column', column: 'entered_at', type: 'timestamp' },
+      closed_at: { kind: 'column', column: 'closed_at', type: 'timestamp' },
+      response_state: { kind: 'column', column: 'response_state', type: 'string', castToText: true, operators: ['equals', 'not_equals', 'in', 'not_in', 'is_empty', 'is_not_empty'] },
       tags: tagSet({ taggedType: 'ticket', local: 'ticket_id' }),
       board_inactive: computed('board_inactive', nowIso),
       status_closed: computed('status_closed', nowIso),
       status_name: computed('status_name', nowIso),
       category: computed('category', nowIso),
       sla_state: computed('sla_state', nowIso),
+      sla_at_risk_at: computed('sla_at_risk_at', nowIso),
+      sla_measured: computed('sla_measured', nowIso),
+      sla_recorded_breach: computed('sla_recorded_breach', nowIso),
+      open_before: computed('open_before', nowIso),
+      closed_in_period: computed('closed_in_period', nowIso),
+      ghost_closed: computed('ghost_closed', nowIso),
+      has_materials: computed('has_materials', nowIso),
       involves_user: computed('involves_user', nowIso),
       seat_responsibility: computed('seat_responsibility', nowIso),
     },

@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} overschreden",
+    "measuredTickets": "{{count}} gemeten",
     "title": "SLA-overtredingspercentage",
     "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, elk ten opzichte van de tickets waarvan de klok echt liep.",
     "notMeasured": "Niet gemeten",

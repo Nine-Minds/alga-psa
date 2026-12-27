@@ -54,6 +54,7 @@ export interface GhostUsageCandidateRow {
 }
 
 export interface GhostUsageReportResult {
+  funnelLinks?: Partial<Record<keyof GhostUsageFunnel, string>>;
   funnel: GhostUsageFunnel;
   /**
    * Ghost candidates still awaiting action: unclassified + disposition='pending'.

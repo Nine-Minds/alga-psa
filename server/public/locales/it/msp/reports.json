@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} violati",
+    "measuredTickets": "{{count}} misurati",
     "title": "Tasso di violazione SLA",
     "description": "Tassi di violazione di presa in carico e risoluzione per tecnico e per cliente, ciascuno sui ticket il cui timer è davvero partito.",
     "notMeasured": "Non misurato",

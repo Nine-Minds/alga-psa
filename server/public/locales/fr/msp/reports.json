@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} dépassés",
+    "measuredTickets": "{{count}} mesurés",
     "title": "Taux de non-respect des SLA",
     "description": "Taux de non-respect de la prise en charge et de la résolution par technicien et par client, chacun rapporté aux tickets dont le compteur a réellement tourné.",
     "notMeasured": "Non mesuré",

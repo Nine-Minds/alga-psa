@@ -1,5 +1,9 @@
 'use client'
 
+import Link from 'next/link';
+import type { TicketStats } from '@alga-psa/types';
+import { writeTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { TicketStatsStrip } from './TicketStatsStrip';
 import { encodeTicketWhere } from '../lib/ticketWhereUrl';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
@@ -221,6 +225,9 @@ interface TicketingDashboardProps {
   onPageSizeChange: (pageSize: number) => void;
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
   filterValues: Partial<ITicketListFilters>;
+  showTicketStats?: boolean;
+  ticketStats?: TicketStats;
+  canOpenReports?: boolean;
   isLoadingMore: boolean;
   user?: IUser;
   displaySettings?: TicketingDisplaySettings;
@@ -401,6 +408,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   onPageSizeChange,
   onFilterChange,
   filterValues,
+  showTicketStats,
+  ticketStats,
+  canOpenReports,
   isLoadingMore,
   user,
   displaySettings,
@@ -1125,6 +1135,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const getCurrentFiltersQuery = useCallback(() => {
     const params = new URLSearchParams();
     const f = filterValues;
+    writeTicketPopulationParams(params, f);
 
     // Only add non-default/non-empty values to URL
     if (f.boardIds && f.boardIds.length > 0) {
@@ -1494,6 +1505,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   }, []);
 
   const exportFilters = useMemo((): ITicketListFilters => ({
+    reportScope: filterValues.reportScope,
+    quickStat: filterValues.quickStat,
+    listView: filterValues.listView,
     boardIds: selectedBoards.length > 0 ? selectedBoards : undefined,
     excludeBoardIds: excludedBoards.length > 0 ? excludedBoards : undefined,
     statusId: selectedStatus,
@@ -1521,6 +1535,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     selectedBoards, excludedBoards, selectedStatus, selectedPriority, selectedCategories, excludedCategories,
     selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
     selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter,
+    filterValues.reportScope, filterValues.quickStat, filterValues.listView,
     filterValues.dueDateFrom, filterValues.dueDateTo, selectedResponseState,
     allowSlaStatusFilter, selectedSlaStatus, sortBy, sortDirection, bundleView, selectedWhere,
   ]);
@@ -2522,6 +2537,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       dueDateTo: undefined,
       responseState: undefined,
       slaStatusFilter: undefined,
+      quickStat: undefined,
+      reportScope: undefined,
       bundleView: 'bundled',
     });
   }, [onFilterChange, exitSmartSearch]);
@@ -2745,6 +2762,18 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       <ListPageHeading
         title={t('dashboard.title', 'Ticketing dashboard')}
         actions={<>
+          {canOpenReports && (
+            <Link
+              id="tickets-open-reports"
+              href="/msp/reports"
+              onClick={event => {
+                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onNavigateAway?.();
+              }}
+              className="rounded px-2 py-1 text-sm font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-4"
+            >
+              {t('dashboard.stats.reports', 'Reports')}
+            </Link>
+          )}
           <ShareActionsMenu
             id={`${id}-share-actions`}
             disabled={isLoadingMore && !hasSelection}
@@ -2825,6 +2854,30 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         </>
       )}
       {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
+      {showTicketStats && (
+        <TicketStatsStrip
+          stats={ticketStats}
+          active={filterValues.quickStat?.key}
+          allowSla={allowSlaStatusFilter}
+          loading={Boolean(isLoadingMore || smartSearch.active)}
+          onSelect={key => onFilterChange({
+            quickStat: key && ticketStats ? { key, asOf: ticketStats.asOf } : undefined,
+          }, { pushHistory: true })}
+        />
+      )}
+      {filterValues.reportScope && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <span>{t('dashboard.stats.reportFilter', 'Report filter applied')}</span>
+          <Button
+            id="clear-ticket-report-filter"
+            variant="outline"
+            size="sm"
+            onClick={() => onFilterChange({ reportScope: undefined, where: undefined }, { pushHistory: true })}
+          >
+            {t('dashboard.stats.clearReport', 'Clear report filter')}
+          </Button>
+        </div>
+      )}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
           <button id="refresh-ticket-list-changes" type="button" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}

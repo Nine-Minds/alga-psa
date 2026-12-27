@@ -14,7 +14,7 @@ import {
   queryGhostUsageReport,
   setGhostUsageReviewDisposition,
 } from '../lib/ghostUsage';
-import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
+import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import type {
   GhostUsageActionError,
   GhostUsageFilters,
@@ -42,9 +42,9 @@ export const getGhostUsageReport = withAuth(async (
   // count and row list is built from.
   const refused = await reportAccessRefusal(_user as IUserWithRoles, _tenant, 'inventory-ghost-usage', db);
   if (refused) return refused;
-  const narrow = await ghostTicketNarrowing(db, _tenant, _user as IUserWithRoles);
+  const scope = await resolveTicketPopulationScope(db, _tenant, _user as IUserWithRoles, 'client');
   return withTransaction(db, async (trx: Knex.Transaction) =>
-    queryGhostUsageReport(trx, _tenant, _filters, 500, narrow),
+    queryGhostUsageReport(trx, _tenant, _filters, 500, query => { scope.apply(query); }),
   );
 });
 

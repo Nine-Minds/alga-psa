@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -41,7 +42,7 @@ const DEFAULT_RANGE_DAYS = 30;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
+function RateCell({ outcome, t, interactive = false }: { outcome: SlaBreachOutcome; t: Translate; interactive?: boolean }) {
   const { formatNumber } = useFormatters();
   if (outcome.breachRate === null) {
     return (
@@ -57,7 +58,17 @@ function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
         rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
       })}
       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
-        {t('slaBreach.ofTickets', {
+        {interactive && outcome.links ? (
+          <>
+            <SlaReportTicketLink href={outcome.breached ? outcome.links.breached : undefined}>
+              {t('slaBreach.breachedTickets', { defaultValue: '{{count}} breached', count: outcome.breached })}
+            </SlaReportTicketLink>
+            {' / '}
+            <SlaReportTicketLink href={outcome.links.measured}>
+              {t('slaBreach.measuredTickets', { defaultValue: '{{count}} measured', count: outcome.total })}
+            </SlaReportTicketLink>
+          </>
+        ) : t('slaBreach.ofTickets', {
           defaultValue: '({{breached}} of {{total}})',
           breached: outcome.breached,
           total: outcome.total,
@@ -369,13 +380,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                         </button>
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                        {row.ticketCount}
+                        <SlaReportTicketLink href={row.ticketCount ? row.href : undefined}>{row.ticketCount}</SlaReportTicketLink>
                       </td>
                       <td className="px-3 py-3 text-right text-[rgb(var(--color-text-700))]">
-                        <RateCell outcome={row.response} t={t} />
+                        <RateCell outcome={row.response} t={t} interactive />
                       </td>
                       <td className="px-3 py-3 text-right text-[rgb(var(--color-text-700))]">
-                        <RateCell outcome={row.resolution} t={t} />
+                        <RateCell outcome={row.resolution} t={t} interactive />
                       </td>
                     </tr>
                     {isExpanded ? (
@@ -391,13 +402,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
               <tr className="bg-[rgb(var(--color-border-100))]">
                 <td className="px-4 py-3 font-semibold text-[rgb(var(--color-text-900))]">{csvLabels.totalsRow}</td>
                 <td className="px-3 py-3 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
-                  {report.totals.ticketCount}
+                  <SlaReportTicketLink href={report.totals.ticketCount ? report.totals.href : undefined}>{report.totals.ticketCount}</SlaReportTicketLink>
                 </td>
                 <td className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-900))]">
-                  <RateCell outcome={report.totals.response} t={t} />
+                  <RateCell outcome={report.totals.response} t={t} interactive />
                 </td>
                 <td className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-900))]">
-                  <RateCell outcome={report.totals.resolution} t={t} />
+                  <RateCell outcome={report.totals.resolution} t={t} interactive />
                 </td>
               </tr>
             </tbody>

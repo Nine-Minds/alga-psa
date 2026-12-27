@@ -151,6 +151,9 @@ import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
 import { createTicketQuerySchema } from '../lib/ticketQuerySchema';
+import { TICKET_STAT_KEYS, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import type { TicketStats } from '@alga-psa/types';
 import { toTicketFormUserOption, type TicketFormUserOption } from '../lib/ticketFormOptions';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
 import { getClientContactVisibilityContext } from '../lib/clientPortalVisibility.server';
@@ -1584,7 +1587,7 @@ async function resolveTicketFilterCodecContext(
   user: { user_id: string; user_type?: string; clientId?: string | null },
   filters: ITicketListFilters
 ): Promise<TicketFilterCodecContext> {
-  const nowIso = Temporal.Now.instant().toString();
+  const nowIso = filters.quickStat?.asOf ?? new Date().toISOString();
   const timeZone = filters.dueDateFilter === 'today'
     ? await resolveUserTimeZone(trx, tenant, user.user_id)
     : 'UTC';
@@ -1606,7 +1609,8 @@ async function buildTicketListBaseQuery(
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
-  listViews: readonly TicketListViewDefinition[] = []
+  listViews: readonly TicketListViewDefinition[] = [],
+  asOf?: string,
 ): Promise<{ builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery }> {
     const scopedQuery = tenantDb(trx, tenant).scoped('tickets as t');
     let baseQuery = scopedQuery.builder;
@@ -1624,10 +1628,16 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
+    if (validatedFilters.reportScope) {
+      const reportScope = await resolveTicketPopulationScope(trx, tenant, user as IUserWithRoles, validatedFilters.reportScope);
+      reportScope.apply(baseQuery);
+    }
+
     // Every filter goes through the predicate compiler: the legacy keys are translated by the codec,
     // `filters.where` is appended, and the group compiles to one tenant-correlated boolean. There is
     // no hand-written filter SQL here; see lib/ticketQuerySchema.ts for what each path means.
     const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters);
+    if (asOf) codecContext.nowIso = asOf;
     const filterGroup: PredicateGroup = {
       join: 'and',
       clauses: [
@@ -1635,6 +1645,7 @@ async function buildTicketListBaseQuery(
         // The selected view narrows the same group the rows and the count both compile from.
         ...ticketListViewPredicates(listViews, validatedFilters.listView),
         ...(validatedFilters.where?.clauses ?? []),
+        ...(validatedFilters.quickStat ? [ticketStatPopulation(validatedFilters.quickStat.key)] : []),
       ],
     };
     const compiled = compilePredicateFragment(
@@ -1670,11 +1681,12 @@ async function openReadableTicketList(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  validatedFilters: ITicketListFilters
+  validatedFilters: ITicketListFilters,
+  asOf?: string,
 ) {
   const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
   const listViews = await resolveTicketListViews({ tenant, subject: authorizationContext.authorizationSubject });
-  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews);
+  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews, asOf);
   return { builder, scopedQuery, authorizationContext, listViews };
 }
 
@@ -1696,6 +1708,34 @@ async function countReadableTickets(
   const rows = await list.builder.clone().clearSelect().clearOrder()
     .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', 't.attributes');
   return (await authorizeTicketReads(trx, list.authorizationContext, rows)).length;
+}
+
+/** One aggregate over the list with its quick-stat narrowing removed. */
+async function summarizeTicketStats(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  filters: ITicketListFilters,
+  list: Awaited<ReturnType<typeof openReadableTicketList>>,
+  asOf: string,
+): Promise<TicketStats | undefined> {
+  const base = filters.quickStat
+    ? await buildTicketListBaseQuery(trx, tenant, user, { ...filters, quickStat: undefined }, list.listViews, asOf)
+    : list;
+  const scoped = base.scopedQuery.clone();
+  if (!applyTicketReadAuthorizationSql(scoped, trx, tenant, list.authorizationContext).supported) return undefined;
+
+  const schema = createTicketQuerySchema(() => asOf);
+  const row = await scoped.builder.clearSelect().clearOrder().select(TICKET_STAT_KEYS.map(key => {
+    const predicate = compilePredicateFragment(schema, ticketStatPopulation(key), { rootAlias: 't', tenant });
+    return trx.raw(`COUNT(DISTINCT t.ticket_id) FILTER (WHERE ${predicate.sql}) AS ??`,
+      [...predicate.bindings as Knex.RawBinding[], key]);
+  })).first();
+
+  return {
+    asOf,
+    counts: Object.fromEntries(TICKET_STAT_KEYS.map(key => [key, Number(row?.[key] ?? 0)])) as TicketStats['counts'],
+  };
 }
 
 /** Each view the reader is offered, with the number of rows it returns under the current filters. */
@@ -2403,8 +2443,9 @@ export const getTicketsForList = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
-): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
+  pageSize: number = 10,
+  includeStats = false,
+): Promise<{ tickets: ITicketListItem[], totalCount: number, loadedAt: number, metadata: { agentAvatarUrls: Record<string, string | null>, teamAvatarUrls: Record<string, string | null>, ticketTags: Record<string, ITag[]> }, views?: ITicketListViewSummary[], stats?: TicketStats, seatResponsibilityOffered?: boolean, seatHandoffDirection?: TicketHandoffDirection } | TicketActionError> => {
   const {knex: db} = await createTenantKnex();
 
   return withTransaction(db, async (trx) => {
@@ -2418,7 +2459,12 @@ export const getTicketsForList = withAuth(async (
       );
 
     // Build base query for filtering
-    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = await openReadableTicketList(trx, tenant, user, validatedFilters);
+    const asOf = validatedFilters.quickStat?.asOf ?? new Date().toISOString();
+    const list = await openReadableTicketList(trx, tenant, user, validatedFilters, asOf);
+    const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = list;
+    const stats = includeStats === true
+      ? await summarizeTicketStats(trx, tenant, user, validatedFilters, list, asOf)
+      : undefined;
 
     let totalCount = 0;
     let ticketListItems: ITicketListItem[] = [];
@@ -2515,6 +2561,7 @@ export const getTicketsForList = withAuth(async (
       loadedAt: Date.now(),
       metadata: enriched.metadata,
       ...(views ? { views } : {}),
+      ...(stats ? { stats } : {}),
       ...(responsibility ? { seatResponsibilityOffered: true } : {}),
       ...(handoff ? { seatHandoffDirection: handoff.direction } : {}),
     };
@@ -4526,7 +4573,8 @@ export const getConsolidatedTicketListData = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  includeStats = false,
 ) => {
   try {
     const {knex: db} = await createTenantKnex();
@@ -4543,7 +4591,7 @@ export const getConsolidatedTicketListData = withAuth(async (
         // Fetch filter options and tickets in parallel
         const [formOptions, ticketsData] = await Promise.all([
           getTicketFormOptions(),
-          getTicketsForList(filters, page, pageSize)
+          getTicketsForList(filters, page, pageSize, includeStats)
         ]);
 
         if (isTicketActionError(formOptions)) {
@@ -4560,6 +4608,7 @@ export const getConsolidatedTicketListData = withAuth(async (
           totalCount: ticketsData.totalCount,
           loadedAt: ticketsData.loadedAt,
           metadata: ticketsData.metadata,
+          ...(ticketsData.stats ? { stats: ticketsData.stats } : {}),
           ...(ticketsData.views ? { views: ticketsData.views } : {}),
           ...(ticketsData.seatResponsibilityOffered ? { seatResponsibilityOffered: true } : {}),
           ...(ticketsData.seatHandoffDirection ? { seatHandoffDirection: ticketsData.seatHandoffDirection } : {})
@@ -4591,7 +4640,8 @@ export const fetchTicketsWithPagination = withAuth(async (
   { tenant },
   filters: ITicketListFilters,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  includeStats = false,
 ) => {
   const {knex: db} = await createTenantKnex();
 
@@ -4601,7 +4651,7 @@ export const fetchTicketsWithPagination = withAuth(async (
         throw new Error('Permission denied: Cannot view tickets');
       }
 
-      const result = await getTicketsForList(filters, page, pageSize);
+      const result = await getTicketsForList(filters, page, pageSize, includeStats);
       if (isTicketActionError(result)) {
         return result;
       }

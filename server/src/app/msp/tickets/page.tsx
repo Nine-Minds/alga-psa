@@ -1,3 +1,5 @@
+import { readTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 import { decodeTicketWhere } from '@alga-psa/tickets/lib/ticketWhereUrl';
 import { getConsolidatedTicketListData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions, getUserPreference } from '@alga-psa/user-composition/actions';
@@ -288,6 +290,10 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       })
     ).toString();
 
+    const population = readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter);
+    const hasPopulation = Boolean(population.reportScope || population.quickStat);
+    Object.assign(filtersFromURL, population);
+
     // ── The opening named view, resolved before first paint ────────────────
     //
     // Same defect as the board memory, one layer up: the picker loaded the
@@ -307,7 +313,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
         ? (viewsResult as ListViewCollection<TicketListViewFilters>)
         : { views: [], defaultViewId: null, canShare: false };
 
-    const requestedViewId = typeof params?.[LIST_VIEW_URL_PARAM] === 'string'
+    const requestedViewId = !hasPopulation && typeof params?.[LIST_VIEW_URL_PARAM] === 'string'
       ? (params[LIST_VIEW_URL_PARAM] as string).trim()
       : '';
     const resolvedViewId = requestedViewId
@@ -355,7 +361,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // list is fetched with are decided.
     const [displaySettings, rememberedBoardId] = await Promise.all([
       getTicketingDisplaySettings(),
-      hasBoardFilterParam(searchString)
+      (hasPopulation || hasBoardFilterParam(searchString))
         ? Promise.resolve(null)
         : getUserPreference(user!.user_id, TICKETS_LAST_ACTIVE_BOARD_SETTING).catch(() => null),
     ]);
@@ -421,6 +427,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
     // Create full filter object for data fetching
     const fetchFilters: ITicketListFilters = {
+      ...population,
       boardId: initialFilters.boardId || undefined,
       boardIds: initialFilters.boardIds || undefined,
       excludeBoardIds: initialFilters.excludeBoardIds || undefined,
@@ -452,7 +459,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
     // Fetch consolidated data for the ticket list with initial filters and pagination
     const [consolidatedData, teams, userPermissions] = await Promise.all([
-      getConsolidatedTicketListData(fetchFilters, page, pageSize),
+      getConsolidatedTicketListData(fetchFilters, page, pageSize, true),
       getTeams().catch(() => []),
       getCurrentUserPermissions().catch(() => [] as string[])
     ]);
@@ -521,10 +528,14 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       loaded: true,
     };
 
+    const canOpenReports = await loadAccessibleReports().then(reports => reports.length > 0).catch(() => false);
+
     return (
       <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))] pb-page-edge">
         <MspTicketsPageClient
           consolidatedData={consolidatedData}
+          showTicketStats
+          canOpenReports={canOpenReports}
           initialFormOptions={consolidatedData.options}
           currentUser={user!}
           initialFilters={initialFilters}
@@ -541,7 +552,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
           initialAppliedListView={viewResolvedHere ? appliedView : undefined}
           initialPageSizePreference={storedPageSize}
           initialLastActiveBoardPreference={
-            hasBoardFilterParam(searchString)
+            (hasPopulation || hasBoardFilterParam(searchString))
               ? undefined
               : (typeof rememberedBoardId === 'string' ? rememberedBoardId : null)
           }

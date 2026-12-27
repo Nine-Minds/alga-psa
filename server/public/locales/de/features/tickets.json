@@ -640,6 +640,20 @@
     "uploadFile": "Datei hochladen"
   },
   "dashboard": {
+    "stats": {
+      "title": "Ticketstatistik",
+      "open": "Offen",
+      "unassigned": "Nicht zugewiesen",
+      "slaAtRisk": "SLA gefährdet",
+      "slaBreached": "SLA verletzt",
+      "awaitingCustomer": "Wartet auf Kunden",
+      "clear": "Filter „{{filter}}“ entfernen",
+      "loading": "Ticketzahlen werden geladen…",
+      "unavailable": "Für diese Ansicht sind keine Ticketzahlen verfügbar.",
+      "reports": "Berichte",
+      "reportFilter": "Berichtsfilter aktiv",
+      "clearReport": "Berichtsfilter entfernen"
+    },
     "title": "Ticket-Dashboard",
     "addTicket": "Ticket hinzufügen",
     "shareTooltip": "Drucken, importieren und exportieren",

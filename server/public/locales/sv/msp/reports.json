@@ -1020,6 +1020,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} överskridna",
+    "measuredTickets": "{{count}} uppmätta",
     "title": "SLA-brottsandel",
     "description": "Andel brutna svars- och lösningstider per tekniker och per kund, var och en mot de ärenden vars klocka faktiskt gick.",
     "notMeasured": "Ej mätt",

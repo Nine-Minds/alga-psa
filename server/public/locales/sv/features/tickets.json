@@ -640,6 +640,20 @@
     "uploadFile": "Ladda upp fil"
   },
   "dashboard": {
+    "stats": {
+      "title": "Ärendestatistik",
+      "open": "Öppna",
+      "unassigned": "Ej tilldelade",
+      "slaAtRisk": "SLA i riskzonen",
+      "slaBreached": "SLA överskridet",
+      "awaitingCustomer": "Väntar på kund",
+      "clear": "Rensa filtret ”{{filter}}”",
+      "loading": "Läser in antal ärenden…",
+      "unavailable": "Antal ärenden är inte tillgängligt i den här vyn.",
+      "reports": "Rapporter",
+      "reportFilter": "Rapportfilter aktivt",
+      "clearReport": "Rensa rapportfilter"
+    },
     "title": "Ärendeöversikt",
     "addTicket": "Lägg till ärende",
     "shareTooltip": "Skriv ut, importera och exportera",

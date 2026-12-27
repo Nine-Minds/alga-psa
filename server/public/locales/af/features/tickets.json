@@ -674,6 +674,20 @@
     "uploadFile": "Laai lêer op"
   },
   "dashboard": {
+    "stats": {
+      "title": "Kaartjiestatistiek",
+      "open": "Oop",
+      "unassigned": "Ontoegewys",
+      "slaAtRisk": "SLA in gevaar",
+      "slaBreached": "SLA oorskry",
+      "awaitingCustomer": "Wag op kliënt",
+      "clear": "Verwyder filter {{filter}}",
+      "loading": "Laai kaartjietellings…",
+      "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
+      "reports": "Verslae",
+      "reportFilter": "Verslagfilter toegepas",
+      "clearReport": "Verwyder verslagfilter"
+    },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Voeg ondersteuningskaartjie by",
     "shareTooltip": "Druk, voer in en voer uit",
