@@ -2,7 +2,7 @@
   {
     "id": "F001",
     "description": "A generated PDF (signed quote, and likewise invoice / sales-order refresh targets) is reused only if it carries a server-minted generation key AND mime_type application/pdf AND a stored content hash matching the hash recorded at filing; an uploaded or associated document with the same name, or a keyed document with wrong mime type or mismatched hash, is never returned or mailed as the generated artifact",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Generated-artifact provenance",
       "Per-area fixes > A"
@@ -18,7 +18,7 @@
   {
     "id": "F002",
     "description": "Client-facing invoice reads load and emit component allocated_amount only when the template binds component total, and component rate only when it binds unitPrice; the raw bundle_component_amounts map never reaches a client serialization",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fixes > B"
     ],
@@ -33,7 +33,7 @@
   {
     "id": "F003",
     "description": "Template image inlining resolves document references only from image-node sources, using the requesting principal and the same document authorization policy as the document view route, tenant-scoped, dropping unauthorized or unresolved sources",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Template asset resolver",
       "Per-area fixes > C"
@@ -49,7 +49,7 @@
   {
     "id": "F004",
     "description": "The label / registered-document HTML-to-PDF path runs through the shared network-closed engine: JavaScript disabled, all non-inline requests aborted, remote images prefetched only through fetchPublicBytes and inlined as data URIs",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Network-closed PDF page factory",
       "Per-area fixes > D"
@@ -65,7 +65,7 @@
   {
     "id": "F005",
     "description": "The shared Chromium pool hands out browsers whose pages are always network-closed (dead proxy without loopback bypass, JS off, request interception aborting everything except data:/blob:/about:), with one page factory used by generatePDFBuffer and renderHtmlToPdf, and the duplicate server-side pool retired or made to use it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Network-closed PDF page factory",
       "Per-area fixes > D"
@@ -81,7 +81,7 @@
   {
     "id": "F006",
     "description": "Template style values cannot terminate the style element or inject markup: every AST is validated on save and on preview, CSS values are serialized with property-specific validators and an HTML-safe serializer, previews render in a sandboxed iframe without allow-scripts under a restrictive CSP, and the same safe document builder produces the PDF",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Safe template document builder",
       "Per-area fixes > E"
@@ -97,7 +97,7 @@
   {
     "id": "F007",
     "description": "Document PDF export escapes every metadata field (including the title element), sanitizes Markdown/HTML output against a formatting allowlist, and loads it only into a JavaScript-disabled, request-blocking page",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Network-closed PDF page factory",
       "Per-area fixes > F"
@@ -113,7 +113,7 @@
   {
     "id": "F008",
     "description": "Image sources are restricted at the AST/render boundary to authorized tenant document images and validated data:image payloads; any remote image goes through the SSRF-safe resolver (HTTP(S) only, rejects loopback/private/link-local on every redirect, size and MIME limits, returns a data URI) and all other network destinations are denied; non-image Content-Type responses and responses over the single-asset byte cap are dropped to placeholders, and link-local / cloud-metadata (169.254.0.0/16) targets are rejected alongside loopback and private ranges (T019)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Template asset resolver",
       "Per-area fixes > C"
@@ -129,7 +129,7 @@
   {
     "id": "F009",
     "description": "Generated template CSS (classes, style tokens, every property value) is serialized with property-specific validators, every `<` in generated stylesheet data is CSS-escaped before embedding in HTML, values with structural delimiters invalid for the property are rejected, and a restrictive CSP plus PDF-browser network interception provide secondary containment; class values and style tokens are validated and rejected by the same policy as property values (T020)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Safe template document builder",
       "Per-area fixes > E"
@@ -145,7 +145,7 @@
   {
     "id": "F010",
     "description": "The billing-profile spend CSV export neutralizes formula-prefixed text cells (leading =, +, -, @, tab, carriage return get an apostrophe prefix) while preserving explicitly numeric columns, via a shared formula-safe CSV serializer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Formula-safe CSV",
       "Per-area fixes > G"
@@ -161,7 +161,7 @@
   {
     "id": "F011",
     "description": "Remote-asset inlining for one render is bounded by a render-scoped resolver: max asset count, aggregate downloaded-byte and encoded-byte budgets (charged before base64 encoding), and one total deadline/abort signal shared by every fetch; remaining resources become placeholders once any limit is hit",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Render-scoped asset budget",
       "Per-area fixes > H"
@@ -177,7 +177,7 @@
   {
     "id": "F012",
     "description": "PNG preview rendering is cooperatively cancellable: one AbortSignal per render is passed through asset traversal into fetchPublicBytes, checked between assets, and the resolution is aborted and awaited before returning; renderer-wide count and byte budgets apply, and in-flight preview generation is deduplicated per tenant and document",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Render-scoped asset budget",
       "Per-area fixes > H"
@@ -193,7 +193,7 @@
   {
     "id": "F013",
     "description": "Shared network-closed PDF page factory in core: acquires a pooled browser, creates a fresh browser context, applies configureIsolatedPage, prepares HTML through prepareHtmlForIsolatedRendering, and prints; used by document PDFs, label PDFs and registered-document PDFs (supports F004, F005, F007)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Network-closed PDF page factory"
     ],
@@ -206,7 +206,7 @@
   {
     "id": "F014",
     "description": "Shared render-scoped asset resolver (count, aggregate bytes, encoded bytes, deadline, AbortSignal, in-flight dedupe by URL) used by prepareHtmlForIsolatedRendering and renderHtmlToPng (supports F011, F012, F008)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Render-scoped asset budget"
     ],
@@ -219,7 +219,7 @@
   {
     "id": "F015",
     "description": "Template asset resolver that walks only image-node sources of a TemplateAst, resolves document references with the requesting principal via the document authorization policy, tenant-scoped, and drops unauthorized/unresolved sources; renderTemplateAstHtmlDocument no longer regex-substitutes whole HTML (supports F003, F008)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Template asset resolver"
     ],
@@ -232,7 +232,7 @@
   {
     "id": "F016",
     "description": "Safe template document builder: validates the AST with validateTemplateAst on save (saveInvoiceTemplate, saveDocumentTemplate) and on preview, serializes CSS through property-specific validators and an HTML-safe serializer, and assembles the style element without raw string concatenation of untrusted values (supports F006, F009)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Safe template document builder"
     ],
@@ -245,7 +245,7 @@
   {
     "id": "F017",
     "description": "Template preview iframe is sandboxed without allow-scripts (allow-same-origin only, so layout measurement via contentDocument keeps working) and preview HTML carries a restrictive Content-Security-Policy meta (default-src none; img-src data:; style-src unsafe-inline) (supports F006, F009)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fixes > E"
     ],
@@ -258,7 +258,7 @@
   {
     "id": "F018",
     "description": "Shared formula-safe CSV serializer in core with explicit numeric-column support, adopted by the spend report and other client-side exports that currently hand-roll CSV (supports F010); every other hand-rolled CSV writer is either routed through it or recorded in SCRATCHPAD.md as not emitting user-controlled text (T021)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > Formula-safe CSV"
     ],
@@ -271,7 +271,7 @@
   {
     "id": "F019",
     "description": "Duplicate server/src/services/browser-pool.service.ts (no isolation flags) is deleted or reduced to a re-export of the single billing pool, resolving the LEVERAGE marker (supports F005)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fixes > D"
     ],

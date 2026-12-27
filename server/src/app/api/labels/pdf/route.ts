@@ -51,7 +51,7 @@ import { ticketLabelViewModelProvider } from '@alga-psa/tickets/lib/labelViewMod
 import { stagingContainerLabelViewModelProvider } from '@alga-psa/projects/lib/stagingLabelViewModelProvider';
 import { BarcodeError } from '@alga-psa/billing/lib/invoice-template-ast/barcode/constraints';
 import { getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import type { LabelClass, LabelViewModelProvider } from '@alga-psa/types';
+import type { IUser, LabelClass, LabelViewModelProvider } from '@alga-psa/types';
 
 import { printLabels, type PrintLabelsDeps } from '../../../../lib/labels/printLabels';
 
@@ -67,13 +67,13 @@ const PROVIDERS: Record<LabelClass, LabelViewModelProvider> = {
   'product-identity': productLabelViewModelProvider,
 };
 
-const deps: PrintLabelsDeps = {
+const depsFor = (principal: IUser): PrintLabelsDeps => ({
   providers: PROVIDERS,
   renderPdf: async (tenant, items, layout, { baseUrl }) => {
     const locale = await getServerLocale();
     const { t } = await getServerTranslation(locale, 'documents');
     return renderLabelBatchPdf(tenant, items, layout, {
-      principal: user,
+      principal,
       locale,
       missingImageText: (name) =>
         name
@@ -116,14 +116,14 @@ const deps: PrintLabelsDeps = {
     }
     return null;
   },
-};
+});
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 const printLabelsAuthenticated = withAuth(
   async (user, { tenant }, body: Record<string, unknown>, baseUrl: string) =>
-    printLabels(deps, { user, tenant, baseUrl }, body as never)
+    printLabels(depsFor(user), { user, tenant, baseUrl }, body as never)
 );
 
 export async function POST(request: Request) {

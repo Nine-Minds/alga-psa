@@ -38,4 +38,38 @@ describe('formula-safe CSV at export boundaries', () => {
     }
 
   });
+  it.each([
+    ['packages/billing/src/services/accountingCsv.ts', 'unparseCSV'],
+    ['packages/billing/src/actions/priceBookActions.ts', 'serializeCsvRow'],
+    ['packages/tickets/src/actions/ticketExportActions.ts', 'serializeCsvRow'],
+    ['packages/projects/src/actions/projectTaskExportActions.ts', 'serializeCsvRow'],
+    ['packages/clients/src/actions/clientActions.ts', 'unparseCSV'],
+    ['packages/clients/src/actions/contact-actions/contactActions.tsx', 'unparseCSV'],
+    ['packages/clients/src/components/clients/command-center/ClientSoftwareView.tsx', 'unparseCSV'],
+    ['packages/integrations/src/services/xeroCsvClientSyncService.ts', 'unparseCSV'],
+    ['packages/inventory/src/components/StockUnitsManager.tsx', 'serializeCsvRow'],
+    ['packages/client-portal/src/components/billing/usageExportCsv.ts', 'serializeCsvRow'],
+    ['packages/jobs/src/lib/migrations/csvBundle.ts', 'serializeCsvCell'],
+    ['packages/jobs/src/lib/migrations/MigrationReportService.ts', 'unparseCSV'],
+    ['packages/ui/src/lib/csv.ts', 'serializeCsvRow'],
+    ['server/src/lib/utils/csvParser.ts', 'unparseCSV'],
+    ['server/src/lib/migrations/priceBookImportActions.ts', 'serializeCsvRow'],
+    ['server/src/app/api/migrations/[jobId]/report/route.ts', 'serializeCsvRow'],
+    ['server/src/lib/api/controllers/ApiAssetController.ts', 'unparseCSV'],
+    ['server/src/lib/api/controllers/ApiInvoiceController.ts', 'unparseCSV'],
+    ['server/src/lib/api/controllers/ApiProjectController.ts', 'unparseCSV'],
+    ['server/src/lib/api/controllers/ApiTimeSheetController.ts', 'unparseCSV'],
+    ['server/src/lib/api/services/ContactService.ts', 'serializeCsvRow'],
+    ['server/src/lib/api/services/ProjectService.ts', 'unparseCSV'],
+    ['server/src/lib/api/services/TimeEntryService.ts', 'serializeCsvRow'],
+    ['ee/packages/workflows/src/actions/workflow-audit-csv.ts', 'serializeCsvRow'],
+    ['ee/packages/workflows/src/actions/workflow-runtime-v2-actions.ts', 'serializeCsvRow'],
+    ['ee/server/src/components/settings/billing/StripeCustomerImport.tsx', 'serializeCsvRow'],
+    ['ee/server/src/components/settings/integrations/entra/entraConsoleModel.ts', 'serializeCsvRow'],
+  ])('%s uses the shared %s entry point', (file, serializer) => {
+    const source = readFileSync(`${root}${file}`, 'utf8');
+    expect(source).toMatch(new RegExp(`(?:import|export)\\s*\\{[^}]*\\b${serializer}\\b[^}]*} from ['"]@alga-psa/core(?:/csvParser)?['"]`));
+    if (file !== 'server/src/lib/utils/csvParser.ts') expect(source).toContain(`${serializer}(`);
+  });
+
 });

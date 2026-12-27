@@ -2,7 +2,7 @@
   {
     "id": "T001",
     "description": "DB-backed integration: a user-uploaded, client-visible document named exactly like a signed-quote (and invoice and sales-order) artifact and associated to the target is NOT returned by generateAndStore / finalize; the server renders and files a fresh document carrying a generation key, and the uploaded file is never mailed. Also: a document that carries the server-created generation key but has the wrong mime_type, or whose stored content hash does not match the recorded hash, is NOT reused (a fresh keyed document is filed instead); a legacy row with a null key is never reused as a generated artifact. Fails without the fix.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F001"
     ]
@@ -10,7 +10,7 @@
   {
     "id": "T002",
     "description": "DB-backed integration: generation-key uniqueness and reserved provenance. A second concurrent finalization for the same (tenant, source, variant, decision) reuses the same document; createDocument/update/associate actions reject or ignore any attempt to set generation_key; migration applies cleanly on a fresh schema and on Citus.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F001"
     ]
@@ -18,7 +18,7 @@
   {
     "id": "T003",
     "description": "DB-backed integration: client-portal getInvoiceForRendering with a total-only template returns allocated_amount but no rate and no raw bundle_component_amounts; a unitPrice-only template returns rate but no allocated_amount; a neither-bound template returns neither; MSP viewer unchanged. Fails without the fix.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F002"
     ]
@@ -26,7 +26,7 @@
   {
     "id": "T004",
     "description": "Unit: decideBundleLoad / templateUsesComponentPricing return the exact bound field set for path, template-string, aliased item-binding and childRows nesting cases; the WASM/adapter mapper emits only authorized fields.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F002"
     ]
@@ -34,7 +34,7 @@
   {
     "id": "T005",
     "description": "DB-backed integration: renderTemplateAstHtmlDocument / quote PDF for a principal without access to a same-tenant document referencing /api/documents/view/<fileId> in an image node, and in a description text field, yields no base64 bytes for that file; an authorized principal still gets the inlined image; a cross-tenant file id is never resolved.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F003",
       "F015"
@@ -43,7 +43,7 @@
   {
     "id": "T006",
     "description": "Real-Chromium SSRF test: a loopback HTTP server counts requests; labels PDF and registered-document PDF rendering of a template with image src, CSS url(), iframe and script pointing at it produce 0 server hits and no secret text in the PDF (pdftotext); public images supplied through a stubbed fetchPublicBytes are inlined as data URIs. Document PDF export (BlockNote and Markdown content) is covered in T007.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F004",
       "F005",
@@ -54,7 +54,7 @@
   {
     "id": "T007",
     "description": "Real-Chromium injection test for document PDF export: a document named `</title><iframe src=http://loopback/secret></iframe><title>` and Markdown/BlockNote content with raw <script>/<iframe>/<img onerror>, plus <img src=http://loopback/...>, a CSS url() vector, and a remote (non-loopback) image URL in document content, export to PDF with the secret absent, 0 loopback hits, no script execution marker, and the title shown as literal text. Remote public images in content are inlined only through the stubbed fetchPublicBytes; every other src is dropped.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F005",
       "F007",
@@ -65,7 +65,7 @@
   {
     "id": "T008",
     "description": "Unit: saveInvoiceTemplate and saveDocumentTemplate reject an AST containing a style value with `}</style><script>`, an invalid CSS property value, or a non-allowlisted image src with a field-level error; valid standard templates still save and round-trip. Preview-action validation is covered in T017.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F006",
       "F008",
@@ -76,7 +76,7 @@
   {
     "id": "T009",
     "description": "Unit/property test: buildAstCss + styleDeclarationToCss + renderTemplateAstHtmlDocument over adversarial values (`</style>`, `<!--`, `\\3c`, url(javascript:), expression(), @import, unterminated quotes) never emit a raw `<` inside the style element, never produce a second style/script element when re-parsed with JSDOM, and keep legitimate values (colors, fonts, lengths, grid templates) byte-stable.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F006",
       "F009",
@@ -86,7 +86,7 @@
   {
     "id": "T010",
     "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F006",
       "F009",
@@ -96,7 +96,7 @@
   {
     "id": "T011",
     "description": "Unit: CSV serializer neutralizes cells starting with =, +, -, @, tab, CR (apostrophe prefix), keeps quoting rules, and leaves declared numeric columns (including negative amounts) untouched; SpendByBillingProfileReport handleExport with a formula-named profile yields an inert cell.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F010",
       "F018"
@@ -105,7 +105,7 @@
   {
     "id": "T012",
     "description": "Unit: resolveRemoteAssets with N unique URLs enforces the count cap, aggregate byte cap (charged before base64) and total deadline with a stubbed slow/large fetchAsset; later assets become placeholders; peak retained bytes stay under budget; markdown/BlockNote document with hundreds of image URLs completes within the deadline. Same budgets are asserted on the PNG path in T018.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F011",
       "F014"
@@ -114,7 +114,7 @@
   {
     "id": "T013",
     "description": "Unit/integration: renderHtmlToPng aborts the shared AbortSignal on timeout and awaits resolution, so no fetchAsset calls start after the timeout (assert call count frozen); concurrent preview requests for the same tenant+document share one in-flight generation; falls back to the placeholder image.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F012",
       "F014"
@@ -123,7 +123,7 @@
   {
     "id": "T014",
     "description": "Regression/contract: the pooled browser launch uses ISOLATED_RENDERER_BROWSER_ARGS, every caller obtains pages only through the shared page factory (no direct page.setContent outside it), and the duplicate server pool is gone.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F005",
       "F013",
@@ -133,7 +133,7 @@
   {
     "id": "T015",
     "description": "Unit: document PDF HTML builder (getDocumentHtml) escapes every metadata field it interpolates (title, author/creator, client and document names, dates, any header/footer text) against HTML-special payloads (`<`, `>`, `\"`, `'`, `&`) so none can introduce an element or attribute; the Markdown/HTML sanitizer allowlist still preserves legitimate formatting (headings, bold/italic, lists, tables, code blocks, links, blockquotes, data:image images) byte-for-byte equivalent in structure to the pre-hardening output.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F007"
     ]
@@ -141,7 +141,7 @@
   {
     "id": "T016",
     "description": "Real-Chromium render-boundary test: invoice, quote and sales-order templates already stored with an arbitrary remote src (http://loopback/..., https://public/...), a non-image data: URI (data:text/html;base64,...), a malformed data: URI, a javascript: URI and a file: URI produce 0 loopback server hits through renderTemplateAstHtmlDocument and the PDF path; normalizeImageSrc / the AST resolver drops non-allowlisted schemes; validated data:image/(png|jpeg|gif|webp) payloads pass and data:text/html or malformed payloads are dropped; the remote-image path (fetchPublicBytes with a loopback or private redirect target, a redirect chain ending at loopback, and a public URL redirecting to loopback) is rejected on every hop and yields a placeholder, while a legitimate public image is inlined as a data URI. The rejected remote targets explicitly include link-local and cloud-metadata addresses (169.254.169.254 and the 169.254.0.0/16 range, directly and as a redirect hop) in addition to loopback and private ranges.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F008",
       "F003",
@@ -152,7 +152,7 @@
   {
     "id": "T017",
     "description": "Unit/integration: the template preview action path (documentTemplateActions preview, and the invoice template preview equivalent) runs validateTemplateAst on the AST before rendering and returns the same field-level errors as save for an AST with a `}</style><script>` style value, an invalid CSS property value, or a non-allowlisted image src; no HTML is produced for a rejected AST; a valid AST previews normally. Fails without the fix.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F006",
       "F009",
@@ -162,7 +162,7 @@
   {
     "id": "T018",
     "description": "Unit: the PNG render path (renderHtmlToPng via prepareHtmlForIsolatedRendering) applies the renderer-wide asset-count cap and aggregate downloaded and encoded byte budgets: with a stubbed fetchAsset serving more unique URLs or more bytes than the budget, assets past the limit become placeholders, the fetch count and retained bytes stay within the budget, and no exception is thrown.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F012",
       "F011",
@@ -172,7 +172,7 @@
   {
     "id": "T019",
     "description": "Unit/integration: the remote-image resolver (fetchPublicBytes path used by normalizeImageSrc / the AST resolver) enforces response limits: a remote URL returning a non-image Content-Type (text/html, application/json, image/svg+xml with script payload) is dropped to a placeholder and never inlined; a response exceeding the single-asset byte cap (declared via Content-Length and via streamed body without it) is aborted and becomes a placeholder; a legitimate small image/png|jpeg|gif|webp is inlined as a data URI. Link-local and cloud-metadata targets (169.254.169.254, 169.254.0.0/16, and fd00:ec2::254) are rejected before any request is sent, directly and as a redirect hop. Fails without the fix.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F008",
       "F014"
@@ -181,7 +181,7 @@
   {
     "id": "T020",
     "description": "Unit: class values and style tokens are validated like property values. A template AST whose class value is `red;}</style><script>...</script><style>` (the exact source-card payload), whose token value (schema.ts token values) contains `}`/`<`/`</style>`/`@import`/`url(javascript:)`, or whose class name contains whitespace/delimiters, is rejected by validateTemplateAst on save and on preview with a field-level error naming the class/token path, and, for an already-stored AST, buildAstCss omits the offending declaration or rule at render time so no raw `<` appears inside the style element and no second style/script element exists when re-parsed with JSDOM. The test also asserts structural delimiters (`;`, `{`, `}`, `<`, quotes, `/*`) are rejected for a property whose grammar does not allow them, for at least three distinct properties (a colour, a length, a font-family), and that legitimate class values and tokens round-trip byte-stable. Fails if only the property-value path is fixed.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F009",
       "F006",

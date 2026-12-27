@@ -39,9 +39,12 @@ export function buildBundleComponents(
     return delta === 0 ? null : delta;
   };
 
+  const amounts = options.amounts ?? {};
+  const availableAmounts = Object.values(amounts);
+  const includeTotal = options.includePricing &&
+    (!availableAmounts.length || availableAmounts.some((amount) => amount.allocated_amount !== undefined));
   const priceOf = (detailItemIds: string[]) => {
     if (!options.includePricing) return null;
-    const amounts = options.amounts ?? {};
     let total: number | undefined;
     let rate: number | null = null;
     for (const id of detailItemIds) {
@@ -82,7 +85,7 @@ export function buildBundleComponents(
       }
       if (options.includePricing) {
         const prices = priceOf(group.flatMap((entry) => entry.detailItemIds));
-        if (prices?.total !== undefined) row.total = prices.total;
+        if (includeTotal) row.total = prices?.total ?? 0;
         if (head.pricingBasis === 'unit' && prices?.rate !== null && prices?.rate !== undefined) {
           row.unitPrice = prices.rate;
         }

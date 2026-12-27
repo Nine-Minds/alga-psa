@@ -79,12 +79,6 @@ function fmtMac(v?: string | null): string {
 }
 
 
-function csvValue(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (v instanceof Date) return v.toISOString();
-  return String(v);
-}
-
 // A distinct, semantic variant for every one of the 8 unit statuses, so the
 // status color is a reliable scan signal. The old map colored only 4 and let
 // the other 4 (allocated/in_transit/on_loan/returned) silently share retired's
@@ -527,7 +521,7 @@ export function StockUnitsManager({
       fmtDate(unit.warranty_expires_at),
       fmtCost(unit.unit_cost, unit.cost_currency),
     ]);
-    const csv = [headers, ...rows].map((row) => serializeCsvRow(row.map((value) => value instanceof Date ? csvValue(value) : value))).join('\n');
+    const csv = [headers, ...rows].map((row) => serializeCsvRow(row)).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.id = 'stock-units-export-csv-download';
