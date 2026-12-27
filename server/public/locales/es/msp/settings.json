@@ -24,8 +24,19 @@
     "noBoards": "No se encontraron tableros. Cree primero un tablero para configurar los administradores de escalamiento.",
     "refresh": "Actualizar"
   },
-  "page": {
-    "title": "Configuración de administración"
+  "headings": {
+    "appearance": "Configuración de apariencia",
+    "clientPortal": "Configuración del portal de clientes",
+    "language": "Configuración de idioma",
+    "tags": "Configuración de etiquetas",
+    "projects": "Configuración del proyecto",
+    "assets": "Configuración de activos",
+    "opportunities": "Configuración de oportunidades"
+  },
+  "headingDescriptions": {
+    "projects": "Configure la numeración de proyectos, los estados de proyectos y tareas, y las prioridades de las tareas",
+    "assets": "Configure los tipos, los estados y la numeración de activos, y los enlaces de acceso remoto",
+    "opportunities": "Configure las etapas y pasos, los recordatorios de seguimiento, las sugerencias y la numeración de las oportunidades"
   },
   "tabs": {
     "general": "General",
@@ -67,7 +78,8 @@
     "description": "Administre el nombre de su organización y elija qué registro de cliente representa a su propia empresa. Los datos de ese cliente aparecen en facturas, cotizaciones y comunicaciones dirigidas a los clientes.",
     "fields": {
       "organizationName": {
-        "label": "Nombre de la organización"
+        "label": "Nombre de la organización",
+        "help": "El nombre de su organización en AlgaPSA: su equipo lo ve al iniciar sesión y sus clientes lo ven en correos electrónicos como las solicitudes de encuesta."
       },
       "defaultTimezone": {
         "label": "Zona horaria predeterminada",
@@ -544,6 +556,7 @@
   },
   "ticketing": {
     "title": "Configuración de tickets",
+    "description": "Configure la visualización y la numeración de tickets, los tableros, las prioridades, las categorías, las plantillas de lista de verificación y los enlaces a sistemas externos",
     "tabs": {
       "display": "Visualización",
       "ticketNumbering": "Numeración de tickets",
@@ -1132,7 +1145,6 @@
         "projectTask": "Prioridades de tareas de proyecto"
       },
       "alert": {
-        "header": "Gestión de prioridades:",
         "description": "Cree prioridades personalizadas para su organización o importe desde plantillas estándar.",
         "itilNote": "Las prioridades estándar ITIL no se pueden editar ni eliminar.",
         "itilRemovableNote": "Las prioridades estándar ITIL no se pueden editar, pero se pueden eliminar ahora que ningún tablero usa prioridades ITIL.",
@@ -1433,12 +1445,14 @@
   },
   "interactions": {
     "title": "Configuración de interacciones",
+    "description": "Configure los tipos y estados que su equipo usa al registrar interacciones con clientes",
     "tabs": {
       "types": "Tipos de interacción",
       "statuses": "Estados de interacción"
     },
     "types": {
       "title": "Tipos de interacción",
+      "description": "Los tipos de contacto con clientes que su equipo puede registrar, como llamadas, correos electrónicos y reuniones.",
       "loading": "Cargando tipos de interacción...",
       "table": {
         "name": "Nombre",
@@ -1491,7 +1505,7 @@
     },
     "statuses": {
       "title": "Estados de interacción",
-      "alert": "Estados de interacción: rastree el estado de las interacciones con clientes, como llamadas, correos electrónicos y reuniones.",
+      "description": "Rastree el estado de las interacciones con clientes, como llamadas, correos electrónicos y reuniones.",
       "table": {
         "name": "Nombre",
         "status": "Estado",
@@ -1581,12 +1595,7 @@
       "appointmentsEnabled": "Las citas ya están disponibles en el portal del cliente",
       "appointmentsDisabled": "Las citas ahora están ocultas en el portal del cliente",
       "updateFailed": "No se pudieron actualizar las funciones del portal del cliente",
-      "invitationValidityLabel": "Validez de la invitación",
       "invitationValidityHelp": "Cuánto tiempo sigue siendo utilizable un enlace de invitación al portal del cliente. Se aplica a las invitaciones enviadas de ahora en adelante; las invitaciones ya enviadas conservan el período con el que se enviaron. Al reenviar una invitación, esta recibe de nuevo el período completo.",
-      "invitationValidityOption_one": "{{count}} día",
-      "invitationValidityOption_other": "{{count}} días",
-      "invitationValidityUpdated_one": "Las nuevas invitaciones serán válidas durante {{count}} día",
-      "invitationValidityUpdated_other": "Las nuevas invitaciones serán válidas durante {{count}} días",
       "reportsLabel": "Informes",
       "reportsHelp": "Muestra a los clientes una sección de Informes con los informes que seleccione.",
       "reportsPermissionHint": "Un rol del portal también necesita el permiso de cada informe (Seguridad → Permisos, vista Portal de clientes). Las horas y la bolsa de horas requieren además acceso a facturación.",
@@ -2635,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Configuración de importación y exportación",
     "title": "Importar y exportar espacio de trabajo",
     "description": "Configure importaciones y exportaciones de los datos de este inquilino desde un único centro de control.",
     "history": {
@@ -2918,6 +2928,7 @@
         "line_images": "imágenes",
         "catalog_information": "información de fabricante, proveedor, código de barras y licencia",
         "record_links": "algunos vínculos con otros registros",
+        "unmatched_prices": "importes que no corresponden a nada en su plantilla",
         "work_link": "vínculo con la interacción, la solicitud de cita o el paso de la oportunidad al que pertenecen",
         "check_out": "vínculo con el préstamo o la custodia del activo",
         "asset_holder": "quién los tiene",
@@ -3879,7 +3890,30 @@
         "tag_display_rules": "Reglas de visualización de etiquetas",
         "tag_references": "Configuraciones que usan una etiqueta",
         "invoice_custom_fields": "Campos personalizados de facturas",
-        "attribute_definitions": "Definiciones de atributos"
+        "attribute_definitions": "Definiciones de atributos",
+        "contract_templates": "Plantillas de contrato",
+        "contract_template_lines": "Líneas de plantillas de contrato",
+        "contract_template_line_terms": "Condiciones de facturación de las líneas de plantilla",
+        "contract_template_line_services": "Servicios de la línea de plantilla de contrato",
+        "contract_template_service_configs": "Configuración de servicios de la plantilla de contrato",
+        "contract_template_service_fixed_configs": "Ajustes de tarifa fija de servicios de la plantilla",
+        "contract_template_service_hourly_configs": "Ajustes por hora de servicios de la plantilla",
+        "contract_template_service_usage_configs": "Ajustes de uso de servicios de la plantilla",
+        "contract_template_service_bucket_configs": "Horas incluidas de servicios de la plantilla",
+        "contract_template_line_fixed_configs": "Ajustes de tarifa fija de las líneas de plantilla",
+        "contract_template_buckets": "Bolsas de horas de plantillas de contrato",
+        "contract_template_bucket_services": "Servicios que consumen bolsas de horas de plantillas",
+        "contract_template_prepaid_blocks": "Bloques prepagados de plantillas de contrato",
+        "contract_template_service_defaults": "Valores predeterminados de servicios de la plantilla",
+        "contract_template_legacy_services": "Servicios de plantillas de contrato antiguas",
+        "contract_template_price_schedules": "Calendarios de precios de plantillas de contrato",
+        "contract_template_price_sets": "Otras monedas de plantillas de contrato",
+        "contract_template_prices": "Precios de plantillas de contrato en otras monedas",
+        "contract_template_discount_copies": "Descuentos predeterminados ya agregados a contratos",
+        "contract_line_presets": "Líneas de contrato preestablecidas",
+        "contract_line_preset_services": "Servicios de las líneas de contrato preestablecidas",
+        "contract_line_preset_fixed_configs": "Ajustes de tarifa fija de las líneas de contrato preestablecidas",
+        "contract_line_preset_prepaid_blocks": "Bloques prepagados de las líneas de contrato preestablecidas"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3943,6 +3977,7 @@
         "AMP_28_REQUIRED": "Esta tabla requiere AMP 2.8.0 o una versión posterior.",
         "AMP_29_REQUIRED": "Esta tabla requiere AMP 2.9.0 o una versión posterior.",
         "AMP_210_REQUIRED": "Esta tabla requiere AMP 2.10.0 o una versión posterior.",
+        "AMP_211_REQUIRED": "Esta tabla requiere AMP 2.11.0 o una versión posterior.",
         "CONTRACT_DATE_INVALID": "Utilice fechas de contrato válidas con el formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "El contrato finaliza antes de su fecha de inicio.",
         "TIME_ENTRY_DURATION_INVALID": "La duración de la entrada de tiempo debe ser un número entero de minutos entre 0 y 2147483647.",
@@ -4367,6 +4402,14 @@
         "usage": "Totales de consumo: {{recorded}} sin facturar, {{billed}} facturados.",
         "discounts": "Descuentos: {{number}}."
       },
+      "contractTemplates": {
+        "title": "Plantillas y preajustes de contrato",
+        "templates": "Plantillas de contrato: {{total}} (publicadas: {{published}}; borradores: {{draft}}; archivadas: {{archived}}).",
+        "presets": "Líneas de contrato preestablecidas: {{number}}.",
+        "contracts": "Contratos de cliente vinculados a la plantilla con la que se crearon: {{number}}.",
+        "currencies": "Otras monedas de plantillas a las que les falta un importe necesario para un contrato nuevo, igual que en el espacio de trabajo exportado: {{number}}. Complete los precios en la plantilla antes de usar esa moneda.",
+        "discounts": "Descuentos predeterminados para una línea o un servicio que se eliminó en el espacio de trabajo exportado: {{number}}. Corríjalos en la plantilla antes de crear un contrato con ella."
+      },
       "adjustments": {
         "title": "Cambiado para encajar en este espacio de trabajo",
         "clients": "Los clientes cuyo nombre ya existe aquí se importaron con «(imported)» al final: {{names}}.",
@@ -4475,6 +4518,7 @@
     "upgradeDescription": "La administración de políticas es una función Pro. Actualice su plan para acceder a controles avanzados de políticas.",
     "bundleLibrary": {
       "title": "Biblioteca de paquetes de autorización",
+      "description": "Un paquete restringe aquello a lo que pueden acceder los roles, equipos, usuarios y claves de API, además de sus permisos.",
       "upgradeDescription": "La administración avanzada de paquetes de autorización está disponible en Pro. Actualice su plan para configurar paquetes que restrinjan los permisos de roles, equipos, usuarios y claves de API.",
       "protectionsDescription": "Las protecciones de autorización integradas permanecen activas incluso cuando los controles avanzados configurables no están disponibles en esta edición o nivel."
     },
@@ -4646,12 +4690,10 @@
       "body": "Cuando está habilitado, los nuevos usuarios MSP añadidos pueden iniciar sesión con Google o Microsoft utilizando su correo electrónico de trabajo. No tendrán que vincular su cuenta manualmente.",
       "clientBody": "Cuando se habilita, los usuarios coincidentes del portal del cliente se vinculan automáticamente con sus identidades de SSO al iniciar sesión.",
       "clientTitle": "Vincular automáticamente a los usuarios del portal del cliente",
-      "clientToggleLabel": "Activar o desactivar la vinculación automática de clientes",
       "description": "Active esta opción para aprovisionar cada nueva cuenta de personal con su proveedor SSO corporativo de inmediato, de modo que nunca necesiten un inicio de sesión basado en contraseña.",
       "disabledInfo": "Active este interruptor para permitir que el personal nuevo y existente omita el flujo de \"Conectar SSO\" cuando su correo electrónico ya coincide con un proveedor configurado. Aún registraremos cada vínculo automático.",
       "internalBody": "Cuando se habilita, los usuarios internos o del MSP coincidentes se vinculan automáticamente con sus identidades de SSO al iniciar sesión.",
       "internalTitle": "Vincular automáticamente a los usuarios internos",
-      "internalToggleLabel": "Activar o desactivar la vinculación automática de usuarios internos",
       "title": "Configurar SSO automáticamente para nuevos usuarios internos",
       "toggleLabel": "Alternar coincidencia automática de SSO"
     },
@@ -4752,26 +4794,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Cuando se habilita, los usuarios administrados mediante el aprovisionamiento de Entra se desactivan cuando se elimina el derecho de acceso del grupo.",
-      "deactivateLabel": "Activar o desactivar la desactivación al eliminar el derecho de acceso",
       "deactivateTitle": "Desactivar a los usuarios administrados por Entra al eliminar el derecho de acceso",
       "defaultRoleBody": "Se usa para los nuevos usuarios aprovisionados del portal del cliente en el modo integrado cuando una asignación de cliente no reemplaza el rol.",
-      "defaultRoleLabel": "Rol predeterminado del portal del cliente para el espacio de trabajo MSP",
       "defaultRoleTitle": "Rol predeterminado del portal del cliente para el espacio de trabajo MSP",
       "modeBody": "Elija si el acceso al portal del cliente mediante la sincronización de Entra está deshabilitado, se gestiona con el aprovisionamiento integrado o se delega a flujos de trabajo.",
       "modeBuiltIn": "Integrado",
       "modeDisabled": "Deshabilitado",
-      "modeLabel": "Modo de aprovisionamiento de Entra para el portal del cliente",
       "modeTitle": "Modo de aprovisionamiento de Entra para el portal del cliente",
       "modeWorkflowManaged": "Administrado por flujo de trabajo",
       "workflowManagedInfo": "El modo administrado por flujo de trabajo solo publica eventos de acceso de Entra. El flujo de trabajo seleccionado se encarga del aprovisionamiento de usuarios del portal del cliente, la asignación de roles, las invitaciones y los cambios del ciclo de vida."
     },
     "proFeature": {
       "title": "Asignación masiva de inicio de sesión único",
+      "sectionDescription": "Vincule muchos usuarios a la vez al inicio de sesión con Google o Microsoft.",
       "description": "Esta función está disponible en Pro. Actualice su plan para administrar las asignaciones de SSO de Google Workspace y Microsoft 365 directamente desde la página de configuración de Seguridad."
     }
   },
   "profile": {
     "pageTitle": "Su perfil",
+    "pageDescription": "Administre sus datos personales, opciones de inicio de sesión y notificaciones.",
     "tabs": {
       "profile": "Perfil",
       "security": "Seguridad",
@@ -4955,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Mantenga al día en Salesbuildr las empresas, los contactos, los productos y las existencias desde AlgaPSA."
+        "description": "Envíe empresas, contactos, productos y existencias a Salesbuildr, importe sus pedidos y mantenga iguales las oportunidades en ambos lados."
       },
       "marketplace": {
         "name": "Integraciones del marketplace",
@@ -6539,6 +6580,7 @@
       "title": "Numeración de activos",
       "description": "Una única secuencia para todo el inquilino se formatea con el prefijo de cada cliente. La vista previa y la impresión no asignan números. Los números emitidos que se abandonan dejan huecos y nunca se reutilizan.",
       "clientPrefixes": "Prefijos de clientes",
+      "clientPrefixesHelp": "El prefijo al inicio de los nuevos números de activo de un cliente. Los clientes sin prefijo reciben números sin prefijo de cliente.",
       "prefixSaved": "Prefijo de cliente guardado",
       "uniquenessEnabled": "La unicidad de las etiquetas de activos está activa",
       "legacyAudit": "Auditoría de etiquetas existentes",

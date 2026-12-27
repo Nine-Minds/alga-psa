@@ -24,8 +24,19 @@
     "noBoards": "Geen borde gevind nie. Skep eers ’n bord om eskalasiebestuurders op te stel.",
     "refresh": "Verfris"
   },
-  "page": {
-    "title": "Administrateurinstellings"
+  "headings": {
+    "appearance": "Voorkomsinstellings",
+    "clientPortal": "Instellings vir die kliënteportaal",
+    "language": "Taalinstellings",
+    "tags": "Etiketinstellings",
+    "projects": "Projekinstellings",
+    "assets": "Bate-instellings",
+    "opportunities": "Instellings vir verkoopsgeleenthede"
+  },
+  "headingDescriptions": {
+    "projects": "Stel projeknommering, projek- en taakstatusse en taakprioriteite op",
+    "assets": "Stel batetipes, statusse, nommering en skakels vir afstandtoegang op",
+    "opportunities": "Stel stadiums en stappe, opvolgherinneringe, voorstelle en nommering vir verkoopsgeleenthede op"
   },
   "tabs": {
     "general": "Algemeen",
@@ -67,7 +78,8 @@
     "description": "Bestuur u organisasie se naam en kies watter kliëntrekord u eie maatskappy verteenwoordig. Dié kliënt se besonderhede verskyn op fakture en kwotasies en in kommunikasie met kliënte.",
     "fields": {
       "organizationName": {
-        "label": "Organisasienaam"
+        "label": "Organisasienaam",
+        "help": "U organisasie se naam in AlgaPSA: u span sien dit wanneer hulle aanmeld, en u kliënte sien dit in e-posse soos opnameversoeke."
       },
       "defaultTimezone": {
         "label": "Verstektydsone",
@@ -544,6 +556,7 @@
   },
   "ticketing": {
     "title": "Instellings vir ondersteuningskaartjies",
+    "description": "Stel die vertoon en nommering van ondersteuningskaartjies, borde, prioriteite, kategorieë, kontrolelyssjablone en skakels na eksterne stelsels op",
     "tabs": {
       "display": "Vertoon",
       "ticketNumbering": "Nommering van ondersteuningskaartjies",
@@ -1132,7 +1145,6 @@
         "projectTask": "Prioriteite vir projektake"
       },
       "alert": {
-        "header": "Prioriteitsbestuur:",
         "description": "Skep pasgemaakte prioriteite vir u organisasie of voer dit uit standaardsjablone in.",
         "itilNote": "Standaardprioriteite van ITIL kan nie gewysig of geskrap word nie.",
         "itilRemovableNote": "Standaardprioriteite van ITIL kan nie gewysig word nie. U kan dit nou skrap omdat geen bord meer ITIL-prioriteite gebruik nie.",
@@ -1433,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaksie-instellings",
+    "description": "Stel die tipes en statusse op wat u span gebruik wanneer interaksies met kliënte aangeteken word",
     "tabs": {
       "types": "Interaksietipes",
       "statuses": "Interaksiestatusse"
     },
     "types": {
       "title": "Interaksietipes",
+      "description": "Die soorte kontak met kliënte wat u span kan aanteken, soos oproepe, e-posboodskappe en vergaderings.",
       "loading": "Laai interaksietipes…",
       "table": {
         "name": "Naam",
@@ -1491,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaksiestatusse",
-      "alert": "Interaksiestatusse: Volg die stand van interaksies met kliënte, soos oproepe, e-posboodskappe en vergaderings.",
+      "description": "Volg die stand van interaksies met kliënte, soos oproepe, e-posboodskappe en vergaderings.",
       "table": {
         "name": "Naam",
         "status": "Status",
@@ -1581,12 +1595,7 @@
       "appointmentsEnabled": "Afsprake is nou in die kliënteportaal beskikbaar.",
       "appointmentsDisabled": "Afsprake is nou in die kliënteportaal versteek.",
       "updateFailed": "Kliënteportaalfunksies kon nie bygewerk word nie.",
-      "invitationValidityLabel": "Geldigheid van uitnodigings",
       "invitationValidityHelp": "Hoe lank ’n uitnodigingskakel vir die kliënteportaal bruikbaar bly. Dit geld vir uitnodigings wat van nou af gestuur word. Uitnodigings wat reeds gestuur is, behou hul oorspronklike geldigheidstydperk. As u ’n uitnodiging weer stuur, begin die volle tydperk van voor af.",
-      "invitationValidityOption_one": "{{count}} dag",
-      "invitationValidityOption_other": "{{count}} dae",
-      "invitationValidityUpdated_one": "Nuwe uitnodigings bly {{count}} dag geldig.",
-      "invitationValidityUpdated_other": "Nuwe uitnodigings bly {{count}} dae geldig.",
       "reportsLabel": "Verslae",
       "reportsHelp": "Wys kliënte ’n Verslae-afdeling met die verslae wat u kies.",
       "reportsPermissionHint": "’n Portaalrol benodig ook die toestemming vir elke verslag (Sekuriteit → Toestemmings, Kliëntportaal-aansig). Ure en vooruitbetaalde saldo benodig ook faktureringstoegang.",
@@ -2635,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Invoer- en uitvoerinstellings",
     "title": "Werkruimte vir invoer en uitvoer",
     "description": "Stel die invoer en uitvoer van hierdie huurder se data op een sentrale plek op.",
     "history": {
@@ -2918,6 +2928,7 @@
         "line_images": "prente",
         "catalog_information": "vervaardiger-, verskaffer-, strepieskode- en lisensie-inligting",
         "record_links": "sommige skakels na ander rekords",
+        "unmatched_prices": "bedrae wat met niks in hul sjabloon ooreenstem nie",
         "work_link": "skakel na die interaksie, afspraakversoek of geleentheidstap waaraan hulle behoort",
         "check_out": "skakel na die uitleen of bewaring van die bate",
         "asset_holder": "wie dit het",
@@ -3879,7 +3890,30 @@
         "tag_display_rules": "Vertoonreëls vir etikette",
         "tag_references": "Instellings wat ’n etiket gebruik",
         "invoice_custom_fields": "Pasgemaakte faktuurvelde",
-        "attribute_definitions": "Kenmerkdefinisies"
+        "attribute_definitions": "Kenmerkdefinisies",
+        "contract_templates": "Kontraksjablone",
+        "contract_template_lines": "Kontraksjabloonreëls",
+        "contract_template_line_terms": "Faktureringsvoorwaardes van sjabloonreëls",
+        "contract_template_line_services": "Dienste op kontraksjabloonreëls",
+        "contract_template_service_configs": "Konfigurasie van dienste op kontraksjablone",
+        "contract_template_service_fixed_configs": "Vastefooi-instellings van sjabloondienste",
+        "contract_template_service_hourly_configs": "Uurinstellings van sjabloondienste",
+        "contract_template_service_usage_configs": "Gebruiksinstellings van sjabloondienste",
+        "contract_template_service_bucket_configs": "Ingeslote ure van sjabloondienste",
+        "contract_template_line_fixed_configs": "Vastefooi-instellings van sjabloonreëls",
+        "contract_template_buckets": "Uurbondels van kontraksjablone",
+        "contract_template_bucket_services": "Dienste wat uurbondels van sjablone gebruik",
+        "contract_template_prepaid_blocks": "Voorafbetaalde blokke van kontraksjablone",
+        "contract_template_service_defaults": "Verstekwaardes vir dienste op kontraksjablone",
+        "contract_template_legacy_services": "Dienste van ouer kontraksjablone",
+        "contract_template_price_schedules": "Prysskedules van kontraksjablone",
+        "contract_template_price_sets": "Ander geldeenhede van kontraksjablone",
+        "contract_template_prices": "Pryse van kontraksjablone in ander geldeenhede",
+        "contract_template_discount_copies": "Verstekafslag wat reeds by kontrakte gevoeg is",
+        "contract_line_presets": "Voorafinstellings vir kontrakreëls",
+        "contract_line_preset_services": "Dienste van voorafinstellings vir kontrakreëls",
+        "contract_line_preset_fixed_configs": "Vastefooi-instellings van voorafinstellings vir kontrakreëls",
+        "contract_line_preset_prepaid_blocks": "Voorafbetaalde blokke van voorafinstellings vir kontrakreëls"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3943,6 +3977,7 @@
         "AMP_28_REQUIRED": "Hierdie tabel vereis AMP 2.8.0 of later.",
         "AMP_29_REQUIRED": "Hierdie tabel vereis AMP 2.9.0 of later.",
         "AMP_210_REQUIRED": "Hierdie tabel vereis AMP 2.10.0 of later.",
+        "AMP_211_REQUIRED": "Hierdie tabel vereis AMP 2.11.0 of later.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige kontrakdatums in die formaat YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Die kontrak eindig voordat dit begin.",
         "TIME_ENTRY_DURATION_INVALID": "Die tydsduur moet ’n heelgetal tussen 0 en 2147483647 minute wees.",
@@ -4367,6 +4402,14 @@
         "usage": "Gebruikstotale: {{recorded}} nog nie gefaktureer nie, {{billed}} gefaktureer.",
         "discounts": "Afslag: {{number}}."
       },
+      "contractTemplates": {
+        "title": "Kontraksjablone en voorafinstellings",
+        "templates": "Kontraksjablone: {{total}} ({{published}} gepubliseer, {{draft}} konsep, {{archived}} geargiveer).",
+        "presets": "Voorafinstellings vir kontrakreëls: {{number}}.",
+        "contracts": "Kliëntkontrakte wat gekoppel is aan die sjabloon waaruit hulle geskep is: {{number}}.",
+        "currencies": "Ander geldeenhede van sjablone waarin, soos in die uitgevoerde werkruimte, ’n bedrag ontbreek wat ’n nuwe kontrak nodig het: {{number}}. Voltooi die pryse in die sjabloon voordat daardie geldeenheid gebruik word.",
+        "discounts": "Verstekafslag vir ’n reël of diens wat in die uitgevoerde werkruimte geskrap is: {{number}}. Stel dit in die sjabloon reg voordat ’n kontrak daaruit geskep word."
+      },
       "adjustments": {
         "title": "Verander om by hierdie werkruimte te pas",
         "clients": "Kliënte wie se naam hier reeds gebruik word, is ingevoer met “(imported)” agterna: {{names}}.",
@@ -4475,6 +4518,7 @@
     "upgradeDescription": "Beleidsbestuur is ’n Pro-funksie. Gradeer op vir toegang tot gevorderde beleidskontroles.",
     "bundleLibrary": {
       "title": "Biblioteek van magtigingsbundels",
+      "description": "’n Bundel beperk verder waartoe rolle, spanne, gebruikers en API-sleutels toegang het, bo en behalwe hul toestemmings.",
       "upgradeDescription": "Gevorderde bestuur van magtigingsbundels is in Pro beskikbaar. Gradeer op om bundels op te stel wat toegang vir rolle, spanne, gebruikers en API-sleutels beperk.",
       "protectionsDescription": "Ingeboude magtigingsmaatreëls bly aktief selfs wanneer die gevorderde kontroles wat u self kan opstel, nie in hierdie uitgawe of op hierdie vlak beskikbaar is nie."
     },
@@ -4646,12 +4690,10 @@
       "body": "As dit geaktiveer is, kan nuwe MSP-gebruikers met hul werk-e-posadres via Google of Microsoft aanmeld. Hulle hoef nie hul rekening handmatig te koppel nie.",
       "clientBody": "As dit geaktiveer is, word ooreenstemmende gebruikers van die kliënteportaal by aanmelding outomaties aan hul SSO-identiteite gekoppel.",
       "clientTitle": "Koppel gebruikers van die kliënteportaal outomaties",
-      "clientToggleLabel": "Skakel outomatiese kliëntkoppeling aan of af",
       "description": "Skakel dit aan om elke nuwe personeelrekening dadelik by u organisasie se SSO-verskaffer op te stel. Personeel hoef dan nooit met ’n wagwoord aan te meld nie.",
       "disabledInfo": "Aktiveer hierdie opsie sodat nuwe en bestaande personeel die “Koppel SSO”-proses kan oorslaan as hul e-posadres reeds met ’n opgestelde verskaffer ooreenstem. Ons teken steeds elke outomatiese koppeling aan.",
       "internalBody": "As dit geaktiveer is, word ooreenstemmende MSP- of interne gebruikers by aanmelding outomaties aan hul SSO-identiteite gekoppel.",
       "internalTitle": "Koppel interne gebruikers outomaties",
-      "internalToggleLabel": "Skakel outomatiese interne koppeling aan of af",
       "title": "Stel SSO outomaties vir nuwe interne gebruikers op",
       "toggleLabel": "Skakel outomatiese SSO-passing aan of af"
     },
@@ -4752,26 +4794,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "As dit geaktiveer is, word gebruikers wat deur Entra-voorsiening bestuur word, gedeaktiveer wanneer hul reg op toegang via die groep verval.",
-      "deactivateLabel": "Skakel deaktivering by die verwydering van toegangsregte aan of af",
       "deactivateTitle": "Deaktiveer gebruikers onder Entra-bestuur wanneer toegangsregte verwyder word",
       "defaultRoleBody": "Word in ingeboude modus vir nuwe gebruikers van die kliënteportaal gebruik tensy ’n kliëntkartering die rol vervang.",
-      "defaultRoleLabel": "Verstekrol vir die kliënteportaal in die MSP-werkruimte",
       "defaultRoleTitle": "Verstekrol vir die kliënteportaal in die MSP-werkruimte",
       "modeBody": "Kies of toegang tot die kliënteportaal via Entra-sinchronisasie gedeaktiveer, deur ingeboude voorsiening bestuur of aan werkvloeie gedelegeer word.",
       "modeBuiltIn": "Ingebou",
       "modeDisabled": "Gedeaktiveer",
-      "modeLabel": "Entra-voorsieningsmodus vir die kliënteportaal",
       "modeTitle": "Entra-voorsieningsmodus vir die kliënteportaal",
       "modeWorkflowManaged": "Deur werkvloei bestuur",
       "workflowManagedInfo": "In hierdie modus word slegs Entra-toegangsgebeurtenisse gepubliseer. Die gekose werkvloei hanteer die voorsiening van gebruikers vir die kliënteportaal, roltoewysing, uitnodigings en lewensikluswysigings."
     },
     "proFeature": {
       "title": "Groeptoewysing vir enkelaanmelding",
+      "sectionDescription": "Koppel baie gebruikers gelyktydig aan aanmelding met Google of Microsoft.",
       "description": "Hierdie funksie is in Pro beskikbaar. Gradeer op om SSO-toewysings vir Google Workspace en Microsoft 365 direk op die bladsy vir sekuriteitsinstellings te bestuur."
     }
   },
   "profile": {
     "pageTitle": "U profiel",
+    "pageDescription": "Bestuur u persoonlike besonderhede, aanmeldopsies en kennisgewings.",
     "tabs": {
       "profile": "Profiel",
       "security": "Sekuriteit",
@@ -4955,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Hou maatskappye, kontakpersone, produkte en voorraad in Salesbuildr op datum vanuit AlgaPSA."
+        "description": "Stuur maatskappye, kontakpersone, produkte en voorraad na Salesbuildr, voer bestellings daaruit in en hou verkoopsgeleenthede aan albei kante dieselfde."
       },
       "marketplace": {
         "name": "Markplek-integrasies",
@@ -6539,6 +6580,7 @@
       "title": "Batenommering",
       "description": "Alle kliënte van die huurder deel een nommerreeks. Elke batenommer kry die betrokke kliënt se voorvoegsel. Geen nommers word toegeken wanneer u ’n voorskou bekyk of etikette druk nie. Uitgereikte nommers wat nie gebruik word nie, laat gapings en word nooit hergebruik nie.",
       "clientPrefixes": "Kliëntvoorvoegsels",
+      "clientPrefixesHelp": "Die voorvoegsel aan die begin van ’n kliënt se nuwe batenommers. Kliënte sonder ’n voorvoegsel kry nommers sonder ’n kliëntvoorvoegsel.",
       "prefixSaved": "Kliëntvoorvoegsel gestoor.",
       "uniquenessEnabled": "Unieke bate-etikette word afgedwing",
       "legacyAudit": "Oudit van ou bate-etikette",

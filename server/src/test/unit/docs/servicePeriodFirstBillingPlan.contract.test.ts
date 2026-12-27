@@ -165,6 +165,10 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // contract-line alignment setting in the AMP schema and its native mapping.
   'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
   'packages/migration-spec/src/workspace.ts',
+  // AMP 2.11 contract templates and presets: SDK and database-test fixtures
+  // seed the same alignment setting on their fixed configurations.
+  'packages/migration-sdk/tests/fixtures/workspace.json',
+  'server/test-utils/contractTemplatesFixture.ts',
   // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, evidence-snapshot, workflow-occurrence, S16 operations, S17 UI & customer-presentation DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S12/S14/S16/S17/S18)
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
   'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',

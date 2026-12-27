@@ -536,6 +536,19 @@ export interface ContractUsageTotals {
   discounts: number;
 }
 
+/** Templates and presets, as restored. What is incomplete here is so at the source as well. */
+export interface ContractTemplateTotals {
+  /** By state: published, draft or archived. */
+  templates: Record<string, number>;
+  presets: number;
+  /** Client contracts that still name their template. */
+  contracts: number;
+  /** Further currencies that lack an amount a contract in them needs. */
+  incompleteCurrencies: number;
+  /** Default discounts for a line or service that was deleted. */
+  brokenDiscounts: number;
+}
+
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
 export interface TenantImportReport {
   sha256: string;
@@ -546,6 +559,8 @@ export interface TenantImportReport {
   commerce?: CommerceTotals;
   /** Absent when the package has none of these records. */
   contractUsage?: ContractUsageTotals;
+  /** Absent when the package has neither templates nor presets. */
+  contractTemplates?: ContractTemplateTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];

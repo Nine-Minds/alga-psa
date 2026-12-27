@@ -7,6 +7,7 @@ import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
 import { ownRows } from './ownRows';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
+import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
 import { readPricing } from './workspacePricing';
 import { packagedTenantSettings } from './workspaceSettings';
 import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX, TAG_REFERRER_TYPES, TAG_TARGET_TYPES, TENANT_OWNER_DOCUMENT_TARGET_TYPES, UNCARRIED_DOCUMENT_OWNERS, UNCARRIED_TAG_REFERRERS } from './apply/documentTargetTypes';
@@ -19,7 +20,7 @@ export {
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows, type WorkspaceField } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows, type WorkspaceField } from '@alga-psa/migration-spec';
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
@@ -370,6 +371,7 @@ export async function exportWorkspaceRecords(
     await declareUncarriedData(trx, tenant, exclude);
   }
   const recordTypes = new RecordTypes(own);
+  const unmatchedPrices = new Set<string>();
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -388,6 +390,7 @@ export async function exportWorkspaceRecords(
     const columns = new Set<string>([...identity, ...Object.values(mapping.columns)]);
     if (entity === 'time_records' || entity === 'calendar_entries') columns.add('work_item_type');
     if (entity === 'recurring_periods') columns.add('schedule_key');
+    if (entity === 'contract_template_prices') columns.add('slot_key');
     if (entity === 'financial_transactions' || entity === 'invoice_payments') columns.add('metadata');
     if (entity === 'project_states') columns.add('standard_status_id');
     if (entity === 'work_categories' && profile.includeBilling) columns.add('standard_category_id');
@@ -415,6 +418,9 @@ export async function exportWorkspaceRecords(
         exclude('deferred', 'Unsupported recurring schedule or timing metadata.', { code: 'USAGE_HISTORY_UNSUPPORTED', entity });
       }
       native = supported;
+    }
+    if (entity === 'contract_template_prices') {
+      for (const row of native) if (!namesItsAmount(row)) unmatchedPrices.add(workspaceId(entity, row.price_id));
     }
     if (entity === 'time_records' && profile.excludeCommercialTime) {
       const operational = native.filter(row => row.billing_mode === 'operational');
@@ -572,7 +578,19 @@ export async function exportWorkspaceRecords(
   }
   if (profile.includeBilling) {
     await nameChosenLayouts(own, output);
+    // A template line made together with a contract line has its identity, by which the product finds the two again.
+    const contractLines = new Set((output.contract_lines ?? []).map(row => String(row.source_record_id)));
+    for (const row of output.contract_template_lines ?? []) {
+      row.shared_line_package_record_id = contractLines.has(String(row.source_record_id)) ? workspaceId('contract_lines', row.source_record_id) : null;
+    }
     dropLinksToDeletedRecords(output);
+    const prices = output.contract_template_prices ?? [];
+    output.contract_template_prices = prices.filter(row => !unmatchedPrices.has(String(row.package_record_id)));
+    const unmatched = prices.length - output.contract_template_prices.length;
+    if (unmatched) {
+      exclude('deferred', `${unmatched} contract template price(s) match no amount of their template and were left out.`,
+        { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'contract_template_prices', count: unmatched, fields: 'unmatched_prices' });
+    }
   }
   if (profile.includeBilling) withholdManagedRoles(rows, await own.table('roles').whereNotNull('managed_by').pluck('role_id'), exclude);
   // Asset attributes are user-defined business fields, not an opaque dump of native storage.
@@ -700,6 +718,15 @@ export async function exportWorkspaceRecords(
   if (profile.includeBilling) nameFolderOwners(output, remaining, exclude);
 }
 
+/** The key of a price is made again from what the row names, so only a row that agrees with its key can be restored. */
+function namesItsAmount(row: Record<string, any>): boolean {
+  try {
+    return row.slot_key === templateAmountSlotKey(row.slot_kind, row as Parameters<typeof templateAmountSlotKey>[1]);
+  } catch {
+    return false;
+  }
+}
+
 /** Replaces the id of a chosen built-in layout, which only this installation knows, with its code. */
 async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Record<string, Record<string, unknown>[]>): Promise<void> {
   const byCode = async (layouts: Parameters<typeof builtInLayoutCodes>[1]) =>
@@ -735,9 +762,14 @@ async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Recor
  * only its configuration, which is billed by its line.
  */
 function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown>[]>): void {
+  // A template bucket keeps the id of a deleted calendar. Its after-hours rate needs one, and has had no effect since.
+  const calendars = new Set((output.business_calendars ?? []).map(row => String(row.package_record_id)));
+  for (const bucket of output.contract_template_buckets ?? []) {
+    if (bucket.calendar_package_record_id != null && !calendars.has(String(bucket.calendar_package_record_id))) bucket.after_hours_multiplier = null;
+  }
   const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
-    ...[...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
-    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
+    ...[...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
+    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
   ];
   const ids = new Map<string, Set<string>>();
   const known = (entity: string) => {
@@ -758,6 +790,10 @@ function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown
     ['unit_adjustments', { ...line, ...assignment, ...client }],
     ['unit_adjustment_segments', { ...line, ...assignment, ...client }],
     ['usage_period_totals', { ...line, ...client }],
+    ['contract_template_prices', { template_package_record_id: 'contract_templates', template_line_package_record_id: 'contract_template_lines',
+      service_package_record_id: 'services', bucket_package_record_id: 'contract_template_buckets' }],
+    ['contract_template_discount_copies', { ...assignment, discount_package_record_id: 'discounts' }],
+    ['contract_line_preset_services', { preset_package_record_id: 'contract_line_presets', service_package_record_id: 'services' }],
   ];
   const invoiced = (row: Record<string, unknown>) => [row.invoice_package_record_id, row.settled_invoice_package_record_id].some(id => id != null && known('invoices').has(String(id)));
   for (const [entity, sides] of joined) {
