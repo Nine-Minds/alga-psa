@@ -253,6 +253,7 @@ export interface ContractWizardData {
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
+    follows_catalog_hourly_rate?: boolean;
     bucket_overlay?: BucketOverlayInput | null;
   }>;
   hourly_billing_frequency?: string;

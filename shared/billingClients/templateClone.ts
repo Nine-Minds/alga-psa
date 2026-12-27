@@ -1,3 +1,4 @@
+import { ensureContractLineServiceConfiguration } from './ensureContractLineServiceConfiguration';
 import type { Knex } from 'knex';
 import { resolveUnitOfMeasure, withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { tenantDb } from '@alga-psa/db';
@@ -498,6 +499,7 @@ async function cloneServices(
       });
 
     await cloneServiceConfiguration(trx, tenant, templateContractLineId, contractLineId, service.service_id, hasTemplatePools, reader);
+    await ensureContractLineServiceConfiguration(trx, tenant, contractLineId, service.service_id, memberRate);
   }
 }
 
@@ -658,7 +660,7 @@ async function cloneHourlyConfig(
   await db.table('contract_line_service_hourly_configs').insert({
     tenant,
     config_id: targetConfigId,
-    hourly_rate: memberRate ?? 0,
+    hourly_rate: memberRate,
     minimum_billable_time: minimumBillableTime,
     round_up_to_nearest: roundUpToNearest,
     created_at: trx.fn.now(),

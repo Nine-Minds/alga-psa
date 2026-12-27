@@ -97,7 +97,7 @@ import {
   assignContractLineBillingProfile,
   getClientBillingProfilesForBilling,
 } from '@alga-psa/billing/actions/billingProfileActions';
-import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency, useFormatContractLineType } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { BillingTimingField } from './BillingTimingField';
 import { getContractLineBillingTimingLabel } from './contractLineBillingTimingLabel';
@@ -223,6 +223,8 @@ interface ServiceConfiguration {
   bucketConfig?: any; // Add bucketConfig property for merged bucket data
   /** Legacy `contract_line_services.custom_rate`; second link of the engine's member-rate chain. */
   service_line_custom_rate?: number | null;
+  effective_hourly_rate?: number | null;
+  configuration_missing?: boolean;
 }
 
 interface PendingServiceAddition {
@@ -265,7 +267,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
-  const { formatCurrency } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   // Client cycles include spellings the line-frequency enum does not carry
   // (bi-weekly, semi-annually), so a cycle is never read through the line enum.
@@ -657,7 +658,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
     // Bucket configurations are represented by the bucketConfig property on
     // their parent service rather than as independently editable services.
-    services.filter(s => s.configuration.configuration_type !== 'Bucket').forEach(serviceConfig => {
+    services.filter(s => !s.configuration_missing && s.configuration.configuration_type !== 'Bucket').forEach(serviceConfig => {
       const serviceId = serviceConfig.service.service_id;
       const isRecurringProduct = serviceConfig.service.item_kind === 'product';
       const initialBaseRate = serviceConfig.configuration.configuration_type === 'Usage'
@@ -835,6 +836,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       setEffectiveBoundary(typeof boundary === 'string' ? boundary : '');
       setRequiresEffectiveBoundary(typeof boundary === 'string');
       const effectiveServices = typeof boundary === 'string' ? await Promise.all(services.map(async service => {
+        if (service.configuration_missing) return service;
         if (service.typeConfig?.pricing_basis !== 'unit' && service.service.item_kind !== 'product' && service.configuration.configuration_type !== 'Usage') return service;
         const details = await getConfigurationWithDetails(service.configuration.config_id, boundary);
         if (isReturnedActionError(details)) throw new Error(getErrorMessage(details));
@@ -909,6 +911,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     try {
       const services = lineServices[contractLineId] ?? [];
       const effectiveServices = await Promise.all(services.map(async service => {
+        if (service.configuration_missing) return service;
         if (service.typeConfig?.pricing_basis !== 'unit' && service.service.item_kind !== 'product' && service.configuration.configuration_type !== 'Usage') return service;
         const details = await getConfigurationWithDetails(service.configuration.config_id, boundary);
         if (isReturnedActionError(details)) throw new Error(getErrorMessage(details));
@@ -1251,7 +1254,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     if (rate === undefined || rate === null) {
       return t('common.empty.notAvailable', { defaultValue: 'N/A' });
     }
-    return formatCurrency(rate / 100, contract.currency_code || 'USD');
+    return formatMinorMoney(rate, contract.currency_code);
   };
 
   // Catalog-priced recurring product members have no stored rate; their effective unit price
@@ -2284,7 +2287,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                                 {t('contractLines.services.title', {
-                                  count: services.filter(s => s.configuration.configuration_type !== 'Bucket').length,
+                                  count: services.filter(s => !contract.is_template || s.configuration.configuration_type !== 'Bucket').length,
                                   defaultValue: 'Services ({{count}})',
                                 })}
                               </h4>
@@ -2302,7 +2305,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 </Button>
                               )}
                             </div>
-                            {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (
+                            {services.filter(s => !contract.is_template || s.configuration.configuration_type !== 'Bucket').length === 0 ? (
                               <div className="text-center py-8 text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
                                 <p className="text-sm">
                                   {t('contractLines.services.empty', {
@@ -2312,10 +2315,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               </div>
                             ) : (
                               <div className="space-y-3">
-                                {services.filter(s => s.configuration.configuration_type !== 'Bucket').map((serviceConfig, idx) => {
+                                {services.filter(s => !contract.is_template || s.configuration.configuration_type !== 'Bucket').map((serviceConfig) => {
                                   const isUnitPriced = serviceConfig.typeConfig?.pricing_basis === 'unit';
                                   const isRecurringProduct = serviceConfig.service.item_kind === 'product';
-                                  const isEditing = editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
+                                  const isEditing = !serviceConfig.configuration_missing && editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
                                   const configId = serviceConfig.configuration.config_id;
                                   const editData = editServiceConfigs[configId] || {};
                                   const productCatalogLookup = isRecurringProduct
@@ -2325,14 +2328,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                                   return (
                                     <div
-                                      key={`${serviceConfig.configuration.config_id}-${idx}`}
+                                      key={serviceConfig.service.service_id}
                                       className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-4 space-y-4"
                                     >
                                       <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div className="flex items-center gap-2">
                                           <div>
                                             <p className="font-semibold text-[rgb(var(--color-text-900))]">
-                                              {serviceConfig.service.service_name}
+                                              {serviceConfig.service.service_name || t('contractLines.services.unknown', { defaultValue: 'Unknown service' })}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                               {t('contractLines.services.typeLabel', {
@@ -2527,7 +2530,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
                                               {isRecurringProduct
                                                 ? renderRecurringProductRate(serviceConfig)
-                                                : formatRate(serviceConfig.typeConfig?.hourly_rate || serviceConfig.typeConfig?.base_rate)}
+                                                : formatRate(
+                                                    line.contract_line_type === 'Hourly' && !contract.is_template
+                                                      ? serviceConfig.effective_hourly_rate
+                                                      : serviceConfig.typeConfig?.hourly_rate ?? serviceConfig.typeConfig?.base_rate,
+                                                  )}
                                             </p>
                                           )}
                                         </div>
@@ -2778,7 +2785,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
               isOpen={showServiceSelectionDialog}
               onClose={() => setShowServiceSelectionDialog(false)}
               contractLineType={editingLine.contract_line_type as 'Fixed' | 'Hourly' | 'Usage'}
-              currencyCode={contract.currency_code || 'USD'}
+              currencyCode={contract.currency_code}
+              inheritHourlyCatalog={!contract.is_template}
               existingServiceIds={editingLineServiceIds}
               onServicesSelected={(selections) =>
                 handleServicesSelected(editingLine.contract_line_id, selections)

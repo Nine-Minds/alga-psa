@@ -1,5 +1,7 @@
 'use server';
 
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { loadContractLineServiceRoster } from '../lib/billing/contractLineServiceRoster';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
@@ -22,7 +24,6 @@ import {
   findTemplateLine,
 } from '../lib/billing/contractLineMembership';
 import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
-import { fetchCurrencyCatalogRates } from '../repositories/contractLineRepository';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
@@ -69,6 +70,8 @@ type ContractLineServiceWithConfiguration = {
    * that resolves a member's effective rate needs it too.
    */
   service_line_custom_rate?: number | null;
+  effective_hourly_rate?: number | null;
+  configuration_missing?: boolean;
 };
 
 type TemplateLineServiceWithConfiguration = {
@@ -536,91 +539,53 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       return results;
     }
 
-  // Get all configurations for the plan
-  const configurations = await planServiceConfigActions.getConfigurationsForPlan(contractLineId);
-  if (isReturnedActionError(configurations)) {
-    return configurations;
-  }
-
-  // Group configurations by service_id to merge bucket configs
-  const configsByService = new Map<string, IContractLineServiceConfiguration[]>();
-  for (const config of configurations) {
-    if (!configsByService.has(config.service_id)) {
-      configsByService.set(config.service_id, []);
-    }
-    configsByService.get(config.service_id)!.push(config);
-  }
-
-  // Build result with merged bucket configs
-  const result: ContractLineServiceWithConfiguration[] = [];
-
-  const serviceLineCustomRates = new Map<string, number | null>();
-  const membershipRows = await tenantScopedTable(trx, tenant, 'contract_line_services')
-    .where({ contract_line_id: contractLineId })
-    .select('service_id', 'custom_rate') as Array<{ service_id: string; custom_rate: number | string | null }>;
-  for (const row of membershipRows) {
-    serviceLineCustomRates.set(row.service_id, row.custom_rate == null ? null : Number(row.custom_rate));
-  }
-
-  for (const [serviceId, serviceConfigs] of configsByService.entries()) {
-    // Find primary config (Hourly, Usage, or Fixed) and bucket config
-    const primaryConfig = serviceConfigs.find(c => c.configuration_type !== 'Bucket');
-    const bucketConfigRecord = serviceConfigs.find(c => c.configuration_type === 'Bucket');
-
-    // If no primary config exists, use bucket as primary (standalone bucket service)
-    const configToUse = primaryConfig || bucketConfigRecord;
-
-    if (!configToUse) {
-      continue;
-    }
-
-    // Join service_catalog with service_types to get the name
     const facade = tenantDb(trx, tenant);
-    const query = facade.table('service_catalog as sc');
-    facade.tenantJoin(query, 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' });
+    const line = await facade.table('contract_lines')
+      .where({ contract_line_id: contractLineId }).first('contract_line_type', 'contract_id');
+    if (!line) return [];
+    const contract = await facade.table('contracts').where({ contract_id: line.contract_id }).first('currency_code');
+    const asOf = new Date().toISOString().slice(0, 10);
+    const roster = await loadContractLineServiceRoster(
+      trx, tenant, contractLineId, line.contract_line_type,
+      contract?.currency_code ?? await getEffectiveTenantDefaultCurrency(trx, tenant),
+      asOf,
+    );
+    const result: ContractLineServiceWithConfiguration[] = [];
+    const configurationService = new ContractLineServiceConfigurationService(trx, tenant);
+    for (const member of roster) {
+      const { service, configuration, bucketConfiguration } = member;
+      const configDetails = configuration
+        ? await configurationService.getConfigurationWithDetails(configuration.config_id, asOf)
+        : null;
 
-    const service = await query
-      .where({
-        'sc.service_id': serviceId,
-      })
-      .select('sc.*', 'st.name as service_type_name')
-      .first() as unknown as IService & { service_type_name?: string };
+      const bucketDetails = bucketConfiguration
+        ? await configurationService.getConfigurationWithDetails(bucketConfiguration.config_id, asOf)
+        : null;
 
-    if (!service) {
-      continue;
-    }
-
-    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id);
-    if (isReturnedActionError(configDetails)) {
-      return configDetails;
-    }
-
-    let userTypeRates: IUserTypeRate[] | undefined = undefined;
-
-    // If it's an hourly config, fetch user type rates
-    if (configToUse.configuration_type === 'Hourly') {
-      const hourlyConfigModel = new (await import('../models/contractLineServiceHourlyConfig')).default(trx);
-      userTypeRates = await hourlyConfigModel.getUserTypeRates(configToUse.config_id);
-    }
-
-    // Fetch bucket config details if it exists
-    let bucketConfigDetails: IContractLineServiceBucketConfig | null = null;
-    if (bucketConfigRecord) {
-      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id);
-      if (isReturnedActionError(bucketDetails)) {
-        return bucketDetails;
+      let userTypeRates: IUserTypeRate[] | undefined;
+      if (configuration?.configuration_type === 'Hourly') {
+        const hourlyConfigModel = new (await import('../models/contractLineServiceHourlyConfig')).default(trx);
+        userTypeRates = await hourlyConfigModel.getUserTypeRates(configuration.config_id);
       }
-      bucketConfigDetails = bucketDetails.typeConfig as IContractLineServiceBucketConfig;
-    }
 
-    result.push({
-      service,
-      configuration: {...configToUse, ...configDetails.baseConfig},
-      typeConfig: configDetails.typeConfig,
-      rateTiers: configDetails.rateTiers,
-      userTypeRates: userTypeRates,
-      bucketConfig: bucketConfigDetails, // Add the merged bucket config
-      service_line_custom_rate: serviceLineCustomRates.get(serviceId) ?? null,
+      result.push({
+        service,
+        configuration: configDetails ? { ...configuration!, ...configDetails.baseConfig } : {
+          // A display-only projection. There is no configuration ID to update.
+          config_id: '',
+          tenant,
+          contract_line_id: contractLineId,
+          service_id: service.service_id,
+          configuration_type: line.contract_line_type,
+          quantity: member.quantity ?? undefined,
+        } as IContractLineServiceConfiguration,
+        configuration_missing: configuration == null,
+        typeConfig: configDetails?.typeConfig ?? null,
+        rateTiers: configDetails?.rateTiers,
+        userTypeRates,
+        bucketConfig: (bucketDetails?.typeConfig as IContractLineServiceBucketConfig | null) ?? null,
+        service_line_custom_rate: member.memberRate,
+        effective_hourly_rate: member.effectiveHourlyRate,
       });
     }
 

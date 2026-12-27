@@ -88,7 +88,7 @@ export interface IContractLineServiceFixedConfig extends TenantEntity {
  */
 export interface IContractLineServiceHourlyConfig extends TenantEntity {
   config_id: string;
-  hourly_rate: number; // Added
+  hourly_rate: number | null; // Null inherits the contract-currency catalog price
   minimum_billable_time: number;
   round_up_to_nearest: number;
   // Removed contract-line-wide fields: enable_overtime, overtime_rate, overtime_threshold, enable_after_hours_rate, after_hours_multiplier

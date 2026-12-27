@@ -118,6 +118,8 @@ export interface ScenarioLineService {
   default_rate: number | null;
   /** Currency-agnostic legacy catalog rate, retained for display/audit only. */
   legacy_default_rate?: number | null;
+  /** Published hourly catalog history, latest date first. Null marks a retirement. */
+  hourly_catalog_prices?: Array<{ effective_date: string; rate: number | null }>;
   service_quantity?: number | null;
   service_custom_rate?: number | null;
   configuration_quantity?: number | null;

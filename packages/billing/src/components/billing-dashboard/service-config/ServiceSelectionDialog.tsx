@@ -26,7 +26,7 @@ const isReturnedActionError = (value: unknown): boolean =>
 export interface ContractLineServiceSelection {
   service: IService;
   quantity: number;
-  customRate: number;
+  customRate?: number;
   configurationType: 'Fixed' | 'Hourly' | 'Usage';
   typeConfig: Partial<
     IContractLineServiceFixedConfig |
@@ -42,6 +42,7 @@ interface ServiceSelectionDialogProps {
   currencyCode: string;
   onServicesSelected: (services: ContractLineServiceSelection[]) => void | Promise<void>;
   existingServiceIds?: string[];
+  inheritHourlyCatalog?: boolean;
 }
 
 export function ServiceSelectionDialog({ 
@@ -50,7 +51,8 @@ export function ServiceSelectionDialog({
   contractLineType,
   currencyCode,
   onServicesSelected,
-  existingServiceIds = []
+  existingServiceIds = [],
+  inheritHourlyCatalog = false
 }: ServiceSelectionDialogProps) {
   const { t } = useTranslation('msp/service-catalog');
   const { formatCurrency } = useFormatters();
@@ -164,8 +166,9 @@ export function ServiceSelectionDialog({
 
         const resolved = resolveContractAuthoringRate(selectedService, currencyCode);
         const resolvedRate = resolved.rate ?? 0;
+        const inheritsRate = contractLineType === 'Hourly' && inheritHourlyCatalog;
         const typeConfig = contractLineType === 'Hourly'
-          ? { hourly_rate: resolvedRate }
+          ? { hourly_rate: inheritsRate ? null : resolvedRate }
           : contractLineType === 'Usage'
             ? {
                 base_rate: resolvedRate,
@@ -177,7 +180,7 @@ export function ServiceSelectionDialog({
         return {
           service: selectedService,
           quantity: 1,
-          customRate: resolvedRate,
+          customRate: inheritsRate ? undefined : resolvedRate,
           configurationType: contractLineType,
           typeConfig,
         };

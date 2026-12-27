@@ -128,7 +128,7 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
       'contract_line_service_hourly_configs', 'contract_line_service_configuration', 'contract_line_services',
       'contract_template_line_service_hourly_config', 'contract_template_line_service_configuration',
       'contract_template_line_services', 'contract_lines', 'contract_template_lines', 'contract_templates',
-      'contracts', 'service_catalog', 'service_types', 'tenants',
+      'contracts', 'service_prices', 'service_catalog', 'service_types', 'tenants',
     ]) {
       await db(table).where({ tenant }).delete().catch(() => undefined);
     }
@@ -145,11 +145,21 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
     expectCarried(await blockRow(result.contract_line_id));
   });
 
-  it('cloneTemplateLineToContract leaves no config row when the template line has none', async () => {
-    const { templateLineId } = await seedTemplateLine(false);
-    const contractId = await newContract();
-    const result = await db.transaction((trx) => repo.cloneTemplateLineToContract(trx, tenant, contractId, templateLineId, {}));
+  it('creates configurations for membership-only template services without snapshotting catalog prices', async () => {
+    const { templateLineId } = await seedTemplateLine(false, false);
+    const contractId = await newContract('CAD');
+    await db('service_prices').insert([svcA, svcB].map((service_id) => ({
+      tenant, service_id, currency_code: 'CAD', effective_date: '2020-01-01', rate: 14000,
+    })));
+    const result = await db.transaction((trx) =>
+      repo.cloneTemplateLineToContract(trx, tenant, contractId, templateLineId, { currencyCode: 'CAD' }));
     expect(await blockRow(result.contract_line_id)).toBeUndefined();
+    const configs = await db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: result.contract_line_id, configuration_type: 'Hourly' });
+    expect(configs.map((config) => config.service_id).sort()).toEqual([svcA, svcB].sort());
+    const rates = await db('contract_line_service_hourly_configs').where({ tenant })
+      .whereIn('config_id', configs.map((config) => config.config_id)).pluck('hourly_rate');
+    expect(rates).toEqual([null, null]);
   });
 
   it.each([

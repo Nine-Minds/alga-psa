@@ -257,9 +257,19 @@ export const deleteConfiguration = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return await service.deleteConfiguration(configId);
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
+      const db = tenantDb(trx, tenant);
+      const identity = await db.table('contract_line_service_configuration')
+        .where({ config_id: configId }).first('contract_line_id', 'service_id');
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      const deleted = await service.deleteConfiguration(configId);
+      if (deleted && identity && !await db.table('contract_line_service_configuration').where(identity).first('config_id')) {
+        await db.table('contract_line_services').where(identity).delete();
+      }
+      return deleted;
+    });
   } catch (error) {
     console.error(`Error deleting service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);

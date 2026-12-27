@@ -1,0 +1,42 @@
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { assertServiceEligibleForContractLine, resolveContractLineServiceConfig } from './contractLineServiceConfigPolicy';
+
+/** Complete a copied or implicitly attached membership in its writer's transaction. */
+export async function ensureContractLineServiceConfiguration(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  serviceId: string,
+  hourlyOverride?: number | null,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  const identity = { contract_line_id: contractLineId, service_id: serviceId };
+  if (await db.table('contract_line_service_configuration').where(identity).first('config_id')) return;
+
+  const [line, service] = await Promise.all([
+    db.table('contract_lines').where({ contract_line_id: contractLineId }).first(),
+    db.table('service_catalog').where({ service_id: serviceId }).first(),
+  ]);
+  if (!line || !service) throw new Error('The contract line or catalog service no longer exists.');
+  // Existing copied membership can reference an inactive service. Its item kind
+  // still has to be compatible with the target line.
+  assertServiceEligibleForContractLine({ item_kind: service.item_kind }, line.contract_line_type);
+  const { configurationType } = resolveContractLineServiceConfig(
+    line.contract_line_type, undefined, service, { hourly_rate: hourlyOverride }, 'catalog',
+  );
+  const [{ config_id }] = await db.table('contract_line_service_configuration')
+    .insert({ tenant, ...identity, configuration_type: configurationType })
+    .returning<{ config_id: string }[]>('config_id');
+
+  if (configurationType === 'Hourly') {
+    // Preserve the fallback terms of membership-only hourly services.
+    await db.table('contract_line_service_hourly_configs').insert({
+      tenant, config_id, hourly_rate: hourlyOverride ?? null, minimum_billable_time: 0, round_up_to_nearest: 0,
+    });
+  } else if (configurationType === 'Fixed') {
+    await db.table('contract_line_service_fixed_config').insert({ tenant, config_id, pricing_basis: 'bundle' });
+  } else if (configurationType === 'Usage') {
+    await db.table('contract_line_service_usage_config').insert({ tenant, config_id });
+  }
+}

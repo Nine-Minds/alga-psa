@@ -35,6 +35,7 @@ import ContractLineServiceBucketConfig from '../models/contractLineServiceBucket
 import {
   assertServiceEligibleForContractLine,
   resolveContractLineServiceConfigurationType,
+  resolveContractLineServiceConfig,
 } from '../lib/contractLineServiceConfigPolicy';
 import {
   RecurringUnitRevisionError,
@@ -291,6 +292,20 @@ export class ContractLineServiceConfigurationService {
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
       await lockTenantBilling(trx, this.tenant);
+      const line = await tenantDb(trx, this.tenant).table('contract_lines')
+        .where({ contract_line_id: baseConfig.contract_line_id }).first('contract_line_type');
+      if (!line) throw new Error('Contract line not found');
+      const { typeConfig: resolved } = resolveContractLineServiceConfig(
+        line.contract_line_type, baseConfig.configuration_type, {}, typeConfig, 'catalog',
+      );
+      typeConfig = resolved;
+      await tenantDb(trx, this.tenant).table('contract_line_services')
+        .insert({
+          tenant: this.tenant,
+          contract_line_id: baseConfig.contract_line_id,
+          service_id: baseConfig.service_id,
+        })
+        .onConflict(['tenant', 'contract_line_id', 'service_id']).ignore();
       // Create models with transaction
       const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);
@@ -845,7 +860,9 @@ export class ContractLineServiceConfigurationService {
       if (identityChanges) {
         const targetMembershipRow = await membershipTable().where(targetMembership).first('service_id');
         if (!targetMembershipRow) await membershipTable().insert({ tenant: this.tenant, ...targetMembership });
-        await membershipTable().where(sourceMembership).delete();
+        const otherSourceConfig = await tenantDb(trx, this.tenant).table('contract_line_service_configuration')
+          .where(sourceMembership).whereNot('config_id', configId).first('config_id');
+        if (!otherSourceConfig) await membershipTable().where(sourceMembership).delete();
       }
 
       if (compatibleType !== current.configuration_type) {
@@ -915,7 +932,8 @@ export class ContractLineServiceConfigurationService {
           await fixedConfigModel.delete(configId);
           break;
         case 'Hourly':
-          // Explicitly delete from contract_line_service_hourly_configs first
+          await tenantDb(trx, this.tenant).table('user_type_rates').where({ config_id: configId }).delete();
+          await tenantDb(trx, this.tenant).table('contract_line_service_hourly_config').where({ config_id: configId }).delete();
           await hourlyConfigModel.delete(configId);
           break;
         case 'Usage':
@@ -1349,16 +1367,15 @@ export class ContractLineServiceConfigurationService {
       if (!updatedCount) { // Check if update returned false (no rows affected)
         // If update didn't affect any rows (meaning it didn't exist), create it
         console.log(`No existing hourly config for ${configId}. Creating.`);
-        // Ensure all required fields for creation are present
-        if (typeof hourlyConfigData.hourly_rate === 'undefined') {
-          throw new Error('Hourly rate is required when creating hourly configuration.');
-        }
-        const createData: Omit<IContractLineServiceHourlyConfig, 'created_at' | 'updated_at'> = {
-            config_id: configId,
-            hourly_rate: hourlyConfigData.hourly_rate,
-            minimum_billable_time: hourlyConfigData.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
-            round_up_to_nearest: hourlyConfigData.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
-            tenant: this.tenant,
+        const { typeConfig } = resolveContractLineServiceConfig(
+          'Hourly', 'Hourly', {}, hourlyConfigData, 'catalog',
+        );
+        const hourly = typeConfig as IContractLineServiceHourlyConfig;
+        const createData = {
+          config_id: configId,
+          hourly_rate: hourly.hourly_rate,
+          minimum_billable_time: hourly.minimum_billable_time,
+          round_up_to_nearest: hourly.round_up_to_nearest,
         };
         await hourlyConfigModel.create(createData);
       } else {

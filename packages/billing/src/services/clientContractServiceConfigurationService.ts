@@ -149,7 +149,7 @@ export class ClientContractServiceConfigurationService {
         'clsc.updated_at as updated_at',
         'cls.contract_line_id as contract_line_id',
         'cls.service_id as service_id'
-      );
+      ).orderBy('clsc.config_id');
 
     const results: ClientConfigDetails[] = [];
 

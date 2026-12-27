@@ -1,3 +1,4 @@
+import { resolveHourlyServiceRate } from '../../contractLineServiceConfigPolicy';
 import type {
   ChargeExplanation,
   IBillingPeriod,
@@ -104,12 +105,6 @@ export interface HourlyContractTerms {
   contractRate: number | undefined;
 }
 
-const positiveOrUndefined = (value: unknown): number | undefined => {
-  if (value == null) return undefined;
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
-};
-
 /**
  * The persisted contract terms one hourly entry is billed under. The contract
  * line's minimum and rounding are the values the contract screen shows and
@@ -128,7 +123,7 @@ export function resolveHourlyContractTerms(
   return {
     minimumMinutes: resolveHourlyMinutes(line?.minimum_billable_time, serviceConfig?.config.minimum_billable_time),
     roundUpMinutes: resolveHourlyMinutes(line?.round_up_to_nearest, serviceConfig?.config.round_up_to_nearest),
-    contractRate: positiveOrUndefined(serviceConfig?.config.hourly_rate) ?? positiveOrUndefined(serviceConfig?.config.custom_rate),
+    contractRate: resolveHourlyServiceRate(serviceConfig?.config.hourly_rate, serviceConfig?.config.custom_rate),
   };
 }
 

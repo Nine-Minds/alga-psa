@@ -152,6 +152,8 @@ export default defineConfig({
     // package" at test time.
     'billingClients/hourBlockService': 'billingClients/hourBlockService.ts',
     'billingClients/billingMutationLock': 'billingClients/billingMutationLock.ts',
+    'billingClients/contractLineServiceConfigPolicy': 'billingClients/contractLineServiceConfigPolicy.ts',
+    'billingClients/ensureContractLineServiceConfiguration': 'billingClients/ensureContractLineServiceConfiguration.ts',
     'billingClients/bucketUsageService': 'billingClients/bucketUsageService.ts',
     'billingClients/bucketUsageErrors': 'billingClients/bucketUsageErrors.ts',
     'billingClients/weightedBurn': 'billingClients/weightedBurn.ts',

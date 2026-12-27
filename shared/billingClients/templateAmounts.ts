@@ -178,9 +178,9 @@ export function templateMemberRateCents(
   const { configuration, service, hourly, usage, serviceFixed } = parts;
   if (lineType === 'Hourly') {
     return (
-      positiveCentsOrNull(hourly?.hourly_rate) ??
-      positiveCentsOrNull(configuration?.custom_rate) ??
-      positiveCentsOrNull(service.custom_rate)
+      nonNegativeCentsOrNull(hourly?.hourly_rate) ??
+      nonNegativeCentsOrNull(configuration?.custom_rate) ??
+      nonNegativeCentsOrNull(service.custom_rate)
     );
   }
   if (lineType === 'Usage') {

@@ -1,3 +1,4 @@
+import { selectHourlyMemberIds } from '../contractLineServiceConfigPolicy';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -6271,7 +6272,7 @@ export class BillingEngine {
     >();
 
     for (const configDetails of clientServiceConfigs) {
-      if (configDetails.baseConfig.configuration_type !== "Hourly") {
+      if (configDetails.baseConfig.configuration_type !== "Hourly" || serviceConfigMap.has(configDetails.serviceId)) {
         continue;
       }
       const hourlyDetails = configDetails.typeConfig as
@@ -6294,12 +6295,7 @@ export class BillingEngine {
         configuration_type: "Hourly",
         quantity: configDetails.baseConfig.quantity ?? null,
         custom_rate: configDetails.baseConfig.custom_rate ?? null,
-        // A stored 0 or unset rate is "no contract rate": null lets it fall
-        // through to the catalog price instead of billing at zero.
-        hourly_rate:
-          hourlyDetails.hourly_rate != null && Number(hourlyDetails.hourly_rate) > 0
-            ? Number(hourlyDetails.hourly_rate)
-            : null,
+        hourly_rate: hourlyDetails.hourly_rate ?? null,
         minimum_billable_time: hourlyDetails.minimum_billable_time ?? 0,
         round_up_to_nearest: hourlyDetails.round_up_to_nearest ?? 0,
       } as IContractLineServiceConfiguration & IContractLineServiceHourlyConfig;
@@ -6309,12 +6305,10 @@ export class BillingEngine {
         userTypeRates: userRateMap,
       });
     }
-    let configuredServiceIds = Array.from(serviceConfigMap.keys());
-    if (configuredServiceIds.length === 0) {
-      configuredServiceIds = await this.getServiceIdsForContractLine(
-        clientContractLine.contract_line_id,
-      );
-    }
+    const memberServiceIds = await this.getServiceIdsForContractLine(
+      clientContractLine.contract_line_id,
+    );
+    const configuredServiceIds = selectHourlyMemberIds(memberServiceIds, clientServiceConfigs);
     if (configuredServiceIds.length === 0) {
       return;
     }

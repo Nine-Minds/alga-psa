@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveContractLineServiceConfig } from '../src/lib/contractLineServiceConfigPolicy';
+import { resolveContractLineServiceConfig, resolveHourlyServiceRate } from '../src/lib/contractLineServiceConfigPolicy';
 
 /**
  * One policy decides the configuration type and the per-type defaults for both
@@ -55,6 +55,16 @@ describe('contract line service configuration policy', () => {
     expect(() =>
       resolveContractLineServiceConfig('Hourly', undefined, service({ default_rate: 'abc' })),
     ).toThrow(/must be a numeric value/);
+  });
+
+  it('keeps catalog inheritance and explicit zero distinct for live memberships', () => {
+    expect(resolveContractLineServiceConfig('Hourly', undefined, service(), undefined, 'catalog').typeConfig)
+      .toMatchObject({ hourly_rate: null });
+    expect(resolveContractLineServiceConfig('Hourly', undefined, service(), { hourly_rate: 0 }, 'catalog').typeConfig)
+      .toMatchObject({ hourly_rate: 0 });
+    expect(resolveHourlyServiceRate(null, null, 13700)).toBe(13700);
+    expect(resolveHourlyServiceRate(0, 15000, 13700)).toBe(0);
+    expect(resolveHourlyServiceRate(null, null, null)).toBeUndefined();
   });
 
   it('defaults the bucket overage rate from the catalog rate', () => {

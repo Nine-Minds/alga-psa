@@ -1,5 +1,6 @@
 'use server';
 
+import { ensureContractLineServiceConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
 import { assertContractLineHasNoPrepaidBlock } from '../services/prepaidBlockConfigService';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -318,6 +319,8 @@ export async function upsertBucketOverlayInTransaction(
       quantity: quantity ?? null,
       custom_rate: customRate ?? null,
     });
+
+  await ensureContractLineServiceConfiguration(trx, tenant, contractLineId, serviceId);
 
   return bucketId;
 }

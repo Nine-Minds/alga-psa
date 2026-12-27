@@ -1,5 +1,6 @@
 'use server';
 
+import { ensureContractLineServiceConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -367,6 +368,11 @@ export const saveContractLineEdit = withAuth(async (
         const config = configById.get(configId)!;
         if (removedIds.includes(config.service_id)) continue; // goes with the membership
         await configService.deleteConfiguration(configId);
+        const membership = await db.table('contract_line_services')
+          .where({ contract_line_id: contractLineId, service_id: config.service_id }).first('service_id');
+        if (membership) {
+          await ensureContractLineServiceConfiguration(trx, tenant, contractLineId, config.service_id);
+        }
       }
 
       // 4. Membership additions and removals.

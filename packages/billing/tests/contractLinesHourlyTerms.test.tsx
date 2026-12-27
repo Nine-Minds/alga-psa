@@ -7,6 +7,7 @@
  * bills 30/10 — or raw minutes. The page now states what the engine will bill.
  */
 import React from 'react';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -290,12 +291,12 @@ function billedMinutes(
   return result.charges[0].workItemSnapshot?.billedMinutes ?? 0;
 }
 
-const renderContractLines = () => render(
+const renderContractLines = (currencyCode = 'USD') => render(
   <ContractLines
     contract={{
       contract_id: 'contract-1',
       contract_name: 'Managed Services',
-      currency_code: 'USD',
+      currency_code: currencyCode,
       is_template: false,
     } as any}
   />
@@ -328,6 +329,29 @@ describe('hourly terms shown on a template-cloned contract line', () => {
       minimum_billable_time: null,
       round_up_to_nearest: null,
     }]);
+  });
+
+  it('shows the orphan and the zero-priced member in the contract currency', async () => {
+    const configured = hourlyService({ minimum: 0, roundUp: 0 });
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      { ...configured, effective_hourly_rate: 0 },
+      {
+        ...configured,
+        service: { service_id: 'catalog-support', service_name: 'Catalog support' },
+        configuration: { ...configured.configuration, config_id: '', service_id: 'catalog-support' },
+        configuration_missing: true,
+        typeConfig: null,
+        effective_hourly_rate: 13700,
+      },
+    ]);
+
+    renderContractLines('CAD');
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+
+    expect(await screen.findByText('Catalog support')).toBeTruthy();
+    expect(screen.getByText('Remote support')).toBeTruthy();
+    expect(screen.getByText(formatCurrencyFromMinorUnits(13700, 'en-US', 'CAD'))).toBeTruthy();
+    expect(screen.getByText(formatCurrencyFromMinorUnits(0, 'en-US', 'CAD'))).toBeTruthy();
   });
 
   it('states no minimum and no rounding for a template authored with 0/0', async () => {

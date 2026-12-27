@@ -1,0 +1,143 @@
+import type {
+  IContractLineServiceBucketConfig,
+  IContractLineServiceFixedConfig,
+  IContractLineServiceHourlyConfig,
+  IContractLineServiceUsageConfig,
+} from '@alga-psa/types';
+
+export type ContractLineType = 'Fixed' | 'Hourly' | 'Usage';
+export type ContractLineServiceConfigurationType = ContractLineType | 'Bucket';
+
+export type ContractLineServiceTypeConfig = Partial<
+  IContractLineServiceFixedConfig |
+  IContractLineServiceHourlyConfig |
+  IContractLineServiceUsageConfig |
+  IContractLineServiceBucketConfig
+>;
+
+/** The catalog item a per-type default reads. */
+export interface ContractLineServiceRateSource {
+  service_name?: string;
+  default_rate?: number | null;
+}
+
+export const allowedConfigTypesByLine: Record<
+  ContractLineType,
+  ContractLineServiceConfigurationType[]
+> = {
+  Fixed: ['Fixed', 'Bucket'],
+  Hourly: ['Hourly', 'Bucket'],
+  Usage: ['Usage', 'Bucket'],
+};
+
+export function resolveContractLineServiceConfigurationType(
+  lineType: string,
+  requestedConfigType?: ContractLineServiceConfigurationType,
+): ContractLineServiceConfigurationType {
+  const configurationType =
+    requestedConfigType ?? (lineType as ContractLineServiceConfigurationType);
+  const allowedConfigTypes =
+    allowedConfigTypesByLine[lineType as ContractLineType] ?? ['Fixed'];
+  if (!allowedConfigTypes.includes(configurationType)) {
+    throw new Error(
+      `Configuration type ${configurationType} is not valid for ${lineType} contract lines. Allowed: ${allowedConfigTypes.join(', ')}.`
+    );
+  }
+  return configurationType;
+}
+
+/** Shared eligibility checks for attaching a catalog service to a live or template line. */
+export function assertServiceEligibleForContractLine(
+  service: { service_name?: string | null; item_kind?: string | null; is_active?: boolean | null },
+  lineType: string,
+): void {
+  if (service.is_active === false) {
+    throw new Error(`"${service.service_name ?? 'Service'}" is inactive and cannot be attached to contract lines.`);
+  }
+  if (service.item_kind === 'product' && lineType !== 'Fixed') {
+    throw new Error('Products can only be added to fixed-fee contract lines.');
+  }
+}
+
+/**
+ * Resolve the configuration type for a service on a contract line and fill in
+ * the per-type defaults that do not depend on the storage shape. Live contract
+ * lines and contract template lines share this so a service added to either
+ * lands with the same type and the same defaulted rates.
+ *
+ * The line's own type is the billing mode: any catalog service may be added
+ * under Fixed, Hourly or Usage regardless of its catalog billing_method (see
+ * ee/docs/plans/2026-03-21-service-catalog-billing-mode-decoupling).
+ */
+export function resolveContractLineServiceConfig(
+  lineType: string,
+  requestedConfigType: ContractLineServiceConfigurationType | undefined,
+  service: ContractLineServiceRateSource,
+  typeConfig?: ContractLineServiceTypeConfig,
+  hourlyRatePolicy: 'snapshot' | 'catalog' = 'snapshot',
+): {
+  configurationType: ContractLineServiceConfigurationType;
+  typeConfig: ContractLineServiceTypeConfig;
+} {
+  const configurationType = resolveContractLineServiceConfigurationType(lineType, requestedConfigType);
+
+  let resolvedTypeConfig: ContractLineServiceTypeConfig = typeConfig || {};
+  if (configurationType === 'Bucket') {
+    resolvedTypeConfig = {
+      ...resolvedTypeConfig,
+      overage_rate:
+        (resolvedTypeConfig as Partial<IContractLineServiceBucketConfig>).overage_rate
+        ?? service.default_rate
+        ?? undefined,
+    };
+  } else if (configurationType === 'Hourly') {
+    const providedHourly = resolvedTypeConfig as Partial<IContractLineServiceHourlyConfig>;
+    const hourlyRateValue = providedHourly.hourly_rate
+      ?? (hourlyRatePolicy === 'snapshot' ? service.default_rate : null);
+    if (hourlyRatePolicy === 'snapshot' && hourlyRateValue == null) {
+      throw new Error(`Service ${service.service_name} requires an hourly rate before it can be added to an hourly contract line.`);
+    }
+    const hourlyRate = hourlyRateValue == null ? null : Number(hourlyRateValue);
+    if (hourlyRate != null && (!Number.isFinite(hourlyRate) || hourlyRate < 0)) {
+      throw new Error(`Hourly rate for service ${service.service_name} must be a numeric value.`);
+    }
+    resolvedTypeConfig = {
+      ...providedHourly,
+      hourly_rate: hourlyRate,
+      minimum_billable_time:
+        providedHourly.minimum_billable_time != null && Number(providedHourly.minimum_billable_time) >= 0
+          ? Number(providedHourly.minimum_billable_time)
+          : 15,
+      round_up_to_nearest:
+        providedHourly.round_up_to_nearest != null && Number(providedHourly.round_up_to_nearest) >= 0
+          ? Number(providedHourly.round_up_to_nearest)
+          : 15,
+    };
+  }
+
+  return { configurationType, typeConfig: resolvedTypeConfig };
+}
+
+/** Baseline hourly rate before entry, user-type and project overrides. */
+export function resolveHourlyServiceRate(
+  hourlyRate: number | string | null | undefined,
+  configurationRate: number | string | null | undefined,
+  currencyRate?: number | string | null,
+): number | undefined {
+  const nonNegativeRate = (value: number | string | null | undefined) => {
+    if (value == null) return undefined;
+    const rate = Number(value);
+    return Number.isFinite(rate) && rate >= 0 ? rate : undefined;
+  };
+  return nonNegativeRate(hourlyRate) ?? nonNegativeRate(configurationRate) ?? nonNegativeRate(currencyRate);
+}
+
+/** Keep the legacy all-members fallback when a line has no hourly configs. */
+export function selectHourlyMemberIds(
+  memberServiceIds: readonly string[],
+  configs: readonly { serviceId: string; baseConfig: { configuration_type: string } }[],
+): string[] {
+  const hourly = new Set(configs.filter(({ baseConfig }) => baseConfig.configuration_type === 'Hourly')
+    .map(({ serviceId }) => serviceId));
+  return memberServiceIds.filter((serviceId) => hourly.size === 0 || hourly.has(serviceId));
+}

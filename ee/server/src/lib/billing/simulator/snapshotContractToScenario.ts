@@ -1,3 +1,6 @@
+import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
+import { publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
+import { selectHourlyMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 /**
  * Loads a live contract's full billing configuration into an in-memory
  * ContractScenario the simulator workspace can mutate freely. Strictly
@@ -269,7 +272,7 @@ export async function snapshotContractToScenario(
     );
   }
 
-  const currencyCode = contract.currency_code || "USD";
+  const currencyCode = contract.currency_code || await getEffectiveTenantDefaultCurrency(knex, tenant);
 
   let lineRows: ContractLineRow[];
   if (isTemplate) {
@@ -527,6 +530,27 @@ export async function snapshotContractToScenario(
     catalogByServiceId.set(row.service_id, row);
   }
 
+  const hourlyLineIds = new Set(lineRows.filter((line) => line.contract_line_type === "Hourly")
+    .map((line) => line.contract_line_id));
+  const hourlyMemberIds = [...new Set(contractLineServiceRows.filter((row) => hourlyLineIds.has(row.contract_line_id))
+    .map((row) => row.service_id))];
+  const hourlyPrices = isTemplate || hourlyMemberIds.length === 0 ? [] : await publishedServicePriceRows(knex, tenant)
+    .where("currency_code", currencyCode)
+    .whereIn("service_id", hourlyMemberIds)
+    .orderBy("effective_date", "desc")
+    .select("service_id", "rate", "effective_date", "is_retired");
+  const historyByService = new Map<string, NonNullable<ScenarioLineService["hourly_catalog_prices"]>>();
+  for (const price of hourlyPrices) {
+    const effectiveDate = toCalendarDateString(price.effective_date);
+    if (effectiveDate == null) continue;
+    const history = historyByService.get(price.service_id) ?? [];
+    history.push({
+      effective_date: effectiveDate,
+      rate: price.is_retired ? null : toCents(price.rate),
+    });
+    historyByService.set(price.service_id, history);
+  }
+
   const lines: ScenarioLine[] = await Promise.all(
     lineRows.map(async (lineRow) =>
       isTemplate
@@ -561,6 +585,18 @@ export async function snapshotContractToScenario(
           ),
     ),
   );
+  if (!isTemplate) {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const line of lines) {
+      for (const service of line.services) {
+        if (service.configuration.configuration_type === "Hourly") {
+          service.hourly_catalog_prices = historyByService.get(service.service_id) ?? [];
+          service.default_rate = service.hourly_catalog_prices.find((price) => price.effective_date <= today)?.rate ?? null;
+        }
+      }
+    }
+  }
+
 
   const pricingSchedules = await loadPricingSchedules(
     db,
@@ -673,8 +709,21 @@ async function buildScenarioLine(
     );
   }
 
+  const members = [...contractLineServiceByKey.values()]
+    .filter((row) => row.contract_line_id === lineRow.contract_line_id);
+  const hourlyIds = new Set(contractLineType === "Hourly"
+    ? selectHourlyMemberIds(members.map((member) => member.service_id), configs)
+    : []);
+  const configuredHourlyIds = new Set<string>();
+  const effectiveConfigs = configs.filter(({ serviceId, baseConfig }) => {
+    if (baseConfig.configuration_type !== "Hourly") return true;
+    if (configuredHourlyIds.has(serviceId)) return false;
+    configuredHourlyIds.add(serviceId);
+    return true;
+  });
+
   const services: ScenarioLineService[] = await Promise.all(
-    configs.map(async (configDetails) => {
+    effectiveConfigs.map(async (configDetails) => {
       const catalog = catalogByServiceId.get(configDetails.serviceId);
       if (!catalog) {
         throw simulationRefusal(
@@ -707,7 +756,8 @@ async function buildScenarioLine(
           1,
           Math.round(configurationQuantity ?? serviceQuantity ?? 1),
         ),
-        custom_rate: configurationCustomRate ?? serviceCustomRate,
+        custom_rate: configDetails.baseConfig.configuration_type === "Hourly"
+          ? configurationCustomRate : configurationCustomRate ?? serviceCustomRate,
         default_rate: toCents(catalog.currency_rate),
         legacy_default_rate: toCents(catalog.default_rate),
         service_quantity: serviceQuantity,
@@ -729,6 +779,29 @@ async function buildScenarioLine(
       };
     }),
   );
+
+  for (const serviceId of hourlyIds) {
+    if (configuredHourlyIds.has(serviceId)) continue;
+    const catalog = catalogByServiceId.get(serviceId);
+    if (!catalog) continue;
+    services.push({
+      service_id: serviceId,
+      service_name: catalog.service_name,
+      quantity: 1,
+      custom_rate: null,
+      default_rate: toCents(catalog.currency_rate),
+      tax_rate_id: catalog.tax_rate_id ?? null,
+      item_kind: catalog.item_kind ?? null,
+      is_license: Boolean(catalog.is_license),
+      configuration: {
+        configuration_type: "Hourly",
+        hourly_rate: null,
+        minimum_billable_time: 0,
+        round_up_to_nearest: 0,
+        user_type_rates: [],
+      },
+    });
+  }
 
   return {
     key: lineRow.contract_line_id,

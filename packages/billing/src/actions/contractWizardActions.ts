@@ -400,6 +400,7 @@ type ClientHourlyServiceInput = {
   service_name?: string;
   source_template_line_id?: string;
   hourly_rate?: number;
+  follows_catalog_hourly_rate?: boolean;
   bucket_overlay?: BucketOverlayInput | null;
 };
 
@@ -1770,7 +1771,7 @@ async function runClientContractWizardSave(
 
       // Hourly services with hourly_rate specified
       filteredHourlyServices.forEach(s => {
-        if (toPositiveCentsOrUndefined(s.hourly_rate) !== undefined) {
+        if (!s.follows_catalog_hourly_rate && s.hourly_rate != null) {
           servicesWithCustomRates.add(s.service_id);
         }
       });
@@ -1824,7 +1825,7 @@ async function runClientContractWizardSave(
         }
       });
       filteredHourlyServices.forEach((service) => {
-        if (firstPositiveRateInCents(hourlyModeDefaultsByServiceId.get(service.service_id)) !== undefined) {
+        if (!service.follows_catalog_hourly_rate && hourlyModeDefaultsByServiceId.has(service.service_id)) {
           servicesWithCustomRates.add(service.service_id);
         }
       });
@@ -2291,12 +2292,9 @@ async function runClientContractWizardSave(
 
       for (const service of hourlyServices) {
         mapSourceTemplateLine(service.source_template_line_id, hourlyPlanId);
-        const normalizedHourlyRate =
-          firstPositiveRateInCents(
-            service.hourly_rate,
-            hourlyModeDefaultsByServiceId.get(service.service_id),
-            serviceCatalogById.get(service.service_id)?.default_rate
-          ) ?? 0;
+        const normalizedHourlyRate = service.follows_catalog_hourly_rate
+          ? null
+          : service.hourly_rate ?? hourlyModeDefaultsByServiceId.get(service.service_id) ?? null;
         await tenantDb(trx, tenant).table('contract_line_services').insert({
           tenant,
           contract_line_id: hourlyPlanId,
@@ -2447,11 +2445,7 @@ async function runClientContractWizardSave(
 
       for (const service of entry.services) {
         const normalizedHourlyRate =
-          firstPositiveRateInCents(
-            service.hourly_rate,
-            hourlyModeDefaultsByServiceId.get(service.service_id),
-            serviceCatalogById.get(service.service_id)?.default_rate
-          ) ?? 0;
+          service.hourly_rate ?? hourlyModeDefaultsByServiceId.get(service.service_id) ?? null;
         await tenantDb(trx, tenant).table('contract_line_services').insert({
           tenant,
           contract_line_id: blockLineId,
@@ -3227,6 +3221,7 @@ export type DraftContractWizardData = {
     source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
+    follows_catalog_hourly_rate?: boolean;
     hourly_rate?: number;
     bucket_overlay?: BucketOverlayInput | null;
   }>;
@@ -3535,14 +3530,10 @@ export const getDraftContractForResume = withAuth(async (
         enableProration = enableProration || mapped.fixedLine.enable_proration;
       }
     } else if (line.contract_line_type === 'Hourly') {
-      servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig }) => {
+      servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate }) => {
         const hourlyConfig = isHourlyConfig(typeConfig) ? typeConfig : null;
-        const hourlyRateCents = firstPositiveRateInCents(
-          hourlyConfig?.hourly_rate,
-          configuration?.custom_rate,
-          hourlyModeDefaultsByServiceId.get(service.service_id),
-          service.default_rate
-        );
+        const override = hourlyConfig?.hourly_rate ?? configuration?.custom_rate;
+        const hourlyRateCents = override ?? effective_hourly_rate ?? undefined;
 
         // Resumed terms are the ones the line bills under: the line's own value
         // (an explicit 0 included), else the per-service copy — the engine's
@@ -3563,6 +3554,7 @@ export const getDraftContractForResume = withAuth(async (
           service_id: service.service_id,
           service_name: service.service_name,
           hourly_rate: hourlyRateCents,
+          follows_catalog_hourly_rate: override == null,
           bucket_overlay:
             bucketConfig && isBucketConfig(bucketConfig)
               ? {

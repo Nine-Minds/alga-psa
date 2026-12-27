@@ -123,7 +123,7 @@ export function buildHourlyServiceConfigMap(
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        hourly_rate: hourly.hourly_rate ?? 0,
+        hourly_rate: hourly.hourly_rate,
         minimum_billable_time: hourly.minimum_billable_time ?? 0,
         round_up_to_nearest: hourly.round_up_to_nearest ?? 0,
       },

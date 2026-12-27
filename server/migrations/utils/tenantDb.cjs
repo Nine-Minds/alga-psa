@@ -506,6 +506,7 @@ const TENANT_TABLE_METADATA = {
   schedule_entry_assignees: { scope: 'tenant' },
   server_assets: { scope: 'tenant' },
   service_categories: { scope: 'tenant' },
+  catalog_price_books: { scope: 'tenant' },
   service_catalog: { scope: 'tenant' },
   service_catalog_mode_defaults: { scope: 'tenant' },
   service_items: { scope: 'tenant' },

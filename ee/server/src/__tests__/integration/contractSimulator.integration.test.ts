@@ -270,6 +270,38 @@ describe("Contract simulator – migrated-schema integration", () => {
     await helpers.afterAll();
   }, 60_000);
 
+  it("snapshots a membership-only hourly line with its inherited catalog rate", async () => {
+    // The fixture's hourly service has a pool for other scenarios. This test
+    // exercises the plain hourly path and removes the base and typed records.
+    const db = context.db;
+    const tenant = context.tenantId;
+    const line = fixture.lines.hourly;
+    const service = fixture.services.hourly;
+    const configIds = await db("contract_line_service_configuration")
+      .where({ tenant, contract_line_id: line, service_id: service }).pluck<string[]>("config_id");
+    for (const table of [
+      "contract_line_service_hourly_configs", "contract_line_service_hourly_config",
+      "contract_line_service_bucket_config",
+    ]) {
+      await db(table).where({ tenant }).whereIn("config_id", configIds).delete();
+    }
+    await db("contract_line_service_configuration").where({ tenant }).whereIn("config_id", configIds).delete();
+
+    const scenario = await snapshotContractToScenario(db, tenant, {
+      contractId: fixture.contractId,
+      clientContractId: fixture.clientContractId,
+      clientId: context.clientId,
+    });
+    const hourly = scenario.lines.find((entry) => entry.key === line);
+    expect(hourly?.services).toEqual([
+      expect.objectContaining({
+        service_id: service,
+        default_rate: 5000,
+        configuration: expect.objectContaining({ configuration_type: "Hourly", hourly_rate: null }),
+      }),
+    ]);
+  });
+
   it("snapshots tenant-scoped assignment, cadence, catalog, configuration, tier, and schedule context", async () => {
     const scenario = fixture.scenario;
 

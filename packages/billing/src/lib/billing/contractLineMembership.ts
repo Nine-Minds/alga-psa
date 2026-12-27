@@ -241,6 +241,7 @@ async function addServiceToLiveContractLine(
     configType,
     service,
     typeConfig,
+    'catalog',
   );
 
   let resolvedTypeConfig = policyTypeConfig;
@@ -287,7 +288,7 @@ async function addServiceToLiveContractLine(
         custom_rate: customRate,
         quantity: configurationType === 'Usage' ? undefined : quantity ?? 1,
       },
-      resolvedTypeConfig,
+      configurationType === 'Hourly' ? typeConfig : resolvedTypeConfig,
       rateTiers,
     );
     return existingConfig.config_id;

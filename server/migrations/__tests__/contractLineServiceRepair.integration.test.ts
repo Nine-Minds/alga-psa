@@ -1,0 +1,159 @@
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { knex, type Knex } from 'knex';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
+import { loadContractLineServiceRoster } from '../../../packages/billing/src/lib/billing/contractLineServiceRoster';
+import { ensureContractLineServiceConfiguration } from '../../../shared/billingClients/ensureContractLineServiceConfiguration';
+
+const migration = createRequire(import.meta.url)('../20261226000000_repair_contract_line_service_configurations.cjs') as {
+  up: (knex: Knex) => Promise<void>;
+};
+const citus = process.env.TEST_DB_BACKEND === 'citus';
+const database = `line_roster_test_${randomUUID().replaceAll('-', '')}`;
+const tenant = randomUUID();
+const neighbor = randomUUID();
+const lineId = randomUUID();
+const contractId = randomUUID();
+const orphan = randomUUID();
+const configured = randomUUID();
+const unresolved = randomUUID();
+let admin: Knex;
+let db: Knex;
+
+beforeAll(async () => {
+  wireLocalTestDbEnv();
+  const connection = {
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT || 5432),
+    user: process.env.DB_USER_ADMIN || 'postgres',
+    password: process.env.DB_PASSWORD_ADMIN || 'postpass123',
+  };
+  admin = knex({ client: 'pg', connection: { ...connection, database: 'postgres' } });
+  await admin.raw('CREATE DATABASE ??', [database]);
+  db = knex({ client: 'pg', connection: { ...connection, database } });
+  await db.raw(`
+    CREATE TABLE tenants (tenant uuid PRIMARY KEY);
+    CREATE TABLE contracts (tenant uuid, contract_id uuid, currency_code text NOT NULL,
+      is_system_managed_default boolean DEFAULT false, PRIMARY KEY (tenant, contract_id));
+    CREATE TABLE contract_lines (tenant uuid, contract_line_id uuid, contract_id uuid,
+      contract_line_type text NOT NULL, PRIMARY KEY (tenant, contract_line_id));
+    CREATE TABLE service_catalog (tenant uuid, service_id uuid, service_name text, item_kind text,
+      custom_service_type_id uuid, default_rate numeric, PRIMARY KEY (tenant, service_id));
+    CREATE TABLE service_types (tenant uuid, id uuid, name text, PRIMARY KEY (tenant, id));
+    CREATE TABLE contract_line_services (tenant uuid, contract_line_id uuid, service_id uuid,
+      custom_rate numeric, quantity integer, PRIMARY KEY (tenant, contract_line_id, service_id));
+    CREATE TABLE contract_line_service_configuration (tenant uuid, config_id uuid DEFAULT gen_random_uuid(),
+      contract_line_id uuid NOT NULL, service_id uuid NOT NULL, configuration_type text NOT NULL,
+      custom_rate numeric, quantity integer, PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_line_service_hourly_configs (tenant uuid, config_id uuid, hourly_rate numeric NOT NULL,
+      minimum_billable_time integer NOT NULL, round_up_to_nearest integer NOT NULL, PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_line_service_fixed_config (tenant uuid, config_id uuid, pricing_basis text,
+      base_rate numeric, PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_line_service_usage_config (tenant uuid, config_id uuid,
+      measurement_mode text DEFAULT 'additive', PRIMARY KEY (tenant, config_id));
+    CREATE TABLE catalog_price_books (tenant uuid, price_book_id uuid, status text, PRIMARY KEY (tenant, price_book_id));
+    CREATE TABLE service_prices (tenant uuid, service_id uuid, currency_code text, effective_date date,
+      rate integer, is_retired boolean DEFAULT false, price_book_id uuid,
+      PRIMARY KEY (tenant, service_id, currency_code, effective_date));
+  `);
+  if (citus) {
+    await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
+    await db.raw("SET citus.shard_count = 4");
+    for (const table of [
+      'tenants', 'contracts', 'contract_lines', 'service_catalog', 'service_types',
+      'contract_line_services', 'contract_line_service_configuration', 'contract_line_service_hourly_configs',
+      'contract_line_service_fixed_config', 'contract_line_service_usage_config', 'catalog_price_books', 'service_prices',
+    ]) {
+      await db.raw("SELECT create_distributed_table(?, 'tenant')", [table]);
+    }
+  }
+  for (const id of [tenant, neighbor]) {
+    await db('tenants').insert({ tenant: id });
+    await db('contracts').insert({ tenant: id, contract_id: contractId, currency_code: 'CAD' });
+    await db('contract_lines').insert({ tenant: id, contract_line_id: lineId, contract_id: contractId, contract_line_type: 'Hourly' });
+    await db('service_catalog').insert([orphan, configured, unresolved].map((service_id) => ({
+      tenant: id, service_id, service_name: service_id, item_kind: 'service', default_rate: 99999,
+    })));
+  }
+  await db('contract_line_services').insert([orphan, configured, unresolved].map((service_id) => ({
+    tenant, contract_line_id: lineId, service_id,
+  })));
+  await db('service_prices').insert([
+    { tenant, service_id: orphan, currency_code: 'CAD', effective_date: '2020-01-01', rate: 13700 },
+    { tenant, service_id: orphan, currency_code: 'USD', effective_date: '2020-01-01', rate: 10200 },
+    { tenant: neighbor, service_id: orphan, currency_code: 'CAD', effective_date: '2020-01-01', rate: 7500 },
+  ]);
+  const config = { tenant, config_id: randomUUID(), contract_line_id: lineId, service_id: configured, configuration_type: 'Hourly' };
+  await db('contract_line_service_configuration').insert([
+    config,
+    { ...config, config_id: randomUUID(), configuration_type: 'Bucket' },
+    { ...config, tenant: neighbor, service_id: orphan },
+  ]);
+  await db('contract_line_service_hourly_configs').insert({
+    tenant, config_id: config.config_id, hourly_rate: 0, minimum_billable_time: 15, round_up_to_nearest: 15,
+  });
+}, 60_000);
+
+afterAll(async () => {
+  await db?.destroy();
+  await admin?.raw('DROP DATABASE IF EXISTS ??', [database]);
+  await admin?.destroy();
+});
+
+const roster = () => loadContractLineServiceRoster(db, tenant, lineId, 'Hourly', 'CAD', '2026-12-26');
+
+describe('contract line service membership repair', () => {
+  it('preserves the roster, repairs within each tenant and rolls back a failed typed insert', async () => {
+    const before = await roster();
+    expect(before.map((row) => row.service.service_id).sort()).toEqual([orphan, configured, unresolved].sort());
+    expect(before.find((row) => row.service.service_id === orphan)).toMatchObject({
+      configuration: null, effectiveHourlyRate: 13700,
+    });
+    expect(before.find((row) => row.service.service_id === configured)).toMatchObject({
+      effectiveHourlyRate: 0,
+      configuration: { configuration_type: 'Hourly' },
+      bucketConfiguration: { configuration_type: 'Bucket' },
+    });
+
+    const log = vi.spyOn(console, 'log');
+    try {
+      await migration.up(db);
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('1 repaired'));
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('"no effective hourly catalog rate in contract currency":1'));
+      await migration.up(db);
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired'));
+    } finally {
+      log.mockRestore();
+    }
+    const after = await roster();
+    const repaired = after.find((row) => row.service.service_id === orphan);
+    expect(repaired).toMatchObject({ configuration: { configuration_type: 'Hourly' }, effectiveHourlyRate: 13700 });
+    expect(await db('contract_line_service_hourly_configs').where({ tenant, config_id: repaired?.configuration?.config_id }).first())
+      .toMatchObject({ hourly_rate: null, minimum_billable_time: 0, round_up_to_nearest: 0 });
+    expect(after.find((row) => row.service.service_id === unresolved)?.effectiveHourlyRate).toBeNull();
+    expect(await loadContractLineServiceRoster(db, neighbor, lineId, 'Hourly', 'CAD', '2026-12-26')).toEqual([]);
+
+    // Verify the same schema can author catalog-inherited memberships atomically.
+    const serviceId = randomUUID();
+    await db('service_catalog').insert({ tenant, service_id: serviceId, item_kind: 'service' });
+    const identity = { tenant, contract_line_id: lineId, service_id: serviceId };
+    const attach = async (trx: Knex.Transaction) => {
+      await trx('contract_line_services').insert(identity);
+      await ensureContractLineServiceConfiguration(trx, tenant, lineId, serviceId);
+    };
+    // Force the typed insert to fail after the membership and base inserts.
+    await expect(db.transaction(async (trx) => {
+      await trx.raw('ALTER TABLE contract_line_service_hourly_configs ADD CONSTRAINT no_new_catalog_rates CHECK (hourly_rate IS NOT NULL) NOT VALID');
+      await attach(trx);
+    })).rejects.toThrow(/hourly_rate|no_new_catalog_rates/);
+    expect(await db('contract_line_services').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+
+    await db.transaction(attach);
+    const config = await db('contract_line_service_configuration').where(identity).first();
+    expect(config).toMatchObject({ configuration_type: 'Hourly', custom_rate: null });
+    expect(await db('contract_line_service_hourly_configs').where({ tenant, config_id: config.config_id }).first())
+      .toMatchObject({ hourly_rate: null });
+  });
+});

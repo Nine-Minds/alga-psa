@@ -98,6 +98,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
       service_id: item.service_id,
       service_name: item.service_name,
       hourly_rate: resolvedRate,
+      follows_catalog_hourly_rate: resolved.source === 'currency-price',
     };
     updateData({ hourly_services: next });
     setLegacyDefaultRates((prev) => ({
@@ -112,7 +113,11 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
   const handleRateChange = (index: number, cents: number) => {
     const next = [...data.hourly_services];
     const previousRate = next[index].hourly_rate;
-    next[index] = { ...next[index], hourly_rate: cents };
+    next[index] = {
+      ...next[index],
+      hourly_rate: cents,
+      follows_catalog_hourly_rate: previousRate === cents && next[index].follows_catalog_hourly_rate,
+    };
     updateData({ hourly_services: next });
     // A changed rate is the author's own value; stop attributing it to the
     // catalog. An unchanged blur keeps the provenance hint.

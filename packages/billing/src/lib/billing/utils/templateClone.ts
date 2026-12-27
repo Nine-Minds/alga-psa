@@ -1,4 +1,5 @@
 
+import { ensureContractLineServiceConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
 import { resolveUnitOfMeasure, withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -245,6 +246,7 @@ async function cloneServices(
       hasTemplatePools,
       reader
     );
+    await ensureContractLineServiceConfiguration(trx, tenant, contractLineId, service.service_id, memberRate);
   }
 }
 
@@ -418,7 +420,7 @@ async function cloneHourlyConfig(
     .insert({
       tenant,
       config_id: targetConfigId,
-      hourly_rate: memberRate ?? 0,
+      hourly_rate: memberRate,
       minimum_billable_time: hourlyConfig?.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
       round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       created_at: trx.fn.now(),
@@ -426,7 +428,7 @@ async function cloneHourlyConfig(
     })
     .onConflict(['tenant', 'config_id'])
     .merge({
-      hourly_rate: memberRate ?? 0,
+      hourly_rate: memberRate,
       updated_at: new Date().toISOString(),
     });
 }
