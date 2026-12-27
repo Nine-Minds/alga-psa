@@ -57,9 +57,8 @@ function renderTitle(tagsReadOnly: boolean | undefined) {
 
 const mutationControls = (container: HTMLElement) => ({
   add: container.querySelectorAll('#tag-add-button, [id$="-input-button"]').length,
-  remove: screen.queryAllByTitle('Remove tag').length,
-  edit: Array.from(container.querySelectorAll('span[title="Escalated"] button'))
-    .filter((button) => button.getAttribute('title') !== 'Remove tag').length,
+  remove: screen.queryAllByRole('button', { name: 'Remove tag' }).length,
+  edit: screen.queryAllByRole('button', { name: 'Edit tag' }).length,
 });
 
 describe('ticket list inline tags', () => {

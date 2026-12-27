@@ -84,6 +84,6 @@ describe('XeroIntegrationSettings health slot + real locale resources', () => {
       expect(document.getElementById('xero-sync-health')).toBeInTheDocument();
     });
     // Real en resource string (not a QuickBooks label).
-    expect(screen.getByText(/Live Xero Mapping & Configuration/)).toBeInTheDocument();
+    expect(screen.getByText(/Live Xero mapping & configuration/)).toBeInTheDocument();
   });
 });

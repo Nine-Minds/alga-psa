@@ -1498,9 +1498,6 @@ export async function deleteAssetRecord(
             await tenantScopedTable(trx as Knex.Transaction, 'ticket_entity_links', tenantId)
                 .where({ entity_type: 'asset', entity_id: asset_id })
                 .delete();
-            await tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)
-                .where({ alga_entity_type: 'asset', alga_entity_id: asset_id })
-                .delete();
             await tenantScopedTable(trx as Knex.Transaction, 'external_entity_mappings', tenantId)
                 .where({ asset_id })
                 .delete();

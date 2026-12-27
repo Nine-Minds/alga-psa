@@ -22,9 +22,7 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -135,7 +133,7 @@ export class ApiTeamController extends ApiBaseController {
         };
 
         // Execute search within tenant context
-        const results = await runWithTenant(tenantId!, async () => {
+        const results = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.searchTeams(searchFilters, {
             userId: user.user_id,
             user,
@@ -204,7 +202,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get statistics within tenant context
-        const stats = await runWithTenant(tenantId!, async () => {
+        const stats = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamStatistics({
             userId: user.user_id,
             user,
@@ -304,7 +302,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get members within tenant context
-        const members = await runWithTenant(tenantId!, async () => {
+        const members = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamMembers(teamId, {
             userId: user.user_id,
             user,
@@ -382,7 +380,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Add member within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.addTeamMember(teamId, memberData, {
             userId: user.user_id,
             user,
@@ -453,7 +451,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Remove member within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           await this.teamService.removeTeamMember(teamId, userId, {
             userId: user.user_id,
             user,
@@ -531,7 +529,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Add members within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.bulkAddTeamMembers(teamId, membersData, {
             userId: user.user_id,
             tenant: tenantId!,
@@ -609,7 +607,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Assign manager within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.assignManager(teamId, managerData.manager_id, {
             userId: user.user_id,
             user,
@@ -689,7 +687,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get analytics within tenant context
-        const analytics = await runWithTenant(tenantId!, async () => {
+        const analytics = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamAnalytics(teamId, {
             userId: user.user_id,
             user,
@@ -755,7 +753,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get projects within tenant context
-        const projects = await runWithTenant(tenantId!, async () => {
+        const projects = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamProjects(teamId, {
             userId: user.user_id,
             tenant: tenantId!,
@@ -824,7 +822,7 @@ export class ApiTeamController extends ApiBaseController {
         const body = await req.json();
 
         // Grant permission within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.grantPermission(
             teamId,
             body.resource || body.permission,
@@ -896,7 +894,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get permissions within tenant context
-        const permissions = await runWithTenant(tenantId!, async () => {
+        const permissions = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamPermissions(teamId, {
             userId: user.user_id,
             tenant: tenantId!,
@@ -970,7 +968,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Revoke permission within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           await this.teamService.revokePermission(permissionId, {
             userId: user.user_id,
             user,
@@ -1051,7 +1049,7 @@ export class ApiTeamController extends ApiBaseController {
         const body = await req.json();
 
         // Bulk update within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           const bulkUpdates = body.team_ids.map((id: string) => ({
             id,
             data: body.updates
@@ -1125,7 +1123,7 @@ export class ApiTeamController extends ApiBaseController {
         const body = await req.json();
 
         // Bulk delete within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           await this.teamService.bulkDelete(body.team_ids, {
             userId: user.user_id,
             user,

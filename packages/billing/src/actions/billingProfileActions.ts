@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import type { Knex } from 'knex';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
@@ -100,6 +101,7 @@ export const assignContractLineBillingProfile = withAuth(async (
   await assertBillingUpdate(user);
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    await lockTenantBilling(trx, tenant);
     const db = tenantDb(trx, tenant);
     if (input.billingProfileId) {
       const query = db.table('contract_lines');

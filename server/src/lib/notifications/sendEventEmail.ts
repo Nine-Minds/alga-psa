@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
 import { claimDelivery, finishDelivery, readDelivery, recordCopyDeliveries, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
@@ -7,6 +8,7 @@ import { getConnection } from '../db/db';
 // Note: Email sending is routed through TenantEmailService
 import logger from '@alga-psa/core/logger';
 import { TenantEmailService } from '@alga-psa/email';
+import { normalizeRichTextVariables } from './normalizeRichTextVariables';
 import { StaticTemplateProcessor } from '@alga-psa/email';
 import { EmailProviderError } from '@alga-psa/types';
 import type { OutboundMailClass } from '@alga-psa/types';
@@ -602,7 +604,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         // Recheck persisted visibility on each queued attempt, never trust an old event payload.
         let quotable = true;
         if (!await isPublicAttachmentComment(knex, params.tenantId, attachmentCommentId, attachmentTicketId)) {
-          const current = await db.table('comments').where({ comment_id: attachmentCommentId, ticket_id: attachmentTicketId }).first();
+          const current = await db.table('comments').where({ comment_id: attachmentCommentId, ticket_id: attachmentTicketId })
+            .whereRaw('?', [mainStreamCommentSql(knex, 'comments')]).first();
           const staffRecipient = await db.table('users').where({ user_type: 'internal', is_inactive: false })
             .whereRaw('lower(email) = ?', [params.to.trim().toLowerCase()]).first();
           // Preserve staff text notifications; never send private files or stale
@@ -678,7 +681,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       }
     }
 
-    let html = htmlTemplate(params.context);
+    // Rich-text variables (`{{{ }}}`) are normalised so none can widen the email card.
+    let html = htmlTemplate(await normalizeRichTextVariables(templateContent, params.context));
     let subject = subjectTemplate(params.context).replace(/[\r\n]+/g, ' ').trim();
     if (params.coManagedRecipient && isTicketCommentTemplate(params.template)) {
       const title = (params.context.ticket as Record<string, unknown> | undefined)?.title;

@@ -115,6 +115,9 @@
       "audits": {
         "title": "Audits sur site",
         "detailTitle": "Audit sur site"
+      },
+      "serviceSummary": {
+        "title": "Synthèse de service"
       }
     }
   },
@@ -177,6 +180,9 @@
       "title": "Inventaire",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valeur du stock"
       }
     },
     "jobs": {

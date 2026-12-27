@@ -433,7 +433,7 @@ export function MicrosoftIntegrationSettings({
 
     if (!bindingsResult.success) {
       setBindings([]);
-      setError(bindingsResult.error || t('integrations.microsoft.settings.errors.loadBindings', { defaultValue: 'Failed to load Microsoft bindings' }));
+      setError(bindingsResult.error || t('integrations.microsoft.settings.errors.loadBindings', { defaultValue: 'Failed to load Microsoft service choices' }));
       setLoading(false);
       return;
     }
@@ -554,7 +554,7 @@ export function MicrosoftIntegrationSettings({
     await navigator.clipboard.writeText(url);
     toast({
       title: t('integrations.microsoft.emailSetup.copied', {
-        defaultValue: 'Approval link copied',
+        defaultValue: '{{label}} copied',
         label: t('integrations.microsoft.emailSetup.consent.approvalLink', { defaultValue: 'Approval link' }),
       }),
     });
@@ -824,13 +824,16 @@ export function MicrosoftIntegrationSettings({
             </Alert>
           )}
 
-          {isEnterpriseEdition && (
+          {isEnterpriseEdition && status !== null && (
             <Button
               id="microsoft-advanced-app-toggle"
               type="button"
               variant="ghost"
               className="h-auto w-full justify-start px-0 text-left"
-              onClick={() => setAdvancedOpen((current) => !current)}
+              onClick={() => {
+                advancedChoiceInitializedRef.current = true;
+                setAdvancedOpen((current) => !current);
+              }}
             >
               {advancedOpen ? <ChevronDown className="mr-2 h-4 w-4" /> : <ChevronRight className="mr-2 h-4 w-4" />}
               <span>
@@ -844,7 +847,7 @@ export function MicrosoftIntegrationSettings({
             </Button>
           )}
 
-          {(!isEnterpriseEdition || advancedOpen) && (
+          {(!isEnterpriseEdition || (status !== null && advancedOpen)) && (
             <div id="microsoft-advanced-app-settings" className="space-y-6">
               {isEnterpriseEdition && emailSetup?.hosted && emailSetup.platformOffered && (
                 <Alert variant="warning">
@@ -969,7 +972,7 @@ export function MicrosoftIntegrationSettings({
                         }
                       >
                         {savingBindingConsumer === consumer.consumerType
-                          ? t('integrations.microsoft.settings.binding.saving', { defaultValue: 'Saving…' })
+                          ? t('common:actions.saving')
                           : warning
                             ? t('integrations.microsoft.settings.binding.needsAttention', { defaultValue: 'Needs setup' })
                             : binding?.profileId

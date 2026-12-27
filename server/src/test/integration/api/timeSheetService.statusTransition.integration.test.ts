@@ -24,12 +24,36 @@ vi.mock('server/src/lib/eventBus/publishers', () => ({
 }));
 
 // RBAC itself is not under test; the permissions each actor holds are set per test.
-const grants = vi.hoisted(() => ({ byUser: new Map<string, Set<string>>() }));
+const grants = vi.hoisted(() => {
+  const byUser = new Map<string, Set<string>>();
+  return {
+    byUser,
+    check: async (user: { user_id: string }, resource: string, action: string) =>
+      byUser.get(user.user_id)?.has(`${resource}:${action}`) ?? false,
+  };
+});
 vi.mock('server/src/lib/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  hasPermission: vi.fn(async (user: { user_id: string }, resource: string, action: string) =>
-    grants.byUser.get(user.user_id)?.has(`${resource}:${action}`) ?? false),
+  hasPermission: vi.fn(grants.check),
 }));
+// The delegation core reads permissions through the package's own rbac module.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(grants.check),
+}));
+
+// Who counts as a seat technician is decided elsewhere (timeEntryMode); only the guard's effect is under test.
+const seat = vi.hoisted(() => ({ userIds: new Set<string>() }));
+vi.mock('@alga-psa/scheduling/lib/seatTimeAccess', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/scheduling/lib/seatTimeAccess')>();
+  return {
+    ...actual,
+    assertTimesheetSubmissionAvailable: async (...args: Parameters<typeof actual.assertTimesheetSubmissionAvailable>) => {
+      if (seat.userIds.has(args[2])) throw new actual.SeatTimeAccessError('SEAT_TIMESHEET_SUBMISSION_UNAVAILABLE');
+      return actual.assertTimesheetSubmissionAvailable(...args);
+    },
+  };
+});
 
 let db: Knex;
 const tenantsToCleanup = new Set<string>();
@@ -43,6 +67,8 @@ async function cleanupTenant(tenantId: string) {
   await tenantTable(tenantId, 'time_entries').del();
   await tenantTable(tenantId, 'time_sheets').del();
   await tenantTable(tenantId, 'time_periods').del();
+  await tenantTable(tenantId, 'team_members').del();
+  await tenantTable(tenantId, 'teams').del();
   await tenantTable(tenantId, 'users').del();
   await tenantRows().where({ tenant: tenantId }).del();
 }
@@ -80,9 +106,9 @@ async function seed() {
     start_date: '2026-01-05',
     end_date: '2026-01-12',
   });
-  grants.byUser.set(owner, new Set(['time_sheet:update']));
-  grants.byUser.set(other, new Set(['time_sheet:update']));
-  grants.byUser.set(approver, new Set(['time_sheet:update', 'time_sheet:approve', 'time_sheet:manage']));
+  grants.byUser.set(owner, new Set(['time_sheet:update', 'time_sheet:submit']));
+  grants.byUser.set(other, new Set(['time_sheet:update', 'time_sheet:submit']));
+  grants.byUser.set(approver, new Set(['time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
   return { tenantId, owner, approver, other, periodId };
 }
 
@@ -142,6 +168,7 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
 
   afterEach(async () => {
     grants.byUser.clear();
+    seat.userIds.clear();
     for (const tenantId of tenantsToCleanup) await cleanupTenant(tenantId);
     tenantsToCleanup.clear();
   });
@@ -196,7 +223,7 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
     expect(normEntries(ea)).toEqual(normEntries(await entryRows(f.tenantId, viaVerb.id)));
   });
 
-  it('3. an owner submits their own DRAFT sheet with entries (submitted_at set); the same request on another user\'s sheet is 403', async () => {
+  it('3. an owner submits their own DRAFT sheet with entries (submitted_at set); the same PUT on another user\'s sheet is 403', async () => {
     const f = await seed();
     const mine = await seedSheet(f, f.owner, 'DRAFT');
     const theirs = await seedSheet(f, f.other, 'DRAFT');
@@ -206,14 +233,91 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
     expect(updated.approval_status).toBe('SUBMITTED');
     expect((await sheetRow(f.tenantId, mine.id)).submitted_at).toBeInstanceOf(Date);
 
-    // owner holds time_sheet:update only; another user's sheet is outside the submit-own capability.
-    grants.byUser.get(f.owner)!.add('time_sheet:approve');
+    // PUT keeps its own guard: another user's sheet needs time_sheet:manage, whatever /submit would allow.
+    grants.byUser.get(f.owner)!.add('time_sheet:approve').add('time_sheet:read_all');
     await expect(
       svc.update(theirs.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.owner))
     ).rejects.toBeInstanceOf(ForbiddenError);
     const row = await sheetRow(f.tenantId, theirs.id);
     expect(row.approval_status).toBe('DRAFT');
     expect(row.submitted_at).toBeNull();
+  });
+
+  describe('submit follows the UI rule: time_sheet:submit, on one\'s own sheet or one the caller may act on', () => {
+    const submitAs = (f: { tenantId: string }, sheetId: string, userId: string) =>
+      serviceFor(f.tenantId).submitTimeSheet(sheetId, {} as any, contextFor(f.tenantId, userId));
+
+    async function makeManagerOf(tenantId: string, managerId: string, memberId: string) {
+      const teamId = uuidv4();
+      await tenantTable(tenantId, 'teams').insert({
+        tenant: tenantId, team_id: teamId, team_name: 'Submit team', manager_id: managerId,
+      });
+      await tenantTable(tenantId, 'team_members').insert({ tenant: tenantId, team_id: teamId, user_id: memberId });
+    }
+
+    it('an owner holding only time_sheet:submit can submit', async () => {
+      const f = await seed();
+      grants.byUser.set(f.owner, new Set(['time_sheet:submit']));
+      const sheet = await seedSheet(f, f.owner, 'DRAFT');
+
+      expect((await submitAs(f, sheet.id, f.owner)).approval_status).toBe('SUBMITTED');
+    });
+
+    it('an owner holding only time_sheet:update is 403 through submit and through PUT, and the row is unchanged', async () => {
+      const f = await seed();
+      grants.byUser.set(f.owner, new Set(['time_sheet:update']));
+      const sheet = await seedSheet(f, f.owner, 'DRAFT');
+      const before = await sheetRow(f.tenantId, sheet.id);
+
+      await expect(submitAs(f, sheet.id, f.owner)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        serviceFor(f.tenantId).update(sheet.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.owner))
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
+    });
+
+    it('a delegate with approve and read_all can submit another user\'s sheet', async () => {
+      const f = await seed();
+      grants.byUser.set(f.other, new Set(['time_sheet:submit', 'time_sheet:approve', 'time_sheet:read_all']));
+      const sheet = await seedSheet(f, f.owner, 'DRAFT');
+
+      expect((await submitAs(f, sheet.id, f.other)).approval_status).toBe('SUBMITTED');
+    });
+
+    it('an approver without read_all can submit only for a user they manage', async () => {
+      const f = await seed();
+      grants.byUser.set(f.other, new Set(['time_sheet:submit', 'time_sheet:approve']));
+      const sheet = await seedSheet(f, f.owner, 'DRAFT');
+
+      await expect(submitAs(f, sheet.id, f.other)).rejects.toBeInstanceOf(ForbiddenError);
+      expect((await sheetRow(f.tenantId, sheet.id)).approval_status).toBe('DRAFT');
+
+      await makeManagerOf(f.tenantId, f.other, f.owner);
+      expect((await submitAs(f, sheet.id, f.other)).approval_status).toBe('SUBMITTED');
+    });
+
+    it.each([
+      ['without time_sheet:approve', ['time_sheet:submit', 'time_sheet:read_all']],
+      ['without time_sheet:submit', ['time_sheet:update', 'time_sheet:approve', 'time_sheet:read_all']],
+    ])('a delegate %s is 403', async (_label, held) => {
+      const f = await seed();
+      grants.byUser.set(f.other, new Set(held));
+      const sheet = await seedSheet(f, f.owner, 'DRAFT');
+
+      await expect(submitAs(f, sheet.id, f.other)).rejects.toBeInstanceOf(ForbiddenError);
+      expect((await sheetRow(f.tenantId, sheet.id)).approval_status).toBe('DRAFT');
+    });
+
+    it('a co-managed seat technician can never submit, even their own sheet', async () => {
+      const f = await seed();
+      const sheet = await seedSheet(f, f.owner, 'DRAFT');
+      seat.userIds.add(f.owner);
+
+      await expect(submitAs(f, sheet.id, f.owner)).rejects.toMatchObject({
+        statusCode: 403, message: expect.stringContaining('not available for operational time'),
+      });
+      expect((await sheetRow(f.tenantId, sheet.id)).approval_status).toBe('DRAFT');
+    });
   });
 
   it('4. supplying the current status is a no-op', async () => {

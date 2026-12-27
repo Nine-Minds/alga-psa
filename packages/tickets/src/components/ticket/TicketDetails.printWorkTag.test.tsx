@@ -70,7 +70,10 @@ vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), replaceDrawer: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ useCatalogShortcut: () => undefined }));
-vi.mock('@alga-psa/ui/context', () => ({ useSchedulingCallbacks: () => ({}) }));
+vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
+  useSchedulingCallbacks: () => ({}),
+}));
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({}),
 }));

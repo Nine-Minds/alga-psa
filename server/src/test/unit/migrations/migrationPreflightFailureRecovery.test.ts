@@ -42,8 +42,8 @@ describe('preflightMigrationJob failure recovery', () => {
     mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' }, raw: vi.fn().mockResolvedValue({ rows: [{ token: 'database-now' }] }) } });
     mocks.tenantDb.mockReturnValue({ table: mocks.table });
     mocks.table.mockReturnValue({ where: mocks.where });
-    mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereIn: mocks.whereIn, distinct: vi.fn().mockResolvedValue([]) });
-    mocks.whereIn.mockReturnValue({ first: vi.fn().mockResolvedValue(undefined) });
+    mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereIn: mocks.whereIn });
+    mocks.whereIn.mockReturnValue({ distinct: vi.fn().mockResolvedValue([]) });
     mocks.update.mockImplementation(() => ({
       returning: vi.fn().mockResolvedValue([{ migration_job_id: 'job-1' }]),
     }));

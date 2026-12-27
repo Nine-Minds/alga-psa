@@ -41,16 +41,24 @@ import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 
 interface ClientBillingProfilesProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle; absent callers fetch their own. */
+  initialProfiles?: ClientBillingProfile[];
+  initialAutopayByProfileId?: Record<string, unknown>;
+  /** A profile, its settings or the choice of default was saved. */
+  onChanged?: () => void;
 }
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId }) => {
+const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged }) => {
   const { t } = useTranslation('msp/clients');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
-  const [profiles, setProfiles] = useState<ClientBillingProfile[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [profiles, setProfiles] = useState<ClientBillingProfile[]>(initialProfiles ?? []);
+  const [isLoading, setIsLoading] = useState(!initialProfiles);
+  // Autopay overviews from the bundle are only valid until the first reload.
+  const [autopayInitial, setAutopayInitial] = useState(initialAutopayByProfileId);
+  const hasInitialProfilesRef = React.useRef(!!initialProfiles);
   const [busyProfileId, setBusyProfileId] = useState<string | null>(null);
   const [newProfileName, setNewProfileName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -68,6 +76,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
         return;
       }
       setProfiles(result);
+      setAutopayInitial(undefined);
     } catch (error) {
       // The action can also *throw* (e.g. withAuth rejects before the action
       // body runs). Swallowing it into the toast keeps the promise returned by
@@ -80,6 +89,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
   }, [clientId]);
 
   useEffect(() => {
+    if (hasInitialProfilesRef.current) {
+      hasInitialProfilesRef.current = false;
+      return;
+    }
     void reload();
   }, [reload]);
 
@@ -97,6 +110,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
           return false;
         }
         toast.success(successMessage);
+        onChanged?.();
         await reload();
         return true;
       } catch (error) {
@@ -106,7 +120,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
         setBusyProfileId(null);
       }
     },
-    [reload],
+    [reload, onChanged],
   );
 
   const handleCreate = async () => {
@@ -188,21 +202,21 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                     {isEditing ? (
                       <>
                         <Button
-                          id={`save-billing-profile-${profile.billing_profile_id}`}
-                          size="sm"
-                          variant="default"
-                          disabled={isBusy}
-                          onClick={() => void handleRename(profile)}
-                        >
-                          {t('common.actions.save', { defaultValue: 'Save' })}
-                        </Button>
-                        <Button
                           id={`cancel-billing-profile-${profile.billing_profile_id}`}
                           size="sm"
                           variant="ghost"
                           onClick={() => setEditingProfileId(null)}
                         >
                           {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                        </Button>
+                        <Button
+                          id={`save-billing-profile-${profile.billing_profile_id}`}
+                          size="sm"
+                          variant="default"
+                          disabled={isBusy}
+                          onClick={() => void handleRename(profile)}
+                        >
+                          {t('common:actions.save')}
                         </Button>
                       </>
                     ) : (
@@ -309,10 +323,11 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                       <ClientBillingProfileSettings
                         clientId={clientId}
                         billingProfileId={profile.billing_profile_id}
+                        onSaved={onChanged}
                       />
                     </div>
                   )}
-                  <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} />
+                  <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} initialOverview={autopayInitial?.[profile.billing_profile_id]} />
                   {algaPayEnabled && (
                     <AlgaPayBillingProfileAutopay
                       clientId={clientId}

@@ -276,7 +276,7 @@ export function VendorPriceList({
           />
           <div className="flex justify-end">
             <Button id="vendor-offer-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('vendorPriceList.saveOffer', 'Save offer')}
+              {saving ? t('common:actions.saving') : t('vendorPriceList.saveOffer', 'Save offer')}
             </Button>
           </div>
         </div>

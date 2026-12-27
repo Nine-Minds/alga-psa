@@ -257,8 +257,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
               :
             </span>{' '}
             {t('importExport.migration.results.nothingImportedBody', {
-              defaultValue:
-                'This run created no new records. Every row matched something that already existed, so nothing was changed.',
+              defaultValue: 'This run created no new records.',
             })}
           </AlertDescription>
         </Alert>

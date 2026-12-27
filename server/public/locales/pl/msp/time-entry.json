@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Zobacz",
-      "back": "Wstecz",
-      "save": "Zapisz wpis",
-      "saveGeneric": "Zapisz",
-      "saving": "Zapisywanie...",
       "cancel": "Anuluj",
       "reset": "Resetuj",
       "delete": "Usuń",
@@ -154,7 +150,8 @@
       "durationSameDay": "Czas trwania musi kończyć się tego samego dnia",
       "endSameDay": "Godzina zakończenia musi przypadać tego samego dnia co godzina rozpoczęcia",
       "invalidTimeRange": "Wprowadź prawidłowy zakres czasu",
-      "billableExceedsDuration": "Czas rozliczalny nie może przekraczać całkowitego czasu trwania"
+      "billableExceedsDuration": "Czas rozliczalny nie może przekraczać całkowitego czasu trwania",
+      "servicesLoadFailed": "Nie udało się wczytać usług. Zamknij to i spróbuj ponownie."
     },
     "serviceSource": {
       "task": "Domyślnie z zadania",
@@ -284,7 +281,7 @@
       "rejectionReason": "Wpisz powód odrzucenia"
     },
     "confirm": {
-      "reject": "Potwierdź Odrzuć",
+      "reject": "Potwierdź odrzuć",
       "changes": "Potwierdź zmiany"
     }
   },
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Zatwierdzenie cofnięte przez menedżera",
-      "error": "Nie udało się cofnąć zatwierdzenia: {{error}}"
+      "error": "Nie udało się cofnąć zatwierdzenia: {{error}}",
+      "unknownError": "Nieznany błąd",
+      "confirmNamed": "Czy na pewno chcesz cofnąć zatwierdzenie tego arkusza czasu pracy dla {{name}}?",
+      "confirm": "Czy na pewno chcesz cofnąć zatwierdzenie tego arkusza czasu pracy?"
     },
     "bulk": {
       "actionBar": {
@@ -473,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "Nie znaleziono wpisu czasu. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "serviceRequired": "Wybierz usługę przed zapisaniem tego wpisu czasu.",
+      "operationalNoBilling": "Twój czas jest rejestrowany bez usługi i danych rozliczeniowych. Odśwież stronę i spróbuj ponownie.",
       "alreadyInvoiced": "Ten wpis czasu został już rozliczony i nie można go zmienić.",
       "workItemTypeUnsupported": "Wybrany typ elementu pracy nie jest obsługiwany we wpisach czasu.",
       "bucketUpdateFailed": "Nie można zaktualizować zużycia pakietu godzin dla tego wpisu czasu. Odśwież stronę i spróbuj ponownie.",
@@ -581,6 +582,17 @@
     "reflectionLabel": "Zarządzanie arkuszami czasu pracy",
     "delegationDisabledPrefix": "Delegowane wprowadzanie czasu jest obecnie wyłączone. Włącz flagę funkcji",
     "delegationDisabledSuffix": "aby edytować arkusze czasu pracy innych użytkowników."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Nie udało się zapisać wpisu czasu. Spróbuj ponownie.",
+    "deleteFailed": "Nie udało się usunąć wpisu czasu. Spróbuj ponownie.",
+    "addTitle": "Dodaj nowy wpis czasu dla {{name}}",
+    "editTitle": "Edytuj wpis czasu dla {{name}}",
+    "viewTitle": "Wyświetl wpis czasu dla {{name}}",
+    "deleteConfirm": "Czy na pewno chcesz usunąć ten wpis czasu?",
+    "discardTitle": "Odrzuć zmiany",
+    "discardConfirm": "Masz niezapisane zmiany. Czy na pewno chcesz je odrzucić?",
+    "discard": "Odrzuć"
   },
   "stopwatch": {
     "pausedNotice_one": "Zarejestrowano {{active}} w {{count}} segmencie (wstrzymanie: {{paused}})",

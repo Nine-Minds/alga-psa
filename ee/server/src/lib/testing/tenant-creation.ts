@@ -6,6 +6,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db/tenantDb';
+import { MSP_ADMIN_SYSTEM_ROLE_KEY } from '@alga-psa/db/userRoleFloor';
 // Use the published @alga-psa/shared package subpath (exports map ->
 // dist/utils/encryption.js) rather than a dev-source-layout relative path: the
 // appliance bootstrap runs this module from the built production image, where
@@ -213,6 +214,7 @@ export async function createAdminUser(
           description: 'Administrator role with full access',
           msp: true,
           client: false,
+          system_role_key: MSP_ADMIN_SYSTEM_ROLE_KEY,
           created_at: new Date(),
           updated_at: new Date()
         })

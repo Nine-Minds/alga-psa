@@ -6,6 +6,7 @@ import type {
   IEmailProvider,
 } from '@alga-psa/types';
 import type { EmailMessageDetails } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 type Criteria = Record<string, unknown>;
 
@@ -45,10 +46,10 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({
-    knex: vi.fn((table: string) => makeQueryBuilder(table)),
+    knex: Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql }),
   })),
   withAdminTransaction: vi.fn(async (callback: (trx: any) => Promise<unknown>) => {
-    const trx = vi.fn((table: string) => makeQueryBuilder(table));
+    const trx = Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql });
     return callback(trx);
   }),
   tenantDb: (conn: any, tenant: string) => ({
@@ -229,7 +230,7 @@ function makeQueryBuilder(table: string) {
 }
 
 function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'round-trip-inbound-email',
     provider: 'google',
     providerId: 'provider-1',
@@ -247,7 +248,7 @@ function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMess
         'mx.google.com; dkim=pass header.d=example.com; spf=pass smtp.mailfrom=client@example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 const capabilities: EmailProviderCapabilities = {

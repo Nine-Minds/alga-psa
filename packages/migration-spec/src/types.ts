@@ -1,4 +1,4 @@
-import type { AmpWorkspaceEntity } from './workspace';
+import type { AMP_CORE_DETAIL_FIELDS, AmpCoreDetailEntity, AmpWorkspaceEntity } from './workspace';
 import type { AmpEntityType } from './tables';
 
 /** The single row of `amp_manifest`. */
@@ -27,13 +27,19 @@ export interface AmpEntityRecordBase {
   extension_json?: string | null;
 }
 
-export interface AmpOrganizationRecord extends AmpEntityRecordBase {
+/** The fields 2.10 added to a core record, typed as they travel. */
+type AmpCoreDetails<Entity extends AmpCoreDetailEntity> = {
+  [Column in keyof (typeof AMP_CORE_DETAIL_FIELDS)[Entity]]?:
+    ((typeof AMP_CORE_DETAIL_FIELDS)[Entity][Column] extends { kind: 'flag' | 'integer' | 'number' | 'money' } ? number : string) | null;
+};
+
+export interface AmpOrganizationRecord extends AmpEntityRecordBase, AmpCoreDetails<'organizations'> {
   name: string;
   website?: string | null;
   phone?: string | null;
 }
 
-export interface AmpLocationRecord extends AmpEntityRecordBase {
+export interface AmpLocationRecord extends AmpEntityRecordBase, AmpCoreDetails<'locations'> {
   organization_package_record_id: string;
   name: string;
   address_line1?: string | null;
@@ -45,7 +51,7 @@ export interface AmpLocationRecord extends AmpEntityRecordBase {
   phone?: string | null;
 }
 
-export interface AmpContactRecord extends AmpEntityRecordBase {
+export interface AmpContactRecord extends AmpEntityRecordBase, AmpCoreDetails<'contacts'> {
   organization_package_record_id?: string | null;
   location_package_record_id?: string | null;
   first_name?: string | null;
@@ -55,7 +61,7 @@ export interface AmpContactRecord extends AmpEntityRecordBase {
   title?: string | null;
 }
 
-export interface AmpTicketRecord extends AmpEntityRecordBase {
+export interface AmpTicketRecord extends AmpEntityRecordBase, AmpCoreDetails<'tickets'> {
   board_package_record_id?: string | null;
   status_package_record_id?: string | null;
   priority_package_record_id?: string | null;
@@ -80,7 +86,7 @@ export interface AmpTicketRecord extends AmpEntityRecordBase {
   source_ticket_number?: string | null;
 }
 
-export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
+export interface AmpTicketCommentRecord extends AmpEntityRecordBase, AmpCoreDetails<'ticket_comments'> {
   ticket_package_record_id: string;
   author_package_record_id?: string | null;
   body: string;
@@ -96,7 +102,7 @@ export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
   is_internal?: number | null;
 }
 
-export interface AmpAssetRecord extends AmpEntityRecordBase {
+export interface AmpAssetRecord extends AmpEntityRecordBase, AmpCoreDetails<'assets'> {
   tag?: string | null;
   /** Physical asset tag preserved verbatim on import (FR-K K6); supersedes legacy `tag`. */
   asset_tag?: string | null;
@@ -115,6 +121,31 @@ export interface AmpAssetRecord extends AmpEntityRecordBase {
   /** External identifier of the person the asset is assigned to (FR-C3). */
   assignee_external_identifier?: string | null;
   purchase_date?: string | null;
+}
+
+/** Source rates and limits travel in extension_json. Contracts always import as drafts. */
+export interface AmpContractRecord extends AmpEntityRecordBase {
+  organization_package_record_id: string;
+  name: string;
+  description?: string | null;
+  status?: string | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  billing_frequency?: string | null;
+  currency?: string | null;
+}
+
+export interface AmpTimeEntryRecord extends AmpEntityRecordBase {
+  ticket_package_record_id: string;
+  technician_email?: string | null;
+  technician_external_identifier?: string | null;
+  technician_name?: string | null;
+  starts_at: string;
+  ends_at?: string | null;
+  duration_minutes?: number | null;
+  notes?: string | null;
+  /** Historical source data only. Imported MSP work uses commercial mode with zero billable minutes. */
+  billable?: number | null;
 }
 
 /** Money is integer minor units + ISO 4217 code; a null currency means "tenant currency at apply time". */
@@ -296,6 +327,8 @@ export type AmpEntityRecordMap = Record<AmpWorkspaceEntity, AmpEntityRecordBase 
   tickets: AmpTicketRecord;
   ticket_comments: AmpTicketCommentRecord;
   assets: AmpAssetRecord;
+  contracts: AmpContractRecord;
+  time_entries: AmpTimeEntryRecord;
   products: AmpProductRecord;
   services: AmpServiceRecord;
   catalog_prices: AmpCatalogPriceRecord;

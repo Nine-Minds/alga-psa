@@ -197,6 +197,9 @@
       "audits": {
         "title": "Vestigingsoudits",
         "detailTitle": "Vestigingsoudit"
+      },
+      "serviceSummary": {
+        "title": "Diensopsomming"
       }
     }
   },
@@ -372,6 +375,9 @@
       },
       "writeOffs": {
         "title": "Afskrywings"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "invoices": {

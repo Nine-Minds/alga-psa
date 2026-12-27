@@ -151,6 +151,118 @@ describe.runIf(enabled)('Prepaid Block lines in the contract and template wizard
     expect(issuances.map((r) => [r.trigger_kind, r.status])).toEqual([['contract_start', 'scheduled']]);
   });
 
+  it('locks billing before clearing an existing draft and rebuilding its services', async () => {
+    const submission = clientSubmission({ hourly_services: [{ service_id: svcA, hourly_rate: 12000 }] });
+    const draft = await wizard.createClientContractFromWizard(submission, { isDraft: true });
+    expect(messageOf(draft)).toBe('');
+    const sql: string[] = [];
+    const record = (query: { sql: string }) => { sql.push(query.sql); };
+    db.on('query', record);
+    try {
+      const saved = await wizard.createClientContractFromWizard(
+        { ...submission, contract_id: draft.contract_id }, { isDraft: true },
+      );
+      expect(messageOf(saved)).toBe('');
+      expect(saved.contract_id).toBe(draft.contract_id);
+      expect(saved.contract_line_id).not.toBe(draft.contract_line_id);
+    } finally {
+      db.removeListener('query', record);
+    }
+    const lock = sql.findIndex(statement => statement.includes('pg_advisory_xact_lock'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(sql.findIndex(statement => /delete from/i.test(statement))).toBeGreaterThan(lock);
+  });
+
+  it('deletes wizard backing rows and preserves an independent unattached snapshot source', async () => {
+    const { default: templates } = await import('../src/models/contractTemplate');
+    const { ensureTemplateLineSnapshot } = await import('../src/repositories/contractLineRepository');
+    const template = await wizard.createContractTemplateFromWizard({
+      contract_name: 'Wizard cleanup', billing_frequency: 'monthly', currency_code: 'USD',
+      fixed_services: [{ service_id: svcFixed }], hourly_services: [{ service_id: svcA }],
+      usage_services: [], enable_proration: false,
+      prepaid_block_lines: [{ services: [{ service_id: svcB }], block }],
+    });
+    expect(messageOf(template)).toBe('');
+    expect(template.contract_line_ids).toHaveLength(3);
+    // A previously template-only row that has acquired live services must survive.
+    const [usedId] = template.contract_line_ids;
+    const liveMember = { tenant, contract_line_id: usedId, service_id: svcFixed };
+    await db('contract_line_services').insert(liveMember);
+    const sourceId = uuidv4();
+    await db('contract_lines').insert({
+      tenant, contract_line_id: sourceId, contract_line_name: 'Independent source',
+      contract_line_type: 'Fixed', billing_frequency: 'monthly', is_custom: true,
+    });
+    await db.transaction(trx => ensureTemplateLineSnapshot(trx, tenant, template.contract_id, sourceId));
+    const lines = () => db('contract_lines').where({ tenant })
+      .whereIn('contract_line_id', [...template.contract_line_ids, sourceId]).pluck('contract_line_id');
+    expect(await lines()).toHaveLength(4);
+    await templates.delete(template.contract_id, tenant);
+    expect((await lines()).sort()).toEqual([sourceId, usedId].sort());
+    expect(await db('contract_line_services').where(liveMember)).toHaveLength(1);
+    expect(await db('contract_template_lines').where({ tenant, template_id: template.contract_id })).toHaveLength(0);
+  });
+
+  it.each(['stamped', 'legacy'] as const)('removes %s wizard lines after every original member was replaced', async (origin) => {
+    const { default: templates } = await import('../src/models/contractTemplate');
+    const { ensureTemplateLineSnapshot, removeContractLine } = await import('../src/repositories/contractLineRepository');
+    const { applyContractLineServiceMembershipChangesInTransaction } = await import('../src/lib/billing/contractLineMembership');
+    const template = await wizard.createContractTemplateFromWizard({
+      contract_name: 'Replaced members', billing_frequency: 'monthly', currency_code: 'USD',
+      fixed_services: [], hourly_services: [{ service_id: svcA }], usage_services: [], enable_proration: false,
+      prepaid_block_lines: [
+        { name: 'Custom block name', services: [{ service_id: svcA }], block },
+        { services: [{ service_id: svcA }], block },
+      ],
+    });
+    expect(messageOf(template)).toBe('');
+    const templateId = template.contract_id;
+    const ids: string[] = template.contract_line_ids;
+    expect(ids).toHaveLength(3);
+    const header = await db('contract_templates').where({ tenant, template_id: templateId }).first();
+    const lines = () => db('contract_lines').where({ tenant });
+    expect(await lines().whereIn('contract_line_id', ids).where('created_at', header.created_at)).toHaveLength(3);
+
+    if (origin === 'legacy') {
+      // Before the stamp, lines and their block rows carried the transaction's database time.
+      const databaseTime = new Date(header.created_at.getTime() - 4).toISOString().replace('Z', '321Z');
+      await lines().whereIn('contract_line_id', ids).update({ created_at: databaseTime });
+      await db('contract_template_line_prepaid_blocks').where({ tenant })
+        .whereIn('template_line_id', ids).update({ created_at: databaseTime });
+    }
+
+    // Neither a wizard-like name nor a nearby creation time is ownership on its own.
+    const sources = [
+      { id: uuidv4(), name: 'Independent - Hourly', created_at: new Date(header.created_at.getTime() - 3_600_000) },
+      { id: uuidv4(), name: 'Independent support', created_at: new Date(header.created_at.getTime() + 700) },
+    ];
+    for (const source of sources) {
+      await db('contract_lines').insert({
+        tenant, contract_line_id: source.id, contract_line_name: source.name, created_at: source.created_at,
+        contract_line_type: 'Hourly', billing_frequency: 'monthly', is_custom: true,
+      });
+      await db.transaction(trx => ensureTemplateLineSnapshot(trx, tenant, templateId, source.id));
+    }
+
+    const user = { user_id: hoisted.userId, tenant, user_type: 'internal', roles: [] } as any;
+    const change = (lineId: string, additions: any[], removals: string[]) => db.transaction(trx =>
+      applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, lineId, { additions, removals }));
+    for (const id of ids) await change(id, [{ serviceId: svcB }], [svcA]);
+    expect(await db('contract_template_line_services').where({ tenant }).whereIn('template_line_id', ids)
+      .where('created_at', header.created_at)).toHaveLength(0);
+
+    const remaining = () => lines().whereIn('contract_line_id', [...ids, ...sources.map(({ id }) => id)]).pluck('contract_line_id');
+    // Deleting one line must not surface its backing row either.
+    const [hourlyId] = ids;
+    await change(hourlyId, [], [svcB]);
+    await removeContractLine(db, tenant, templateId, hourlyId);
+    expect(await remaining()).toHaveLength(4);
+    expect(await remaining()).not.toContain(hourlyId);
+
+    await templates.delete(templateId, tenant);
+    expect((await remaining()).sort()).toEqual(sources.map(({ id }) => id).sort());
+  });
+
   it('rejects a prepaid block entry whose service has no hourly rate above zero', async () => {
     const result = await wizard.createClientContractFromWizard(clientSubmission({
       prepaid_block_lines: [{ services: [{ service_id: svcA, hourly_rate: 0 }], block }],

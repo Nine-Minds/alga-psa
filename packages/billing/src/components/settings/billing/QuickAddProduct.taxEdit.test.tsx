@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   getServiceCategories: vi.fn(),
 }));
 
+vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   updateService: (...args: unknown[]) => mocks.updateService(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),
@@ -199,6 +200,23 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     ).toBe(false);
   });
 
+  it('opens an unpriced product with an empty price and refuses to save it at 0', async () => {
+    await renderEdit({ ...productFixture(null), default_rate: null, prices: [] });
+    const priceInput = document.getElementById('quick-add-product-price-rate-0') as HTMLInputElement;
+    expect(priceInput.value).toBe('');
+
+    fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
+    await waitFor(() => expect(screen.getByText('At least one non-zero price is required')).toBeTruthy());
+    expect(mocks.updateService).not.toHaveBeenCalled();
+    expect(mocks.setServicePrices).not.toHaveBeenCalled();
+
+    fireEvent.change(priceInput, { target: { value: '25' } });
+    fireEvent.blur(priceInput);
+    fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
+    await waitFor(() => expect(mocks.setServicePrices).toHaveBeenCalledTimes(1));
+    expect(mocks.setServicePrices).toHaveBeenCalledWith('prod-1', [{ currency_code: 'USD', rate: 2500 }]);
+  });
+
   it('retains a saved tax rate UUID on update', async () => {
     const payload = await submitAndGetUpdatePayload(productFixture('22222222-2222-4222-8222-222222222222'));
     expect(payload.tax_rate_id).toBe('22222222-2222-4222-8222-222222222222');
@@ -213,9 +231,9 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     mocks.updateInventorySettings.mockResolvedValue({});
     await renderEdit(productFixture(null));
     fireEvent.click(document.getElementById('quick-add-product-inventory-toggle-section')!);
-    await waitFor(() => expect(screen.getByLabelText('OS Type')).toHaveValue('windows'));
-    expect(screen.getByLabelText('Storage Type')).toHaveValue('ssd');
-    expect(screen.getByLabelText('CPU Cores')).toHaveValue(8);
+    await waitFor(() => expect(screen.getByLabelText('OS type')).toHaveValue('windows'));
+    expect(screen.getByLabelText('Storage type')).toHaveValue('ssd');
+    expect(screen.getByLabelText('CPU cores')).toHaveValue(8);
     fireEvent.change(screen.getByLabelText('RAM (GB)'), { target: { value: '64' } });
     fireEvent.blur(screen.getByLabelText('RAM (GB)'));
     await waitFor(() => expect(mocks.updateInventorySettings).toHaveBeenCalledWith('prod-1', {

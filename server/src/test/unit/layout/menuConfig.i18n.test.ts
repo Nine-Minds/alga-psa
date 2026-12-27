@@ -189,6 +189,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.billing.usageTracking',
       'nav.billing.reports',
       'nav.billing.accountingExports',
+      'nav.billing.marketplaceIssues',
     ]);
   });
 
@@ -227,6 +228,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.inventoryKits',
       'nav.inventoryMargin',
       'nav.inventoryGhostUsage',
+      'nav.inventoryValue',
     ]);
   });
 });

@@ -181,7 +181,7 @@ async function seedHourlyClient(contractStart = '2024-12-01'): Promise<Fixture> 
     id: serviceTypeId,
     tenant: tenantId,
     name: `Late Hourly ${serviceTypeId.slice(0, 8)}`,
-    order_number: Math.floor(Math.random() * 1000000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: db.fn.now(),
     updated_at: db.fn.now(),
   });
@@ -244,7 +244,7 @@ async function seedHourlyClient(contractStart = '2024-12-01'): Promise<Fixture> 
     name: `Late Open ${statusId.slice(0, 6)}`,
     status_type: 'ticket',
     is_closed: false,
-    order_number: Math.floor(Math.random() * 1000000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: db.fn.now(),
   });
   const boardId = uuidv4();
@@ -439,6 +439,25 @@ describe('late approved hourly time in an already-invoiced service period', () =
     expect(snapshot.subtotal).toBe(HOURLY_RATE_CENTS);
     const oldRow = await tenantTable(db, tenantId, 'time_entries').where({ entry_id: old.entry_id }).first();
     expect((oldRow as any).invoiced).toBe(false);
+  }, HOOK_TIMEOUT);
+
+  it('reports late time as not billed while its line is removed, and as waiting once the line is active again', async () => {
+    const { ContractLineService } = await import('@/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    vi.spyOn(service as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant: tenantId }));
+    const context = {
+      tenant: tenantId, userId: currentUser.user_id,
+      user: { ...currentUser, tenant: tenantId, roles: [{ role_name: 'Admin' }] },
+    } as any;
+    const fixture = await seedHourlyClient();
+    await issueDecember(fixture, true);
+    const entry = await logApprovedHours(fixture, '2024-12-20T10:00:00Z', 60);
+
+    await service.unassignPlanFromClient(fixture.contractLineId, context);
+    expect(await late(fixture.clientId)).toMatchObject([{ recordId: entry.entry_id, quantity: 60, disposition: 'line_inactive' }]);
+
+    await service.setPlanActivation(fixture.contractLineId, { is_active: true } as any, context);
+    expect(await late(fixture.clientId)).toMatchObject([{ entryId: entry.entry_id, disposition: 'next_invoice' }]);
   }, HOOK_TIMEOUT);
 
   it('a second generation run adds no late line and leaves the total unchanged', async () => {

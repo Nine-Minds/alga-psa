@@ -280,6 +280,7 @@ const ACTIVE_PERMISSIONS = [
   // row, so a tenant that upgrades gains the option, never the exposure.
   { resource: 'warranty_report', action: 'read', msp: false, client: true, description: 'See the Warranty expiry report in the client portal', products: ['psa'], defaultGrants: {} },
   { resource: 'audit_report', action: 'read', msp: false, client: true, description: 'See site audits the MSP has shared, in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'service_summary_report', action: 'read', msp: false, client: true, description: 'See the Service summary report in the client portal', products: ['psa'], defaultGrants: {} },
 
   { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 

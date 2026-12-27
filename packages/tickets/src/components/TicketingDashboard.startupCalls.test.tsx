@@ -15,7 +15,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import TicketingDashboard from './TicketingDashboard';
 import { TicketsRouteProvider } from './TicketsRouteProvider';
@@ -41,6 +41,7 @@ const h = vi.hoisted(() => {
 /** The lookups under test, each a spy so "never called" is a real assertion. */
 const lookups = vi.hoisted(() => ({
   listTicketFilterLocations: vi.fn(async () => []),
+  listTicketFilterContactGroups: vi.fn(async () => []),
   getBoardListStats: vi.fn(async () => ({})),
   getBoardIdentities: vi.fn(async () => []),
   canManageTicketViewDefaults: vi.fn(async () => true),
@@ -64,6 +65,7 @@ vi.mock('../actions/board-actions/boardActions', h.autoMock({
 }));
 vi.mock('../actions/clientLookupActions', h.autoMock({
   listTicketFilterLocations: lookups.listTicketFilterLocations,
+  listTicketFilterContactGroups: lookups.listTicketFilterContactGroups,
 }));
 vi.mock('../actions/ticketDisplaySettings', h.autoMock({
   canManageTicketViewDefaults: lookups.canManageTicketViewDefaults,
@@ -154,6 +156,11 @@ vi.mock('@alga-psa/ui/components/DatePicker', h.autoMock());
 vi.mock('@alga-psa/ui/components/ListToolbar', h.autoMock({
   LIST_FILTER_DENSITY_PRESETS: Array.from({ length: 11 }, () => ({})),
   useDebouncedValue: (value: unknown) => value,
+  ListCard: ({ children }: any) => <div>{children}</div>,
+  ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
+  ListToolbarRow: ({ children }: any) => <div>{children}</div>,
+  ListToolbarEnd: ({ children }: any) => <div>{children}</div>,
+  ListToolbarSearchInput: (props: any) => <input {...props} />,
 }));
 vi.mock('@alga-psa/teams/actions', h.autoMock());
 vi.mock('@alga-psa/user-composition/actions', h.autoMock());
@@ -204,9 +211,12 @@ const BOARD_IDENTITIES: never[] = [];
 const FILTER_LOCATIONS: never[] = [];
 const ALL_TAGS: never[] = [];
 
-function renderDashboard(seeded: boolean) {
+function renderDashboard(
+  seeded: boolean,
+  extra: Partial<React.ComponentProps<typeof TicketingDashboard>> = {},
+) {
   const noop = vi.fn();
-  render(
+  const ui = (overrides: typeof extra) => (
     <TagProvider>
       <TicketsRouteProvider>
         <TicketingDashboard
@@ -243,10 +253,13 @@ function renderDashboard(seeded: boolean) {
               initialTagPermissions: TAG_PERMISSIONS,
             }
             : {})}
+          {...overrides}
         />
       </TicketsRouteProvider>
-    </TagProvider>,
+    </TagProvider>
   );
+  const { rerender } = render(ui(extra));
+  return (overrides: typeof extra) => rerender(ui({ ...extra, ...overrides }));
 }
 
 describe('TicketingDashboard startup lookups', () => {
@@ -262,6 +275,7 @@ describe('TicketingDashboard startup lookups', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(lookups.listTicketFilterLocations).not.toHaveBeenCalled();
+    expect(lookups.listTicketFilterContactGroups).not.toHaveBeenCalled();
     expect(lookups.getBoardListStats).not.toHaveBeenCalled();
     expect(lookups.getBoardIdentities).not.toHaveBeenCalled();
     expect(lookups.canManageTicketViewDefaults).not.toHaveBeenCalled();
@@ -273,10 +287,40 @@ describe('TicketingDashboard startup lookups', () => {
     renderDashboard(false);
 
     await waitFor(() => expect(lookups.listTicketFilterLocations).toHaveBeenCalled());
+    await waitFor(() => expect(lookups.listTicketFilterContactGroups).toHaveBeenCalled());
     await waitFor(() => expect(lookups.getBoardListStats).toHaveBeenCalled());
     await waitFor(() => expect(lookups.getBoardIdentities).toHaveBeenCalled());
     await waitFor(() => expect(lookups.canManageTicketViewDefaults).toHaveBeenCalled());
     await waitFor(() => expect(lookups.checkCurrentUserPermissions).toHaveBeenCalled());
     await waitFor(() => expect(lookups.checkTagPermissions).toHaveBeenCalledWith('ticket'));
+  });
+});
+
+describe('TicketingDashboard view picker search text', () => {
+  afterEach(cleanup);
+
+  it('keeps the typed text while a smart search empties the keyword filter', () => {
+    const onFilterChange = vi.fn();
+    const update = renderDashboard(true, {
+      smartSearchAvailable: true,
+      onFilterChange,
+      renderListViewPicker: (searchText) => <span data-testid="picker-search">{searchText}</span>,
+    });
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'printer' } });
+    expect(screen.getByTestId('picker-search').textContent).toBe('printer');
+    expect(onFilterChange).toHaveBeenLastCalledWith({ searchQuery: 'printer' });
+    update({ filterValues: { searchQuery: 'printer' } });
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onFilterChange).toHaveBeenLastCalledWith({ searchQuery: '' });
+    update({ filterValues: { searchQuery: '' } });
+
+    expect(input.value).toBe('printer');
+    expect(screen.getByTestId('picker-search').textContent).toBe('printer');
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByTestId('picker-search').textContent).toBe('');
   });
 });

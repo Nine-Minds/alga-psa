@@ -523,7 +523,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-2" />
-              {t('clientContactsList.actions.quickView', { defaultValue: 'Quick View' })}
+              {t('clientContactsList.actions.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
@@ -602,19 +602,19 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               {
                 value: 'active',
                 label: t('clientContactsList.filter.active', {
-                  defaultValue: 'Active Contacts'
+                  defaultValue: 'Active contacts'
                 })
               },
               {
                 value: 'inactive',
                 label: t('clientContactsList.filter.inactive', {
-                  defaultValue: 'Inactive Contacts'
+                  defaultValue: 'Inactive contacts'
                 })
               },
               {
                 value: 'all',
                 label: t('clientContactsList.filter.all', {
-                  defaultValue: 'All Contacts'
+                  defaultValue: 'All contacts'
                 })
               }
             ]}

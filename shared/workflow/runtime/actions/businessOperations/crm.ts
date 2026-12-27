@@ -1,3 +1,4 @@
+import { generatePendingQuotePreviews, templateLineImageOf } from '../../../../lib/quotes/quoteLineImages';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -6,6 +7,7 @@ import { env } from 'node:process';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
+import { getWorkflowDocumentPreviewGenerator } from '../../registries/workflowDocumentPreviewRegistry';
 import {
   Quote,
   QuoteActivity,
@@ -29,6 +31,7 @@ import {
   requirePermission,
   writeRunAudit,
   throwActionError,
+  validateInteractionTypeId,
   rethrowAsStandardError,
   type TenantTxContext,
 } from './shared';
@@ -525,29 +528,6 @@ function collectChangedFields(
   }
 
   return [...changed].sort((left, right) => left.localeCompare(right));
-}
-
-async function validateInteractionTypeId(
-  ctx: any,
-  tx: TenantTxContext,
-  typeId: string,
-  fieldName: 'type_id'
-): Promise<void> {
-  const [tenantType, systemType] = await Promise.all([
-    tenantScopedTable(tx, 'interaction_types').where('type_id', typeId).first(),
-    tenantScopedTable(tx, 'system_interaction_types').where({ type_id: typeId }).first(),
-  ]);
-
-  if (tenantType || systemType) {
-    return;
-  }
-
-  throwActionError(ctx, {
-    category: 'ValidationError',
-    code: 'VALIDATION_ERROR',
-    message: `${fieldName} is not a valid interaction type id for this tenant`,
-    details: { [fieldName]: typeId },
-  });
 }
 
 async function validateInteractionStatusId(
@@ -1384,6 +1364,7 @@ export function registerCrmActions(): void {
           };
         }
 
+        await validateInteractionTypeId(ctx, tx, before.type_id, 'type_id');
         try {
           const updatedCount = await tenantScopedTable(tx, 'interactions')
             .where({ interaction_id: input.activity_id })
@@ -1766,7 +1747,7 @@ export function registerCrmActions(): void {
             // live catalog text (silently rewriting historical output) or, for a
             // deleted catalog row, store null and lose the snapshot. The snapshot
             // is never sourced from caller input.
-          } as any, { catalogDescriptionSnapshot: item.catalog_description ?? null });
+          } as any, { catalogDescriptionSnapshot: item.catalog_description ?? null, imageSnapshot: templateLineImageOf(item) });
         }
 
         const createdQuoteWithItems = await Quote.getById(tx.trx, tx.tenantId, createdQuote.quote_id);
@@ -2619,9 +2600,7 @@ export function registerCrmActions(): void {
           await validateInteractionStatusId(ctx, tx, input.patch.status_id, 'status_id');
         }
 
-        if (input.patch.type_id) {
-          await validateInteractionTypeId(ctx, tx, input.patch.type_id, 'type_id');
-        }
+        await validateInteractionTypeId(ctx, tx, input.patch.type_id ?? before.type_id, 'type_id');
 
         const startForValidation = input.patch.start_time ?? before.start_time;
         const endForValidation = input.patch.end_time ?? before.end_time;
@@ -2998,6 +2977,9 @@ export function registerCrmActions(): void {
             message: 'Only draft or approved quotes can be sent',
           });
         }
+
+        await generatePendingQuotePreviews(tx.trx, tx.tenantId, input.quote_id,
+          async (documentId) => getWorkflowDocumentPreviewGenerator()(documentId));
 
         const sentAt = new Date().toISOString();
         await Quote.update(tx.trx, tx.tenantId, input.quote_id, {

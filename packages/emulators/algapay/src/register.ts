@@ -111,6 +111,23 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
   });
 
   reg.action({
+    name: 'resolve-hosted-verification',
+    description: 'Resolve a submitted sandbox provider review without re-approving the connection',
+    params: z.object({
+      onboardingId: z.string().min(1),
+      decision: z.enum(['ready', 'restricted']),
+    }),
+    run: ({ onboardingId, decision }) => control(() => {
+      const record = core.onboardings.get(onboardingId);
+      if (core.environment !== 'sandbox' || record?.hosted?.verification !== 'review') {
+        throw new ControlError(409, 'No sandbox provider review is pending.');
+      }
+      core.setHostedVerification(record, decision);
+      return { verification: record.hosted.verification };
+    }),
+  });
+
+  reg.action({
     name: 'revoke-connection',
     description: 'Revoke a connection immediately (blocks writes, preserves financial history, emits connection.revoked)',
     params: z.object({

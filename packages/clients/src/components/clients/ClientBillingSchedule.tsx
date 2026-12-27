@@ -24,6 +24,7 @@ import {
   previewClientCadenceChangeAsync,
   updateClientBillingScheduleAsync
 } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
 
 type CadenceChangeImpact = Awaited<ReturnType<typeof previewClientCadenceChangeAsync>>;
 
@@ -59,8 +60,8 @@ type AnchorDraft = {
 
 /** English fallback for a cycle name, shared by the picker and the copy below. */
 function cycleLabelFallback(cycle: BillingCycleType): string {
-  if (cycle === 'bi-weekly') return 'Bi-Weekly';
-  if (cycle === 'semi-annually') return 'Semi-Annually';
+  if (cycle === 'bi-weekly') return 'Bi-weekly';
+  if (cycle === 'semi-annually') return 'Semi-annually';
   return cycle.charAt(0).toUpperCase() + cycle.slice(1);
 }
 
@@ -78,8 +79,13 @@ function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft
   }
 }
 
-export function ClientBillingSchedule(props: { clientId: string }): React.JSX.Element {
+export function ClientBillingSchedule(props: {
+  clientId: string;
+  /** Preloaded by the billing-setup bundle; absent = fetch. */
+  initialConfig?: Awaited<ReturnType<typeof getClientBillingCycleAnchorAsync>>;
+}): React.JSX.Element {
   const { clientId } = props;
+  const initialConfigRef = React.useRef(props.initialConfig);
   const { t } = useTranslation('msp/clients');
 
   const [loading, setLoading] = useState(true);
@@ -194,7 +200,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const loadFromServer = async (): Promise<void> => {
     setLoading(true);
     try {
-      const config = await getClientBillingCycleAnchorAsync(clientId);
+      const config = await consumeInitial(initialConfigRef, () => getClientBillingCycleAnchorAsync(clientId));
 
       setBillingCycle(config.billingCycle);
       setCadenceContext(config.cadenceContext);
@@ -462,7 +468,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
               data-automation-id="client-billing-save-schedule"
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : loadingImpact
                 ? t('clientBillingSchedule.reviewing', { defaultValue: 'Checking impact...' })
                 : cadenceImpact
@@ -545,7 +551,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
           </div>
 
           <div className="space-y-2">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle Type' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
               options={billingCycleOptions}
@@ -623,11 +629,11 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
           )}
 
           <div className="space-y-2 border-t pt-3">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
-              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
-              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
+              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
+              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}

@@ -82,23 +82,17 @@ jobs:
           NEXT_PUBLIC_EDITION: enterprise
           USE_PREBUILT: 'true'
           # NODE_OPTIONS below is inherited by forked children, so each "Collecting
-          # page data" worker also gets a 14 GB heap allowance. Four of those on a
-          # 16 GB runner OOM'd the host — every failure of this job has died there.
-          # Dropping to 2 workers was not enough: 2 × 14 GB still overcommits the
-          # 16 GB runner, and the host was killed again during "Collecting page data
-          # using 2 workers" (abrupt "operation was canceled", no build error).
-          # Serialize to a single worker: 1 × 14 GB fits, so this phase can no longer
-          # OOM. Costs ~a few minutes of build time (page-data runs serially) — well
-          # within the 30 min job timeout.
+          # page data" worker gets the same heap allowance. More than one worker
+          # overcommits the 16 GB runner and the host kills the job, so serialize.
           NEXT_BUILD_CPUS: '1'
         run: |
           npx nx build-deps server --output-style=static
           # Override the 8 GB cap baked into server/package.json's build script;
           # the EE webpack build hits the heap limit on ubuntu-latest at 8 GB.
-          # 14 GB leaves ~2 GB headroom on the 16 GB runner for the OS and other processes.
-          # Only the compile phase (single process, ~11m) needs this much.
+          # The compile phase now peaks right around 14 GB and OOMs there on some
+          # runs. 18 GB relies on the swap file added above on the 16 GB runner.
           cd server
-          NODE_OPTIONS='--max-old-space-size=14336' NODE_ENV=production npx next build --webpack
+          NODE_OPTIONS='--max-old-space-size=18432' NODE_ENV=production npx next build --webpack
 
       - name: "Guard: legacy workflows shims removed"
         run: node scripts/guard-no-legacy-workflows-shims.mjs

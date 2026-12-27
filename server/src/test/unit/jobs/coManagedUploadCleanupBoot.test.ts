@@ -35,6 +35,7 @@ describe('co-managed upload cleanup is registered at boot', () => {
     const { coManagedUploadCleanupHandler, CO_MANAGED_UPLOAD_CLEANUP_JOB } = await import('@alga-psa/jobs/handlers/coManagedUploadCleanupHandler');
     registerServerMaintenanceJobs();
     registerServerMaintenanceJobs(); // idempotent
+    expect(mocks.register).toHaveBeenCalledWith('tenant-export-retention', expect.objectContaining({ scope: 'tenant', includeSuspended: true }));
     expect(mocks.register).toHaveBeenCalledWith(CO_MANAGED_UPLOAD_CLEANUP_JOB, expect.objectContaining({ scope: 'tenant', capability: 'co-managed' }));
     const filter = getJobCapabilityFilter();
     expect(filter).toBeTypeOf('function');

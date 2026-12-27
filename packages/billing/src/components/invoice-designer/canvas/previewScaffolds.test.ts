@@ -208,4 +208,17 @@ describe('previewScaffolds', () => {
     expect(preview.isPlaceholder).toBe(false);
     expect(preview.text).toBe('Billing Contact');
   });
+
+  it('writes its own placeholders in the language of the reader and leaves authored text alone', () => {
+    const t = (key: string) => `[${key}]`;
+    const field = (metadata: Record<string, unknown>) => createNode({ type: 'field', props: { name: 'Field', metadata } });
+
+    expect(resolveFieldPreviewScaffold(field({}), 'USD', undefined, t).text).toBe('[designer.canvas.sampleValue]');
+    expect(resolveFieldPreviewScaffold(field({ bindingKey: 'invoice.poNumber' }), 'USD', undefined, t).text)
+      .toBe('[designer.canvas.optionalValue]');
+    expect(resolveFieldPreviewScaffold(field({ previewValue: true }), 'USD', undefined, t).text).toBe('[designer.canvas.sampleYes]');
+    expect(resolveFieldPreviewScaffold(field({ previewValue: 'Yes' }), 'USD', undefined, t).text).toBe('Yes');
+    expect(resolveLabelPreviewScaffold(createNode({ type: 'label', props: { name: 'Label', metadata: {} } }), t).text)
+      .toBe('[designer.schema.panels.label-style.fields.text.placeholder]');
+  });
 });

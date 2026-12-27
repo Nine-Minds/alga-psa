@@ -4,11 +4,10 @@ import { Knex } from 'knex';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { Temporal } from '@js-temporal/polyfill';
 import { createTenantKnex, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
-import { ISO8601String, type ILateHourlyTimeNotice } from '@alga-psa/types';
+import { ISO8601String, type IInactiveLineWorkNotice, type ILateHourlyTimeNotice } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { whereLiveClientCadenceRecurringLine } from '@alga-psa/shared/billingClients/liveClientCadenceRecurringLine';
-import { paymentTermDays } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { resolveInvoiceProfileScope } from '../lib/billing/billingProfileInvoiceScope';
 import { resolveRecurringLineLandingProfile, type InvoiceProfileScope } from '@alga-psa/shared/billingClients/invoiceProfileScope';
 import { resolveInvoiceDueDate } from '../lib/billing/invoiceDueDate';
@@ -64,6 +63,7 @@ import {
 } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
 import { findLateApprovedHourlyTime } from '../lib/billing/lateHourlyTime';
+import { findUnbilledWorkOnInactiveLines } from '../lib/billing/inactiveLineWork';
 import {
     detectRecurringApprovalBlockers,
     detectRecurringApprovalWarnings,
@@ -421,6 +421,8 @@ async function fetchPersistedRecurringDueWorkDbRows(
         },
     });
     contractLineRowsQuery
+        // Deleting a draft reopens its periods, also when the line was deactivated meanwhile.
+        .where('cl.is_active', true)
         .where((builder) =>
             builder.whereNull('ct.is_system_managed_default').orWhere('ct.is_system_managed_default', false),
         )
@@ -2301,10 +2303,6 @@ export const getAvailableRecurringDueWork = withAuth(async (
     }
 });
 
-export async function getPaymentTermDays(paymentTerms: string): Promise<number> {
-    return paymentTermDays(paymentTerms);
-}
-
 /**
  * Due date for an invoice dated `invoiceDate`, from the effective payment terms
  * of `billingProfileId` — or of the client's default profile when no profile
@@ -2455,15 +2453,20 @@ export async function calculateChargeDetails(
 /**
  * Approved hourly time dated inside a service period an issued invoice already
  * closed: what will bill on the next invoice, and what is outside the lookback.
+ * Also the time and usage no invoice will read, because its contract line is inactive.
  */
 export const getLateApprovedHourlyTime = withAuth(async (
     user,
     { tenant },
     options: { clientId?: string } = {},
-): Promise<ILateHourlyTimeNotice[] | ActionPermissionError> => {
+): Promise<Array<ILateHourlyTimeNotice | IInactiveLineWorkNotice> | ActionPermissionError> => {
     if (!await hasPermission(user as any, 'billing', 'read')) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
-    return findLateApprovedHourlyTime(knex, tenant, { clientId: options?.clientId });
+    const scope = { clientId: options?.clientId };
+    return [
+        ...await findLateApprovedHourlyTime(knex, tenant, scope),
+        ...await findUnbilledWorkOnInactiveLines(knex, tenant, scope),
+    ];
 });

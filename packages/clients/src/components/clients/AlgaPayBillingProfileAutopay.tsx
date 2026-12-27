@@ -17,7 +17,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { currencyFractionDigits } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { toast } from 'react-hot-toast';
 import {
   getMspBillingProfileAlgaPaySettingsAction,

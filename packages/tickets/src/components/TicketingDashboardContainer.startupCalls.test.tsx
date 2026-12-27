@@ -226,6 +226,24 @@ describe('ticket list startup server actions', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('tells the view picker the search text the dashboard has typed', async () => {
+    render(
+      <TicketingDashboardContainer
+        consolidatedData={consolidatedData}
+        currentUser={currentUser}
+        initialFilters={INITIAL_FILTERS}
+        initialListViewCollection={collection()}
+      />,
+    );
+
+    await waitFor(() => expect(dashboardProps).not.toBeNull());
+    const renderPicker = dashboardProps?.renderListViewPicker as (searchText: string) => React.ReactElement<{
+      controller: { currentSearch: string };
+    }>;
+    expect(renderPicker(' printer ').props.controller.currentSearch).toBe('printer');
+    expect(renderPicker('').props.controller.currentSearch).toBe('');
+  });
+
   it('still loads the views and the preferences when the server supplies neither', async () => {
     render(
       <TicketingDashboardContainer

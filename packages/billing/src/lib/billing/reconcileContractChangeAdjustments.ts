@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients/clientTax';
 import { resolveContractLineChargeProfile } from './billingProfileLookup';
 import { inspectInvoiceEditable } from '../../services/invoiceAdjustmentEditability';
+import { lockTenantBilling } from './billingMutationLock';
 import { describeContractChange } from './contractChangeDescription';
 
 /**
@@ -34,6 +35,8 @@ export interface ContractChangeLedgerRow {
   adjustment_period_start: string;
   adjustment_period_end: string;
   mid_period_effective_date: string;
+  segment_end_date?: string | null;
+  segment_key?: string | null;
   previous_quantity: number;
   new_quantity: number;
   quantity_delta: number;
@@ -69,6 +72,37 @@ interface DraftWindow extends ContractChangeWindow {
 
 function table(conn: Knex | Knex.Transaction, tenant: string, name: string): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(name);
+}
+
+const LEGACY_ADJUSTMENTS_TABLE = 'contract_recurring_unit_adjustments';
+const SEGMENT_ADJUSTMENTS_TABLE = 'contract_recurring_unit_adjustment_segments';
+
+async function hasTableSafe(
+  conn: Knex | Knex.Transaction,
+  tableName: string,
+): Promise<boolean> {
+  if (!conn || typeof (conn as Knex).schema?.hasTable !== 'function') return false;
+  try {
+    return await (conn as Knex).schema.hasTable(tableName);
+  } catch {
+    return false;
+  }
+}
+
+function adjustmentTableForRow(
+  row: Pick<ContractChangeLedgerRow, 'segment_key'>,
+): typeof LEGACY_ADJUSTMENTS_TABLE | typeof SEGMENT_ADJUSTMENTS_TABLE {
+  return row.segment_key ? SEGMENT_ADJUSTMENTS_TABLE : LEGACY_ADJUSTMENTS_TABLE;
+}
+
+function orderLedgerRows(a: ContractChangeLedgerRow, b: ContractChangeLedgerRow): number {
+  const startA = dateOnly(a.adjustment_period_start);
+  const startB = dateOnly(b.adjustment_period_start);
+  if (startA !== startB) return startA < startB ? -1 : 1;
+  const midA = dateOnly(a.mid_period_effective_date);
+  const midB = dateOnly(b.mid_period_effective_date);
+  if (midA !== midB) return midA < midB ? -1 : 1;
+  return String(a.adjustment_id).localeCompare(String(b.adjustment_id));
 }
 
 export function contractAdjustmentDateOnly(value: unknown): string {
@@ -187,12 +221,28 @@ export async function resolveContractChangeAdjustmentTargets(params: {
     };
   }
 
-  const adjustments = params.adjustments ?? ((await table(conn, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant })
-    .whereIn('status', ['pending', 'settled'])
-    .whereIn('contract_line_id', lineIds)
-    .andWhere('amount_cents', '!=', 0)
-    .select('*')) as ContractChangeLedgerRow[]);
+  let adjustments: ContractChangeLedgerRow[];
+  if (params.adjustments) {
+    adjustments = params.adjustments;
+  } else {
+    const legacyRows = (await hasTableSafe(conn, LEGACY_ADJUSTMENTS_TABLE))
+      ? ((await table(conn, tenant, LEGACY_ADJUSTMENTS_TABLE)
+          .where({ tenant })
+          .whereIn('status', ['pending', 'settled'])
+          .whereIn('contract_line_id', lineIds)
+          .andWhere('amount_cents', '!=', 0)
+          .select('*')) as ContractChangeLedgerRow[])
+      : [];
+    const segmentRows = (await hasTableSafe(conn, SEGMENT_ADJUSTMENTS_TABLE))
+      ? ((await table(conn, tenant, SEGMENT_ADJUSTMENTS_TABLE)
+          .where({ tenant })
+          .whereIn('status', ['pending', 'settled'])
+          .whereIn('contract_line_id', lineIds)
+          .andWhere('amount_cents', '!=', 0)
+          .select('*')) as ContractChangeLedgerRow[])
+      : [];
+    adjustments = [...legacyRows, ...segmentRows].sort(orderLedgerRows);
+  }
   if (adjustments.length === 0) {
     return {
       adjustments: [],
@@ -257,6 +307,19 @@ export async function resolveContractChangeAdjustmentTargets(params: {
   }
   for (const row of assignmentRows) draftAssignments.get(row.invoice_id)?.add(row.client_contract_id);
 
+  // Previews run without releaseOrphanedContractAdjustments, so a settlement
+  // whose draft was deleted must resolve as pending here, as generation does.
+  const deletedInvoiceIds = new Set(adjustments
+    .filter((row) => row.status === 'settled' && row.settled_invoice_id)
+    .map((row) => row.settled_invoice_id as string));
+  if (deletedInvoiceIds.size > 0) {
+    const existingInvoices = (await table(conn, tenant, 'invoices')
+      .where({ tenant })
+      .whereIn('invoice_id', [...deletedInvoiceIds])
+      .select('invoice_id')) as Array<{ invoice_id: string }>;
+    for (const row of existingInvoices) deletedInvoiceIds.delete(row.invoice_id);
+  }
+
   const targetInvoiceIdByAdjustment = new Map<string, string | null>();
   const targetWindowStartByAdjustment = new Map<string, string>();
   const included: ContractChangeLedgerRow[] = [];
@@ -274,7 +337,8 @@ export async function resolveContractChangeAdjustmentTargets(params: {
       draft.end > dateOnly(adjustment.adjustment_period_start) &&
       (!adjustment.client_contract_id || draftAssignments.get(draft.invoice_id!)?.has(adjustment.client_contract_id)) &&
       includedLines.get(draft.invoice_id!)?.has(adjustment.contract_line_id);
-    if (adjustment.status === 'settled' && adjustment.settled_invoice_id) {
+    if (adjustment.status === 'settled' && adjustment.settled_invoice_id &&
+        !deletedInvoiceIds.has(adjustment.settled_invoice_id)) {
       const settledDraft = drafts.find((draft) => draft.invoice_id === adjustment.settled_invoice_id);
       if (settledDraft) {
         targetInvoiceIdByAdjustment.set(adjustment.adjustment_id, settledDraft.invoice_id);
@@ -285,7 +349,7 @@ export async function resolveContractChangeAdjustmentTargets(params: {
           included.push(adjustment);
         }
       } else {
-        // Settled on a finalized or now-missing invoice: not this window.
+        // Settled on a finalized or otherwise locked invoice: not this window.
         targetInvoiceIdByAdjustment.set(adjustment.adjustment_id, null);
         targetWindowStartByAdjustment.set(adjustment.adjustment_id, '');
       }
@@ -332,7 +396,9 @@ export async function resolveContractChangeChargesForWindow(params: {
   clientContractIds?: string[];
 }): Promise<ContractChangeLedgerRow[]> {
   try {
-    if (!(await params.conn.schema.hasTable('contract_recurring_unit_adjustments'))) return [];
+    const hasLegacy = await hasTableSafe(params.conn, LEGACY_ADJUSTMENTS_TABLE);
+    const hasSegments = await hasTableSafe(params.conn, SEGMENT_ADJUSTMENTS_TABLE);
+    if (!hasLegacy && !hasSegments) return [];
     const resolved = await resolveContractChangeAdjustmentTargets(params);
     return resolved.adjustments;
   } catch (error) {
@@ -399,6 +465,20 @@ async function resolveAdjustmentMetadata(
   };
 }
 
+/**
+ * Stable `invoice_charges.adjustment_source_id` for a ledger row.
+ * Legacy single-change adjustments (`segment_key IS NULL`) continue to use
+ * `revision_id` so existing draft invoices reconcile in place; multi-segment
+ * adjustments (`segment_key IS NOT NULL`) use `adjustment_id` so sibling
+ * dated segments sharing one next-boundary revision never collide on
+ * `idx_invoice_charges_adjustment_source`.
+ */
+export function adjustmentSourceIdForLedgerRow(
+  row: Pick<ContractChangeLedgerRow, 'adjustment_id' | 'revision_id' | 'segment_key'>,
+): string {
+  return row.segment_key ? String(row.adjustment_id) : String(row.revision_id);
+}
+
 function buildChargeValues(
   tenant: string,
   invoiceId: string,
@@ -415,6 +495,7 @@ function buildChargeValues(
 ): Record<string, unknown> {
   const netAmount = Math.round(Number(adjustment.amount_cents) || 0);
   const delta = Number(adjustment.quantity_delta) || 0;
+  const sourceId = adjustmentSourceIdForLedgerRow(adjustment);
   return {
     service_id: adjustment.service_id,
     client_contract_id: adjustment.client_contract_id ?? null,
@@ -433,7 +514,7 @@ function buildChargeValues(
     billing_profile_source: metadata.billing_profile_source,
     location_id: metadata.location_id,
     adjustment_source_kind: 'contract_change',
-    adjustment_source_id: adjustment.revision_id,
+    adjustment_source_id: sourceId,
     adjustment_source_revision: Number(adjustment.revision_version) || 1,
     adjustment_scope: 'service',
     adjustment_base_amount: Math.abs(delta) * Math.round(Number(adjustment.unit_rate_cents) || 0),
@@ -442,6 +523,9 @@ function buildChargeValues(
     adjustment_period_end: dateOnly(adjustment.adjustment_period_end),
     manual_line_metadata: JSON.stringify({
       adjustmentId: adjustment.adjustment_id,
+      revisionId: adjustment.revision_id,
+      segmentKey: adjustment.segment_key ?? null,
+      segmentEndDate: adjustment.segment_end_date ? dateOnly(adjustment.segment_end_date) : null,
       previousQuantity: Number(adjustment.previous_quantity),
       newQuantity: Number(adjustment.new_quantity),
       quantityDelta: delta,
@@ -464,10 +548,21 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
   trx: Knex.Transaction;
   tenant: string;
   invoiceId: string;
+  /**
+   * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+   * before locking invoice/adjustment rows (avoids redundant lock statements
+   * on hot paths like `invoice.generate`).
+   */
+  billingLockHeld?: boolean;
 }): Promise<ReconcileContractAdjustmentsResult> {
   const { trx, tenant, invoiceId } = params;
-  if (!(await trx.schema.hasTable('contract_recurring_unit_adjustments'))) {
+  const hasLegacy = await hasTableSafe(trx, LEGACY_ADJUSTMENTS_TABLE);
+  const hasSegments = await hasTableSafe(trx, SEGMENT_ADJUSTMENTS_TABLE);
+  if (!hasLegacy && !hasSegments) {
     return { changed: false, settledInvoiceId: null, amountCents: 0 };
+  }
+  if (!params.billingLockHeld && typeof trx.raw === 'function') {
+    await lockTenantBilling(trx, tenant);
   }
   const invoice = await loadEditableInvoice(trx, tenant, invoiceId);
   if (!invoice) return { changed: false, settledInvoiceId: null, amountCents: 0 };
@@ -476,13 +571,29 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
     await loadIncludedLinesByInvoice(trx, tenant, [invoiceId])
   ).get(invoiceId) ?? new Set<string>();
 
-  const ledgerRows = (await table(trx, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant })
-    .whereIn('status', ['pending', 'settled'])
-    .andWhere('amount_cents', '!=', 0)
-    .orderBy('adjustment_id')
-    .forUpdate()
-    .select('*')) as ContractChangeLedgerRow[];
+  const legacyRows = hasLegacy
+    ? ((await table(trx, tenant, LEGACY_ADJUSTMENTS_TABLE)
+        .where({ tenant })
+        .whereIn('status', ['pending', 'settled'])
+        .andWhere('amount_cents', '!=', 0)
+        .orderBy('adjustment_period_start', 'asc')
+        .orderBy('mid_period_effective_date', 'asc')
+        .orderBy('adjustment_id', 'asc')
+        .forUpdate()
+        .select('*')) as ContractChangeLedgerRow[])
+    : [];
+  const segmentRows = hasSegments
+    ? ((await table(trx, tenant, SEGMENT_ADJUSTMENTS_TABLE)
+        .where({ tenant })
+        .whereIn('status', ['pending', 'settled'])
+        .andWhere('amount_cents', '!=', 0)
+        .orderBy('adjustment_period_start', 'asc')
+        .orderBy('mid_period_effective_date', 'asc')
+        .orderBy('adjustment_id', 'asc')
+        .forUpdate()
+        .select('*')) as ContractChangeLedgerRow[])
+    : [];
+  const ledgerRows = [...legacyRows, ...segmentRows].sort(orderLedgerRows);
 
   const assignments = await table(trx, tenant, 'invoice_charges')
     .where({ tenant, invoice_id: invoiceId })
@@ -498,7 +609,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
         !includedLineIds.has(row.contract_line_id) ||
         dateOnly(row.adjustment_period_start) >= invoice.end ||
         (row.client_contract_id && !assignmentIds.has(row.client_contract_id))) {
-      await table(trx, tenant, 'contract_recurring_unit_adjustments')
+      await table(trx, tenant, adjustmentTableForRow(row))
         .where({ tenant, adjustment_id: row.adjustment_id, settled_invoice_id: invoiceId })
         .update({ status: 'pending', settled_invoice_id: null, settled_charge_id: null, settled_at: null });
       row.status = 'pending';
@@ -539,7 +650,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
     item_id: string;
     adjustment_source_id: string | null;
   }>;
-  const existingByRevision = new Map(
+  const existingBySourceId = new Map(
     existingRows.map((row) => [String(row.adjustment_source_id), row.item_id]),
   );
 
@@ -564,15 +675,16 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
       now,
     );
 
+    const rowTable = adjustmentTableForRow(row);
     let claimed = row.status === 'settled' && row.settled_invoice_id === invoiceId;
     if (!claimed) {
       // Compare-and-set: only the first transaction to flip the row from
       // pending (or its prior owner) to this invoice may materialize it.
-      const updated = await table(trx, tenant, 'contract_recurring_unit_adjustments')
+      const updated = await table(trx, tenant, rowTable)
         .where({ tenant, adjustment_id: row.adjustment_id })
         .whereIn('status', ['pending', 'settled'])
-        .where(function () {
-          this.where('settled_invoice_id', invoiceId).orWhereNull('settled_invoice_id');
+        .where((qb) => {
+          qb.where('settled_invoice_id', invoiceId).orWhereNull('settled_invoice_id');
         })
         .update({
           status: 'settled',
@@ -584,14 +696,15 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
       if (!claimed) continue;
     }
 
-    const existingItemId = existingByRevision.get(row.revision_id);
+    const sourceId = adjustmentSourceIdForLedgerRow(row);
+    const existingItemId = existingBySourceId.get(sourceId);
     let chargeId: string;
     if (existingItemId) {
       chargeId = existingItemId;
       await table(trx, tenant, 'invoice_charges')
         .where({ tenant, invoice_id: invoiceId, item_id: existingItemId })
         .update(values);
-      existingByRevision.delete(row.revision_id);
+      existingBySourceId.delete(sourceId);
     } else {
       chargeId = randomUUID();
       await table(trx, tenant, 'invoice_charges').insert({
@@ -601,7 +714,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
         ...values,
       });
     }
-    await table(trx, tenant, 'contract_recurring_unit_adjustments')
+    await table(trx, tenant, rowTable)
       .where({ tenant, adjustment_id: row.adjustment_id })
       .update({ settled_charge_id: chargeId, updated_at: now });
     adjustmentTotal += Math.round(Number(row.amount_cents) || 0);
@@ -609,7 +722,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
   }
 
   // Remove rows this invoice no longer owns.
-  for (const [, itemId] of existingByRevision) {
+  for (const [, itemId] of existingBySourceId) {
     await table(trx, tenant, 'invoice_charges')
       .where({ tenant, invoice_id: invoiceId, item_id: itemId, adjustment_source_kind: 'contract_change' })
       .delete();
@@ -632,14 +745,28 @@ export async function releaseOrphanedContractAdjustments(params: {
   tenant: string;
 }): Promise<void> {
   const { trx, tenant } = params;
-  if (!(await trx.schema.hasTable('contract_recurring_unit_adjustments'))) return;
-  const settled = (await table(trx, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant, status: 'settled' })
-    .whereNotNull('settled_invoice_id')
-    .select('adjustment_id', 'settled_invoice_id')) as Array<{
+  const candidateTables: Array<typeof LEGACY_ADJUSTMENTS_TABLE | typeof SEGMENT_ADJUSTMENTS_TABLE> = [];
+  if (await hasTableSafe(trx, LEGACY_ADJUSTMENTS_TABLE)) candidateTables.push(LEGACY_ADJUSTMENTS_TABLE);
+  if (await hasTableSafe(trx, SEGMENT_ADJUSTMENTS_TABLE)) candidateTables.push(SEGMENT_ADJUSTMENTS_TABLE);
+  if (candidateTables.length === 0) return;
+
+  const settled: Array<{
+    tableName: typeof LEGACY_ADJUSTMENTS_TABLE | typeof SEGMENT_ADJUSTMENTS_TABLE;
     adjustment_id: string;
     settled_invoice_id: string;
-  }>;
+  }> = [];
+  for (const tableName of candidateTables) {
+    const rows = (await table(trx, tenant, tableName)
+      .where({ tenant, status: 'settled' })
+      .whereNotNull('settled_invoice_id')
+      .select('adjustment_id', 'settled_invoice_id')) as Array<{
+      adjustment_id: string;
+      settled_invoice_id: string;
+    }>;
+    for (const row of rows) {
+      settled.push({ tableName, ...row });
+    }
+  }
   if (settled.length === 0) return;
   const invoiceIds = [...new Set(settled.map((row) => row.settled_invoice_id))];
   const invoices = (await table(trx, tenant, 'invoices')
@@ -649,7 +776,7 @@ export async function releaseOrphanedContractAdjustments(params: {
   const existing = new Set(invoices.map((row) => row.invoice_id));
   const orphaned = settled.filter((row) => !existing.has(row.settled_invoice_id));
   for (const row of orphaned) {
-    await table(trx, tenant, 'contract_recurring_unit_adjustments')
+    await table(trx, tenant, row.tableName)
       .where({ tenant, adjustment_id: row.adjustment_id, status: 'settled', settled_invoice_id: row.settled_invoice_id })
       .update({
         status: 'pending',

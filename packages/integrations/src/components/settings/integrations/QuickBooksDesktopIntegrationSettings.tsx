@@ -101,7 +101,7 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
       <div className="space-y-6" id="qbd-integration-no-permission">
         <Card>
           <CardHeader>
-            <CardTitle>{t('integrations.qbd.settings.title', { defaultValue: 'QuickBooks Desktop (IIF) Integration' })}</CardTitle>
+            <CardTitle>{t('integrations.qbd.settings.title', { defaultValue: 'QuickBooks Desktop (IIF) integration' })}</CardTitle>
             <CardDescription>
               {t('integrations.csv.settings.noPermissionDescription', { defaultValue: 'You do not have permission to view or configure accounting integrations.' })}
             </CardDescription>
@@ -139,12 +139,12 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
     {
       key: 'salesTaxPayableAccount',
       label: t('integrations.qbd.settings.fields.salesTaxPayableAccount', { defaultValue: 'Sales tax liability account' }),
-      help: t('integrations.qbd.settings.fields.salesTaxPayableAccountHelp', { defaultValue: 'The account the sales tax line posts to, unless the tax region\'s Tax Codes mapping names another.' })
+      help: t('integrations.qbd.settings.fields.salesTaxPayableAccountHelp', { defaultValue: 'The account the sales tax line posts to, unless the tax region\'s Tax codes mapping names another.' })
     },
     {
       key: 'defaultSalesTaxItem',
       label: t('integrations.qbd.settings.fields.defaultSalesTaxItem', { defaultValue: 'Default sales tax item' }),
-      help: t('integrations.qbd.settings.fields.defaultSalesTaxItemHelp', { defaultValue: 'Sales tax item or group for taxed invoices whose Tax Codes mapping does not name one.' })
+      help: t('integrations.qbd.settings.fields.defaultSalesTaxItemHelp', { defaultValue: 'Sales tax item or group for taxed invoices whose Tax codes mapping does not name one.' })
     }
   ];
 
@@ -176,7 +176,7 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Monitor className="h-5 w-5" />
-            {t('integrations.qbd.settings.title', { defaultValue: 'QuickBooks Desktop (IIF) Integration' })}
+            {t('integrations.qbd.settings.title', { defaultValue: 'QuickBooks Desktop (IIF) integration' })}
           </CardTitle>
           <CardDescription>
             {t('integrations.qbd.settings.description', { defaultValue: 'Export invoices as an IIF file for File → Utilities → Import → IIF Files in QuickBooks Desktop.' })}
@@ -194,7 +194,7 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
 
       <Card id="qbd-settings-card">
         <CardHeader>
-          <CardTitle>{t('integrations.qbd.settings.exportSettings.title', { defaultValue: 'IIF Export Settings' })}</CardTitle>
+          <CardTitle>{t('integrations.qbd.settings.exportSettings.title', { defaultValue: 'IIF export settings' })}</CardTitle>
           <CardDescription>
             {t('integrations.qbd.settings.exportSettings.description', { defaultValue: 'Enter the QuickBooks Desktop account and item names exactly as they appear in your Chart of Accounts and Item List.' })}
           </CardDescription>
@@ -286,7 +286,7 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
 
       <Card id="qbd-mapping-settings-card">
         <CardHeader>
-          <CardTitle>{t('integrations.qbd.settings.mappings.title', { defaultValue: 'QuickBooks Mappings' })}</CardTitle>
+          <CardTitle>{t('integrations.qbd.settings.mappings.title', { defaultValue: 'QuickBooks mappings' })}</CardTitle>
           <CardDescription>
             {t('integrations.qbd.settings.mappings.description', { defaultValue: 'Map Alga clients, services, discounts, tax codes, and payment terms to the names in your QuickBooks Desktop company file. Every service and discount needs a Desktop item; unmapped payment terms are left blank.' })}
           </CardDescription>
@@ -308,7 +308,7 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            {t('integrations.csv.settings.exports.title', { defaultValue: 'Accounting Exports' })}
+            {t('integrations.csv.settings.exports.title', { defaultValue: 'Accounting exports' })}
           </CardTitle>
           <CardDescription>
             {t('integrations.qbd.settings.exports.description', { defaultValue: 'Create a QuickBooks Desktop export batch and execute it, then download the IIF file from the batch details.' })}
@@ -318,7 +318,7 @@ const QuickBooksDesktopIntegrationSettings: React.FC = () => {
           <CardFooter className="justify-end">
             <Button id="qbd-open-accounting-exports" asChild size="lg">
               <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
-                {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting Exports' })}
+                {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                 <ExternalLink className="h-4 w-4 opacity-90" />
               </Link>
             </Button>

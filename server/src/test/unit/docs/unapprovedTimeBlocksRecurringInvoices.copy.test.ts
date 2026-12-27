@@ -20,8 +20,8 @@ describe('unapproved recurring windows copy contract', () => {
     expect(runbook).toContain('The whole invoice window is blocked until the billable time is approved');
     expect(runbook).toContain('Blocked until approval: 3 unapproved entries.');
 
-    expect(automaticInvoicesSource).toContain('Needs Approval');
+    expect(automaticInvoicesSource).toContain('Needs approval');
     expect(automaticInvoicesSource).toContain('The entire invoice window is blocked until approvals are complete.');
-    expect(automaticInvoicesSource).toContain('Review Approvals');
+    expect(automaticInvoicesSource).toContain('Review approvals');
   });
 });

@@ -36,6 +36,7 @@ import { hasBundleFixedService, isUnitFixedService } from '../lib/fixedServiceBa
 import { normalizeContractLineDate, validateContractLineWindow } from '../lib/billing/contractLineWindow';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -130,8 +131,10 @@ export function assertNonNegativeRate(value: number | string | null | undefined,
 /** Per-contract overrides applied while copying a preset into a contract line. */
 export type ContractLinePresetCopyOverrides = {
     divergent_frequency_resolution?: DivergentFrequencyResolution;
+    /** Name of the new line; the preset's name when absent. */
+    contract_line_name?: string;
     base_rate?: number | null;
-    services?: Record<string, { custom_rate?: number }>;
+    services?: Record<string, { custom_rate?: number; quantity?: number }>;
     minimum_billable_time?: number;
     round_up_to_nearest?: number;
     cadence_owner?: CadenceOwner;
@@ -163,6 +166,7 @@ export async function copyPresetToContractLineInTransaction(
      */
     analyticsSink?: ContractLineCopiedAnalytics[],
 ): Promise<string> {
+    await lockTenantBilling(trx, tenantId);
     await assertContractClientScope(trx, tenantId, user, contractId);
     // Recurring rates come from overrides, preset services and the preset
     // fixed config; reject a negative value at any of those sources.
@@ -229,7 +233,7 @@ export async function copyPresetToContractLineInTransaction(
             : DEFAULT_HOURLY_MINUTES;
 
     const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
-        contract_line_name: preset.preset_name,
+        contract_line_name: overrides?.contract_line_name ?? preset.preset_name,
         contract_line_type: preset.contract_line_type,
         billing_frequency: copiedCadence.billing_frequency ?? preset.billing_frequency,
         billing_timing: recurringAuthoringPolicy.billingTiming,
@@ -321,7 +325,7 @@ export async function copyPresetToContractLineInTransaction(
                     : serviceOverride?.custom_rate ?? presetService.custom_rate ?? undefined,
                 quantity: configurationType === 'Usage'
                     ? undefined
-                    : presetService.quantity ?? 1,
+                    : serviceOverride?.quantity ?? presetService.quantity ?? 1,
                 instance_name: undefined,
                 tenant: tenantId
             };

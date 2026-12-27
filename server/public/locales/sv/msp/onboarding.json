@@ -9,8 +9,6 @@
       "invite": "Bjud in",
       "next": "Nästa",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "skip": "Hoppa över",
       "submit": "Skicka in"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Slutför konfigurationen",
-      "saving": "Sparar…",
       "completing": "Slutför konfigurationen…"
     },
     "shell": {
@@ -396,6 +393,17 @@
     },
     "footer": {
       "note": "Alla fält på den här sidan måste fyllas i för att fortsätta."
+    },
+    "validation": {
+      "email": {
+        "required": "E-postadress krävs",
+        "spacesOnly": "E-postadressen får inte enbart innehålla blanksteg",
+        "noEmoji": "E-postadressen får inte innehålla emojier",
+        "invalid": "Ange en giltig e-postadress",
+        "permanentBusiness": "Använd en permanent e-postadress för företaget",
+        "business": "Ange en giltig e-postadress för företaget",
+        "domain": "Ange en giltig e-postdomän"
+      }
     }
   },
   "teamMembersStep": {
@@ -442,8 +450,6 @@
       "createdBadge": "Skapad",
       "invitedBadge": "Inbjuden",
       "actions": {
-        "saving": "Sparar…",
-        "save": "Spara",
         "sending": "Skickar…",
         "sendInvite": "Skicka inbjudan"
       }

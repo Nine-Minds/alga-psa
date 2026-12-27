@@ -19,7 +19,8 @@
  *   { kind: 'probe' }                              load the connectors and say so
  *   { kind: 'connector', connector, inputDir, outputPath, namespace }
  *   { kind: 'spreadsheet', inputPath, outputPath, workDir, namespace, entityType,
- *     sourceSystem, defaultCurrency }
+ *     sourceSystem, defaultCurrency, mapping }   mapping: what the user confirmed; else the headers decide
+ *   { kind: 'seal', staged, attachments, outputPath }  an Alga export whose rows are written
  *   { kind: 'validate', packagePath }              an already-built .amp package
  *
  * One message is posted, always: `{ ok: true, result }` or
@@ -63,10 +64,13 @@ async function runConnector(task) {
       ? connectors.mspManagerODataConnector
       : task.connector === 'snipeit'
         ? connectors.snipeItConnector
-        : null;
+        : task.connector === 'halopsa-rest'
+          ? connectors.haloPsaConnector
+          : null;
   if (!connector) throw new Error(`No connector named ${String(task.connector)}`);
   const produced = await connector.produce({
     inputDir: task.inputDir,
+    excludeRecordTypes: task.excludeRecordTypes,
     outputPath: task.outputPath,
     namespace: task.namespace,
     ...(task.defaultCurrency ? { defaultCurrency: task.defaultCurrency } : {}),
@@ -76,7 +80,7 @@ async function runConnector(task) {
 
 async function runSpreadsheet(task) {
   const { convertSpreadsheets, inferSpreadsheetMapping } = await import('@alga-psa/migration-connectors/csv');
-  const mapping = await inferSpreadsheetMapping(task.inputPath, task.entityType);
+  const mapping = task.mapping ?? await inferSpreadsheetMapping(task.inputPath, task.entityType);
   if (Object.keys(mapping).length === 0) {
     const error = new Error('No recognized headers in the uploaded spreadsheet');
     error.code = 'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS';
@@ -139,6 +143,12 @@ async function run() {
       packagePath = task.outputPath;
     } else if (task.kind === 'spreadsheet') {
       ({ conversionDiagnostics, conversionDiagnosticCount } = await runSpreadsheet(task));
+      packagePath = task.outputPath;
+    } else if (task.kind === 'seal') {
+      // Hashing, compressing attachments and packing hold the loop as long as a
+      // conversion does, so an export's package is finished here as well.
+      const { AmpPackageBuilder } = await import('@alga-psa/migration-sdk');
+      AmpPackageBuilder.attach(task.outputPath, task.staged).finalize(task.attachments);
       packagePath = task.outputPath;
     } else if (task.kind !== 'validate') {
       throw new Error(`Unknown conversion task ${String(task.kind)}`);

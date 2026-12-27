@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Adicionar",
-      "cancel": "Cancelar",
       "configure": "Configurar",
       "delete": "Excluir",
       "edit": "Editar",
       "openMenu": "Abrir menu",
       "remove": "Remover",
-      "reset": "Reiniciar",
-      "save": "Salvar",
-      "saveChanges": "Salvar alterações",
-      "saveChangesDirty": "Salvar alterações *",
-      "saving": "Salvando..."
+      "reset": "Reiniciar"
     },
     "errors": {
       "errorWithMessage": "Erro: {{message}}"
@@ -62,7 +57,7 @@
         "invoiceLineDescriptionLabel": "Descrição da linha da fatura",
         "invoiceLineDescriptionPlaceholder": "por exemplo Manutenção mensal do sistema telefônico conforme o contrato de 2019",
         "nameLabel": "Nome da linha de contrato *",
-        "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro",
+        "namePlaceholder": "por exemplo Suporte gerenciado - Ouro",
         "invoiceLineSubtitleLabel": "Subtítulo da linha da fatura",
         "invoiceLineSubtitlePlaceholder": "p. ex. Endpoints gerenciados e backup",
         "invoiceLineSubtitleHelp": "Mostrado como uma segunda linha esmaecida sob o título quando esta linha fixa aparece em uma fatura."
@@ -75,7 +70,7 @@
         "invalidContractLineTypeOrNotFound": "Tipo de linha de contrato inválido ou linha de contrato não encontrada."
       },
       "services": {
-        "associatedCardTitle": "Serviços Associados"
+        "associatedCardTitle": "Serviços associados"
       },
       "settings": {
         "adjustForPartialPeriodsHelp": "Ative esta opção quando a taxa recorrente for escalada para a parte coberta de um período de serviço se o contrato começar ou terminar dentro desse período.",
@@ -85,11 +80,11 @@
         "billingCycleAlignment": {
           "options": {
             "end": "Fim do ciclo de faturamento",
-            "prorated": "Cobertura Proporcional",
+            "prorated": "Cobertura proporcional",
             "start": "Início do ciclo de faturamento"
           }
         },
-        "billingCycleAlignmentLabel": "Alinhamento do Ciclo de Faturamento",
+        "billingCycleAlignmentLabel": "Alinhamento do ciclo de faturamento",
         "billingCycleAlignmentPlaceholder": "Selecione o alinhamento",
         "description": "Defina a taxa básica recorrente e se a cobertura de período parcial deve ajustar o encargo. As alocações de serviço podem ser ajustadas quando a linha estiver ativa.",
         "heading": "Configurações de taxas fixas"
@@ -204,8 +199,8 @@
         "firstTierStartsAtZero": "O primeiro nível deve começar em 0.",
         "minimumUsageNonNegative": "O uso mínimo não pode ser negativo.",
         "onlyLastTierUnlimited": "Apenas o último nível pode ter um limite superior ilimitado.",
-        "tierGap": "Lacuna detectada entre o Nível {{tier1}} e o Nível {{tier2}}.",
-        "tierOverlap": "O Nível {{tier1}} se sobrepõe ao Nível {{tier2}}.",
+        "tierGap": "Lacuna detectada entre o nível {{tier1}} e o nível {{tier2}}.",
+        "tierOverlap": "O nível {{tier1}} se sobrepõe ao nível {{tier2}}.",
         "tierRatesNonNegative": "As taxas de nível não podem ser negativas.",
         "tiersRequiredWhenTieredOn": "Pelo menos um nível é necessário quando o preço em níveis está ativado.",
         "tierUpperBound": "Camada {{tier}}: O limite superior deve ser >= limite inferior.",
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Cancelar",
       "createPreset": "Criar predefinição de linha de contrato",
-      "saving": "Salvando...",
       "updatePreset": "Atualizar predefinição de linha de contrato"
     },
     "basics": {
@@ -234,13 +228,13 @@
       "description": "Crie um modelo reutilizável que possa ser adicionado rapidamente a contratos ou modelos de contrato. Defina o modelo de cobrança, os serviços e as taxas padrão que serão copiadas quando esta predefinição for usada.",
       "heading": "Noções básicas de predefinições de linha de contrato",
       "nameLabel": "Nome predefinido da linha de contrato *",
-      "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro"
+      "namePlaceholder": "por exemplo Suporte gerenciado - Ouro"
     },
     "billingModel": {
       "cards": {
         "fixed": {
           "description": "Cobrar um valor fixo a cada período de faturamento.",
-          "title": "Taxa Fixa"
+          "title": "Taxa fixa"
         },
         "hourly": {
           "description": "Faturar com base em entradas de tempo aprovadas e sobreposições horárias.",
@@ -278,7 +272,7 @@
       "heading": "Serviços de taxa fixa",
       "itemLabel": "Item {{index}}",
       "selectItemPlaceholder": "Selecione um item",
-      "servicesAndProducts": "Serviços e Produtos",
+      "servicesAndProducts": "Serviços e produtos",
       "recurringQuantity": "Quantidade recorrente",
       "unitRateOptional": "Opcional. Deixe a tarifa unitária vazia para usar o preço de catálogo do serviço na moeda do cliente quando uma linha for criada a partir desta predefinição.",
       "alertUnits": "Para faturar um serviço por posto ou unidade, escolha para ele o preço por quantidade recorrente: é faturado quantidade × tarifa unitária em cada período e não faz parte da tarifa base."
@@ -287,7 +281,7 @@
       "addHourlyService": "Adicionar serviço por hora",
       "alertBody": "Esses serviços são cobrados com base no tempo real monitorado. Cada entrada de tempo será multiplicada pela taxa horária para calcular o valor da fatura.",
       "alertTitle": "O que são serviços por hora?",
-      "description": "Configure serviços cobrados com base no tempo monitorado. Perfeito para trabalhos de T&M (Tempo e Materiais).",
+      "description": "Configure serviços cobrados com base no tempo monitorado. Perfeito para trabalhos de T&M (tempo e materiais).",
       "emptyState": "Nenhum serviço por hora adicionado ainda. Clique em \"Adicionar serviço por hora\" acima para começar.",
       "enterHourlyRate": "Insira a taxa horária",
       "heading": "Serviços por hora",
@@ -324,7 +318,7 @@
       "serviceLabel": "Serviço {{index}}",
       "servicesHeading": "Serviços baseados em uso",
       "unitOfMeasureHelp": "por exemplo, GB, chamada de API, transação",
-      "unitOfMeasureLabel": "Unidade de Medida",
+      "unitOfMeasureLabel": "Unidade de medida",
       "unitOfMeasurePlaceholder": "por exemplo, GB, chamada de API, usuário"
     },
     "validation": {
@@ -448,7 +442,7 @@
         "defaultRatePerUnit": "Taxa padrão por unidade",
         "enableTieredPricing": "Habilitar preços diferenciados para {{serviceName}}",
         "minimumUsage": "Uso mínimo",
-        "unitOfMeasure": "Unidade de Medida"
+        "unitOfMeasure": "Unidade de medida"
       },
       "placeholders": {
         "minimumUsage": "0",
@@ -487,7 +481,7 @@
       "failedToValidateDeletion": "Falha ao validar a exclusão. Por favor, tente novamente.",
       "unknownErrorFetchingServiceTypes": "Ocorreu um erro desconhecido ao buscar tipos de serviço"
     },
-    "heading": "Linhas de Contrato",
+    "heading": "Linhas de contrato",
     "planServices": {
       "actions": {
         "addService": "Adicionar serviço"
@@ -497,7 +491,7 @@
         "customRate": "Taxa personalizada",
         "quantity": "Quantidade",
         "serviceName": "Nome do serviço",
-        "unitOfMeasure": "Unidade de Medida"
+        "unitOfMeasure": "Unidade de medida"
       },
       "emptyStateSelectContractLine": "Selecione uma linha de contrato para gerenciar seus serviços",
       "heading": "Planejar serviços",
@@ -543,7 +537,7 @@
         "description": "Dê um nome à predefinição da linha de contrato e escolha como ela deverá ser cobrada por padrão.",
         "heading": "Noções básicas de predefinições de linha de contrato",
         "nameLabel": "Nome predefinido da linha de contrato *",
-        "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro"
+        "namePlaceholder": "por exemplo Suporte gerenciado - Ouro"
       },
       "cardTitle": "Editar predefinição de linha de contrato: {{name}} (fixo)",
       "errors": {
@@ -553,7 +547,7 @@
         "invalidContractLinePresetTypeOrNotFound": "Tipo de predefinição de linha de contrato inválido ou predefinição de linha de contrato não encontrada."
       },
       "services": {
-        "associatedCardTitle": "Serviços Associados"
+        "associatedCardTitle": "Serviços associados"
       },
       "settings": {
         "adjustForPartialPeriodsHelp": "Ative esta opção quando a taxa recorrente for escalada para a parte coberta de um período de serviço se o contrato começar ou terminar dentro desse período.",
@@ -563,11 +557,11 @@
         "billingCycleAlignment": {
           "options": {
             "end": "Fim do ciclo de faturamento",
-            "prorated": "Cobertura Proporcional",
+            "prorated": "Cobertura proporcional",
             "start": "Início do ciclo de faturamento"
           }
         },
-        "billingCycleAlignmentLabel": "Alinhamento do Ciclo de Faturamento",
+        "billingCycleAlignmentLabel": "Alinhamento do ciclo de faturamento",
         "billingCycleAlignmentPlaceholder": "Selecione o alinhamento",
         "billingTiming": {
           "options": {
@@ -669,8 +663,8 @@
         "firstTierStartsAtZero": "O primeiro nível deve começar em 0.",
         "minimumUsageNonNegative": "O uso mínimo não pode ser negativo.",
         "onlyLastTierUnlimited": "Apenas o último nível pode ter um limite superior ilimitado.",
-        "tierGap": "Lacuna detectada entre o Nível {{tier1}} e o Nível {{tier2}}.",
-        "tierOverlap": "O Nível {{tier1}} se sobrepõe ao Nível {{tier2}}.",
+        "tierGap": "Lacuna detectada entre o nível {{tier1}} e o nível {{tier2}}.",
+        "tierOverlap": "O nível {{tier1}} se sobrepõe ao nível {{tier2}}.",
         "tierRatesNonNegative": "As taxas de nível não podem ser negativas.",
         "tiersRequiredWhenTieredOn": "Pelo menos um nível é necessário quando o preço em níveis está ativado.",
         "tierUpperBound": "Camada {{tier}}: O limite superior deve ser >= limite inferior.",
@@ -681,7 +675,7 @@
   "router": {
     "contractLine": {
       "loadFailed": "Falha ao carregar detalhes da linha de contrato.",
-      "loading": "Carregando Linha de Contrato...",
+      "loading": "Carregando linha de contrato...",
       "notFound": "Linha de contrato com ID {{id}} não encontrada.",
       "unsupportedType": "Tipo de linha de contrato desconhecido ou sem suporte: {{type}}"
     },
@@ -702,10 +696,13 @@
         "defaultConfigType": "Padrão",
         "standard": "Padrão",
         "custom": "Personalizado",
-        "unreviewed": "Não revisto"
+        "unreviewed": "Não revisto",
+        "fixed": "Fixo",
+        "hourly": "Por hora",
+        "usage": "Por uso"
       },
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       },
@@ -717,7 +714,7 @@
         "quantity": "Quantidade",
         "serviceName": "Nome do serviço",
         "serviceType": "Tipo de serviço",
-        "unitOfMeasure": "Unidade de Medida"
+        "unitOfMeasure": "Unidade de medida"
       },
       "emptyState": "Nenhum serviço atualmente associado a esta linha de contrato.",
       "errors": {
@@ -742,7 +739,7 @@
       "addServicesHeading": "Adicionar serviços à predefinição de linha de contrato",
       "allServicesAssociated": "Todos os serviços horários disponíveis já estão associados a esta predefinição.",
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       },
@@ -773,7 +770,7 @@
       "addServicesHeading": "Adicionar serviços à predefinição de linha de contrato",
       "allServicesAssociated": "Todos os serviços baseados em uso disponíveis já estão associados a esta predefinição.",
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       },
@@ -785,7 +782,7 @@
         "failedToSaveServices": "Falha ao salvar serviços"
       },
       "loadingServices": "Carregando serviços...",
-      "ratePerUnitLabel": "Taxa por Unidade:",
+      "ratePerUnitLabel": "Taxa por unidade:",
       "recommendBucketLabel": "Recomendar balde de consumo",
       "serviceMetadata": "Tipo de serviço: {{type}} | Método: {{method}}",
       "serviceToAddMetadata": "Tipo de serviço: {{type}} | Método: {{method}} | Taxa padrão: {{rate}} | Unidade: {{unit}}",

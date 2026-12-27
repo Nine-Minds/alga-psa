@@ -56,6 +56,7 @@ export {
   QUOTE_DECISION_MSP_NOTIFICATION_JOB,
   type QuoteDecisionMspNotificationJobData,
 } from './quoteDecisionNotificationJob';
+export { generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from './quoteLineImageService';
 export { loadQuoteAcceptance, type QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
 export {
   buildQuoteConversionPreview,
@@ -71,6 +72,8 @@ export {
 export {
   ContractLineServiceConfigurationService,
   MidPeriodTrueUpError,
+  RecurringUnitRevisionError,
+  isRecurringUnitRevisionError,
   type MidPeriodTrueUpRequest,
   type UpdateConfigurationResult,
 } from './contractLineServiceConfigurationService';
@@ -188,6 +191,8 @@ export {
 export {
   computePublicQuoteFingerprint,
   fingerprintPublicQuoteView,
+  loadPublicQuoteContent,
+  loadPublicQuoteImages,
   loadPublicQuoteView,
   projectPublicQuote,
   projectPublicQuoteItems,
@@ -196,6 +201,7 @@ export {
   PUBLIC_QUOTE_FIELDS,
   PUBLIC_QUOTE_ITEM_FIELDS,
   type PublicQuote,
+  type PublicQuoteContent,
   type PublicQuoteItem,
   type PublicQuoteLocation,
   type PublicQuoteView,
@@ -254,3 +260,6 @@ export {
   buildCheckoutAcceptanceReceiptHtml,
   type StoreReceiptResult,
 } from './checkoutAcceptanceReceiptService';
+
+// Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
+export * from './orderedQuoteImport';

@@ -1,12 +1,15 @@
-import type {
-  EntraClientTenantMappingRow,
-  EntraContactLinkRow,
-  EntraContactReconciliationQueueRow,
-  EntraManagedTenantRow,
-  EntraPartnerConnectionRow,
-  EntraSyncRunRow,
-  EntraSyncRunTenantRow,
-  EntraSyncSettingsRow,
+import {
+  ENTRA_MAPPING_PARTITION_CRITERIA_VERSION,
+  type EntraClientTenantMappingRow,
+  type EntraContactLinkRow,
+  type EntraContactReconciliationQueueRow,
+  type EntraManagedTenantRow,
+  type EntraMappingPartitionCriteria,
+  type EntraMappingPartitionCriteriaInput,
+  type EntraPartnerConnectionRow,
+  type EntraSyncRunRow,
+  type EntraSyncRunTenantRow,
+  type EntraSyncSettingsRow,
 } from '../../../interfaces/entra.interfaces';
 
 type DbRow = Record<string, unknown>;
@@ -42,6 +45,184 @@ const toBooleanValue = (value: unknown, field: string): boolean => {
   if (value === 0 || value === '0' || value === 'false') return false;
   throw new Error(`Expected ${field} to be a boolean`);
 };
+
+export const toNullableBooleanValue = (value: unknown, field: string): boolean | null => {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'boolean') return value;
+  if (value === 1 || value === '1' || value === 'true') return true;
+  if (value === 0 || value === '0' || value === 'false') return false;
+  throw new Error(`Expected ${field} to be a boolean or null`);
+};
+
+const toPositiveIntegerValue = (
+  value: unknown,
+  field: string,
+  defaultWhenUndefined?: number
+): number => {
+  if (value === undefined && defaultWhenUndefined !== undefined) {
+    return defaultWhenUndefined;
+  }
+  if (typeof value === 'number') {
+    if (Number.isSafeInteger(value) && value >= 1) {
+      return value;
+    }
+    throw new Error(`Expected ${field} to be a positive integer (>= 1)`);
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^[1-9]\d*$/.test(trimmed)) {
+      const parsed = Number(trimmed);
+      if (Number.isSafeInteger(parsed) && parsed >= 1) {
+        return parsed;
+      }
+    }
+    throw new Error(`Expected ${field} to be a positive integer (>= 1)`);
+  }
+  throw new Error(`Expected ${field} to be a positive integer (>= 1)`);
+};
+
+const PARTITION_CRITERIA_ALLOWED_KEYS = new Set([
+  'version',
+  'groupIds',
+  'emailDomains',
+  'upnSuffixes',
+  'departments',
+  'companyNames',
+]);
+
+const WHOLE_DOMAIN_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+const normalizeStringList = (
+  value: unknown,
+  field: string,
+  options: { lowercase: boolean; domain?: boolean }
+): string[] => {
+  if (value === undefined) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error(`Expected partition_criteria.${field} to be an array of strings`);
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (let index = 0; index < value.length; index += 1) {
+    const entry = value[index];
+    if (typeof entry !== 'string') {
+      throw new Error(
+        `Expected partition_criteria.${field}[${index}] to be a non-empty string`
+      );
+    }
+
+    const trimmed = entry.trim();
+    if (trimmed.length === 0) {
+      throw new Error(
+        `Expected partition_criteria.${field}[${index}] to be a non-empty string`
+      );
+    }
+
+    const canonical = options.lowercase ? trimmed.toLowerCase() : trimmed;
+    if (options.domain && !WHOLE_DOMAIN_PATTERN.test(canonical)) {
+      throw new Error(
+        `Invalid domain in partition_criteria.${field}[${index}]: "${entry}" must be a whole domain without "@" or wildcards`
+      );
+    }
+
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      normalized.push(canonical);
+    }
+  }
+
+  return normalized;
+};
+
+const parsePartitionCriteriaObject = (
+  raw: Record<string, unknown>
+): EntraMappingPartitionCriteria => {
+  const unknownKeys = Object.keys(raw).filter(
+    (key) => !PARTITION_CRITERIA_ALLOWED_KEYS.has(key)
+  );
+  if (unknownKeys.length > 0) {
+    throw new Error(
+      `Unsupported partition_criteria field(s): ${unknownKeys.join(', ')}`
+    );
+  }
+
+  if (raw.version !== ENTRA_MAPPING_PARTITION_CRITERIA_VERSION) {
+    throw new Error(
+      `Unsupported partition_criteria version: expected ${ENTRA_MAPPING_PARTITION_CRITERIA_VERSION}, received ${String(raw.version)}`
+    );
+  }
+
+  return {
+    version: ENTRA_MAPPING_PARTITION_CRITERIA_VERSION,
+    groupIds: normalizeStringList(raw.groupIds, 'groupIds', { lowercase: false }),
+    emailDomains: normalizeStringList(raw.emailDomains, 'emailDomains', {
+      lowercase: true,
+      domain: true,
+    }),
+    upnSuffixes: normalizeStringList(raw.upnSuffixes, 'upnSuffixes', {
+      lowercase: true,
+      domain: true,
+    }),
+    departments: normalizeStringList(raw.departments, 'departments', {
+      lowercase: true,
+    }),
+    companyNames: normalizeStringList(raw.companyNames, 'companyNames', {
+      lowercase: true,
+    }),
+  };
+};
+
+export function decodeEntraMappingPartitionCriteria(
+  value: unknown
+): EntraMappingPartitionCriteria | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+
+  let candidate: unknown = value;
+  if (typeof value === 'string') {
+    try {
+      candidate = JSON.parse(value);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Invalid partition_criteria JSON: ${detail}`);
+    }
+  }
+
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    throw new Error('Expected partition_criteria to be a plain object or null');
+  }
+
+  return parsePartitionCriteriaObject(candidate as Record<string, unknown>);
+}
+
+export function normalizeEntraMappingPartitionCriteria(
+  value: EntraMappingPartitionCriteria | EntraMappingPartitionCriteriaInput | null | undefined
+): EntraMappingPartitionCriteria | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Expected partition_criteria to be a plain object or null');
+  }
+  return parsePartitionCriteriaObject(value as unknown as Record<string, unknown>);
+}
+
+/**
+ * Validates and normalizes partition criteria into the canonical JSON string
+ * for Knex JSONB writes, or `null` for an unpartitioned legacy single-client row.
+ */
+export function encodeEntraMappingPartitionCriteria(
+  value: EntraMappingPartitionCriteria | EntraMappingPartitionCriteriaInput | null | undefined
+): string | null {
+  const normalized = normalizeEntraMappingPartitionCriteria(value);
+  return normalized ? JSON.stringify(normalized) : null;
+}
 
 const toObjectValue = (value: unknown): Record<string, unknown> => {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -109,6 +290,9 @@ export function mapEntraClientTenantMappingRow(row: DbRow): EntraClientTenantMap
     provisioningModeRaw === 'workflow_managed'
       ? provisioningModeRaw
       : 'inherit';
+  const membershipModeRaw = toNullableStringValue(row.client_portal_entitlement_membership_mode);
+  const clientPortalEntitlementMembershipMode: 'direct' | 'transitive' =
+    membershipModeRaw === 'direct' ? 'direct' : 'transitive';
   return {
     tenant: toStringValue(row.tenant, 'tenant'),
     mapping_id: toStringValue(row.mapping_id, 'mapping_id'),
@@ -116,9 +300,15 @@ export function mapEntraClientTenantMappingRow(row: DbRow): EntraClientTenantMap
     client_id: toNullableStringValue(row.client_id),
     mapping_state: toStringValue(row.mapping_state, 'mapping_state') as EntraClientTenantMappingRow['mapping_state'],
     confidence_score: toNullableNumberValue(row.confidence_score),
+    partition_criteria: decodeEntraMappingPartitionCriteria(row.partition_criteria),
+    deactivate_excluded_contacts: toNullableBooleanValue(
+      row.deactivate_excluded_contacts,
+      'deactivate_excluded_contacts'
+    ),
+    revision: toPositiveIntegerValue(row.revision, 'revision', 1),
     client_portal_entra_provisioning_mode: clientPortalEntraProvisioningMode,
     client_portal_entitlement_group_id: toNullableStringValue(row.client_portal_entitlement_group_id),
-    client_portal_entitlement_membership_mode: 'transitive',
+    client_portal_entitlement_membership_mode: clientPortalEntitlementMembershipMode,
     client_portal_default_role_name: toNullableStringValue(row.client_portal_default_role_name),
     client_portal_workflow_target: toNullableStringValue(row.client_portal_workflow_target),
     client_portal_workflow_config: toNullableObjectValue(row.client_portal_workflow_config),

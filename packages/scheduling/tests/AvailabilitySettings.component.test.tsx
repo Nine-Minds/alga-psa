@@ -336,7 +336,7 @@ describe('AvailabilitySettings rendered regressions', () => {
     fireEvent.change(await screen.findByTestId('day-3-end-time'), { target: { value: '16:30' } });
     fireEvent.click(screen.getByTestId('save-user-hours'));
 
-    expect(await screen.findByText('Saving...')).toBeInTheDocument();
+    expect(await screen.findByText('common:actions.saving')).toBeInTheDocument();
     expect(screen.getByTestId('save-user-hours')).toBeDisabled();
     expect(screen.getByTestId('user-hours-selector')).toBeDisabled();
     expect(screen.getByTestId('team-selector')).toBeDisabled();

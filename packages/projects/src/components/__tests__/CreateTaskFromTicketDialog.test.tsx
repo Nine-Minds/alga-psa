@@ -169,7 +169,7 @@ describe('CreateTaskFromTicketDialog', () => {
   it('renders project selector with projects list', async () => {
     renderDialog();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(getProjectsMock).toHaveBeenCalled());
 
@@ -183,7 +183,7 @@ describe('CreateTaskFromTicketDialog', () => {
   it('sorts client-matching projects first', async () => {
     renderDialog();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(getProjectsMock).toHaveBeenCalled());
     await waitFor(() => {
@@ -199,7 +199,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('fetches phases and statuses when project is selected', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(getProjectsMock).toHaveBeenCalled());
 
@@ -213,7 +213,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('populates phase selector from fetched phases', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), {
@@ -225,7 +225,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('populates status selector from fetched statuses', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), {
@@ -237,7 +237,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('auto-link checkbox defaults to checked', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     const checkbox = screen.getByLabelText('Link ticket to the created task') as HTMLInputElement;
     expect(checkbox.checked).toBe(true);
@@ -245,7 +245,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('opens TaskQuickAdd in drawer with mapped prefillData', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), { target: { value: 'project-1' } });
@@ -263,7 +263,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('closes the drawer and shows a success toast only when a task is created', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), { target: { value: 'project-1' } });
@@ -287,7 +287,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('includes pendingTicketLink when auto-link is on', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), { target: { value: 'project-1' } });
@@ -303,7 +303,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('omits pendingTicketLink when auto-link is off', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), { target: { value: 'project-1' } });
@@ -321,7 +321,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
   it('E2E: opens drawer with prefilled task on create', async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
 
     await waitFor(() => expect(screen.getByTestId('create-task-project').querySelectorAll('option').length).toBeGreaterThan(1));
     fireEvent.change(screen.getByTestId('create-task-project'), { target: { value: 'project-1' } });

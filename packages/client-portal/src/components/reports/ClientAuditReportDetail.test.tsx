@@ -9,6 +9,11 @@ import { toCsv } from '@alga-psa/ui/lib/csv';
 
 const auditMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('next/link', () => ({
   default: ({ children, ...rest }: any) => <a {...rest}>{children}</a>,
 }));

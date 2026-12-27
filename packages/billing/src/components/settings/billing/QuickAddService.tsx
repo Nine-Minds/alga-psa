@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
 import { Input } from '@alga-psa/ui/components/Input'
@@ -50,8 +50,6 @@ interface ServiceFormData {
   service_name: string;
   custom_service_type_id: string; // Required for form state
   billing_method: 'fixed' | 'hourly' | 'usage' | '';
-  default_rate: number;
-  currency_code: string; // Currency of the default_rate (ISO 4217 code)
   unit_of_measure: string;
   unit_code: string;
   tax_rate_id?: string | null;
@@ -76,25 +74,36 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   // Support both controlled (isOpen/onClose) and uncontrolled (internal state) modes
   const isControlled = isOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false)
-  const [defaultCurrency, setDefaultCurrency] = useState('USD');
-
-  useEffect(() => {
-    getDefaultBillingSettings()
-      .then((settings) => {
-        const currency = settings.defaultCurrencyCode || 'USD';
-        setDefaultCurrency(currency);
-        setPrices([{ currency_code: currency, rate: 0 }]);
-        setServiceData((prev) => ({ ...prev, currency_code: currency }));
-      })
-      .catch(() => {});
-  }, [t]);
+  // A save may finish after the default resolves. Reset from the latest cached value.
+  const defaultCurrency = useRef('');
 
   // In controlled mode, use external state; in uncontrolled mode, use internal state
   const dialogOpen = isControlled ? isOpen : internalOpen;
+  const [hasLoadedDialogLookups, setHasLoadedDialogLookups] = useState(false);
+
+  useEffect(() => {
+    if (!dialogOpen || defaultCurrency.current) return;
+    let cancelled = false;
+    getDefaultBillingSettings()
+      .then((settings) => {
+        if (cancelled || isActionMessageError(settings) || isActionPermissionError(settings)) return;
+        const currency = settings.defaultCurrencyCode;
+        if (!currency) return;
+
+        defaultCurrency.current = currency;
+        setPrices((prev) => prev.map((price) =>
+          price.currency_code ? price : { ...price, currency_code: currency }
+        ));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [dialogOpen]);
 
   // Handler for closing the dialog - resets form state and calls appropriate close handler
   const handleDialogClose = () => {
-    setPrices([{ currency_code: defaultCurrency, rate: 0 }]);
+    setPrices([{ currency_code: defaultCurrency.current, rate: 0 }]);
     setPriceInputs(['']);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
@@ -118,7 +127,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   const tenant = useTenant()
   // State for multi-currency pricing (rate stored in cents)
   const [prices, setPrices] = useState<Array<{ currency_code: string; rate: number }>>([
-    { currency_code: defaultCurrency, rate: 0 }
+    { currency_code: '', rate: 0 }
   ])
   // State for price input display values (allows temporary invalid states during editing)
   const [priceInputs, setPriceInputs] = useState<string[]>([''])
@@ -128,7 +137,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         value,
         label:
           value === 'fixed'
-            ? t('common.billingMethod.fixedFee', { defaultValue: 'Fixed Fee' })
+            ? t('common.billingMethod.fixedFee', { defaultValue: 'Fixed fee' })
             : value === 'hourly'
               ? t('common.billingMethod.hourly', { defaultValue: 'Hourly' })
               : t('common.billingMethod.usage', { defaultValue: 'Usage' }),
@@ -151,8 +160,6 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     service_name: '',
     custom_service_type_id: '',
     billing_method: '',
-    default_rate: 0,
-    currency_code: defaultCurrency,
     unit_of_measure: '',
     unit_code: '',
     // is_taxable and region_code removed
@@ -171,6 +178,9 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
 
   // This useEffect might be removable if categories are fully replaced by service types
   useEffect(() => {
+    if (!dialogOpen || hasLoadedDialogLookups) return;
+    setHasLoadedDialogLookups(true);
+
     const fetchCategories = async () => {
       try {
         const fetchedCategories = await getServiceCategories()
@@ -219,11 +229,12 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
 
      fetchCategories(); // Keep fetching categories for now
      fetchTaxRates(); // Call fetchTaxRates
-   }, [t]);
+   }, [dialogOpen, hasLoadedDialogLookups, t]);
 
   // Fetch the tenant default separately so a late settings response can label
   // the inherit option without overwriting a user's explicit tax choice.
   useEffect(() => {
+    if (!dialogOpen) return;
     let cancelled = false;
     getTenantTaxSettings()
       .then((settings) => {
@@ -240,7 +251,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dialogOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -248,19 +259,6 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     const errors: string[] = []
     
     try {
-      const normalizedPrices = prices
-        .map((price, index) => {
-          const rawInput = (priceInputs[index] ?? '').trim()
-          if (rawInput === '') {
-            return null
-          }
-
-          // Minor units are the currency's own, so a rate typed as 50 on a JPY price is
-          // ¥50 — a fixed ×100 stored 5000 and the invoice billed ¥5,000.
-          return { ...price, rate: rateTextToMinorUnits(rawInput, price.currency_code) }
-        })
-        .filter((p): p is { currency_code: string; rate: number } => p !== null)
-
       // Validate required fields
       if (!serviceData.service_name.trim()) {
         errors.push(t('quickAddService.validation.serviceNameRequired', {
@@ -271,6 +269,11 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         errors.push(t('quickAddService.validation.serviceTypeRequired', {
           defaultValue: 'Service type is required'
         })) // Updated label
+      }
+      if (!prices[0].currency_code) {
+        errors.push(t('quickAddService.validation.currencyRequired', {
+          defaultValue: 'Select a currency or wait for the default currency to load.'
+        }))
       }
       // Allow $0.00 services, but require the user to enter a price (including "0").
       if ((priceInputs[0] ?? '').trim() === '') {
@@ -284,7 +287,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         }))
       }
       if (serviceData.billing_method === 'usage' && !serviceData.unit_of_measure.trim()) {
-        errors.push(t('quickAddService.validation.unitOfMeasureRequired', { defaultValue: 'Usage services require a unit.' }));
+        errors.push(t('quickAddService.validation.unitOfMeasureRequired', { defaultValue: 'Unit of measure is required' }));
       }
       
       if (errors.length > 0) {
@@ -293,6 +296,19 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       }
       
       setValidationErrors([])
+      const normalizedPrices = prices
+        .map((price, index) => {
+          const rawInput = (priceInputs[index] ?? '').trim()
+          if (rawInput === '') {
+            return null
+          }
+
+          // Minor units are the currency's own, so a rate typed as 50 on a JPY price is
+          // ¥50 — a fixed ×100 stored 5000 and the invoice billed ¥5,000.
+          return { ...price, rate: rateTextToMinorUnits(rawInput, price.currency_code) }
+        })
+        .filter((p): p is { currency_code: string; rate: number } => p !== null)
+
       // Removed category_id validation
 
       // Find the selected service type name for conditional checks
@@ -300,7 +316,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       if (selectedServiceTypeName === 'Hardware') { // Check name
         if (!serviceData.sku) {
           setError(t('quickAddService.validation.skuRequiredForHardware', {
-            defaultValue: 'SKU is required for Hardware'
+            defaultValue: 'SKU is required for hardware'
           }))
           return
         }
@@ -310,7 +326,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       if (selectedServiceTypeName === 'Software License') { // Check name
         if (!serviceData.license_term) {
           setError(t('quickAddService.validation.licenseTermRequired', {
-            defaultValue: 'License term is required for Software Licenses'
+            defaultValue: 'License term is required for Software licenses'
           }))
           return
         }
@@ -377,8 +393,6 @@ if (isActionMessageError(createdService)) {
         service_name: '',
         custom_service_type_id: '',
         billing_method: '',
-        default_rate: 0,
-        currency_code: defaultCurrency,
         unit_of_measure: '',
         unit_code: '',
         description: '',
@@ -391,7 +405,7 @@ if (isActionMessageError(createdService)) {
         seat_limit: 0,
         license_term: 'monthly'
       })
-      setPrices([{ currency_code: defaultCurrency, rate: 0 }])
+      setPrices([{ currency_code: defaultCurrency.current, rate: 0 }])
       setPriceInputs([''])
       setError(null)
       setHasAttemptedSubmit(false)
@@ -415,13 +429,13 @@ if (isActionMessageError(createdService)) {
           id={triggerId}
           onClick={() => setInternalOpen(true)}
         >
-          {t('quickAddService.actions.trigger', { defaultValue: 'Add Service' })}
+          {t('quickAddService.actions.trigger', { defaultValue: 'Add service' })}
         </Button>
       )}
       <Dialog
         isOpen={dialogOpen}
         onClose={handleDialogClose}
-        title={t('quickAddService.dialog.title', { defaultValue: 'Add New Service' })}
+        title={t('quickAddService.dialog.title', { defaultValue: 'Add new service' })}
         className="max-w-[550px]"
         footer={(
           <div className="flex justify-end space-x-2">
@@ -435,13 +449,14 @@ if (isActionMessageError(createdService)) {
               className={
                 !serviceData.service_name ||
                 !serviceData.custom_service_type_id ||
+                !prices[0].currency_code ||
                 (priceInputs[0] ?? '').trim() === '' ||
                 !serviceData.billing_method
                   ? 'opacity-50'
                   : ''
               }
             >
-              {t('quickAddService.actions.save', { defaultValue: 'Save Service' })}
+              {t('quickAddService.actions.save', { defaultValue: 'Save service' })}
             </Button>
           </div>
         )}
@@ -466,14 +481,14 @@ if (isActionMessageError(createdService)) {
           <form id="quick-add-service-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
               <Label htmlFor="serviceName" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddService.fields.serviceName.label', { defaultValue: 'Service Name *' })}
+                {t('quickAddService.fields.serviceName.label', { defaultValue: 'Service name *' })}
               </Label>
               <Input
                 id="serviceName"
                 value={serviceData.service_name}
                 onChange={(e) => setServiceData({ ...serviceData, service_name: e.target.value })}
                 placeholder={t('quickAddService.fields.serviceName.placeholder', {
-                  defaultValue: 'Service Name'
+                  defaultValue: 'Service name'
                 })}
                 required
                 className={hasAttemptedSubmit && !serviceData.service_name.trim() ? 'border-red-500' : ''}
@@ -484,7 +499,7 @@ if (isActionMessageError(createdService)) {
             <div>
               <EditableServiceTypeSelect
                 label={t('quickAddService.fields.serviceType.label', {
-                  defaultValue: 'Service Type *'
+                  defaultValue: 'Service type *'
                 })}
                 value={serviceData.custom_service_type_id}
                 onChange={(value) => {
@@ -525,7 +540,7 @@ if (isActionMessageError(createdService)) {
 
             <div>
               <Label htmlFor="billingMethod" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddService.fields.billingMethod.label', { defaultValue: 'Billing Method *' })}
+                {t('quickAddService.fields.billingMethod.label', { defaultValue: 'Billing method *' })}
               </Label>
               <CustomSelect
                 options={billingMethodOptions}
@@ -547,7 +562,7 @@ if (isActionMessageError(createdService)) {
                 value={serviceData.description || ''}
                 onChange={(e) => setServiceData({ ...serviceData, description: e.target.value })}
                 placeholder={t('quickAddService.fields.description.placeholder', {
-                  defaultValue: 'Service Description'
+                  defaultValue: 'Service description'
                 })}
               />
             </div>
@@ -562,7 +577,7 @@ if (isActionMessageError(createdService)) {
                     {serviceData.billing_method === 'fixed'
                       ? t('quickAddService.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
                       : serviceData.billing_method === 'hourly'
-                        ? t('quickAddService.fields.pricing.rateType.perHour', { defaultValue: 'Per Hour' })
+                        ? t('quickAddService.fields.pricing.rateType.perHour', { defaultValue: 'Per hour' })
                         : serviceData.billing_method === 'usage'
                           ? t('quickAddService.fields.pricing.rateType.usage', { defaultValue: 'Usage' })
                           : t('quickAddService.fields.pricing.rateType.rate', { defaultValue: 'Rate' })}
@@ -583,9 +598,9 @@ if (isActionMessageError(createdService)) {
                       setPriceInputs([...priceInputs, '']);
                     }
                   }}
-                  disabled={prices.length >= CURRENCY_OPTIONS.length}
+                  disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
                 >
-                  {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add Currency' })}
+                  {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add currency' })}
                 </Button>
               </div>
 
@@ -630,6 +645,7 @@ if (isActionMessageError(createdService)) {
                           }
                         }}
                         onBlur={() => {
+                          if (!price.currency_code) return;
                           // Convert to the currency's minor units and update prices on blur
                           const inputValue = priceInputs[index] ?? '';
                           const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);
@@ -681,7 +697,7 @@ if (isActionMessageError(createdService)) {
               <div>
                 <Label htmlFor="quick-add-service-unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                   {t('quickAddService.fields.unitOfMeasure.label', {
-                    defaultValue: 'Unit of Measure'
+                    defaultValue: 'Unit of measure'
                   })}{serviceData.billing_method === 'usage' ? ' *' : ''}
                 </Label>
                 <UnitOfMeasureInput
@@ -710,7 +726,7 @@ if (isActionMessageError(createdService)) {
             {/* Replaced Is Taxable Switch and Tax Region Select with Tax Rate Select */}
             <div>
               <Label htmlFor="taxRate" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddService.fields.taxRate.label', { defaultValue: 'Tax Rate (Optional)' })}
+                {t('quickAddService.fields.taxRate.label', { defaultValue: 'Tax rate (optional)' })}
               </Label>
               <CustomSelect
                   id="quick-add-service-tax-rate-select"
@@ -721,7 +737,7 @@ if (isActionMessageError(createdService)) {
                           defaultValue: 'Loading tax rates...'
                         })
                       : t('quickAddService.fields.taxRate.placeholder', {
-                          defaultValue: 'Select Tax Rate (optional)'
+                          defaultValue: 'Select tax rate (optional)'
                         })
                   }
                   onValueChange={(value) => setServiceData({
@@ -784,7 +800,7 @@ if (isActionMessageError(createdService)) {
                 <div>
                   <Label htmlFor="inventoryCount" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('quickAddService.fields.inventoryCount.label', {
-                      defaultValue: 'Inventory Count'
+                      defaultValue: 'Inventory count'
                     })}
                   </Label>
                   <Input
@@ -793,7 +809,7 @@ if (isActionMessageError(createdService)) {
                     value={serviceData.inventory_count || 0}
                     onChange={(e) => setServiceData({ ...serviceData, inventory_count: parseInt(e.target.value) })}
                     placeholder={t('quickAddService.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory Count'
+                      defaultValue: 'Inventory count'
                     })}
                   />
                 </div>
@@ -805,7 +821,7 @@ if (isActionMessageError(createdService)) {
               <>
                 <div>
                   <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat Limit' })}
+                    {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </Label>
                   <Input
                     id="seatLimit"
@@ -813,14 +829,14 @@ if (isActionMessageError(createdService)) {
                     value={serviceData.seat_limit || 0}
                     onChange={(e) => setServiceData({ ...serviceData, seat_limit: parseInt(e.target.value) })}
                     placeholder={t('quickAddService.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat Limit'
+                      defaultValue: 'Seat limit'
                     })}
                   />
                 </div>
                 <div>
                   <Label htmlFor="licenseTerm" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('quickAddService.fields.licenseTerm.label', {
-                      defaultValue: 'License Term'
+                      defaultValue: 'License term'
                     })}
                   </Label>
                   <CustomSelect

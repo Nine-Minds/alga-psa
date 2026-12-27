@@ -15,7 +15,7 @@ test('the repository passes the Citus SQL guard', () => {
 
 test('every rule is exercised by a case below', () => {
   assert.deepEqual(RULES.map((rule) => rule.id).sort(), [
-    'raw-sql-returning-expression', 'raw-sql-upsert-function', 'returning-expression', 'upsert-function',
+    'raw-sql-recursive-cte-tenant', 'raw-sql-returning-expression', 'raw-sql-upsert-function', 'returning-expression', 'upsert-function',
   ]);
 });
 
@@ -58,4 +58,23 @@ test('flags the same shapes written as raw SQL', () => {
 test('accepts raw SQL that returns plain columns and merges from EXCLUDED', () => {
   assert.deepEqual(rulesFor("await knex.raw(`UPDATE jobs SET updated_at = now() WHERE tenant = ? RETURNING updated_at`, [t]);"), []);
   assert.deepEqual(rulesFor("await knex.raw(`INSERT INTO t (tenant, id, updated_at) VALUES (?, ?, now()) ON CONFLICT (tenant, id) DO UPDATE SET updated_at = EXCLUDED.updated_at`, [t, i]);"), []);
+});
+
+test('flags a recursive CTE arm whose tenant is not bound', () => {
+  const merged = (first, second) => `query.whereRaw(\`EXISTS (WITH RECURSIVE owners AS (
+    SELECT client_id, merged_into_client_id FROM clients WHERE tenant = ${first} AND client_id = call.matched_client_id
+    UNION
+    SELECT c.client_id, c.merged_into_client_id FROM owners o JOIN clients c ON c.tenant = ${second} AND c.client_id = o.merged_into_client_id
+  ) SELECT 1 FROM owners)\`, [tenant, tenant]);`;
+  const flagged = ['raw-sql-recursive-cte-tenant'];
+  assert.deepEqual(rulesFor(merged('call.tenant', 'call.tenant')), flagged);
+  assert.deepEqual(rulesFor(merged('?', 'o.tenant')), flagged);
+  assert.deepEqual(rulesFor(merged('call.tenant', '?')), flagged);
+  assert.deepEqual(rulesFor(merged('?', '?')), []);
+  assert.deepEqual(rulesFor(merged(':tenant', '$2')), []);
+});
+
+test('accepts recursive CTEs that read no table or splice in built queries', () => {
+  assert.deepEqual(rulesFor('await knex.raw(`WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 5) SELECT i FROM n`);'), []);
+  assert.deepEqual(rulesFor('await knex.raw(`WITH RECURSIVE chain AS (${root.sql} UNION ALL ${step.sql}) SELECT 1 FROM chain`, bindings);'), []);
 });

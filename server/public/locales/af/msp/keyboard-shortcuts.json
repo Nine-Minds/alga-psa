@@ -56,7 +56,10 @@
     "hint": "Beweeg die muiswyser oor ’n sleutel om die aksie te sien. Klik op die sleutel om die toewysing te verander. Kies hier bo watter wysigersleutels die kortpaaie moet insluit.",
     "modified": "Gewysig",
     "notSet": "Nie ingestel nie",
-    "modHint": "Op hierdie toestel staan mod vir {{modKey}}."
+    "modHint": "Op hierdie toestel staan mod vir {{modKey}}.",
+    "layers": {
+      "plain": "Sonder wysigers"
+    }
   },
   "help": {
     "title": "Sleutelbordkortpaaie",
@@ -127,7 +130,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Vra AI",
+        "label": "Vinnige vraag aan AI",
         "description": "Maak die invoerveld vir ’n vinnige vraag aan die AI-assistent oop."
       }
     },
@@ -432,5 +435,10 @@
       "playPrompt": "Tik die register se letter of syfer om die makro af te speel."
     },
     "visualRowRange": "Visuele ryseleksie"
+  },
+  "profiles": {
+    "default": "Verstek",
+    "vim": "Vim-styl",
+    "emacs": "Emacs-styl"
   }
 }

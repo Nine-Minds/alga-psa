@@ -34,7 +34,6 @@ import {
   AlgaPaySyncEngine,
   ALGAPAY_FEATURE_FLAG,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
-  algaPayPollHandleSecretName,
   createAlgaPayExternalReferenceResolver,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
@@ -50,6 +49,7 @@ import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEma
 import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
@@ -295,7 +295,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
   ): Promise<{ connectionId: string; remoteConnectionId: string }> {
     const started = await connService.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', {
       pollHandle: handle,
       ...(approveOptions.merchant ? { merchant: approveOptions.merchant } : {}),

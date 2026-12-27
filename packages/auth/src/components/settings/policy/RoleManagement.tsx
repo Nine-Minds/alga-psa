@@ -3,8 +3,8 @@
 // Auth-owned role management UI.
 
 import { useState, useEffect, useCallback } from 'react';
-import { Flex, Text } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';
 import { IRole, IPermission, DeletionValidationResult } from '@alga-psa/types';
@@ -13,7 +13,7 @@ import { ManagedRoleBadge, ManagedRoleNotice } from './ManagedRoleNotice';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import GenericDialog from '@alga-psa/ui/components/GenericDialog';
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -199,6 +199,7 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.columns.roleNameRequired'),
       dataIndex: 'role_name',
+      minWidth: '160px',
       render: (_: unknown, record: IRole) => (
         <span className="flex items-center gap-2">
           {record.role_name}
@@ -209,11 +210,13 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.fields.description'),
       dataIndex: 'description',
+      minWidth: '180px',
     },
     {
       title: t('roleManagement.columns.portal'),
       dataIndex: 'role_id',
       width: '150px',
+      minWidth: '120px',
       render: (_, record) => {
         const portals: string[] = [];
         if (record.msp) portals.push(t('roleManagement.portal.mspShort'));
@@ -273,33 +276,23 @@ export default function RoleManagement() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>{t('roleManagement.title')}</CardTitle>
-              <CardDescription>
-                {t('roleManagement.description')}
-              </CardDescription>
-            </div>
-            <Button 
-              id="create-role-btn" 
-              onClick={() => setIsCreateDialogOpen(true)}
-            >
-              {t('roleManagement.actions.addRole')}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            id="roles-table"
-            data={roles}
-            columns={columns}
-            pagination={false}
-            pageSize={999}
-          />
-        </CardContent>
-      </Card>
+      <SettingsSection title={t('roleManagement.title')} description={t('roleManagement.description')}>
+        <DataTable
+          id="roles-table"
+          data={roles}
+          columns={columns}
+          pagination={false}
+          pageSize={999}
+        />
+        <SettingsRow>
+          <Button
+            id="create-role-btn"
+            onClick={() => setIsCreateDialogOpen(true)}
+          >
+            {t('roleManagement.actions.addRole')}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
 
       {/* Read-only inspection of a capability-owned role */}
       <GenericDialog
@@ -381,7 +374,7 @@ export default function RoleManagement() {
                 <span>{t('roleManagement.portal.client')}</span>
               </label>
             </div>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('roleManagement.portal.required')}
             </p>
           </div>
@@ -431,7 +424,7 @@ export default function RoleManagement() {
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               />
               {isBuiltInRoleName(editingRole.role_name) && (
-                <p className="mt-1 text-sm text-gray-500">{t('roleManagement.editDialog.builtInNameLocked')}</p>
+                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
               )}
             </div>
 
@@ -454,21 +447,20 @@ export default function RoleManagement() {
                   editingRole.client && t('roleManagement.portal.client'),
                 ].filter(Boolean).join(', ') || t('roleManagement.portal.none')}
               </p>
-              <p className="text-sm text-gray-500">{t('roleManagement.editDialog.portalLocked')}</p>
+              <p className="text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.portalLocked')}</p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-4">
-              <Button id="cancel-edit-role-btn" variant="outline" onClick={closeEditDialog}>
-                {t('common:common.cancel')}
-              </Button>
-              <Button
-                id="confirm-edit-role-btn"
-                onClick={handleUpdateRole}
-                disabled={!editForm.role_name.trim() || isSavingEdit}
-              >
-                {isSavingEdit ? t('common:actions.saving') : t('common:common.save')}
-              </Button>
-            </div>
+            <FormActions
+              id="edit-role"
+              cancelId="cancel-edit-role-btn"
+              saveId="confirm-edit-role-btn"
+              mode="edit"
+              isSaving={isSavingEdit}
+              saveDisabled={!editForm.role_name.trim()}
+              onCancel={closeEditDialog}
+              onSave={handleUpdateRole}
+              className="pt-4"
+            />
           </div>
         )}
       </GenericDialog>

@@ -1,5 +1,7 @@
 'use client';
 
+import { MigrationExclusions } from './MigrationRecordTypePicker';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -22,6 +24,7 @@ import {
   migrationEntityLabel,
   migrationDiagnosticMessage,
   migrationDisplayErrorMessage,
+  migrationUploadErrorCopy,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -111,7 +114,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     setIsExecuting(true);
     setActionError(null);
     try {
-      await executeMigrationJob(details.migrationJobId);
+      const started = await executeMigrationJob(details.migrationJobId);
+      if ('error' in started) {
+        setActionError(migrationUploadErrorCopy(started.error));
+        return;
+      }
       await onStateChanged();
     } catch (error) {
       setActionError({ error, key: 'importExport.migration.preflight.errors.startMigration', defaultValue: 'Failed to start the migration.' });
@@ -120,14 +127,19 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     }
   }, [details.migrationJobId, onStateChanged]);
 
-  const handleDownloadCsv = useCallback(async () => {
+  const handleDownloadCsv = useCallback(async (kind: 'preflight' | 'prices' | 'exclusions' = 'preflight') => {
     setIsDownloading(true);
     setActionError(null);
     try {
-      const csv = await getMigrationReportCsv(details.migrationJobId, 'preflight');
-      downloadTextFile(`preflight-${details.migrationJobId}.csv`, csv, 'text/csv');
+      const csv = await getMigrationReportCsv(details.migrationJobId, kind);
+      downloadTextFile(`${kind}-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setActionError({ error, key: 'importExport.migration.preflight.errors.downloadCsv', defaultValue: 'Failed to download the preflight CSV.' });
+      const errors = {
+        preflight: { key: 'importExport.migration.preflight.errors.downloadCsv', defaultValue: 'Failed to download the preflight CSV.' },
+        prices: { key: 'importExport.migration.preflight.errors.downloadPrices', defaultValue: 'Failed to download the price book CSV.' },
+        exclusions: { key: 'importExport.migration.preflight.errors.downloadExclusions', defaultValue: 'Failed to download the excluded files CSV.' },
+      };
+      setActionError({ error, ...errors[kind] });
     } finally {
       setIsDownloading(false);
     }
@@ -207,6 +219,8 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
         </Button>
       </div>
 
+      <MigrationExclusions entries={report?.excludedRecordTypes ?? details.excludedRecordTypes} />
+
       {actionError && (
         <Alert variant="destructive">
           <AlertDescription>{migrationDisplayErrorMessage(actionError, t)}</AlertDescription>
@@ -236,7 +250,19 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                   {t('importExport.migration.preflight.preflightedAt', { defaultValue: 'Preflighted {{timestamp}}', timestamp: formatMigrationTimestamp(report.preflightedAt, i18n.language) })}
                 </span>
               </h4>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {warningIssues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED') && (
+                  <Button id="amp-download-prices" variant="ghost" size="sm" disabled={isDownloading}
+                    onClick={() => void handleDownloadCsv('prices')}>
+                    {t('importExport.migration.preflight.downloadPrices', { defaultValue: 'Download price book CSV' })}
+                  </Button>
+                )}
+                {warningIssues.some(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED') && (
+                  <Button id="amp-download-exclusions" variant="ghost" size="sm" disabled={isDownloading}
+                    onClick={() => void handleDownloadCsv('exclusions')}>
+                    {t('importExport.migration.preflight.downloadExclusions', { defaultValue: 'Download excluded files CSV' })}
+                  </Button>
+                )}
                 <Button
                   id="amp-download-preflight-csv-button"
                   variant="ghost"
@@ -265,7 +291,8 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.staged', { defaultValue: 'Staged' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toCreate', { defaultValue: 'To create' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.matched', { defaultValue: 'Matched' })}</TableHead>
-                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip (already migrated)' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.carried', { defaultValue: 'Carried, not created' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.conflicts', { defaultValue: 'Conflicts' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.blocked', { defaultValue: 'Blocked' })}</TableHead>
                   </TableRow>
@@ -273,7 +300,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                 <TableBody>
                   {report.plan.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={8} className="py-6 text-center text-sm text-muted-foreground">
                         {t('importExport.migration.preflight.noStagedRecords', { defaultValue: 'The package staged no records.' })}
                       </TableCell>
                     </TableRow>
@@ -290,6 +317,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                           <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
                           <TableCell className="text-right">{matchedCount}</TableCell>
                           <TableCell className="text-right">{entityPlan.toSkipIdentityMapped}</TableCell>
+                          <TableCell className="text-right">{entityPlan.carriedNotApplied ?? 0}</TableCell>
                           <TableCell
                             className={`text-right ${conflictCount > 0 ? 'font-medium text-destructive' : ''}`}
                           >

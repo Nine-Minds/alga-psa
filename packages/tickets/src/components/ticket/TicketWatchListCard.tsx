@@ -285,10 +285,10 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
 
   const addButtonLabel =
     watcherAddMode === 'email'
-      ? t('watchList.addEmail', 'Add Email')
+      ? t('watchList.addEmail', 'Add email')
       : watcherAddMode === 'internal-user'
-        ? t('watchList.addUser', 'Add User')
-        : t('watchList.addContact', 'Add Contact');
+        ? t('watchList.addUser', 'Add user')
+        : t('watchList.addContact', 'Add contact');
 
   const getEntityBadgeLabel = (entityType: TicketWatchListEntry['entity_type']) => {
     if (entityType === 'user') {
@@ -307,7 +307,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
       id={id}
       collapsible
       defaultExpanded={watchList.length > 0}
-      title={t('watchList.title', 'Watch List')}
+      title={t('watchList.title', 'Watch list')}
       headerIcon={<Eye className="w-5 h-5" />}
       count={watchList.length}
     >

@@ -178,6 +178,17 @@ describe('MoneyCard', () => {
     expect(document.getElementById('money-empty')).toHaveTextContent('Nothing outstanding on finalized invoices.');
   });
 
+  it('formats each aging section with its own currency', () => {
+    const data = { ...base, byCurrency: [
+      { ...base, currencyCode: 'USD', outstandingTotalCents: 2500 },
+      { ...base, currencyCode: 'EUR', outstandingTotalCents: 1500 },
+    ] };
+    render(<MoneyCard id="multi" data={data} formatMoney={(cents, code) => `${code} ${cents / 100}`}
+      onOpen={null} onOpenInvoice={vi.fn()} onOpenBillingSetup={null} onOpenTaxSettings={null} t={t} />);
+    expect(screen.getByText(/USD 25 outstanding/)).toBeInTheDocument();
+    expect(screen.getByText(/EUR 15 outstanding/)).toBeInTheDocument();
+  });
+
   it('caps the draft preview and counts the overflow', () => {
     renderMoney({
       ...base,
@@ -202,6 +213,7 @@ describe('MoneyCard', () => {
         unbilledHours: 6.5,
         unbilledEntryCount: 3,
         unbilledMaterialsCents: 12_300,
+        materialsByCurrency: [{ currencyCode: 'USD', amountCents: 12_300 }],
         unbilledMaterialCount: 2,
         oldestUnbilledDays: 20,
       },

@@ -154,6 +154,13 @@ export class TenantEmailService extends BaseEmailService {
     // Check rate limits before sending
     const rateLimitResult = await this.checkRateLimits(params);
     if (!rateLimitResult.allowed) {
+      // Scheduled reports contain ephemeral attachments and must record actual delivery.
+      if (params.rateLimitBehavior === 'fail') return {
+        success: false,
+        error: 'Email rate limited',
+        metadata: { retryable: false, definitelyNotSent: true, errorCode: 'RATE_LIMITED' },
+      };
+
       // Event retries must reconstruct comment attachments and recheck visibility.
       if (params.revalidateCommentOnRetry) return {
         success: false, error: 'Comment notification rate limited',

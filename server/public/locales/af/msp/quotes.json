@@ -19,7 +19,6 @@
       "requestChanges": "Versoek wysigings",
       "resend": "Stuur weer",
       "revise": "Hersien",
-      "save": "Stoor",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "send": "Stuur",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Word gegenereer...",
       "loading": "Word gelaai...",
-      "saving": "Word gestoor...",
       "sending": "Word gestuur..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Waglys vir goedkeuring",
       "closed": "Gesluit ({{count}})",
       "sent": "Gestuur ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktief",
+      "sent": "Gestuur",
+      "closed": "Gesluit"
     },
     "filters": {
       "allClients": "Alle kliënte",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Skakel om na faktuur",
       "createNewRevision": "Skep nuwe weergawe",
       "sendQuote": "Stuur kwotasie",
-      "saving": "Word gestoor…",
       "saveTemplate": "Stoor sjabloon",
       "saveQuote": "Stoor kwotasie",
       "requestApproval": "Versoek goedkeuring",
@@ -156,8 +158,6 @@
       "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
-      "backToQuotes": "Terug na kwotasies",
-      "backToTemplates": "Terug na kwotasiesjablone",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
       "convert": "Skakel om na…",
       "markAccepted": "Merk as aanvaar"
@@ -248,7 +248,8 @@
       "save": "Die kwotasie kon nie gestoor word nie.",
       "saveFailed": "Die kwotasie kon nie gestoor word nie.",
       "workflowAction": "Kon nie {{action}} nie.",
-      "removeItem": "Die kwotasie-item kon nie verwyder word nie."
+      "removeItem": "Die kwotasie-item kon nie verwyder word nie.",
+      "loadSenders": "Kon nie die afsenderadresse laai nie."
     },
     "loading": "Kwotasievorm word gelaai...",
     "notices": {
@@ -262,13 +263,15 @@
       "resent": "Die kwotasie is weer gestuur.",
       "sent": "Die kwotasie is aan die kliënt gestuur.",
       "submittedForApproval": "Die kwotasie is vir interne goedkeuring ingedien.",
-      "markedAccepted": "Die kwotasie is as aanvaar gemerk."
+      "markedAccepted": "Die kwotasie is as aanvaar gemerk.",
+      "imagesLeftOut": "Die kwotasie is sonder beeld gestuur vir: {{lines}}"
     },
     "readOnlyNotice": "U kan hierdie kwotasie slegs lees. Skep ’n nuwe weergawe om wysigings aan te bring.",
     "validation": {
       "clientRequired": "’n Kliënt word vereis.",
       "titleRequired": "’n Titel word vereis tensy u die kwotasie uit ’n sjabloon skep.",
-      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees.",
+      "unnamedItem": "hierdie item"
     },
     "header": {
       "editTemplate": "Wysig kwotasiesjabloon",
@@ -279,10 +282,8 @@
       "quoteTotalLabel": "Kwotasietotaal"
     },
     "breadcrumb": {
-      "billing": "Rekeningadministrasie",
-      "quoteTemplates": "Kwotasiesjablone",
-      "quotes": "Kwotasies",
-      "newQuote": "Nuwe kwotasie"
+      "newQuote": "Nuwe kwotasie",
+      "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",
@@ -363,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
-      "unsaved": "Wysigings wat nog nie gestoor is nie"
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "justNow": "nou net",
+      "minutesAgo_one": "{{count}} min gelede",
+      "minutesAgo_other": "{{count}} min gelede",
+      "hoursAgo_one": "{{count}} h gelede",
+      "hoursAgo_other": "{{count}} h gelede"
     },
     "sidebar": {
       "quoteTotal": "Kwotasietotaal",
@@ -407,7 +412,6 @@
       "openConvertedInvoice": "Maak omgeskakelde faktuur oop",
       "preview": "Bekyk voorskou",
       "saveAsTemplate": "Stoor as sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Omgeskakel na {{number}}"
     },
     "sections": {
@@ -516,6 +520,37 @@
         "description": "Kwotasie via e-posskakel bekyk",
         "descriptionWithRecipient": "Kwotasie deur {{email}} via e-posskakel bekyk",
         "type": "Via e-posskakel bekyk"
+      },
+      "types": {
+        "created": "Geskep",
+        "updated": "Bygewerk",
+        "createdRevision": "Hersiening geskep",
+        "createdFromQuote": "Uit ’n kwotasie geskep",
+        "duplicated": "Gedupliseer",
+        "statusChanged": "Status verander",
+        "superseded": "Vervang",
+        "sent": "Gestuur",
+        "resent": "Weer gestuur",
+        "reminderSent": "Herinnering gestuur",
+        "approvalSubmitted": "Vir goedkeuring ingedien",
+        "approved": "Goedgekeur",
+        "changesRequested": "Wysigings versoek",
+        "accepted": "Aanvaar",
+        "rejected": "Afgekeur",
+        "cancelled": "Gekanselleer",
+        "expired": "Verval",
+        "converted": "Omgeskakel",
+        "convertedToContract": "Na kontrak omgeskakel",
+        "convertedToInvoice": "Na faktuur omgeskakel",
+        "convertedToSalesOrder": "Na verkoopsbestelling omgeskakel",
+        "convertedInvoiceDeleted": "Omgeskakelde faktuur uitgevee",
+        "addedAsMaterials": "As materiaal bygevoeg",
+        "signerConfirmationClaimed": "Ondertekenaarsbevestiging aan die gang",
+        "signerConfirmationSent": "Ondertekenaarsbevestiging gestuur",
+        "signerConfirmationFailed": "Ondertekenaarsbevestiging het misluk",
+        "imagesLeftOut": "Prente weggelaat",
+        "viewed": "Bekyk",
+        "contractDeleted": "Omgeskakelde kontrak uitgevee"
       }
     }
   },
@@ -556,7 +591,9 @@
       "service": "diens",
       "setPrice": "Voer prys in",
       "taxable": "Belasbaar",
-      "ungroupedItems": "Ongegroepeerde items"
+      "ungroupedItems": "Ongegroepeerde items",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items"
     },
     "placeholders": {
       "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",
@@ -607,6 +644,11 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "image": {
+      "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",
+      "none": "Geen beeld",
+      "useProduct": "Gebruik huidige produkbeeld"
     }
   },
   "quoteRecipients": {
@@ -714,9 +756,6 @@
   "quoteApproval": {
     "title": "Kwotasiegoedkeurings",
     "description": "Gaan kwotasies na wat op ’n bestuurder se goedkeuring wag voordat dit aan kliënte gestuur kan word.",
-    "actions": {
-      "backToQuotes": "Terug na kwotasies"
-    },
     "settings": {
       "label": "Goedkeuring vereis voor versending",
       "enabled": "Konsepkwotasies moet goedgekeur word voordat dit gestuur word.",
@@ -797,7 +836,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug na kwotasie-uitlegte",
       "rerun": "Voer weer uit",
       "saveLayout": "Stoor uitleg"
     },
@@ -860,7 +898,16 @@
       "shape": "Berei data voor",
       "renderFailed": "Die inhoud kon nie weergegee word nie.",
       "shapeFailed": "Datavoorbereiding het misluk.",
-      "shapingFailed": "Datavoorbereiding het misluk."
+      "shapingFailed": "Datavoorbereiding het misluk.",
+      "severities": {
+        "error": "Fout"
+      },
+      "statuses": {
+        "idle": "Wag tans",
+        "running": "Aan die gang",
+        "success": "Sukses",
+        "error": "Fout"
+      }
     },
     "tabs": {
       "code": "Kode",
@@ -933,12 +980,18 @@
     "accepted": {
       "emailLink": "Aanvaar deur {{signer}} via die e-posskakel, {{date}}",
       "portal": "Aanvaar deur {{signer}} via die kliënteportaal, {{date}}",
-      "mspMarked": "Deur die MSP namens die kliënt as aanvaar gemerk, {{date}}"
+      "mspMarked": "Deur die MSP namens die kliënt as aanvaar gemerk, {{date}}",
+      "external": "Bestel deur {{signer}} in ’n eksterne kwotasie-instrument, {{date}}"
     },
     "rejected": {
       "emailLink": "Verwerp deur {{signer}} via die e-posskakel, {{date}}",
       "portal": "Verwerp deur {{signer}} via die kliënteportaal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Bestel in {{source}}, #{{number}}",
+    "ordered": "Bestel in {{source}}",
+    "open": "Maak oop in {{source}}"
   }
 }

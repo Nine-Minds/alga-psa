@@ -115,6 +115,9 @@
       "audits": {
         "title": "Auditorías de sitios",
         "detailTitle": "Auditoría de sitio"
+      },
+      "serviceSummary": {
+        "title": "Resumen de servicio"
       }
     }
   },
@@ -205,6 +208,9 @@
       },
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor del inventario"
       }
     },
     "jobs": {

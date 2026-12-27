@@ -51,6 +51,7 @@ import { IBillingResult, IBillingCharge, IBucketCharge, IUsageBasedCharge, ITime
 import { IClient, IClientWithLocation } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { applyInvoiceDiscountSummary, attachInvoiceTimeCollections } from '../lib/adapters/invoiceAdapters';
+import { roundInvoiceQuantity } from '../lib/invoiceQuantity';
 import { buildBundleComponents, buildPreviewFixedBundles } from '../lib/invoiceBundleComponents';
 import { createTenantKnex } from '@alga-psa/db';
 import { Temporal } from '@js-temporal/polyfill';
@@ -89,6 +90,7 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
 import {
   computePurchaseOrderOverage,
   getClientContractPurchaseOrderContext,
@@ -386,7 +388,7 @@ function buildPreviewViewModelItem(item: IInvoiceCharge) {
     ...(bundle ? { subtitle: bundle.subtitle, hasComponents: bundle.hasComponents, components: bundle.components } : {}),
     id: item.item_id,
     description: item.description,
-    quantity: item.quantity,
+    quantity: roundInvoiceQuantity(Number(item.quantity ?? 0)),
     unitPrice: item.unit_price,
     total: item.total_price,
     servicePeriodStart: recurringSummary.servicePeriodStart,
@@ -1171,8 +1173,8 @@ async function resolveCanonicalClientCadenceSelectorInput(params: {
 
 /**
  * Resolves every live recurring obligation (anything not archived or
- * superseded) in a client's invoice window, **including obligations that are
- * already billed**. It is meant for whole-window previews such as
+ * superseded) of the active lines in a client's invoice window, **including
+ * obligations that are already billed**. It is meant for whole-window previews such as
  * previewRecurringUnitRevisionInvoiceImpact. Generation must not select its
  * members here: a billed member trips the duplicate-invoice guard for the whole
  * request. Generation selects members through due-work
@@ -1203,6 +1205,7 @@ async function resolveCanonicalSelectorInputsForClientWindow(params: {
         'c.client_id': params.clientId,
         'rsp.invoice_window_start': normalizedWindowStart,
         'rsp.invoice_window_end': normalizedWindowEnd,
+        'cl.is_active': true,
       })
       .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
       .orderBy('rsp.service_period_start', 'asc')
@@ -1665,6 +1668,8 @@ async function resolveApprovalBlockerRowsForSelectorInputs(params: {
       .where('ct.owner_client_id', canonicalSelection.clientId)
       .where('rsp.invoice_window_start', canonicalSelection.windowStart)
       .where('rsp.invoice_window_end', canonicalSelection.windowEnd)
+      // Same rows as the due-work list: nothing bills an inactive line, so its time blocks nothing.
+      .where('cl.is_active', true)
       .whereIn('rsp.lifecycle_state', [...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES])
       .select('rsp.obligation_id', 'rsp.service_period_start', 'rsp.service_period_end', 'rsp.schedule_key');
   });
@@ -1822,6 +1827,8 @@ async function calculateBillingWithReconciledAttribution(params: {
 
   try {
     return await withTransaction(params.knex, async (trx: Knex.Transaction) => {
+      // Attribution writes usage rows, which have no billing trigger on Citus.
+      await lockTenantBilling(trx, params.tenant);
       await reconcileWindowAttribution({
         trx,
         tenant: params.tenant,
@@ -1830,7 +1837,6 @@ async function calculateBillingWithReconciledAttribution(params: {
         windowEnd: reconcileWindowEnd,
       });
 
-      await lockTenantBilling(trx, params.tenant);
       const billingResult = await calculateBillingForSelectionInputs({
         billingEngine: BillingEngine.forTransaction(trx, params.tenant),
         selectorInputs: params.selectorInputs,
@@ -3652,6 +3658,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         invoiceDate: params.options?.invoiceDate,
         recurringSelectorInputs: params.normalizedSelectorInputs,
         billingProfileId: intendedBillingProfileId,
+        billingLockHeld: true,
       },
     );
     if (zeroDollarInvoiceHandling === 'finalized') {
@@ -3686,6 +3693,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       invoiceDate: params.options?.invoiceDate,
       recurringSelectorInputs: params.normalizedSelectorInputs,
       billingProfileId: intendedBillingProfileId,
+      billingLockHeld: true,
     },
   );
 
@@ -3786,7 +3794,13 @@ export const generateInvoicePDF = withAuth(async (
   const fileRecord = await pdfGenerationService.generateAndStore({
     invoiceId,
     invoiceNumber: invoice.invoice_number,
-    userId: user.user_id
+    userId: user.user_id,
+    actor: {
+      user_id: user.user_id,
+      tenant,
+      user_type: user.user_type ?? null,
+      contact_id: user.contact_id ?? null,
+    },
   });
 
   return { file_id: fileRecord.file_id };
@@ -3829,6 +3843,12 @@ export const downloadInvoicePDF = withAuth(async (
       invoiceId,
       invoiceNumber: invoice.invoice_number,
       userId: user.user_id,
+      actor: {
+        user_id: user.user_id,
+        tenant,
+        user_type: user.user_type ?? null,
+        contact_id: user.contact_id ?? null,
+      },
       templateId: templateId || undefined,
       logLabel: '[downloadInvoicePDF]',
     });
@@ -3871,6 +3891,11 @@ export async function createInvoiceFromBillingResultImpl(
     recurringSelectorInputs?: IRecurringDueSelectionInput[];
     /** Resolved from the selected recurring execution window. */
     billingProfileId?: string | null;
+    /**
+     * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+     * in the active transaction (e.g., `generateInvoiceForNormalizedSelectionInputs`).
+     */
+    billingLockHeld?: boolean;
   } = {},
 ): Promise<IInvoice> {
   // Verify that the userId matches the current user
@@ -3981,6 +4006,10 @@ export async function createInvoiceFromBillingResultImpl(
     if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
       throw new Error('Permission denied: Cannot create invoices');
     }
+    const hasRealSqlTrx = typeof trx.raw === 'function';
+    if (!options.billingLockHeld && hasRealSqlTrx) {
+      await lockTenantBilling(trx, tenant);
+    }
     const [invoice] = await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
     if (!invoice) {
       throw new Error('Invoice creation completed without returning an invoice.');
@@ -4053,6 +4082,7 @@ export async function createInvoiceFromBillingResultImpl(
       trx,
       tenant,
       invoiceId: invoice.invoice_id,
+      billingLockHeld: Boolean(options.billingLockHeld || hasRealSqlTrx),
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;
@@ -4188,6 +4218,14 @@ export async function createInvoiceFromBillingResultImpl(
       total_amount: Math.ceil(totalAmount),
       credit_applied: 0,
     };
+
+    // Persist draft marketplace licence evidence snapshot atomically inside
+    // this generation transaction (zero queries/locks on CE or unbound invoices).
+    await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId: invoice.invoice_id,
+      invoice: persistedInvoice as unknown as Record<string, unknown>,
+      capturedBy: userId ?? null,
+    });
 
     if (capDeltas.length > 0) {
       const invoiceTransaction = await tenantDb(trx, tenant).table('transactions')

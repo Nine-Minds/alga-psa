@@ -35,8 +35,8 @@ export interface ClientReportsShellProps extends ClientPortalReportAccess {
  * Deliberately the MSP reports hub's layout (`ReportsHub`), down to the Print and Export CSV
  * buttons in the pane header and the registration hook the report hands its CSV builder to — a
  * provider walking a client through a report should not be learning a second screen. The portal's
- * list is short and needs no search box, and there is no window to pick: each report says which day
- * it was measured on in its own subtitle.
+ * list is short and needs no search box. There is no shared window to pick: each report says which
+ * day it was measured on in its own subtitle, or offers its own period.
  */
 export function ClientReportsShell({
   selectedKey,

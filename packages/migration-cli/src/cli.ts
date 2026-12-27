@@ -25,6 +25,7 @@ Usage:
 
 pull options:
   --since <date>       Only records created or updated on or after this date.
+  --exclude-type <type> Leave out a record type; repeatable.
   --exclude-board <id> Leave out a board's tickets; repeatable.
   --base-url <url>     Override the source's base URL connection field.
   --allow-private-addresses
@@ -163,6 +164,7 @@ async function runPull(source: string, outDir: string, flags: string[]): Promise
   let since: string | undefined;
   let allowPrivateAddresses = false;
   const excludeBoards: string[] = [];
+  const excludeRecordTypes: string[] = [];
   const overrides: Record<string, string> = {};
   for (let index = 0; index < flags.length; index += 1) {
     const flag = flags[index];
@@ -170,6 +172,10 @@ async function runPull(source: string, outDir: string, flags: string[]): Promise
     if (flag === '--since') {
       if (!value) usageError('--since requires a date (YYYY-MM-DD).');
       since = value;
+      index += 1;
+    } else if (flag === '--exclude-type') {
+      if (!value || value.startsWith('--')) usageError('--exclude-type requires a record type.');
+      excludeRecordTypes.push(value);
       index += 1;
     } else if (flag === '--exclude-board') {
       if (!value) usageError('--exclude-board requires a board id.');
@@ -189,7 +195,7 @@ async function runPull(source: string, outDir: string, flags: string[]): Promise
   }
 
   try {
-    const result = await runCliPull({ source, outDir, since, excludeBoards, overrides, allowPrivateAddresses });
+    const result = await runCliPull({ source, outDir, since, excludeBoards, excludeRecordTypes, overrides, allowPrivateAddresses });
     printJson(result);
     process.exit(AMP_CLI_EXIT_CODES.ok);
   } catch (error) {

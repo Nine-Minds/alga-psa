@@ -58,7 +58,10 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' }, raw: (sql: string) => sql } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, raw: (sql: string) => sql, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: (...args: unknown[]) => {
     hoisted.tenantDb(...args);
@@ -91,6 +94,7 @@ vi.mock('@alga-psa/db', () => ({
           whereIn: (column: string, values: unknown[]) => { state.whereIn = [column, values]; return builder; },
           whereNotNull: (column: string) => { state.notNull = column; return builder; },
           whereNull: () => builder,
+          forShare: () => builder,
           orderBy: () => builder,
           limit: () => builder,
           distinct: () => builder,
@@ -328,6 +332,7 @@ describe('creating a job that pulls', () => {
       connection: { baseUrl: 'https://api.mspmanager.com/odata', apiKey: API_KEY },
       sourceAccountKey: 'Northwind',
       pullOptions: { since: '2026-06-01' },
+      excludeRecordTypes: ['assets'],
     }));
 
     expect(response.status).toBe(201);
@@ -340,7 +345,7 @@ describe('creating a job that pulls', () => {
       state: 'connecting',
     });
     expect(job.source_connection_id).toEqual(expect.any(String));
-    expect(JSON.parse(job.pull_options as string)).toEqual({ since: '2026-06-01', excludeBoards: [] });
+    expect(JSON.parse(job.pull_options as string)).toEqual({ since: '2026-06-01', excludeBoards: [], excludeRecordTypes: ['assets'] });
     // No credential in the row, and none in the job payload: Temporal retains
     // workflow input in its history (FR15/FR18).
     expect(JSON.stringify(job)).not.toContain(API_KEY);

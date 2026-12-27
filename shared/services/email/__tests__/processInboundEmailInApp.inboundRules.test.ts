@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 
 const withAdminTransactionMock = vi.fn();
@@ -20,7 +21,7 @@ const evaluateInboundEmailRulesMock = vi.fn();
 const associateAssetWithTicketMock = vi.fn();
 
 function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -35,7 +36,7 @@ function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMess
       'authentication-results': 'mx.huntress.com; spf=pass smtp.mailfrom=huntress.com',
     },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {

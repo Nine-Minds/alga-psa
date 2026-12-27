@@ -31,7 +31,8 @@ import {
   ServiceCard,
 } from './PulseCards';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -64,6 +65,10 @@ interface ClientCommandCenterProps {
   isAlgaDeskMode?: boolean;
   /** Whether the viewer holds `client:update` and should see RecordCard edit affordances. */
   canUpdateClient?: boolean;
+  /** Server-started first-paint data; each tile falls back to its client fetch when absent. */
+  initialPulse?: Promise<any>;
+  initialTimeline?: Promise<any>;
+  initialSoftware?: Promise<any>;
   t: TFn;
 }
 
@@ -100,6 +105,9 @@ export default function ClientCommandCenter({
   renderSurveySummaryCard,
   isAlgaDeskMode = false,
   canUpdateClient = false,
+  initialPulse,
+  initialTimeline,
+  initialSoftware,
   t,
 }: ClientCommandCenterProps) {
   const router = useRouter();
@@ -134,6 +142,7 @@ export default function ClientCommandCenter({
     () => getClientPulse(clientId),
     [clientId, pulseRefreshKey, refreshNonce],
     pulseFallback,
+    initialPulse,
   );
 
   const openContactQuickView = useContactQuickViewDrawer();
@@ -192,16 +201,15 @@ export default function ClientCommandCenter({
   }, [resolveTab, openFocus]);
 
   const { money } = useCurrencyFormat();
+  const { locale } = useFormatters();
   const currencyCode = pulse?.money?.currencyCode ?? 'USD';
-  const formatMoney = useCallback((cents: number) => {
+  const formatMoney = useCallback((cents: number, currency = currencyCode) => {
     try {
-      return formatCurrencyWithSymbol(cents / 100, undefined, currencyCode, {
-        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-      });
+      return formatCurrencyFromMinorUnits(cents, locale, currency);
     } catch {
       return money(cents);
     }
-  }, [currencyCode, money]);
+  }, [currencyCode, locale, money]);
 
   const navigateToRef = useCallback((refType: string, refId: string) => {
     switch (refType) {
@@ -281,16 +289,18 @@ export default function ClientCommandCenter({
 
   // Persistent entry points to the focus views customers did not find. Only
   // views that exist for this composition (AlgaDesk drops some) render.
-  const quickLinks = ([
+  const quickLinkCandidates: Array<{ key: string; id?: string; label: string; onClick: (() => void) | null }> = [
     { key: 'contacts', label: t('clientCommandCenter.quickLinks.contacts', { defaultValue: 'Contacts' }), onClick: focusOpener('contacts') },
     { key: 'assets', label: t('clientCommandCenter.quickLinks.assets', { defaultValue: 'Assets' }), onClick: focusOpener('assets') },
     { key: 'software', label: t('clientCommandCenter.quickLinks.software', { defaultValue: 'Software' }), onClick: focusOpener('software') },
-  ] as const).filter((link): link is typeof link & { onClick: () => void } => link.onClick !== null);
+    { key: 'opportunities', id: `${idPrefix}-open-opportunities`, label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }), onClick: focusOpener('opportunities') },
+  ];
+  const quickLinks = quickLinkCandidates.filter((link): link is typeof link & { onClick: () => void } => link.onClick !== null);
 
   return (
     <div id={`${idPrefix}-command-center`} className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-3 text-sm text-[rgb(var(--color-text-600))]">
-        {identityItems.length > 0 && (
+      {identityItems.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-3 text-sm text-[rgb(var(--color-text-600))]">
           <span id={`${idPrefix}-identity`} className="contents">
             {identityItems.map((item) => item.href ? (
               <a
@@ -306,18 +316,8 @@ export default function ClientCommandCenter({
               <span key={item.key}>{item.text}</span>
             ))}
           </span>
-        )}
-        {tabIds.has('opportunities') && (
-          <button
-            id={`${idPrefix}-open-opportunities`}
-            type="button"
-            className="font-semibold text-primary-600 hover:text-primary-800 hover:underline"
-            onClick={() => openFocus('opportunities')}
-          >
-            {t('clientDetails.opportunities', { defaultValue: 'Opportunities' })}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {quickLinks.length > 0 && (
         <nav
@@ -328,7 +328,7 @@ export default function ClientCommandCenter({
           {quickLinks.map((link) => (
             <button
               key={link.key}
-              id={`${idPrefix}-quick-link-${link.key}`}
+              id={link.id ?? `${idPrefix}-quick-link-${link.key}`}
               type="button"
               onClick={link.onClick}
               className="rounded-full border border-[rgb(var(--color-border-200))] px-3 py-1 text-sm font-semibold text-primary-700 hover:bg-primary-50"
@@ -373,6 +373,7 @@ export default function ClientCommandCenter({
               onOpen={focusOpener('tickets')}
               onOpenTicket={(ticketId) => navigateToRef('ticket', ticketId)}
               onNewTicket={onNewTicket}
+              onOpenServiceSummary={tabIds.has('service-summary') ? focusOpener('service-summary') : null}
               className={SPAN_HERO}
               t={t}
             />
@@ -424,6 +425,7 @@ export default function ClientCommandCenter({
               getSummary={getSoftwareSummary}
               onOpen={focusOpener('software')}
               className={SPAN_HALF}
+              initial={initialSoftware}
               t={t}
             />
           )}
@@ -489,6 +491,7 @@ export default function ClientCommandCenter({
             formatMoney={formatMoney}
             onEventClick={handleTimelineEventClick}
             isAlgaDeskMode={isAlgaDeskMode}
+            initial={initialTimeline}
             t={t}
           />
         </div>

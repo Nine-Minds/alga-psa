@@ -9,12 +9,15 @@ import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import {
   getInboundTicketDefaults,
   pauseEmailProvider,
   resumeEmailProvider,
   updateEmailProvider,
+  updateInboundAuthTrust,
 } from '@alga-psa/integrations/actions';
+import type { InboundAuthTrustPolicy } from '@alga-psa/shared/lib/email/authResultsChain';
 import type { PublicEmailProvider } from './types';
 import { EmailProviderCard, EmptyProviderPlaceholder } from './EmailProviderCard';
 import { RefreshCw } from 'lucide-react';
@@ -103,6 +106,12 @@ export function EmailProviderList({
     }
   };
 
+  const handleSaveInboundAuthTrust = async (provider: PublicEmailProvider, policy: InboundAuthTrustPolicy) => {
+    const result = await updateInboundAuthTrust(provider.id, policy);
+    if (result.success) onRefresh();
+    return result;
+  };
+
   const handleTestConnectionInternal = async (provider: PublicEmailProvider) => {
     try {
       setBusyProviderId(provider.id);
@@ -167,44 +176,40 @@ export function EmailProviderList({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h3 className="text-lg font-medium">{t('list.header.title', {
-          defaultValue: 'Email Providers ({{count}})',
-          count: filteredProviders.length,
-        })}</h3>
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <SearchInput
-            id="provider-search"
-            placeholder={t('list.filters.searchPlaceholder', {
-              defaultValue: 'Search providers...',
-            })}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onClear={() => setSearchTerm('')}
-            className="w-full h-9 text-sm"
-          />
-          <CustomSelect
-            id="provider-filter"
-            value={providerFilter}
-            onValueChange={(v) => setProviderFilter(v as any)}
-            options={[
-              { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All Providers' }) },
-              { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
-              { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
-              { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },
-            ]}
-          />
-          <Button id="refresh-providers" variant="outline" size="sm" onClick={onRefresh}>
-            <RefreshCw className="h-4 w-4 mr-2" />
-            {t('list.actions.refresh', { defaultValue: 'Refresh' })}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-field">
+      <p className="font-medium">{t('list.header.title', {
+        defaultValue: 'Email providers ({{count}})',
+        count: filteredProviders.length,
+      })}</p>
+      <SettingsRow>
+        <SearchInput
+          id="provider-search"
+          placeholder={t('list.filters.searchPlaceholder', {
+            defaultValue: 'Search providers...',
+          })}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          onClear={() => setSearchTerm('')}
+          containerClassName="min-w-[12rem] flex-1 p-0"
+        />
+        <CustomSelect
+          id="provider-filter"
+          value={providerFilter}
+          onValueChange={(v) => setProviderFilter(v as any)}
+          options={[
+            { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All providers' }) },
+            { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
+            { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
+            { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },
+          ]}
+        />
+        <Button id="refresh-providers" variant="outline" onClick={onRefresh}>
+          <RefreshCw className="h-4 w-4 mr-2" />
+          {t('list.actions.refresh', { defaultValue: 'Refresh' })}
+        </Button>
+      </SettingsRow>
 
-      {/* Provider Cards */}
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-field">
         {filteredProviders.map((provider) => (
           <EmailProviderCard
             key={provider.id}
@@ -228,6 +233,7 @@ export function EmailProviderList({
             onRunDiagnostics={onRunDiagnostics}
             onChangeDefaults={handleChangeDefaults}
             onTogglePause={handleTogglePause}
+            onSaveInboundAuthTrust={handleSaveInboundAuthTrust}
             onReconnect={onReconnect}
           />
         ))}

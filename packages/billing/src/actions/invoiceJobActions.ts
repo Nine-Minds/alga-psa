@@ -14,11 +14,19 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientById } from '@alga-psa/shared/billingClients/clients';
+import {
+  InvoiceCopyRecipientError,
+  assertValidInvoiceCopyOverrides,
+  buildInvoiceCc,
+  resolveInvoiceCopyRecipients,
+  type InvoiceCopy,
+  type InvoiceCopySource,
+} from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import { hasAlgaPayPendingPayment } from '../services/algapay/hostedLinkResolver';
-import { buildInvoiceEmailJobPayload } from '../lib/invoiceEmailJobPayload';
+import { buildInvoiceEmailJobPayload, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
   createKnexAlgaPaySyncStore,
@@ -81,6 +89,23 @@ function getInvoiceJobActionErrorMessage(error: InvoiceJobActionError): string {
   return 'permissionError' in error ? error.permissionError : error.actionError;
 }
 
+/** Refused as a whole, before any invoice is sent or queued. */
+function invoiceCopyOptionsError(copyOptions: InvoiceCopyOptions | undefined): InvoiceJobActionError | null {
+  try {
+    Object.values(copyOptions ?? {}).forEach(assertValidInvoiceCopyOverrides);
+    return null;
+  } catch (error) {
+    if (!(error instanceof InvoiceCopyRecipientError)) throw error;
+    return actionError(
+      error.message,
+      error.code === 'limit_exceeded'
+        ? 'msp/invoicing:errors.copies.limit'
+        : 'msp/invoicing:errors.copies.invalidEmail',
+      error.params,
+    );
+  }
+}
+
 export const scheduleInvoiceZipAction = withAuth(async (
   user,
   { tenant },
@@ -141,7 +166,8 @@ export const scheduleInvoiceEmailAction = withAuth(async (
   { tenant },
   invoiceIds: string[],
   senderId?: string,
-  deliveryOptions?: InvoiceDeliveryOptions
+  deliveryOptions?: InvoiceDeliveryOptions,
+  copyOptions?: InvoiceCopyOptions
 ): Promise<ScheduleInvoiceJobResult> => {
   if (!await hasPermission(user, INVOICE_SEND_CAPABILITY.resource, INVOICE_SEND_CAPABILITY.action)) {
     return permissionError('Permission denied: invoice send required', 'msp/invoicing:errors.permissions.invoiceSend');
@@ -150,6 +176,8 @@ export const scheduleInvoiceEmailAction = withAuth(async (
   if (!invoiceIds || invoiceIds.length === 0) {
     return actionError('Select at least one invoice to email.', 'msp/invoicing:errors.jobs.selectInvoicesEmail');
   }
+  const copyError = invoiceCopyOptionsError(copyOptions);
+  if (copyError) return copyError;
   const { knex } = await createTenantKnex();
 
   const invoiceDetails: Array<{ invoiceId: string; invoiceNumber: string; clientName: string }> = [];
@@ -184,6 +212,7 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     senderId,
     ...(deliveryOptions?.deliveryMode ? { deliveryMode: deliveryOptions.deliveryMode } : {}),
     ...(deliveryOptions?.isResend ? { isResend: true } : {}),
+    ...(copyOptions ? { copyOverrides: copyOptions } : {}),
     labelFor: (invoiceId) => labels.get(invoiceId) ?? `Invoice ${invoiceId}`,
   });
 
@@ -227,6 +256,10 @@ export interface InvoiceEmailRecipientInfo {
     | 'default_location'
     | 'client_email'
     | 'none';
+
+  /** Who gets a copy, including the ones that would be skipped and why. */
+  copies: InvoiceCopy[];
+  copiesSource: InvoiceCopySource;
 
   totalAmount: string;
   currencyCode: string;
@@ -311,6 +344,13 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
       let recipientEmail = resolved.recipientEmail;
       let recipientName = resolved.recipientName || client.client_name;
       let recipientSource: InvoiceEmailRecipientInfo['recipientSource'] = resolved.recipientSource;
+      const { copies, source: copiesSource } = await resolveInvoiceCopyRecipients({
+        knexOrTrx: knex,
+        tenantId: tenant,
+        clientId: invoice.client_id,
+        billingProfileId: invoice.billing_profile_id ?? null,
+        toEmail: recipientEmail,
+      });
 
       const currencyCode = (invoice as any).currencyCode || 'USD';
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
@@ -368,6 +408,8 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
         recipientEmail,
         recipientName,
         recipientSource,
+        copies,
+        copiesSource,
         totalAmount,
         currencyCode,
         dueDate,
@@ -404,6 +446,8 @@ export interface SendInvoiceEmailResult {
   success: boolean;
   invoiceNumber: string;
   recipientEmail: string;
+  /** Addresses that got a copy of the same message; absent when nobody did. */
+  ccEmails?: string[];
   error?: string;
   messageKey?: string;
   /** Set (with `ok: false`) when the server refused to send; `error` is the sentence to show. */
@@ -535,7 +579,8 @@ export const sendInvoiceEmailAction = withAuth(async (
   invoiceIds: string[],
   customMessage?: string,
   senderId?: string,
-  deliveryOptions?: InvoiceDeliveryOptions
+  deliveryOptions?: InvoiceDeliveryOptions,
+  copyOptions?: InvoiceCopyOptions
 ): Promise<SendInvoiceEmailsResult | InvoiceJobActionError> => {
   if (!await hasPermission(user, INVOICE_SEND_CAPABILITY.resource, INVOICE_SEND_CAPABILITY.action)) {
     return permissionError('Permission denied: invoice send required', 'msp/invoicing:errors.permissions.invoiceSend');
@@ -545,6 +590,8 @@ export const sendInvoiceEmailAction = withAuth(async (
   if (!invoiceIds || invoiceIds.length === 0) {
     return actionError('Select at least one invoice to email.', 'msp/invoicing:errors.jobs.selectInvoicesEmail');
   }
+  const copyError = invoiceCopyOptionsError(copyOptions);
+  if (copyError) return copyError;
 
   const pdfService = createPDFGenerationService(tenant);
   const results: SendInvoiceEmailResult[] = [];
@@ -737,6 +784,16 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
 
+      // Copies go out only with an email we send ourselves: AlgaPay takes a single address.
+      const { copies } = await resolveInvoiceCopyRecipients({
+        knexOrTrx: knex,
+        tenantId: tenant,
+        clientId: invoice.client_id,
+        billingProfileId: invoice.billing_profile_id ?? null,
+        toEmail: recipientEmail,
+      });
+      const cc = buildInvoiceCc(copies, copyOptions?.[invoiceId], recipientEmail);
+
       // Prepare single-owner local delivery record (if this invoice has an AlgaPay delegation)
       // BEFORE sending so retries reuse the same send_reference and cross-owner switches fail closed.
       let localDeliveryRecord: AlgapayDeliveryRecordRow | null = null;
@@ -885,6 +942,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         mailClass: 'billing',
         senderId,
         to: { email: recipientEmail, name: recipientName },
+        ...(cc.length ? { cc } : {}),
         subject,
         html,
         text,
@@ -958,6 +1016,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         success: true,
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
+        ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
         ...(localDeliveryRecord
           ? {
               deliveryOwner: 'psa' as const,

@@ -23,6 +23,7 @@ import type {
 } from "./resolveFixedLineRate";
 
 export interface ClientAssignmentRateContext {
+  clientContractId?: string;
   clientId: string;
   isActive: boolean;
   startDate: string | null;
@@ -160,7 +161,7 @@ export async function loadFixedLineRateInputs(
       ? await db
           .table("client_contracts")
           .whereIn("contract_id", contractIds)
-          .select("contract_id", "client_id", "is_active", "start_date", "end_date")
+          .select("client_contract_id", "contract_id", "client_id", "is_active", "start_date", "end_date")
       : [];
   const assignmentByContract = new Map<string, any>();
   for (const row of assignmentRows as any[]) {
@@ -302,7 +303,7 @@ export async function loadFixedLineRateInputs(
     schedulesByContract.set(key, list);
   }
 
-  const revisionRows = await db
+  const templateRevisionRows = await db
     .table("contract_line_unit_pricing_revisions")
     .whereIn("contract_line_id", uniqueIds)
     .select(
@@ -314,8 +315,33 @@ export async function loadFixedLineRateInputs(
       "quantity",
       "unit_rate_cents",
       "price_policy",
+      "version",
       "created_at",
     );
+  const assignmentRevisionRows =
+    typeof trx.schema?.hasTable === "function" &&
+    (await trx.schema.hasTable("contract_assignment_unit_pricing_revisions"))
+      ? await db
+          .table("contract_assignment_unit_pricing_revisions")
+          .whereIn("contract_line_id", uniqueIds)
+          .select(
+            "revision_id",
+            "client_contract_id",
+            "contract_line_id",
+            "service_id",
+            "config_id",
+            "effective_period_start",
+            "quantity",
+            "unit_rate_cents",
+            "price_policy",
+            "version",
+            "created_at",
+          )
+      : [];
+  const revisionRows = [
+    ...(templateRevisionRows as any[]).map((row) => ({ ...row, client_contract_id: null })),
+    ...(assignmentRevisionRows as any[]),
+  ];
   const revisionsByLine = new Map<string, UnitPricingRevisionRateRow[]>();
   for (const row of revisionRows as any[]) {
     const key = String(row.contract_line_id);
@@ -375,6 +401,7 @@ export async function loadFixedLineRateInputs(
     const assignments: ClientAssignmentRateContext[] = (assignmentRows as any[])
       .filter((row) => String(row.contract_id) === String(line.contract_id))
       .map((row) => ({
+        clientContractId: row.client_contract_id ? String(row.client_contract_id) : undefined,
         clientId: String(row.client_id),
         isActive: row.is_active !== false,
         startDate: calendarDate(row.start_date),
@@ -430,6 +457,7 @@ export async function loadFixedLineRateInputs(
 export function toResolverInput(
   bundle: FixedLineRateInputBundle,
   period: { start: string; end: string },
+  clientContractId?: string | null,
 ): ResolveFixedLineRateInput {
   return {
     line: bundle.line,
@@ -440,5 +468,6 @@ export function toResolverInput(
     period,
     currency: bundle.currency,
     tenantDefaultCurrency: bundle.tenantDefaultCurrency,
+    ...(clientContractId !== undefined ? { clientContractId } : {}),
   };
 }

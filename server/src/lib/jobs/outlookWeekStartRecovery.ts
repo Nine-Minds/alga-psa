@@ -49,18 +49,23 @@ export async function recoverOutlookWeekStartBatch(knex: Knex, cursor?: Recovery
   return last;
 }
 
-async function recoverNextBatch(): Promise<void> {
+export async function recoverNextBatch(): Promise<void> {
   const lock = await acquireMaintenanceJobLock(JOB);
   if (!lock) return;
   try {
     const redis = await getRedisClient();
-    const key = `${getRedisConfig().prefix}${JOB}:cursor`;
-    const saved = await redis.get(key);
-    const next = await recoverOutlookWeekStartBatch(await getAdminConnection(), saved ? JSON.parse(saved) : undefined);
-    // Advance even when a series fails. A depleted page wraps the sweep so
-    // unavailable mappings are retried without starving later series.
-    if (next) await redis.set(key, JSON.stringify(next));
-    else await redis.del(key);
+    try {
+      const key = `${getRedisConfig().prefix}${JOB}:cursor`;
+      const saved = await redis.get(key);
+      const next = await recoverOutlookWeekStartBatch(await getAdminConnection(), saved ? JSON.parse(saved) : undefined);
+      // Advance even when a series fails. A depleted page wraps the sweep so
+      // unavailable mappings are retried without starving later series.
+      if (next) await redis.set(key, JSON.stringify(next));
+      else await redis.del(key);
+    } finally {
+      // getRedisClient() opens a connection per call; this run owns it.
+      await redis.quit().catch(() => redis.disconnect().catch(() => undefined));
+    }
   } finally {
     await lock.release();
   }

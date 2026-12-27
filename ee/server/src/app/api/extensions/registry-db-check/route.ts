@@ -52,8 +52,12 @@ export async function GET(req: Request) {
 
     const report = {
       extension_registry: await tableInfo('extension_registry', [
-        'id', 'publisher', 'name', 'display_name', 'description', 'created_at', 'updated_at'
-      ], ['extension_registry_publisher_name_idx']),
+        'id', 'publisher', 'name', 'owner_tenant_id', 'display_name', 'description', 'created_at', 'updated_at'
+      ], [
+        'extension_registry_publisher_name_idx',
+        'extension_registry_owner_publisher_name_uidx',
+        'extension_registry_unowned_publisher_name_uidx',
+      ]),
       extension_version: await tableInfo('extension_version', [
         'id', 'registry_id', 'version', 'runtime', 'main_entry', 'api_endpoints', 'ui', 'capabilities', 'created_at'
       ], ['extension_version_registry_version_idx']),

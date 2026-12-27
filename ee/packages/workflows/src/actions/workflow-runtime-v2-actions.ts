@@ -74,6 +74,7 @@ import {
   recordFailedWorkflowRunLaunch,
   type WorkflowRunLaunchFailureReason
 } from '../lib/workflowRunLauncher';
+import { buildEventTriggerFireKey } from '../lib/workflowEventTriggerFireKey';
 import {
   cancelWorkflowRuntimeV2TemporalRun,
   signalWorkflowRuntimeV2Event,
@@ -3859,6 +3860,17 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
 
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'manage', knex);
+  if (parsed.eventId && tenant) {
+    const existingEvent = await WorkflowRuntimeEventModelV2.getById(knex, parsed.eventId, tenant).catch(() => null);
+    if (existingEvent) {
+      return {
+        status: 'duplicate',
+        runId: existingEvent.matched_run_id ?? null,
+        startedRuns: existingEvent.matched_run_id ? [existingEvent.matched_run_id] : [],
+        eventId: existingEvent.event_id,
+      };
+    }
+  }
   let eventId: string | null = null;
   let ingestionError: string | null = null;
   let ingestionErrorStatus = 500;
@@ -3893,6 +3905,7 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
 
   await knex.transaction(async (trx) => {
     const createdEventRecord = await WorkflowRuntimeEventModelV2.create(trx, {
+      ...(parsed.eventId ? { event_id: parsed.eventId } : {}),
       tenant: tenant,
       event_name: parsed.eventName,
       correlation_key: correlation.key,
@@ -4073,12 +4086,19 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
     }
 
     try {
+      const triggerFireKey = buildEventTriggerFireKey({
+        tenantId: tenant,
+        workflowId: workflow.workflow_id,
+        eventId,
+        payload,
+      });
       const launched = await launchPublishedWorkflowRun(knex, {
         workflowId: workflow.workflow_id,
         workflowVersion: latest.version,
         payload: workflowPayload,
         tenantId: tenant,
         triggerType: 'event',
+        ...(triggerFireKey ? { triggerFireKey } : {}),
         triggerMetadata: {
           eventType: parsed.eventName,
           sourcePayloadSchemaRef: effectiveSourceSchemaRef,

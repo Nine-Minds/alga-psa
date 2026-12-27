@@ -147,7 +147,7 @@ export function ClientDevicesPage() {
       } catch (err) {
         console.error('Failed to load assets', err);
         if (requestIdRef.current === id) {
-          setError('Failed to load devices');
+          setError(t('devices.loadFailed', { defaultValue: 'Failed to load devices' }));
         }
       } finally {
         if (requestIdRef.current === id) setLoading(false);
@@ -277,7 +277,7 @@ export function ClientDevicesPage() {
   if (error && !response) {
     return (
       <Card>
-        <CardContent className="p-8 text-center text-[rgb(var(--color-text-700))]">
+        <CardContent className="text-center text-[rgb(var(--color-text-700))]">
           {error}
         </CardContent>
       </Card>

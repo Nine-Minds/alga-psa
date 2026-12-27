@@ -20,6 +20,7 @@ export interface PaymentTerm {
   name: string;
   rule: PaymentTermRule;
   active: boolean;
+  sortOrder?: number;
 }
 
 export const builtInTerms: PaymentTerm[] = paymentTermOptions().map(term => ({

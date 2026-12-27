@@ -290,4 +290,20 @@ describe('invoice inbound webhook actions', () => {
       updated_at: 'db-now',
     });
   });
+
+  it('updateInvoiceStatusByExternalId dates the settlement when it marks an invoice paid', async () => {
+    const { getAction } = await loadInvoiceInboundActions();
+    const result = await getAction('updateInvoiceStatusByExternalId')?.handle(
+      {
+        tenant: 'tenant-a', webhookSlug: 'accounting-feed', deliveryId: 'delivery-4',
+        headers: {}, rawBody: {}, idempotencyKey: 'inv-42:paid',
+      },
+      { external_id: 'inv-42', status: 'paid' },
+    );
+
+    expect(result).toMatchObject({ success: true });
+    const { custom_fields } = invoicesQuery.update.mock.calls[0][0];
+    expect(custom_fields.inbound_webhook_status_delivery_id).toBe('delivery-4');
+    expect(Number.isFinite(Date.parse(custom_fields.inbound_webhook_paid_at))).toBe(true);
+  });
 });

@@ -257,7 +257,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
               ].join(' ')}
               id={`accounting-integration-card-${option.id}`}
             >
-              <CardHeader className="space-y-3 p-4 pb-3">
+              <CardHeader className="p-4 pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <IntegrationMark option={option} />
                   {option.badge ? <Badge variant={option.badge.variant}>{option.badge.label}</Badge> : null}
@@ -292,7 +292,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
                   id={`accounting-integration-configure-${option.id}`}
                 >
                   {isDisabled
-                    ? t('integrations.accounting.setup.comingSoon', { defaultValue: 'Coming Soon' })
+                    ? t('integrations.accounting.setup.comingSoon', { defaultValue: 'Coming soon' })
                     : isSelected
                       ? t('integrations.accounting.setup.selectedAction', { defaultValue: 'Selected' })
                       : t('integrations.accounting.setup.configure', { defaultValue: 'Configure' })}
@@ -334,7 +334,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
           <h3 className="text-base font-semibold">
             {selectedOption
               ? t('integrations.accounting.setup.settingsTitle', { defaultValue: '{{title}} settings', title: selectedOption.title })
-              : t('integrations.accounting.setup.activeConfiguration', { defaultValue: 'Integration settings' })}
+              : t('integrations.accounting.setup.activeConfiguration', { defaultValue: 'Active configuration' })}
           </h3>
         </div> : null}
 
