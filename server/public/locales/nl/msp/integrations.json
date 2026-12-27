@@ -1922,7 +1922,8 @@
             "sameClient": "Kies een andere doelklant.",
             "alreadyMappedSibling": "Deze klant is al gekoppeld aan deze directory."
           }
-        }
+        },
+        "clientRowDescription": "Kies welke gebruikers en groepen uit deze directory bij deze klant horen en hoe hun portaaltoegang wordt beheerd."
       }
     },
     "google": {
@@ -6132,6 +6133,10 @@
           "remote_refused": "Salesbuildr heeft de AlgaPSA-waarde niet geaccepteerd.",
           "close_gate": "AlgaPSA kon de verkoopkans niet als gewonnen markeren.",
           "changed_again": "De verkoopkans is gewijzigd nadat deze was getoond of beslist. Controleer de waarden en kies opnieuw."
+        },
+        "itemDescriptions": {
+          "progress": "Hoe de opportunity er aan beide kanten voor staat.",
+          "value": "Wat de opportunity aan beide kanten waard is."
         }
       },
       "closeRefusals": {

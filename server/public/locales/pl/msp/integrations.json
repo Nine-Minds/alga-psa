@@ -1930,7 +1930,8 @@
             "sameClient": "Wybierz innego klienta docelowego.",
             "alreadyMappedSibling": "Ten klient jest już zmapowany do tego katalogu."
           }
-        }
+        },
+        "clientRowDescription": "Wybierz, którzy użytkownicy i które grupy z tego katalogu należą do tego klienta oraz jak zarządzać ich dostępem do portalu."
       }
     },
     "google": {
@@ -6158,6 +6159,10 @@
           "remote_refused": "Salesbuildr nie przyjął wartości z AlgaPSA.",
           "close_gate": "AlgaPSA nie może oznaczyć tej szansy sprzedaży jako wygranej.",
           "changed_again": "Szansa sprzedaży zmieniła się po wyświetleniu lub podjęciu decyzji. Sprawdź wartości i wybierz ponownie."
+        },
+        "itemDescriptions": {
+          "progress": "Na jakim etapie jest szansa sprzedaży po każdej ze stron.",
+          "value": "Ile warta jest szansa sprzedaży po każdej ze stron."
         }
       },
       "closeRefusals": {

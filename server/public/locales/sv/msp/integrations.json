@@ -1922,7 +1922,8 @@
             "sameClient": "Välj en annan målkund.",
             "alreadyMappedSibling": "Denna kund är redan mappad till denna katalog."
           }
-        }
+        },
+        "clientRowDescription": "Välj vilka användare och grupper i den här katalogen som hör till den här kunden och hur deras portalåtkomst hanteras."
       }
     },
     "google": {
@@ -6132,6 +6133,10 @@
           "remote_refused": "Salesbuildr godtog inte AlgaPSA-värdet.",
           "close_gate": "AlgaPSA kunde inte markera affärsmöjligheten som vunnen.",
           "changed_again": "Affärsmöjligheten har ändrats sedan den visades eller avgjordes. Kontrollera värdena och välj igen."
+        },
+        "itemDescriptions": {
+          "progress": "Var affärsmöjligheten står på varje sida.",
+          "value": "Vad affärsmöjligheten är värd på varje sida."
         }
       },
       "closeRefusals": {

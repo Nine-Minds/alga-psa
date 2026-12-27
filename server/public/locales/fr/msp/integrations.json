@@ -1922,7 +1922,8 @@
             "sameClient": "Choisissez un client cible différent.",
             "alreadyMappedSibling": "Ce client est déjà mappé sur cet annuaire."
           }
-        }
+        },
+        "clientRowDescription": "Choisissez les utilisateurs et groupes de cet annuaire qui appartiennent à ce client et la façon dont leur accès au portail est géré."
       }
     },
     "google": {
@@ -6132,6 +6133,10 @@
           "remote_refused": "Salesbuildr n’a pas accepté la valeur d’AlgaPSA.",
           "close_gate": "AlgaPSA n’a pas pu marquer l’opportunité comme gagnée.",
           "changed_again": "L’opportunité a changé depuis son affichage ou votre décision. Vérifiez les valeurs et choisissez de nouveau."
+        },
+        "itemDescriptions": {
+          "progress": "Où en est l'opportunité de chaque côté.",
+          "value": "Ce que vaut l'opportunité de chaque côté."
         }
       },
       "closeRefusals": {

@@ -1922,7 +1922,8 @@
             "sameClient": "Kies ’n ander teikenkliënt.",
             "alreadyMappedSibling": "Hierdie kliënt is reeds aan hierdie gids gekoppel."
           }
-        }
+        },
+        "clientRowDescription": "Kies watter van hierdie gids se gebruikers en groepe aan hierdie kliënt behoort en hoe hul portaaltoegang bestuur word."
       }
     },
     "google": {
@@ -6132,6 +6133,10 @@
           "remote_refused": "Salesbuildr het nie die AlgaPSA-waarde aanvaar nie.",
           "close_gate": "AlgaPSA kon nie die verkoopsgeleentheid as gewen merk nie.",
           "changed_again": "Die verkoopsgeleentheid het verander nadat dit gewys of besluit is. Gaan die waardes na en kies weer."
+        },
+        "itemDescriptions": {
+          "progress": "Waar die geleentheid aan elke kant staan.",
+          "value": "Wat die geleentheid aan elke kant werd is."
         }
       },
       "closeRefusals": {

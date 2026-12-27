@@ -1922,7 +1922,8 @@
             "sameClient": "Wählen Sie einen anderen Zielkunden aus.",
             "alreadyMappedSibling": "Dieser Kunde ist diesem Verzeichnis bereits zugeordnet."
           }
-        }
+        },
+        "clientRowDescription": "Legen Sie fest, welche Benutzer und Gruppen dieses Verzeichnisses zu diesem Kunden gehören und wie deren Portalzugriff verwaltet wird."
       }
     },
     "google": {
@@ -6132,6 +6133,10 @@
           "remote_refused": "Salesbuildr hat den AlgaPSA-Wert nicht angenommen.",
           "close_gate": "AlgaPSA konnte die Verkaufschance nicht als gewonnen markieren.",
           "changed_again": "Die Verkaufschance hat sich seit der Anzeige oder Ihrer Entscheidung geändert. Prüfen Sie die Werte und wählen Sie erneut."
+        },
+        "itemDescriptions": {
+          "progress": "Der Stand der Opportunity auf beiden Seiten.",
+          "value": "Der Wert der Opportunity auf beiden Seiten."
         }
       },
       "closeRefusals": {
