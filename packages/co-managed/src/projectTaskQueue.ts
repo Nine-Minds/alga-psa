@@ -5,7 +5,7 @@ import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, isCoManage
   type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { isCoManagedProjectOrganizationNameHidden, projectCoManagedRow } from './sharedWorkProjection';
-import { CO_MANAGED_TASK_COLUMNS, coManagedProjectFamilyMask } from './projectFieldMask';
+import { CO_MANAGED_TASK_COLUMNS, coManagedProjectFamilyMask, projectCoManagedProjectCollaboration } from './projectFieldMask';
 import { projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
@@ -82,7 +82,7 @@ async function readProject(db: Knex, actor: CoManagedSessionActor, customerTenan
       const scope = await customer.table('co_management_project_scopes').where({ relationship_id: relationshipId, project_id: projectId }).first('can_collaborate');
       const organizationName = await readCoManagedCustomerOrganizationName(context.trx, customerTenant, context.redactedFields);
       if (!project || !scope) return null;
-      return { customerTenant, relationshipId, projectId, projectName: project.project_name, organizationName, canCollaborate: Boolean(scope.can_collaborate), redactedFields: [...context.redactedFields] };
+      return { customerTenant, relationshipId, projectId, projectName: project.project_name, organizationName, canCollaborate: projectCoManagedProjectCollaboration(context.redactedFields, Boolean(scope.can_collaborate)), redactedFields: [...context.redactedFields] };
     });
   } catch (error) {
     if (isCoManagedSharedWorkError(error)) return null;

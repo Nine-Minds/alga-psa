@@ -36,9 +36,13 @@ export const CO_MANAGED_TASK_REFERENCE_FIELDS = {
 
 export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined): CoManagedProjectTaskReferenceSummary | null {
   if (!row) return null;
-  return projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+  const projected = projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+    referenceId: row.referenceId,
     revision: row.revision, isAssigned: row.hasAssignment, assigneeName: row.assigneeName, assignedToMe: row.assignedToMe,
   }, [REFERENCE_RESOURCE]);
+  if (!projected) return null;
+  const { referenceId: _referenceId, ...summary } = projected;
+  return summary;
 }
 
 type CoManagedProjectTaskReferenceRow = {

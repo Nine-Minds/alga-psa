@@ -9,6 +9,7 @@ import {
   CO_MANAGED_TASK_FIELD_SOURCE,
   isCoManagedResourceHidden,
   coManagedFieldAliases,
+  projectCoManagedRow,
   coManagedTaskFieldAliases,
   type CoManagedFieldDescriptor,
 } from './sharedWorkProjection';
@@ -36,6 +37,7 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
     neutralTitle: isTask ? 'Project task' : isPhase ? 'Project phase' : 'Project',
     dropRow: isCoManagedResourceHidden(redactedFields, resource.resource)
       || Object.values(columns).some(descriptor => descriptor.required && hidden(coManagedFieldAliases(descriptor)))
+      || (isTask && hidden(coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.project_id)))
       || Boolean(indexPlumbing && hidden([...indexPlumbing, `${source}.updated_at`, `${source}.created_at`])),
     title: hidden(['title', ...coManagedFieldAliases(title)]),
     subtitle: kind === 'project'
@@ -89,7 +91,7 @@ const mappingId = coManagedColumn('project_tasks', 'project_status_mapping_id', 
 ]);
 const taskStatusName = task('status_name', ['statuses.name', 'standard_statuses.name', 'custom_name', 'project_status_mappings.custom_name'], { dependsOn: [mappingId] });
 export const CO_MANAGED_TASK_COLUMNS: CoManagedColumnSpec = {
-  task_id: task('task_id', CO_MANAGED_TASK_FIELD_SOURCE.identifier, { required: true }),
+  task_id: task('task_id', ['taskId', 'values.taskId'], { required: true }),
   task_name: task('task_name'),
   description: task('description'),
   phase_id: task('phase_id', ['project_phases.phase_id']),
@@ -118,7 +120,9 @@ export const CO_MANAGED_STATUS_MAPPING_COLUMNS: CoManagedColumnSpec = {
   ...physicalColumns('project_status_mappings', ['display_order', 'is_visible']),
   custom_name: coManagedColumn('project_status_mappings', 'custom_name', ['status_name'], { dependsOn: [mappingId] }),
   project_status_mapping_id: { ...mappingId, required: true },
-  phase_id: CO_MANAGED_PHASE_COLUMNS.phase_id,
+  phase_id: coManagedColumn('project_status_mappings', 'phase_id', [], {
+    dependsOn: [CO_MANAGED_PHASE_COLUMNS.phase_id, CO_MANAGED_TASK_COLUMNS.phase_id],
+  }),
   name: taskStatusName,
   is_closed: CO_MANAGED_TASK_COLUMNS.is_closed,
   color: coManagedColumn('project_status_mappings', 'color', ['statuses.color']),
@@ -134,4 +138,10 @@ export function coManagedHiddenColumns(redactedFields: readonly string[], spec: 
 
 export function selectCoManagedColumn(conn: Knex, hidden: ReadonlySet<string>, column: string, type: string, expression: string): Knex.Raw {
   return hidden.has(column) ? conn.raw(`NULL::${type} as ??`, [column]) : conn.raw(`${expression} as ??`, [column]);
+}
+
+const PROJECT_COLLABORATION_FIELDS = { canCollaborate: coManagedColumn('co_management_project_scopes', 'can_collaborate') };
+
+export function projectCoManagedProjectCollaboration(redactions: readonly string[], canCollaborate: boolean): boolean {
+  return projectCoManagedRow(redactions, PROJECT_COLLABORATION_FIELDS, { canCollaborate })?.canCollaborate === true;
 }

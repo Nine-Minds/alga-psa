@@ -158,3 +158,11 @@ The final passing project rerun covers a qualified `projects.start_date` redacti
 The task WBS prefix comes from its parent phase (`shared/lib/projects/projectTaskWriteCore.ts:163-176`). A qualified phase WBS redaction therefore also masks task WBS values. The focused T004 rerun passed with that qualifier. The staged server typecheck also passed.
 
 The full Enterprise webpack build also failed in this guest. Its compile worker reached the 8 GiB V8 heap limit and exited with SIGABRT before emitting the bundle. The authorization and projects package builds, scoped tests and server typecheck passed independently. Full Enterprise build verification remains open.
+
+## Review repair
+
+- Shared task and project summaries use the canonical project-family descriptors. Hidden task or project identifiers deny the corresponding top-level summary. A hidden phase link suppresses the nested phase reference. Hidden parent WBS sources also suppress the derived task WBS. The PostgreSQL regression redacts these sources independently.
+- The project queue and screen share one collaboration flag projection. A hidden mapping phase suppresses the phase-local mapping and task status reference. Real project defaults remain available, including as a phase fallback.
+- Task editor and conflict snapshots use the current reference projection. A hidden reference identifier or revision removes the usable revision token. The command rejects either hidden concurrency token before invoking the writer or returning a stored receipt. Authorized fresh and replayed receipts pass through the same token projection.
+
+The review rerun passed 162 tests across seven server suites, including the PostgreSQL reader and command regressions, model masking, and the native screen and editor tests. The co-managed package passed 818 tests with four configured skips. Co-managed and server typechecks passed. The application server stayed stopped.

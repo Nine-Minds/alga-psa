@@ -7,7 +7,7 @@ import { isCoManagedTaskResourceHidden, coManagedTaskFieldAliases, CO_MANAGED_PR
   CO_MANAGED_TASK_FIELD_SOURCE, projectCoManagedRow } from './sharedWorkProjection';
 import { CO_MANAGED_PROJECT_COLUMNS as projectColumns, CO_MANAGED_PHASE_COLUMNS as phaseColumns,
   CO_MANAGED_TASK_COLUMNS as taskColumns, CO_MANAGED_STATUS_MAPPING_COLUMNS as statusColumns,
-  coManagedColumn, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
+  projectCoManagedProjectCollaboration, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
 import { projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -61,7 +61,6 @@ export function coManagedHiddenTaskFields(redactedFields: readonly string[]): st
 const iso = (value: unknown): string => value instanceof Date ? value.toISOString() : new Date(value as string).toISOString();
 const isoOrNull = (value: unknown): string | null => value == null ? null : iso(value);
 const TASK_PAGE = 500;
-const COLLABORATION_SCOPE = { canCollaborate: coManagedColumn('co_management_project_scopes', 'can_collaborate') };
 const PROJECT_SCREEN_FIELDS = {
   projectId: projectColumns.project_id, projectName: { ...projectColumns.project_name, required: true },
   statusName: projectColumns.status_name, isClosed: projectColumns.is_closed, startDate: projectColumns.start_date,
@@ -126,6 +125,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
     const statusHidden = coManagedHiddenColumns(redacted, taskColumns).has('project_status_mapping_id');
     let statuses: CoManagedSharedProjectScreenStatus[] = [];
     const statusesByPhase: Record<string, CoManagedSharedProjectScreenStatus[]> = {};
+    const hiddenPhaseMappings = new Set<string>();
     if (!statusHidden) {
       const mappingQuery = customer.table('project_status_mappings as psm').where('psm.project_id', projectId);
       customer.tenantJoin(mappingQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
@@ -134,8 +134,14 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
       const mappings = await mappingQuery.orderBy(mappingOrder).select('psm.project_status_mapping_id', 'psm.phase_id', 'psm.custom_name', 'psm.display_order', 'psm.is_visible',
         context.trx.raw('COALESCE(s.name, ss.name) as name'), context.trx.raw('COALESCE(s.is_closed, ss.is_closed) as is_closed'), 's.color as color', 's.icon as icon') as Array<Record<string, any>>;
       const visiblePhaseIds = new Set(phases.map(phase => phase.phaseId));
+      const hideMappingPhase = coManagedHiddenColumns(redacted, statusColumns).has('phase_id');
       const all: CoManagedSharedProjectScreenStatus[] = mappings.flatMap(row => {
-        if ((!row.custom_name && !row.name) || (row.phase_id && !visiblePhaseIds.has(row.phase_id))) return [];
+        // A hidden phase-local mapping must not become a project default or a task label.
+        if (row.phase_id && (hideMappingPhase || !visiblePhaseIds.has(row.phase_id))) {
+          hiddenPhaseMappings.add(row.project_status_mapping_id);
+          return [];
+        }
+        if (!row.custom_name && !row.name) return [];
         const projected = projectCoManagedRow(redacted, STATUS_SCREEN_FIELDS, {
           statusMappingId: row.project_status_mapping_id, phaseId: row.phase_id ?? null, name: row.custom_name || row.name,
           customName: row.custom_name ?? null, displayOrder: Number(row.display_order), isVisible: row.is_visible !== false,
@@ -167,7 +173,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
           const reference = byTask.get(task.task_id);
           const projected = projectCoManagedRow(redacted, TASK_SCREEN_FIELDS, {
             taskId: task.task_id, taskName: task.task_name, phaseId: task.phase_id,
-            statusMappingId: statusHidden ? null : task.project_status_mapping_id ?? null,
+            statusMappingId: statusHidden || hiddenPhaseMappings.has(task.project_status_mapping_id) ? null : task.project_status_mapping_id ?? null,
             dueDate: isoOrNull(task.due_date), wbsCode: task.wbs_code ?? null, orderKey: task.order_key ?? null,
             taskCreatedAt: isoOrNull(task.created_at), taskUpdatedAt: isoOrNull(task.updated_at),
           }, CO_MANAGED_TASK_FIELD_SOURCE.resource);
@@ -181,10 +187,9 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
       }
     }
 
-    const collaboration = projectCoManagedRow(redacted, COLLABORATION_SCOPE, { canCollaborate: Boolean(scope.can_collaborate) });
     return {
       project: { ...metadata, projectId, projectName: metadata.projectName!, organizationName },
-      canCollaborate: Boolean(collaboration?.canCollaborate), phases, statuses, statusesByPhase, tasks, redactedFields: [...redacted],
+      canCollaborate: projectCoManagedProjectCollaboration(redacted, Boolean(scope.can_collaborate)), phases, statuses, statusesByPhase, tasks, redactedFields: [...redacted],
       hiddenTaskFields: coManagedHiddenTaskFields(redacted),
     };
   });

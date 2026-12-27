@@ -62,7 +62,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   const dirty = Object.keys(patch).length > 0;
 
   const save = async () => {
-    if (!snapshot?.taskUpdatedAt || !dirty) return;
+    if (!snapshot?.taskUpdatedAt || snapshot.revision == null || !dirty) return;
     const signature = JSON.stringify([snapshot.revision, snapshot.taskUpdatedAt, patch]);
     if (!attempt.current || attempt.current.signature !== signature) attempt.current = { operationId: newCoManagedOperationId(), signature };
     setStatus('saving');
@@ -117,7 +117,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
           id="co-managed-task"
           mode="edit"
           isSaving={status === 'saving'}
-          saveDisabled={!snapshot.taskUpdatedAt || !dirty || status === 'conflict'}
+          saveDisabled={snapshot.revision == null || !snapshot.taskUpdatedAt || !dirty || status === 'conflict'}
           onSave={() => void save()}
           className="justify-start"
         />

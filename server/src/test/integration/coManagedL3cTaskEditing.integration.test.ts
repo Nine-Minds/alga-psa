@@ -18,6 +18,7 @@ import { listCoManagedProjectTaskStatusOptions } from '@alga-psa/co-managed/proj
 import { assignCoManagedProjectTask } from '@alga-psa/co-managed/projectTaskAssignments';
 import { listCoManagedAssignedTasks, listCoManagedSharedProjectTasks, listCoManagedSharedProjects } from '@alga-psa/co-managed/projectTaskQueue';
 import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
+import { getCoManagedSharedWorkSummary } from '@alga-psa/co-managed/sharedWorkRead';
 import { getCoManagedSharedProjectScreen } from '../../../../packages/co-managed/src/projectScreenRead';
 import { writeCoManagedSharedTask } from '../../lib/co-managed/editProjectTask';
 
@@ -120,6 +121,110 @@ describe('CM L3c task editing and assignment', () => {
       }
       await changeRedactions(['projects.project_id']);
       await expect(screen()).rejects.toThrow();
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
+  it('projects task summary references and derived WBS through the canonical sources', async () => {
+    const project = await seedL3cProject(db, world, 'Summary review', ['Summary task']);
+    await shareProject(db, world, project.projectId, true);
+    const task = resource(project.taskIds[0]);
+    const summary = () => getCoManagedSharedWorkSummary(db, actor(), task);
+    const projectSummary = () => getCoManagedSharedWorkSummary(db, actor(), { ...task, kind: 'project', id: project.projectId });
+    expect((await projectSummary()).fields).toMatchObject({ status: { name: 'Open' } });
+    expect((await summary()).fields).toMatchObject({ phase: { id: project.phaseId }, wbs_code: expect.any(String) });
+    try {
+      await changeRedactions(['project_tasks.phase_id']);
+      const withoutPhase = (await summary()).fields;
+      expect(withoutPhase).toMatchObject({ task_name: 'Summary task', wbs_code: expect.any(String) });
+      expect(withoutPhase).not.toHaveProperty('phase');
+
+      await changeRedactions(['project_phases.wbs_code']);
+      const withoutWbs = (await summary()).fields;
+      expect(withoutWbs).toMatchObject({ task_name: 'Summary task', phase: { id: project.phaseId } });
+      expect(withoutWbs).not.toHaveProperty('wbs_code');
+      await changeRedactions(['statuses.name']);
+      const projectFields = (await projectSummary()).fields;
+      expect(projectFields).toMatchObject({ project_name: 'Summary review' });
+      expect(projectFields).not.toHaveProperty('status');
+      expect(projectFields).not.toHaveProperty('is_closed');
+      await changeRedactions(['projects.project_id']);
+      await expect(projectSummary()).rejects.toSatisfy(isCoManagedSharedWorkError);
+
+      for (const hidden of ['project_tasks.task_id', 'project_tasks']) {
+        await changeRedactions([hidden]);
+        await expect(summary()).rejects.toSatisfy(isCoManagedSharedWorkError);
+      }
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
+  it('masks the project queue collaboration flag and does not reclassify hidden phase mappings as defaults', async () => {
+    const project = await seedL3cProject(db, world, 'Status review', ['Mapped task']);
+    await shareProject(db, world, project.projectId, true);
+    const global = uuidv4(), scoped = uuidv4();
+    await db('project_status_mappings').insert([
+      { tenant: world.customer, project_status_mapping_id: global, project_id: project.projectId, status_id: world.statusId, custom_name: 'Default status', is_standard: false, display_order: 1, is_visible: true },
+      { tenant: world.customer, project_status_mapping_id: scoped, project_id: project.projectId, phase_id: project.phaseId, status_id: world.statusId, custom_name: 'Scoped status', is_standard: false, display_order: 2, is_visible: true },
+    ]);
+    await db('project_tasks').where({ tenant: world.customer, task_id: project.taskIds[0] }).update({ project_status_mapping_id: scoped });
+    const screen = () => getCoManagedSharedProjectScreen(db, actor(), { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: project.projectId });
+    const queued = async () => (await listCoManagedSharedProjects(db, actor())).rows.find(row => row.projectId === project.projectId);
+    expect((await queued())?.canCollaborate).toBe(true);
+    expect((await screen()).statusesByPhase[project.phaseId]).toMatchObject([{ statusMappingId: scoped, phaseId: project.phaseId }]);
+    try {
+      await changeRedactions(['co_management_project_scopes.can_collaborate', 'project_status_mappings.phase_id']);
+      const projected = await screen();
+      expect((await queued())?.canCollaborate).toBe(false);
+      expect(projected.canCollaborate).toBe(false);
+      expect(projected.statuses.map(status => status.statusMappingId)).toEqual([global]);
+      expect(projected.statusesByPhase[project.phaseId].map(status => status.statusMappingId)).toEqual([global]);
+      expect(projected.tasks[0].statusMappingId).toBeNull();
+      expect(JSON.stringify(projected)).not.toContain(scoped);
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
+  it('projects task edit snapshots and conflicts and refuses fresh or replayed edits with hidden baselines', async () => {
+    const project = await seedL3cProject(db, world, 'Concurrency review', ['Before edit']);
+    await shareProject(db, world, project.projectId, true);
+    const task = resource(project.taskIds[0]);
+    const before = await openTask(task.id);
+    expect(before).toMatchObject({ revision: 1, taskUpdatedAt: expect.any(String), assignee: { name: 'Test Project Manager' } });
+    const request = { operationId: uuidv4(), expectedRevision: 1, expectedTaskUpdatedAt: before.taskUpdatedAt!, patch: { task_name: 'After edit' } };
+    const save = (input = request, write = writeCoManagedSharedTask) => editCoManagedProjectTask(db, actor(), task, input, write);
+    const receipt = await save();
+    expect(receipt.revision).toBe(2);
+    expect(await save()).toEqual(receipt);
+
+    const stale = { ...request, operationId: uuidv4(), patch: { task_name: 'Rejected edit' } };
+    const write = vi.fn(writeCoManagedSharedTask);
+    try {
+      await changeRedactions(['hasAssignment', 'assignee_name']);
+      const projected = await getCoManagedProjectTaskSnapshot(db, actor(), task);
+      expect(projected).toMatchObject({ revision: 2, assignee: null, values: { task_name: 'After edit' } });
+      await expect(save(stale, write)).rejects.toMatchObject({ code: 'TASK_EDIT_CONFLICT', snapshot: projected });
+      expect(await save(request, write)).toEqual(receipt);
+
+      for (const [field, token] of [
+        ['co_managed_project_task_references.revision', 'revision'],
+        ['co_managed_project_task_references.reference_id', 'revision'],
+        ['project_tasks.updated_at', 'taskUpdatedAt'],
+      ] as const) {
+        await changeRedactions([field]);
+        const snapshot = await getCoManagedProjectTaskSnapshot(db, actor(), task);
+        expect(snapshot[token]).toBeNull();
+        if (field.endsWith('.reference_id')) expect(snapshot.assignee).toBeNull();
+        await expect(save(request, write)).rejects.toSatisfy(isCoManagedSharedWorkError);
+        await expect(save({ ...stale, expectedRevision: receipt.revision, expectedTaskUpdatedAt: receipt.taskUpdatedAt }, write))
+          .rejects.toSatisfy(isCoManagedSharedWorkError);
+      }
+      expect(write).not.toHaveBeenCalled();
+      expect(await taskRow(task.id)).toMatchObject({ task_name: 'After edit' });
+      expect(await referenceRow(task.id)).toMatchObject({ revision: 2 });
     } finally {
       await changeRedactions([]);
     }
