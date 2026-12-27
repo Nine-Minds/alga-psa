@@ -276,7 +276,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/client-portal/src/components/settings/UserManagementSettings.tsx', 5],
   ['packages/client-portal/src/components/tickets/ClientAddTicket.tsx', 2],
   ['packages/client-portal/src/components/tickets/TicketDetails.tsx', 32],
-  ['packages/client-portal/src/components/tickets/TicketList.tsx', 15],
+  ['packages/client-portal/src/components/tickets/TicketList.tsx', 14],
   ['packages/clients/src/components/clients/BillingConfigForm.tsx', 3],
   ['packages/clients/src/components/clients/BillingConfiguration.tsx', 1],
   ['packages/clients/src/components/clients/BillingProfileContacts.tsx', 6],

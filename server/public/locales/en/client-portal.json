@@ -1506,7 +1506,6 @@
       "description": "What a walk of your site found, what it did not, and what was not expected there.",
       "detailTitle": "Site audit",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Each audit lists the devices found at a site, and the ones that were not.",
       "empty": "Your provider has not shared a site audit with you yet.",
       "emptyRestricted": "A site audit covers every device at a location, so it is shown only to people who can see all of your devices. Your access is limited to some of them.",
       "truncated": "Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.",

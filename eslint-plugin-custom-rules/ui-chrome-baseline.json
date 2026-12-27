@@ -587,13 +587,21 @@
     "ui-raw-button": 3
   },
   "packages/client-portal/src/components/appointments/AppointmentsPage.tsx": {
+    "ui-list-spacing": 43,
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/appointments/RequestAppointmentModal.tsx": {
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/assets/ClientDevicesPage.tsx": {
+    "ui-list-spacing": 4,
     "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/assets/ClientEquipmentPage.tsx": {
+    "ui-list-spacing": 8
+  },
+  "packages/client-portal/src/components/billing/BillingOverview.tsx": {
+    "ui-list-spacing": 22
   },
   "packages/client-portal/src/components/billing/BillingSegmentsTab.tsx": {
     "ui-raw-button": 1
@@ -609,13 +617,18 @@
   "packages/client-portal/src/components/billing/QuoteDocumentView.tsx": {
     "ui-page-heading": 1
   },
+  "packages/client-portal/src/components/checkouts/ClientCheckoutLedgerPage.tsx": {
+    "ui-list-spacing": 3
+  },
   "packages/client-portal/src/components/documents/ClientDocumentsPage.tsx": {
+    "ui-list-spacing": 20,
     "ui-raw-button": 2
   },
   "packages/client-portal/src/components/kb/ClientKBArticleView.tsx": {
     "ui-page-heading": 1
   },
   "packages/client-portal/src/components/kb/ClientKBPage.tsx": {
+    "ui-list-spacing": 19,
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/layout/ClientPortalSupportContact.tsx": {
@@ -627,9 +640,6 @@
   "packages/client-portal/src/components/layout/ClientPortalUserMenu.tsx": {
     "ui-raw-button": 1
   },
-  "packages/client-portal/src/components/licenses/ClientLicensesPage.tsx": {
-    "ui-page-heading": 1
-  },
   "packages/client-portal/src/components/notifications/ClientNotificationCard.tsx": {
     "ui-raw-button": 1
   },
@@ -639,8 +649,14 @@
   "packages/client-portal/src/components/projects/ProjectTasksSection.tsx": {
     "ui-raw-button": 1
   },
+  "packages/client-portal/src/components/projects/ProjectsOverviewPage.tsx": {
+    "ui-list-spacing": 4
+  },
   "packages/client-portal/src/components/projects/TaskDocumentUpload.tsx": {
     "ui-raw-button": 7
+  },
+  "packages/client-portal/src/components/reports/ClientReportsShell.tsx": {
+    "ui-list-spacing": 3
   },
   "packages/client-portal/src/components/reports/reportChrome.tsx": {
     "ui-page-heading": 1
@@ -660,6 +676,7 @@
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/tickets/TicketList.tsx": {
+    "ui-list-spacing": 16,
     "ui-raw-button": 1
   },
   "packages/clients/src/components/clients/ClientContractAssignment.tsx": {
@@ -1294,9 +1311,6 @@
     "ui-page-heading": 1
   },
   "server/src/app/client-portal/request-services/my-requests/[submissionId]/page.tsx": {
-    "ui-page-heading": 1
-  },
-  "server/src/app/client-portal/request-services/my-requests/page.tsx": {
     "ui-page-heading": 1
   },
   "server/src/app/error.tsx": {

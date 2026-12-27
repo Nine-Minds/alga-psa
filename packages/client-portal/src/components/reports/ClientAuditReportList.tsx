@@ -11,6 +11,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {  } from '@alga-psa/ui/components/ListToolbar';
 import {
   listClientSharedAudits,
   type ClientSharedAuditSummary,
@@ -134,12 +135,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
   }
 
   return (
-    <div id={id} className="space-y-3">
-      <p className="text-sm text-[rgb(var(--color-text-500))]">
-        {t('reports.audits.intro', {
-          defaultValue: 'Each audit lists the devices found at a site, and the ones that were not.',
-        })}
-      </p>
+    <div id={id}>
       <DataTable
         id={`${id}-table`}
         data={audits}

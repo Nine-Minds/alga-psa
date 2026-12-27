@@ -4,6 +4,7 @@ import { formatDate, getServerLocale, getServerTranslation } from '@alga-psa/ui/
 import { SYSTEM_DATE_FORMAT } from '@alga-psa/core/i18n/countryDateFormat';
 import { getDateFormatPreference } from '@alga-psa/clients/actions/countryActions';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import {
   listRequestServiceCatalogGroupsAction,
   listMyRecentServiceRequestsAction,
@@ -44,10 +45,11 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
   // Fetching all submissions here keeps the page a single round-trip; the table
   // paginates client-side, which is fine for the small per-client volume.
   // The author's own confirmation wording is only looked up when a submit just landed here.
-  const [groups, allSubmissions, { t }, submittedSuccessMessage] = await Promise.all([
+  const [groups, allSubmissions, { t }, { t: tPortal }, submittedSuccessMessage] = await Promise.all([
     listRequestServiceCatalogGroupsAction(),
     listMyRecentServiceRequestsAction(1000),
     getServerTranslation(undefined, 'client-portal/service-requests'),
+    getServerTranslation(undefined, 'client-portal'),
     submittedRequestId
       ? getMyServiceRequestSubmissionSuccessMessage(submittedRequestId)
       : Promise.resolve(null),
@@ -82,17 +84,19 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
   }));
 
   return (
-    <div className="space-y-8">
-      {/* Header is provided by the layout topbar via clientPortalRouteTitles */}
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={tPortal('nav.requestServices', { defaultValue: 'Service requests' })}
+      />
 
       {/* Success banner: rendered after a redirect from the form-submit action. This is where
           a submit lands, so it is where the form's own success message has to be said. */}
       {submittedSummary && locale && dateFormat && (
-        <Alert variant="success">
+        <Alert variant="success" className="mb-block">
           <AlertTitle>{t('detail.submitted')}</AlertTitle>
           <AlertDescription>
             {submittedSuccessMessage ? (
-              <p className="mb-1">{submittedSuccessMessage}</p>
+              <p className="mb-label">{submittedSuccessMessage}</p>
             ) : null}
             <p>
               {t('submittedBanner.summary', {
@@ -120,7 +124,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
       )}
 
       {/* Submit a new request — catalog grid */}
-      <section className="space-y-3">
+      <section className="space-y-head">
         <div>
           <h2 className="text-lg font-semibold">
             {t('catalog.newRequestHeading', 'Submit a new request')}
@@ -131,15 +135,15 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
         </div>
 
         {groups.length === 0 ? (
-          <div className="rounded border p-4 text-sm text-[rgb(var(--color-text-600))]">
+          <div className="rounded border p-card text-sm text-[rgb(var(--color-text-600))]">
             {t('catalog.empty')}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-block">
             {groups.map((group) => (
-              <section key={group.category} className="space-y-3">
+              <section key={group.category} className="space-y-head">
                 <h3 className="text-base font-semibold">{group.category}</h3>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-block md:grid-cols-2 xl:grid-cols-3">
                   {group.items.map((item) => (
                     <Link
                       key={item.definitionId}
@@ -165,12 +169,12 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
       </section>
 
       {/* Your requests — full paginated table */}
-      <section className="space-y-3">
+      <section className="space-y-head pt-block">
         <h2 className="text-lg font-semibold">
           {t('myRequestsAll.title', 'Your requests')}
         </h2>
         {rows.length === 0 ? (
-          <div className="rounded border p-4 text-sm text-[rgb(var(--color-text-600))]">
+          <div className="rounded border p-card text-sm text-[rgb(var(--color-text-600))]">
             {t('myRequests.empty')}
           </div>
         ) : (
@@ -196,6 +200,6 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
           />
         )}
       </section>
-    </div>
+    </ListPage>
   );
 }

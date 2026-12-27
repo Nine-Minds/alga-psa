@@ -39,6 +39,7 @@ import type { InvoiceViewModel } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { usePortalDateFormatter } from './usePortalDateFormatter';
 import type { BucketUsageHistoryService } from './usageExportCsv';
 
@@ -727,15 +728,18 @@ export default function BillingOverview() {
     : currentTab;
 
   return (
-    <div id="client-billing-overview" className="space-y-6">
+    <ListPage edge="shell" id="client-billing-overview">
+      <ListPageHeading
+        title={tPortal('nav.billing', { defaultValue: 'Billing' })}
+      />
       {billingError && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div className="mb-block rounded-md border border-destructive/30 bg-destructive/10 p-tile text-sm text-destructive">
           {billingError}
         </div>
       )}
 
       {externalCredit?.hasExternalCredit && (
-        <Alert id="client-billing-external-credit-notice">
+        <Alert id="client-billing-external-credit-notice" className="mb-block">
           <AlertDescription>
             {t(
               'externalCreditNotice',
@@ -758,6 +762,6 @@ export default function BillingOverview() {
         formatCurrency={formatCurrency}
         formatDate={formatDate}
       />
-    </div>
+    </ListPage>
   );
 }

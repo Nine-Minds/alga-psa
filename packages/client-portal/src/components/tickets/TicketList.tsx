@@ -38,6 +38,14 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ClientAddTicket } from './ClientAddTicket';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions';
 import {
   buildTicketStatusFilterOptions,
@@ -69,6 +77,7 @@ const useDebounce = <T,>(value: T, delay: number): T => {
 
 export function TicketList() {
   const { t } = useTranslation('features/tickets');
+  const { t: tPortal } = useTranslation('client-portal');
   const searchParams = useSearchParams();
   const router = useRouter();
   const [tickets, setTickets] = useState<ClientTicketListResponse[]>([]);
@@ -681,123 +690,122 @@ export function TicketList() {
   }
 
   return (
-    <div className="bg-white shadow rounded-lg w-full">
-      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
-        <div className="flex items-center gap-4 flex-wrap">
-          <CustomSelect
-            options={statusOptions}
-            value={selectedStatus}
-            onValueChange={(value) => {
-              setSelectedStatus(value);
-              setCurrentPage(1);
-            }}
-            placeholder={t('filters.selectStatus', { defaultValue: 'Select status' })}
-          />
-
-          {responseStateTrackingEnabled && (
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={tPortal('nav.tickets', { defaultValue: 'Tickets' })}
+        actions={
+          <Button id="create-ticket-button" onClick={() => setIsAddTicketOpen(true)}>
+            {t('createButton')}
+          </Button>
+        }
+      />
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
             <CustomSelect
-              options={[
-                { value: 'all', label: t('filters.allResponseStatuses', 'All response statuses') },
-                { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting your response') },
-                { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting support response') },
-                { value: 'none', label: t('responseState.none', 'No response state') },
-              ]}
-              value={selectedResponseStatus}
+              options={statusOptions}
+              value={selectedStatus}
               onValueChange={(value) => {
-                const nextValue =
-                  value === 'awaiting_client' || value === 'awaiting_internal' || value === 'none'
-                    ? value
-                    : 'all';
-                setSelectedResponseStatus(nextValue);
+                setSelectedStatus(value);
                 setCurrentPage(1);
               }}
-              placeholder={t('filters.responseStatus', 'Response status')}
+              placeholder={t('filters.selectStatus', { defaultValue: 'Select status' })}
             />
-          )}
 
-          <CustomSelect
-            options={priorityOptions}
-            value={selectedPriority}
-            onValueChange={(value) => {
-              setSelectedPriority(value);
-              setCurrentPage(1);
-            }}
-            placeholder={t('filters.allPriorities', { defaultValue: 'All priorities' })}
-          />
+            {responseStateTrackingEnabled && (
+              <CustomSelect
+                options={[
+                  { value: 'all', label: t('filters.allResponseStatuses', 'All response statuses') },
+                  { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting your response') },
+                  { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting support response') },
+                  { value: 'none', label: t('responseState.none', 'No response state') },
+                ]}
+                value={selectedResponseStatus}
+                onValueChange={(value) => {
+                  const nextValue =
+                    value === 'awaiting_client' || value === 'awaiting_internal' || value === 'none'
+                      ? value
+                      : 'all';
+                  setSelectedResponseStatus(nextValue);
+                  setCurrentPage(1);
+                }}
+                placeholder={t('filters.responseStatus', 'Response status')}
+              />
+            )}
 
-          <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+            <CustomSelect
+              options={priorityOptions}
+              value={selectedPriority}
+              onValueChange={(value) => {
+                setSelectedPriority(value);
+                setCurrentPage(1);
+              }}
+              placeholder={t('filters.allPriorities', { defaultValue: 'All priorities' })}
+            />
 
-          <CategoryPicker
-            categories={categories}
-            selectedCategories={selectedCategories}
-            excludedCategories={excludedCategories}
-            onSelect={handleCategorySelect}
-            placeholder={t('filters.category')}
-            multiSelect={true}
-            showExclude={true}
-            showReset={true}
-            allowEmpty={true}
-            className="text-sm min-w-[200px]"
-          />
+            <div className="h-6 w-px bg-gray-200 shrink-0" />
 
-          <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+            <CategoryPicker
+              categories={categories}
+              selectedCategories={selectedCategories}
+              excludedCategories={excludedCategories}
+              onSelect={handleCategorySelect}
+              placeholder={t('filters.category')}
+              multiSelect={true}
+              showExclude={true}
+              showReset={true}
+              allowEmpty={true}
+              className="text-sm min-w-[200px]"
+            />
 
-          <SearchInput
-            id="client-portal-search-tickets-input"
-            placeholder={t('filters.search')}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            onClear={() => {
-              setSearchQuery('');
-              setCurrentPage(1);
-            }}
-            className="h-[38px] min-w-[350px] text-sm w-full"
-            containerClassName=""
-          />
+            <div className="h-6 w-px bg-gray-200 shrink-0" />
 
+            <SearchInput
+              id="client-portal-search-tickets-input"
+              placeholder={t('filters.search')}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              onClear={() => {
+                setSearchQuery('');
+                setCurrentPage(1);
+              }}
+              className="min-w-[350px] text-sm w-full"
+              containerClassName=""
+            />
 
             <Button
               variant="ghost"
-              size="sm"
               onClick={handleResetFilters}
-              className={`shrink-0 flex items-center gap-1 ${isFiltered ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
+              className={`shrink-0 flex items-center gap-label ${isFiltered ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
               disabled={!isFiltered}
               id="reset-filters-button"
             >
               <XCircle className="h-4 w-4" />
               {t('actions.reset', { defaultValue: 'Reset' })}
             </Button>
-
-            <Button
-              id="create-ticket-button"
-              className="ml-auto bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] px-4 shrink-0"
-              onClick={() => setIsAddTicketOpen(true)}
-            >
-              {t('createButton')}
-            </Button>
-        </div>
-      </div>
-
-      <div className="p-6">
-        <div className="w-full overflow-x-auto">
-        <div className="min-w-full">
-          <DataTable
-            id="client-portal-tickets-table"
-            data={tickets}
-            columns={columns}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-            rowClassName={() => ""}
-          />
-        </div>
-        </div>
-      </div>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          <div className="w-full overflow-x-auto">
+            <div className="min-w-full">
+              <DataTable
+                id="client-portal-tickets-table"
+                data={tickets}
+                columns={columns}
+                pagination={true}
+                currentPage={currentPage}
+                onPageChange={setCurrentPage}
+                pageSize={pageSize}
+                onItemsPerPageChange={handlePageSizeChange}
+                rowClassName={() => ""}
+              />
+            </div>
+          </div>
+        </ListCardBody>
+      </ListCard>
 
       <ClientAddTicket 
         open={isAddTicketOpen} 
@@ -818,6 +826,6 @@ export function TicketList() {
         confirmLabel={t('actions.update', { defaultValue: 'Update' })}
         cancelLabel={t('actions.cancel', { defaultValue: 'Cancel' })}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -22,6 +22,7 @@ import {
 import type { IKBArticleWithDocument, ArticleType } from '@alga-psa/types';
 import type { ITag } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 
 const isReturnedActionError = (
   value: unknown
@@ -156,6 +157,7 @@ interface ClientKBPageProps {
 
 export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
   const { t } = useTranslation('features/documents');
+  const { t: tPortal } = useTranslation('client-portal');
   const formatArticleType = useFormatArticleType('features/documents');
 
   const [articles, setArticles] = useState<IKBArticleWithDocument[]>([]);
@@ -265,8 +267,11 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
   const rootCategories = categories.filter((c) => !c.parent_id);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex flex-1 gap-4 min-h-0">
+    <ListPage edge="shell" className="h-full">
+      <ListPageHeading
+        title={tPortal('nav.knowledgeBase', { defaultValue: 'Knowledge base' })}
+      />
+      <div className="flex flex-1 gap-block min-h-0">
         {/* Category Sidebar */}
         {categories.length > 0 && (
           <div
@@ -275,7 +280,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
             }`}
           >
             <Card className="h-full">
-              <CardContent className="p-2 !pt-2 h-full overflow-auto">
+              <div className="p-tile h-full overflow-auto">
                 {isCategorySidebarCollapsed ? (
                   <CollapseToggleButton
                     id="kb-expand-categories"
@@ -288,7 +293,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-2">
+                    <div className="flex items-center justify-between px-2 py-1 mb-label">
                       <span className="text-sm font-medium">
                         {t('kb.categories', 'Categories')}
                       </span>
@@ -324,7 +329,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                     ))}
                   </>
                 )}
-              </CardContent>
+              </div>
             </Card>
           </div>
         )}
@@ -332,14 +337,14 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
         {/* Main Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Search and Filters */}
-          <div className="flex items-center gap-4 mb-4">
+          <div className="flex items-center gap-toolbar mb-block">
             <div className="relative flex-1 max-w-md">
               <SearchInput
                 placeholder={t('kb.searchPlaceholder', 'Search articles...')}
                 value={searchTerm}
                 onChange={(e) => handleSearch(e.target.value)}
                 onClear={() => handleSearch('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
             {availableTags.length > 0 && (
@@ -366,7 +371,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
 
           {/* Error State */}
           {loadError && (
-            <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
+            <div className="mb-block p-tile rounded-md bg-destructive/10 text-destructive text-sm">
               {loadError}
             </div>
           )}
@@ -383,7 +388,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                 <p>{t('kb.noArticles', 'No articles found')}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-block">
                 {articles.map((article) => (
                   <ArticleCard
                     key={article.article_id}
@@ -397,7 +402,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t">
+            <div className="flex items-center justify-center gap-toolbar mt-block pt-block border-t">
               <Button
                 id="kb-previous-page"
                 variant="outline"
@@ -426,6 +431,6 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
           )}
         </div>
       </div>
-    </div>
+    </ListPage>
   );
 }

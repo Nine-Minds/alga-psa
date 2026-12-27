@@ -20,6 +20,7 @@ import type {
 } from '../../lib/portalEquipment';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 
 const isReturnedActionError = (value: unknown): value is { readonly actionError: string } | { readonly permissionError: string } =>
@@ -212,68 +213,73 @@ export function ClientEquipmentPage() {
   const pending = data?.pending ?? [];
 
   return (
-    <div className="space-y-6" data-testid="client-portal-equipment">
-      {pending.length > 0 && (
-        <Card id="client-portal-equipment-pending">
-          <CardHeader>
-            <CardTitle>{t('equipment.pending.title', 'Waiting for your response')}</CardTitle>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('equipment.pending.subtitle', 'Review and accept the equipment checked out to you.')}
-            </p>
-          </CardHeader>
-          <CardContent className="divide-y divide-[rgb(var(--color-border-200))]">
-            {pending.map((item) => (
-              <div key={item.checkout_id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                <div>
-                  <div className="font-medium">
-                    {item.item_name}
-                    {item.quantity != null && item.quantity > 1 ? ` × ${item.quantity}` : ''}
+    <ListPage edge="shell" data-testid="client-portal-equipment">
+      <ListPageHeading
+        title={t('nav.myEquipment', { defaultValue: 'My equipment' })}
+      />
+      <div className="space-y-block">
+        {pending.length > 0 && (
+          <Card id="client-portal-equipment-pending">
+            <CardHeader>
+              <CardTitle>{t('equipment.pending.title', 'Waiting for your response')}</CardTitle>
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('equipment.pending.subtitle', 'Review and accept the equipment checked out to you.')}
+              </p>
+            </CardHeader>
+            <CardContent className="divide-y divide-[rgb(var(--color-border-200))]">
+              {pending.map((item) => (
+                <div key={item.checkout_id} className="flex flex-wrap items-center justify-between gap-block py-head first:pt-0 last:pb-0">
+                  <div>
+                    <div className="font-medium">
+                      {item.item_name}
+                      {item.quantity != null && item.quantity > 1 ? ` × ${item.quantity}` : ''}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]">
+                      {t('equipment.pending.dueBy', 'Due back {{date}}', { date: dueText(item.expected_checkin_at) })}
+                      {item.is_overdue && <Badge variant="error">{t('equipment.overdue', 'Overdue')}</Badge>}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
-                    {t('equipment.pending.dueBy', 'Due back {{date}}', { date: dueText(item.expected_checkin_at) })}
-                    {item.is_overdue && <Badge variant="error">{t('equipment.overdue', 'Overdue')}</Badge>}
+                  <div className="flex gap-toolbar">
+                    <Button id={`client-portal-equipment-decline-${item.checkout_id}`} variant="outline" onClick={() => openDialog(item, 'declined')}>
+                      {t('equipment.pending.decline', 'Decline')}
+                    </Button>
+                    <Button id={`client-portal-equipment-accept-${item.checkout_id}`} onClick={() => openDialog(item, 'accepted')}>
+                      {t('equipment.pending.accept', 'Accept')}
+                    </Button>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button id={`client-portal-equipment-decline-${item.checkout_id}`} variant="outline" onClick={() => openDialog(item, 'declined')}>
-                    {t('equipment.pending.decline', 'Decline')}
-                  </Button>
-                  <Button id={`client-portal-equipment-accept-${item.checkout_id}`} onClick={() => openDialog(item, 'accepted')}>
-                    {t('equipment.pending.accept', 'Accept')}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
-      {sections.length === 0 && pending.length === 0 && (
-        <Card id="client-portal-equipment-empty">
-          <CardContent className="py-10 text-center">
-            <div className="font-medium">{t('equipment.empty.title', 'No equipment yet')}</div>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('equipment.empty.body', 'Equipment, license seats and accessories checked out to you will appear here.')}
-            </p>
-          </CardContent>
-        </Card>
-      )}
+        {sections.length === 0 && pending.length === 0 && (
+          <Card id="client-portal-equipment-empty">
+            <div className="p-card text-center">
+              <div className="font-medium">{t('equipment.empty.title', 'No equipment yet')}</div>
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('equipment.empty.body', 'Equipment, license seats and accessories checked out to you will appear here.')}
+              </p>
+            </div>
+          </Card>
+        )}
 
-      {sections.map((section) => (
-        <Card key={section.key} id={`client-portal-equipment-${section.key}`}>
-          <CardHeader>
-            <CardTitle>{section.title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DataTable
-              id={`client-portal-equipment-${section.key}-table`}
-              data={section.rows}
-              columns={columnsFor(section.showQuantity)}
-              pagination={false}
-            />
-          </CardContent>
-        </Card>
-      ))}
+        {sections.map((section) => (
+          <Card key={section.key} id={`client-portal-equipment-${section.key}`}>
+            <CardHeader>
+              <CardTitle>{section.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DataTable
+                id={`client-portal-equipment-${section.key}-table`}
+                data={section.rows}
+                columns={columnsFor(section.showQuantity)}
+                pagination={false}
+              />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
 
       <Dialog
         id="client-portal-equipment-decision"
@@ -337,7 +343,7 @@ export function ClientEquipmentPage() {
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }
 

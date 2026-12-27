@@ -1510,7 +1510,6 @@
       "description": "Co wykazał przegląd lokalizacji, czego nie znaleziono i czego tam nie oczekiwano.",
       "detailTitle": "Audyt lokalizacji",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Każdy audyt wymienia urządzenia znalezione w lokalizacji oraz te, których nie znaleziono.",
       "empty": "Dostawca nie udostępnił jeszcze żadnego audytu lokalizacji.",
       "emptyRestricted": "Audyt lokalizacji obejmuje wszystkie urządzenia w danej lokalizacji, dlatego jest widoczny tylko dla osób, które mają dostęp do wszystkich urządzeń. Twój dostęp jest ograniczony do części z nich.",
       "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",
