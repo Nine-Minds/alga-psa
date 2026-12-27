@@ -1061,28 +1061,24 @@ async function runWorkflowQuoteCommand(
   });
 }
 
-async function getAuthorizedQuoteForMutation(
+async function getAuthorizedQuoteForAction(
   ctx: any,
   tx: TenantTxContext,
   quoteId: string,
   deniedMessage: string,
-  action: Exclude<QuoteAction, 'read'> = 'update'
+  action: Exclude<QuoteAction, 'create'> = 'update'
 ): Promise<Record<string, unknown>> {
   const { quote } = await lockQuoteCommand(tx.trx, tx.tenantId, quoteId, action,
-    async (trx, name, record) => {
-      const authorize = await workflowQuoteAuthorizer(trx, tx.tenantId, tx.actorUserId);
-      const decision = await authorize(name, record);
-      if (name === 'create' && !(await authorize('read', record)).allowed) return { allowed: false };
-      return decision;
-    }).catch((error: unknown) => {
-      if (error instanceof Error && error.message.startsWith('Permission denied')) {
-        throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: deniedMessage });
-      }
-      if (error instanceof Error && error.message.includes(' not found in tenant ')) {
-        throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Quote not found' });
-      }
-      throw error;
-    });
+    async (trx, name, record) => (await workflowQuoteAuthorizer(trx, tx.tenantId, tx.actorUserId))(name, record),
+  ).catch((error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('Permission denied')) {
+      throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: deniedMessage });
+    }
+    if (error instanceof Error && error.message.includes(' not found in tenant ')) {
+      throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Quote not found' });
+    }
+    throw error;
+  });
 
   return quote as unknown as Record<string, unknown>;
 }
@@ -1404,7 +1400,7 @@ export function registerCrmActions(): void {
         }
 
         const authorize = await workflowQuoteAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
-        if (!(await authorize('create', { client_id: input.client_id, created_by: tx.actorUserId })).allowed) {
+        if (!(await authorize('create', { client_id: input.client_id, created_by: tx.actorUserId, status: 'draft' })).allowed) {
           throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: 'Permission denied: Cannot create quote' });
         }
 
@@ -1469,7 +1465,7 @@ export function registerCrmActions(): void {
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
@@ -1496,15 +1492,14 @@ export function registerCrmActions(): void {
 
         let parsedInput: Record<string, unknown>;
         try {
-          parsedInput = createQuoteItemSchema.parse({
-            ...input,
-            created_by: tx.actorUserId,
-          }) as Record<string, unknown>;
+          parsedInput = createQuoteItemSchema.parse(input);
         } catch (error) {
           rethrowAsStandardError(ctx, error);
         }
 
-        const createdItem = await QuoteItem.create(tx.trx, tx.tenantId, parsedInput as any);
+        const createdItem = await QuoteItem.create(tx.trx, tx.tenantId, {
+          ...parsedInput, created_by: tx.actorUserId,
+        } as any);
         const refreshedQuote = await Quote.getById(tx.trx, tx.tenantId, input.quote_id);
         if (!refreshedQuote) {
           throwActionError(ctx, {
@@ -1564,12 +1559,12 @@ export function registerCrmActions(): void {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'create' });
         await requirePermission(ctx, tx, { resource: 'billing', action: 'read' });
 
-        const templateQuote = await getAuthorizedQuoteForMutation(
+        const templateQuote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.template_id,
           'Permission denied: Cannot read quote template',
-          'create'
+          'read'
         );
 
         if (!templateQuote.is_template) {
@@ -1632,6 +1627,11 @@ export function registerCrmActions(): void {
           }));
         } catch (error) {
           rethrowAsStandardError(ctx, error);
+        }
+
+        const authorizeCreate = await workflowQuoteAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+        if (!(await authorizeCreate('create', { client_id: input.client_id, created_by: tx.actorUserId, status: 'draft' })).allowed) {
+          throwActionError(ctx, { category: 'ActionError', code: 'PERMISSION_DENIED', message: 'Permission denied: Cannot create quote' });
         }
 
         const createdQuote = await Quote.create(tx.trx, tx.tenantId, {
@@ -1902,7 +1902,7 @@ export function registerCrmActions(): void {
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
@@ -2000,7 +2000,7 @@ export function registerCrmActions(): void {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'create' });
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,
@@ -2826,7 +2826,7 @@ export function registerCrmActions(): void {
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
 
-        const quote = await getAuthorizedQuoteForMutation(
+        const quote = await getAuthorizedQuoteForAction(
           ctx,
           tx,
           input.quote_id,

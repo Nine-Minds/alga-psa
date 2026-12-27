@@ -632,6 +632,18 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
       expect((await quoteRow(fixture, id)).client_id).toBe(fixture.otherClientId);
     });
 
+    it('T011 rejects an empty generic update to an accepted quote', async () => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Accepted draft' });
+      const id = payload.data.quote_id;
+      await setQuoteStatus(fixture, id, 'accepted');
+      const accepted = await quoteRow(fixture, id);
+      const request = buildRequest(`/api/v1/quotes/${id}`, 'PUT', {}, { id });
+
+      expect((await controllerFor(fixture).update()(request)).status).toBe(409);
+      expect(await quoteRow(fixture, id)).toEqual(accepted);
+    });
+
     it('T013 requires create for conversion while leaving preview readable', async () => {
       const fixture = await createFixture();
       const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Conversion' });

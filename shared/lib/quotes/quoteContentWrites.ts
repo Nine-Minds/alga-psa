@@ -33,9 +33,10 @@ const lifecycleFields = new Set([
 
 export async function prepareQuoteHeaderPatch(
   trx: Knex.Transaction, tenant: string, existing: IQuote, input: Partial<IQuote>,
-): Promise<Partial<IQuote>> {
+) {
   const { created_by: _createdBy, created_at: _createdAt, ...patch } = input;
-  if (Object.keys(patch).some((field) => !lifecycleFields.has(field))) assertQuoteContentEditable(existing);
+  const contentChanged = Object.keys(patch).some((field) => !lifecycleFields.has(field));
+  if (!patch.status || contentChanged) assertQuoteContentEditable(existing);
   if (patch.is_template !== undefined && patch.is_template !== existing.is_template) {
     throw new Error('Quote template classification cannot be changed');
   }
@@ -46,5 +47,5 @@ export async function prepareQuoteHeaderPatch(
       .pluck('location_id') as string[];
     for (const id of locationIds) await assertQuoteItemLocation(trx, tenant, patch.client_id, id);
   }
-  return patch;
+  return { patch, contentChanged };
 }

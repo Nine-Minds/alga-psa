@@ -10,13 +10,17 @@ describe('quote action authorization parity contracts', () => {
     expect(source).toContain('async function getAuthorizedQuoteForRead(');
     expect(source).not.toContain('assertQuoteReadAllowedForMutation');
     for (const name of ['updateQuote', 'deleteQuote', 'addQuoteItem', 'updateQuoteItem', 'removeQuoteItem', 'reorderQuoteItems',
-      'createQuoteRevision', 'markQuoteAccepted', 'convertQuoteToContract', 'convertQuoteToSalesOrder', 'convertQuoteToInvoice', 'convertQuoteToBoth']) {
+      'createQuoteRevision', 'markQuoteAccepted']) {
       const start = source.indexOf(`export const ${name} =`);
       expect(start).toBeGreaterThanOrEqual(0);
       const end = source.indexOf('\nexport ', start + 1);
       const body = source.slice(start, end < 0 ? undefined : end);
       expect(body).toContain('assertAuthorizedQuoteMutation(');
       expect(body).not.toContain('getAuthorizedQuoteForRead(');
+    }
+    expect(source).toMatch(/async function runActionQuoteConversion[\s\S]*?lockQuoteCommand\(trx, tenant, quoteId, 'convert'/);
+    for (const name of ['convertQuoteToContract', 'convertQuoteToSalesOrder', 'convertQuoteToInvoice', 'convertQuoteToBoth']) {
+      expect(source).toMatch(new RegExp(`export const ${name} = withAuth\\([^\\n]*\\n\\s+runActionQuoteConversion\\(`));
     }
 
     expect(source).toContain('export const updateQuote = withAuth(async (');

@@ -11,6 +11,8 @@ const QUOTE_ITEM_ID = '55555555-5555-4555-8555-555555555555';
 const CLIENT_ID = '66666666-6666-4666-8666-666666666666';
 
 const convertQuoteMock = vi.fn();
+const convertQuoteInvoiceMock = vi.fn();
+const quoteBundleRulesMock = vi.fn();
 
 
 const currentUser = {
@@ -111,7 +113,7 @@ vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
   }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => [],
+  resolveBundleNarrowingRulesForEvaluation: (...args: unknown[]) => quoteBundleRulesMock(...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -166,7 +168,7 @@ vi.mock('../../src/services', () => ({
   buildQuoteConversionPreview: vi.fn(),
   convertQuoteToDraftContract: (...args: any[]) => convertQuoteMock(...args),
   convertQuoteToDraftContractAndInvoice: vi.fn(),
-  convertQuoteToDraftInvoice: vi.fn(),
+  convertQuoteToDraftInvoice: (...args: unknown[]) => convertQuoteInvoiceMock(...args),
   createPDFGenerationService: vi.fn(() => ({
     generatePDF: (...args: any[]) => generatePDFMock(...args),
     generateAndStore: (...args: any[]) => generateAndStoreMock(...args),
@@ -281,6 +283,8 @@ describe('quoteActions', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    quoteBundleRulesMock.mockReset().mockResolvedValue([]);
+    convertQuoteInvoiceMock.mockReset();
     lockedQuote = null;
     mockKnex.mockImplementation((table: string) => {
       if (table === 'quotes') {
@@ -372,6 +376,52 @@ describe('quoteActions', () => {
     }) as any);
     vi.spyOn(QuoteItem, 'delete').mockResolvedValue(true);
     vi.spyOn(QuoteItem, 'reorder').mockResolvedValue([] as any);
+  });
+
+  it.each(['unrestricted', 'source redacted', 'result redacted', 'result denied'])(
+    'limits the invoice conversion response when access is %s',
+    async (access) => {
+      const { convertQuoteToInvoice } = await import('../../src/actions/quoteActions');
+      const accepted = { quote_id: QUOTE_ID, client_id: CLIENT_ID, status: 'accepted' };
+      const quote = { ...accepted, status: 'converted', converted_invoice_id: 'invoice-1' };
+      const invoice = {
+        invoice_id: 'invoice-1', invoice_number: 'INV-1', subtotal: 2400, total_amount: 2400,
+        invoice_charges: [{ unit_price: 1200, net_amount: 2400, total_price: 2400 }],
+      };
+      vi.mocked(Quote.getById).mockResolvedValue(accepted as any);
+      convertQuoteInvoiceMock.mockResolvedValue({ quote, invoice });
+      quoteBundleRulesMock.mockImplementation(async (_conn, input) => {
+        const { action } = input.resource;
+        if (action !== 'read') return [];
+        const status = input.record.status;
+        if ((access === 'source redacted' && status === 'accepted') || (access === 'result redacted' && status === 'converted')) {
+          return [{ id: 'margin', resource: 'billing', action, templateKey: 'selected_clients',
+            selectedClientIds: [CLIENT_ID], redactedFields: ['margin', 'converted_invoice_id'] }];
+        }
+        if (access === 'result denied' && status === 'converted') {
+          return [{ id: 'foreign', resource: 'billing', action, templateKey: 'selected_clients',
+            selectedClientIds: ['another-client'] }];
+        }
+        return [];
+      });
+
+      const response = await convertQuoteToInvoice(QUOTE_ID);
+      expect(convertQuoteInvoiceMock).toHaveBeenCalledTimes(1);
+      expect(response).toEqual(access === 'unrestricted' ? { quote, invoice } : { converted: true });
+    },
+  );
+
+  it('drops caller-supplied actors from both item schemas', async () => {
+    const { createQuoteItemSchema, updateQuoteItemSchema } = await import('../../src/schemas/quoteSchemas');
+    const parsedCreate = createQuoteItemSchema.parse({
+      ...baseItemInput, created_by: USER_ID, updated_by: USER_ID,
+    });
+    const parsedUpdate = updateQuoteItemSchema.parse({
+      description: 'Edited', created_by: USER_ID, updated_by: USER_ID,
+    });
+    expect(parsedCreate).not.toHaveProperty('created_by');
+    expect(parsedCreate).not.toHaveProperty('updated_by');
+    expect(parsedUpdate).toEqual({ description: 'Edited' });
   });
 
   it('returns typed quote frequency refusals through the localized action-error channel', async () => {

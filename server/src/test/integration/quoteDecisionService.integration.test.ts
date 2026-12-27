@@ -96,7 +96,8 @@ async function cleanupTenant(tenantId: string) {
   }
   for (const table of [
     'quote_decisions', 'quote_activities', 'quote_access_links', 'quote_items', 'quotes', 'next_number', 'user_roles',
-    'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'client_locations', 'clients', 'tenant_settings',
+    'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'client_locations', 'clients', 'tax_rates',
+    'tax_regions', 'tenant_settings',
   ]) {
     await tt(tenantId, table).del();
   }
@@ -431,6 +432,54 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(calls).toHaveBeenCalledTimes(2);
   });
 
+  it('authorizes quote copy sources for read and proposed destinations for create', async () => {
+    const actions = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const sourceClient = await addClient(tenantId);
+    const destinationClient = await addClient(tenantId);
+    const { quoteId: templateId } = await addQuote(tenantId, sourceClient, 'draft');
+    const { quoteId: sourceQuoteId } = await addQuote(tenantId, sourceClient, 'draft');
+    await tt(tenantId, 'quotes').where({ quote_id: templateId }).update({ is_template: true, status: null });
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create']] });
+    const input = {
+      client_id: destinationClient, title: 'From authorized source',
+      quote_date: '2026-12-01', valid_until: '2027-01-01',
+    };
+    const setCopyScopes = (readClients: string[], createClients: string[]) => actionBundleRules.set(tenantId, () => [
+      { id: 'read', resource: 'billing', action: 'read', templateKey: 'selected_clients', selectedClientIds: readClients },
+      { id: 'create', resource: 'billing', action: 'create', templateKey: 'selected_clients', selectedClientIds: createClients },
+    ]);
+    const count = async () => (await tt(tenantId, 'quotes').count('* as total').first())?.total;
+    const before = await count();
+
+    setCopyScopes([sourceClient, destinationClient], [sourceClient]);
+    await expect(actions.createQuoteFromTemplate(templateId, input)).resolves.toHaveProperty('permissionError');
+    await expect(actions.saveQuoteAsTemplate(sourceQuoteId)).resolves.toHaveProperty('permissionError');
+    expect(await count()).toBe(before);
+
+    setCopyScopes([destinationClient], [destinationClient]);
+    await expect(actions.createQuoteFromTemplate(templateId, input)).resolves.toHaveProperty('permissionError');
+    expect(await count()).toBe(before);
+
+    setCopyScopes([sourceClient, destinationClient], [destinationClient]);
+    await expect(actions.duplicateQuote(sourceQuoteId)).resolves.toHaveProperty('permissionError');
+    expect(await count()).toBe(before);
+    await expect(actions.createQuoteFromTemplate(templateId, input)).resolves.toMatchObject({
+      client_id: destinationClient, status: 'draft', created_by: mockCurrentUser.user_id,
+    });
+
+    actionBundleRules.set(tenantId, (action) => action === 'create' ? [{
+      id: 'new-owner', resource: 'billing', action, templateKey: 'own',
+    }] : []);
+    // The source has no creator. The copy is owned by the actor.
+    await expect(actions.duplicateQuote(sourceQuoteId)).resolves.toMatchObject({
+      client_id: sourceClient, created_by: mockCurrentUser.user_id,
+    });
+    await expect(actions.saveQuoteAsTemplate(sourceQuoteId)).resolves.toMatchObject({
+      client_id: null, is_template: true, created_by: mockCurrentUser.user_id,
+    });
+  });
+
   it('T003/T004 validates action writes and ignores historically foreign render locations', async () => {
     const { addQuoteItem, updateQuoteItem, getQuoteForRendering } = await import('@alga-psa/billing/actions/quoteActions');
     const tenantId = await createTenantFixture();
@@ -537,6 +586,63 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     } finally {
       if (!lock.isCompleted()) await lock.rollback();
     }
+  });
+
+  it('T011 freezes accepted quote and item amounts after tax settings change', async () => {
+    const { markQuoteAccepted, updateQuote, cancelQuote } = await import('@alga-psa/billing/actions/quoteActions');
+    const { Quote } = await import('@alga-psa/billing/models');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const { quoteId, required } = await addQuote(tenantId, clientId, 'draft');
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    const rateId = uuidv4();
+    const region = 'US-MN';
+    await tt(tenantId, 'tax_regions').insert({ tenant: tenantId, region_code: region, region_name: 'Minnesota', is_active: true });
+    await tt(tenantId, 'tax_rates').insert({
+      tenant: tenantId, tax_rate_id: rateId, region_code: region, description: 'Quote tax',
+      tax_percentage: 10, start_date: '2025-01-01', is_active: true,
+    });
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ is_taxable: true, tax_region: region });
+    await Quote.update(db, tenantId, quoteId, { title: 'Taxed quote', quote_date: '2026-12-01' });
+    await Quote.update(db, tenantId, quoteId, { status: 'sent' });
+    await expect(markQuoteAccepted(quoteId)).resolves.toMatchObject({ status: 'accepted' });
+    const amounts = async () => ({
+      quote: await tt(tenantId, 'quotes').where({ quote_id: quoteId }).first('subtotal', 'discount_total', 'tax', 'total_amount'),
+      lines: await tt(tenantId, 'quote_items').where({ quote_id: quoteId }).orderBy('display_order')
+        .select('unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'updated_at'),
+    });
+    const acceptedAmounts = await amounts();
+    expect(Number(acceptedAmounts.quote?.tax)).toBe(1500);
+
+    await tt(tenantId, 'tax_rates').where({ tax_rate_id: rateId }).update({ tax_percentage: 23 });
+    await expect(updateQuote(quoteId, {})).resolves.toHaveProperty('actionError');
+    await expect(Quote.update(db, tenantId, quoteId, { updated_by: mockCurrentUser.user_id }))
+      .rejects.toThrow('Quote content can only be edited in draft status');
+    expect(await amounts()).toEqual(acceptedAmounts);
+    await expect(cancelQuote(quoteId)).resolves.toMatchObject({ status: 'cancelled' });
+    expect(await amounts()).toEqual(acceptedAmounts);
+    await expect(Quote.updateIfStatus(db, tenantId, quoteId, 'cancelled', { status: 'archived' }))
+      .resolves.toMatchObject({ status: 'archived' });
+    expect(await amounts()).toEqual(acceptedAmounts);
+  });
+
+  it('stamps item actors after parsing and preserves the original creator', async () => {
+    const { addQuoteItem, updateQuoteItem } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const { quoteId } = await addQuote(tenantId, await addClient(tenantId), 'draft');
+    const author = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    const editor = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    mockCurrentUser = author;
+    const item = await addQuoteItem({
+      quote_id: quoteId, description: 'New item', quantity: 1, unit_price: 100,
+      created_by: editor.user_id, updated_by: editor.user_id,
+    } as any);
+    expect(item).toMatchObject({ created_by: author.user_id, updated_by: null });
+    if (!('quote_item_id' in item)) throw new Error('Expected item creation to succeed');
+    mockCurrentUser = editor;
+    await expect(updateQuoteItem(item.quote_item_id, {
+      description: 'Edited item', created_by: editor.user_id, updated_by: author.user_id,
+    } as any)).resolves.toMatchObject({ created_by: author.user_id, updated_by: editor.user_id });
   });
 
   it('T014 refuses all MSP content actions for a Client Admin while allowing a portal decision', async () => {

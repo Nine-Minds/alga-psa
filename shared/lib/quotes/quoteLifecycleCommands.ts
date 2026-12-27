@@ -48,12 +48,12 @@ export function assertQuoteDecisionCommand(
   }
 }
 
-export async function lockQuoteCommand(
+export async function lockQuoteCommand<Action extends QuoteAction, Decision extends { allowed: boolean }>(
   trx: Knex.Transaction,
   tenant: string,
   quoteId: string,
-  action: Exclude<QuoteAction, 'read'>,
-  authorize: QuoteCommandAuthorization,
+  action: Action,
+  authorize: (trx: Knex.Transaction, action: Action, quote: IQuote) => Promise<Decision>,
 ) {
   const quote = await tenantDb(trx, tenant).table<IQuote>('quotes').where({ quote_id: quoteId }).forUpdate().first();
   if (!quote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);

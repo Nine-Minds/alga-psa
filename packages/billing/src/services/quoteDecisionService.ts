@@ -130,7 +130,6 @@ export async function authorizePortalUserForQuote(
 async function persistOptionalQuoteSelections(
   trx: Knex.Transaction,
   tenant: string,
-  quoteId: string,
   quoteItems: IQuoteItem[],
   selectedOptionalQuoteItemIds: string[],
 ): Promise<{ selectedIds: string[]; deselectedIds: string[] }> {
@@ -147,8 +146,6 @@ async function persistOptionalQuoteSelections(
         updated_at: trx.fn.now(),
       });
   }
-
-  await recalculateQuoteFinancials(trx, tenant, quoteId);
 
   return {
     selectedIds,
@@ -377,11 +374,12 @@ async function decideInTransaction(
     ? await persistOptionalQuoteSelections(
         trx,
         tenantId,
-        quoteId,
         authorized.quote.quote_items || [],
         input.selections.selectedOptionalQuoteItemIds,
       )
     : null;
+  // Persist the final amounts before the decision freezes the quote.
+  await recalculateQuoteFinancials(trx, tenantId, quoteId);
 
   // 2. The transition (with its lifecycle event). Null means the quote left its pending status:
   // throw so the selection writes above roll back with it.

@@ -1265,6 +1265,54 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     }
   }, 120_000);
 
+  it('uses separate source read and destination create scopes for template copying', async () => {
+    const { tenantId, actorUserId } = runtimeState;
+    const sourceClient = await createClient(db, tenantId, 'Template owner');
+    const destinationClient = await createClient(db, tenantId, 'Copy destination');
+    const templateId = await createQuote(db, {
+      tenantId, actorUserId, clientId: sourceClient, status: null as any, isTemplate: true,
+    });
+    const bundleId = uuidv4();
+    const revisionId = uuidv4();
+    await tenantTable(db, tenantId, 'authorization_bundles').insert({
+      tenant: tenantId, bundle_id: bundleId, bundle_key: `quote-copy-${bundleId}`,
+      name: 'Quote copy scope', is_system: false, status: 'active',
+    });
+    await tenantTable(db, tenantId, 'authorization_bundle_revisions').insert({
+      tenant: tenantId, revision_id: revisionId, bundle_id: bundleId,
+      revision_number: 1, lifecycle_state: 'published',
+    });
+    await tenantTable(db, tenantId, 'authorization_bundles').where({ bundle_id: bundleId })
+      .update({ published_revision_id: revisionId });
+    const rules = () => tenantTable(db, tenantId, 'authorization_bundle_rules').where({ bundle_id: bundleId });
+    await rules().insert(['read', 'create'].map((action, position) => ({
+      tenant: tenantId, bundle_id: bundleId, revision_id: revisionId, resource_type: 'billing', action,
+      template_key: 'selected_clients', effect: 'narrow', position,
+      config: JSON.stringify({ selectedClientIds: [sourceClient] }),
+    })));
+    await tenantTable(db, tenantId, 'authorization_bundle_assignments').insert({
+      tenant: tenantId, bundle_id: bundleId, target_type: 'user', target_id: actorUserId, status: 'active',
+    });
+    const input = {
+      template_id: templateId, client_id: destinationClient, title: 'Scoped copy',
+      quote_date: '2026-12-01', valid_until: '2027-01-01',
+    };
+    const copies = () => tenantTable(db, tenantId, 'quotes').where({ client_id: destinationClient, title: input.title });
+    await expect(invokeAction('crm.create_quote_from_template', input)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(await copies()).toHaveLength(0);
+
+    await rules().update({ config: JSON.stringify({ selectedClientIds: [destinationClient] }) });
+    await expect(invokeAction('crm.create_quote_from_template', input)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(await copies()).toHaveLength(0);
+
+    // The shared create evaluator also applies the read rules' client fence to the candidate.
+    await rules().where({ action: 'read' }).update({ config: JSON.stringify({ selectedClientIds: [sourceClient, destinationClient] }) });
+    await expect(invokeAction('crm.create_quote_from_template', input)).resolves.toMatchObject({
+      quote: { client_id: destinationClient, status: 'draft' },
+    });
+    expect(await copies()).toEqual([expect.objectContaining({ status: 'draft', created_by: actorUserId })]);
+  });
+
   it('T010: crm.create_quote_from_template carries authored rich terms onto the new quote', async () => {
     const RICH_TERMS_BLOCK = [
       {

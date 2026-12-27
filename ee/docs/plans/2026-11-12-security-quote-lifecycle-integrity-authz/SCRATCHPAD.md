@@ -138,3 +138,13 @@ The baseline is `ecd1fe7b1a`. The bundle narrowing provider and authorization su
 - The full CE Turbopack build failed because its file tracer tried to read the protected workspace tenant-secrets directory. The Webpack recovery reached its configured Node heap limit. The full server TypeScript check reached its heap limit at both the default and 10.5 GB. No successful full application build or server-wide typecheck is claimed.
 - The PDF regression exercised the production HTML rendering path with the browser boundary replaced by a capture of the rendered HTML. It verified signed content rather than PDF byte equality.
 - `git diff --check` passed for the final staged patch. The repository PRD and source findings match the supplied files byte for byte.
+
+## Review follow-up
+
+| Finding | Behavior and regression evidence |
+|---|---|
+| F017 and F033 | Copy operations authorize source reads and destination creation separately. The destination carries the selected client, new creator and initial status. The shared create evaluator applies any client-scoped read rules to the destination too. The action database test exercises denied source and destination scopes, a newly owned duplicate, and creation of a clientless template. The workflow database test checks separate published read and create rules and verifies that denials leave no copied record. |
+| F024 and F025 | Conversion actions return a success acknowledgement when quote read access is lost after conversion or when either read decision restricts fields. The acknowledgement carries no quote or destination record data. Action tests cover unrestricted nested invoice charges, source and result redactions, and loss of result read access. |
+| F020 and F019 | Empty generic updates require an editable quote. Lifecycle-only transitions preserve stored amounts, and the decision service calculates final amounts before changing status. The database regression changes tax rates after acceptance and checks persisted header and line amounts after attempted edits, cancellation and archive. The REST integration verifies an empty update returns 409. Schema and action tests check that item actors come from the authenticated user and the original creator survives edits. |
+
+The follow-up passed 122 unit and component tests, 135 PostgreSQL integration tests, 20 workflow database tests and 10 quote tax infrastructure tests. The billing build and typecheck, worker build and targeted server typecheck also passed.

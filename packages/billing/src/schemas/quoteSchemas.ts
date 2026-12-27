@@ -113,7 +113,6 @@ const createQuoteItemBaseSchema = z.object({
   cost_currency: z.string().trim().length(3).optional().nullable(),
   // The picture itself is server-written; a caller only says which one to use.
   image_choice: z.enum(['none', 'product']).optional(),
-  created_by: z.string().guid().optional().nullable(),
 });
 
 export const createQuoteItemSchema = createQuoteItemBaseSchema.superRefine((value, ctx) => {
@@ -142,9 +141,7 @@ export const createQuoteItemSchema = createQuoteItemBaseSchema.superRefine((valu
   }
 });
 
-export const updateQuoteItemSchema = partialWithoutDefaults(createQuoteItemBaseSchema.omit({ created_by: true })).extend({
-  updated_by: z.string().guid().optional().nullable()
-});
+export const updateQuoteItemSchema = partialWithoutDefaults(createQuoteItemBaseSchema);
 
 export { QUOTE_ALLOWED_STATUS_TRANSITIONS, canTransitionQuoteStatus } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
 

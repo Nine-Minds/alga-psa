@@ -303,7 +303,8 @@ const Quote = {
     return withTransaction(knexOrTrx, async (trx) => {
       const existingQuote = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).forUpdate().first();
       if (!existingQuote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
-      updateData = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
+      const { patch, contentChanged } = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
+      updateData = patch;
       if (updateData.status) assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const [updatedQuote] = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId })
         .update({ ...prepareQuoteTermsForDb(updateData as Record<string, unknown>), updated_at: trx.fn.now() }).returning('*');
@@ -314,7 +315,7 @@ const Quote = {
         performed_by: updateData.updated_by ?? null,
         metadata: changed ? { previous_status: existingQuote.status, next_status: updateData.status } : {},
       });
-      if (!updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
+      if (contentChanged && !updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
       const finalQuote = (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
       return finalQuote;
@@ -325,7 +326,7 @@ const Quote = {
    * Status transition guarded by the expected current status. Locks the row, and
    * returns null (writing nothing) when the quote is no longer in `expectedStatus`,
    * so of several concurrent callers exactly one transitions it. On success it writes
-   * the same `status_changed` activity, financial recalculation and lifecycle event
+   * the same `status_changed` activity and lifecycle event
    * (`recordQuoteLifecycleTransition`) as `update`.
    */
   async updateIfStatus(
@@ -343,7 +344,7 @@ const Quote = {
       if (!existingQuote || existingQuote.is_template || existingQuote.status !== expectedStatus) {
         return null;
       }
-      const patch = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
+      const { patch, contentChanged } = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
       assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const [updatedQuote] = await quoteTable<IQuote>(trx, tenant, 'quotes')
         .where({ quote_id: quoteId, status: expectedStatus })
@@ -357,7 +358,7 @@ const Quote = {
         performed_by: updateData.updated_by ?? null,
         metadata: { previous_status: expectedStatus, next_status: updateData.status },
       });
-      await recalculateQuoteFinancials(trx, tenant, quoteId);
+      if (contentChanged) await recalculateQuoteFinancials(trx, tenant, quoteId);
       const finalQuote = (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
       return finalQuote;

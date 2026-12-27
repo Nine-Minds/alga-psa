@@ -889,11 +889,18 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
       setError(null);
       setNotice(null);
 
-      if (mode === 'contract') {
-        const result = await convertQuoteToContract(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) {
-          throw new Error(getErrorMessage(result));
-        }
+      const { target, result } = mode === 'contract'
+        ? { target: mode, result: await convertQuoteToContract(quote.quote_id) }
+        : mode === 'invoice'
+          ? { target: mode, result: await convertQuoteToInvoice(quote.quote_id) }
+          : { target: mode, result: await convertQuoteToSalesOrder(quote.quote_id) };
+      if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+
+      if ('converted' in result) {
+        const updatedQuote = await getQuote(quote.quote_id);
+        setQuote(updatedQuote && !isActionPermissionError(updatedQuote) ? updatedQuote : null);
+        setNotice(t('quoteDetail.banners.convertedTitle', { defaultValue: 'Quote converted' }));
+      } else if (target === 'contract') {
         setQuote(result.quote);
         setNotice(
           t('quoteForm.notices.createdDraftContract', {
@@ -901,11 +908,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
             name: result.contract.contract_name,
           }),
         );
-      } else if (mode === 'invoice') {
-        const result = await convertQuoteToInvoice(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) {
-          throw new Error(getErrorMessage(result));
-        }
+      } else if (target === 'invoice') {
         setQuote(result.quote);
         setNotice(
           t('quoteForm.notices.createdDraftInvoice', {
@@ -913,11 +916,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
             name: result.invoice.invoice_number,
           }),
         );
-      } else if (mode === 'sales_order') {
-        const result = await convertQuoteToSalesOrder(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) {
-          throw new Error(getErrorMessage(result));
-        }
+      } else {
         setQuote(result.quote);
         setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(

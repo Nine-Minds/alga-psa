@@ -12,7 +12,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { TenantEmailService } from '@alga-psa/email';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { IContract, IInvoice, TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
+import type { TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
 import Quote, { type QuoteListOptions } from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import QuoteItem from '../models/quoteItem';
@@ -80,6 +80,8 @@ export type CreateQuoteFromTemplateItemInput = Partial<
     | 'image_document_id'
     | 'image_file_id'
     | 'image_hidden'
+    | 'created_by'
+    | 'updated_by'
     | 'created_at'
     | 'updated_at'
   >
@@ -111,11 +113,13 @@ type CreateQuoteItemInput = Omit<
   | 'net_amount'
   | 'tax_amount'
   | 'display_order'
+  | 'created_by'
+  | 'updated_by'
   | 'created_at'
   | 'updated_at'
 > & Partial<Pick<IQuoteItem, 'display_order'>> & { image_choice?: QuoteLineImageChoice };
 
-type UpdateQuoteItemInput = Partial<IQuoteItem> & { image_choice?: QuoteLineImageChoice };
+type UpdateQuoteItemInput = Partial<Omit<IQuoteItem, 'created_by' | 'updated_by'>> & { image_choice?: QuoteLineImageChoice };
 
 interface SendQuoteInput {
   email_addresses?: string[];
@@ -338,16 +342,12 @@ async function assertAuthorizedQuoteMutation(
   user: BillingAuthUser,
   quoteId: string,
   deniedMessage: string,
-  action: Exclude<QuoteAction, 'read'> = 'update'
+  action: Exclude<QuoteAction, 'read' | 'create'> = 'update'
 ): Promise<IQuote> {
   if ('commit' in knex) {
-    const { quote } = await lockQuoteCommand(knex as Knex.Transaction, tenant, quoteId, action, async (trx, name, record) => {
-      const authorize = await quoteActionAuthorizer(trx, tenant, user);
-      const decision = await authorize(name, record);
-      if (name === 'create' && decision.allowed && !(await authorize('read', record)).allowed) throw new Error(deniedMessage);
-      return decision;
-    });
-    return action === 'create' && !quote.quote_items ? (await Quote.getById(knex, tenant, quoteId))! : quote;
+    const { quote } = await lockQuoteCommand(knex as Knex.Transaction, tenant, quoteId, action,
+      async (trx, name, record) => (await quoteActionAuthorizer(trx, tenant, user))(name, record));
+    return quote;
   }
   const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
@@ -355,6 +355,26 @@ async function assertAuthorizedQuoteMutation(
   if (!(await authorize(action, quote)).allowed) throw new Error(deniedMessage);
 
   return quote;
+}
+
+async function getQuoteCopySource(
+  trx: Knex.Transaction, tenant: string, user: BillingAuthUser, quoteId: string,
+): Promise<IQuote> {
+  const { quote } = await lockQuoteCommand(trx, tenant, quoteId, 'read',
+    async (conn, action, record) => (await quoteActionAuthorizer(conn, tenant, user))(action, record));
+  const source = quote.quote_items ? quote : await Quote.getById(trx, tenant, quoteId);
+  if (!source) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
+  return source;
+}
+
+async function assertQuoteCreateAllowed(
+  trx: Knex.Transaction, tenant: string, user: BillingAuthUser,
+  destination: Pick<IQuote, 'client_id' | 'created_by' | 'status'>,
+) {
+  const authorize = await quoteActionAuthorizer(trx, tenant, user);
+  if (!(await authorize('create', destination)).allowed) {
+    throw new Error('Permission denied: Cannot create quotes');
+  }
 }
 
 function applyQuoteRedactions<T extends object>(value: T, redactedFields: readonly string[]): T {
@@ -365,13 +385,6 @@ function applyQuoteRedactions<T extends object>(value: T, redactedFields: readon
 async function projectActionQuote(conn: Knex, tenant: string, user: BillingAuthUser, quote: IQuote): Promise<IQuote> {
   const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
   return decision.allowed ? applyQuoteRedactions(quote, decision.redactedFields) : {} as IQuote;
-}
-
-async function projectConversionResult<T extends { quote: IQuote }>(
-  conn: Knex, tenant: string, user: BillingAuthUser, result: T,
-): Promise<T> {
-  const quote = await projectActionQuote(conn, tenant, user, result.quote);
-  return quote.quote_id ? { ...result, quote } : {} as T;
 }
 
 async function projectActionItems(
@@ -866,11 +879,10 @@ const createQuoteWithAssociation = withAuth(async (user, { tenant }, input: Crea
   }
 
   return withTransaction(knex, async (trx) => {
-  const authorize = await quoteActionAuthorizer(trx, tenant, user as BillingAuthUser);
   const actor = getActorUserId(user);
-  if (!(await authorize('create', { ...parsedInput, created_by: actor })).allowed) {
-    throw new Error('Permission denied: Cannot create quotes');
-  }
+  await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+    client_id: parsedInput.client_id, created_by: actor, status: parsedInput.is_template ? null : 'draft',
+  });
   const createdQuote = await Quote.create(trx, tenant, {
     ...parsedInput,
     created_by: actor,
@@ -1093,10 +1105,7 @@ export const addQuoteItem = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-  const parsedInput = createQuoteItemSchema.parse({
-    ...input,
-    created_by: getActorUserId(user),
-  });
+  const parsedInput = createQuoteItemSchema.parse(input);
   await assertAuthorizedQuoteMutation(
     trx,
     tenant,
@@ -1105,7 +1114,7 @@ export const addQuoteItem = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
-  const item = await QuoteItem.create(trx, tenant, parsedInput as any);
+  const item = await QuoteItem.create(trx, tenant, { ...parsedInput, created_by: getActorUserId(user) } as any);
   return (await projectActionItems(trx, tenant, user as BillingAuthUser, parsedInput.quote_id, [item]))[0] ?? {} as IQuoteItem;
   });
   });
@@ -1125,10 +1134,7 @@ export const updateQuoteItem = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-  const parsedInput = updateQuoteItemSchema.parse({
-    ...input,
-    updated_by: getActorUserId(user),
-  });
+  const parsedInput = updateQuoteItemSchema.parse(input);
   const quoteItem = await tenantDb(trx, tenant).table('quote_items')
     .where({ quote_item_id: quoteItemId })
     .first<{ quote_id: string; quote_item_id: string }>('quote_id', 'quote_item_id');
@@ -1146,7 +1152,7 @@ export const updateQuoteItem = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
-  const item = await QuoteItem.update(trx, tenant, quoteItemId, parsedInput);
+  const item = await QuoteItem.update(trx, tenant, quoteItemId, { ...parsedInput, updated_by: getActorUserId(user) });
   return (await projectActionItems(trx, tenant, user as BillingAuthUser, quoteItem.quote_id, [item]))[0] ?? {} as IQuoteItem;
   });
   });
@@ -1412,17 +1418,7 @@ const createQuoteFromTemplateWithAssociation = withAuth(async (
   }
 
   return await withTransaction(knex, async (trx) => {
-    const template = await assertAuthorizedQuoteMutation(
-      trx,
-      tenant,
-      user as BillingAuthUser,
-      templateQuoteId,
-      'Permission denied: Cannot read quote template',
-      'create'
-    );
-    if (!template) {
-      throw new Error(`Quote template ${templateQuoteId} not found in tenant ${tenant}`);
-    }
+    const template = await getQuoteCopySource(trx, tenant, user as BillingAuthUser, templateQuoteId);
 
     if (!template.is_template) {
       throw new Error(`Quote ${templateQuoteId} is not a template`);
@@ -1466,6 +1462,9 @@ const createQuoteFromTemplateWithAssociation = withAuth(async (
       is_template: false,
     }));
 
+    await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+      client_id: parsedQuote.client_id, created_by: actorUserId, status: 'draft',
+    });
     const createdQuote = await Quote.create(trx, tenant, {
       ...parsedQuote,
       created_by: actorUserId,
@@ -1545,20 +1544,16 @@ export const duplicateQuote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    const sourceQuote = await assertAuthorizedQuoteMutation(
-      trx,
-      tenant,
-      user as BillingAuthUser,
-      quoteId,
-      'Permission denied: Cannot duplicate quote',
-      'create'
-    );
+    const sourceQuote = await getQuoteCopySource(trx, tenant, user as BillingAuthUser, quoteId);
 
     if (sourceQuote.is_template) {
       throw new Error('Use createQuoteFromTemplate for business templates');
     }
 
     const actorUserId = getActorUserId(user);
+    await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+      client_id: sourceQuote.client_id ?? null, created_by: actorUserId, status: 'draft',
+    });
     const duplicatedQuote = await Quote.create(trx, tenant, {
       client_id: sourceQuote.client_id ?? null,
       contact_id: sourceQuote.contact_id ?? null,
@@ -1620,20 +1615,16 @@ export const saveQuoteAsTemplate = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    const sourceQuote = await assertAuthorizedQuoteMutation(
-      trx,
-      tenant,
-      user as BillingAuthUser,
-      quoteId,
-      'Permission denied: Cannot read quote',
-      'create'
-    );
+    const sourceQuote = await getQuoteCopySource(trx, tenant, user as BillingAuthUser, quoteId);
 
     if (sourceQuote.is_template) {
       throw new Error('Quote is already a template');
     }
 
     const actorUserId = getActorUserId(user);
+    await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+      client_id: null, created_by: actorUserId, status: null,
+    });
     const templateQuote = await Quote.create(trx, tenant, {
       client_id: null,
       contact_id: null,
@@ -2137,161 +2128,53 @@ async function withQuoteConversionActionErrors<T>(work: () => Promise<T>): Promi
   }
 }
 
-export const convertQuoteToContract = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; contract: IContract } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
+async function runActionQuoteConversion<T extends { quote: IQuote }>(
+  user: BillingAuthUser, tenant: string, quoteId: string,
+  convert: (trx: Knex.Transaction, actorUserId: string | null) => Promise<T>,
+): Promise<T | { converted: true } | QuoteConversionActionError> {
+  if (user.user_type === 'client') {
     return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
   }
-
   return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
+    const createDenied = await requireBillingCreatePermission(user);
+    if (createDenied) return createDenied;
+    const updateDenied = await requireBillingUpdatePermission(user);
+    if (updateDenied) return updateDenied;
 
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
+    const { knex } = await createTenantKnex();
+    return withTransaction(knex, async (trx) => {
+      const authorize = await quoteActionAuthorizer(trx, tenant, user);
+      const { authorization } = await lockQuoteCommand(trx, tenant, quoteId, 'convert',
+        (_conn, action, record) => authorize(action, record));
+      const result = await convert(trx, getActorUserId(user));
+      const { decision } = await authorizeQuoteReadDecision(trx, tenant, user, result.quote);
 
-  const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-  await assertAuthorizedQuoteMutation(
-    trx,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote',
-    'convert'
-  );
-
-    const result = await convertQuoteToDraftContract(trx, tenant, quoteId, getActorUserId(user));
-    return projectConversionResult(trx, tenant, user as BillingAuthUser, result);
-  });
-  });
-});
-
-/**
- * Convert an accepted quote's product one-time lines into a draft sales order
- * (invoice_mode 'on_fulfillment', sales_orders.quote_id backlink). Product lines
- * converted here are excluded from any draft-invoice conversion — the SO→invoice
- * bridge bills them at fulfillment (F001-F003, D2).
- */
-export const convertQuoteToSalesOrder = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; so_id: string; so_number: string } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
-
-  return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
-
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
-
-  const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-  await assertAuthorizedQuoteMutation(
-    trx,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote',
-    'convert'
-  );
-
-    const result = await convertQuoteToDraftSalesOrder(trx, tenant, quoteId, getActorUserId(user));
-    return projectConversionResult(trx, tenant, user as BillingAuthUser, {
-      quote: result.quote, so_id: result.salesOrder.so_id, so_number: result.salesOrder.so_number,
+      // Conversion records also contain quote-derived data under destination-specific fields.
+      if (!decision.allowed || decision.redactedFields.length || authorization.redactedFields.length) {
+        return { converted: true } as const;
+      }
+      return result;
     });
   });
-  });
-});
+}
 
-export const convertQuoteToInvoice = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; invoice: IInvoice } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
+export const convertQuoteToContract = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
+    (trx, actor) => convertQuoteToDraftContract(trx, tenant, quoteId, actor)));
 
-  return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
+export const convertQuoteToSalesOrder = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId, async (trx, actor) => {
+    const { quote, salesOrder } = await convertQuoteToDraftSalesOrder(trx, tenant, quoteId, actor);
+    return { quote, so_id: salesOrder.so_id, so_number: salesOrder.so_number };
+  }));
 
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
+export const convertQuoteToInvoice = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
+    (trx, actor) => convertQuoteToDraftInvoice(trx, tenant, quoteId, actor)));
 
-  const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-  await assertAuthorizedQuoteMutation(
-    trx,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote',
-    'convert'
-  );
-
-    const result = await convertQuoteToDraftInvoice(trx, tenant, quoteId, getActorUserId(user));
-    return projectConversionResult(trx, tenant, user as BillingAuthUser, result);
-  });
-  });
-});
-
-export const convertQuoteToBoth = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; contract: IContract; invoice: IInvoice } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
-
-  return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
-
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
-
-  const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-  await assertAuthorizedQuoteMutation(
-    trx,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote',
-    'convert'
-  );
-
-    const result = await convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, getActorUserId(user));
-    return projectConversionResult(trx, tenant, user as BillingAuthUser, result);
-  });
-  });
-});
+export const convertQuoteToBoth = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
+    (trx, actor) => convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, actor)));
 
 export const getQuoteConversionPreview = withAuth(async (
   user,

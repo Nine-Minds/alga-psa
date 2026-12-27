@@ -1334,9 +1334,18 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     try {
       setIsWorking(true);
       setError(null);
-      if (mode === 'contract') {
-        const result = await convertQuoteToContract(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+      const { target, result } = mode === 'contract'
+        ? { target: mode, result: await convertQuoteToContract(quote.quote_id) }
+        : mode === 'invoice'
+          ? { target: mode, result: await convertQuoteToInvoice(quote.quote_id) }
+          : { target: mode, result: await convertQuoteToSalesOrder(quote.quote_id) };
+      if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+
+      if ('converted' in result) {
+        const updatedQuote = await getQuote(quote.quote_id);
+        setQuote(updatedQuote && !isActionPermissionError(updatedQuote) ? updatedQuote : null);
+        setNotice(t('quoteForm.alerts.converted', { defaultValue: 'Quote converted' }));
+      } else if (target === 'contract') {
         setQuote(result.quote);
         setNotice(
           t('quoteForm.notices.createdDraftContract', {
@@ -1344,9 +1353,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             name: result.contract.contract_name,
           }),
         );
-      } else if (mode === 'invoice') {
-        const result = await convertQuoteToInvoice(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+      } else if (target === 'invoice') {
         setQuote(result.quote);
         const message = t('quoteForm.notices.createdDraftInvoice', {
           defaultValue: 'Created draft invoice {{name}}.',
@@ -1354,9 +1361,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         });
         setNotice(message);
         toast.success(message);
-      } else if (mode === 'sales_order') {
-        const result = await convertQuoteToSalesOrder(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+      } else {
         setQuote(result.quote);
         setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(

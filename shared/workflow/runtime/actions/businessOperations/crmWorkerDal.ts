@@ -957,7 +957,8 @@ export const Quote = {
     return withTransaction(knexOrTrx, async (trx) => {
       const existingQuote = await tenantScopedTable(trx, tenant, 'quotes').where({ quote_id: quoteId }).forUpdate().first();
       if (!existingQuote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
-      updateData = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
+      const { patch, contentChanged } = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
+      updateData = patch;
       if (updateData.status) assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const [updatedQuote] = await tenantScopedTable(trx, tenant, 'quotes').where({ quote_id: quoteId })
         .update({ ...prepareQuoteTermsForDb(updateData as Record<string, unknown>), updated_at: trx.fn.now() }).returning('*');
@@ -968,7 +969,7 @@ export const Quote = {
         performed_by: updateData.updated_by ?? null,
         metadata: changed ? { previous_status: existingQuote.status, next_status: updateData.status } : {},
       });
-      if (!updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
+      if (contentChanged && !updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
       const finalQuote = (await tenantScopedTable(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
       return finalQuote;
