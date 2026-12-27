@@ -71,7 +71,7 @@ Working memory for the consolidated DoS / resource-bounding project. Source card
 
 ## Seattle repair inspection (2026-12-27)
 
-The assigned checkout was clean at `ecd1fe7b1aa18183c29be6270870e53da6ee5051`, matching the local `origin/main` ref. The assigned branch has no draft commits, and the repository plan was absent. This copy preserves board plan `pl-05bc2a19` revision 1. All 19 feature flags and 16 test flags remain open. Recover the draft source and its verification evidence, or obtain authorization for a fresh draft. The plan copy is on a local recovery branch because advancing the Seattle checkout would trigger its automatic revision rebuild.
+The assigned checkout was clean at `ecd1fe7b1aa18183c29be6270870e53da6ee5051`, matching the local `origin/main` ref. The assigned branch has no draft commits, and the repository plan was absent. This copy preserves board plan `pl-05bc2a19` revision 1. All 19 feature flags and 16 test flags remain open. Recover the draft source and its verification evidence, or obtain authorization for a fresh draft. The assigned branch was fast-forwarded to local plan commit `16074a0601853e0cb1edf283e67d48f5ea957ccf`, which preserves all five plan files and the inspection evidence. The board run, local Git history and unreachable objects, and matching remote branches and pull requests yielded no recoverable draft. Draft Implementation remains suspended with `condition=null` until a draft revision or patch is available or a fresh implementation is explicitly authorized.
 
 ### Source inspection at the baseline revision
 
