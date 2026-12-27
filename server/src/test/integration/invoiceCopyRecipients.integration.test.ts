@@ -39,9 +39,11 @@ vi.mock('@/lib/api/middleware/apiContextPermission', async (importOriginal) => (
 
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
+import { addContactsToGroup } from '@alga-psa/shared/models/contactGroupMembership';
 import {
   INVOICE_COPY_RECIPIENTS_TABLE,
   buildInvoiceCc,
+  planInvoiceCopyGroupFill,
   replaceInvoiceCopyRecipients,
   resolveInvoiceCopyRecipients,
   type InvoiceCopyRecipientInput,
@@ -54,6 +56,7 @@ import {
   getInvoiceCopyRecipients,
   saveInvoiceCopyRecipients,
 } from '../../../../packages/clients/src/actions/invoiceCopyRecipientActions';
+import { listClientContactGroups } from '../../../../packages/clients/src/actions/contactGroupActions';
 import { deleteClientBillingProfile } from '../../../../packages/clients/src/actions/clientBillingProfileActions';
 import { updateContactsForClient } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 
@@ -261,6 +264,41 @@ describe('the settings actions', () => {
     expect(await saveInvoiceCopyRecipients({ clientId, recipients: [{ email: 'nope' }] })).toMatchObject({
       messageKey: 'msp/clients:errors.invoiceCopyRecipients.invalidEmail', messageParams: { email: 'nope' },
     });
+  });
+
+  it('saves a list filled from a contact group, which does not follow the group afterwards', async () => {
+    const ana = await insertContact(clientId, 'Ana');
+    const bo = await insertContact(clientId, 'Bo');
+    const gone = await insertContact(clientId, 'Gone');
+    const silent = await insertContact(clientId, 'Silent');
+    const later = await insertContact(clientId, 'Later');
+    await table('contacts').where({ contact_name_id: gone.id }).update({ is_inactive: true });
+    await table('contacts').where({ contact_name_id: silent.id }).update({ email: null });
+    const groupId = uuidv4();
+    await table('client_portal_visibility_groups').insert({
+      tenant: state.tenant, group_id: groupId, client_id: clientId, name: 'Finance', limits_portal_visibility: false,
+    });
+    const join = (...contactIds: string[]) =>
+      db.transaction((trx) => addContactsToGroup(trx, state.tenant, { groupId, contactIds }));
+    await join(ana.id, bo.id, gone.id, silent.id);
+
+    const read = await listClientContactGroups(clientId);
+    if (!('groups' in read)) throw new Error('The groups could not be read');
+    // Ana's address is typed in the list already; a save refuses the same address twice.
+    const typed = { email: ana.email.toUpperCase(), name: null };
+    const fill = planInvoiceCopyGroupFill([{ contactNameId: null, email: typed.email }], read.groups[0].members);
+    expect(fill).toMatchObject({ fits: true, add: [{ contact_name_id: bo.id }], alreadyListed: 1, leftOut: 2 });
+    if (!fill.fits) return;
+
+    const recipients = [typed, ...fill.add.map((member) => ({ contact_name_id: member.contact_name_id, contact_email_address: null }))];
+    expect(await saveInvoiceCopyRecipients({ clientId, recipients })).toMatchObject([
+      { kind: 'address', status: 'send' }, { kind: 'contact', contactNameId: bo.id, email: bo.email, status: 'send' },
+    ]);
+    expect((await rowsWhere({ client_id: clientId }))[1])
+      .toMatchObject({ contact_name_id: bo.id, contact_email_address: null, email: null, name: null });
+
+    await join(later.id);
+    expect((await rowsWhere({ client_id: clientId })).map((row) => row.contact_name_id)).toEqual([null, bo.id]);
   });
 
   it('needs client and billing read to see the list, and client update to change it', async () => {
