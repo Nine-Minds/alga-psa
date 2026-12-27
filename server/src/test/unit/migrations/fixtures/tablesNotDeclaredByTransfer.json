@@ -46,6 +46,7 @@
     "template_services"
   ],
   "Views and database internals": [
+    "catalog_rate_revisions",
     "invoice_items",
     "knex_migrations",
     "knex_migrations_lock",

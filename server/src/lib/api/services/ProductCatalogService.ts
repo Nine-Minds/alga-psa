@@ -1,6 +1,7 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import type { IService } from '@/interfaces/billing.interfaces';
 import { normalizeGtin } from '@alga-psa/core';
-import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
+import { advanceCatalogRateRevision, BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import {
@@ -306,9 +307,11 @@ export class ProductCatalogService extends BaseService<IService> {
     const tenant = context.tenant;
 
     await withTransaction(knex, async (trx) => {
-      await tenantDb(trx, tenant).table('service_catalog')
+      await lockTenantBilling(trx, tenant);
+      const removed = await tenantDb(trx, tenant).table('service_catalog')
         .where('service_id', id)
         .delete();
+      if (removed > 0) await advanceCatalogRateRevision(trx, tenant);
       await detachProductDocuments(trx, tenant, id);
     });
 

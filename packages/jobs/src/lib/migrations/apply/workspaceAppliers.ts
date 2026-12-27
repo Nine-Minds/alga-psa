@@ -1,7 +1,8 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
@@ -63,6 +64,8 @@ class WorkspaceApplier implements EntityApplier {
   constructor(readonly entityType: AmpWorkspaceEntity) { this.targetEntityType = WORKSPACE_MAPPING[entityType].table; }
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
     const mapping = WORKSPACE_MAPPING[this.entityType];
+    const writesCatalog = mapping.table === 'service_catalog' || mapping.table === 'service_prices';
+    if (writesCatalog) await lockTenantBilling(trx, context.tenant);
     const id = randomUUID();
     const transfer = context.targetPolicies?.transfer;
     const billing = AMP_BILLING_TABLES.includes(this.entityType);
@@ -294,6 +297,7 @@ class WorkspaceApplier implements EntityApplier {
       await own.insertParentScoped(mapping.table, native);
     } else await own.table(mapping.table).insert(this.entityType === 'projects'
       ? await projectInsertWithCompletion(trx, context.tenant, native) : native);
+    if (writesCatalog) await advanceCatalogRateRevision(trx, context.tenant);
     if (purchase) await own.table('contract_line_block_issuances').where({ issuance_id: purchase.issuance_id }).update({ block_id: id });
     if (this.entityType === 'quote_items' && native.image_file_id) {
       // As the product marks a picture a quote took: it outlives the document it came from.

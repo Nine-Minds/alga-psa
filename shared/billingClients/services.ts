@@ -1,5 +1,6 @@
+import { lockTenantBilling } from './billingMutationLock';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, hasCatalogRateFields, lockCatalogRateFields, withTransaction, tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import { detachProductDocuments } from '../lib/productDocuments';
 import type { IService, IServicePrice, IServiceCategory, ISO8601String } from '@alga-psa/types';
@@ -182,6 +183,7 @@ export async function createService(
   tenant: string,
   serviceData: CreateServiceInput
 ): Promise<IService> {
+  if (!knexOrTrx.isTransaction) return withTransaction(knexOrTrx, (trx) => createService(trx, tenant, serviceData));
   const service_id = uuidv4();
   const now = (knexOrTrx as any).fn?.now ? (knexOrTrx as any).fn.now() : new Date().toISOString();
 
@@ -196,6 +198,7 @@ export async function createService(
     })
     .returning('*');
 
+  await advanceCatalogRateRevision(knexOrTrx as Knex.Transaction, tenant);
   return created as IService;
 }
 
@@ -206,11 +209,16 @@ export async function updateService(
   serviceData: Partial<IService>
 ): Promise<IService> {
   const now = (knexOrTrx as any).fn?.now ? (knexOrTrx as any).fn.now() : new Date().toISOString();
-  const [updated] = await tenantDb(knexOrTrx, tenant).table('service_catalog')
+  if (!knexOrTrx.isTransaction) return withTransaction(knexOrTrx, (trx) => updateService(trx, tenant, serviceId, serviceData));
+  const trx = knexOrTrx as Knex.Transaction;
+  if (hasCatalogRateFields(serviceData)) await lockTenantBilling(trx, tenant);
+  const previousRates = await lockCatalogRateFields(trx, tenant, serviceId, serviceData);
+  const [updated] = await tenantDb(trx, tenant).table('service_catalog')
     .where({ service_id: serviceId })
     .update({ ...serviceData, updated_at: now })
     .returning('*');
 
+  if (updated && catalogRateFieldsChanged(previousRates, updated)) await advanceCatalogRateRevision(trx, tenant);
   return updated as IService;
 }
 
@@ -219,7 +227,11 @@ export async function deleteService(
   tenant: string,
   serviceId: string
 ): Promise<void> {
-  await tenantDb(knexOrTrx, tenant).table('service_catalog').where({ service_id: serviceId }).del();
+  if (!knexOrTrx.isTransaction) return withTransaction(knexOrTrx, (trx) => deleteService(trx, tenant, serviceId));
+  const trx = knexOrTrx as Knex.Transaction;
+  await lockTenantBilling(trx, tenant);
+  const removed = await tenantDb(trx, tenant).table('service_catalog').where({ service_id: serviceId }).del();
+  if (removed > 0) await advanceCatalogRateRevision(trx, tenant);
   await detachProductDocuments(knexOrTrx, tenant, serviceId);
 }
 

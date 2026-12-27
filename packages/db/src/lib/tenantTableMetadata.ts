@@ -16,6 +16,7 @@ export interface ParsedTableExpression {
 }
 
 export const tenantTableMetadata: Record<string, TenantTableScope> = {
+  catalog_rate_revisions: { scope: 'tenant' },
   catalog_price_books: { scope: 'tenant' },
   catalog_price_book_staged_prices: { scope: 'tenant' },
   co_management_board_scopes: { scope: 'tenant' },

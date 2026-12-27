@@ -1264,7 +1264,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       .map((member) => member.service.service_id),
     [lineServices],
   );
-  const { rates: productCatalogRates, canViewCost: canViewProductCost } = useProductCatalogRates(
+  const { rates: productCatalogRates, canViewCost: canViewProductCost, isLoading: isRefreshingProductRates } = useProductCatalogRates(
     contract.currency_code,
     recurringProductIds,
   );
@@ -1296,7 +1296,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             })}
           </span>
         )
-        : formatRate(null);
+        : <span aria-busy={isRefreshingProductRates}>{formatRate(null)}</span>;
     }
     const { rateCents, source } = resolveRecurringMemberRate(member);
     const isOverride = source !== 'currency catalog price';

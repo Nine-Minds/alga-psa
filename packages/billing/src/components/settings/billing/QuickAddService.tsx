@@ -1,4 +1,6 @@
 'use client'
+
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
@@ -70,6 +72,7 @@ const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
 const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
 
 export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceTypesChange, isOpen, onClose, triggerId = 'add-service' }: QuickAddServiceProps) {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   // Support both controlled (isOpen/onClose) and uncontrolled (internal state) modes
   const isControlled = isOpen !== undefined;
@@ -381,6 +384,7 @@ if (isActionMessageError(createdService)) {
   setError(getErrorMessage(createdService));
   return;
 }
+notifyRates(createdService.service_id);
 
 
       onServiceAdded()

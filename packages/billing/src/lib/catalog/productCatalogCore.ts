@@ -1,3 +1,4 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 /**
  * Transaction-scoped product catalog core.
  *
@@ -16,7 +17,7 @@
  */
 import type { Knex } from 'knex';
 import { normalizeGtin } from '@alga-psa/core';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, hasCatalogRateFields, lockCatalogRateFields, tenantDb } from '@alga-psa/db';
 import {
   resolveCatalogUnitForCreate,
   resolveCatalogUnitForUpdate,
@@ -95,6 +96,8 @@ export interface CreateProductOptions {
    * engine finds no catalog rate). The usual 0 would be a price: it would quote and bill at zero.
    */
   unpriced?: boolean;
+  /** Price book import keeps provisional items hidden until publication. */
+  deferRateRevision?: boolean;
 }
 
 export interface ProductCoreWriteResult<TRow = any> {
@@ -200,6 +203,7 @@ export async function createProductCore(
     }
   }
 
+  if (!options.deferRateRevision) await advanceCatalogRateRevision(trx, tenant);
   return {
     serviceId: created.service_id,
     row: created,
@@ -274,11 +278,14 @@ export async function updateProductCore(
     Object.assign(normalizedUpdateData, servicePatch);
   }
 
+  if (hasCatalogRateFields(normalizedUpdateData)) await lockTenantBilling(trx, tenant);
+  const previousRates = await lockCatalogRateFields(trx, tenant, serviceId, normalizedUpdateData);
   try {
-    await tenantDb(trx, tenant)
+    const [updated] = await tenantDb(trx, tenant)
       .table('service_catalog')
       .where('service_id', serviceId)
-      .update({ ...normalizedUpdateData, item_kind: 'product', billing_method: 'usage' });
+      .update({ ...normalizedUpdateData, item_kind: 'product', billing_method: 'usage' }).returning('*');
+    if (updated && catalogRateFieldsChanged(previousRates, updated)) await advanceCatalogRateRevision(trx, tenant);
   } catch (error) {
     rethrowProductUniqueViolation(error);
   }

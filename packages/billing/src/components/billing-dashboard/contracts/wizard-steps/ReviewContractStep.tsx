@@ -247,7 +247,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   // lookup the Products step uses, so the two steps cannot disagree — whether
   // the product was just picked, resumed from a saved draft, or the contract
   // currency changed after it was picked.
-  const { rates: productCatalogRates } = useProductCatalogRates(
+  const { rates: productCatalogRates, isLoading: isRefreshingProductRates } = useProductCatalogRates(
     currencyCode,
     data.product_services.map((product) => product.service_id),
   );
@@ -730,7 +730,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <ul className="list-disc list-inside space-y-1 ml-2 text-sm">
+          <ul className="list-disc list-inside space-y-1 ml-2 text-sm" aria-busy={isRefreshingProductRates}>
             {data.product_services.map((product, idx) => (
               <li key={idx}>
                 <span className="font-medium">

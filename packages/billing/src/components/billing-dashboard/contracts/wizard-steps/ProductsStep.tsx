@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { primeProductCatalogRates, useProductCatalogRates } from '../../../../hooks/useProductCatalogRates';
+import { useProductCatalogRates } from '../../../../hooks/useProductCatalogRates';
 import { isProductMissingPrice } from '../../../../lib/productPricingStatus';
 import { productUnitMarginCents } from '../../../../lib/productUnitMargin';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
@@ -42,7 +42,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
   // The draft holds only what the user chose (product, quantity, override). Catalog price and
   // cost always come from the shared lookup keyed by (contract currency, service id) — the same
   // one the Review step and Contract Lines use — so nothing here can go stale or drift by row.
-  const { rates: catalogRates, canViewCost } = useProductCatalogRates(
+  const { rates: catalogRates, canViewCost, isLoading, pickerStamp, prime } = useProductCatalogRates(
     data.currency_code,
     data.product_services.map((line) => line.service_id),
   );
@@ -61,10 +61,10 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
     updateData({ product_services: next });
   };
 
-  const handleProductChange = (index: number, item: ServiceCatalogPickerItem) => {
+  const handleProductChange = (index: number, item: ServiceCatalogPickerItem, priceStamp?: string) => {
     // The picker row was fetched in the contract currency: hand its price to the shared lookup
     // so the row is priced at once (the lookup still fetches cost).
-    primeProductCatalogRates(data.currency_code, item.service_id, {
+    prime(item.service_id, priceStamp, {
       currency_rate: item.currency_rate ?? null,
       default_rate: item.default_rate ?? null,
     });
@@ -97,7 +97,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
 
   return (
     <ReflectionContainer id="products-step">
-      <div className="space-y-6">
+      <div className="space-y-6" aria-busy={isLoading}>
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">{t('wizardProducts.heading', { defaultValue: 'Products' })}</h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -163,7 +163,8 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       id={`product-select-${index}`}
                       value={line.service_id}
                       selectedLabel={line.service_name}
-                      onSelect={(item) => handleProductChange(index, item)}
+                      onSelect={(item, stamp) => handleProductChange(index, item, stamp)}
+                      priceStamp={pickerStamp}
                       itemKinds={['product']}
                       currencyCode={data.currency_code}
                       placeholder={t('wizardProducts.labels.selectProductPlaceholder', {

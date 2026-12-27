@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -45,7 +45,18 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      status: 'authenticated',
+      data: { user: { tenant: 'test-tenant', id: 'test-user' }, session_id: 'test-session' },
+    }),
+  };
+});
+
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: true }),
   getServiceCatalogRatesForCurrency: mocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: mocks.getServiceCatalogCostInfo,
 }));
@@ -95,7 +106,7 @@ const PICKER_PRODUCTS = [
 ];
 
 vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', () => ({
-  ServiceCatalogPicker: ({ id, selectedLabel, currencyCode, onSelect }: any) => (
+  ServiceCatalogPicker: ({ id, selectedLabel, currencyCode, onSelect, priceStamp }: any) => (
     <div data-testid={id}>
       <span>{selectedLabel}</span>
       {PICKER_PRODUCTS.map((item) => (
@@ -106,7 +117,7 @@ vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', ()
             onSelect({
               ...item,
               currency_rate: CATALOG_RATES[currencyCode]?.[item.service_id] ?? null,
-            })
+            }, priceStamp)
           }
         >
           {`pick ${id} ${item.service_id}`}
@@ -151,6 +162,7 @@ vi.mock('../src/components/billing-dashboard/contracts/wizard-steps/ContractCrea
   ContractCreatedConfirmation: () => <div data-testid="step-created" />,
 }));
 
+import { notifyCatalogRateChange } from '@alga-psa/ui/lib/catalogRateNotifications';
 import { resetProductCatalogRatesCache } from '../src/hooks/useProductCatalogRates';
 import type { ContractWizardData } from '../src/components/billing-dashboard/contracts/ContractWizard';
 
@@ -365,13 +377,13 @@ describe('ContractWizard product pricing validation', () => {
 
     // Now simulate switching back to a currency whose lookup is pending before clicking Finish Setup.
     let resolvePending: ((value: Record<string, number | null>) => void) | null = null;
-    resetProductCatalogRatesCache();
     mocks.getServiceCatalogRatesForCurrency.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolvePending = resolve;
         }),
     );
+    act(() => notifyCatalogRateChange('test-tenant', 'svc-aud-only'));
 
     fireEvent.click(document.getElementById('wizard-progress-revisit-1')!);
     await screen.findByTestId('step-basics');

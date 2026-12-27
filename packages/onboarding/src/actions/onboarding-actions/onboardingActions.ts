@@ -1,7 +1,7 @@
 'use server';
 
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { createBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
 import { BoardFieldRuleError, findCategoryParentBoardProblem, isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
@@ -811,6 +811,8 @@ export const setupBilling = withAuth(async (
         currency_code: currencyCode,
         rate: rateInCents,
       });
+
+      await advanceCatalogRateRevision(trx, tenant);
 
       // Set default currency on all tenant clients created during onboarding
       await tenantScopedTable('clients')

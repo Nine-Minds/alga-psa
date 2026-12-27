@@ -3,8 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import Service, { parseServiceReadRows } from '../models/service';
 import type { IService, IServiceType, IServicePrice, DeletionValidationResult } from '@alga-psa/types';
-import { withTransaction } from '@alga-psa/db';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, createTenantKnex, readCatalogRateRevision, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { ServiceTypeModel } from '../models/serviceType'; // Import ServiceTypeModel
 import { withAuth } from '@alga-psa/auth';
@@ -424,6 +423,16 @@ export const getServiceCatalogRatesForCurrency = withAuth(async (
   });
 });
 
+export const getProductCatalogRateRevision = withAuth(async (user, { tenant }) => {
+  if (!await hasCommercialReadPermission(user)) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  const { knex } = await createTenantKnex();
+  const [revision, canViewCost] = await Promise.all([
+    readCatalogRateRevision(knex, tenant),
+    hasPermission(user, 'service', 'update'),
+  ]);
+  return { tenant, userId: user.user_id, revision, canViewCost };
+});
+
 export interface ProductCatalogCostInfo {
   /** Legacy currency-untagged catalog default rate (minor units). */
   default_rate: number | null;
@@ -768,6 +777,7 @@ async function insertCatalogServiceInTransaction(
     userId: string,
     tenant: string,
     serviceData: CreateServiceInput,
+    deferRateRevision = false,
 ): Promise<IService> {
     const { custom_service_type_id } = serviceData;
 
@@ -816,7 +826,7 @@ async function insertCatalogServiceInTransaction(
     };
 
     // 4. Create the service using the model
-    const service = await Service.create(trx, finalServiceData as Omit<IService, 'service_id'>);
+    const service = await Service.create(trx, finalServiceData as Omit<IService, 'service_id'>, { deferRateRevision });
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_CREATED', tenant, service.service_id, {
         userId,
         itemKind: service.item_kind,
@@ -873,13 +883,14 @@ export const createServiceWithPricing = withAuth(async (
     try {
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
+            const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData, true);
             const { servicePatch } = await writeServiceCatalogPricing(trx, tenant, created.service_id, {
                 current: roundFormPrices(prices),
             });
             if (servicePatch.default_rate !== undefined && servicePatch.default_rate !== created.default_rate) {
                 await Service.update(trx, created.service_id, servicePatch);
             }
+            await advanceCatalogRateRevision(trx, tenant);
             const complete = await Service.getById(trx, created.service_id);
             safeRevalidate('/msp/billing');
             return (complete ?? created) as IService;
@@ -1206,6 +1217,7 @@ export const deleteProductPermanently = withAuth(async (
                 return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');
             }
             await detachProductDocuments(trx, tenant, serviceId);
+            await advanceCatalogRateRevision(trx, tenant);
 
             await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
                 userId: user.user_id,
@@ -1662,7 +1674,7 @@ export const updateServicePricing = withAuth(async (
 
       const updatedService = await Service.update(trx, serviceId, normalizedServiceData);
       if (updatedService === null) {
-        return notFound();
+        throw new Error(`Service with id ${serviceId} not found during pricing update`);
       }
 
       await publishServiceCatalogSearchEvent('SERVICE_CATALOG_UPDATED', tenant, serviceId, {

@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { tenantDb } from '@alga-psa/db';
+import { addDays } from 'date-fns';
+import { advanceCatalogRateRevision, readCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { ServiceCatalogService } from '@/lib/api/services/ServiceCatalogService';
@@ -25,7 +26,11 @@ let serviceTypeId: string;
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
-  return { ...actual, requireTenantId: vi.fn(async () => tenantId) };
+  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })), requireTenantId: vi.fn(async () => tenantId) };
+});
+vi.mock('@alga-psa/auth', async () => {
+  const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
+  return createAuthModuleMock();
 });
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(async () => undefined), publishWorkflowEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
@@ -140,10 +145,73 @@ describe('services REST API price writes (alga0002016)', () => {
     await db?.destroy();
   }, HOOK_TIMEOUT);
 
+  it('commits and rolls back the atomic product save and revision together', async () => {
+    const { updateServicePricing, updateService, removeServicePrice, getProductCatalogRateRevision } =
+      await import('@alga-psa/billing/actions/serviceActions');
+    const today = new Date().toISOString().slice(0, 10);
+    const id = await seedService({ itemKind: 'product', prices: [{ currency_code: 'USD', rate: 10000, effective_date: today }] });
+    const idForRemoval = await seedService({ itemKind: 'product', prices: [{
+      currency_code: 'USD', rate: 10000, effective_date: addDays(new Date(), 1).toISOString().slice(0, 10),
+    }] });
+    const otherBefore = await readCatalogRateRevision(db, otherTenantId);
+    // Keep a separate connection checked out so all assertions observe the
+    // action's committed state under READ COMMITTED.
+    await db.transaction(async (observer) => {
+      const revision = () => readCatalogRateRevision(observer, tenantId);
+      const state = async () => ({
+        catalog: await tenantDb(observer, tenantId).table('service_catalog').where({ service_id: id }).first(),
+        prices: await tenantDb(observer, tenantId).table('service_prices').where({ service_id: id }),
+        revision: await revision(),
+      });
+      const initial = BigInt(await revision());
+      expect(await updateServicePricing(id, { cost: 3000, cost_currency: 'CAD' }, [{ currency_code: 'USD', rate: 12500 }]))
+        .toMatchObject({ service: { service_id: id } });
+      const committed = await state();
+      expect(committed.prices).toHaveLength(1);
+      expect(Number(committed.prices[0].rate)).toBe(12500);
+      expect(Number(committed.catalog.default_rate)).toBe(12500);
+      expect(Number(committed.catalog.cost)).toBe(3000);
+      expect(committed.catalog.cost_currency).toBe('CAD');
+      expect(BigInt(committed.revision)).toBe(initial + 1n);
+      expect(await getProductCatalogRateRevision()).toMatchObject({ tenant: tenantId, revision: committed.revision, canViewCost: true });
+
+      // The price writer and revision bump run before the model rejects the
+      // negative cost. Neither can escape the rolled-back transaction.
+      await expect(updateServicePricing(id, { cost: -1 }, [{ currency_code: 'USD', rate: 19000 }])).rejects.toThrow();
+      expect(await state()).toEqual(committed);
+
+      expect(await updateService(id, { cost: 3200, cost_currency: 'EUR' })).toMatchObject({ service_id: id });
+      expect(Number((await state()).catalog.cost)).toBe(3200);
+      expect(BigInt(await revision())).toBe(initial + 2n);
+      expect(await updateService(id, { description: 'Metadata only' })).toMatchObject({ service_id: id });
+      expect(BigInt(await revision())).toBe(initial + 2n);
+
+      expect(await removeServicePrice(idForRemoval, 'USD')).toBe(true);
+      expect(await tenantDb(observer, tenantId).table('service_prices').where({ service_id: idForRemoval })).toHaveLength(0);
+      expect(BigInt(await revision())).toBe(initial + 3n);
+    });
+    expect(await readCatalogRateRevision(db, otherTenantId)).toBe(otherBefore);
+  }, HOOK_TIMEOUT);
+
+  it('coalesces bulk bumps, serializes independent commits and discards savepoint bumps', async () => {
+    const before = BigInt(await readCatalogRateRevision(db, tenantId));
+    await Promise.all(Array.from({ length: 3 }, () => db.transaction(async (trx) => {
+      await expect(trx.transaction(async (savepoint) => {
+        await advanceCatalogRateRevision(savepoint, tenantId);
+        throw new Error('rollback savepoint');
+      })).rejects.toThrow('rollback savepoint');
+      await advanceCatalogRateRevision(trx, tenantId);
+      await advanceCatalogRateRevision(trx, tenantId);
+    })));
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(before + 3n);
+  }, HOOK_TIMEOUT);
+
   it('1. PUT prices upserts at today (earlier row kept), syncs default_rate, and GET shows it as prices[0]', async () => {
     const id = await seedService({ defaultRate: 10000, prices: [{ currency_code: 'USD', rate: 10000 }] });
+    const revision = BigInt(await readCatalogRateRevision(db, tenantId));
     const result = await put(id, { prices: [{ currency_code: 'USD', rate: 12500 }] });
     expect(result.status).toBe(200);
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(revision + 1n);
     expect(await defaultRateOf(id)).toBe(12500);
     const read = await get(id);
     expect(Number(read!.prices![0].rate)).toBe(12500);
@@ -303,7 +371,9 @@ describe('services REST API price writes (alga0002016)', () => {
   it('10. products API: PUT prices syncs default_rate and update is transactional', async () => {
     const productId = await seedService({ itemKind: 'product', defaultRate: 100, prices: [{ currency_code: 'USD', rate: 100 }] });
     const parsed = updateProductSchema.parse({ prices: [{ currency_code: 'EUR', rate: 3300 }, { currency_code: 'USD', rate: 3400 }] });
+    const initialRevision = BigInt(await readCatalogRateRevision(db, tenantId));
     await serviceFor(ProductCatalogService).update(productId, parsed as never, ctx());
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(initialRevision + 1n);
     expect(await defaultRateOf(productId)).toBe(3300);
     const read = await serviceFor(ProductCatalogService).getById(productId, ctx());
     expect(read!.prices!.map((p: any) => p.currency_code)).toEqual(['EUR', 'USD']);
@@ -320,6 +390,7 @@ describe('services REST API price writes (alga0002016)', () => {
       ),
     ).rejects.toMatchObject({ statusCode: 409 });
     expect(await snapshot(productId)).toEqual(before);
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(initialRevision + 1n);
   }, HOOK_TIMEOUT);
 
   it('11. tenant isolation: another tenant cannot write this tenant\'s prices', async () => {

@@ -30,7 +30,7 @@ import { z } from 'zod';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { CURRENCY_OPTIONS } from '@alga-psa/core';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
@@ -322,6 +322,7 @@ export async function writeServiceCatalogPricing(
   const actor = input.actorUserId ?? null;
 
   let removedCount = 0;
+  let ratesChanged = false;
   if (removal) {
     const rows = await publishedServicePriceRows(trx, tenant).where({ service_id: serviceId })
       .where('effective_date', '<=', today).orderBy(['display_order', 'currency_code']);
@@ -358,6 +359,7 @@ export async function writeServiceCatalogPricing(
       );
       const primary = primaryCurrencyFromEffectiveRows([...latestByCurrency.values()], serviceId);
       if (!legacyCurrencyExists && (!primary || primary === tenantCurrency)) {
+        ratesChanged = true;
         await db.table<PriceRow>('service_prices').insert({
           price_id: uuidv4(), tenant, service_id: serviceId, currency_code: tenantCurrency,
           rate: Number(service.default_rate), effective_date: EPOCH_EFFECTIVE_DATE,
@@ -386,6 +388,7 @@ export async function writeServiceCatalogPricing(
 
     if (latest && dateOf(latest.effective_date) === today) {
       const rateChanged = Number(latest.rate) !== rate;
+      ratesChanged ||= rateChanged || latest.is_retired === true;
       const detach = rateChanged && Boolean(latest.price_book_id);
       if (detach) {
         // audit_logs is row-level-secured on the tenant GUC; make sure it is
@@ -427,6 +430,7 @@ export async function writeServiceCatalogPricing(
       written.push(latest);
       return;
     }
+    ratesChanged = true;
     const [inserted] = await db.table<PriceRow>('service_prices')
       .insert({
         price_id: uuidv4(),
@@ -530,6 +534,7 @@ export async function writeServiceCatalogPricing(
       if (!input.newCatalogItem && !priceBookCreated && !effectiveByCurrency.has(`${serviceId}|${currency}`)
         && service?.default_rate != null
         && (!primaryCurrency || primaryCurrency === currency)) {
+        ratesChanged = true;
         await db.table<PriceRow>('service_prices').insert({
           price_id: uuidv4(), tenant, service_id: serviceId, currency_code: currency,
           rate: Number(service.default_rate), effective_date: EPOCH_EFFECTIVE_DATE,
@@ -549,11 +554,12 @@ export async function writeServiceCatalogPricing(
     // removed solely by withdrawing their price book (plan §3.2, §6), so a
     // scheduled-prices write must never delete them, even though they are
     // future-dated and a GET returns them among `scheduled_prices`.
-    await db.table('service_prices')
+    const clearedScheduled = await db.table('service_prices')
       .where({ service_id: serviceId })
       .where('effective_date', '>', today)
       .whereNull('price_book_id')
       .del();
+    ratesChanged ||= clearedScheduled > 0;
     const bookRows = await db.table<PriceRow>('service_prices')
       .where({ service_id: serviceId })
       .where('effective_date', '>', today)
@@ -601,6 +607,7 @@ export async function writeServiceCatalogPricing(
       };
     });
     if (rows.length > 0) {
+      ratesChanged = true;
       written.push(...(await db.table<PriceRow>('service_prices').insert(rows).returning('*')));
     }
   }
@@ -695,6 +702,7 @@ export async function writeServiceCatalogPricing(
       orderOf.set(String(primaryCurrency), 0);
     }
     if (toInsert.length > 0) {
+      ratesChanged = true;
       written.push(...(await db.table<PriceRow>('service_prices').insert(toInsert).returning('*')));
     }
     if (effectiveDate === today) {
@@ -716,12 +724,16 @@ export async function writeServiceCatalogPricing(
     // unaffiliated row, then let the insert-only path add whatever is new.
     // A row that belongs to a price book stays a conflict and is refused.
     for (const [index, price] of scheduledAt.prices.entries()) {
-      const [merged] = await db.table<PriceRow>('service_prices')
+      const row = db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId, currency_code: price.currency_code, effective_date: scheduledAt.effectiveDate })
-        .whereNull('price_book_id')
-        .update({ rate: price.rate, display_order: index, updated_at: trx.fn.now() })
+        .whereNull('price_book_id');
+      const prior = await row.clone().first('rate');
+      const [merged] = await row.update({ rate: price.rate, display_order: index, updated_at: trx.fn.now() })
         .returning('*');
-      if (merged) written.push(merged);
+      if (merged) {
+        ratesChanged ||= Number(prior?.rate) !== price.rate;
+        written.push(merged);
+      }
     }
     const mergedCurrencies = new Set(
       written.filter((row) => dateOf(row.effective_date) === scheduledAt.effectiveDate).map((row) => row.currency_code),
@@ -743,6 +755,9 @@ export async function writeServiceCatalogPricing(
     await appendRows(appendAt.effectiveDate, appendAt.priceBookId, appendAt.prices, 'catalog', appendAt.primaryCurrency);
   }
 
+  if (ratesChanged || removedCount > 0) {
+    await advanceCatalogRateRevision(trx, tenant);
+  }
   return { prices: [...written, ...unchanged], unchangedPrices: unchanged, servicePatch, removedCount };
 }
 
@@ -784,6 +799,7 @@ export async function reviseScheduledPriceBookRate(
       `no ${input.currency} price dated ${input.effectiveDate} belongs to price book ${input.priceBookId}`,
     ]);
   }
+  await advanceCatalogRateRevision(trx, tenant);
   return updated;
 }
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -51,6 +53,7 @@ import {
 const BULK_CHUNK_SIZE = 10;
 
 const ProductsManager: React.FC = () => {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   const [products, setProducts] = useState<IService[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -560,6 +563,7 @@ const ProductsManager: React.FC = () => {
         setError(getErrorMessage(result));
         return;
       }
+      notifyRates(productToPermanentDelete.service_id);
       setIsPermanentDeleteOpen(false);
       setProductToPermanentDelete(null);
       setPermanentDeleteCheck(null);
@@ -689,6 +693,7 @@ const ProductsManager: React.FC = () => {
         }
       }
 
+      if (deleted > 0) notifyRates();
       const names = blocked.join('; ');
       const unresolved = blocked.length + failed;
       if (unresolved === 0) {

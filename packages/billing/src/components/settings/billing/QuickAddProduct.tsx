@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -29,9 +31,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { EditableServiceTypeSelect } from '@alga-psa/ui/components/EditableServiceTypeSelect';
 import {
   createServiceWithPricing,
-  updateService,
+  updateServicePricing,
   getServiceTypesForSelection,
-  setServicePrices,
   createServiceTypeInline,
   updateServiceTypeInline,
   deleteServiceTypeInline,
@@ -101,6 +102,7 @@ interface QuickAddProductProps {
 }
 
 export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: QuickAddProductProps) {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
@@ -566,11 +568,19 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
       if (isEditMode && product) {
         // Update existing product
-        await updateService(product.service_id, {
+        const result = await updateServicePricing(product.service_id, {
           ...formProduct,
-          item_kind: 'product'
-        } as any);
-        await setServicePrices(product.service_id, formPrices);
+          item_kind: 'product',
+        }, formPrices);
+        if (isActionPermissionError(result)) {
+          handleError(result.permissionError);
+          return;
+        }
+        if (isActionMessageError(result)) {
+          setError(getErrorMessage(result));
+          return;
+        }
+        notifyRates(product.service_id);
       } else {
         // Create new product
         // One transaction: a failed price write cannot leave a product with no prices.
@@ -607,6 +617,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           setError(getErrorMessage(created));
           return;
         }
+        notifyRates(created.service_id);
 
         // Apply inventory settings collected in the panel (create mode).
         if (trackInventory) {

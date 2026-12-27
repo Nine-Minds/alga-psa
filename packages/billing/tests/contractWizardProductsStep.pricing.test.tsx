@@ -14,7 +14,18 @@ const actionMocks = vi.hoisted(() => ({
   getServiceCatalogCostInfo: vi.fn(),
 }));
 
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      status: 'authenticated',
+      data: { user: { tenant: 'test-tenant', id: 'test-user' }, session_id: 'test-session' },
+    }),
+  };
+});
+
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: true }),
   getServiceCatalogRatesForCurrency: actionMocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: actionMocks.getServiceCatalogCostInfo,
 }));
@@ -54,11 +65,11 @@ const PRODUCTS: Record<string, any> = {
 
 // One button per product so a test can "pick" it in a given row.
 vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', () => ({
-  ServiceCatalogPicker: ({ id, selectedLabel, onSelect }: any) => (
+  ServiceCatalogPicker: ({ id, selectedLabel, onSelect, priceStamp }: any) => (
     <div data-testid={id}>
       <span>{selectedLabel}</span>
       {Object.values(PRODUCTS).map((item: any) => (
-        <button key={item.service_id} type="button" onClick={() => onSelect(item)}>
+        <button key={item.service_id} type="button" onClick={() => onSelect(item, priceStamp)}>
           {`pick ${id} ${item.service_id}`}
         </button>
       ))}

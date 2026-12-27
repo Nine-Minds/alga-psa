@@ -1,5 +1,6 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import type { IService } from '@/interfaces/billing.interfaces';
-import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, hasCatalogRateFields, lockCatalogRateFields, BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
@@ -339,9 +340,12 @@ export class ServiceCatalogService extends BaseService<IService> {
       }
 
       if (Object.keys(updateData).length > 0) {
-        await tenantDb(trx, tenant).table('service_catalog')
+        if (hasCatalogRateFields(updateData)) await lockTenantBilling(trx, tenant);
+        const previousRates = await lockCatalogRateFields(trx, tenant, id, updateData);
+        const [updated] = await tenantDb(trx, tenant).table('service_catalog')
           .where('service_id', id)
-          .update(updateData);
+          .update(updateData).returning('*');
+        if (updated && catalogRateFieldsChanged(previousRates, updated)) await advanceCatalogRateRevision(trx, tenant);
       }
 
       return {
@@ -373,9 +377,11 @@ export class ServiceCatalogService extends BaseService<IService> {
       .first();
 
     await withTransaction(knex, async (trx) => {
-      await tenantDb(trx, tenant).table('service_catalog')
+      await lockTenantBilling(trx, tenant);
+      const removed = await tenantDb(trx, tenant).table('service_catalog')
         .where('service_id', id)
         .delete();
+      if (removed > 0) await advanceCatalogRateRevision(trx, tenant);
       await detachProductDocuments(trx, tenant, id);
     });
 
