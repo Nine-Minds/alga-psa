@@ -282,9 +282,9 @@ describe('T005', { shuffle: false }, () => {
 
   describe('main-stream replies are unchanged', () => {
     /**
-     * Statement counts measured on the base commit (6d471ce40d) with this same suite. The two client
-     * user paths cost 2 more since contact groups: resolving portal visibility reads the contact's
-     * group memberships and, for service requests, its reporting tree.
+     * Statement counts measured on the base commit (6d471ce40d) with this same suite. The two
+     * client-user paths cost two more since contact groups: resolving portal visibility now reads the
+     * contact's group memberships and, for service requests, its reporting tree.
      */
     const paths: Array<[string, number, (ticket: Ticket, parent: Thread) => Promise<unknown>]> = [
       ['comment action (staff)', 29, (t, p) => viaAction(agentId, t, p, false)],
