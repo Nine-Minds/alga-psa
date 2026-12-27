@@ -799,14 +799,20 @@ describeDb('AlgaPay adjustment submission (T008, T009)', () => {
     const cashOnly = (await staff(db, fixture.tenant, true, false)).user;
     const creditOnly = (await staff(db, fixture.tenant, false, true)).user;
     const portal = (await staff(db, fixture.tenant, true, true, 'client')).user;
+    const before = await rows();
+    const outside = await outsideLedger();
     for (const principal of [cashOnly, creditOnly, portal]) {
       await submissionActor.run(principal, async () => {
         expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.permissionDenied`);
       });
     }
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.disabled`);
     context.base.mockResolvedValue(false);
     expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.disabled`);
-    expect((await rows()).adjustments).toEqual([]);
+    expect(await rows()).toEqual(before);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
   });
 
   it('rechecks role-based client scope with current memberships even when the session carries old roles', async () => {
@@ -864,13 +870,22 @@ describeDb('AlgaPay adjustment submission (T008, T009)', () => {
 
   it('rejects invalid gross, over-precision, inconsistent or zero split legs and stale refund authority', async () => {
     const original = await request();
+    const before = await rows();
+    const outside = await outsideLedger();
     for (const update of [{ gross: 0 }, { gross: -1 }, { gross: 15000.25 }, { cash: 9000 }, { cash: 0, futureCredit: 15000 }]) {
       expect(await submitAlgaPayAdjustmentAction({ ...original, ...update })).toHaveProperty('messageKey', `${key}.invalidSubmission`);
     }
+    const overLimit = {
+      ...original, gross: 50001, cash: 45001, futureCredit: 5000,
+      selection: { kind: 'lines' as const, lines: [{ lineId: fixture.lineId, kind: 'gross' as const, gross: 50001 }] },
+    };
+    expect(await submitAlgaPayAdjustmentAction(overLimit)).toHaveProperty('messageKey', `${key}.staleQuote`);
     await tenantDb(db, fixture.tenant).table('algapay_connections').where({ connection_id: fixture.source.connectionId })
       .update({ capabilities: { enabled: { refunds: true }, writer_generation: 2 } });
     expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.cashUnavailable`);
-    expect((await rows()).adjustments).toEqual([]);
+    expect(await rows()).toEqual(before);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
   });
 
   it('persists tax, notes and a fractional component that consumes quantity and discount at zero gross', async () => {

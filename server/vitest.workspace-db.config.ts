@@ -21,7 +21,6 @@ export default defineConfig({
       'migrations/__tests__/**/*.{test,spec}.?(c|m)[jt]s?(x)',
       'src/test/unit/**/*.db.test.?(c|m)[jt]s?(x)',
       'src/test/integration/**/*.db.test.?(c|m)[jt]s?(x)',
-      'src/test/integration/algapayAdjustment{Access,LedgerMigration}.integration.test.ts',
       'src/test/contract/**/*.db.test.?(c|m)[jt]s?(x)',
       '../packages/**/*.db.test.?(c|m)[jt]s?(x)',
       '../shared/**/*.db.test.?(c|m)[jt]s?(x)',
