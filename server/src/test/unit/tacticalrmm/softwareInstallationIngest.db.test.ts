@@ -197,17 +197,18 @@ it('keeps mixed-language Tactical titles separate and stable across replay', asy
   vi.useFakeTimers({ toFake: ['Date'] });
   const ingest = () => (ingestTacticalRmmSoftwareInventory as any)({ user_id: 'fixture' }, { tenant });
   const inventory = [
-    { name: 'Compiler', version: '1' },
+    { name: 'Acme', version: '1' },
     { name: 'ソフトウェア', version: '1' },
-    { name: 'ソフト管理', version: '1' },
+    { name: 'ソフト 管理', version: '1' },
+    { name: '画像 編集', version: '1' },
   ];
   vi.setSystemTime(snapshotAt(1));
   upstream.fetchSoftware.mockResolvedValue(inventory);
-  expect(await ingest()).toMatchObject({ success: true, items_created: 3 });
+  expect(await ingest()).toMatchObject({ success: true, items_created: inventory.length });
   const before = await trx('v_asset_software_details').where({ tenant, asset_id: assetId, is_current: true })
     .select('software_name', 'software_id', 'install_id').orderBy('software_name');
   expect(new Set(before.map(row => row.software_name))).toEqual(new Set(inventory.map(item => item.name)));
-  expect(new Set(before.map(row => row.software_id)).size).toBe(3);
+  expect(new Set(before.map(row => row.software_id)).size).toBe(inventory.length);
 
   vi.setSystemTime(snapshotAt(2));
   upstream.fetchSoftware.mockResolvedValue([...inventory].reverse());

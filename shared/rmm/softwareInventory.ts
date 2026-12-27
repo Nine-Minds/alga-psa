@@ -248,20 +248,41 @@ function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map
       compatible = stored.filter(row => isLegacyInstallation(row) && compatibleLegacy(row, candidate.fields)
         && candidates.filter(other => compatibleLegacy(row, other.fields)).length === 1);
     }
-    const current = compatible.filter(row => row.is_current);
-    if (compatible.length) pending.set(candidate, current.length ? current : compatible);
+    if (compatible.length) pending.set(candidate, compatible);
   }
 
   while (pending.size) {
-    const forced = [...pending].flatMap(([candidate, rows]) => {
-      const available = rows.filter(row => !claimed.has(row.install_id));
-      if (!available.length) throw new SoftwareInventoryInputError('Multiple entries address the same installation');
-      return available.length === 1 ? [{ candidate, row: available[0] }] : [];
-    });
+    const available = [...pending].map(([candidate, rows]) => ({
+      candidate,
+      rows: rows.filter(row => !claimed.has(row.install_id)),
+    }));
+    if (available.some(({ rows }) => !rows.length)) {
+      throw new SoftwareInventoryInputError('Multiple entries address the same installation');
+    }
+
+    // Resolve forced sibling claims before using exact identity and current
+    // status as preferences. Keep historical alternatives until a row is claimed.
+    let forced = available.filter(({ rows }) => rows.length === 1);
+    if (!forced.length) {
+      const uniquePreferences = (prefer: (candidate: Candidate, row: StoredInstall) => boolean) => {
+        const proposed = available.map(({ candidate, rows }) => ({
+          candidate, rows: rows.filter(row => prefer(candidate, row)),
+        })).filter(({ rows }) => rows.length === 1);
+        const counts = new Map<string, number>();
+        for (const { rows: [row] } of proposed) {
+          counts.set(row.install_id, (counts.get(row.install_id) ?? 0) + 1);
+        }
+        return proposed.filter(({ rows: [row] }) => counts.get(row.install_id) === 1);
+      };
+      forced = uniquePreferences((candidate, row) => identityColumns.every(column =>
+        candidate.fields[column] === undefined || candidate.fields[column] === row[column]));
+      if (!forced.length) forced = uniquePreferences((_candidate, row) => row.is_current);
+    }
+
     if (!forced.length) {
       throw new SoftwareInventoryInputError('Installation ID is required for an ambiguous software entry');
     }
-    for (const { candidate, row } of forced) {
+    for (const { candidate, rows: [row] } of forced) {
       if (claimed.has(row.install_id)) {
         throw new SoftwareInventoryInputError('Multiple entries address the same installation');
       }
@@ -333,8 +354,10 @@ export async function syncAssetSoftwareList(
       }
       // Preserve provider titles that the ASCII normalizer strips completely.
       // The fallback retains the original characters that normalizer excludes.
-      const pair = catalogPair(item, name => normalizeName(name) ||
-        (!explicitNulls ? name.toLowerCase().normalize('NFC') : ''), options.normalizePublisher);
+      const pair = catalogPair(item, name => {
+        const normalized = normalizeName(name);
+        return explicitNulls || normalized.trim() ? normalized : name.toLowerCase().normalize('NFC');
+      }, options.normalizePublisher);
       const key = catalogKey(pair);
       if (!target && !item.softwareId) {
         if (!pair.normalizedName) throw new SoftwareInventoryInputError('Software name is required');

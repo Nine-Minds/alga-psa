@@ -436,6 +436,37 @@ describe('asset software writes against the database', () => {
     expect(new Set(rows.map(row => row.install_id))).toEqual(new Set(preimage.map(row => row.install_id)));
   });
 
+  it.each([false, true])('reactivates the null-path sibling with reversed PUT order %s', async reversed => {
+    const name = 'Example';
+    const withPath = { name, version: '1', install_path: '/opt/a' };
+    const withoutPath = { name, version: '1', install_path: null };
+    const firstSeen = new Date('2026-11-01T08:00:00Z');
+    const removedAt = new Date('2026-11-02T08:00:00Z');
+    const restoredAt = new Date('2026-11-03T08:00:00Z');
+    expect(await replaceAssetSoftware(assetId, [withPath, withoutPath], firstSeen))
+      .toEqual({ installed: 2, uninstalled: 0, total_current: 2 });
+    const before = new Map((await installs()).map(row => [row.install_path, row.install_id]));
+
+    expect(await replaceAssetSoftware(assetId, [withPath], removedAt))
+      .toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+    expect((await installs()).find(row => row.install_path === null)).toMatchObject({
+      install_id: before.get(null), is_current: false, uninstalled_at: removedAt,
+    });
+
+    const restored = reversed ? [withoutPath, withPath] : [withPath, withoutPath];
+    expect(await replaceAssetSoftware(assetId, restored, restoredAt))
+      .toEqual({ installed: 1, uninstalled: 0, total_current: 2 });
+    const rows = await installs();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        install_id: before.get(row.install_path), first_seen_at: firstSeen,
+        is_current: true, uninstalled_at: null,
+        last_installed_at: row.install_path === null ? restoredAt : firstSeen,
+      });
+    }
+  });
+
   it('keeps manual validation for titles unsupported by the manual normalizer', async () => {
     expect(await replaceAssetSoftware(assetId, [{ name: 'ソフトウェア' }]))
       .toMatchObject({ actionError: expect.any(String) });
