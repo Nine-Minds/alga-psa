@@ -1364,7 +1364,9 @@
       "notConfigured": "No hay ninguna dirección de correo electrónico configurada para este cliente.",
       "billingProfile": "Perfil de facturación",
       "billingProfileNamed": "Perfil de facturación: {{name}}",
-      "billingProfileDefault": "el perfil predeterminado del cliente"
+      "billingProfileDefault": "el perfil predeterminado del cliente",
+      "onlyCopies_one": "No hay destinatario principal. {{count}} persona debe recibir una copia, pero la factura necesita primero un contacto o un correo electrónico de facturación.",
+      "onlyCopies_other": "No hay destinatario principal. {{count}} personas deben recibir copias, pero la factura necesita primero un contacto o un correo electrónico de facturación."
     },
     "fields": {
       "due": "Vencimiento",

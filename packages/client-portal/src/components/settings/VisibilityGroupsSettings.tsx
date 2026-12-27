@@ -10,7 +10,6 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -375,9 +374,8 @@ export function VisibilityGroupsSettings() {
             )}
             {limitsPortal && (
               <>
-              <div>
-                <Label>{t('clientSettings.visibilityGroups.boardLabel', 'Boards')}</Label>
-                <div className="mt-2 flex flex-col gap-2 rounded-md border p-tile">
+              <SettingsField label={t('clientSettings.visibilityGroups.boardLabel', 'Boards')}>
+                <div className="flex flex-col gap-2 rounded-md border p-tile">
                   {boards.length > 0 ? (
                     boards.map((board) => {
                       if (!board.board_id) {
@@ -416,7 +414,7 @@ export function VisibilityGroupsSettings() {
                     </AlertDescription>
                   </Alert>
                 )}
-              </div>
+              </SettingsField>
               <RadioGroup
                 id="portal-visibility-ticket-scope"
                 name="portal-visibility-ticket-scope"

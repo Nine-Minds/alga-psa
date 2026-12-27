@@ -28,6 +28,7 @@ import {
 } from '../../lib/billingHelpers';
 import BillingConfigForm from './BillingConfigForm';
 import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 import ClientTaxRates from './ClientTaxRates';
 import ClientZeroDollarInvoiceSettings from './ClientZeroDollarInvoiceSettings';
 import ClientDefaultTimeEntryServiceSettings from './ClientDefaultTimeEntryServiceSettings';
@@ -159,10 +160,12 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
 
     const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
     const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+    const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
 
     React.useEffect(() => {
         if (bundleState === 'loading') return;
         let cancelled = false;
+        setCopyGroups([]);
         const load = async () => {
             try {
                 const loaded = part(bundle?.invoiceCopyRecipients)
@@ -175,6 +178,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 }
                 setCopyRecipients(loaded);
                 setCopyRecipientsChanged(false);
+                const groups = await loadInvoiceCopyGroups(client.client_id);
+                if (!cancelled) setCopyGroups(groups);
             } catch (error) {
                 if (!cancelled) console.error('Failed to load invoice copy recipients:', error);
             }
@@ -185,6 +190,19 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
+
+    // The default billing profile can hold the main recipient, and it is edited further down this screen.
+    // Only that answer is taken over: the list itself may have unsaved changes.
+    const refreshMainRecipient = async () => {
+        if (!copyRecipients) return;
+        try {
+            const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
+            if (isReturnedActionError(latest)) return;
+            setCopyRecipients((current) => current && { ...current, hasOtherMainRecipient: latest.hasOtherMainRecipient });
+        } catch (error) {
+            console.error('Failed to refresh the main invoice recipient:', error);
+        }
+    };
 
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
@@ -370,6 +388,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
                             initialTaxRegions={part(bundle?.taxRegions)}
                             copyRecipients={copyRecipients}
+                            copyGroups={copyGroups}
                             onCopyRecipientsChange={(recipients) => {
                                 setCopyRecipients((current) => current && { ...current, recipients });
                                 setCopyRecipientsChanged(true);
@@ -385,6 +404,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
+                            onChanged={() => void refreshMainRecipient()}
                         />
 
                         <ClientZeroDollarInvoiceSettings
