@@ -761,7 +761,7 @@ export class AutopayService {
           ? await provider.retrieveAttemptPaymentIntent(attemptId, attempt.payment_intent_id)
           : await provider.retrieveAttemptPaymentIntent(attemptId);
       // A fresh provider detects a configuration change during the read.
-      if (legacy && attempt.payment_intent_id && intent &&
+      if (legacy && intent !== undefined &&
           scope?.providerScope !== await createStripePaymentProvider(this.tenantId).getAutopayProviderScope()) return unresolved;
     } catch (error) {
       if (!legacy && attempt.submission_pending == null) throw error;
@@ -830,10 +830,9 @@ export class AutopayService {
     const methods = this.table('payment_methods').where({ payment_method_id: attempt.payment_method_id,
       billing_profile_id: attempt.billing_profile_id, client_id: invoice.client_id, provider_type: 'stripe' })
       .where('created_at', '<=', attempt.updated_at_exact);
-    // A bound intent can corroborate the customer and method even after a card
-    // is parked. An unbound attempt still needs the historical association to
-    // establish absence because a Stripe import can reassign the local row.
-    if (!attempt.payment_intent_id) methods.where('updated_at', '<=', attempt.updated_at_exact);
+    // Parking can advance updated_at while preserving both Stripe IDs.
+    // Verify intent evidence against those IDs and check historical association
+    // separately before releasing an attempt on absence.
     if (lockMethod) methods.forUpdate();
     const method = await methods.first('external_customer_id', 'external_payment_method_id');
     if (!method || !/^cus_.+/.test(method.external_customer_id ?? '') ||
@@ -1228,7 +1227,13 @@ export class AutopayService {
       // Compare the original timestamp at PostgreSQL precision before closing.
       if (legacy) claim.whereRaw("updated_at <= ?::timestamptz - interval '72 hours'", [new Date()]);
       if (!invoice || !await claim.clone().forUpdate().first()) return false;
-      if (legacy && !await guarded.observationScopeStillValid(attempt, scope, invoice)) return false;
+      if (legacy) {
+        if (!await guarded.observationScopeStillValid(attempt, scope, invoice)) return false;
+        // The method is locked by scope validation. Empty history cannot
+        // establish absence if a Stripe import may have reassigned the row.
+        if (!await guarded.table('payment_methods').where({ payment_method_id: attempt.payment_method_id })
+          .where('updated_at', '<=', attempt.updated_at_exact).first('payment_method_id')) return false;
+      }
       await guarded.reclaimAutopayReads(trx, attempt, scope);
       if (!await guarded.canReleaseAbsentIntent(trx, attempt, scope)) return false;
       if (invoice.client_id !== scope.request.clientId ||
