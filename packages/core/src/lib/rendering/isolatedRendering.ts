@@ -1,4 +1,4 @@
-import type { Page } from 'puppeteer';
+import type { Browser, PDFOptions, Page, Viewport } from 'puppeteer';
 import { JSDOM } from 'jsdom';
 import postcss from 'postcss';
 import valueParser from 'postcss-value-parser';
@@ -146,7 +146,7 @@ export async function resolveRemoteAssets(
   const resolve: AssetResolver = mode === 'inline'
     ? makeResolver(opts)
     : async () => ({ dataUri: null, reason: 'remote images are blocked' });
-  const dom = new JSDOM(`<body>${html}</body>`);
+  const dom = new JSDOM(html);
   const document = dom.window.document;
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
@@ -185,7 +185,7 @@ export async function resolveRemoteAssets(
     }
   }
 
-  return document.body.innerHTML;
+  return document.documentElement.outerHTML;
 }
 
 type CssValueNode = {
@@ -197,7 +197,7 @@ type CssValueNode = {
 
 function decodeCssEscapes(value: string): string {
   return value.replace(/\\([\da-f]{1,6})(?:\s)?|\\([^\r\n\f])/gi, (_match, hex: string | undefined, escaped: string | undefined) =>
-    hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : escaped ?? ''
+    hex ? String.fromCodePoint(Math.min(Number.parseInt(hex, 16), 0x10ffff)) : escaped ?? ''
   );
 }
 
@@ -406,4 +406,61 @@ export async function omitUndecodableImages(page: Page): Promise<void> {
     return types;
   });
   for (const type of omitted) logOmittedImage(type, 'the browser could not decode the image');
+}
+
+export interface IsolatedBrowserProvider {
+  getBrowser(): Promise<Browser>;
+  releaseBrowser(browser: Browser): Promise<void>;
+}
+
+interface IsolatedPageOptions extends IsolatedRenderingOptions {
+  viewport?: Viewport;
+  mediaType?: 'print' | 'screen';
+}
+
+export async function withIsolatedRenderingPage<T>(
+  provider: IsolatedBrowserProvider,
+  html: string,
+  render: (page: Page) => Promise<T>,
+  options: IsolatedPageOptions = {},
+): Promise<T> {
+  const prepared = await prepareHtmlForIsolatedRendering(html, options);
+  const browser = await provider.getBrowser();
+  try {
+    const context = await browser.createBrowserContext();
+    try {
+      const page = await context.newPage();
+      try {
+        await configureIsolatedPage(page);
+        if (options.viewport) await page.setViewport(options.viewport);
+        if (options.mediaType) await page.emulateMediaType(options.mediaType);
+        await page.setContent(prepared, { waitUntil: 'load', timeout: 10000 });
+        if (options.unembeddableImages === 'omit') await omitUndecodableImages(page);
+        return await render(page);
+      } finally {
+        await page.close().catch(() => undefined);
+      }
+    } finally {
+      // Closing the private context also closes all its pages.
+      try {
+        await context.close();
+      } catch (error) {
+        logger.warn('[isolatedRendering] Failed to close rendering context', { error });
+        await browser.close().catch(() => undefined);
+      }
+    }
+  } finally {
+    await provider.releaseBrowser(browser).catch((error) => {
+      logger.warn('[isolatedRendering] Failed to release Chromium', { error });
+    });
+  }
+}
+
+export function renderIsolatedHtmlToPdf(
+  provider: IsolatedBrowserProvider,
+  html: string,
+  printOptions: PDFOptions,
+  options?: IsolatedRenderingOptions,
+): Promise<Buffer> {
+  return withIsolatedRenderingPage(provider, html, async (page) => Buffer.from(await page.pdf(printOptions)), options);
 }

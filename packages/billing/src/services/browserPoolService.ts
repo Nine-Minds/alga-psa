@@ -32,9 +32,6 @@ export class BrowserPoolService {
       return browser;
     }
 
-    // LEVERAGE: friction browser-pool-duplication — server/src/services/browser-pool.service.ts
-    // is a near-identical second copy of this class, so every fix here has to be
-    // made twice. One pool behind one import would retire the divergence.
     return new Promise((resolve, reject) => {
       const interval = setInterval(async () => {
         if (this.browserPool.length > 0) {

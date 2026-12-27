@@ -10,7 +10,7 @@ import {
   type RemoteAssetLimits,
 } from './remoteAssetBudget';
 import {
-  configureIsolatedPage,
+  withIsolatedRenderingPage,
   ISOLATED_RENDERER_BROWSER_ARGS,
   applyRenderingResourcePolicy,
   type IsolatedRenderingOptions,
@@ -498,18 +498,8 @@ async function launchBrowser(): Promise<Browser> {
 export async function renderHtmlToPng(content: RenderContent, opts: RenderHtmlToPngOptions = {}): Promise<Buffer> {
   const width = opts.width ?? 400;
   const height = opts.height ?? 300;
-  let browser: Browser | undefined;
   try {
-    // Escape structured values and sanitize all supported rich HTML before resolving image URLs.
-    const sanitizedHtml = toHtml(content);
-    const resolvedHtml = await resolveRemoteAssets(sanitizedHtml, opts);
-    const safeHtml = applyRenderingResourcePolicy(resolvedHtml);
-    browser = await launchBrowser();
-    const page = await browser.newPage();
-    await page.setViewport({ width, height });
-
-    await configureIsolatedPage(page);
-
+    const resolvedHtml = await resolveRemoteAssets(toHtml(content), opts);
     const styledHtml = `
         <style>
           body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"; font-size: 14px; line-height: 1.4; padding: 15px; border: 1px solid #e0e0e0; box-sizing: border-box; overflow: hidden; height: ${height}px; background-color: #ffffff; }
@@ -524,25 +514,23 @@ export async function renderHtmlToPng(content: RenderContent, opts: RenderHtmlTo
           .bn-editor table { width: 100%; border-collapse: collapse; }
           .bn-editor th, .bn-editor td { border: 1px solid #ddd; padding: 8px; }
         </style>
-        <div>${safeHtml}</div>
+        <div>${resolvedHtml}</div>
       `;
-    await page.setContent(styledHtml, { waitUntil: 'domcontentloaded', timeout: 5000 });
-    // Puppeteer's default screenshot encoding is a Uint8Array. Keep that byte type
-    // explicit through the timeout wrapper so it cannot widen to unknown.
-    const screenshotBytes: Promise<Uint8Array> = page.screenshot({ type: 'png' });
-    const imageBytes = await withTimeout<Uint8Array>(screenshotBytes, 10000, 'Chromium screenshot');
-
-    return Buffer.from(imageBytes);
+    return await withIsolatedRenderingPage({
+      getBrowser: launchBrowser,
+      async releaseBrowser(browser) {
+        try {
+          await withTimeout(browser.close(), 2000, 'Chromium close');
+        } catch {
+          browser.process()?.kill('SIGKILL');
+        }
+      },
+    }, styledHtml, async (page) => {
+      const bytes = await withTimeout<Uint8Array>(page.screenshot({ type: 'png' }), 10000, 'Chromium screenshot');
+      return Buffer.from(bytes);
+    }, { viewport: { width, height }, remoteAssets: 'block' });
   } catch (error) {
     console.error('[renderHtmlToPng] Preview rendering failed; returning placeholder image:', error);
     return await fallbackPlaceholder();
-  } finally {
-    if (browser) {
-      try {
-        await withTimeout(browser.close(), 2000, 'Chromium close');
-      } catch {
-        browser.process()?.kill('SIGKILL');
-      }
-    }
   }
 }

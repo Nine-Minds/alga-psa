@@ -1,5 +1,4 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { BrowserContext, Page } from 'puppeteer';
 import type { Knex } from 'knex';
 
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
@@ -22,7 +21,7 @@ import {
   getUserInfoForEmail,
   resolveEmailLocale,
 } from '@alga-psa/notifications/notifications/emailLocaleResolver';
-import { configureIsolatedPage, omitUndecodableImages, prepareHtmlForIsolatedRendering } from '@alga-psa/core/rendering/isolatedRendering';
+import { renderIsolatedHtmlToPdf } from '@alga-psa/core/rendering/isolatedRendering';
 import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml';
 
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
@@ -1602,34 +1601,12 @@ ${PDF_FONT_FACE_CSS}
   // ---- Puppeteer -----------------------------------------------------------
 
   private async generatePDFBuffer(htmlContent: string, templateAst?: TemplateAst | null): Promise<Buffer> {
-    // A template's picture that cannot be embedded is left out; a stored document keeps its marker.
-    const unembeddableImages = templateAst ? 'omit' : 'placeholder';
-    const isolatedHtml = await prepareHtmlForIsolatedRendering(htmlContent, { unembeddableImages });
-    const browser = await browserPoolService.getBrowser();
-    let context: BrowserContext | null = null;
-    let page: Page | null = null;
-
-    try {
-      // Browser instances are pooled, but document state must never be. A fresh
-      // context keeps cookies, cache, storage, and service workers export-local.
-      context = await browser.createBrowserContext();
-      page = await context.newPage();
-      await configureIsolatedPage(page);
-      await page.setContent(isolatedHtml, { waitUntil: 'load' });
-      if (unembeddableImages === 'omit') await omitUndecodableImages(page);
-      const pdfBuffer = await page.pdf(
-        templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS
-      );
-      return Buffer.from(pdfBuffer);
-    } finally {
-      if (page) {
-        await page.close().catch(() => undefined);
-      }
-      if (context) {
-        await context.close().catch(() => undefined);
-      }
-      await browserPoolService.releaseBrowser(browser).catch(() => undefined);
-    }
+    return renderIsolatedHtmlToPdf(
+      browserPoolService,
+      htmlContent,
+      templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS,
+      { unembeddableImages: templateAst ? 'omit' : 'placeholder' },
+    );
   }
 }
 

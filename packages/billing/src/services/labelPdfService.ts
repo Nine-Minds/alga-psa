@@ -1,8 +1,5 @@
-import type { BrowserContext, Page } from 'puppeteer';
 import {
-  configureIsolatedPage,
-  omitUndecodableImages,
-  prepareHtmlForIsolatedRendering,
+  withIsolatedRenderingPage,
   type IsolatedRenderingOptions,
 } from '@alga-psa/core/rendering/isolatedRendering';
 import logger from '@alga-psa/core/logger';
@@ -40,17 +37,7 @@ export async function renderHtmlToPdf(
   printOptions: InvoicePdfPrintOptions,
   options: Pick<IsolatedRenderingOptions, 'unembeddableImages'> = {}
 ): Promise<Buffer> {
-  const isolatedHtml = await prepareHtmlForIsolatedRendering(html, options);
-  const browser = await browserPoolService.getBrowser();
-  let context: BrowserContext | null = null;
-  let page: Page | null = null;
-  try {
-    context = await browser.createBrowserContext();
-    page = await context.newPage();
-    await configureIsolatedPage(page);
-    await page.setContent(isolatedHtml, { waitUntil: 'load' });
-    if (options.unembeddableImages === 'omit') await omitUndecodableImages(page);
-    await page.emulateMediaType('print');
+  return withIsolatedRenderingPage(browserPoolService, html, async (page) => {
     const clippedWorksheets = await page.evaluate(async () => {
       await document.fonts.ready;
       const clipped: number[] = [];
@@ -99,21 +86,7 @@ export async function renderHtmlToPdf(
       );
     }
     return Buffer.from(await page.pdf(printOptions));
-  } finally {
-    if (page) {
-      await page.close().catch((error) => {
-        logger.warn('[LabelPdfService] Failed to close rendering page', { error });
-      });
-    }
-    if (context) {
-      await context.close().catch((error) => {
-        logger.warn('[LabelPdfService] Failed to close isolated rendering context', { error });
-      });
-    }
-    await browserPoolService.releaseBrowser(browser).catch((error) => {
-      logger.warn('[LabelPdfService] Failed to release rendering browser', { error });
-    });
-  }
+  }, { ...options, mediaType: 'print' });
 }
 
 /**
