@@ -159,7 +159,8 @@
     "insertField": "Voeg veld in",
     "clearSearch": "Vee soektog uit",
     "exportCsv": "Voer CSV uit",
-    "dismiss": "Maak toe"
+    "dismiss": "Maak toe",
+    "moreActions": "Meer aksies"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",

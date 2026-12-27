@@ -159,7 +159,8 @@
     "insertField": "Inserisci campo",
     "clearSearch": "Cancella ricerca",
     "exportCsv": "Esporta CSV",
-    "dismiss": "Ignora"
+    "dismiss": "Ignora",
+    "moreActions": "Altre azioni"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
