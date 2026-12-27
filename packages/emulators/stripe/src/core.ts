@@ -26,27 +26,49 @@ import {
   type StripeLoginLink,
   type UpdateAccountInput,
 } from './connect';
+import { CorrectionStore } from './corrections';
+import type {
+  StripeApplicationFee,
+  StripeCharge,
+  StripeDispute,
+  StripeFeeRefund,
+  StripeRefund,
+} from './corrections';
+import { SavedMethodStore } from './savedMethods';
+import type { StoreDeps } from './store';
+
+export type StripeErrorType =
+  | 'invalid_request_error'
+  | 'authentication_error'
+  | 'api_error'
+  | 'card_error'
+  | 'idempotency_error';
 
 /** Stripe-shaped error the wire shell serializes. */
 export class StripeWireError extends Error {
   constructor(
     public readonly status: number,
     message: string,
-    public readonly errorType: 'invalid_request_error' | 'authentication_error' | 'api_error' | 'card_error' = 'invalid_request_error',
+    public readonly errorType: StripeErrorType = 'invalid_request_error',
     public readonly code?: string,
     public readonly param?: string,
+    public readonly details: { declineCode?: string; setupIntent?: object } = {},
   ) {
     super(message);
     this.name = 'StripeWireError';
   }
 
-  toEnvelope(): { error: { type: string; code?: string; param?: string; message: string } } {
+  toEnvelope(): {
+    error: { type: string; code?: string; decline_code?: string; param?: string; message: string; setup_intent?: object };
+  } {
     return {
       error: {
         type: this.errorType,
         ...(this.code ? { code: this.code } : {}),
+        ...(this.details.declineCode ? { decline_code: this.details.declineCode } : {}),
         ...(this.param ? { param: this.param } : {}),
         message: this.message,
+        ...(this.details.setupIntent ? { setup_intent: this.details.setupIntent } : {}),
       },
     };
   }
@@ -97,7 +119,7 @@ export function toStripeAddress(input: StripeAddressInput | null | undefined): S
 export interface StripeCustomer {
   id: string;
   object: 'customer';
-  email: string;
+  email: string | null;
   name: string;
   address: StripeAddress | null;
   phone: string | null;
@@ -230,6 +252,20 @@ export interface StripeInvoice {
   [key: string]: unknown;
 }
 
+/** Every object an event can carry. */
+export type StripeEventObject =
+  | StripeCheckoutSession
+  | StripePaymentIntent
+  | StripeSubscription
+  | StripeInvoice
+  | StripeAccount
+  | StripeCapability
+  | StripeCharge
+  | StripeRefund
+  | StripeDispute
+  | StripeApplicationFee
+  | StripeFeeRefund;
+
 export interface StripeEvent {
   id: string;
   object: 'event';
@@ -240,13 +276,7 @@ export interface StripeEvent {
   livemode: false;
   pending_webhooks: number;
   data: {
-    object:
-      | StripeCheckoutSession
-      | StripePaymentIntent
-      | StripeSubscription
-      | StripeInvoice
-      | StripeAccount
-      | StripeCapability;
+    object: StripeEventObject;
     previous_attributes?: Record<string, unknown>;
   };
   [key: string]: unknown;
@@ -300,6 +330,13 @@ export interface OperationFault {
   remaining: number;
 }
 
+export interface IdempotentOutcome {
+  /** Stable serialization of the request parameters. */
+  fingerprint: string;
+  status: number;
+  body: unknown;
+}
+
 export interface StripeList<T> {
   object: 'list';
   url: string;
@@ -347,10 +384,29 @@ export class StripeEmulatorCore implements EmulatorCore {
   readonly deliveries: WebhookDelivery[] = [];
   readonly operationFaults = new Map<string, OperationFault>();
 
+  /** The account each customer was created under; a missing entry is the platform. */
+  private readonly customerAccounts = new Map<string, string>();
+  /** Saved `Idempotency-Key` outcomes. */
+  readonly idempotency = new Map<string, IdempotentOutcome>();
+  readonly savedMethods: SavedMethodStore;
+  readonly corrections: CorrectionStore;
+
   private idCounter = 0;
 
   constructor(env: HostEnv) {
     this.env = env;
+    const deps: StoreDeps = {
+      newId: (prefix) => this.newId(prefix),
+      nowUnix: () => this.nowUnix(),
+      emitEvent: (type, object, options) => this.emitEvent(type, object, options),
+      assertKnownAccount: (account) => {
+        if (account) this.requireAccount(account);
+      },
+      findCustomer: (id, account) =>
+        this.customerAccount(id) === account ? this.customers.get(id) : undefined,
+    };
+    this.savedMethods = new SavedMethodStore(deps);
+    this.corrections = new CorrectionStore(deps, (id) => this.savedMethods.paymentMethods.get(id));
   }
 
   reset(): void {
@@ -372,6 +428,10 @@ export class StripeEmulatorCore implements EmulatorCore {
     this.onboardingSessions.clear();
     this.deliveries.length = 0;
     this.operationFaults.clear();
+    this.customerAccounts.clear();
+    this.idempotency.clear();
+    this.savedMethods.reset();
+    this.corrections.reset();
     this.secretKey = DEFAULT_SECRET_KEY;
     this.webhookSecret = DEFAULT_WEBHOOK_SECRET;
     this.publishableKey = DEFAULT_PUBLISHABLE_KEY;
@@ -417,6 +477,29 @@ export class StripeEmulatorCore implements EmulatorCore {
     }
   }
 
+  /**
+   * The account a new route acts on: `null` for the platform, otherwise a known
+   * connected account. Older routes ignore `Stripe-Account` and do not call this.
+   */
+  resolveAccountScope(header: string | undefined): string | null {
+    const account = header?.trim();
+    if (!account) return null;
+    if (!this.accounts.has(account)) {
+      throw new StripeWireError(
+        403,
+        `The provided key does not have access to account '${account}' (or that account does not exist).`,
+        'invalid_request_error',
+        'account_invalid',
+      );
+    }
+    return account;
+  }
+
+  /** The account a customer was created under. */
+  customerAccount(id: string): string | null {
+    return this.customerAccounts.get(id) ?? null;
+  }
+
   // ── Customers ─────────────────────────────────────────────────────────────
 
   listCustomers(email?: string): StripeList<StripeCustomer> {
@@ -428,17 +511,19 @@ export class StripeEmulatorCore implements EmulatorCore {
 
   createCustomer(input: {
     id?: string;
-    email: string;
+    email?: string | null;
     name?: string;
     metadata?: Record<string, string>;
     address?: StripeAddressInput | null;
     phone?: string | null;
+    /** Owning connected account, recorded as given. */
+    account?: string | null;
   }): StripeCustomer {
     const id = input.id ?? this.newId('cus');
     const customer: StripeCustomer = {
       id,
       object: 'customer',
-      email: input.email,
+      email: input.email || null,
       name: input.name ?? '',
       address: toStripeAddress(input.address),
       phone: input.phone?.trim() || null,
@@ -447,6 +532,8 @@ export class StripeEmulatorCore implements EmulatorCore {
       livemode: false,
     };
     this.customers.set(id, customer);
+    if (input.account) this.customerAccounts.set(id, input.account);
+    else this.customerAccounts.delete(id);
     return customer;
   }
 
@@ -1577,13 +1664,7 @@ export class StripeEmulatorCore implements EmulatorCore {
 
   emitEvent(
     type: string,
-    object:
-      | StripeCheckoutSession
-      | StripePaymentIntent
-      | StripeSubscription
-      | StripeInvoice
-      | StripeAccount
-      | StripeCapability,
+    object: StripeEventObject,
     options?: {
       account?: string;
       api_version?: string | null;

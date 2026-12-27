@@ -2042,6 +2042,44 @@
           "running": "Bezig",
           "success": "Geslaagd",
           "error": "Fout"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Eenvoudige services",
+            "description": "Kleine servicefactuur met eenvoudige regels voor arbeidsuren en monitoring."
+          },
+          "sample-mixed-recurring": {
+            "label": "Combinatie: terugkerend + eenmalig",
+            "description": "Factuur met zowel terugkerende services als eenmalige projectkosten."
+          },
+          "sample-discount-credit": {
+            "label": "Korting + krediet",
+            "description": "Factuur met korting en aanpassingen in de vorm van krediet."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Tijdspecificatie per ticket",
+            "description": "Gefactureerde tijd gekoppeld aan tickets en gegroepeerd per ticket, inclusief tijd voor projecttaken en een ticket met verschillende tarieven."
+          },
+          "sample-high-line-count": {
+            "label": "Veel factuurregels",
+            "description": "Grote factuur om de weergave van uitgebreide tabellen en totalen te controleren."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Bundels voor beheerde services",
+            "description": "Vaste bundels met regels per onderdeel: aantallen gebruikersplaatsen, wijziging (+/-) ten opzichte van de vorige periode en een combinatiebundel met gebruikersplaatsen en een toegerekend deel van de bundelprijs."
+          },
+          "sample-simple-quote": {
+            "label": "Eenvoudige offerte",
+            "description": "Kleine serviceofferte met eenvoudige terugkerende posten."
+          },
+          "sample-phased-quote": {
+            "label": "Gefaseerd project",
+            "description": "Projectofferte met meerdere fasen, optionele uitbreidingen en kortingen."
+          },
+          "sample-large-quote": {
+            "label": "Grote onderneming",
+            "description": "Offerte met veel regels voor een uitrol bij een grote onderneming."
+          }
         }
       },
       "tabs": {

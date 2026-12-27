@@ -32,6 +32,7 @@ import {
   DEFAULT_QUOTE_PREVIEW_SAMPLE_ID,
   QUOTE_PREVIEW_SAMPLE_SCENARIOS,
 } from '../preview/quoteSampleScenarios';
+import { translateSampleScenario } from '../preview/sampleScenarioText';
 import type { PreviewSessionState, PreviewSourceKind } from '../preview/previewSessionState';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../state/designerStore';
 import { evaluateTemplateAst, TemplateEvaluationError } from '../../../lib/invoice-template-ast/evaluator';
@@ -1178,7 +1179,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     id="invoice-designer-transforms-sample-select"
                     options={sampleScenarios.map((scenario) => ({
                       value: scenario.id,
-                      label: scenario.label,
+                      label: translateSampleScenario(t, scenario).label,
                     }))}
                     value={activeSample?.id ?? defaultSampleId ?? ''}
                     onValueChange={onSampleChange}
@@ -1186,7 +1187,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                   />
                 </>
               )}
-              {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{activeSample.description}</p>}
+              {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{translateSampleScenario(t, activeSample).description}</p>}
             </div>
           ) : (
             <div className="space-y-2">

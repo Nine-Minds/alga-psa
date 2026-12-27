@@ -124,7 +124,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   const providerLabel = isXero ? 'Xero' : 'QuickBooks';
   const nonzeroCounts = [
     { value: health.pendingOps, label: t('integrations.qbo.sync.pendingOps', { defaultValue: 'Pending ops' }) },
-    { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: () => setErroredOpsOpen(true), buttonId: 'qbo-sync-errored-ops-button' },
+    { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: canExecuteExports ? () => setErroredOpsOpen(true) : undefined, buttonId: canExecuteExports ? 'qbo-sync-errored-ops-button' : undefined },
     { value: health.driftCount, label: t('integrations.qbo.sync.driftCount', { defaultValue: 'Drift' }) },
     { value: health.openExceptions, label: t('integrations.qbo.sync.openExceptions', { defaultValue: 'Open exceptions' }), href: '/msp/user-activities' }
   ].filter((item) => item.value > 0);
@@ -256,13 +256,15 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
             </div>
           ) : null}
 
-          <ErroredSyncOpsDialog
-            isOpen={erroredOpsOpen}
-            onClose={() => setErroredOpsOpen(false)}
-            adapterType={isXero ? 'xero' : 'quickbooks_online'}
-            realmId={defaultRealm}
-            providerLabel={providerLabel}
-          />
+          {canExecuteExports && (
+            <ErroredSyncOpsDialog
+              isOpen={erroredOpsOpen}
+              onClose={() => setErroredOpsOpen(false)}
+              adapterType={isXero ? 'xero' : 'quickbooks_online'}
+              realmId={defaultRealm}
+              providerLabel={providerLabel}
+            />
+          )}
 
           {/* QBO 'Automatically apply credits' conflicts with Alga-driven credit application */}
           {health.autoApplyCreditsEnabled === true && (

@@ -14,12 +14,15 @@ import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import type { IUser } from '@alga-psa/types';
 import { Upload, AlertTriangle, Check, ChevronDown, ChevronRight } from 'lucide-react';
-import { parseCSV } from '@alga-psa/core';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
 import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
+import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
+import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
 import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
 import { generatePhaseTaskCSVTemplate, getImportReferenceData } from '../actions/phaseTaskImportActions';
 import {
@@ -31,11 +34,10 @@ import {
   projectTaskImportNameKey,
 } from '../lib/recordsImport/fields';
 import { buildProjectTaskImportFile, isProjectTaskImportRowTooLarge } from '../lib/recordsImport/projectTaskImportFile';
-import { groupRowsIntoPhases, validatePhaseTaskImportDataWithReferenceData } from '../lib/recordsImport/projectTaskImportRows';
+import { groupRowsIntoPhases, readImportRowValues, validatePhaseTaskImportDataWithReferenceData } from '../lib/recordsImport/projectTaskImportRows';
 import {
   MappableTaskField,
   ICSVTaskColumnMapping,
-  ICSVTaskPreviewData,
   ITaskImportRow,
   ITaskImportValidationResult,
   IImportReferenceData,
@@ -129,6 +131,48 @@ function computeUnmatchedStatusState(
   };
 }
 
+// Without "Aufgabentyp" and "Typ": the importer stores that cell as the key of a type, and "Fehler" is no key.
+const GERMAN_COLUMNS = {
+  subject: 'task_name',
+  description: 'task_description',
+  priority: 'priority',
+  assigned_to: 'assigned_to',
+  due_at: 'due_date',
+  start_at: 'start_date',
+  phase: 'phase_name',
+  task: 'task_name',
+  service: 'service',
+  estimated_hours: 'estimated_hours',
+  actual_hours: 'actual_hours',
+  tags: 'tags',
+} as const;
+
+/** Maps columns by their header names, English first. */
+function autoMapColumns(headers: string[]): ICSVTaskColumnMapping[] {
+  const fields = mapGermanColumns<MappableTaskField>(headers, GERMAN_COLUMNS, (header) => {
+    const headerLower = header.toLowerCase().replace(/[_\s-]/g, '');
+    if (headerLower === 'typ') return null;
+    let taskField: MappableTaskField | null = null;
+
+    // Try to match header to field
+    Object.entries(TASK_IMPORT_FIELDS).forEach(([field, { label }]) => {
+      const fieldLower = field.toLowerCase().replace(/[_\s-]/g, '');
+      const labelLower = label.toLowerCase().replace(/[_\s-*]/g, '');
+      // A part of a field name counts from the start of a word: "Start" and "Desc", but not the "art" (German: type) in "start date".
+      const words = field.split('_');
+      const startsWord = words.some((_, index) => words.slice(index).join('').startsWith(headerLower));
+
+      if (headerLower === fieldLower || headerLower === labelLower ||
+          headerLower.includes(fieldLower) || startsWord) {
+        taskField = field as MappableTaskField;
+      }
+    });
+
+    return taskField;
+  });
+  return headers.map((csvHeader, index) => ({ csvHeader, taskField: fields[index] }));
+}
+
 const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   isOpen,
   onClose,
@@ -146,8 +190,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   const run = useRecordsImport('project_tasks', { isOpen, onFinished: () => undefined });
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
-  const [previewData, setPreviewData] = useState<ICSVTaskPreviewData | null>(null);
-  const [fullCSVData, setFullCSVData] = useState<string[][] | null>(null);
+  const csv = useCsvFile();
+  const { contents, clear: clearCsv } = csv;
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [columnMappings, setColumnMappings] = useState<ICSVTaskColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ITaskImportValidationResult[]>([]);
@@ -180,7 +224,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   const [agentResolutions, setAgentResolutions] = useState<IAgentResolution[]>([]);
 
   // Track if rows were truncated due to limit
-  const [rowsTruncated, setRowsTruncated] = useState<{ original: number; kept: number } | null>(null);
+  const rowsTruncated = contents && contents.rows.length > MAX_PROJECT_TASK_IMPORT_ROWS
+    ? { original: contents.rows.length + contents.unevenRows.length, kept: MAX_PROJECT_TASK_IMPORT_ROWS }
+    : null;
 
   // Confirmation state for large imports
   const [importConfirmed, setImportConfirmed] = useState(false);
@@ -199,8 +245,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   const resetSteps = useCallback(() => {
     setStep('upload');
     setFile(null);
-    setPreviewData(null);
-    setFullCSVData(null);
+    clearCsv();
     setColumnMappings([]);
     setValidationResults([]);
     setErrors([]);
@@ -217,11 +262,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     setDefaultPhaseName(DEFAULT_PHASE_NAME);
     setDefaultStatusMappingId('');
     setPreviewRowFilter('all');
-    setRowsTruncated(null);
     setImportConfirmed(false);
     setRepeatConfirmed(false);
     setNotifyAssignees(PROJECT_TASK_IMPORT_NOTIFY_DEFAULT);
-  }, []);
+  }, [clearCsv]);
 
   // Reset state when dialog opens
   useEffect(() => {
@@ -240,61 +284,30 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     setIsProcessing(true);
 
     try {
-      const text = await uploadedFile.text();
-      const rows = parseCSV(text) as string[][];
-
-      if (rows.length < 2) {
-        throw new Error(importT('emptyCsvError', 'CSV file is empty or has no data rows'));
-      }
-
-      const headers = rows[0];
-      let dataRows = rows.slice(1);
-
-      // Check if we need to truncate for memory safety
-      if (dataRows.length > MAX_PROJECT_TASK_IMPORT_ROWS) {
-        setRowsTruncated({ original: dataRows.length, kept: MAX_PROJECT_TASK_IMPORT_ROWS });
-        dataRows = dataRows.slice(0, MAX_PROJECT_TASK_IMPORT_ROWS);
-      } else {
-        setRowsTruncated(null);
-      }
-
-      setFullCSVData(dataRows);
-      setPreviewData({
-        headers,
-        rows: dataRows.slice(0, 5),
-      });
-
-      // Auto-map columns based on header names
-      const autoMappings: ICSVTaskColumnMapping[] = headers.map((header): ICSVTaskColumnMapping => {
-        const headerLower = header.toLowerCase().replace(/[_\s-]/g, '');
-        let taskField: MappableTaskField | null = null;
-
-        // Try to match header to field
-        Object.entries(TASK_IMPORT_FIELDS).forEach(([field, { label }]) => {
-          const fieldLower = field.toLowerCase().replace(/[_\s-]/g, '');
-          const labelLower = label.toLowerCase().replace(/[_\s-*]/g, '');
-
-          if (headerLower === fieldLower || headerLower === labelLower ||
-              headerLower.includes(fieldLower) || fieldLower.includes(headerLower)) {
-            taskField = field as MappableTaskField;
-          }
-        });
-
-        return {
-          csvHeader: header,
-          taskField,
-        };
-      });
-
-      setColumnMappings(autoMappings);
+      const { headers } = await csv.open(uploadedFile);
+      setColumnMappings(autoMapColumns(headers));
       setStep('mapping');
     } catch (error) {
       setFile(null);
-      setErrors([error instanceof Error ? error.message : importT('readCsvError', 'Error reading CSV file')]);
+      setErrors([csv.errorText(error) ?? (error instanceof Error ? error.message : importT('readCsvError', 'Error reading CSV file'))]);
     } finally {
       setIsProcessing(false);
     }
-  }, [importT]);
+  }, [csv, importT]);
+
+  const handleFormatChange = useCallback((change: Partial<CsvFormat>) => {
+    try {
+      const { headers } = csv.change(change);
+      setErrors([]);
+      // The user's own choices stay unless the columns changed.
+      setColumnMappings(prev => prev.length === headers.length && prev.every((mapping, index) => mapping.csvHeader === headers[index])
+        ? prev
+        : autoMapColumns(headers));
+      return null;
+    } catch (error) {
+      return csv.errorText(error) ?? importT('readCsvError', 'Error reading CSV file');
+    }
+  }, [csv, importT]);
 
   const handleMapColumn = useCallback((csvHeader: string, fieldKey: string) => {
     setColumnMappings(prev =>
@@ -328,28 +341,32 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       return;
     }
 
-    if (!fullCSVData) return;
+    if (!contents) return;
 
     setIsProcessing(true);
     setErrors([]);
 
     try {
-      // Map CSV data to ITaskImportRow objects (header is row 1, first data row is row 2)
-      const mappedRows: ITaskImportRow[] = fullCSVData.map((row, rowIndex) => {
-        const mappedData: ITaskImportRow = { csvRowNumber: rowIndex + 2 };
+      // Map CSV data to ITaskImportRow objects, numbered as in the user's file
+      const readRows = contents.rows.slice(0, MAX_PROJECT_TASK_IMPORT_ROWS).map((row, rowIndex) => {
+        const mappedData: ITaskImportRow = { csvRowNumber: contents.rowNumbers[rowIndex] };
         columnMappings.forEach((mapping, index) => {
           if (mapping.taskField) {
             (mappedData as Record<string, string>)[mapping.taskField] = row[index] || '';
           }
         });
-        return mappedData;
+        return readImportRowValues(mappedData, contents.format);
       });
 
       // Fetch all reference data in a single transaction
       const reference = await getImportReferenceData(projectId);
 
       // Validate the data using the pre-fetched reference data (pure function)
-      const validationResponse = validatePhaseTaskImportDataWithReferenceData(mappedRows, reference);
+      const validationResponse = validatePhaseTaskImportDataWithReferenceData(readRows.map(({ row }) => row), reference);
+      validationResponse.validationResults.forEach((result, index) => {
+        result.warnings.push(...readRows[index].ambiguous.map(({ kind, field, value }) =>
+          csv.ambiguousText(kind, importFieldLabel(field, TASK_IMPORT_FIELDS[field].label), value)));
+      });
       for (const result of validationResponse.validationResults) {
         if (!isProjectTaskImportRowTooLarge(result.data)) continue;
         result.isValid = false;
@@ -357,7 +374,16 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       }
 
       setReferenceData(reference);
-      setValidationResults(validationResponse.validationResults);
+      setValidationResults([
+        ...validationResponse.validationResults,
+        ...contents.unevenRows.map((row): ITaskImportValidationResult => ({
+          isValid: false,
+          errors: [csv.unevenRowText(row)],
+          warnings: [],
+          rowNumber: row.row,
+          data: { csvRowNumber: row.row },
+        })),
+      ].sort((a, b) => a.rowNumber - b.rowNumber));
       setUnmatchedAgents(validationResponse.unmatchedAgents);
       setStatusChoices({});
 
@@ -414,7 +440,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     } finally {
       setIsProcessing(false);
     }
-  }, [fullCSVData, columnMappings, validateMappings, projectId, importT]);
+  }, [contents, csv, columnMappings, validateMappings, projectId, importT, importFieldLabel]);
 
   // Handle status resolution changes — keyed by (phase, status)
   const handleStatusResolutionChange = useCallback((
@@ -695,7 +721,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   let footer: React.ReactNode = undefined;
   if (run.shown) {
     footer = <RecordsImportFooter idPrefix="project-tasks" run={run} onClose={handleClose} />;
-  } else if (step === 'mapping' && previewData) {
+  } else if (step === 'mapping' && contents) {
     footer = (
       <div className="flex justify-end gap-2">
         <Button
@@ -706,7 +732,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         >
           {t('common:actions.back', 'Back')}
         </Button>
-        <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing}>
+        <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing || contents.rows.length === 0}>
           {isProcessing ? importT('processingPreview', 'Processing...') : importT('preview', 'Preview')}
         </Button>
       </div>
@@ -884,12 +910,27 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         )}
 
         {/* Step 2: Mapping */}
-        {!run.shown && step === 'mapping' && previewData && (
+        {!run.shown && step === 'mapping' && contents && (
           <div>
             <h3 className="text-lg font-medium mb-4">{importT('mapFieldsTitle', 'Map task fields to CSV columns')}</h3>
             <p className="text-sm text-[rgb(var(--color-text-600))] mb-4">
               {importT('fieldInstructions', 'Select which CSV column contains the data for each field. Fields marked with * are required.')}
             </p>
+            <CsvFileFormatControls
+              id="project-tasks-import"
+              format={contents.format}
+              detected={contents.detected}
+              onChange={handleFormatChange}
+              showDecimalMark
+              sampleRows={contents.rows}
+              disabled={isProcessing}
+            />
+            <CsvUnevenRowsNotice
+              id="project-tasks-import"
+              rows={contents.unevenRows}
+              hasUsableRows={contents.rows.length > 0}
+              textOf={csv.unevenRowText}
+            />
             <div className="max-h-[60vh] overflow-y-auto pr-2">
               <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-[rgb(var(--color-text-700))]">
                 <span className="w-1/3">{importT('fieldColumn', 'Field')}</span>
@@ -912,7 +953,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       <CustomSelect
                         options={[
                           { value: 'unassigned', label: importT('notMapped', 'Not mapped') },
-                          ...previewData.headers
+                          ...contents.headers
                             .filter(header => !mappedHeaders.includes(header))
                             .map(header => ({
                               value: header,
@@ -954,11 +995,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                 </AlertDescription>
               </Alert>
             )}
-            {fullCSVData && fullCSVData.length > 100 && !rowsTruncated && (
+            {contents.rows.length > 100 && !rowsTruncated && (
               <Alert variant="info" className="mt-4">
                 <AlertDescription>
                   {importT('largeImportHelp', 'You are importing {{tasks}} tasks. Processing may take a moment.', {
-                    tasks: fullCSVData.length,
+                    tasks: contents.rows.length,
                   })}
                 </AlertDescription>
               </Alert>

@@ -12,9 +12,7 @@ import {
 import { findUserByIdForApi } from '@alga-psa/users/actions';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -110,7 +108,7 @@ export abstract class ApiBaseController {
    */
   protected runWithApiKeyContext<T>(apiRequest: AuthenticatedApiRequest, fn: () => Promise<T>): Promise<T> {
     const user = apiRequest.context.user as unknown as IUserWithRoles;
-    return runWithApiKeyUser(user, () => runWithTenant(apiRequest.context.tenant, fn));
+    return runWithApiKeyUser(user, () => runWithApiContext(apiRequest.context, fn));
   }
 
   /**

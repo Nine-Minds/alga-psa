@@ -26,6 +26,10 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
   usage_measurement_revisions: ['pricing'],
   external_tax_imports: ['details'],
   contract_service_defaults: ['details'],
+  work_boards: ['list_view'],
+  workspaces: ['settings', 'ticket_display'],
+  checklist_rules: ['organizations', 'applies_when'],
+  availability: ['configuration'],
 };
 
 /**
@@ -128,12 +132,65 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const jsonReferenceDocuments = (entity: string): readonly string[] => DOCUMENTS[entity] ?? [];
 
 type MapReference = (target: AmpEntityType, id: string) => string | null;
+
+/**
+ * Settings an administrator made, where a record is named under a key or in a condition. A value there can also
+ * be a word (`me`, `no-board`, the text of a tag), which means the same everywhere and stays as it is.
+ */
+const SETTING_KEYS: Readonly<Record<string, AmpEntityType>> = {
+  boardId: 'work_boards', boardIds: 'work_boards', excludeBoardIds: 'work_boards', statusId: 'work_statuses', priorityId: 'work_priorities',
+  categoryId: 'work_categories', categoryIds: 'work_categories', excludeCategoryIds: 'work_categories', clientId: 'organizations',
+  contactId: 'contacts', assignedToIds: 'people', assignedTeamIds: 'teams',
+  approver_user_ids: 'people', approver_team_ids: 'teams', default_approver_id: 'people', default_portal_service_id: 'services',
+  parent_client_id: 'organizations', primary_contact_id: 'contacts', account_manager_id: 'people',
+};
+/** The ticket query paths whose values are identities (`shared/lib/ticketQuery`). */
+const CONDITION_PATHS: Readonly<Record<string, AmpEntityType | null>> = {
+  board_id: 'work_boards', status_id: 'work_statuses', priority_id: 'work_priorities', category_id: 'work_categories', subcategory_id: 'work_categories',
+  category: 'work_categories', location_id: 'locations', 'contact.locations': 'locations', assigned_to: 'people', assigned_team_id: 'teams',
+  involves_user: 'people', 'client.id': 'organizations', 'contact.id': 'contacts', tags: 'tags', 'client.tags': 'tags', 'contact.tags': 'tags',
+  // Service request forms are not carried.
+  service_request_definition_id: null,
+};
+export const conditionPaths: ReadonlySet<string> = new Set(Object.keys(CONDITION_PATHS));
+const SETTINGS: ReadonlySet<string> = new Set(['list_view', 'ticket_display', 'settings', 'configuration', 'organizations', 'applies_when', 'properties']);
+/** What a condition compares with once the record it named is gone: like at the source, no ticket has it. */
+const NO_RECORD = '00000000-0000-0000-0000-000000000000';
+const FILE_ADDRESS = /^(\/api\/documents\/(?:view|download)\/)((?:files:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(.*)$/i;
+
+function mapSettings(column: string, document: unknown, map: MapReference): unknown {
+  const identity = (value: unknown): value is string => typeof value === 'string' && (UUID.test(value) || /^(?:[a-z_]+:|org-|contact-|loc-)[0-9a-f-]{36}$/i.test(value));
+  const kept = (value: unknown) => value !== undefined;
+  const reference = (target: AmpEntityType, value: unknown): unknown => Array.isArray(value) ? value.map(item => reference(target, item)).filter(kept)
+    : identity(value) ? map(target, value) ?? undefined : value;
+  const compared = (target: AmpEntityType | null, value: unknown): unknown => Array.isArray(value) ? value.map(item => compared(target, item))
+    : identity(value) && value !== NO_RECORD ? target && map(target, value) || NO_RECORD : value;
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk).filter(kept);
+    if (typeof value === 'string') {
+      const [, address, file, rest] = FILE_ADDRESS.exec(value) ?? [];
+      if (!file) return value;
+      const mapped = map('files', file);
+      return mapped ? `${address}${mapped}${rest}` : undefined;
+    }
+    if (value === null || typeof value !== 'object') return value;
+    const record = value as Record<string, unknown>;
+    if (typeof record.path === 'string' && typeof record.operator === 'string') {
+      return Object.hasOwn(CONDITION_PATHS, record.path) && 'value' in record ? { ...record, value: compared(CONDITION_PATHS[record.path], record.value) } : record;
+    }
+    return Object.fromEntries(Object.entries(record).map(([key, item]) => [key, Object.hasOwn(SETTING_KEYS, key) ? reference(SETTING_KEYS[key], item) : walk(item)])
+      .filter(([, item]) => kept(item)));
+  };
+  // The clients a rule is for: with none left it applies to none, not to all.
+  return column === 'organizations' ? compared('organizations', document) : walk(document) ?? null;
+}
 /** Which of these types the record is of; undefined when it is of none. */
 export type LocateRecord = (targets: readonly AmpEntityType[], id: string) => AmpEntityType | undefined;
 const packagedType: LocateRecord = (targets, id) => targets.find(target => id.startsWith(`${target}:`));
 
 /** Rewrites every identity in one document. `unknown` reports one this build cannot place; it is cleared. */
 export function mapJsonReferences(column: string, document: unknown, map: MapReference, unknown?: () => void, locate: LocateRecord = packagedType): unknown {
+  if (SETTINGS.has(column)) return mapSettings(column, document, map);
   const reference = (target: AmpEntityType | readonly AmpEntityType[] | null, value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(item => reference(target, item)).filter(item => item !== null);
     if (typeof value !== 'string') return walk(value);

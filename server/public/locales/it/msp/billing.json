@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Impossibile rimborsare un pagamento mentre è aperta una contestazione.",
       "refundExceedsRemaining": "L’importo del rimborso supera il saldo rimborsabile residuo di questo pagamento."
     },
+    "adjustments": {
+      "permissionDenied": "Non hai l’autorizzazione per questa rettifica AlgaPay.",
+      "sourceUnavailable": "Questo pagamento regolato tramite AlgaPay non è disponibile o richiede una verifica.",
+      "invalidInput": "Controlla i dettagli della rettifica e fornisci un motivo valido quando richiedi un’anteprima.",
+      "disabled": "Le rettifiche AlgaPay sono disattivate per questo account.",
+      "noCapacity": "Questo pagamento non ha un importo idoneo per l’opzione selezionata.",
+      "mappingRequired": "Verifica l’articolo di rettifica e le associazioni di ricavi e imposte prima di richiedere un’anteprima.",
+      "capacityExceeded": "Riduci la rettifica all’importo residuo idoneo."
+    },
     "alerts": {
       "openReviewQueue": "Apri coda di revisione",
       "viewPayouts": "Visualizza accrediti",

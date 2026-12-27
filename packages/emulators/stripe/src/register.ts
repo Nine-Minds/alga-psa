@@ -3,6 +3,8 @@ import type { ControlRegistry } from '@alga-psa/emulator-host';
 import { ControlError } from '@alga-psa/emulator-host';
 import type { StripeEmulatorConfig, StripeEmulatorCore } from './core';
 import { deliverEvent } from './notifier';
+import { OPERATIONS } from './operations';
+import { registerCorrectionControls, registerSavedMethodControls } from './registerPayments';
 
 const addressSchema = z.object({
   line1: z.string().optional(),
@@ -137,8 +139,10 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
       address: addressSchema.optional(),
       phone: z.string().optional(),
       metadata: z.record(z.string(), z.string()).optional(),
+      account: z.string().optional(),
     }),
-    run: ({ email, name, id, address, phone, metadata }) => core.createCustomer({ id, email, name, address, phone, metadata }),
+    run: ({ email, name, id, address, phone, metadata, account }) =>
+      core.createCustomer({ id, email, name, address, phone, metadata, account }),
   });
 
   reg.seeder({
@@ -301,35 +305,15 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
     },
   });
 
+  registerSavedMethodControls(reg, core);
+  registerCorrectionControls(reg, core);
+
   reg.fault({
     name: 'operation-fault',
     description:
-      'Fail a specific operation (customers.*, checkout.sessions.*, webhook_endpoints.*, accounts.*, account_links.*) with a Stripe error envelope, optionally only N times',
+      'Fail a specific operation (customers.*, checkout.sessions.*, webhook_endpoints.*, accounts.*, account_links.*, setup_intents.*, payment_methods.*, charges.*, refunds.*, disputes.*, application_fees.*, balance_transactions.*) with a Stripe error envelope, optionally only N times',
     params: z.object({
-      operation: z.enum([
-        'customers.list',
-        'customers.create',
-        'customers.retrieve',
-        'checkout.sessions.create',
-        'checkout.sessions.retrieve',
-        'checkout.sessions.expire',
-        'webhook_endpoints.create',
-        'webhook_endpoints.retrieve',
-        'webhook_endpoints.update',
-        'webhook_endpoints.delete',
-        'webhook_endpoints.list',
-        'accounts.create',
-        'accounts.retrieve',
-        'accounts.update',
-        'accounts.list',
-        'accounts.delete',
-        'accounts.reject',
-        'accounts.capabilities.list',
-        'accounts.capabilities.retrieve',
-        'accounts.capabilities.update',
-        'accounts.login_links.create',
-        'account_links.create',
-      ]),
+      operation: z.enum(OPERATIONS),
       status: z.number().int().min(400).max(599).default(500),
       code: z.string().default('api_error'),
       message: z.string().default('Simulated Stripe operation failure'),

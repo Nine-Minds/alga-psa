@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -12,6 +13,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
 import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
+import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
+import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
 import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
 import type { RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 import { toast } from 'react-hot-toast';
@@ -25,7 +28,7 @@ import {
   MAX_OPENING_BALANCE_BATCH_LABEL_LENGTH,
   OPENING_BALANCE_RECORDS_IMPORT_FIELDS,
 } from '../lib/recordsImport/fields';
-import { inImportOrder, readOpeningBalanceRows, toImportFileRow } from '../lib/recordsImport/openingBalanceRows';
+import { inImportOrder, openingBalanceFileText, readOpeningBalanceRows, toImportFileRow } from '../lib/recordsImport/openingBalanceRows';
 
 /**
  * CSV opening-balance import (Sam review P1 — the migration switch-blocker): stand up day-one stock from a spreadsheet
@@ -40,6 +43,9 @@ const TEMPLATE_CSV = [
   'YLNK-T46U,,Dmitri Van,4,,805EC0AABBCC,155.00',
 ].join('\n');
 
+/** A file can hold 100,000 rows, and a page cannot. */
+const MAX_LISTED_UNEVEN_ROWS = 1000;
+
 const isReturnedActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 
 export function ImportOpeningBalances({
@@ -52,7 +58,13 @@ export function ImportOpeningBalances({
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const [open, setOpen] = useState(false);
-  const [csvText, setCsvText] = useState('');
+  const csv = useCsvFile({ literalInnerQuotes: true });
+  const { contents } = csv;
+  const { csvText, ambiguous } = useMemo(
+    () => (contents && contents.rows.length > 0 ? openingBalanceFileText(contents) : { csvText: '', ambiguous: [] }),
+    [contents],
+  );
+  const [readError, setReadError] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
   const [batchLabel, setBatchLabel] = useState(DEFAULT_OPENING_BALANCE_BATCH_LABEL);
   const [createSettings, setCreateSettings] = useState(true);
@@ -69,7 +81,8 @@ export function ImportOpeningBalances({
   };
 
   const reset = () => {
-    setCsvText('');
+    csv.clear();
+    setReadError(null);
     setFileName('');
     setBatchLabel(DEFAULT_OPENING_BALANCE_BATCH_LABEL);
     setCreateSettings(true);
@@ -77,19 +90,31 @@ export function ImportOpeningBalances({
     if (fileRef.current) fileRef.current.value = '';
   };
 
-  const pickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const readFailed = () => t('import_.readFileFailed', "Couldn't read the file.");
+
+  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     clearPreview();
-    setCsvText('');
+    csv.clear();
+    setReadError(null);
     setFileName('');
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setCsvText(String(reader.result ?? ''));
+    try {
+      await csv.open(file);
       setFileName(file.name);
-    };
-    reader.onerror = () => toast.error(t('import_.readFileFailed', "Couldn't read the file."));
-    reader.readAsText(file);
+    } catch (error) {
+      setReadError(csv.errorText(error) ?? readFailed());
+    }
+  };
+
+  const changeFormat = (format: Partial<CsvFormat>) => {
+    try {
+      csv.change(format);
+      clearPreview();
+      return null;
+    } catch (error) {
+      return csv.errorText(error) ?? readFailed();
+    }
   };
 
   const downloadTemplate = () => {
@@ -124,9 +149,11 @@ export function ImportOpeningBalances({
     }
   };
 
-  const invalidCount = preview?.error_rows.length ?? 0;
+  const unevenRows = contents?.unevenRows ?? [];
+  const refusedCount = preview?.error_rows.length ?? 0;
+  const invalidCount = refusedCount + unevenRows.length;
   /** Rows that are already in are sent too: the results then list them as skipped. */
-  const importCount = preview ? preview.data_rows - (skipInvalidRows ? invalidCount : 0) : 0;
+  const importCount = preview ? preview.data_rows - (skipInvalidRows ? refusedCount : 0) : 0;
   const canImport = Boolean(preview) && !validating && importCount > 0 && (invalidCount === 0 || skipInvalidRows);
 
   const runImport = async () => {
@@ -146,11 +173,18 @@ export function ImportOpeningBalances({
   };
 
   const messageText = ({ key, text, params }: RecordsImportMessage) => (key ? t(key, { defaultValue: text, ...params }) : text);
-  const noteList = ({ count, first }: OpeningBalanceNotes) => (
+  /** The check only sees a number it cannot read. Say why when the number had two meanings. */
+  const rowErrorText = (row: number, message: RecordsImportMessage) => {
+    const column = message.key?.endsWith('.quantityInvalid') ? 'quantity' : message.key?.endsWith('.costInvalid') ? 'unit_cost' : null;
+    const found = column && ambiguous.find((value) => value.row === row && value.column === column);
+    if (!found) return messageText(message);
+    return csv.ambiguousText('number', column === 'quantity' ? t('import_.table.qty', 'Qty') : t('import_.table.unitCost', 'Unit cost'), found.value);
+  };
+  const noteList = ({ count, first }: OpeningBalanceNotes, textOf = (_row: number, message: RecordsImportMessage) => messageText(message)) => (
     <ul className="text-xs space-y-0.5">
       {first.map(({ row, message }, i) => (
         <li key={i}>
-          {t('import_.rowPrefix', 'Row {{row}}: ', { row })}{messageText(message)}
+          {t('import_.rowPrefix', 'Row {{row}}: ', { row })}{textOf(row, message)}
         </li>
       ))}
       {count > first.length && <li>{t('import_.andMore', '…and {{count}} more', { count: count - first.length })}</li>}
@@ -248,6 +282,29 @@ export function ImportOpeningBalances({
             </label>
           </div>
 
+          {readError && (
+            <Alert variant="destructive" id="import-read-error"><AlertDescription>{readError}</AlertDescription></Alert>
+          )}
+          {contents && (
+            <CsvFileFormatControls
+              id="opening-balances"
+              format={contents.format}
+              detected={contents.detected}
+              onChange={changeFormat}
+              showDecimalMark
+              sampleRows={contents.rows}
+              disabled={validating}
+            />
+          )}
+          {contents && !preview && (
+            <CsvUnevenRowsNotice
+              id="opening-balances"
+              rows={contents.unevenRows}
+              hasUsableRows={contents.rows.length > 0}
+              textOf={csv.unevenRowText}
+            />
+          )}
+
           <div className="flex items-center gap-3">
             <Button id="import-validate" variant="outline" onClick={runValidate} disabled={validating || !csvText}>
               {validating ? t('import_.actions.validating', 'Validating…') : t('import_.actions.validate', 'Validate')}
@@ -268,7 +325,7 @@ export function ImportOpeningBalances({
             <div className="space-y-3" id="import-preview">
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm rounded border bg-muted p-3">
                 <span>
-                  <span className="text-muted-foreground">{t('import_.summary.rows', 'Rows:')}</span> <b>{preview.data_rows}</b>
+                  <span className="text-muted-foreground">{t('import_.summary.rows', 'Rows:')}</span> <b>{preview.data_rows + unevenRows.length}</b>
                 </span>
                 <span>
                   <span className="text-muted-foreground">{t('import_.summary.products', 'Products:')}</span> <b>{preview.summary.products}</b>
@@ -300,7 +357,15 @@ export function ImportOpeningBalances({
                     <p className="text-sm font-medium mb-1">
                       {t('import_.errors.heading', 'Rows that cannot be imported: {{count}}', { count: invalidCount })}
                     </p>
-                    {noteList(preview.errors)}
+                    {preview.errors.count > 0 && noteList(preview.errors, rowErrorText)}
+                    {unevenRows.length > 0 && (
+                      <ul id="import-uneven-rows" className="mt-1 max-h-60 overflow-y-auto text-xs space-y-0.5">
+                        {unevenRows.slice(0, MAX_LISTED_UNEVEN_ROWS).map((row) => <li key={row.row}>{csv.unevenRowText(row)}</li>)}
+                        {unevenRows.length > MAX_LISTED_UNEVEN_ROWS && (
+                          <li>{t('import_.andMore', '…and {{count}} more', { count: unevenRows.length - MAX_LISTED_UNEVEN_ROWS })}</li>
+                        )}
+                      </ul>
+                    )}
                   </AlertDescription>
                 </Alert>
               )}

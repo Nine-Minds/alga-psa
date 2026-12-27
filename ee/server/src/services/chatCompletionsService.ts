@@ -16,14 +16,7 @@ import {
   ChatApiRegistryEntry,
 } from '../chat/registry/apiRegistry.schema';
 import { runRegistrySearch, type RegistrySearchHit } from '@alga-psa/agent-tooling/registry/searchResult';
-import { verifyResultVisibility } from '@alga-psa/search/acl';
-import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
-import {
-  countSearchMatches,
-  countSearchMatchesByType,
-  encodeSearchCursor,
-  runSearchQuery,
-} from '@alga-psa/search/query';
+import { runAppSearch } from '@alga-psa/search/runAppSearch';
 import { SEARCH_OBJECT_TYPES, type IUserWithRoles, type SearchObjectType } from '@alga-psa/types';
 import { TemporaryApiKeyService } from './temporaryApiKeyService';
 import { parseAssistantContent, ParsedAssistantContent } from '../utils/chatContent';
@@ -1231,7 +1224,6 @@ export class ChatCompletionsService {
           typeof value === 'string' && (SEARCH_OBJECT_TYPES as readonly string[]).includes(value),
         )
       : [];
-    const allowedTypes = requestedTypes.length > 0 ? requestedTypes : [...SEARCH_OBJECT_TYPES];
     const limit = Math.max(
       1,
       Math.min(
@@ -1253,48 +1245,24 @@ export class ChatCompletionsService {
           return { error: 'Unable to search business data without a matching authenticated user.' };
         }
 
-        const principal = await resolveSearchPrincipal(knex, tenantId, currentUser as unknown as IUserWithRoles);
-        const [hits, totalCount, countsByType] = await Promise.all([
-          runSearchQuery({
-            knex,
-            tenant: tenantId,
-            query,
-            allowedTypes,
-            limit: limit + 1,
-            cursor,
-            sort,
-            includeSnippets: true,
-            acl: principal,
-          }),
-          countSearchMatches({
-            knex,
-            tenant: tenantId,
-            query,
-            allowedTypes,
-            acl: principal,
-          }),
-          countSearchMatchesByType({
-            knex,
-            tenant: tenantId,
-            query,
-            allowedTypes,
-            acl: principal,
-          }),
-        ]);
-
-        const visible = await verifyResultVisibility(knex, principal, hits);
-        const pageHits = visible.slice(0, limit);
-        const last = pageHits[pageHits.length - 1];
-        const nextCursor = visible.length > limit && last ? encodeSearchCursor(last) : undefined;
+        // runAppSearch applies the full ticket read policy to rows and counts; querying the
+        // index directly here would carry client and board limits only.
+        const search = await runAppSearch(knex, tenantId, currentUser as unknown as IUserWithRoles, {
+          query,
+          types: requestedTypes.length > 0 ? requestedTypes : undefined,
+          limit,
+          cursor,
+          sort,
+        });
 
         return {
           query,
           sort,
-          totalCount,
+          totalCount: search.totalCount,
           countsByType: Object.fromEntries(
-            Object.entries(countsByType).filter(([, count]) => typeof count === 'number' && count > 0),
+            Object.entries(search.groups).filter(([, count]) => count > 0),
           ),
-          results: pageHits.map((hit) => ({
+          results: search.results.map((hit) => ({
             id: hit.id,
             type: hit.type,
             parentId: hit.parentId,
@@ -1302,11 +1270,10 @@ export class ChatCompletionsService {
             subtitle: hit.subtitle,
             preview: hit.snippet,
             url: hit.url,
-            updatedAt: hit.updatedAt.toISOString(),
+            updatedAt: hit.updatedAt,
             score: typeof hit.score === 'number' ? Number(hit.score.toFixed(4)) : hit.score,
-            metadata: hit.metadata ?? {},
           })),
-          nextCursor,
+          nextCursor: search.nextCursor,
         };
       });
     } catch (error) {

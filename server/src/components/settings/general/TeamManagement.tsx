@@ -87,8 +87,9 @@ const TeamManagement: React.FC = () => {
   }
 
   return (
-    // Two panes: the list of teams stands beside the chosen team.
-    <div className="flex min-h-0 flex-col gap-block lg:flex-row">
+    // Two panes: the list of teams stands beside the chosen team. They are a setting group without
+    // the heading of one, so its marker gives their pickers the one width.
+    <div className="flex min-h-0 flex-col gap-block lg:flex-row" data-settings-group>
       <div className="min-w-0 lg:w-1/3 lg:shrink-0">
         <TeamList teams={teams} onSelectTeam={handleTeamUpdate} />
       </div>

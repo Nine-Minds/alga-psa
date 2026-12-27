@@ -2042,6 +2042,44 @@
           "running": "Running",
           "success": "Success",
           "error": "Error"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Simple services",
+            "description": "Small services invoice with straightforward labor and monitoring items."
+          },
+          "sample-mixed-recurring": {
+            "label": "Mixed recurring + one-time",
+            "description": "Invoice with both recurring services and one-time project charges."
+          },
+          "sample-discount-credit": {
+            "label": "Discount + credit",
+            "description": "Invoice with discount and credit-style adjustments."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Ticket time detail",
+            "description": "Ticket-backed billed time with per-ticket grouping, a mixed-rate ticket, and project-task time."
+          },
+          "sample-high-line-count": {
+            "label": "High line count",
+            "description": "Large invoice to validate dense tables and totals rendering."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Managed services bundles",
+            "description": "Fixed bundles with component rows: seat counts, +/- change vs last period, and a mixed seat/allocated bundle."
+          },
+          "sample-simple-quote": {
+            "label": "Simple quote",
+            "description": "Small services quote with straightforward recurring items."
+          },
+          "sample-phased-quote": {
+            "label": "Phased project",
+            "description": "Multi-phase project quote with optional add-ons and discounts."
+          },
+          "sample-large-quote": {
+            "label": "Large enterprise",
+            "description": "High line count quote for enterprise deployment."
+          }
         }
       },
       "tabs": {

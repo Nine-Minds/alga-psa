@@ -158,7 +158,8 @@ subject inside a section, under a line; directly at the top of a section it has 
   such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
   second line while the row has room. Free text (a name, an address, a domain, a key) fills the
   column, and so does the time zone picker: its value names the zone and its current time, and its
-  list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`.
+  list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`;
+  a narrow group shrinks it.
 - **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
   `className="justify-start"`, or a `SettingsRow` when the button has its own label.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.

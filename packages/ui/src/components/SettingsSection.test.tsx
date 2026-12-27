@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import React from 'react';
+import type { IUser } from '@alga-psa/types';
 import postcss, { type Rule } from 'postcss';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import { Input } from './Input';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
 import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
+import UserPicker from './UserPicker';
 
 afterEach(cleanup);
 
@@ -129,10 +131,17 @@ describe('the width of a short control', () => {
       width: 'fit-content',
       'min-width': 'min(100%, var(--ui-short-control-width))',
       'max-width': '100%',
+      'vertical-align': 'top',
     });
     expect(style('days')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
     expect(style('name')).toEqual({});
     expect(style('outside')).toEqual({});
+  });
+
+  it('never makes a short text field wider than its group', () => {
+    render(<SettingsSection title="Numbering"><SettingsRow><Input id="prefix" className="w-short-control" /></SettingsRow></SettingsSection>);
+    expect(styleOf(document.getElementById('prefix')!)).toEqual({ 'max-width': '100%' });
+    expect(styleOf(document.querySelector('[data-settings-row]')!.firstElementChild!)).toEqual({ 'min-width': '0' });
   });
 
   it('makes a dropdown in a row as wide as its text, so its neighbours stay on the line', () => {
@@ -144,6 +153,27 @@ describe('the width of a short control', () => {
       'max-width': '100%',
     });
     expect(styleOf(screen.getByRole('button', { name: 'Refresh' }))).toEqual({});
+  });
+
+  it('keeps the name in a user picker on one line', () => {
+    render(<UserPicker value="u1" onValueChange={vi.fn()} users={[{ user_id: 'u1', first_name: 'Christopher', last_name: 'Montgomery-Henderson', user_type: 'internal' } as IUser]} />);
+    const name = screen.getByText('Christopher Montgomery-Henderson');
+    expect(name).toHaveClass('truncate');
+    expect(name.parentElement).toHaveClass('min-w-0');
+    expect(name.closest('button')).toHaveClass('max-w-full');
+  });
+
+  it('keeps a user picker with a short text at 150px, and lets a full-width one shrink', () => {
+    const pickerClasses = (buttonWidth: 'fit' | 'full') => {
+      render(<UserPicker id={buttonWidth} value="" onValueChange={vi.fn()} users={[]} buttonWidth={buttonWidth} />);
+      const button = document.getElementById(buttonWidth)!;
+      return [button, button.parentElement!];
+    };
+    // A percentage in this minimum would count as nothing: the wrapper takes its width from the button.
+    pickerClasses('fit').forEach(element => expect(element).toHaveClass('min-w-[150px]', 'max-w-full'));
+    const [button, wrapper] = pickerClasses('full');
+    expect(button).toHaveClass('w-full');
+    expect(wrapper).toHaveClass('w-full', 'min-w-0');
   });
 
   it('leaves the toolbar of a list alone', () => {
