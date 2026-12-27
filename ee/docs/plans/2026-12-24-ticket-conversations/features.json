@@ -111,7 +111,7 @@
     "id": "F013",
     "area": "Internal",
     "description": "A technician can create an internal conversation with a name and an audience",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -120,7 +120,7 @@
     "id": "F014",
     "area": "Internal",
     "description": "The seat audience is offered only when the ticket client has a live seat arrangement",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -129,7 +129,7 @@
     "id": "F015",
     "area": "Internal",
     "description": "A technician can list and read the conversations they are allowed to see on a ticket",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 4"
     ]
@@ -138,7 +138,7 @@
     "id": "F016",
     "area": "Internal",
     "description": "A seat technician sees only shared conversations on their own client tickets, with no trace of private ones",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 4"
     ]

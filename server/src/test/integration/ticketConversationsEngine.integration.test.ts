@@ -1,13 +1,11 @@
 /**
- * T002 and T006 (ticket conversations): the conversation engine, the native ticket access provider
- * and the capability guard against a really migrated Postgres (FAILS when the database is
- * unreachable). No action, route, job or inbound handler exists yet, so "closed everywhere" is
- * proven at the guard and the primitives those will call.
+ * T002, T006 and the create/list/read portion of T008 against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { registerFeatureFlagChecker } from '@alga-psa/core';
 import { evaluateCapability, invalidateCapability } from '@alga-psa/core/capability';
 import { withTransaction } from '@alga-psa/db';
@@ -23,9 +21,23 @@ import { registerTicketConversationAccess } from '@alga-psa/tickets/lib/conversa
 import { isTicketSharedAcrossTenants } from '@alga-psa/tickets/lib/conversations/sharedTicket';
 import { loadCoManagedGrantFacts } from '@alga-psa/co-managed/sharedWork';
 import { effectiveCoManagedGrant, type CoManagedVisibilityMode } from '@alga-psa/co-managed/policy';
+import {
+  createTicketConversation, getTicketConversation, getTicketConversationCreationAudiences, listTicketConversations,
+  type CreateTicketConversationInput,
+} from '@alga-psa/tickets/actions/ticketConversationActions';
 
-const harness = vi.hoisted(() => ({ admin: undefined as unknown }));
+const harness = vi.hoisted(() => ({
+  admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string } | null,
+}));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
+vi.mock('@alga-psa/db', async (load) => ({
+  ...await load<typeof import('@alga-psa/db')>(),
+  getConnection: async () => harness.app,
+}));
+vi.mock('@alga-psa/auth', () => import('@alga-psa/auth/withAuth'));
+vi.mock('../../../../packages/auth/src/lib/getCurrentUser', () => ({
+  getCurrentUserWithRevocationCheck: async () => harness.session,
+}));
 
 let appDb: Knex;
 let db: Knex;
@@ -161,6 +173,7 @@ async function createBoard(tenant: string): Promise<string> {
 beforeAll(async () => {
   wireLocalTestDbEnv();
   appDb = await createTestDbConnection({ runSeeds: false });
+  harness.app = appDb;
   db = knexFactory({
     client: 'pg',
     connection: {
@@ -179,6 +192,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  harness.session = null;
   flagOn = true;
   delete process.env.FORCE_CAPABILITIES;
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations' && flagOn);
@@ -530,5 +544,310 @@ describe('T006: tickets shared between tenants', () => {
       },
     });
     expect(await resolveConversationAccess(owner, tech, { db: broken })).toEqual({ status: 'unsupported' });
+  });
+});
+
+function signIn(actor: ConversationActor) {
+  harness.session = { tenant: actor.tenant, user_id: actor.userId };
+}
+
+const actionInput = (overrides: Partial<CreateTicketConversationInput> = {}): CreateTicketConversationInput => ({
+  name: 'Escalation notes', creationOperationId: randomUUID(), ...overrides,
+});
+
+async function createViaAction(ticketId: string, request = actionInput()) {
+  const result = await createTicketConversation(ticketId, request);
+  if (!result.ok) throw new Error(result.code);
+  return result.conversation;
+}
+
+async function seedConversationThread(
+  owner: ConversationOwnerRef, conversationId: string | null,
+  audience: 'organization_private' | 'shared_it' | null, label: string, threadId = randomUUID(),
+) {
+  const root = randomUUID(), reply = randomUUID();
+  await db.transaction(async (trx) => {
+    await trx('comment_threads').insert({
+      tenant: owner.tenant, ticket_id: owner.ownerId, thread_id: threadId, root_comment_id: root,
+      conversation_id: conversationId, collaboration_audience: audience, is_internal: Boolean(audience),
+      reply_count: 734, // Named reads must derive their results from the authorized messages.
+    });
+    await trx('comments').insert([
+      { comment_id: root, parent_comment_id: null, note: label, created_at: new Date('2026-12-26T00:00:00Z') },
+      { comment_id: reply, parent_comment_id: root, note: `${label} reply`, created_at: new Date('2026-12-26T00:00:01Z') },
+    ].map((comment) => ({
+      tenant: owner.tenant, ticket_id: owner.ownerId, thread_id: threadId,
+      is_resolution: false, is_internal: Boolean(audience), ...comment,
+    })));
+  });
+  return { threadId, root, reply };
+}
+
+describe('T008: ticket actions', () => {
+  it('limits create, list and read to the actor matrix and hides private names, bodies, IDs and counts', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const ticketId = owner.ownerId;
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const revoked = await createUser(tenant);
+    await db('users').where({ tenant, user_id: revoked.userId }).update({ is_inactive: true });
+    const reader = await createUser(tenant, ['read']);
+    const portal = await createUser(tenant, ['read', 'update'], 'client');
+    const stranger = await world();
+
+    signIn(tech);
+    expect(await getTicketConversationCreationAudiences(ticketId)).toEqual(['organization_private', 'shared_it']);
+    const shared = await createViaAction(ticketId, actionInput({ name: 'Shared discussion', audience: 'shared_it' }));
+    expect(shared).toMatchObject({ kind: 'internal', kindRegistered: true, canPost: true });
+    const sharedThread = await seedConversationThread(owner, shared.conversationId, 'shared_it', 'Shared root');
+
+    signIn(seat);
+    expect(await getTicketConversationCreationAudiences(ticketId)).toEqual(['shared_it']);
+    const seatConversation = await createViaAction(ticketId, actionInput({ name: 'Seat discussion', audience: 'shared_it' }));
+    for (const audience of [undefined, 'organization_private'] as const) {
+      expect(await createTicketConversation(ticketId, actionInput({ audience })))
+        .toEqual({ ok: false, code: 'CONVERSATION_AUDIENCE_NOT_ALLOWED' });
+    }
+    const visibleList = await listTicketConversations(ticketId);
+    const visibleDetail = await getTicketConversation(ticketId, shared.conversationId);
+    expect(visibleList.map((row) => row.conversationId)).toEqual(expect.arrayContaining([shared.conversationId, seatConversation.conversationId]));
+    expect(visibleList).toHaveLength(2);
+    expect(visibleDetail?.messages).toMatchObject([
+      { comment_id: sharedThread.root, thread_id: sharedThread.threadId, parent_comment_id: null, note: 'Shared root' },
+      { comment_id: sharedThread.reply, thread_id: sharedThread.threadId, parent_comment_id: sharedThread.root, note: 'Shared root reply' },
+    ]);
+
+    signIn(tech);
+    const secret = await createViaAction(ticketId, actionInput({ name: '  Confidential name  ' }));
+    expect(secret).toMatchObject({ audience: 'organization_private', name: 'Confidential name' });
+    const privateThread = await seedConversationThread(owner, secret.conversationId, 'organization_private', 'Confidential body');
+    await seedConversationThread(owner, null, null, 'Main stream');
+    await seedConversationThread(owner, seatConversation.conversationId, 'shared_it', 'Neighboring conversation');
+    await seedConversationThread(stranger.owner, null, null, 'Other tenant', sharedThread.threadId);
+    const otherTicket = await createTicket(tenant, clientId, boardId);
+    const otherConversation = await createViaAction(otherTicket.ownerId, actionInput({ audience: 'shared_it' }));
+    await seedConversationThread(otherTicket, otherConversation.conversationId, 'shared_it', 'Other ticket');
+    // The thread FK alone does not tie a message's ticket to its thread's ticket.
+    const foreignCommentId = randomUUID();
+    await insert('comments', {
+      tenant, comment_id: foreignCommentId, ticket_id: otherTicket.ownerId, thread_id: sharedThread.threadId,
+      is_internal: true, is_resolution: false, note: 'Wrong ticket on a shared thread',
+    });
+    const parentProbeId = randomUUID();
+    await insert('comments', {
+      tenant, comment_id: parentProbeId, ticket_id: ticketId, thread_id: sharedThread.threadId,
+      parent_comment_id: privateThread.root, is_internal: true, is_resolution: false, note: 'Corrupt parent probe',
+      created_at: new Date('2026-12-26T00:00:02Z'),
+    });
+
+    const allIds = [shared.conversationId, seatConversation.conversationId, secret.conversationId];
+    for (const actor of [tech, reader]) {
+      signIn(actor);
+      const list = await listTicketConversations(ticketId);
+      expect(list.map((row) => row.conversationId).sort()).toEqual([...allIds].sort());
+      expect(list.every((row) => row.canPost === (actor === tech))).toBe(true);
+      expect((await getTicketConversation(ticketId, secret.conversationId))?.messages.map((message) => message.note))
+        .toEqual(['Confidential body', 'Confidential body reply']);
+      const detail = await getTicketConversation(ticketId, shared.conversationId);
+      expect(detail?.messages.map((message) => message.comment_id)).toEqual([sharedThread.root, sharedThread.reply, parentProbeId]);
+      expect(detail?.messages[2].parent_comment_id).toBeNull();
+      expect((await getTicketConversation(ticketId, seatConversation.conversationId))?.messages).toHaveLength(2);
+      expect(await getTicketConversation(ticketId, otherConversation.conversationId)).toBeNull();
+    }
+    await db('comments').where({ tenant, comment_id: parentProbeId }).delete();
+
+    signIn(seat);
+    expect(await listTicketConversations(ticketId)).toEqual(visibleList);
+    expect(await getTicketConversation(ticketId, shared.conversationId)).toEqual(visibleDetail);
+    expect((await getTicketConversation(ticketId, seatConversation.conversationId))?.messages).toHaveLength(2);
+    expect(await getTicketConversation(ticketId, secret.conversationId))
+      .toEqual(await getTicketConversation(ticketId, randomUUID()));
+    const serialized = JSON.stringify([await listTicketConversations(ticketId), await getTicketConversation(ticketId, shared.conversationId)]);
+    for (const privateValue of [secret.name, secret.conversationId, privateThread.threadId, privateThread.root, 'Confidential body']) {
+      expect(serialized).not.toContain(privateValue);
+    }
+
+    signIn(reader);
+    expect(await getTicketConversationCreationAudiences(ticketId)).toEqual([]);
+    for (const audience of ['shared_it', 'organization_private'] as const) {
+      expect(await createTicketConversation(ticketId, actionInput({ audience })))
+        .toEqual({ ok: false, code: 'CONVERSATION_FORBIDDEN' });
+    }
+    for (const actor of [otherSeat, stranger.tech, revoked, portal]) {
+      signIn(actor);
+      expect(await getTicketConversationCreationAudiences(ticketId)).toEqual([]);
+      expect(await listTicketConversations(ticketId)).toEqual([]);
+      for (const id of [...allIds, randomUUID()]) expect(await getTicketConversation(ticketId, id)).toBeNull();
+      for (const audience of ['shared_it', 'organization_private'] as const) {
+        expect(await createTicketConversation(ticketId, actionInput({ audience }))).toMatchObject({ ok: false });
+      }
+    }
+    harness.session = null;
+    await expect(getTicketConversationCreationAudiences(ticketId)).rejects.toThrow('User not authenticated');
+    await expect(createTicketConversation(ticketId, actionInput())).rejects.toThrow('User not authenticated');
+    await expect(listTicketConversations(ticketId)).rejects.toThrow('User not authenticated');
+    await expect(getTicketConversation(ticketId, shared.conversationId)).rejects.toThrow('User not authenticated');
+  });
+
+  it('checks the actual ticket client again during creation, including ended and expired arrangements', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    await makeSeat(tenant, await createClient(tenant), boardId);
+    const request = actionInput({ audience: 'shared_it' });
+    signIn(tech);
+    const expectIneligible = async () => {
+      expect(await getTicketConversationCreationAudiences(owner.ownerId)).toEqual(['organization_private']);
+      expect(await createTicketConversation(owner.ownerId, request)).toEqual({ ok: false, code: 'CONVERSATION_AUDIENCE_NOT_ALLOWED' });
+    };
+    await expectIneligible();
+
+    const seat = await makeSeat(tenant, clientId, boardId);
+    expect(await getTicketConversationCreationAudiences(owner.ownerId)).toContain('shared_it');
+    const arrangement = db('co_managed_seat_arrangements').where({ tenant, client_id: clientId });
+    const { arrangement_id, allocation_id } = await arrangement.clone().first();
+    await arrangement.clone().update({ state: 'ended', ended_at: new Date() });
+    await expectIneligible();
+
+    await arrangement.clone().update({ state: 'active', ended_at: null });
+    await insert('co_managed_allocations', {
+      tenant, allocation_id, sponsor_client_id: clientId, operation_id: randomUUID(), request_fingerprint: 'a'.repeat(64),
+      allocation_kind: 'seat', funding_source: 'seat_trial', state: 'active', seats: 1,
+    });
+
+    // CE deliberately has no hosted trial access. Exercise the live deadline
+    // transition as well when the hosted views are in the migration overlay.
+    if (await db.schema.hasTable('co_managed_seat_trials')) {
+      await db('tenants').where({ tenant }).update({ billing_source: 'stripe', product_code: 'psa', plan: 'pro' });
+      const customer = await insertBoundStripeCustomer(db, {
+        tenant, stripe_customer_external_id: 'cus_' + tenant, email: 'staff@example.test',
+      });
+      const [product] = await db('stripe_products').insert({
+        tenant, stripe_product_external_id: 'prod_' + tenant, name: 'Pro', product_type: 'license',
+      }).returning('stripe_product_id');
+      const [price] = await db('stripe_prices').insert({
+        tenant, stripe_price_external_id: 'price_' + tenant, stripe_product_id: product.stripe_product_id, unit_amount: 2900,
+      }).returning('stripe_price_id');
+      await insert('stripe_subscriptions', {
+        tenant, stripe_subscription_external_id: 'sub_' + tenant, stripe_customer_id: customer.stripe_customer_id,
+        stripe_price_id: price.stripe_price_id, status: 'active', current_period_end: new Date(Date.now() + 86400_000),
+      });
+      const { assignment_id } = await db('co_managed_seat_assignments').where({ tenant, user_id: seat.userId }).first();
+      const trialId = randomUUID();
+      const activatedAt = new Date();
+      const duration = 360 * 3600_000;
+      await insert('co_managed_seat_trials', {
+        tenant, trial_id: trialId, client_id: clientId, arrangement_id, allocation_id, assignment_id,
+        state: 'active', activated_at: activatedAt, deadline_at: new Date(activatedAt.getTime() + duration),
+      });
+      expect(await getTicketConversationCreationAudiences(owner.ownerId)).toContain('shared_it');
+      const deadline = new Date(Date.now() - 1000);
+      await db('co_managed_seat_trials').where({ tenant, trial_id: trialId }).update({
+        activated_at: new Date(deadline.getTime() - duration), deadline_at: deadline,
+      });
+    }
+    await expectIneligible();
+    signIn(seat);
+    expect(await getTicketConversationCreationAudiences(owner.ownerId)).toEqual([]);
+    expect(await createTicketConversation(owner.ownerId, request)).toMatchObject({ ok: false });
+    expect(await rows(tenant)).toHaveLength(0);
+  });
+
+  it('validates input and preserves replay and conflict semantics at the action boundary', async () => {
+    const { owner, tech, tenant, clientId } = await world();
+    signIn(tech);
+    for (const overrides of [
+      { name: '   ' }, { name: 'x'.repeat(161) }, { name: 'foo\0bar' }, { name: '\uD800' },
+      { audience: 'requester' as never }, { audience: null as never }, { audience: 'bogus' as never },
+      { creationOperationId: 'bad id' },
+    ]) {
+      expect(await createTicketConversation(owner.ownerId, actionInput(overrides)))
+        .toEqual({ ok: false, code: 'INVALID_CONVERSATION' });
+    }
+    const name = '🦎'.repeat(160);
+    const request = actionInput({ name: ` ${name} ` });
+    const attempts = await Promise.all([createViaAction(owner.ownerId, request), createViaAction(owner.ownerId, request)]);
+    expect(attempts[0]).toEqual(attempts[1]);
+    expect(attempts[0].name).toBe(name);
+    expect(await createViaAction(owner.ownerId, { ...request, name, audience: 'organization_private' })).toEqual(attempts[0]);
+
+    const otherTicket = await createTicket(tenant, clientId);
+    for (const result of [
+      await createTicketConversation(owner.ownerId, { ...request, name: 'Different name' }),
+      await createTicketConversation(otherTicket.ownerId, request),
+    ]) {
+      expect(result).toEqual({ ok: false, code: 'CONVERSATION_OPERATION_CONFLICT' });
+    }
+    expect(await rows(tenant)).toHaveLength(1);
+  });
+
+  it('honors rollout and kill-switch state and reads stored unregistered kinds as read-only', async () => {
+    const { owner, tech, tenant } = await world();
+    signIn(tech);
+    const stored = await createViaAction(owner.ownerId);
+    const unknownKindId = await storeRow(owner, { kind: 'email' });
+    await seedConversationThread(owner, unknownKindId, 'organization_private', 'Stored email text');
+    const before = await rows(tenant);
+
+    setFlag(false);
+    expect(await getTicketConversationCreationAudiences(owner.ownerId)).toEqual([]);
+    expect(await createTicketConversation(owner.ownerId, actionInput())).toEqual({ ok: false, code: 'CONVERSATION_UNAVAILABLE' });
+    expect(await listTicketConversations(owner.ownerId)).toHaveLength(2);
+    expect(await getTicketConversation(owner.ownerId, stored.conversationId)).toMatchObject({ conversation: stored, messages: [] });
+    expect(await getTicketConversation(owner.ownerId, unknownKindId)).toMatchObject({
+      conversation: { kind: 'email', kindRegistered: false, canPost: false },
+      messages: [{ note: 'Stored email text' }, { note: 'Stored email text reply' }],
+    });
+
+    setFlag(true);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    expect(await getTicketConversationCreationAudiences(owner.ownerId)).toEqual([]);
+    expect(await createTicketConversation(owner.ownerId, actionInput())).toEqual({ ok: false, code: 'CONVERSATION_UNAVAILABLE' });
+    expect(await listTicketConversations(owner.ownerId)).toEqual([]);
+    expect(await getTicketConversation(owner.ownerId, stored.conversationId)).toBeNull();
+    expect(await rows(tenant)).toEqual(before);
+  });
+
+  it('keeps cross-tenant shared tickets unsupported for both parties', async () => {
+    const customer = await world();
+    const sponsor = await world();
+    signIn(customer.tech);
+    const stored = await createViaAction(customer.owner.ownerId);
+    await shareTicket(customer.owner, sponsor.tenant, { escalation: 'live', mode: 'escalation_only' });
+    for (const actor of [customer.tech, sponsor.tech]) {
+      signIn(actor);
+      expect(await getTicketConversationCreationAudiences(customer.owner.ownerId)).toEqual([]);
+      expect(await listTicketConversations(customer.owner.ownerId)).toEqual([]);
+      expect(await getTicketConversation(customer.owner.ownerId, stored.conversationId)).toBeNull();
+      expect(await createTicketConversation(customer.owner.ownerId, actionInput())).toEqual({
+        ok: false, code: actor === customer.tech ? 'CONVERSATION_NOT_SUPPORTED' : 'CONVERSATION_NOT_FOUND',
+      });
+    }
+  });
+
+  it('creates only a container and reads without native comment, notification, email or SLA writes', async () => {
+    const { owner, tech, tenant } = await world();
+    signIn(tech);
+    const sideEffectTables = [
+      'tickets', 'comments', 'comment_threads', 'internal_notifications', 'notification_logs',
+      'ticket_comment_email_deliveries', 'email_sending_logs', 'email_reply_tokens', 'sla_audit_log', 'sla_notifications_sent',
+    ];
+    const snapshot = () => Promise.all(sideEffectTables.map((table) => db(table).where({ tenant }).select('*')));
+    const before = await snapshot();
+    const writes: string[] = [];
+    const recordWrite = (query: { method: string; sql: string }) => {
+      if (['insert', 'update', 'del'].includes(query.method)) writes.push(query.sql);
+    };
+    appDb.on('query', recordWrite);
+    try {
+      const opened = await createViaAction(owner.ownerId);
+      expect(await getTicketConversation(owner.ownerId, opened.conversationId)).toEqual({ conversation: opened, messages: [] });
+    } finally {
+      appDb.removeListener('query', recordWrite);
+    }
+    expect(writes).toEqual([expect.stringMatching(/^insert into "conversations"/)]);
+    expect(await snapshot()).toEqual(before);
   });
 });
