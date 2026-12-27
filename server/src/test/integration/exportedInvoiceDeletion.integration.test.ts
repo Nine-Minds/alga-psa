@@ -13,12 +13,15 @@ import {
 } from '@alga-psa/billing/actions/invoiceModification';
 import { reverseRecurringInvoice } from '@alga-psa/billing/actions/billingCycleActions';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
+import { getEnrichedInvoiceViewModel } from '@alga-psa/billing/actions/invoiceQueries';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { ExpectedInvoiceActionError } from '@alga-psa/billing/lib/invoiceDeletionErrors';
 import { AccountingExportRepository } from '@alga-psa/billing/repositories/accountingExportRepository';
 import { notifyInvoiceTerminalStatus } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { ApiBaseController } from '../../lib/api/controllers/ApiBaseController';
+import { FinancialService } from '../../lib/api/services/FinancialService';
 import { InvoiceService } from '../../lib/api/services/InvoiceService';
+import { POST } from '../../app/api/v1/financial/bulk/invoices/route';
 import { DELETE } from '../../app/api/v1/invoices/[id]/route';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
@@ -27,6 +30,7 @@ const auth = vi.hoisted(() => ({
   tenant: '',
   userId: '',
   canDelete: true,
+  canVoid: true,
 }));
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
@@ -38,12 +42,13 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/auth/rbac')>(),
   hasPermission: async (_user: unknown, _resource: string, action: string) =>
-    action === 'delete' ? auth.canDelete : action !== 'remote_mutate',
+    action === 'delete' ? auth.canDelete : action === 'void' ? auth.canVoid : action !== 'remote_mutate',
 }));
 
 vi.mock('../../lib/auth/rbac', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/auth/rbac')>(),
-  hasPermission: async () => auth.canDelete,
+  hasPermission: async (_user: unknown, _resource: string, action: string) =>
+    action === 'delete' ? auth.canDelete : action === 'void' ? auth.canVoid : action !== 'remote_mutate',
 }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -135,6 +140,17 @@ async function expectDbRefusal(refusal = exportedRefusal) {
 const deleteThroughRoute = (id = invoiceId) =>
   DELETE(new NextRequest(`http://test.local/api/v1/invoices/${id}`), { params: Promise.resolve({ id }) });
 
+const voidThroughRoute = () =>
+  POST(new NextRequest('http://test.local/api/v1/financial/bulk/invoices', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      operation: 'cancel',
+      invoice_ids: [invoiceId],
+      parameters: { reason: 'Duplicate invoice' },
+    }),
+  }));
+
 beforeAll(async () => {
   wireLocalTestDbEnv();
   db = await createTestDbConnection({ runSeeds: false, recreate: false });
@@ -148,6 +164,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   trx = await db.transaction();
   auth.canDelete = true;
+  auth.canVoid = true;
   auth.tenant = await createTenant(trx);
   auth.userId = await createUser(trx, auth.tenant);
   clientId = await createClient(trx, auth.tenant);
@@ -176,6 +193,9 @@ beforeEach(async () => {
     },
   }));
   vi.spyOn(InvoiceService.prototype as unknown as {
+    getKnex: () => Promise<{ knex: Knex; tenant: string }>;
+  }, 'getKnex').mockResolvedValue({ knex: trx, tenant: auth.tenant });
+  vi.spyOn(FinancialService.prototype as unknown as {
     getKnex: () => Promise<{ knex: Knex; tenant: string }>;
   }, 'getKnex').mockResolvedValue({ knex: trx, tenant: auth.tenant });
 });
@@ -386,6 +406,98 @@ describe('invoice deletion actions and REST', () => {
       success: false,
       error: 'This invoice is synced to an accounting system — its tax source cannot change. Void it and reissue.',
     });
+  });
+
+  it('voids the same unfinalized CSV-exported draft after Drafts deletion is refused', async () => {
+    const evidence = await addExportLine('quickbooks_csv', 'ready', 'delivered');
+    const before = await invoice().first();
+    expect(before).toMatchObject({ status: 'draft', finalized_at: null });
+    expect(await table('tenant_external_entity_mappings').where({ alga_entity_id: invoiceId })).toEqual([]);
+
+    await expect(deleteDraftInvoice(invoiceId)).resolves.toEqual(exportedRefusal);
+    expect(await invoice().first()).toEqual(before);
+    expect(await evidence.readBatch()).toEqual(evidence.batch);
+    expect(await evidence.readLine()).toEqual(evidence.line);
+
+    await expect(getEnrichedInvoiceViewModel(invoiceId)).resolves.toMatchObject({ canVoidExportedDraft: true });
+    await expect(voidInvoice(invoiceId, 'Duplicate invoice')).resolves.toEqual({ success: true });
+    expect(await invoice().first()).toMatchObject({ status: 'cancelled', finalized_at: null });
+    expect(await evidence.readBatch()).toEqual(evidence.batch);
+    expect(await evidence.readLine()).toEqual(evidence.line);
+    expect(await deleteAudit()).toEqual([]);
+    expect(await table('transactions').where({ invoice_id: invoiceId, type: 'invoice_cancelled' })).toHaveLength(1);
+    expect(await table('accounting_sync_operations').where({ alga_entity_id: invoiceId })).toEqual([]);
+  });
+
+  it.each([
+    ['unexported', 'Drafts must be deleted, not voided.'],
+    ['validating', 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.'],
+  ])('refuses action and API void for a %s draft', async (state, error) => {
+    if (state === 'validating') {
+      const evidence = await addExportLine('quickbooks_csv', 'pending', 'pending');
+      await new AccountingExportRepository(trx, auth.tenant).reserveInvoicesForExport(
+        evidence.batch.batch_id, [invoiceId], 'pending', '2026-01-03T00:00:00Z', randomUUID(),
+      );
+    }
+
+    await expect(getEnrichedInvoiceViewModel(invoiceId)).resolves.toMatchObject({ canVoidExportedDraft: false });
+    await expect(voidInvoice(invoiceId, 'Duplicate invoice')).resolves.toEqual({ success: false, error });
+    const response = await voidThroughRoute();
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: { data: { results: [{ id: invoiceId, success: false, error }] } },
+    });
+    expect(await invoice().first()).toMatchObject({ status: 'draft', finalized_at: null });
+
+    if (state === 'unexported') {
+      await expect(deleteDraftInvoice(invoiceId)).resolves.toEqual({ success: true });
+      expect(await invoice().first()).toBeUndefined();
+    }
+  });
+
+  it('requires void permission on both surfaces even with completed export evidence', async () => {
+    const evidence = await addExportLine('quickbooks_csv', 'ready', 'delivered');
+    auth.canVoid = false;
+    await expect(getEnrichedInvoiceViewModel(invoiceId)).resolves.toMatchObject({ canVoidExportedDraft: false });
+    await expect(voidInvoice(invoiceId, 'Duplicate invoice')).resolves.toEqual({
+      success: false,
+      error: 'Permission denied: invoice void required',
+    });
+    expect((await voidThroughRoute()).status).toBe(403);
+    expect(await invoice().first()).toMatchObject({ status: 'draft', finalized_at: null });
+    expect(await evidence.readLine()).toEqual(evidence.line);
+  });
+
+  it('keeps the recorded-payment safeguard for an exported draft', async () => {
+    const evidence = await addExportLine('quickbooks_csv', 'ready', 'delivered');
+    await table('invoice_payments').insert({ tenant: auth.tenant, invoice_id: invoiceId, amount: 100 });
+
+    await expect(voidInvoice(invoiceId, 'Duplicate invoice')).resolves.toMatchObject({
+      success: false,
+      error: expect.stringMatching(/before voiding/),
+    });
+    expect(await invoice().first()).toMatchObject({ status: 'draft', finalized_at: null });
+    expect(await evidence.readLine()).toEqual(evidence.line);
+    expect(await table('transactions').where({ invoice_id: invoiceId, type: 'invoice_cancelled' })).toEqual([]);
+  });
+
+  it('voids an exported draft through the REST bulk cancel route and retains its mapping', async () => {
+    const evidence = await addMapping('xero');
+    expect((await deleteThroughRoute()).status).toBe(409);
+
+    const response = await voidThroughRoute();
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: { data: { results: [{
+        id: invoiceId,
+        success: true,
+        outcome: 'voided',
+        result: { status: 'cancelled', finalized_at: null },
+      }] } },
+    });
+    expect(await invoice().first()).toMatchObject({ status: 'cancelled', finalized_at: null });
+    expect(await evidence.read()).toEqual(evidence.mapping);
+    expect(await table('accounting_sync_operations').where({ alga_entity_id: invoiceId })).toEqual([]);
   });
 
   it('T005 voids a finalized Xero-exported invoice locally and retains its mapping', async () => {

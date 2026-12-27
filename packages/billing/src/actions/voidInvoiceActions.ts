@@ -13,7 +13,7 @@ import { findLocalVoidBlocker, voidInvoiceLocally, type LocalVoidBlocker } from 
 import { enqueueInvoiceVoid } from '../services/accountingSync/syncProducers';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { hasConnectedQboRealm } from '../services/accountingSync/accountingSyncSettings';
-import { findInvoiceExportInProgress } from '../services/accountingSync/invoiceExportGuards';
+import { findInvoiceExportInProgress, findInvoiceVoidStateRefusal } from '../services/accountingSync/invoiceExportGuards';
 import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger';
 import { SyncOperationsRepository } from '../services/accountingSync/syncOperationsRepository';
 import { signalAutopayInvoiceSettled } from '../services/autopayBridge';
@@ -73,11 +73,6 @@ export const voidInvoice = withAuth(async (
     return { success: false, error: 'Invoice not found.' };
   }
 
-  // Guard: drafts must be deleted, not voided
-  if (!invoice.finalized_at) {
-    return { success: false, error: 'Drafts must be deleted, not voided.' };
-  }
-
   // Guard: already cancelled
   if (invoice.status === 'cancelled') {
     return { success: false, error: 'Invoice is already voided.' };
@@ -106,6 +101,11 @@ export const voidInvoice = withAuth(async (
   const actorCanRemoteMutate = await hasPermission(user, 'accounting_integrations', 'remote_mutate', knex);
   if (!actorCanRemoteMutate && await hasConnectedQboRealm(tenant)) {
     return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
+  }
+
+  if (!invoice.finalized_at) {
+    const refusal = await findInvoiceVoidStateRefusal(knex, tenant, invoiceId, invoice);
+    if (refusal) return { success: false, error: refusal };
   }
 
   // Guards shared with the accounting-sync external-void path: recorded
@@ -139,18 +139,11 @@ export const voidInvoice = withAuth(async (
     const lockedInvoice = await tenantDb(trx, tenant).table('invoices')
       .where({ invoice_id: invoiceId })
       .forUpdate()
-      .first('status', 'credit_applied');
+      .first('status', 'credit_applied', 'finalized_at');
 
     if (!lockedInvoice) {
       return { success: false, error: 'Invoice not found.' };
     }
-    if (lockedInvoice.status === 'cancelled') {
-      return { success: false, error: 'Invoice is already voided.' };
-    }
-    if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
-      return { success: false, error: 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.' };
-    }
-
     // Authoritative re-check of the remote-mutate capability under the
     // transaction. The pre-transaction read above is only a fast-fail on a
     // snapshot: the capability can be revoked between that read and here, and
@@ -168,6 +161,9 @@ export const voidInvoice = withAuth(async (
     if (!actorCanRemoteMutateUnderLock && await hasConnectedQboRealm(tenant)) {
       return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
     }
+
+    const refusal = await findInvoiceVoidStateRefusal(trx, tenant, invoiceId, lockedInvoice);
+    if (refusal) return { success: false, error: refusal };
 
     // Authoritative read of the remote-mapping gate under the transaction.
     // This decides the BEHAVIORAL branch — whether a remote void is enqueued

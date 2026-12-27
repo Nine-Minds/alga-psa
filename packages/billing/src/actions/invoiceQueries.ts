@@ -10,7 +10,8 @@ import {
   IInvoice,
   InvoiceViewModel,
   IInvoiceCharge,
-  InvoiceBundleRowsLayout
+  InvoiceBundleRowsLayout,
+  WasmInvoiceViewModel,
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
@@ -20,6 +21,8 @@ import { extractBundleRowsLayout } from '@alga-psa/billing/lib/invoice-template-
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
+import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
+import { findInvoiceVoidStateRefusal } from '../services/accountingSync/invoiceExportGuards';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   permissionError,
@@ -908,11 +911,13 @@ export const getInvoiceForRendering = withAuth(async (
   }
 });
 
+export type EnrichedInvoiceViewModel = WasmInvoiceViewModel & { canVoidExportedDraft: boolean };
+
 export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   user,
   { tenant },
   invoiceId: string
-): Promise<import('@alga-psa/types').WasmInvoiceViewModel | null | ActionPermissionError> => {
+): Promise<EnrichedInvoiceViewModel | null | ActionPermissionError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
@@ -965,7 +970,12 @@ export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   }
 
   await enrichInvoiceViewModelWithLocations(knex, tenant, viewModel, invoiceId);
-  return viewModel;
+  const canVoidExportedDraft = user.user_type !== 'client'
+    && dbInvoiceData.status === 'draft'
+    && !dbInvoiceData.finalized_at
+    && await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)
+    && !(await findInvoiceVoidStateRefusal(knex, tenant, invoiceId, dbInvoiceData));
+  return { ...viewModel, canVoidExportedDraft };
 }));
 
 /**

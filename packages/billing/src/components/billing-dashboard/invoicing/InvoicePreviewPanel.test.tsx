@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import InvoicePreviewPanel from './InvoicePreviewPanel';
+import { voidInvoice } from '../../../actions/voidInvoiceActions';
 
 const getEnrichedInvoiceViewModelMock = vi.fn();
 const getInvoicePurchaseOrderSummaryMock = vi.fn();
@@ -344,6 +345,40 @@ describe('InvoicePreviewPanel', () => {
     rejectPrevious({ success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required' });
     await waitFor(() => expect(screen.getByText('INV-1001::tpl-resolved')).toBeTruthy());
     expect(screen.queryByText(/session expired while loading this invoice/i)).toBeNull();
+  });
+
+  describe('Draft void recovery', () => {
+    const renderDraft = (onInvoiceVoided = vi.fn()) => render(
+      <InvoicePreviewPanel
+        invoiceId="inv-1"
+        templates={defaultTemplates as any}
+        selectedTemplateId={null}
+        onTemplateChange={vi.fn()}
+        isFinalized={false}
+        onInvoiceVoided={onInvoiceVoided}
+      />
+    );
+
+    it('keeps Void hidden when the preview says the draft is ineligible', async () => {
+      getEnrichedInvoiceViewModelMock.mockResolvedValue({ ...defaultViewModel, canVoidExportedDraft: false });
+      renderDraft();
+      await screen.findByText('INV-1001::tpl-resolved');
+      expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    });
+
+    it('uses the existing void dialog and action for an eligible draft', async () => {
+      getEnrichedInvoiceViewModelMock.mockResolvedValue({ ...defaultViewModel, canVoidExportedDraft: true });
+      vi.mocked(voidInvoice).mockResolvedValueOnce({ success: true });
+      const onInvoiceVoided = vi.fn();
+      renderDraft(onInvoiceVoided);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Void invoice' }));
+      fireEvent.change(screen.getByPlaceholderText('Reason for voiding...'), { target: { value: 'Duplicate invoice' } });
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Void invoice' }));
+      await waitFor(() => expect(onInvoiceVoided).toHaveBeenCalledOnce());
+      expect(voidInvoice).toHaveBeenCalledWith('inv-1', 'Duplicate invoice');
+      expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    });
   });
 
   describe('Copy payment link', () => {

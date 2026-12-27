@@ -8,11 +8,11 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { FileText, Settings } from 'lucide-react';
 import type { IInvoiceAnnotation, IInvoiceTemplate, IQuote, TaxSource, InvoiceViewModel as DbInvoiceViewModel } from '@alga-psa/types';
-import type { WasmInvoiceViewModel } from '@alga-psa/types';
 import type { DraftInvoicePropertiesUpdateResult } from '@alga-psa/billing/actions/invoiceModification';
 import {
   getEnrichedInvoiceViewModel,
   getInvoicePurchaseOrderSummary,
+  type EnrichedInvoiceViewModel,
   getResolvedInvoiceTemplateId,
   type InvoicePurchaseOrderSummary
 } from '@alga-psa/billing/actions/invoiceQueries';
@@ -122,7 +122,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const { t } = useTranslation('msp/invoicing');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const router = useRouter();
-  const [detailedInvoiceData, setDetailedInvoiceData] = useState<WasmInvoiceViewModel | null>(null);
+  const [detailedInvoiceData, setDetailedInvoiceData] = useState<EnrichedInvoiceViewModel | null>(null);
   const [poSummary, setPoSummary] = useState<InvoicePurchaseOrderSummary | null>(null);
   const [resolvedTemplateId, setResolvedTemplateId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -1189,7 +1189,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 </Button>
               )}
 
-            {!readOnly && isFinalized && (detailedInvoiceData as any)?.status !== 'cancelled' && (
+            {!readOnly && (isFinalized || detailedInvoiceData?.canVoidExportedDraft) && invoiceStatus !== 'cancelled' && (
                 <Button
                   id="invoice-void-button"
                   variant="destructive"
@@ -1296,7 +1296,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     onboarding wizard matched to the wrong remote document,
                     must not — so unlinking is offered explicitly, to the same
                     admin-level capability that may change remote records. */}
-                {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
+                {isFinalized && isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
                   <div className="space-y-2 rounded border border-border p-3">
                     <label htmlFor="void-invoice-alga-only" className="flex items-start gap-2 text-sm">
                       <input

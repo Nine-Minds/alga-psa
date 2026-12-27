@@ -65,6 +65,29 @@ export async function findInvoiceAccountingMapping(
 }
 
 /**
+ * Lifecycle and export eligibility for a normal operator void. Writers recheck
+ * this after locking the invoice, which also serializes export reservations.
+ */
+export async function findInvoiceVoidStateRefusal(
+  knex: Knex,
+  tenant: string,
+  invoiceId: string,
+  invoice: { status?: string | null; finalized_at?: unknown },
+): Promise<string | null> {
+  if (invoice.status === 'cancelled') {
+    return 'Invoice is already voided.';
+  }
+  if (await findInvoiceExportInProgress(knex, tenant, invoiceId)) {
+    return 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.';
+  }
+  if (invoice.finalized_at) return null;
+  if (invoice.status === 'draft' && await findInvoiceAccountingMapping(knex, tenant, invoiceId)) {
+    return null;
+  }
+  return 'Drafts must be deleted, not voided.';
+}
+
+/**
  * Guard for actions that would desynchronize an exported document. An invoice
  * with an accounting mapping is posted in the external system's books;
  * unfinalizing or deleting it in Alga leaves the two systems disagreeing about

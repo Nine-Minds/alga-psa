@@ -728,6 +728,16 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                 onDraftInvoiceUpdated={async () => {
                   await loadData({ silent: true });
                 }}
+                onInvoiceVoided={async () => {
+                  setSelectedInvoices(prev => {
+                    const next = new Set(prev);
+                    if (selectedInvoiceId) next.delete(selectedInvoiceId);
+                    return next;
+                  });
+                  updateUrlParams({ invoiceId: null, templateId: null });
+                  await loadData({ silent: true });
+                  onRefreshNeeded();
+                }}
                 isFinalized={false}
                 creditApplied={selectedInvoice?.credit_applied || 0}
                 draftInvoiceSummary={selectedInvoice}
