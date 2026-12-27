@@ -585,6 +585,34 @@ async function seedConversationThread(
 }
 
 describe('T008: ticket actions', () => {
+  it('checks the conversation audience before querying its message threads', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    signIn(tech);
+    const conversation = await createViaAction(owner.ownerId);
+    await seedConversationThread(owner, conversation.conversationId, 'organization_private', 'Staff notes');
+
+    const messageReads: string[] = [];
+    const captureMessageRead = ({ sql }: { sql: string }) => {
+      if (sql.includes('"comment_threads"')) messageReads.push(sql);
+    };
+    appDb.on('query', captureMessageRead);
+    try {
+      signIn(seat);
+      expect(await getTicketConversation(owner.ownerId, conversation.conversationId)).toBeNull();
+      expect(messageReads).toHaveLength(0);
+
+      signIn(tech);
+      const detail = await getTicketConversation(owner.ownerId, conversation.conversationId);
+      expect(detail?.messages.map((message) => message.note)).toEqual(['Staff notes', 'Staff notes reply']);
+      expect(messageReads).toHaveLength(1);
+    } finally {
+      appDb.removeListener('query', captureMessageRead);
+    }
+  });
+
   it('keeps shared conversations readable after a paid seat lapses past grace', async () => {
     const { tenant, clientId, tech } = await world();
     const boardId = await createBoard(tenant);
