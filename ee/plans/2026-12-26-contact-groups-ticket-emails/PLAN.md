@@ -32,7 +32,7 @@ One-off Cc and Bcc stay on the requester's message only. The seat technician bou
 ## How it is built
 
 - `contactGroupMembershipQuery` (`packages/authorization/src/portal/contactGroupMembers.server.ts`) says who is a member: a membership row counts only while the contact is at the group's client. Portal access and email both use it.
-- `shared/lib/tickets/ticketContactGroupRecipients.ts` resolves the recipients of any number of tickets in one statement. A ticket without a group costs no statement.
+- `shared/lib/tickets/ticketContactGroupRecipients.ts` resolves the recipients of any number of tickets in one statement. A ticket without a group costs no statement. The contact group picker counts with the same filter, so "Nobody will be notified" also appears for a group whose members are all inactive or have no email address.
 - `server/src/lib/eventBus/subscribers/contactGroupRecipients.ts` sends the copies and records the round. One member's failure is logged and never rethrown, because a redelivered event would mail the requester again.
 - `ticketAutoCloseWarningSubscriber.ts` sends the auto-close warning through `EmailNotificationService`, not the ticket email path. Members go through the same switches there. A ticket that names no user (no portal account, assignee or author) used to fail after the warning was sent, because the notification log needs a user; it is now sent without a log row.
 - `ticketCommentEmailAudience.ts` admits current members to a public comment's files. A former member loses them, including links in emails already sent.

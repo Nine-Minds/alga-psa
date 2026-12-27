@@ -15,6 +15,28 @@ export interface TicketContactGroupRecipients {
   members: TicketContactGroupMember[];
 }
 
+/** The members an email can reach: active, with an address. Aliases as in `contactGroupMembershipQuery`. */
+function mailableMembersQuery(conn: Knex | Knex.Transaction, tenant: string): Knex.QueryBuilder {
+  return contactGroupMembershipQuery(conn, tenant)
+    .whereRaw('c.is_inactive IS NOT TRUE')
+    .whereRaw("btrim(coalesce(c.email, '')) <> ''");
+}
+
+/** Number of members of each group an email about a ticket would reach; a group that reaches nobody is absent. */
+export async function countMailableMembersForGroups(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  groupIds: readonly string[]
+): Promise<Map<string, number>> {
+  if (groupIds.length === 0) return new Map();
+  const rows = await mailableMembersQuery(conn, tenant)
+    .whereIn('cvgc.group_id', [...groupIds])
+    .groupBy('cvgc.group_id')
+    .select('cvgc.group_id')
+    .count('c.contact_name_id as mailable_count') as unknown as Array<{ group_id: string; mailable_count: string | number }>;
+  return new Map(rows.map((row) => [row.group_id, Number(row.mailable_count)]));
+}
+
 /**
  * Whom each ticket's contact group reaches by email, in one statement for any number of tickets. A
  * ticket without a group, or whose stored group is not of its client, is absent from the map.
@@ -28,9 +50,7 @@ export async function listTicketContactGroupRecipients(
   if (ticketIds.length === 0) return recipients;
 
   const db = tenantDb(conn, tenant);
-  const mailable = contactGroupMembershipQuery(conn, tenant)
-    .whereRaw('c.is_inactive IS NOT TRUE')
-    .whereRaw("btrim(coalesce(c.email, '')) <> ''")
+  const mailable = mailableMembersQuery(conn, tenant)
     .select('cvgc.tenant', 'cvgc.group_id', 'c.contact_name_id', 'c.email', 'c.full_name')
     .as('m');
   const query = db.table('tickets as t');

@@ -25,8 +25,8 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 
 import { TicketContactGroupField } from './TicketContactGroupField';
 
-const group = (id: string, name: string, members: number, blocked = 0) => ({
-  group_id: id, name, member_count: members, portal_blocked_count: blocked,
+const group = (id: string, name: string, members: number, blocked = 0, mailable = members) => ({
+  group_id: id, name, member_count: members, mailable_count: mailable, portal_blocked_count: blocked,
 });
 
 function renderField(props: Partial<React.ComponentProps<typeof TicketContactGroupField>> = {}) {
@@ -75,13 +75,17 @@ describe('TicketContactGroupField', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('says nobody will be notified for an empty group, and nothing for a filled one', async () => {
-    const loadOptions = async () => [group('g1', 'Empty', 0), group('g2', 'Night shift', 4)];
+  it('says nobody will be notified when no member can be emailed, and nothing when one can', async () => {
+    const loadOptions = async () => [group('g1', 'Empty', 0), group('g2', 'Night shift', 4, 0, 1), group('g3', 'Left', 2, 0, 0)];
     const { container, update } = renderField({ value: 'g1', loadOptions });
     await waitFor(() => expect(container.textContent).toContain('Nobody will be notified'));
 
     update({ value: 'g2' });
     expect(container.textContent).not.toContain('Nobody will be notified');
+
+    update({ value: 'g3' });
+    expect(optionLabels()).toContain('Left (2 members)');
+    expect(container.textContent).toContain('Nobody will be notified');
   });
 
   it('mentions the portal only when some members cannot open the ticket there', async () => {

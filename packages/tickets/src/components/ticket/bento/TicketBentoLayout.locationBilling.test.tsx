@@ -86,7 +86,7 @@ vi.mock('@alga-psa/teams/actions', () => ({
 vi.mock('../../../actions/clientLookupActions', () => ({
   getClientBillingProfiles: vi.fn().mockResolvedValue([]),
   listTicketContactGroupOptions: async () => [
-    { group_id: 'group-1', name: 'Approvers', member_count: 3, portal_blocked_count: 0 },
+    { group_id: 'group-1', name: 'Approvers', member_count: 3, mailable_count: 3, portal_blocked_count: 0 },
   ],
   searchClientsForPicker: vi.fn(),
 }));

@@ -51,6 +51,7 @@ import { addTicket, getTicketById, updateTicket } from '@alga-psa/tickets/action
 import { fetchBundleChildrenForMaster, getConsolidatedTicketData, getTicketChangeCounts, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { exportTicketsToCSV } from '@alga-psa/tickets/actions/ticketExportActions';
 import { listTicketContactGroupOptions } from '@alga-psa/tickets/actions/clientLookupActions';
+import { getTicketContactGroupRecipients } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 import { TicketService } from '../../lib/api/services/TicketService';
 
 const HOOK_TIMEOUT = 900_000;
@@ -269,8 +270,8 @@ describe('ticket contact group (migrated database)', () => {
       const portalUser = await createUser(db, ref.tenant, { user_type: 'client', first_name: 'Ann', last_name: 'Portal' });
       await table('users').where({ user_id: portalUser }).update({ contact_id: fx.ann });
       const option = (portal_blocked_count: number) => [
-        { group_id: fx.approvers, name: 'Approvers', member_count: 2, portal_blocked_count },
-        { group_id: fx.empty, name: 'Nobody yet', member_count: 0, portal_blocked_count: 0 },
+        { group_id: fx.approvers, name: 'Approvers', member_count: 2, mailable_count: 2, portal_blocked_count },
+        { group_id: fx.empty, name: 'Nobody yet', member_count: 0, mailable_count: 0, portal_blocked_count: 0 },
       ];
       // Bob has no portal login, so he is never counted.
       expect(await listTicketContactGroupOptions(fx.acme, fx.board)).toEqual(option(0));
@@ -286,6 +287,30 @@ describe('ticket contact group (migrated database)', () => {
       await table('users').where({ user_id: portalUser }).update({ is_inactive: true });
       expect(await blockedInApprovers()).toBe(0);
       await setContactGroups(db, ref.tenant, fx.ann, fx.approvers);
+    });
+
+    it('counts apart the members an email reaches, by the same rule the emails use', async () => {
+      // A client of its own: other cases list every group of Acme.
+      const client_id = await createClient(db, ref.tenant, 'Initech');
+      const contact = async (name: string, change: Record<string, unknown> | null, group: string) => {
+        const contact_name_id = await insertContact(client_id, name);
+        if (change) await table('contacts').where({ contact_name_id }).update(change);
+        await setContactGroups(db, ref.tenant, contact_name_id, group);
+      };
+      const [left, silent, mixed] = [await insertGroup(client_id, 'Left'), await insertGroup(client_id, 'Silent'), await insertGroup(client_id, 'Mixed')];
+      await contact('Gone', { is_inactive: true }, left);
+      await contact('No email', { email: null }, silent);
+      await contact('Reachable', null, mixed);
+      await contact('Also gone', { is_inactive: true }, mixed);
+
+      const options = new Map((await listTicketContactGroupOptions(client_id)).map((option) => [option.group_id, option]));
+      for (const [group, member_count, mailable_count] of [[left, 1, 0], [silent, 1, 0], [mixed, 2, 1]] as const) {
+        expect(options.get(group)).toMatchObject({ member_count, mailable_count });
+        const { ticket_id: ticketId } = await addTicket(ticketForm({ client_id, contact_name_id: '', contact_group_id: group })) as any;
+        expect((await getTicketContactGroupRecipients(db, ref.tenant, ticketId))?.members).toHaveLength(mailable_count);
+        // Later cases count the tickets that carry a group.
+        await table('tickets').where({ ticket_id: ticketId }).update({ contact_group_id: null });
+      }
     });
 
     it('sharing opens the ticket to a member who only sees its own tickets, and unsharing closes it at once', async () => {

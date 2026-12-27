@@ -33,6 +33,7 @@ import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/aut
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
 import { countGroupMembersWithoutBoard } from '@alga-psa/authorization/portal/visibility.server';
 import { countMembersForGroups } from '@alga-psa/shared/models/contactGroupMembership';
+import { countMailableMembersForGroups } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 
 // LEVERAGE: pattern client-scope-per-action — every action here (and the twins in @alga-psa/clients) opens one
 // scope per call, narrows, and turns "out of scope" into its own not-found shape; a lookup layer that took the
@@ -272,6 +273,8 @@ export interface TicketContactGroupOption {
   group_id: string;
   name: string;
   member_count: number;
+  /** Members a ticket email reaches: active, with an email address. */
+  mailable_count: number;
   /** Members with an active portal login who cannot see the ticket's board there; 0 with no board. */
   portal_blocked_count: number;
 }
@@ -298,6 +301,7 @@ export const listTicketContactGroupOptions = withAuth(async (
       .select('group_id', 'name');
     const groupIds = groups.map((group) => group.group_id);
     const members = await countMembersForGroups(trx, tenant, { clientId, groupIds });
+    const mailable = await countMailableMembersForGroups(trx, tenant, groupIds);
     const blocked = boardId
       ? await countGroupMembersWithoutBoard(trx, tenant, { clientId, groupIds, boardId })
       : new Map<string, number>();
@@ -305,6 +309,7 @@ export const listTicketContactGroupOptions = withAuth(async (
       group_id: group.group_id,
       name: group.name,
       member_count: members.get(group.group_id) ?? 0,
+      mailable_count: mailable.get(group.group_id) ?? 0,
       portal_blocked_count: blocked.get(group.group_id) ?? 0,
     }));
   });

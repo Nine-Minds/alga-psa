@@ -861,8 +861,8 @@ describe('QuickAddTicket duplicate mode', () => {
 
   describe('contact group', () => {
     const GROUPS: Record<string, unknown[]> = {
-      'client-1': [{ group_id: 'group-1', name: 'Approvers', member_count: 3, portal_blocked_count: 0 }],
-      'client-2': [{ group_id: 'group-2', name: 'Night shift', member_count: 2, portal_blocked_count: 0 }],
+      'client-1': [{ group_id: 'group-1', name: 'Approvers', member_count: 3, mailable_count: 3, portal_blocked_count: 0 }],
+      'client-2': [{ group_id: 'group-2', name: 'Night shift', member_count: 2, mailable_count: 2, portal_blocked_count: 0 }],
     };
     const groupSelect = () => screen.getByTestId('select-ticket-quick-add-contact-group') as HTMLSelectElement;
     const submit = async () => {

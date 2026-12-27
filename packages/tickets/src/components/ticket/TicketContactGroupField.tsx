@@ -96,7 +96,7 @@ export function TicketContactGroupField({
         disabled={disabled}
         className="w-full"
       />
-      {selected && selected.member_count === 0 ? (
+      {selected && selected.mailable_count === 0 ? (
         <p id={`${id}-nobody-notified`} className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
           {t('contactGroup.nobodyNotified', 'Nobody will be notified')}
         </p>
