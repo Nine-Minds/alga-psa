@@ -723,7 +723,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           })}
                         </option>
                         {line.contract_line_type === "Bucket" && (
-                          <option value="Bucket" disabled>{t("contractLines.types.bucket", { defaultValue: "Bucket" })}</option>
+                          <option value="Bucket" disabled>{t("contractSimulator.invoiceDetail.chargeTypes.bucket", { defaultValue: "Bucket" })}</option>
                         )}
                       </select>
                     </label>

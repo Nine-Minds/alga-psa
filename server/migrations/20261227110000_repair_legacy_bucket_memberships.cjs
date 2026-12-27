@@ -68,7 +68,11 @@ async function repairMemberships(knex, tenant, target) {
           });
         }
       }
-      if (inserts.length) await db.table(config).insert(inserts);
+      if (inserts.length && lineId === 'contract_line_id') {
+        await db.table('contract_line_service_configuration').insert(inserts);
+      } else if (inserts.length) {
+        await db.table('contract_template_line_service_configuration').insert(inserts);
+      }
       metrics.repaired += inserts.length;
       return rows.length;
     });
@@ -77,9 +81,8 @@ async function repairMemberships(knex, tenant, target) {
 }
 
 exports.up = async function up(knex) {
-  for (const target of targets) {
-    await knex.raw('ALTER TABLE ?? ADD COLUMN IF NOT EXISTS bucket_membership_only boolean NOT NULL DEFAULT false', [target.config]);
-  }
+  await knex.raw('ALTER TABLE contract_line_service_configuration ADD COLUMN IF NOT EXISTS bucket_membership_only boolean NOT NULL DEFAULT false');
+  await knex.raw('ALTER TABLE contract_template_line_service_configuration ADD COLUMN IF NOT EXISTS bucket_membership_only boolean NOT NULL DEFAULT false');
   const tenants = await knex('tenants').orderBy('tenant').pluck('tenant');
   for (const target of targets) {
     const totals = { repaired: 0, skipped: 0, unresolved: 0 };
