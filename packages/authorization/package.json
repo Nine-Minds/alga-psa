@@ -158,6 +158,10 @@
       "import": "./dist/recordProjectionDescriptors.js",
       "types": "./src/recordProjectionDescriptors.ts"
     },
+    "./recordMutationAuthorization": {
+      "import": "./dist/recordMutationAuthorization.js",
+      "types": "./src/recordMutationAuthorization.ts"
+    },
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
