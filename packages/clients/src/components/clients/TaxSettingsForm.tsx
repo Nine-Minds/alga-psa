@@ -186,11 +186,6 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
     } catch (err) {
       console.error('Failed to update tax settings:', err);
       setError(isTaxWriteError(err) ? getErrorMessage(err) : t('taxSettingsForm.saveError', { defaultValue: 'Failed to update tax settings' }));
-      setIsTaxExempt(originalTaxExempt);
-      setTaxExemptionCertificate(originalCertificate);
-      if (originalSettings) {
-        setTaxSettings(JSON.parse(JSON.stringify(originalSettings)));
-      }
     } finally {
       setIsSubmitting(false);
     }
@@ -210,19 +205,6 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
         <AlertDescription>
           {error}
           <Button id="client-tax-create-default-settings-error" variant="outline" onClick={handleCreateDefaultSettings} disabled={!canUpdateBilling} className="mt-4">
-            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  if (!taxSettings) {
-    return (
-      <Alert>
-        <AlertDescription>
-          {t('taxSettingsForm.noSettings', { defaultValue: 'No tax settings found for this client.' })}
-          <Button id="client-tax-create-default-settings-empty" variant="outline" onClick={handleCreateDefaultSettings} disabled={!canUpdateBilling} className="mt-4">
             {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
           </Button>
         </AlertDescription>
@@ -290,57 +272,68 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('taxSettingsForm.taxCalculationSettings', { defaultValue: 'Tax calculation' })}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="font-medium">{t('taxSettingsForm.reverseCharge', { defaultValue: 'Apply reverse charge' })}</span>
-              <Tooltip content={t('taxSettingsForm.reverseChargeTooltip', { defaultValue: 'Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).' })}>
-                <Info className="h-4 w-4 text-gray-500" />
-              </Tooltip>
-            </div>
-            <Switch id="client-tax-reverse-charge" checked={taxSettings.is_reverse_charge_applicable} onCheckedChange={handleReverseChargeChange} disabled={isSubmitting || !canUpdateBilling} />
-          </div>
-
-          <div className="text-sm text-gray-500">
-            {t('taxSettingsForm.taxSourceHelp', { defaultValue: "Set this client's rates in Billing → Tax rates. Set global rates in Billing settings → Tax." })}
-          </div>
-
-          {canOverrideTaxSource && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t('taxSettingsForm.taxSource', { defaultValue: 'Tax source' })}</label>
-              <CustomSelect
-                id="client-tax-source-override"
-                value={taxSettings.tax_source_override ?? effectiveTaxSource}
-                onValueChange={handleTaxSourceOverrideChange}
-                disabled={isSubmitting || !canUpdateBilling}
-                options={[
-                  { value: 'internal', label: t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' }) },
-                  { value: 'external', label: t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' }) }
-                ]}
-              />
-              <div className="text-sm text-gray-500">
-                {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source:' })}{' '}
-                {effectiveTaxSource === 'internal'
-                  ? t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' })
-                  : t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' })}
+      {!taxSettings ? (
+        <Alert>
+          <AlertDescription>
+            {t('taxSettingsForm.noSettings', { defaultValue: 'No tax settings found for this client.' })}
+            <Button id="client-tax-create-default-settings-empty" variant="outline" onClick={handleCreateDefaultSettings} disabled={!canUpdateBilling} className="mt-4">
+              {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('taxSettingsForm.taxCalculationSettings', { defaultValue: 'Tax calculation' })}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{t('taxSettingsForm.reverseCharge', { defaultValue: 'Apply reverse charge' })}</span>
+                <Tooltip content={t('taxSettingsForm.reverseChargeTooltip', { defaultValue: 'Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).' })}>
+                  <Info className="h-4 w-4 text-gray-500" />
+                </Tooltip>
               </div>
+              <Switch id="client-tax-reverse-charge" checked={taxSettings.is_reverse_charge_applicable} onCheckedChange={handleReverseChargeChange} disabled={isSubmitting || !canUpdateBilling} />
             </div>
-          )}
 
-          <FormActions
-            id="client-tax-save-settings"
-            saveId="client-tax-save-settings"
-            mode="edit"
-            isSaving={isSubmitting}
-            saveDisabled={!hasChanges}
-            onSave={handleSubmit}
-          />
-        </CardContent>
-      </Card>
+            <div className="text-sm text-gray-500">
+              {t('taxSettingsForm.taxSourceHelp', { defaultValue: "Set this client's rates in Billing → Tax rates. Set global rates in Billing settings → Tax." })}
+            </div>
+
+            {canOverrideTaxSource && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t('taxSettingsForm.taxSource', { defaultValue: 'Tax source' })}</label>
+                <CustomSelect
+                  id="client-tax-source-override"
+                  value={taxSettings.tax_source_override ?? effectiveTaxSource}
+                  onValueChange={handleTaxSourceOverrideChange}
+                  disabled={isSubmitting || !canUpdateBilling}
+                  options={[
+                    { value: 'internal', label: t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' }) },
+                    { value: 'external', label: t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' }) }
+                  ]}
+                />
+                <div className="text-sm text-gray-500">
+                  {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source:' })}{' '}
+                  {effectiveTaxSource === 'internal'
+                    ? t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' })
+                    : t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' })}
+                </div>
+              </div>
+            )}
+
+          </CardContent>
+        </Card>
+      )}
+      <FormActions
+        id="client-tax-save-settings"
+        saveId="client-tax-save-settings"
+        mode="edit"
+        isSaving={isSubmitting}
+        saveDisabled={!hasChanges}
+        onSave={handleSubmit}
+      />
     </div>
   );
 };
