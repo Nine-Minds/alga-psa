@@ -107,8 +107,12 @@ six-entity roster above.
    contract buckets, prepaid blocks, usage totals, discounts and special tax rules. Where the product has such a pointer
    without a kind, the exporter looks the type up (`lookedUpLinks.ts`) and fills the reference that fits. AMP 2.11
    (2026-12-26) added contract templates and line presets. A key the product makes of identities, such as the one of a
-   template price, does not travel: the importer makes it again from the references. Marketplace pricing is still left out
-   and takes the next free minor.
+   template price, does not travel: the importer makes it again from the references. AMP 2.12
+   (2026-12-26) added marketplace pricing. What a connected provider reported is not exported, because the provider
+   reports it again. A rule that needs it carries the provider's own name for it (`offer_link`, `subscription_link`) and is
+   restored switched off: an active quantity link without its costs would hold charges back. These tables exist in
+   Enterprise only. They are listed in `AMP_OPTIONAL_DOMAIN_TABLES`, so that a Community installation imports the rest
+   of the package and reports them, where any other missing table stops the import.
 11. **Details of a core record are additive columns, written for the tenant owner only.** AMP 2.10 (2026-12-24) adds the
    missing fields to the core tables and the workspace entities instead of a second entity per record, and tags,
    invoice custom fields and attribute definitions as entities of their own. The co-managed export writes none of them

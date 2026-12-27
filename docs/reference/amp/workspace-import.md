@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.11.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.12.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.11 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.12 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -125,7 +125,7 @@ which marks it failed after 20 minutes without progress; the admin runs it again
 
 **Billing data.** The tenant-owner profile carries the billing domain of AMP 2.7 and the
 vendors, stock, orders, materials and layouts of AMP 2.8 and the buckets, prepaid blocks, usage totals, discounts and
-special tax rules of AMP 2.9 and the contract templates and line presets of AMP 2.11 — contracts, contract lines with their service configuration, invoices
+special tax rules of AMP 2.9, the contract templates and line presets of AMP 2.11 and the marketplace pricing of AMP 2.12 — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records, payments, credits and transaction history. The co-managed
 customer-admin export reads none of it and declares no exclusion for it: its
@@ -157,7 +157,7 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8 to 2.11 added.
+document, product detail and everything AMP 2.8 to 2.12 added.
 
 **Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
 boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
@@ -451,7 +451,7 @@ restorable in part, for the same reason:
 | Calendar entries | Cancelled, and no longer recurring |
 | Appointments | Cancelled |
 | Meetings | Ended, without a link to join |
-| Checklist rules, asset maintenance rules, time period rules | Switched off |
+| Checklist rules, asset maintenance rules, time period rules, marketplace renewal rules | Switched off |
 | Workflow tasks and their history | Kept in the audit log only |
 | Ticket comments scheduled for later | Cancelled (listed as a detail of the comments) |
 
@@ -492,6 +492,9 @@ command keeps its stricter rule, below.
 | Projects | The same as tickets. |
 | Asset prefix of a client | Left off when a client here uses it already. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
+| Marketplace pricing policies | Kept beside the ones that are here. When a policy here has the same key, the restored one gets a numbered key (`standard-2`). The review lists both cases as possible duplicates. |
+| Marketplace pricing rule of a product | The source's wins. An active rule that the matched product had here is switched off. |
+| Wholesale offers and costs entered by hand or from a file | An offer is matched by its key and takes the packaged values. A cost is matched by its offer, source and content, so the same price list is not added twice. |
 | Vendors, stock locations | Matched by name, with the admin's consent (below). The row takes the packaged values, because restored orders and stock hang on it. |
 | Products | Matched by SKU or barcode, of which a tenant has one each, with the admin's consent (below). Of two products here that share a code with the packaged one, the one of the same name is matched, then the one with the SKU. The row takes the packaged values, also the empty ones. Its prices, default rates, vendor prices, stock settings, kit components and empty stock levels are replaced by the source's: a price typed during setup is dated that day and would otherwise be the one that is billed. The other product here keeps everything but the code it shares. |
 | Default stock location, default invoice and quote layout | The source's wins. The one that was here stays as an ordinary one. |
@@ -614,12 +617,40 @@ also counts what was already unfinished at the source and is copied as it is:
 A price in a second currency that matches no amount of its template cannot be restored. The export leaves it out and
 names it (`contract_template_prices`), unless its service or bucket was deleted: then it had no effect any more.
 
+**Marketplace pricing (Enterprise).** Policies with their versions, the rules of products and contracts, quantity links,
+price calculations, published prices, closed issues and the costs and margins kept with finalized invoices are
+restored. So are wholesale offers and costs that were typed in or came from a file. The import publishes no price and changes no quantity.
+
+Connections to a provider are not restored, so a rule or quantity link that names an offer or subscription of a
+provider cannot work yet. It arrives switched off, and its `metadata.held_by_import` keeps the state it had and the
+name of what it waits for. Nothing links it again by itself. After connecting the provider, the admin sets the offer
+or subscription again on the product or contract item. Until then no charge is held back because of it. Renewal rules
+arrive switched off too, because an active one sends reminders.
+
+These stay behind, and the review and the result name them with their number:
+
+- quantity links that take their quantity from a subscription, with their issues, and the log of the quantity
+  changes they made. The database takes no such link without its subscription. What was billed travels.
+- prices calculated from the costs of a connected provider, and what was published from them. The price itself is a
+  service price or a contract price, and travels.
+- costs entered by hand or from a file for an offer of a connected provider
+- issues that are still open. The checks run again here.
+- the costs and margins of an invoice that is not finalized. They are collected again when it is.
+- renewal rules for one connection, subscription or provider offer
+
+The result counts what was restored under **Marketplace pricing** and names the offers and subscriptions that rules
+wait for. Records that contradicted each other at the source are copied as they are and counted (`disagreements`): a
+published price that names another calculation than its own, or an invoice with another number of cost lines than it says.
+
+An installation without the marketplace record types, such as Community, imports everything else and names these records
+as not carried.
+
 Packages before 2.9 do not say which purchase brought the prepaid hours of a contract, and the database takes no such
 block without one. The import keeps the balance and adds a finished purchase with the block's own numbers.
 
 Packages before 2.10 have no record details and no tags. Such fields keep the default of this installation, and the
 review lists what the export left out. Export again with a current version to bring them. The same goes for contract
-templates and presets in packages before 2.11.
+templates and presets in packages before 2.11, and for marketplace pricing in packages before 2.12.
 
 There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
 
@@ -686,9 +717,9 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.11 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.12 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-A package older than 2.11 is checked against the tables and columns of its own version.
+A package older than 2.12 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
@@ -707,16 +738,16 @@ block transfer. Besides nonstandard recurring schedules, the writer declares eac
 
 - prices waiting in a price book import nobody finished. They stay behind for good: apply or discard the price book at
   the source, or import its file again at the destination
-- marketplace pricing policies with their assignments, decisions and publications, and the contract
-  quantity bindings, quantity applications and reconciliation issues that depend on them. They are planned for a later
-  minor (`uncarriedRecords.ts`).
+- marketplace pricing records that need a connected provider or are not finished: the list under
+  **Marketplace pricing (Enterprise)** above. Before the export, close open issues and finalize or delete draft invoices
+  that have marketplace items.
 - prices of a contract template in a second currency that match no amount of the template
 
 A 2.7 package can also declare the
 product catalog, documents linked to a product, materials, sales orders, layouts, purchasing and stock, and a 2.7 or 2.8
 package contract buckets, prepaid block schedules, usage totals, discounts, special tax rules, external tax and portal
-access to billing profiles, and any package before 2.11 contract templates and line presets: export again with a current
-version instead.
+access to billing profiles, any package before 2.11 contract templates and line presets, and any package before 2.12
+marketplace pricing: export again with a current version instead.
 
 The same holds for a column of a restored billing record that AMP has no field
 for: the worker log of the export names it. This is the online
@@ -730,8 +761,8 @@ For missing references or file bytes, repair the source and export again.
 **Data that stays at the source.** Some business records outside billing have no
 AMP entity: opportunities, project and ticket templates, recurring tickets,
 watchers, surveys, service requests, canned responses,
-asset assignments and check-outs, software licenses, marketplace
-renewal window rules, scheduled reports and others. Ticket comments and time
+asset assignments and check-outs, software licenses,
+scheduled reports and others. Ticket comments and time
 entries are restored, but not which time was logged with which comment. Some
 fields of restored records have none either, such as a client's automatic
 invoicing, the holder of an asset, or the ticket another one was merged into.
@@ -804,7 +835,7 @@ to. The destination's `workflow_tasks` and `workflow_task_history` stay empty, a
 a later export carries the evidence again.
 
 Require a completed job and a `transfer` report. Compare its identity counts
-and per-currency minor-unit totals with the original source. When the package holds stock or orders, `commerce` has their totals; `contractUsage` has those of buckets, prepaid hours, usage and discounts, and `contractTemplates` counts templates and presets. Review contract
+and per-currency minor-unit totals with the original source. When the package holds stock or orders, `commerce` has their totals; `contractUsage` has those of buckets, prepaid hours, usage and discounts, `contractTemplates` counts templates and presets, and `marketplacePricing` counts pricing rules and what they wait for. Review contract
 assignments, invoice charges, credit allocations and billable time. The
 worker compares mapped native records, references and stored file hashes.
 Paid is the signed sum of all payment rows, including refunds. Outstanding

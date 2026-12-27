@@ -11,7 +11,7 @@ Older packages stay readable, and what is not carried yet stays declared
 | 1, done | AMP 2.8 | `suppliers`, `stock`, `purchasing`, `sales_orders`, `materials`, `billing_layouts`, and the product catalog | |
 | 2, done | AMP 2.9 | `contract_pricing` (11 tables), `usage_totals` (3), `discounts` (3), `special_tax_rules` (3), `external_tax` (1), `billing_access` (2) | Part 1: services that are products |
 | 3, done | AMP 2.11 | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
-| 4 | next free minor, Enterprise | `marketplace_pricing` (12), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
+| 4, done | AMP 2.12, Enterprise | `marketplace_pricing` (11 of 12) with offers and costs that have no connection (2), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
 
 `price_list_drafts` (`catalog_price_book_staged_prices`) stays behind and stays declared: the prices belong to a price
 book import that is still open at the source, with its file, matches and reviewer.
@@ -83,15 +83,44 @@ invitations (part 4) and asset acceptance requests (part 5). The answers and dec
 2. `migration-sdk`: a row in the version gates of `validator.ts` and `builder.ts`.
 3. `jobs`: the mapping, the matching rules for rows a new tenant can already hold, a decision per table in
    `tenantImportFreshness.ts`, totals beside `reconcileCommerce.ts`, and what a package of the previous
-   minor may lack in `workspaceTransferPreflight.ts`.
+   minor may lack in `workspaceTransferPreflight.ts`. Tables that only Enterprise has also go into
+   `AMP_OPTIONAL_DOMAIN_TABLES`.
 4. Move the area from `BLOCKING_AREAS` to `RETIRED_AREAS`, so that older exports still read.
 5. Labels in every locale, the dictionary, and a database suite that compares every row.
 
-## Open for part 4
+## Open for the first marketplace provider
 
-- Policies, bindings and quantity links point at marketplace connections, offers and subject mappings, which
-  are made anew at the destination on purpose. Decide how a restored rule finds its connection. What cannot be
-  bound stays declared with that reason.
+No provider can be connected yet (`registry.ts` has none), so this could not be tested against a real one.
+
+- **Link held rules again.** An imported rule or quantity link that names a provider's offer or subscription is
+  `inactive`, with `metadata.held_by_import.waits_for`. The names in it are the unique key of
+  `marketplace_external_identities` without the connection. When a feed brings an offer or a subscription mapping with
+  these names, find the rules that wait for it.
+- **Switching them on.** `held_by_import.status_at_source` says whether the rule was active. Switch it on only after the
+  product's own checks for overlaps and billing holds, and remove the note. Until this exists, the admin sets the
+  offer or subscription again by hand, and the held row stays inactive.
+- **Links with `procured` or `assigned` quantity.** `marketplace_contract_bindings_subject_required_check` takes none
+  without a subject mapping, whatever its status. To hold them like the others, the check has to allow a row that is not
+  active. Then `marketplace_quantity_applications` and the issues of such links can travel too.
+- **The operator command refuses what is left out.** Every group of marketplace records that stays behind is declared like
+  billing data. That includes renewal rules for one connection, which were acceptable before 2.12. Decide which of them
+  an operator may accept, or a workspace with a provider cannot be moved by command.
+
+## Found while building part 4
+
+- Offers and costs from a price list have no connection. They were neither carried nor declared before. Costs entered for
+  an offer of a connected provider are declared now.
+- An active quantity link without cost evidence holds charges back from the invoice
+  (`evaluateContractItemBillingHoldPure`), so the import must never restore one switched on with its offer missing.
+- `marketplace_invoice_evidence_snapshot_segments` has no foreign keys, but takes no empty service, client, contract or
+  quantity link. A row whose record is gone names itself there, as revisions do since part 2 (`NAMES_ITSELF`).
+- The version stamps of draft invoice evidence are hashes of ids of the source, so finalizing would fail with them.
+- Every other missing table stops an import. `AMP_OPTIONAL_DOMAIN_TABLES` is the exception, and a part that adds an
+  Enterprise table has to put it there, or no Community installation can import a package of that minor.
+- One product can have one active rule. A matched product keeps the source's, like its prices.
+- `workspaceJsonWriters.test.ts` reads the code that writes the documents and finds keys that hold an identity. Four keys of
+  marketplace documents were found only that way.
+- The Citus suites build the Community tables only, so the new suite is not among them.
 
 ## Found while building part 1 of the areas outside billing
 
