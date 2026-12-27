@@ -291,7 +291,7 @@ const ServiceCategoriesSettings: React.FC = () => {
 
   return (
     <ListPage edge="shell">
-      {!isLoading && categories.length > 0 && (
+      {!isLoading && (categories.length > 0 || error) && (
         <PageHeaderActions>
           <ListPageActions
             id="service-categories"
