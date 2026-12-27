@@ -22,6 +22,20 @@ vi.mock('@/lib/db/db', async (importOriginal) => {
   };
 });
 
+const quoteRules = vi.hoisted(() => ({
+  forTenant: new Map<string, (action: string, apiKeyId?: string | null) => unknown[]>(),
+}));
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>();
+  return {
+    ...actual,
+    resolveBundleNarrowingRulesForEvaluation: async (...args: Parameters<typeof actual.resolveBundleNarrowingRulesForEvaluation>) => {
+      const rule = quoteRules.forTenant.get(args[1].subject.tenant);
+      return rule ? rule(args[1].resource.action, args[1].subject.apiKeyId) : actual.resolveBundleNarrowingRulesForEvaluation(...args);
+    },
+  };
+});
+
 const { ApiQuoteController } = await import('@/lib/api/controllers/ApiQuoteController');
 
 let db: Knex;
@@ -37,6 +51,9 @@ function tenantRows() {
 }
 
 async function cleanupTenant(tenantId: string): Promise<void> {
+  quoteRules.forTenant.delete(tenantId);
+  await tenantTable(tenantId, 'tenant_settings').del();
+  await tenantTable(tenantId, 'quote_access_links').del();
   await tenantTable(tenantId, 'quote_activities').del();
   await tenantTable(tenantId, 'quote_items').del();
   await tenantTable(tenantId, 'quotes').del();
@@ -150,7 +167,7 @@ async function createFixture(): Promise<Fixture> {
   };
 }
 
-function controllerFor(fixture: Fixture) {
+function controllerFor(fixture: Fixture, apiKeyId = uuidv4()) {
   const controller = new ApiQuoteController();
   // API-key validation is not under test; stub it to hand back the request with a context.
   vi.spyOn(controller as any, 'authenticate').mockImplementation(async (req: any) => {
@@ -158,7 +175,7 @@ function controllerFor(fixture: Fixture) {
       tenant: fixture.tenantId,
       userId: fixture.userId,
       user: fixture.user,
-      apiKeyId: uuidv4(),
+      apiKeyId,
     };
     return req;
   });
@@ -532,6 +549,115 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
       expect(body.error.details.dependencies.map((dependency: any) => dependency.type)).toContain('quote_state');
       expect(body.error.details.alternatives.map((alternative: any) => alternative.action)).toContain('archive');
       expect(await quoteRow(fixture, quoteId)).toBeTruthy();
+    });
+  });
+
+  describe('quote security admission and projection', () => {
+    it('T012 enforces required approval on send and resend and publishes only once', async () => {
+      const fixture = await createFixture();
+      await tenantTable(fixture.tenantId, 'tenant_settings').insert({
+        tenant: fixture.tenantId, settings: { billing: { quotes: { approvalRequired: true } } },
+      });
+      const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Approval required' });
+      const id = payload.data.quote_id;
+      const controller = controllerFor(fixture);
+      const request = (action: string) => buildRequest(`/api/v1/quotes/${id}/${action}`, 'POST', {}, { id });
+      expect((await controller.send()(request('send'))).status).toBe(409);
+      expect((await controller.resend()(request('resend'))).status).toBe(409);
+      expect((await quoteRow(fixture, id)).status).toBe('draft');
+      await setQuoteStatus(fixture, id, 'approved');
+      expect((await controller.send()(request('send'))).status).toBe(200);
+      expect((await controller.send()(request('send'))).status).toBe(200);
+      expect((await controller.resend()(request('resend'))).status).toBe(200);
+      const activity = await tenantTable(fixture.tenantId, 'quote_activities').where({ quote_id: id, activity_type: 'status_changed' });
+      expect(activity).toHaveLength(1);
+      expect(activity[0].metadata).toMatchObject({ previous_status: 'approved', next_status: 'sent' });
+    });
+
+    it('T017 enforces record scope for update and delete even with a readable quote', async () => {
+      const fixture = await createFixture();
+      const item = { description: 'Labor', quantity: 1, unit_price: 500 };
+      const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Restricted', items: [item] });
+      const id = payload.data.quote_id;
+      const itemId = payload.data.quote_items[0].quote_item_id;
+      const apiKeyId = uuidv4();
+      const rules = vi.fn((action: string) => action === 'read' ? [] : [{
+        id: 'rule', resource: 'billing', action, templateKey: 'selected_clients',
+        selectedClientIds: [fixture.otherClientId],
+      }]);
+      quoteRules.forTenant.set(fixture.tenantId, rules);
+      const controller = controllerFor(fixture, apiKeyId);
+      const url = `/api/v1/quotes/${id}`;
+      expect((await controller.getById()(buildRequest(url, 'GET', undefined, { id }))).status).toBe(200);
+      expect((await controller.update()(buildRequest(url, 'PUT', { title: 'Changed' }, { id }))).status).toBe(403);
+      expect((await controller.delete()(buildRequest(url, 'DELETE', undefined, { id }))).status).toBe(403);
+      expect((await controller.addItem()(buildRequest(`${url}/items`, 'POST', item, { id }))).status).toBe(403);
+      expect((await controller.updateItem()(buildRequest(`${url}/items/${itemId}`, 'PUT', { unit_price: 1000 }, { id, itemId }))).status).toBe(403);
+      expect((await controller.deleteItem()(buildRequest(`${url}/items/${itemId}`, 'DELETE', undefined, { id, itemId }))).status).toBe(403);
+      expect((await controller.reorderItems()(buildRequest(`${url}/items/reorder`, 'PUT', { item_ids: [itemId] }, { id }))).status).toBe(403);
+      const post = (action: string, body = {}) => buildRequest(`${url}/${action}`, 'POST', body, { id });
+      expect((await controller.send()(post('send'))).status).toBe(403);
+      expect((await controller.cancel()(post('cancel'))).status).toBe(403);
+      expect((await controller.archive()(post('archive'))).status).toBe(403);
+      expect((await controller.submitForApproval()(post('submit'))).status).toBe(403);
+      expect((await controller.createRevision()(post('revision'))).status).toBe(403);
+      expect((await controller.convert()(post('convert', { conversion_type: 'contract' }))).status).toBe(403);
+      expect(rules).toHaveBeenCalledWith('update', apiKeyId);
+      expect(rules).toHaveBeenCalledWith('delete', apiKeyId);
+      expect(await quoteRow(fixture, id)).toMatchObject({ title: 'Restricted', status: 'draft' });
+    });
+
+    it('T005/T006 projects nested cost and applies the read policy after a client change', async () => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, {
+        client_id: fixture.clientId, title: 'Costed', internal_notes: 'private',
+        items: [{ description: 'Item', quantity: 1, unit_price: 2500, cost: 900, cost_currency: 'USD' }],
+      });
+      const id = payload.data.quote_id;
+      quoteRules.forTenant.set(fixture.tenantId, (action) => action !== 'read' ? [] : [{
+        id: 'rule', resource: 'billing', action, templateKey: 'selected_clients',
+        selectedClientIds: [fixture.clientId], redactedFields: ['internal_cost', 'margin', 'internal_notes'],
+      }]);
+      const controller = controllerFor(fixture);
+      const url = `/api/v1/quotes/${id}`;
+      const read = await controller.getById()(buildRequest(url, 'GET', undefined, { id }));
+      expect(read.status).toBe(200);
+      const data = (await read.json()).data;
+      expect(data).not.toHaveProperty('internal_notes');
+      expect(data.quote_items[0]).not.toHaveProperty('cost');
+      expect(data.quote_items[0]).not.toHaveProperty('cost_currency');
+      const update = await controller.update()(buildRequest(url, 'PUT', { client_id: fixture.otherClientId }, { id }));
+      expect(update.status).toBe(200);
+      expect((await update.json()).data).toBeNull();
+      expect((await quoteRow(fixture, id)).client_id).toBe(fixture.otherClientId);
+    });
+
+    it('T013 requires create for conversion while leaving preview readable', async () => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Conversion' });
+      const id = payload.data.quote_id;
+      await setQuoteStatus(fixture, id, 'accepted');
+      const create = await tenantTable(fixture.tenantId, 'permissions').where({ resource: 'billing', action: 'create' }).first();
+      await tenantTable(fixture.tenantId, 'role_permissions').where({ permission_id: create.permission_id }).del();
+      const controller = controllerFor(fixture);
+      const url = `/api/v1/quotes/${id}`;
+      expect((await controller.conversionPreview()(buildRequest(`${url}/conversion-preview`, 'GET', undefined, { id }))).status).toBe(200);
+      expect((await controller.convert()(buildRequest(`${url}/convert`, 'POST', { conversion_type: 'contract' }, { id }))).status).toBe(403);
+      expect((await quoteRow(fixture, id)).status).toBe('accepted');
+    });
+
+    it('T003 refuses to change a quote client while its items refer to the old client', async () => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, {
+        client_id: fixture.clientId, title: 'Located',
+        items: [{ description: 'Item', quantity: 1, unit_price: 2500, location_id: fixture.locationId }],
+      });
+      const id = payload.data.quote_id;
+      const update = await controllerFor(fixture).update()(
+        buildRequest(`/api/v1/quotes/${id}`, 'PUT', { client_id: fixture.otherClientId }, { id }),
+      );
+      expect(update.status).toBe(400);
+      expect((await quoteRow(fixture, id)).client_id).toBe(fixture.clientId);
     });
   });
 

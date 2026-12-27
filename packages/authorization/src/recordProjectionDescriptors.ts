@@ -441,10 +441,23 @@ export const TICKET_EXTERNAL_LINK_LOOKUP_SOURCE: RedactableRecordSource = {
   children: { link: TICKET_EXTERNAL_LINK_SOURCE },
 };
 
+const quoteSensitiveFields = {
+  cost: ids('internal_cost', 'billing.internal_cost', 'quotes.internal_cost', 'quote_items.internal_cost', 'margin'),
+  cost_currency: ids('internal_cost', 'billing.internal_cost', 'quotes.internal_cost', 'quote_items.internal_cost', 'margin'),
+  unit_price: ids('margin', 'billing.margin', 'quotes.margin', 'quote_items.margin'),
+  net_amount: ids('margin', 'billing.margin', 'quotes.margin', 'quote_items.margin'),
+  internal_cost: ids('cost', 'quote_items.cost', 'margin'),
+  margin: ids('margin_amount', 'margin_percent', 'margin_percentage', 'gross_margin', 'internal_cost'),
+  margin_amount: ids('margin', 'internal_cost'),
+  margin_percent: ids('margin', 'internal_cost'),
+  margin_percentage: ids('margin', 'internal_cost'),
+  gross_margin: ids('margin', 'internal_cost'),
+};
+
 export const QUOTE_LINE_RECORD_SOURCE: RedactableRecordSource = {
   resource: ['quote_items'],
   identifier: ids('quote_item_id', 'quote_items.quote_item_id'),
-  fields: {},
+  fields: quoteSensitiveFields,
   derived: {
     // Line endpoints repeat the parent quote's client label; keep its source policy after detaching the row.
     client_name: ids('quotes.client_name'),
@@ -526,7 +539,7 @@ export const QUOTE_ACTIVITY_SOURCE: RedactableRecordSource = {
 export const QUOTE_RECORD_SOURCE: RedactableRecordSource = {
   resource: ['quotes', 'billing'],
   identifier: QUOTE_IDENTITY_ALIASES,
-  fields: {},
+  fields: quoteSensitiveFields,
   derived: {
     client_name: ids('client_id', 'clients', 'clients.client_name'),
     contact_name: ids('contact_id', 'contacts'),
@@ -546,6 +559,7 @@ export const QUOTE_RECORD_SOURCE: RedactableRecordSource = {
     items: QUOTE_LINE_RECORD_SOURCE,
     quote_items: QUOTE_LINE_RECORD_SOURCE,
     activities: QUOTE_ACTIVITY_SOURCE,
+    quote_activities: QUOTE_ACTIVITY_SOURCE,
   },
 };
 
@@ -715,3 +729,45 @@ export function isRecordFieldReadable(
 }
 
 export * from './recordProjection';
+
+const QUOTE_RENDER_GROUP_SOURCE: RedactableRecordSource = {
+  resource: ['quote_items'],
+  identifier: [],
+  fields: {},
+  derived: {
+    subtotal: ids('total_price'),
+    tax: ids('tax_amount'),
+    total: ids('total_price', 'tax_amount'),
+    optional_subtotal: ids('total_price'),
+    optional_tax: ids('tax_amount'),
+    optional_total: ids('total_price', 'tax_amount'),
+  },
+  children: { items: QUOTE_LINE_RECORD_SOURCE, optional_items: QUOTE_LINE_RECORD_SOURCE },
+};
+
+/** Alternate item collections and groups in the document model share the source policy. */
+export const QUOTE_RENDER_RECORD_SOURCE: RedactableRecordSource = {
+  ...QUOTE_RECORD_SOURCE,
+  policySource: QUOTE_RECORD_SOURCE,
+  derived: {
+    ...QUOTE_RECORD_SOURCE.derived,
+    ...Object.fromEntries(['recurring', 'onetime', 'service', 'product'].flatMap((kind) => [
+      [`${kind}_subtotal`, ids('quote_items.total_price')],
+      [`${kind}_tax`, ids('quote_items.tax_amount')],
+      [`${kind}_total`, ids('quote_items.total_price', 'quote_items.tax_amount')],
+    ])),
+    terms_and_conditions_rich: ids('terms_and_conditions', 'terms_and_conditions_block'),
+  },
+  children: {
+    ...QUOTE_RECORD_SOURCE.children,
+    line_items: QUOTE_LINE_RECORD_SOURCE,
+    recurring_items: QUOTE_LINE_RECORD_SOURCE,
+    onetime_items: QUOTE_LINE_RECORD_SOURCE,
+    service_items: QUOTE_LINE_RECORD_SOURCE,
+    product_items: QUOTE_LINE_RECORD_SOURCE,
+    phases: QUOTE_RENDER_GROUP_SOURCE,
+    groups_by_location: QUOTE_RENDER_GROUP_SOURCE,
+    groups_by_cadence: QUOTE_RENDER_GROUP_SOURCE,
+    groups_by_cadence_with_optionals: QUOTE_RENDER_GROUP_SOURCE,
+  },
+};

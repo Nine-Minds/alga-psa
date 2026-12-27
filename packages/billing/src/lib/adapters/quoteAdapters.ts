@@ -201,9 +201,10 @@ const buildLocationGroups = (
 async function fetchQuoteItemLocations(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
+  clientId: string | null | undefined,
   locationIds: string[],
 ): Promise<QuoteViewModelLocation[]> {
-  if (locationIds.length === 0) return [];
+  if (!clientId || locationIds.length === 0) return [];
   const rows = await tenantDb(knexOrTrx, tenant).table('client_locations')
     .select(
       'location_id as id',
@@ -218,7 +219,7 @@ async function fetchQuoteItemLocations(
       'country_name',
       'region_code',
     )
-    .whereIn('location_id', locationIds);
+    .where({ client_id: clientId }).whereIn('location_id', locationIds);
 
   return rows.map((row: Record<string, unknown>) => {
     const base: QuoteViewModelLocation = {
@@ -721,7 +722,7 @@ export async function mapLoadedQuoteToViewModel(
       signerName: signer?.signerName,
       signerContactId: signer?.signerContactId,
     }),
-    fetchQuoteItemLocations(knexOrTrx, tenant, locationIds),
+    fetchQuoteItemLocations(knexOrTrx, tenant, quote.client_id, locationIds),
   ]);
 
   const locationsById = new Map<string, QuoteViewModelLocation>();

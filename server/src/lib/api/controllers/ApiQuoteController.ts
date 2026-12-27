@@ -30,17 +30,7 @@ import {
   type OrderedQuoteImportResult,
 } from '@alga-psa/billing/services';
 import type { IUserWithRoles } from '@alga-psa/types';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  isSelfApprovalAttempt,
-  isSelfApprovalBlocked,
-} from '@alga-psa/authorization/kernel';
-import { resolveAllowSelfApprovalFlag } from '@alga-psa/authorization/quoteSelfApproval';
-import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import {
   projectApiResourceRead,
   projectApiResourceReads,
@@ -53,10 +43,8 @@ import {
   QUOTE_LINE_RECORD_SOURCE,
   QUOTE_RECORD_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
-import { buildQuoteRecordContext } from './recordContexts';
 import { buildProjectedPage } from '@alga-psa/authorization/pagination';
 import {
-  ConflictError,
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
@@ -107,11 +95,6 @@ export class ApiQuoteController extends ApiBaseController {
     if (!allowed) {
       throw new ForbiddenError('Permission denied: Cannot approve quote');
     }
-  }
-
-  // `approved_by` is the approver, NOT an assignee (see buildQuoteRecordContext); kept as a method for existing call sites.
-  private buildQuoteRecordContext(quote: Record<string, any>) {
-    return buildQuoteRecordContext(quote);
   }
 
   /** A quote-shaped result (mutation return value) redacted under the gate decision. Never served raw. */
@@ -167,88 +150,25 @@ export class ApiQuoteController extends ApiBaseController {
     return projection;
   }
 
-  /**
-   * Enforces the not-self-approver rules for an API approval and reports whether this
-   * approval is a permitted self-approval (sole approver, alga-2026-0002597) so the
-   * caller can write the audit activity.
-   */
-  private async assertQuoteApproveAllowed(
-    apiRequest: AuthenticatedApiRequest,
-    quote: Record<string, any>
-  ): Promise<{ selfApproved: boolean }> {
-    const knex = await getConnection(apiRequest.context.tenant);
-    const requestCache = new RequestLocalAuthorizationCache();
-    const subject = await resolveAuthorizationSubject(knex, {
-      tenant: apiRequest.context.tenant,
-      user: apiRequest.context.user,
-      apiKeyId: apiRequest.context.apiKeyId,
-      requestCache,
+  private async projectMutationResponse(
+    request: AuthenticatedApiRequest,
+    quote: Record<string, any>,
+  ) {
+    const context = request.context;
+    const knex = await getConnection(context.tenant);
+    if (!await hasApiContextPermission(context, 'billing', 'read', knex)) return null;
+    return projectApiResourceRead({
+      knex, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId,
+      kind: 'quote', record: quote,
     });
+  }
 
-    const kernel = createAuthorizationKernel({
-      builtinProvider: new BuiltinAuthorizationKernelProvider({
-        mutationGuards: [
-          (input) => {
-            // Shared decision (see packages/authorization selfApproval.ts).
-            if (isSelfApprovalBlocked(input)) {
-              return {
-                allowed: false,
-                reasons: [
-                  {
-                    stage: 'mutation' as const,
-                    sourceType: 'builtin' as const,
-                    code: 'billing_not_self_approver_denied',
-                    message: 'Approvers cannot approve their own quotes.',
-                  },
-                ],
-              };
-            }
-
-            return {
-              allowed: true,
-              reasons: [],
-            };
-          },
-        ],
-      }),
-      bundleProvider: new BundleAuthorizationKernelProvider({
-        resolveRules: (input) => resolveBundleNarrowingRulesForEvaluation(knex, input),
-      }),
-      rbacEvaluator: async () => true,
-    });
-
-    const record = this.buildQuoteRecordContext(quote);
-    // Allowed only when no OTHER active approver exists in the tenant. Computed here
-    // because the kernel/providers must not query the database.
-    const allowSelfApproval = await resolveAllowSelfApprovalFlag(
-      knex,
-      apiRequest.context.tenant,
-      subject.userId,
-      record.ownerUserId
-    );
-    const mutationInput = {
-      knex,
-      subject,
-      resource: {
-        type: 'billing',
-        action: 'approve',
-        id: quote.quote_id,
-      },
-      record,
-      mutation: {
-        kind: 'approve',
-        record,
-        allowSelfApproval,
-      },
-      requestCache,
-    };
-    const decision = await kernel.authorizeMutation(mutationInput);
-
-    if (!decision.allowed) {
-      throw new ForbiddenError('Permission denied: Cannot approve your own quote');
-    }
-
-    return { selfApproved: isSelfApprovalAttempt(mutationInput) };
+  private async projectItemMutationResponse(
+    request: AuthenticatedApiRequest, id: string, items: Record<string, any>[],
+  ) {
+    const quote = await this.quoteService.getById(id, request.context);
+    const gate = quote && await this.projectMutationResponse(request, quote);
+    return gate ? this.serializeQuoteItems(gate, items) : null;
   }
 
   /**
@@ -317,18 +237,7 @@ export class ApiQuoteController extends ApiBaseController {
 
           const created = await this.quoteService.create(data, apiRequest.context);
 
-          // The created quote goes out through the same read projection as getById, so a
-          // creator whose read decision redacts fields (or the identifier) does not get
-          // them back from POST. The quote exists either way, so a suppressed answer is
-          // 201 with null data, as addItem does, never a 404 that invites a retry.
-          const projection = await projectApiResourceRead({
-            knex: await getConnection(apiRequest.context.tenant),
-            tenant: apiRequest.context.tenant,
-            user: apiRequest.context.user,
-            apiKeyId: apiRequest.context.apiKeyId,
-            kind: 'quote',
-            record: created as Record<string, any>,
-          });
+          const projection = await this.projectMutationResponse(apiRequest, created);
 
           return createSuccessResponse(projection, 201, undefined, apiRequest);
         });
@@ -444,8 +353,6 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
 
           const data = this.options.updateSchema
             ? await this.validateData(apiRequest, this.options.updateSchema)
@@ -456,7 +363,7 @@ export class ApiQuoteController extends ApiBaseController {
             throw new NotFoundError(`${this.options.resource} not found`);
           }
 
-          return createSuccessResponse(this.serializeQuote(gate, updated));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, updated));
         });
       } catch (error) {
         return handleApiError(error);
@@ -473,8 +380,6 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          await this.assertQuoteReadAllowed(apiRequest, id, knex);
 
           const resource = await this.service.getById(id, apiRequest.context);
           if (!resource) {
@@ -524,14 +429,12 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
           const body = await req.json();
           const data = createQuoteItemSchema.parse(body);
 
           const item = await this.quoteService.addItem(id, data, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuoteItems(gate, [item])[0] ?? null, 201);
+          return createSuccessResponse((await this.projectItemMutationResponse(apiRequest, id, [item]))?.[0] ?? null, 201);
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -551,8 +454,6 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const quoteId = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, quoteId, knex);
           const params = await (apiRequest as any).params;
           const itemId = params?.itemId;
 
@@ -565,7 +466,7 @@ export class ApiQuoteController extends ApiBaseController {
 
           const item = await this.quoteService.updateItem(quoteId, itemId, data, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuoteItems(gate, [item])[0] ?? null);
+          return createSuccessResponse((await this.projectItemMutationResponse(apiRequest, quoteId, [item]))?.[0] ?? null);
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -585,8 +486,6 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const quoteId = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          await this.assertQuoteReadAllowed(apiRequest, quoteId, knex);
           const params = await (apiRequest as any).params;
           const itemId = params?.itemId;
 
@@ -613,14 +512,12 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
           const body = await req.json();
           const data = reorderQuoteItemsSchema.parse(body);
 
           const items = await this.quoteService.reorderItems(id, data.item_ids, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuoteItems(gate, items));
+          return createSuccessResponse(await this.projectItemMutationResponse(apiRequest, id, items));
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -644,14 +541,12 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
           const body = await req.json().catch(() => ({}));
           const data = sendQuoteSchema.parse(body);
 
           const quote = await this.quoteService.send(id, data, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -671,14 +566,12 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
           const body = await req.json().catch(() => ({}));
           const data = sendQuoteSchema.parse(body);
 
-          const quote = await this.quoteService.send(id, data, apiRequest.context);
+          const quote = await this.quoteService.resend(id, data, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -698,12 +591,10 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
 
           const quote = await this.quoteService.sendReminder(id, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         return handleApiError(error);
@@ -720,12 +611,10 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
 
           const quote = await this.quoteService.submitForApproval(id, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         return handleApiError(error);
@@ -745,10 +634,8 @@ export class ApiQuoteController extends ApiBaseController {
         return await runWithTenant(apiRequest.context.tenant, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
           const quote = await this.quoteService.archive(id, apiRequest.context);
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         return handleApiError(error);
@@ -763,11 +650,9 @@ export class ApiQuoteController extends ApiBaseController {
         return await runWithTenant(apiRequest.context.tenant, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
           const data = cancelQuoteSchema.parse(await req.json().catch(() => ({})));
           const quote = await this.quoteService.cancel(id, data.reason, apiRequest.context);
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -787,23 +672,9 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkQuoteApprovePermission(apiRequest);
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          // The projection only gates access. Approval logic (status, owner for the self-approval guard) needs the
-          // unredacted row, which is never serialized.
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
-          const existingQuote = await this.quoteService.getById(id, apiRequest.context);
-          if (!existingQuote) {
-            throw new NotFoundError('Quote not found');
-          }
+          const quote = await this.quoteService.approve(id, apiRequest.context);
 
-          if (existingQuote.status !== 'pending_approval') {
-            throw new ConflictError('Only quotes pending approval can be approved');
-          }
-
-          const { selfApproved } = await this.assertQuoteApproveAllowed(apiRequest, existingQuote as Record<string, any>);
-          const quote = await this.quoteService.approve(id, apiRequest.context, { selfApproved });
-
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         return handleApiError(error);
@@ -820,23 +691,11 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkQuoteApprovePermission(apiRequest);
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
           const body = await this.readJsonBody(req);
           const data = approvalRequestChangesSchema.parse(body);
-          // Gate only; the status check needs the unredacted row, which is never serialized.
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
-          const existingQuote = await this.quoteService.getById(id, apiRequest.context);
-          if (!existingQuote) {
-            throw new NotFoundError('Quote not found');
-          }
-
-          if (existingQuote.status !== 'pending_approval') {
-            throw new ConflictError('Only quotes pending approval can be sent back for changes');
-          }
-
           const quote = await this.quoteService.requestChanges(id, data.reason, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuote(gate, quote));
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, quote));
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -882,17 +741,24 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          await this.assertQuoteReadAllowed(apiRequest, id, knex);
           // LEVERAGE: pattern api-json-body-400 — raw req.json() throws SyntaxError -> 500 on empty/bad bodies; readJsonBody() (added for request-changes) belongs in ApiBaseController.
           const body = await req.json();
           const data = convertQuoteSchema.parse(body);
-          // Same pair of permissions as the MSP action behind "Convert to sales order".
-          if (data.conversion_type === 'sales_order') await this.checkPermission(apiRequest, 'create');
 
           const result = await this.quoteService.convert(id, data, apiRequest.context);
 
-          return createSuccessResponse(result, 201);
+          const quote = await this.quoteService.getById(id, apiRequest.context);
+          const gate = quote && await this.projectMutationResponse(apiRequest, quote);
+          return createSuccessResponse(gate ? reprojectUnderDecision(gate, result, {
+            ...QUOTE_RECORD_SOURCE,
+            policySource: QUOTE_RECORD_SOURCE,
+            derived: {
+              contract_id: ['converted_contract_id'],
+              invoice_id: ['converted_invoice_id'],
+              sales_order_id: ['converted_sales_order_id'],
+              so_number: ['converted_sales_order_id', 'sales_order_id'],
+            },
+          }) : null, 201);
         });
       } catch (error) {
         if (error instanceof ZodError) {
@@ -1026,12 +892,10 @@ export class ApiQuoteController extends ApiBaseController {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context.tenant);
-          const gate = await this.assertQuoteReadAllowed(apiRequest, id, knex);
 
           const revision = await this.quoteService.createRevision(id, apiRequest.context);
 
-          return createSuccessResponse(this.serializeQuote(gate, revision), 201);
+          return createSuccessResponse(await this.projectMutationResponse(apiRequest, revision), 201);
         });
       } catch (error) {
         return handleApiError(error);

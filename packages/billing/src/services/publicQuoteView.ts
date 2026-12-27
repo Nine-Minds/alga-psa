@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IQuote, IQuoteItem } from '@alga-psa/types';
+import { isQuoteExternallyViewable } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -143,17 +144,19 @@ export interface PublicQuoteContent {
   view: PublicQuoteView;
   /** Stored picture of each line that has one, by `publicRef`. Server only: never send the file ids to a browser. */
   imageFiles: ReadonlyMap<string, string>;
+  decisionContent?: 'snapshot' | 'legacy';
+  snapshotImages?: Record<string, string>;
 }
 
 /** Loads the quote the way the portal does (Quote.getById): the allow-listed view and its pictures. */
-export async function loadPublicQuoteContent(
+export async function loadLivePublicQuoteContent(
   knex: Knex | Knex.Transaction,
   tenant: string,
   quoteId: string,
+  loadedQuote?: IQuote,
 ): Promise<PublicQuoteContent | null> {
-  const quote = await Quote.getById(knex, tenant, quoteId);
-  // Templates and drafts are never client-facing (mirrors getAuthorizedClientQuote).
-  if (!quote || quote.is_template || quote.status === 'draft') {
+  const quote = loadedQuote ?? await Quote.getById(knex, tenant, quoteId);
+  if (!quote || !isQuoteExternallyViewable(quote)) {
     return null;
   }
 
@@ -191,6 +194,28 @@ export async function loadPublicQuoteContent(
   return { view, imageFiles };
 }
 
+export async function loadPublicQuoteContent(
+  knex: Knex | Knex.Transaction, tenant: string, quoteId: string,
+): Promise<PublicQuoteContent | null> {
+  let quote = await tenantDb(knex, tenant).table<IQuote>('quotes').where({ quote_id: quoteId }).first();
+  if (!quote || !isQuoteExternallyViewable(quote)) return null;
+  if (quote.status === 'sent') {
+    quote = await Quote.getById(knex, tenant, quoteId) ?? undefined;
+    if (!quote || !isQuoteExternallyViewable(quote)) return null;
+    if (quote.status === 'sent') return loadLivePublicQuoteContent(knex, tenant, quoteId, quote);
+  }
+  const { loadQuoteDecisionSnapshot } = await import('./quoteDecisionSnapshots');
+  const snapshot = await loadQuoteDecisionSnapshot(knex, tenant, quoteId);
+  if (snapshot.kind === 'legacy') {
+    const live = await loadLivePublicQuoteContent(knex, tenant, quoteId);
+    return live && { ...live, decisionContent: 'legacy' };
+  }
+  return {
+    view: snapshot.content.view, imageFiles: new Map(), snapshotImages: snapshot.content.images,
+    decisionContent: 'snapshot',
+  };
+}
+
 export async function loadPublicQuoteView(
   knex: Knex | Knex.Transaction,
   tenant: string,
@@ -205,7 +230,7 @@ export async function loadPublicQuoteImages(
   tenant: string,
   content: PublicQuoteContent,
 ): Promise<Record<string, string>> {
-  return embedQuoteImages(knex, tenant, content.imageFiles, 'small');
+  return content.snapshotImages ?? embedQuoteImages(knex, tenant, content.imageFiles, 'small');
 }
 
 /** Resolves opaque public item references inside the decision transaction only. */
@@ -224,7 +249,7 @@ export async function loadPublicQuoteItemReferenceMap(
  * first; any other non-plain object (Map, Set, class instance, ...) throws rather than
  * silently hashing as '{}', so a new column type can never be dropped from the signed content.
  */
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   if (value === undefined || value === null) return 'null';
   if (typeof value === 'object' && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
     return canonicalJson((value as { toJSON: () => unknown }).toJSON());

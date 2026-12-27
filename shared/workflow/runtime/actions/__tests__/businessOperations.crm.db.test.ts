@@ -489,6 +489,8 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
         });
       });
     },
+    hasPermissionByUserId: async (_trx: unknown, _tenant: string, _user: string, resource: string, action: string) =>
+      !runtimeState.deniedPermissions.has(`${resource}:${action}`),
     requirePermission: async (ctx: any, _tx: any, permission: { resource: string; action: string }) => {
       const key = `${permission.resource}:${permission.action}`;
       if (!runtimeState.deniedPermissions.has(key)) return;
@@ -1343,18 +1345,18 @@ describe('crm workflow runtime DB-backed action handlers', () => {
       displayOrder: 1,
     });
 
-    // Caller smuggles a forged catalog_description into the action input. The
-    // action schema strips it and the model never trusts caller data, so the
-    // resulting snapshots come from the template rows, not the caller.
-    const fromTemplate = await invokeAction('crm.create_quote_from_template', {
+    const input = {
       template_id: templateId,
       client_id: clientId,
       contact_id: contactId,
       title: 'Catalog Snapshot Quote',
       quote_date: new Date('2026-05-01').toISOString(),
       valid_until: new Date('2026-05-31').toISOString(),
-      catalog_description: 'CALLER FORGED SNAPSHOT',
-    } as Record<string, unknown>);
+    };
+    await expect(invokeAction('crm.create_quote_from_template', {
+      ...input, catalog_description: 'CALLER FORGED SNAPSHOT',
+    })).rejects.toThrow('Unrecognized key');
+    const fromTemplate = await invokeAction('crm.create_quote_from_template', input);
 
     const newQuoteId = fromTemplate.quote.quote_id as string;
     expect(newQuoteId).toBeTruthy();
@@ -2040,9 +2042,9 @@ describe('crm workflow runtime DB-backed action handlers', () => {
         input: { quote_id: quoteId },
       },
       {
-        actionId: 'crm.send_quote',
+        actionId: 'crm.find_quotes',
         denied: 'billing:read',
-        input: { quote_id: quoteId },
+        input: { on_empty: 'return_empty' },
       },
     ];
 
@@ -2051,6 +2053,14 @@ describe('crm workflow runtime DB-backed action handlers', () => {
       runtimeState.deniedPermissions.add(check.denied);
       await expect(invokeAction(check.actionId, check.input)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
     }
+
+    runtimeState.deniedPermissions.clear();
+    runtimeState.deniedPermissions.add('billing:read');
+    expect(await invokeAction('crm.send_quote', { quote_id: quoteId })).toMatchObject({
+      quote: null, new_status: null, recipients: [],
+    });
+    expect(await tenantTable(db, runtimeState.tenantId, 'quotes').where({ quote_id: quoteId }).first('status'))
+      .toEqual({ status: 'sent' });
 
     runtimeState.deniedPermissions.clear();
   });

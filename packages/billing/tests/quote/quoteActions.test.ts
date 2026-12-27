@@ -16,13 +16,14 @@ const convertQuoteMock = vi.fn();
 const currentUser = {
   id: USER_ID,
   user_id: USER_ID,
+  user_type: 'internal',
   tenant: TENANT_ID,
   roles: [],
 };
 
 const mockKnex: any = vi.fn();
 // Callable so authorization lookups can run table queries on the transaction.
-const mockTrx: any = Object.assign((table: string) => mockKnex(table), { scope: 'trx' });
+const mockTrx: any = Object.assign((table: string) => mockKnex(table), { scope: 'trx', commit: () => undefined });
 mockKnex.transaction = async (handler: (trx: typeof mockTrx) => Promise<unknown>) => handler(mockTrx);
 const createTenantKnex = vi.fn();
 const hasPermissionMock = vi.fn();
@@ -49,6 +50,7 @@ const emailTemplateLookups: Array<{ table: string; filter: any }> = [];
 // Locations the quote client owns, as returned by the `client_locations`
 // lookup. Create-from-template nulls any item location outside this set.
 let clientLocationRows: Array<{ location_id: string }> = [];
+let lockedQuote: Record<string, unknown> | null = null;
 
 const makeQuery = (result: any) => {
   const chain: any = {};
@@ -102,6 +104,16 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
       fn(currentUser, { tenant: TENANT_ID }, ...args),
 }));
 
+vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/subject')>()),
+  resolveAuthorizationSubject: async (_trx: unknown, { tenant, user }: any) => ({
+    tenant, userId: user.user_id, userType: user.user_type,
+  }),
+}));
+vi.mock('@alga-psa/authorization/bundles/service', () => ({
+  resolveBundleNarrowingRulesForEvaluation: async () => [],
+}));
+
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => hasPermissionMock(...args),
 }));
@@ -134,7 +146,10 @@ vi.mock('../../src/lib/quoteApprovalSettings', async (importOriginal) => {
 });
 
 vi.mock('../../src/services/quoteAccessLinks', () => ({
-  mint: (...args: any[]) => mintLinkMock(...args),
+  replaceLiveQuoteAccessLink: async (_conn: any, tenant: string, input: any) => {
+    await revokeLinkMock(mockTrx, tenant, { quoteId: input.quote.quote_id, recipientEmail: input.recipient.email }, 'superseded');
+    return mintLinkMock(mockTrx, tenant, input);
+  },
   revoke: (...args: any[]) => revokeLinkMock(...args),
 }));
 
@@ -266,7 +281,20 @@ describe('quoteActions', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    lockedQuote = null;
     mockKnex.mockImplementation((table: string) => {
+      if (table === 'quotes') {
+        const chain: any = makeQuery(null);
+        chain.where = ({ quote_id }: { quote_id: string }) => {
+          chain.first = async () => {
+            lockedQuote = await Quote.getById(mockTrx, TENANT_ID, quote_id);
+            return lockedQuote;
+          };
+          return chain;
+        };
+        chain.forUpdate = () => chain;
+        return chain;
+      }
       if (table === 'tenants') {
         return makeQuery({ client_name: 'Acme MSP' });
       }
@@ -320,7 +348,7 @@ describe('quoteActions', () => {
     mintLinkMock.mockReset();
     revokeLinkMock.mockReset();
     vi.spyOn(Quote, 'create').mockResolvedValue({ quote_id: QUOTE_ID } as any);
-    vi.spyOn(Quote, 'update').mockResolvedValue({ quote_id: QUOTE_ID } as any);
+    vi.spyOn(Quote, 'update').mockImplementation(async (_trx, _tenant, id, patch) => ({ ...lockedQuote, ...patch, quote_id: id }) as any);
     vi.spyOn(Quote, 'getById').mockResolvedValue({ quote_id: QUOTE_ID, quote_number: 'Q-0001' } as any);
     vi.spyOn(Quote, 'listByTenant').mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 25, totalPages: 1 } as any);
     vi.spyOn(Quote, 'delete').mockResolvedValue(undefined as any);
@@ -384,7 +412,7 @@ describe('quoteActions', () => {
     const result = await createQuote(baseQuoteInput as any);
 
     expect(Quote.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({
         title: baseQuoteInput.title,
@@ -414,7 +442,7 @@ describe('quoteActions', () => {
     withCurrency('EUR', 'AUD');
     await createQuote(withoutCurrency as any);
     expect(Quote.create).toHaveBeenLastCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ currency_code: 'EUR' })
     );
@@ -422,7 +450,7 @@ describe('quoteActions', () => {
     withCurrency(null, 'AUD');
     await createQuote(withoutCurrency as any);
     expect(Quote.create).toHaveBeenLastCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ currency_code: 'AUD' })
     );
@@ -430,7 +458,7 @@ describe('quoteActions', () => {
     withCurrency(null, null);
     await createQuote(withoutCurrency as any);
     expect(Quote.create).toHaveBeenLastCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ currency_code: 'USD' })
     );
@@ -439,7 +467,7 @@ describe('quoteActions', () => {
     withCurrency('EUR', 'AUD');
     await createQuote({ ...baseQuoteInput, currency_code: 'GBP' } as any);
     expect(Quote.create).toHaveBeenLastCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ currency_code: 'GBP' })
     );
@@ -450,9 +478,7 @@ describe('quoteActions', () => {
 
     const { updateQuote } = await import('../../src/actions/quoteActions');
 
-    await expect(updateQuote(QUOTE_ID, { status: 'accepted' } as any)).rejects.toThrow(
-      'Invalid quote status transition from draft to accepted'
-    );
+    expect(await updateQuote(QUOTE_ID, { status: 'accepted' } as any)).toHaveProperty('actionError');
   });
 
   it('T045: deleteQuote rejects deletion of sent or accepted quotes', async () => {
@@ -484,7 +510,7 @@ describe('quoteActions', () => {
     const result = await addQuoteItem({ ...baseItemInput, service_id: SERVICE_ID } as any);
 
     expect(QuoteItem.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ service_id: SERVICE_ID, created_by: USER_ID })
     );
@@ -519,7 +545,7 @@ describe('quoteActions', () => {
     } as any);
 
     expect(QuoteItem.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ service_id: SERVICE_ID, unit_price: 2750 })
     );
@@ -534,7 +560,7 @@ describe('quoteActions', () => {
     } as any);
 
     expect(QuoteItem.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ is_optional: true })
     );
@@ -550,7 +576,7 @@ describe('quoteActions', () => {
     } as any);
 
     expect(QuoteItem.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ is_recurring: true, billing_frequency: 'monthly' })
     );
@@ -573,7 +599,7 @@ describe('quoteActions', () => {
     } as any);
 
     expect(Quote.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({ is_template: true })
     );
@@ -874,9 +900,7 @@ describe('quoteActions', () => {
 
     const { updateQuote } = await import('../../src/actions/quoteActions');
 
-    await expect(updateQuote(QUOTE_ID, { status: 'sent' } as any)).rejects.toThrow(
-      'Quote templates do not participate in status transitions'
-    );
+    expect(await updateQuote(QUOTE_ID, { status: 'sent' } as any)).toHaveProperty('actionError');
   });
 
 
@@ -895,7 +919,7 @@ describe('quoteActions', () => {
     const result = await submitQuoteForApproval(QUOTE_ID);
 
     expect(Quote.update).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       QUOTE_ID,
       expect.objectContaining({
@@ -922,7 +946,7 @@ describe('quoteActions', () => {
     const result = await approveQuote(QUOTE_ID, 'Looks good');
 
     expect(Quote.update).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       QUOTE_ID,
       expect.objectContaining({
@@ -931,7 +955,7 @@ describe('quoteActions', () => {
       })
     );
     expect(QuoteActivity.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({
         quote_id: QUOTE_ID,
@@ -959,7 +983,7 @@ describe('quoteActions', () => {
     const result = await requestQuoteApprovalChanges(QUOTE_ID, 'Please revise pricing');
 
     expect(Quote.update).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       QUOTE_ID,
       expect.objectContaining({
@@ -968,7 +992,7 @@ describe('quoteActions', () => {
       })
     );
     expect(QuoteActivity.create).toHaveBeenCalledWith(
-      mockKnex,
+      mockTrx,
       TENANT_ID,
       expect.objectContaining({
         quote_id: QUOTE_ID,
@@ -1039,7 +1063,7 @@ describe('quoteActions', () => {
     const { sendQuote } = await import('../../src/actions/quoteActions');
     const result = await sendQuote(QUOTE_ID, { email_addresses: ['client@example.com'] });
 
-    expect(approvalSettingsMock).toHaveBeenCalledWith(mockKnex, TENANT_ID);
+    expect(approvalSettingsMock).toHaveBeenCalledWith(mockTrx, TENANT_ID);
     expect(Quote.update).toHaveBeenCalledWith(
       mockTrx,
       TENANT_ID,
@@ -1338,7 +1362,7 @@ describe('quoteActions', () => {
       expect(locationOfCreatedItem('Onboarding')).toBe(OWNED_LOCATION_ID);
     });
 
-    it('T902b: honours the item override, remapping discount local ids and sanitizing locations', async () => {
+    it('T902b: honours the item override, remapping discount local ids and preserving the supplied location', async () => {
       clientLocationRows = [{ location_id: OWNED_LOCATION_ID }];
       stubTemplateLoad(templateQuote.quote_items);
       stubItemCreateWithSequentialIds(['new-site-a', 'new-site-b', 'new-discount']);
@@ -1361,7 +1385,7 @@ describe('quoteActions', () => {
             description: 'Site B monitoring',
             quantity: 2,
             unit_price: 1500,
-            location_id: FOREIGN_LOCATION_ID,
+            location_id: null,
           },
           {
             local_id: 'local-discount',
@@ -1436,7 +1460,7 @@ describe('quoteActions', () => {
     expect((discountCall![2] as any).is_selected).toBe(true);
   });
 
-  it('T089: sendQuote returns an action error for quotes not in draft or approved status', async () => {
+  it('T089: repeated send returns the sent quote without repeating delivery', async () => {
     vi.spyOn(Quote, 'getById')
       .mockResolvedValueOnce({
         quote_id: QUOTE_ID,
@@ -1453,9 +1477,11 @@ describe('quoteActions', () => {
 
     const { sendQuote } = await import('../../src/actions/quoteActions');
 
-    await expect(sendQuote(QUOTE_ID, { email_addresses: ['client@example.com'] })).resolves.toEqual({
-      actionError: 'Only draft or approved quotes can be sent',
+    await expect(sendQuote(QUOTE_ID, { email_addresses: ['client@example.com'] })).resolves.toMatchObject({
+      status: 'sent',
     });
+    expect(Quote.update).not.toHaveBeenCalled();
+    expect(sendEmailMock).not.toHaveBeenCalled();
   });
 
   it('T090: sendQuote generates PDF, sends email, and updates status to sent', async () => {

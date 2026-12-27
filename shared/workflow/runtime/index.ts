@@ -98,3 +98,5 @@ export {
   type WorkflowStepQuotaLimitSource,
   type WorkflowStepQuotaPeriodSource
 } from './services/workflowStepQuotaService';
+
+export { registerWorkflowQuotePublication } from './registries/workflowQuotePublication';

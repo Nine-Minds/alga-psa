@@ -465,7 +465,13 @@ describe('every copy carries the picture', () => {
     const lateImage = await attach(late, '#123456', { previews: false });
     const result = await importOrderedQuote({
       tenant: ref.tenant, actingUserId: staffId, knex: db,
-      authorizer: { hasPermission: async () => true, canUpdateTicket: async () => true, canUpdateProject: async () => true, canReadQuote: async () => true },
+      authorizer: {
+        hasPermission: async () => true, canUpdateTicket: async () => true, canUpdateProject: async () => true,
+        authorizeQuote: async () => ({
+          allowed: true, subject: { tenant: ref.tenant, userId: staffId, userType: 'internal', roleIds: [] },
+        }),
+        canReadQuote: async () => true,
+      },
     }, {
       source: { system: 'salesbuildr', external_quote_id: randomUUID(), external_number: 'X-1' },
       client_id: clientId, currency_code: 'USD', title: 'Ordered', accepted_at: '2026-12-10T15:00:00+00:00',
@@ -591,19 +597,24 @@ describe('what a client sees', () => {
     const { quoteId, lineId } = await quoteWithPicture();
     await send(quoteId);
     const shown = await computePublicQuoteFingerprint(db, ref.tenant, quoteId);
-    await quotes.updateQuoteItem(lineId, { image_choice: 'none' });
+    await expect(quotes.updateQuoteItem(lineId, { image_choice: 'none' })).resolves.toMatchObject({
+      actionError: 'Quote content can only be edited in draft status',
+    });
+    await t('quote_items').where({ quote_item_id: lineId }).update({
+      image_document_id: null, image_file_id: null, image_hidden: true,
+    });
     const plain = await computePublicQuoteFingerprint(db, ref.tenant, quoteId);
     expect(plain).not.toBe(shown);
     // The hash of the view alone is what every quote had before pictures existed.
     expect(plain).toBe(fingerprintPublicQuoteView((await loadPublicQuoteView(db, ref.tenant, quoteId))!));
   });
 
-  it('accepting stores a picture that a line added after sending was still waiting for', async () => {
+  it('accepting stores a late preview for a line on a historically sent quote', async () => {
     const { quoteId } = await quoteWithPicture();
-    await send(quoteId);
     const productId = await makeProduct();
     const late = await attach(productId, '#0f0f0f', { previews: false });
     const line = await addLine(quoteId, productId);
+    await t('quotes').where({ quote_id: quoteId }).update({ status: 'sent', sent_at: new Date().toISOString() });
     await inTenant(() => generatePreviews(late));
     const result = await decideQuote({ tenantId: ref.tenant, quoteId, action: 'accept', actor: { kind: 'msp_user', userId: staffId } });
     expect(result.status).toBe('decided');

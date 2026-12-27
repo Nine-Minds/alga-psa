@@ -5,10 +5,19 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(path.resolve(__dirname, 'quoteActions.ts'), 'utf8');
 
 describe('quote action authorization parity contracts', () => {
-  it('uses shared quote-read authorization helpers across read and mutation surfaces', () => {
+  it('T017 uses distinct read and mutation admission across the action surface', () => {
     expect(source).toContain('async function authorizeQuoteReadDecision(');
     expect(source).toContain('async function getAuthorizedQuoteForRead(');
-    expect(source).toContain('async function assertQuoteReadAllowedForMutation(');
+    expect(source).not.toContain('assertQuoteReadAllowedForMutation');
+    for (const name of ['updateQuote', 'deleteQuote', 'addQuoteItem', 'updateQuoteItem', 'removeQuoteItem', 'reorderQuoteItems',
+      'createQuoteRevision', 'markQuoteAccepted', 'convertQuoteToContract', 'convertQuoteToSalesOrder', 'convertQuoteToInvoice', 'convertQuoteToBoth']) {
+      const start = source.indexOf(`export const ${name} =`);
+      expect(start).toBeGreaterThanOrEqual(0);
+      const end = source.indexOf('\nexport ', start + 1);
+      const body = source.slice(start, end < 0 ? undefined : end);
+      expect(body).toContain('assertAuthorizedQuoteMutation(');
+      expect(body).not.toContain('getAuthorizedQuoteForRead(');
+    }
 
     expect(source).toContain('export const updateQuote = withAuth(async (');
     expect(source).toContain("'Permission denied: Cannot update quote'");

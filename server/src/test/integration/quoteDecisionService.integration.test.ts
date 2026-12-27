@@ -26,6 +26,18 @@ vi.mock('@alga-psa/core/secrets', () => ({
   },
 }));
 
+const actionBundleRules = vi.hoisted(() => new Map<string, (action: string, recordId?: string | null, resource?: string) => unknown[]>());
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>();
+  return {
+    ...actual,
+    resolveBundleNarrowingRulesForEvaluation: async (...args: Parameters<typeof actual.resolveBundleNarrowingRulesForEvaluation>) => {
+      const rule = actionBundleRules.get(args[1].subject.tenant);
+      return rule ? rule(args[1].resource.action, args[1].record?.id, args[1].resource.type) : actual.resolveBundleNarrowingRulesForEvaluation(...args);
+    },
+  };
+});
+
 const onQuoteAcceptedSpy = vi.fn();
 vi.mock('@alga-psa/opportunities/lib/quoteLifecycleHooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/opportunities/lib/quoteLifecycleHooks')>();
@@ -75,9 +87,16 @@ const tenantRows = () =>
   tenantDb(db, '__test_tenant_fixture__').unscoped('tenants', 'test fixture creates and removes tenant rows');
 
 async function cleanupTenant(tenantId: string) {
+  actionBundleRules.delete(tenantId);
+  const opportunities = await tt(tenantId, 'opportunities').pluck('opportunity_id');
+  if (opportunities.length) {
+    await tt(tenantId, 'opportunity_evidence').del();
+    await tt(tenantId, 'quotes').update({ opportunity_id: null });
+    await tt(tenantId, 'opportunities').del();
+  }
   for (const table of [
-    'quote_decisions', 'quote_activities', 'quote_items', 'quotes', 'next_number', 'user_roles',
-    'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'clients', 'tenant_settings',
+    'quote_decisions', 'quote_activities', 'quote_access_links', 'quote_items', 'quotes', 'next_number', 'user_roles',
+    'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'client_locations', 'clients', 'tenant_settings',
   ]) {
     await tt(tenantId, table).del();
   }
@@ -381,38 +400,276 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(onQuoteAcceptedSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('updateQuote(status:accepted) routes through the service: one msp_marked row, hook once, patch fields applied; repeats and drafts are refused', async () => {
-    const { updateQuote } = await import('@alga-psa/billing/actions/quoteActions');
+  it('T001/T002 fails closed and uses one read decision per list row for totals and projection', async () => {
+    const { getQuote, listQuotes, updateQuote } = await import('@alga-psa/billing/actions/quoteActions');
     const tenantId = await createTenantFixture();
     const clientId = await addClient(tenantId);
-    const me = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
-    const { quoteId } = await addQuote(tenantId, clientId);
-    mockCurrentUser = me;
+    const otherClientId = await addClient(tenantId);
+    const { quoteId } = await addQuote(tenantId, clientId, 'draft');
+    await addQuote(tenantId, otherClientId, 'draft');
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ internal_notes: 'Private note' });
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    const fault = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      actionBundleRules.set(tenantId, () => { throw new Error('Quote rule lookup fault'); });
+      await expect(getQuote(quoteId)).rejects.toThrow('Quote authorization rules are unavailable');
+      await expect(listQuotes()).rejects.toThrow('Quote authorization rules are unavailable');
+      await expect(updateQuote(quoteId, { title: 'Denied change' })).rejects.toThrow('Quote authorization rules are unavailable');
+      expect((await quoteRow(tenantId, quoteId)).title).toBe('Decision fixture');
+    } finally {
+      fault.mockRestore();
+    }
+    const calls = vi.fn((action: string) => [{
+      id: 'portfolio', resource: 'billing', action, templateKey: 'selected_clients',
+      selectedClientIds: [clientId], redactedFields: ['internal_notes'],
+    }]);
+    actionBundleRules.set(tenantId, calls);
+    const page = await listQuotes();
+    expect(page.total).toBe(1);
+    expect(page.data.map((quote) => quote.quote_id)).toEqual([quoteId]);
+    expect(page.data[0]).not.toHaveProperty('internal_notes');
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
 
-    const result: any = await updateQuote(quoteId, { status: 'accepted', title: 'Renamed on accept' } as any);
+  it('T003/T004 validates action writes and ignores historically foreign render locations', async () => {
+    const { addQuoteItem, updateQuoteItem, getQuoteForRendering } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const otherClientId = await addClient(tenantId);
+    const { quoteId, required } = await addQuote(tenantId, clientId, 'draft');
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    const [local, foreign] = await tt(tenantId, 'client_locations').insert([
+      { tenant: tenantId, client_id: clientId, location_id: uuidv4(), city: 'Test city', country_code: 'US', country_name: 'United States', location_name: 'Visible office', address_line1: 'Local address' },
+      { tenant: tenantId, client_id: otherClientId, location_id: uuidv4(), city: 'Test city', country_code: 'US', country_name: 'United States', location_name: 'Private foreign office', address_line1: 'Private foreign address' },
+    ]).returning('location_id');
+    const input = { quote_id: quoteId, description: 'Line', quantity: 1, unit_price: 10 };
+    expect(await addQuoteItem({ ...input, location_id: foreign.location_id } as any)).toHaveProperty('actionError');
+    expect(await updateQuoteItem(required, { location_id: foreign.location_id })).toHaveProperty('actionError');
+    expect(await addQuoteItem({ ...input, location_id: local.location_id } as any)).toMatchObject({ location_id: local.location_id });
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ location_id: foreign.location_id });
+    const serialized = JSON.stringify(await getQuoteForRendering(quoteId));
+    expect(serialized).toContain('Local address');
+    expect(serialized).not.toContain('Private foreign');
+  });
 
-    expect(result.status).toBe('accepted');
-    expect(result.title).toBe('Renamed on accept');
-    const row = await quoteRow(tenantId, quoteId);
-    expect(row.accepted_by).toBe(me.user_id);
-    expect(row.accepted_at).toBeTruthy();
-    const rows = await decisions(tenantId, quoteId);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ decision: 'accepted', method: 'msp_marked', actor_user_id: me.user_id });
-    expect(onQuoteAcceptedSpy).toHaveBeenCalledTimes(1);
+  it('T008 preserves creation provenance and denies self approval with another active approver', async () => {
+    const { createQuote, approveQuote } = await import('@alga-psa/billing/actions/quoteActions');
+    const { Quote } = await import('@alga-psa/billing/models');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const actor = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create'], ['quotes', 'approve']] });
+    const other = await addUser(tenantId, { permissions: [['quotes', 'approve']] });
+    mockCurrentUser = actor;
+    const quote = await createQuote({ client_id: clientId, title: 'Own quote', quote_date: '2026-12-27', valid_until: '2027-01-01' } as any);
+    expect(quote.created_by).toBe(actor.user_id);
+    const { created_at } = await quoteRow(tenantId, quote.quote_id);
+    await Quote.update(db, tenantId, quote.quote_id, {
+      created_by: null, created_at: '2000-01-01T00:00:00.000Z', status: 'pending_approval',
+    });
+    expect(await quoteRow(tenantId, quote.quote_id)).toMatchObject({ created_by: actor.user_id, created_at });
+    expect(await approveQuote(quote.quote_id)).toHaveProperty('permissionError');
+    await tt(tenantId, 'users').where({ user_id: other.user_id }).update({ is_inactive: true });
+    expect(await approveQuote(quote.quote_id)).toMatchObject({ status: 'approved' });
+  });
 
-    await expect(updateQuote(quoteId, { status: 'accepted' } as any)).rejects.toThrow(
-      'Invalid quote status transition from accepted to accepted'
-    );
-    expect(await decisions(tenantId, quoteId)).toHaveLength(1);
-    expect(onQuoteAcceptedSpy).toHaveBeenCalledTimes(1);
+  it('T009 leaves one live review link after concurrent resend and reminder delivery', async () => {
+    const { resendQuote, sendQuote, sendQuoteReminder } = await import('@alga-psa/billing/actions/quoteActions');
+    const { PDFGenerationService } = await import('@alga-psa/billing/services');
+    const { TenantEmailService } = await import('@alga-psa/email');
+    const tenantId = await createTenantFixture();
+    const { quoteId } = await addQuote(tenantId, await addClient(tenantId), 'draft');
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    await tt(tenantId, 'tenant_settings').insert({
+      tenant: tenantId, settings: { billing: { quotes: { emailLinkReview: { enabled: true } } } },
+    });
+    vi.stubEnv('NEXTAUTH_URL', 'https://quote.example.test');
+    const pdf = vi.spyOn(PDFGenerationService.prototype, 'generatePDF').mockResolvedValue(Buffer.from('fixture PDF'));
+    const store = vi.spyOn(PDFGenerationService.prototype, 'generateAndStore').mockResolvedValue({
+      file_id: uuidv4(),
+    } as Awaited<ReturnType<PDFGenerationService['generateAndStore']>>);
+    const sendEmail = vi.fn().mockResolvedValue({ success: true });
+    const email = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as unknown as TenantEmailService);
+    try {
+      const recipient = 'buyer@example.test';
+      await sendQuote(quoteId, { email_addresses: [recipient] });
+      await Promise.all([
+        resendQuote(quoteId, { email_addresses: [recipient.toUpperCase()] }),
+        sendQuoteReminder(quoteId, { email_addresses: [recipient] }),
+      ]);
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+      const links = await tt(tenantId, 'quote_access_links').where({ quote_id: quoteId, recipient_email: recipient })
+        .select('revoked_at', 'revoked_reason');
+      expect(links).toHaveLength(3);
+      expect(links.filter(({ revoked_at }) => revoked_at == null)).toHaveLength(1);
+      expect(links.filter(({ revoked_reason }) => revoked_reason === 'superseded')).toHaveLength(2);
+    } finally {
+      pdf.mockRestore();
+      store.mockRestore();
+      email.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 
-    const draft = await addQuote(tenantId, clientId, 'draft');
-    await expect(updateQuote(draft.quoteId, { status: 'accepted' } as any)).rejects.toThrow(
-      'Invalid quote status transition from draft to accepted'
-    );
-    expect(await decisions(tenantId, draft.quoteId)).toHaveLength(0);
-    expect((await quoteRow(tenantId, draft.quoteId)).status).toBe('draft');
+  it('T011 rejects every decided or retired status in the item and header writers', async () => {
+    const { Quote, QuoteItem } = await import('@alga-psa/billing/models');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const { quoteId, required, optional } = await addQuote(tenantId, clientId, 'draft');
+    const writes = [
+      () => Quote.update(db, tenantId, quoteId, { title: 'Rewritten' }),
+      () => QuoteItem.create(db, tenantId, { quote_id: quoteId, description: 'Added', quantity: 1, unit_price: 10 } as any),
+      () => QuoteItem.update(db, tenantId, required, { unit_price: 10 }),
+      () => QuoteItem.delete(db, tenantId, required),
+      () => QuoteItem.reorder(db, tenantId, quoteId, [optional, required]),
+    ];
+    for (const status of ['accepted', 'converted', 'rejected', 'expired', 'cancelled', 'superseded', 'archived']) {
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ status });
+      for (const write of writes) await expect(write()).rejects.toThrow('Quote content can only be edited in draft status');
+    }
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ status: 'draft' });
+    const lock = await db.transaction();
+    try {
+      await lock('quotes').where({ tenant: tenantId, quote_id: quoteId }).forUpdate().first();
+      const competing = writes[2]().then(() => null, (error: Error) => error);
+      await lock('quotes').where({ tenant: tenantId, quote_id: quoteId }).update({ status: 'accepted' });
+      await lock.commit();
+      expect(await competing).toMatchObject({ message: 'Quote content can only be edited in draft status' });
+    } finally {
+      if (!lock.isCompleted()) await lock.rollback();
+    }
+  });
+
+  it('T014 refuses all MSP content actions for a Client Admin while allowing a portal decision', async () => {
+    const actions = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    const portalUser = await addUser(tenantId, {
+      permissions: [['billing', 'read'], ['billing', 'update'], ['billing', 'create'], ['billing', 'delete']],
+      userType: 'client', contactId,
+    });
+    mockCurrentUser = portalUser;
+    const { quoteId, required, optional } = await addQuote(tenantId, clientId, 'draft');
+    for (const status of ['draft', 'sent']) {
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ status });
+      expect(await actions.updateQuote(quoteId, { title: 'Forged title' })).toHaveProperty('permissionError');
+      expect(await actions.addQuoteItem({ quote_id: quoteId, description: 'Forged line', quantity: 1 } as any)).toHaveProperty('permissionError');
+      expect(await actions.updateQuoteItem(required, { unit_price: 1 })).toHaveProperty('permissionError');
+      expect(await actions.removeQuoteItem(required)).toHaveProperty('permissionError');
+      expect(await actions.reorderQuoteItems(quoteId, [optional, required])).toHaveProperty('permissionError');
+      expect(await actions.createQuoteRevision(quoteId)).toHaveProperty('permissionError');
+      expect(await actions.deleteQuote(quoteId)).toHaveProperty('permissionError');
+    }
+    expect(await decide({
+      tenantId, quoteId, actor: { kind: 'portal_user', userId: portalUser.user_id },
+      action: 'accept', selections: { selectedOptionalQuoteItemIds: [] },
+    })).toMatchObject({ status: 'decided' });
+    expect((await quoteRow(tenantId, quoteId)).title).toBe('Decision fixture');
+    expect(await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).first()).toMatchObject({ is_selected: false });
+  });
+
+  it('T015 checks both grants and client ownership and removes the previous accepted value and evidence', async () => {
+    const { changeQuoteOpportunity } = await import('@alga-psa/opportunities/lib/changeQuoteOpportunity');
+    const { createQuoteActionAuthorizer } = await import('@alga-psa/authorization/quoteActionAuthorization');
+    const { hasPermission } = await import('@alga-psa/authorization/rbac');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const otherClientId = await addClient(tenantId);
+    const actor = await addUser(tenantId, { permissions: [['billing', 'update'], ['opportunities', 'update']] });
+    const finance = await addUser(tenantId, { permissions: [['billing', 'update']] });
+    const { quoteId } = await addQuote(tenantId, clientId, 'accepted');
+    const ids = [uuidv4(), uuidv4(), uuidv4()];
+    await tt(tenantId, 'opportunities').insert(ids.map((id, index) => ({
+      tenant: tenantId, opportunity_id: id, opportunity_number: `O-${index}`,
+      client_id: index === 2 ? otherClientId : clientId, title: 'Deal', opportunity_type: 'new_logo',
+      owner_id: actor.user_id, created_by: actor.user_id, currency_code: 'USD', last_activity_at: new Date(),
+    })));
+    const link = (id: string, user = actor) => changeQuoteOpportunity(db, {
+      tenant: tenantId, quoteId, opportunityId: id, actorUserId: user.user_id,
+      authorize: async (trx, quote) => createQuoteActionAuthorizer(trx, {
+        tenant: tenantId, userId: user.user_id, userType: 'internal',
+        roleIds: user.roles.map(({ role_id }) => role_id),
+      }, (resource, action) => hasPermission(user, resource, action, trx))('link', quote),
+    });
+    await expect(link(ids[0], finance)).rejects.toThrow('Permission denied');
+    await expect(link(ids[2])).rejects.toThrow('same client');
+    await link(ids[0]);
+    expect(await tt(tenantId, 'opportunities').where({ opportunity_id: ids[0] }).first())
+      .toMatchObject({ values_locked_by_quote: true, nrr_cents: '20000' });
+    actionBundleRules.set(tenantId, (action, id, resource) =>
+      resource === 'opportunity' && action === 'update' && id === ids[0] ? [{
+        id: 'opportunity-scope', resource, action, templateKey: 'selected_clients',
+        selectedClientIds: [otherClientId], redactedFields: [],
+      }] : []);
+    await expect(link(ids[1])).rejects.toThrow('Cannot update quote opportunity');
+    expect(await quoteRow(tenantId, quoteId)).toMatchObject({ opportunity_id: ids[0] });
+    actionBundleRules.delete(tenantId);
+    await link(ids[1]);
+    expect(await tt(tenantId, 'opportunities').where({ opportunity_id: ids[0] }).first())
+      .toMatchObject({ values_locked_by_quote: false, nrr_cents: '0' });
+    expect(await tt(tenantId, 'opportunities').where({ opportunity_id: ids[1] }).first())
+      .toMatchObject({ values_locked_by_quote: true, nrr_cents: '20000' });
+    expect(await tt(tenantId, 'opportunity_evidence').where({ opportunity_id: ids[0], ref_id: quoteId }).whereNull('corrected_at'))
+      .toHaveLength(0);
+  });
+
+  it('T016 rejects a decision or provenance patch through generic update', async () => {
+    const { updateQuote, createQuote } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update'], ['billing', 'create']] });
+    const { quoteId } = await addQuote(tenantId, clientId, 'draft');
+    for (const patch of [
+      { status: 'approved' }, { status: 'sent' }, { status: 'accepted' },
+      { created_by: null }, { updated_by: uuidv4() }, { sent_at: new Date() },
+      { converted_invoice_id: uuidv4() }, { opportunity_id: uuidv4() },
+    ]) {
+      expect(await updateQuote(quoteId, patch as any)).toHaveProperty('actionError');
+    }
+    expect(await createQuote({
+      client_id: clientId, title: 'Forged', quote_date: '2026-12-27', valid_until: '2027-01-01',
+      created_by: uuidv4(), opportunity_id: uuidv4(),
+    } as any)).toHaveProperty('actionError');
+    expect((await quoteRow(tenantId, quoteId)).status).toBe('draft');
+    expect(await decisions(tenantId, quoteId)).toHaveLength(0);
+    expect(onQuoteAcceptedSpy).not.toHaveBeenCalled();
+  });
+
+  it('T010 retains decision content after changes to addresses and quote lines', async () => {
+    const { loadPublicQuoteContent, computePublicQuoteFingerprint, createPDFGenerationService } = await import('@alga-psa/billing/services');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const { quoteId, required } = await addQuote(tenantId, clientId);
+    const [location] = await tt(tenantId, 'client_locations').insert({
+      tenant: tenantId, client_id: clientId, location_id: uuidv4(), city: 'Test city', country_code: 'US', country_name: 'United States', location_name: 'Signing office', address_line1: 'Original address',
+    }).returning('location_id');
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ location_id: location.location_id });
+    const fingerprint = await computePublicQuoteFingerprint(db, tenantId, quoteId);
+    await tt(tenantId, 'client_locations').where({ location_id: location.location_id }).update({ address_line1: 'Corrected before signing' });
+    expect(await computePublicQuoteFingerprint(db, tenantId, quoteId)).not.toBe(fingerprint);
+    const actor = { kind: 'access_link', linkId: uuidv4(), email: 'signer@example.com' };
+    expect(await decide({
+      tenantId, quoteId, action: 'accept', actor, signer: { name: 'Snapshot Signer', email: actor.email },
+    })).toMatchObject({ status: 'decided' });
+    const [decision] = await decisions(tenantId, quoteId);
+    expect(decision.snapshot_id).toEqual(expect.any(String));
+    expect(decision.snapshot_hash).toMatch(/^[0-9a-f]{64}$/);
+    const original = await loadPublicQuoteContent(db, tenantId, quoteId);
+    expect(original?.decisionContent).toBe('snapshot');
+    expect(original?.view.locations[0].address_line1).toBe('Corrected before signing');
+    const pdf = createPDFGenerationService(tenantId);
+    // Capture the exact HTML handed to Chromium by the signed-PDF path.
+    vi.spyOn(pdf as any, 'generatePDFBuffer').mockImplementation(async (html) => Buffer.from(String(html)));
+    const originalPdfHtml = (await pdf.generatePDF({ quoteId, userId: '', publicQuote: true })).toString();
+    expect(originalPdfHtml.includes('Snapshot Signer')).toBe(true);
+    await tt(tenantId, 'client_locations').where({ location_id: location.location_id }).update({ address_line1: 'Moved after signing' });
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ tax: 99 });
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ description: 'Edited after signing' });
+    expect(await loadPublicQuoteContent(db, tenantId, quoteId)).toEqual(original);
+    const renderedPdfHtml = (await pdf.generatePDF({ quoteId, userId: '', publicQuote: true })).toString();
+    expect(renderedPdfHtml === originalPdfHtml).toBe(true);
+    expect(JSON.stringify(decision.snapshot_content.pdf)).toContain('Corrected before signing');
+    expect(JSON.stringify(decision.snapshot_content.pdf)).not.toContain('Moved after signing');
   });
 
   it('a second decide on a decided quote returns not_pending and writes nothing', async () => {

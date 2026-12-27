@@ -7,25 +7,17 @@ const readActionSource = () => readFileSync(path.resolve(__dirname, '../src/acti
 describe('billing quote authorization kernel contracts', () => {
   const source = readActionSource();
 
-  it('T022: keeps selected quote visibility + approval mutation guards on shared kernel with bundle narrowing', () => {
-    expect(source).toContain('export const getQuote = withAuth(async (');
-    expect(source).toContain('export const listQuotes = withAuth(async (');
-    expect(source).toContain('export const approveQuote = withAuth(async (');
-    expect(source).toContain("type: 'billing'");
-    expect(source).toContain("action: 'read'");
-    expect(source).toContain("action: 'approve'");
-    expect(source).toContain("code: 'billing_not_self_approver_denied'");
-    expect(source).toContain('bundleProvider: new BundleAuthorizationKernelProvider({');
-    expect(source).toContain('return await resolveBundleNarrowingRulesForEvaluation(knex, input);');
-    expect(source).toContain('const mutationDecision = await authorizationKernel.authorizeMutation(mutationInput);');
+  it('T018 uses the same action guard for reads and transaction-scoped lifecycle commands', () => {
+    expect(source).toContain('createQuoteActionAuthorizer');
+    expect(source).toContain('runQuoteLifecycleCommand(knex');
+    expect(source).toContain("authorize('read', quote)");
+    expect(source).toContain('authorize(action, quote)');
   });
 
-  it('T023: redacts configured fields on allowed quote records without changing base access decision', () => {
-    expect(source).toContain('function applyQuoteRedactions<T extends object>(value: T, redactedFields: string[]): T');
-    expect(source).toContain('return applyQuoteRedactions(quote, decision.redactedFields);');
-    expect(source).toContain('const redactedData = await Promise.all(');
-    expect(source).toContain('authorizedPage.data.map(async (quote) => {');
-    expect(source).toContain('return applyQuoteRedactions(quote, decision.redactedFields ?? []);');
+  it('T002 retains each successful list decision for serialization', () => {
+    expect(source).toContain('projections.set(quote, projected as IQuoteListItem)');
+    expect(source).toContain('authorizedPage.data.map((quote) => projections.get(quote)!)');
+    expect(source).not.toContain('authorizedPage.data.map(async (quote)');
     expect(source).toContain('total: authorizedPage.total,');
   });
 });

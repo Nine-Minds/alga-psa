@@ -37,7 +37,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
 
   const { resolved, reader } = request;
 
-  const { tenant, link, recipient, readOnly } = resolved;
+  const { tenant, link, recipient } = resolved;
   const knex = await getConnection(tenant);
 
   // Allow-listed projection: nothing MSP-only can reach the client bundle.
@@ -46,6 +46,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
     return <PublicQuoteOutcomeView outcome="unknown" />;
   }
   const { view } = content;
+  const decided = view.quote.status !== 'sent';
 
   // View telemetry: ok only, debounced per (link, minute). Never blocks the page.
   try {
@@ -65,8 +66,8 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
     loadPublicQuoteImages(knex, tenant, content),
   ]);
 
-  const status = view.quote.status;
-  const decidedNotice = readOnly
+  const status = resolved.quote.status;
+  const decidedNotice = decided
     ? status === 'rejected'
       ? 'declined'
       : status === 'converted'

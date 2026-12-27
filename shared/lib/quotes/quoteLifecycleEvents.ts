@@ -1,3 +1,4 @@
+import { QUOTE_LINK_REVOCATION_STATUSES } from './quoteStatusTransitions';
 import {
   CorePayloadSchemas,
   buildWorkflowPayload,
@@ -231,7 +232,7 @@ export function assertQuoteLifecycleTransition(
     return;
   if (
     !before.status ||
-    !QUOTE_ALLOWED_STATUS_TRANSITIONS[before.status].includes(to)
+    !QUOTE_ALLOWED_STATUS_TRANSITIONS[before.status]?.includes(to)
   ) {
     throw new Error(
       `Invalid quote status transition from ${before.status} to ${to}`
@@ -282,8 +283,13 @@ export async function recordQuoteLifecycleTransition(
       after.status ?? null,
       options
     );
-  if (!eventType || after.is_template) return;
+  if (after.is_template) return;
   const db = tenantDb(trx, tenant);
+  if (before.status !== after.status && QUOTE_LINK_REVOCATION_STATUSES.has(after.status ?? '')) {
+    await db.table('quote_access_links').where({ quote_id: after.quote_id }).whereNull('revoked_at')
+      .update({ revoked_at: trx.fn.now(), revoked_reason: after.status === 'superseded' ? 'superseded' : 'cancelled' });
+  }
+  if (!eventType) return;
   // Every way to send or accept a quote (screen, REST, workflow, ordered-quote import) passes here.
   if (eventType === 'QUOTE_SENT' || eventType === 'QUOTE_ACCEPTED') {
     await fixQuoteImages(trx, tenant, after.quote_id, activity.performed_by);

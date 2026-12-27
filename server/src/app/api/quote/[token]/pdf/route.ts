@@ -1,3 +1,4 @@
+import { isQuoteExternallyViewable } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
 import { NextRequest, NextResponse } from 'next/server';
 import { QuoteAccessLinks } from '@alga-psa/billing/services';
 import {
@@ -34,7 +35,7 @@ export async function GET(
     }
 
     const { tenant, quote } = resolved;
-    if (quote.is_template || quote.status === 'draft') {
+    if (!isQuoteExternallyViewable(quote)) {
       return failure(404);
     }
 
@@ -42,6 +43,7 @@ export async function GET(
     const pdfService = createPDFGenerationService(tenant);
     const buffer = await pdfService.generatePDF({
       quoteId: quote.quote_id,
+      publicQuote: true,
       // generatePDF renders in memory and files nothing; the id is only the
       // acting-user slot on the shared signature.
       userId: resolved.link.created_by ?? quote.created_by ?? '',

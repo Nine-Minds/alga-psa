@@ -1,3 +1,4 @@
+import { assertQuoteItemLocation, prepareQuoteHeaderPatch } from '@alga-psa/shared/lib/quotes/quoteContentWrites';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { quoteLineImageOf, resolveQuoteLineImage } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
@@ -7,10 +8,8 @@ import { SharedNumberingService } from '@shared/services/numberingService';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import QuoteItem from './quoteItem';
 import QuoteActivity from './quoteActivity';
-import { canTransitionQuoteStatus } from '../schemas/quoteSchemas';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { prepareQuoteTermsForDb } from '../lib/quoteTermsContent';
-import { revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
 import { releaseQuoteImageFiles } from '../services/quoteImageFiles';
 
 function formatDisplayQuoteNumber(quote: Pick<IQuote, 'quote_number' | 'quote_id' | 'version'>): string {
@@ -78,8 +77,6 @@ async function expireQuoteIfNeeded(
       return (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: candidate.quote_id }).first()) ?? null;
     }
 
-    // Same transaction as the status change: an expired quote must not stay reachable by link.
-    await revokeQuoteAccessLinks(trx, tenant, { quoteId: candidate.quote_id }, 'cancelled');
 
     const activity = await QuoteActivity.create(trx, tenant, {
       quote_id: candidate.quote_id,
@@ -90,7 +87,6 @@ async function expireQuoteIfNeeded(
     });
 
     await recordQuoteLifecycleTransition(trx, tenant, candidate, expiredQuote as IQuote, activity, { actor: { actorType: 'SYSTEM' } });
-    await revokeQuoteAccessLinks(trx, tenant, { quoteId: candidate.quote_id }, 'cancelled');
     return expiredQuote;
   });
 }
@@ -307,15 +303,11 @@ const Quote = {
     return withTransaction(knexOrTrx, async (trx) => {
       const existingQuote = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).forUpdate().first();
       if (!existingQuote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
+      updateData = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
       if (updateData.status) assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const [updatedQuote] = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId })
         .update({ ...prepareQuoteTermsForDb(updateData as Record<string, unknown>), updated_at: trx.fn.now() }).returning('*');
       const changed = updateData.status && updateData.status !== existingQuote.status;
-      // Cancelling/expiring a quote kills its access links in the same transaction.
-      // accepted/rejected deliberately do NOT revoke (the read-only view stays available).
-      if (changed && (updateData.status === 'cancelled' || updateData.status === 'expired')) {
-        await revokeQuoteAccessLinks(trx, tenant, { quoteId }, 'cancelled');
-      }
       const activity = await QuoteActivity.create(trx, tenant, {
         quote_id: quoteId, activity_type: changed ? 'status_changed' : 'updated',
         description: changed ? `Quote status changed from ${existingQuote.status} to ${updateData.status}` : 'Quote updated',
@@ -325,9 +317,6 @@ const Quote = {
       if (!updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
       const finalQuote = (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
-      if (changed && (finalQuote.status === 'cancelled' || finalQuote.status === 'expired')) {
-        await revokeQuoteAccessLinks(trx, tenant, { quoteId }, 'cancelled');
-      }
       return finalQuote;
     });
   },
@@ -354,10 +343,11 @@ const Quote = {
       if (!existingQuote || existingQuote.is_template || existingQuote.status !== expectedStatus) {
         return null;
       }
+      const patch = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
       assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const [updatedQuote] = await quoteTable<IQuote>(trx, tenant, 'quotes')
         .where({ quote_id: quoteId, status: expectedStatus })
-        .update({ ...prepareQuoteTermsForDb(updateData as Record<string, unknown>), updated_at: trx.fn.now() })
+        .update({ ...prepareQuoteTermsForDb(patch as Record<string, unknown>), updated_at: trx.fn.now() })
         .returning('*');
       if (!updatedQuote) return null;
       const activity = await QuoteActivity.create(trx, tenant, {
@@ -367,9 +357,6 @@ const Quote = {
         performed_by: updateData.updated_by ?? null,
         metadata: { previous_status: expectedStatus, next_status: updateData.status },
       });
-      if (updateData.status === 'cancelled' || updateData.status === 'expired') {
-        await revokeQuoteAccessLinks(trx, tenant, { quoteId }, 'cancelled');
-      }
       await recalculateQuoteFinancials(trx, tenant, quoteId);
       const finalQuote = (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
@@ -479,6 +466,7 @@ const Quote = {
       const sourceItems = sourceQuote.quote_items ?? [];
       const oldToNew = new Map<string, string>();
       const insertCopiedItem = async (item: IQuoteItem, appliesToItemId: string | null) => {
+        await assertQuoteItemLocation(trx, tenant, revisedQuote.client_id, item.location_id);
         const { quote_item_id: _quoteItemId, tenant: _itemTenant, created_at, updated_at, ...itemData } = item;
         const [created] = await quoteTable<IQuoteItem>(trx, tenant, 'quote_items')
           .insert({
@@ -486,6 +474,8 @@ const Quote = {
             ...itemData,
             ...(item.image_document_id || item.image_file_id ? await resolveQuoteLineImage(trx, tenant, { copyOf: quoteLineImageOf(item) }) : {}),
             quote_id: revisedQuote.quote_id,
+            created_by: performedBy ?? null,
+            updated_by: performedBy ?? null,
             applies_to_item_id: appliesToItemId,
           })
           .returning('quote_item_id');
@@ -510,7 +500,6 @@ const Quote = {
         await insertCopiedItem(item, remapped);
       }
 
-      await revokeQuoteAccessLinks(trx, tenant, { quoteId: sourceQuote.quote_id }, 'superseded');
 
       await transitionQuoteStatus(trx, tenant, sourceQuote.quote_id, 'superseded', {
         system: true, reason: `Quote superseded by version ${nextVersion}`,
@@ -519,7 +508,6 @@ const Quote = {
         details: { supersededByQuoteId: revisedQuote.quote_id, nextVersion },
         patch: { updated_by: performedBy ?? null },
     });
-      await revokeQuoteAccessLinks(trx, tenant, { quoteId: sourceQuote.quote_id }, 'superseded');
 
     await QuoteActivity.create(trx, tenant, {
       quote_id: revisedQuote.quote_id,

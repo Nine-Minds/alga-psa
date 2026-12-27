@@ -29,25 +29,20 @@ import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getQuoteApprovalWorkflowSettings as loadQuoteApprovalWorkflowSettings, setQuoteApprovalWorkflowRequired as persistQuoteApprovalWorkflowRequired, getQuoteEmailLinkReviewSettings as loadQuoteEmailLinkReviewSettings, setQuoteEmailLinkReviewSettings as persistQuoteEmailLinkReviewSettings, type QuoteApprovalWorkflowSettings, type QuoteEmailLinkReviewSettings, validateQuoteEmailLinkLifetimeHours } from '../lib/quoteApprovalSettings';
 import { buildQuoteReviewLink, canBuildQuoteReviewLink } from '../lib/quoteReviewLink';
-import { mint as mintQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
-import { createQuoteItemSchema, createQuoteSchema, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
+import { replaceLiveQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
+import { createQuoteItemSchema, createQuoteSchema, createQuoteSchemaInputFields, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
 import { buildQuoteConversionPreview, convertQuoteToDraftContract, convertQuoteToDraftContractAndInvoice, convertQuoteToDraftInvoice, convertQuoteToDraftSalesOrder, createPDFGenerationService } from '../services';
 import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingRepository';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  isSelfApprovalAttempt,
-  isSelfApprovalBlocked,
-  type AuthorizationRecord,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { SELF_APPROVAL_AUDIT_METADATA, allowSelfQuoteApproval, resolveAllowSelfApprovalFlag } from '@alga-psa/authorization/quoteSelfApproval';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
+import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_LINE_RECORD_SOURCE, QUOTE_CONVERSION_PREVIEW_SOURCE, QUOTE_RENDER_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
+import { SELF_APPROVAL_AUDIT_METADATA, allowSelfQuoteApproval } from '@alga-psa/authorization/quoteSelfApproval';
 import { buildAuthorizationAwarePage } from '@alga-psa/authorization/pagination';
 import { getQuotePdfFileName } from '../lib/quoteFileNames';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { assertQuoteDecisionCommand, lockQuoteCommand, runQuoteLifecycleCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
+import { changeQuoteOpportunity } from '@alga-psa/opportunities/lib/changeQuoteOpportunity';
 import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import { QUOTE_ACTIVITY_TYPES, buildApprovalChangesRequestedActivity } from '../lib/quoteActivityTypes';
 
@@ -130,7 +125,7 @@ interface SendQuoteInput {
 }
 
 const requireBillingCreatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'create')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'billing', 'create')) {
     return permissionError('Permission denied: Cannot create quotes', 'msp/quotes:errors.permissions.create');
   }
 
@@ -138,7 +133,7 @@ const requireBillingCreatePermission = async (user: unknown): Promise<ActionPerm
 };
 
 const requireBillingUpdatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'update')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'billing', 'update')) {
     return permissionError('Permission denied: Cannot update quotes', 'msp/quotes:errors.permissions.update');
   }
 
@@ -154,7 +149,7 @@ const requireBillingReadPermission = async (user: unknown): Promise<ActionPermis
 };
 
 const requireBillingDeletePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'delete')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'billing', 'delete')) {
     return permissionError('Permission denied: Cannot delete quotes', 'msp/quotes:errors.permissions.delete');
   }
 
@@ -162,6 +157,9 @@ const requireBillingDeletePermission = async (user: unknown): Promise<ActionPerm
 };
 
 const requireSettingsUpdatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type)) {
+    return permissionError('Permission denied: Cannot update quote approval settings', 'msp/quotes:errors.permissions.updateApprovalSettings');
+  }
   if (!await hasPermission(user as any, 'settings', 'update')) {
     return permissionError('Permission denied: Cannot update quote approval settings', 'msp/quotes:errors.permissions.updateApprovalSettings');
   }
@@ -170,7 +168,7 @@ const requireSettingsUpdatePermission = async (user: unknown): Promise<ActionPer
 };
 
 const requireQuoteApprovePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'quotes', 'approve')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'quotes', 'approve')) {
     return permissionError('Permission denied: Cannot approve quotes', 'msp/quotes:errors.permissions.approve');
   }
 
@@ -197,7 +195,12 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       return actionError('Quote not found. It may have been updated or deleted. Please refresh and try again.', 'msp/quotes:errors.quote.notFoundRefresh');
     }
 
+    if (error.message.startsWith('Invalid quote status transition from ')) return actionError(error.message);
     const expectedMessages = new Set([
+      'Quote content can only be edited in draft status',
+      'Quote item location_id must belong to the quote client',
+      'Quote template classification cannot be changed',
+      'Unlink the opportunity before changing the quote client',
       'Quote item updates cannot move items across quotes.',
       'Use createQuoteFromTemplate for business templates',
       'Quote is already a template',
@@ -282,129 +285,31 @@ type BillingAuthUser = {
   roles?: Array<{ role_id?: string } | string>;
 };
 
-function extractRoleIdsFromUser(user: BillingAuthUser): string[] {
-  if (!Array.isArray(user.roles)) {
-    return [];
-  }
-
-  return user.roles
-    .map((role) => {
-      if (typeof role === 'string') {
-        return role;
-      }
-      return typeof role?.role_id === 'string' ? role.role_id : null;
-    })
-    .filter((value): value is string => Boolean(value));
+async function quoteActionAuthorizer(knex: Knex | Knex.Transaction, tenant: string, user: BillingAuthUser) {
+  const requestCache = new RequestLocalAuthorizationCache();
+  const subject = await resolveAuthorizationSubject(knex, { tenant, user, requestCache });
+  return createQuoteActionAuthorizer(knex, subject, (resource, action) => hasPermission(user as any, resource, action, knex), requestCache);
 }
 
-// LEVERAGE: pattern authorization-subject-resolution — quote actions build their own subject; the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
-async function resolveAuthorizationSubjectForUser(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  user: BillingAuthUser
-): Promise<AuthorizationSubject> {
-  const db = tenantDb(knex, tenant);
-  let roleIds = extractRoleIdsFromUser(user);
-  if (roleIds.length === 0) {
-    try {
-      const roleRows = await db.table('user_roles')
-        .where({ user_id: user.user_id })
-        .select<{ role_id: string }[]>('role_id');
-      roleIds = roleRows.map((row) => row.role_id);
-    } catch {
-      roleIds = [];
-    }
-  }
-
-  const [teamRows, managedRows] = await Promise.all([
-    db.table('team_members').where({ user_id: user.user_id }).select<{ team_id: string }[]>('team_id').catch(() => []),
-    db.table('users').where({ reports_to: user.user_id }).select<{ user_id: string }[]>('user_id').catch(() => []),
-  ]);
-
-  return {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    roleIds,
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId: user.clientId ?? null,
-    portfolioClientIds: user.clientId ? [user.clientId] : [],
-  };
-}
-
-function toQuoteAuthorizationRecord(quote: Partial<IQuote>): AuthorizationRecord {
-  return {
-    id: quote.quote_id ?? null,
-    ownerUserId: quote.created_by ?? null,
-    clientId: quote.client_id ?? null,
-  };
-}
-
-function createQuoteAuthorizationKernel(knex: Knex | Knex.Transaction, includeApproveGuard = false) {
-  return createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider({
-      mutationGuards: includeApproveGuard
-        ? [
-            (input) => {
-              // Shared decision: denies self-approval unless the caller established the
-              // subject is the sole approver (mutation.allowSelfApproval).
-              if (isSelfApprovalBlocked(input)) {
-                return {
-                  allowed: false,
-                  reasons: [
-                    {
-                      stage: 'mutation' as const,
-                      sourceType: 'builtin' as const,
-                      code: 'billing_not_self_approver_denied',
-                      message: 'Approvers cannot approve their own quotes.',
-                    },
-                  ],
-                };
-              }
-
-              return {
-                allowed: true,
-                reasons: [],
-              };
-            },
-          ]
-        : [],
-    }),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(knex, input);
-        } catch {
-          return [];
-        }
-      },
-    }),
-    rbacEvaluator: async () => true,
+function runActionQuoteCommand(
+  knex: Knex, tenant: string, user: BillingAuthUser, quoteId: string,
+  command: Parameters<typeof runQuoteLifecycleCommand>[1]['command'],
+  recordEffects?: Parameters<typeof runQuoteLifecycleCommand>[1]['recordEffects'],
+) {
+  return runQuoteLifecycleCommand(knex, {
+    command, tenant, quoteId, actorUserId: getActorUserId(user), write: Quote.update,
+    authorize: async (trx, action, quote) => (await quoteActionAuthorizer(trx, tenant, user))(action, quote),
+    approvalRequired: async (trx) => (await loadQuoteApprovalWorkflowSettings(trx, tenant)).approvalRequired,
+    beforeTransition: command === 'send' ? (trx) => generatePendingQuoteImagePreviews(trx, tenant, quoteId) : undefined,
+    recordEffects,
   });
 }
 
 async function authorizeQuoteReadDecision(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  user: BillingAuthUser,
-  quote: Partial<IQuote>
+  knex: Knex | Knex.Transaction, tenant: string, user: BillingAuthUser, quote: Partial<IQuote>
 ) {
-  const subject = await resolveAuthorizationSubjectForUser(knex, tenant, user);
-  const authorizationKernel = createQuoteAuthorizationKernel(knex);
-  const decision = await authorizationKernel.authorizeResource({
-    subject,
-    resource: {
-      type: 'billing',
-      action: 'read',
-      id: quote.quote_id ?? null,
-    },
-    record: toQuoteAuthorizationRecord(quote),
-    requestCache: new RequestLocalAuthorizationCache(),
-    knex,
-  });
-
-  return { decision, subject, authorizationKernel };
+  const authorize = await quoteActionAuthorizer(knex, tenant, user);
+  return { decision: await authorize('read', quote) };
 }
 
 async function getAuthorizedQuoteForRead(
@@ -423,38 +328,65 @@ async function getAuthorizedQuoteForRead(
     return null;
   }
 
-  return applyQuoteRedactions(quote, decision.redactedFields);
+  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(quote, QUOTE_RECORD_SOURCE) as IQuote | null;
 }
 
-async function assertQuoteReadAllowedForMutation(
+async function assertAuthorizedQuoteMutation(
   knex: Knex | Knex.Transaction,
   tenant: string,
   user: BillingAuthUser,
   quoteId: string,
-  deniedMessage: string
+  deniedMessage: string,
+  action: Exclude<QuoteAction, 'read'> = 'update'
 ): Promise<IQuote> {
+  if ('commit' in knex) {
+    const { quote } = await lockQuoteCommand(knex as Knex.Transaction, tenant, quoteId, action, async (trx, name, record) => {
+      const authorize = await quoteActionAuthorizer(trx, tenant, user);
+      const decision = await authorize(name, record);
+      if (name === 'create' && decision.allowed && !(await authorize('read', record)).allowed) throw new Error(deniedMessage);
+      return decision;
+    });
+    return action === 'create' && !quote.quote_items ? (await Quote.getById(knex, tenant, quoteId))! : quote;
+  }
   const quote = await Quote.getById(knex, tenant, quoteId);
-  if (!quote) {
-    throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
-  }
-
-  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user, quote);
-  if (!decision.allowed) {
-    throw new Error(deniedMessage);
-  }
+  if (!quote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
+  const authorize = await quoteActionAuthorizer(knex, tenant, user);
+  if (!(await authorize(action, quote)).allowed) throw new Error(deniedMessage);
 
   return quote;
 }
 
-function applyQuoteRedactions<T extends object>(value: T, redactedFields: string[]): T {
-  if (redactedFields.length === 0) {
-    return value;
-  }
-  const redacted = { ...value } as Record<string, unknown>;
-  for (const field of redactedFields) {
-    delete redacted[field];
-  }
-  return redacted as T;
+function applyQuoteRedactions<T extends object>(value: T, redactedFields: readonly string[]): T {
+  return (createRecordProjectionPolicy(redactedFields, QUOTE_RECORD_SOURCE)
+    .project(value as Record<string, unknown>, QUOTE_RECORD_SOURCE) ?? {}) as T;
+}
+
+async function projectActionQuote(conn: Knex, tenant: string, user: BillingAuthUser, quote: IQuote): Promise<IQuote> {
+  const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
+  return decision.allowed ? applyQuoteRedactions(quote, decision.redactedFields) : {} as IQuote;
+}
+
+async function projectConversionResult<T extends { quote: IQuote }>(
+  conn: Knex, tenant: string, user: BillingAuthUser, result: T,
+): Promise<T> {
+  const quote = await projectActionQuote(conn, tenant, user, result.quote);
+  return quote.quote_id ? { ...result, quote } : {} as T;
+}
+
+async function projectActionItems(
+  conn: Knex, tenant: string, user: BillingAuthUser, quoteId: string, items: IQuoteItem[],
+): Promise<IQuoteItem[]> {
+  const quote = await Quote.getById(conn, tenant, quoteId);
+  if (!quote) return [];
+  const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
+  if (!decision.allowed) return [];
+  const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
+  if (!policy.project(quote, QUOTE_RECORD_SOURCE)) return [];
+  return items.flatMap((item) => {
+    const line = policy.project(item, QUOTE_LINE_RECORD_SOURCE);
+    return line ? [line as IQuoteItem] : [];
+  });
 }
 
 const QUOTE_DATE_FIELDS = [
@@ -764,14 +696,11 @@ const deliverQuoteEmails = async ({
         // mint and revoke nothing (earlier delivered links stay valid).
         reviewLinkState = 'not_rendered';
       } else if (hasPublicOrigin) {
-        const { link, token } = await withTransaction(knex, async (trx: Knex.Transaction) => {
-          await revokeQuoteAccessLinks(trx, tenant, { quoteId: quote.quote_id, recipientEmail: email }, 'superseded');
-          return await mintQuoteAccessLink(trx, tenant, {
-            quote,
-            recipient: { contactId, email },
-            createdBy: actorUserId ?? null,
-            lifetimeHours: linkSettings.linkLifetimeHours,
-          });
+        const { link, token } = await replaceLiveQuoteAccessLink(knex, tenant, {
+          quote,
+          recipient: { contactId, email },
+          createdBy: actorUserId ?? null,
+          lifetimeHours: linkSettings.linkLifetimeHours,
         });
         linkId = link.link_id;
         quoteReviewLink = (await buildQuoteReviewLink(tenant, token)) ?? undefined;
@@ -866,7 +795,7 @@ export type QuoteSendResult = IQuote & {
 };
 
 const withEmailDelivery = (quote: IQuote, delivery: QuoteEmailDelivery): QuoteSendResult => {
-  if (!delivery.perRecipient) {
+  if (!quote.quote_id || !delivery.perRecipient) {
     return quote;
   }
   return {
@@ -886,7 +815,24 @@ const describeQuoteEmailOutcome = (delivery: QuoteEmailDelivery, verb: string): 
   return failed.length > 0 ? `${verb} to ${sent.join(', ') || 'no recipients'}; failed for ${failed.join(', ')}` : `${verb} to ${sent.join(', ')}`;
 };
 
-export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteInput): Promise<IQuote | QuoteActionError> => {
+async function linkNewQuote(
+  trx: Knex.Transaction, tenant: string, user: BillingAuthUser, quoteId: string, opportunityId: string,
+) {
+  return changeQuoteOpportunity(trx, {
+    tenant, quoteId, opportunityId, actorUserId: user.user_id,
+    authorize: async (conn, quote) => (await quoteActionAuthorizer(conn, tenant, user))('link', quote),
+  });
+}
+
+export async function createQuote(input: CreateQuoteInput) {
+  return createQuoteWithAssociation(input);
+}
+
+export async function createQuoteForOpportunity(opportunityId: string, input: CreateQuoteInput) {
+  return createQuoteWithAssociation(input, opportunityId);
+}
+
+const createQuoteWithAssociation = withAuth(async (user, { tenant }, input: CreateQuoteInput, opportunityId?: string): Promise<IQuote | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   const denied = await requireBillingCreatePermission(user);
   if (denied) {
@@ -894,10 +840,7 @@ export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteI
   }
 
   const { knex } = await createTenantKnex();
-  const parsedInput = normalizeQuoteDates(createQuoteSchema.parse({
-    ...input,
-    created_by: input.created_by ?? getActorUserId(user),
-  }));
+  const parsedInput = normalizeQuoteDates(createQuoteSchema.parse(input));
 
   // DD-2/F-2: resolve currency when not explicitly provided. Precedence:
   // explicit input -> quote's client default -> tenant default
@@ -922,15 +865,25 @@ export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteI
     }
   }
 
-  const createdQuote = await Quote.create(knex, tenant, {
+  return withTransaction(knex, async (trx) => {
+  const authorize = await quoteActionAuthorizer(trx, tenant, user as BillingAuthUser);
+  const actor = getActorUserId(user);
+  if (!(await authorize('create', { ...parsedInput, created_by: actor })).allowed) {
+    throw new Error('Permission denied: Cannot create quotes');
+  }
+  const createdQuote = await Quote.create(trx, tenant, {
     ...parsedInput,
+    created_by: actor,
+    updated_by: actor,
     currency_code: currencyCode,
     subtotal: input.subtotal ?? 0,
     discount_total: input.discount_total ?? 0,
     tax: input.tax ?? 0,
     total_amount: input.total_amount ?? 0,
   } as any);
-  return await Quote.getById(knex, tenant, createdQuote.quote_id) as IQuote;
+  if (opportunityId) await linkNewQuote(trx, tenant, user as BillingAuthUser, createdQuote.quote_id, opportunityId);
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, createdQuote.quote_id))!);
+  });
   });
 });
 
@@ -947,56 +900,32 @@ export const updateQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  const parsedInput = normalizeQuoteDates(updateQuoteSchema.parse({
-    ...input,
-    updated_by: input.updated_by ?? getActorUserId(user),
-  }));
+  const parsedInput = normalizeQuoteDates(updateQuoteSchema.parse(input));
+  const updatedQuote = await Quote.update(trx, tenant, quoteId, { ...parsedInput, updated_by: getActorUserId(user) } as Partial<IQuote>);
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, updatedQuote);
+  });
+  });
+});
 
-  if (parsedInput.status === 'sent' || parsedInput.status === 'accepted') {
-    if (parsedInput.status === 'sent') await generatePendingQuoteImagePreviews(knex, tenant, quoteId);
-    const updatedQuote = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (parsedInput.status === 'accepted') {
-        // Acceptance always goes through the decision service (sent -> accepted only; see
-        // QUOTE_ALLOWED_STATUS_TRANSITIONS): one conditional UPDATE, one quote_decisions row,
-        // the hook exactly once. The service stamps accepted_at/accepted_by itself.
-        const { status: _status, accepted_at: _acceptedAt, accepted_by: _acceptedBy, ...rest } = parsedInput;
-        const result = await decideQuote({
-          tenantId: tenant,
-          quoteId,
-          action: 'accept',
-          actor: { kind: 'msp_user', userId: getActorUserId(user) },
-        }, trx);
-        if (result.status === 'not_found') {
-          throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
-        }
-        if (result.status !== 'decided') {
-          const current = result.status === 'not_pending' ? result.currentStatus : 'accepted';
-          throw new Error(`Invalid quote status transition from ${current} to accepted`);
-        }
-        const hasOtherFields = Object.keys(rest).some((key) => key !== 'updated_by' && (rest as Record<string, unknown>)[key] !== undefined);
-        return hasOtherFields
-          ? await Quote.update(trx, tenant, quoteId, rest as Partial<IQuote>)
-          : result.quote;
-      }
-      const lifecyclePatch = {
-        ...parsedInput,
-        ...(!parsedInput.sent_at ? { sent_at: new Date().toISOString() } : {}),
-      } as Partial<IQuote>;
-      const updated = await Quote.update(trx, tenant, quoteId, lifecyclePatch);
-      if (updated.status === 'sent') await onQuoteSent(trx, updated);
-      return updated;
-    });
-    return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
-  }
-  const updatedQuote = await Quote.update(knex, tenant, quoteId, parsedInput as Partial<IQuote>);
-  return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
+export const cancelQuote = withAuth(async (user, { tenant }, quoteId: string): Promise<IQuote | QuoteActionError> => {
+  return withQuoteActionErrors(async () => {
+    const { knex } = await createTenantKnex();
+    const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'cancel',
+      async (trx, before) => {
+        await QuoteActivity.create(trx, tenant, {
+          quote_id: quoteId, activity_type: QUOTE_ACTIVITY_TYPES.cancelled, description: 'Quote cancelled',
+          performed_by: getActorUserId(user), metadata: { previous_status: before.status },
+        });
+      });
+    return projectActionQuote(knex, tenant, user as BillingAuthUser, quote);
   });
 });
 
@@ -1011,8 +940,10 @@ export const getQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) return null;
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed) return null;
 
   // The signer's display name through the one shared resolver: the recorded
   // decision names a contact who signed through an emailed link (no users row,
@@ -1037,7 +968,8 @@ export const getQuote = withAuth(async (
 
   quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
 
-  return quote;
+  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(quote, QUOTE_RECORD_SOURCE) as IQuote | null;
 });
 
 /**
@@ -1055,13 +987,14 @@ export const getQuoteForRendering = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) return null;
-
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed) return null;
   const viewModel = await mapLoadedQuoteToViewModel(knex, tenant, quote);
-  // The layout can change while the preview is open, so the pictures do not depend on it.
-  if (viewModel) await attachQuoteLineImages(knex, tenant, viewModel);
-  return viewModel;
+  await attachQuoteLineImages(knex, tenant, viewModel);
+  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(viewModel as unknown as Record<string, unknown>, QUOTE_RENDER_RECORD_SOURCE) as unknown as QuoteViewModel | null;
 });
 
 export const listQuotes = withAuth(async (
@@ -1081,50 +1014,25 @@ export const listQuotes = withAuth(async (
       ? Math.min(Number(options.pageSize), 200)
       : 25;
 
-  const subject = await resolveAuthorizationSubjectForUser(knex, tenant, user as BillingAuthUser);
-  const authorizationKernel = createQuoteAuthorizationKernel(knex);
-  const requestCache = new RequestLocalAuthorizationCache();
+  const authorize = await quoteActionAuthorizer(knex, tenant, user as BillingAuthUser);
+  const projections = new WeakMap<IQuoteListItem, IQuoteListItem>();
   const authorizedPage = await buildAuthorizationAwarePage<IQuoteListItem>({
     page,
     limit: pageSize,
     fetchPage: (sourcePage, sourceLimit) =>
-      Quote.listByTenant(knex, tenant, {
-        ...options,
-        page: sourcePage,
-        pageSize: sourceLimit,
-      }),
+      Quote.listByTenant(knex, tenant, { ...options, page: sourcePage, pageSize: sourceLimit }),
     authorizeRecord: async (quote) => {
-      const decision = await authorizationKernel.authorizeResource({
-        subject,
-        resource: {
-          type: 'billing',
-          action: 'read',
-          id: quote.quote_id,
-        },
-        record: toQuoteAuthorizationRecord(quote as unknown as Partial<IQuote>),
-        requestCache,
-        knex,
-      });
-      return decision.allowed;
+      const decision = await authorize('read', quote);
+      if (!decision.allowed) return false;
+      const projected = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+        .project(quote, QUOTE_RECORD_SOURCE);
+      if (!projected) return false;
+      projections.set(quote, projected as IQuoteListItem);
+      return true;
     },
     scanLimit: Math.max(pageSize, 100),
   });
-  const redactedData = await Promise.all(
-    authorizedPage.data.map(async (quote) => {
-      const decision = await authorizationKernel.authorizeResource({
-        subject,
-        resource: {
-          type: 'billing',
-          action: 'read',
-          id: quote.quote_id,
-        },
-        record: toQuoteAuthorizationRecord(quote as unknown as Partial<IQuote>),
-        requestCache,
-        knex,
-      });
-      return applyQuoteRedactions(quote, decision.redactedFields ?? []);
-    })
-  );
+  const redactedData = authorizedPage.data.map((quote) => projections.get(quote)!);
 
   const clientIds = Array.from(
     new Set(redactedData.map((q) => q.client_id).filter((id): id is string => Boolean(id)))
@@ -1158,14 +1066,17 @@ export const deleteQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
-    'Permission denied: Cannot delete quote'
+    'Permission denied: Cannot delete quote',
+    'delete'
   );
-  return await Quote.delete(knex, tenant, quoteId);
+  return await Quote.delete(trx, tenant, quoteId);
+  });
   });
 });
 
@@ -1181,19 +1092,22 @@ export const addQuoteItem = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
   const parsedInput = createQuoteItemSchema.parse({
     ...input,
-    created_by: input.created_by ?? getActorUserId(user),
+    created_by: getActorUserId(user),
   });
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     parsedInput.quote_id,
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.create(knex, tenant, parsedInput as any);
+  const item = await QuoteItem.create(trx, tenant, parsedInput as any);
+  return (await projectActionItems(trx, tenant, user as BillingAuthUser, parsedInput.quote_id, [item]))[0] ?? {} as IQuoteItem;
+  });
   });
 });
 
@@ -1210,11 +1124,12 @@ export const updateQuoteItem = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
   const parsedInput = updateQuoteItemSchema.parse({
     ...input,
-    updated_by: input.updated_by ?? getActorUserId(user),
+    updated_by: getActorUserId(user),
   });
-  const quoteItem = await tenantDb(knex, tenant).table('quote_items')
+  const quoteItem = await tenantDb(trx, tenant).table('quote_items')
     .where({ quote_item_id: quoteItemId })
     .first<{ quote_id: string; quote_item_id: string }>('quote_id', 'quote_item_id');
   if (!quoteItem) {
@@ -1223,15 +1138,17 @@ export const updateQuoteItem = withAuth(async (
   if (typeof parsedInput.quote_id === 'string' && parsedInput.quote_id !== quoteItem.quote_id) {
     throw new Error('Quote item updates cannot move items across quotes.');
   }
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteItem.quote_id,
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.update(knex, tenant, quoteItemId, parsedInput);
+  const item = await QuoteItem.update(trx, tenant, quoteItemId, parsedInput);
+  return (await projectActionItems(trx, tenant, user as BillingAuthUser, quoteItem.quote_id, [item]))[0] ?? {} as IQuoteItem;
+  });
   });
 });
 
@@ -1247,20 +1164,22 @@ export const removeQuoteItem = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quoteItem = await tenantDb(knex, tenant).table('quote_items')
+  return withTransaction(knex, async (trx) => {
+  const quoteItem = await tenantDb(trx, tenant).table('quote_items')
     .where({ quote_item_id: quoteItemId })
     .first<{ quote_id: string; quote_item_id: string }>('quote_id', 'quote_item_id');
   if (!quoteItem) {
     throw new Error(`Quote item ${quoteItemId} not found in tenant ${tenant}`);
   }
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteItem.quote_id,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.delete(knex, tenant, quoteItemId);
+  return await QuoteItem.delete(trx, tenant, quoteItemId);
+  });
   });
 });
 
@@ -1277,14 +1196,17 @@ export const reorderQuoteItems = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  const items = await QuoteItem.reorder(trx, tenant, quoteId, orderedQuoteItemIds);
+  return projectActionItems(trx, tenant, user as BillingAuthUser, quoteId, items);
+  });
   });
 });
 
@@ -1455,13 +1377,28 @@ async function createDraftItemsOnQuote(
   }
 }
 
-export const createQuoteFromTemplate = withAuth(async (
+export async function createQuoteFromTemplate(templateQuoteId: string, input: CreateQuoteFromTemplateInput) {
+  return createQuoteFromTemplateWithAssociation(templateQuoteId, input);
+}
+
+export async function createQuoteFromTemplateForOpportunity(
+  opportunityId: string, templateQuoteId: string, input: CreateQuoteFromTemplateInput,
+) {
+  return createQuoteFromTemplateWithAssociation(templateQuoteId, input, opportunityId);
+}
+
+const createQuoteFromTemplateWithAssociation = withAuth(async (
   user,
   { tenant },
   templateQuoteId: string,
-  input: CreateQuoteFromTemplateInput
+  input: CreateQuoteFromTemplateInput,
+  opportunityId?: string
 ): Promise<IQuote | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
+  const allowedFields = createQuoteSchemaInputFields();
+  for (const field of Object.keys(input)) {
+    if (field !== 'items' && !allowedFields.has(field)) return actionError('Invalid quote creation field');
+  }
   const denied = await requireBillingCreatePermission(user);
   if (denied) {
     return denied;
@@ -1475,12 +1412,13 @@ export const createQuoteFromTemplate = withAuth(async (
   }
 
   return await withTransaction(knex, async (trx) => {
-    const template = await assertQuoteReadAllowedForMutation(
+    const template = await assertAuthorizedQuoteMutation(
       trx,
       tenant,
       user as BillingAuthUser,
       templateQuoteId,
-      'Permission denied: Cannot read quote template'
+      'Permission denied: Cannot read quote template',
+      'create'
     );
     if (!template) {
       throw new Error(`Quote template ${templateQuoteId} not found in tenant ${tenant}`);
@@ -1520,18 +1458,18 @@ export const createQuoteFromTemplate = withAuth(async (
       onetime_section_title: input.onetime_section_title !== undefined
         ? input.onetime_section_title
         : template.onetime_section_title ?? null,
-      opportunity_id: input.opportunity_id ?? null,
       internal_notes: input.internal_notes ?? template.internal_notes ?? null,
       client_notes: input.client_notes ?? template.client_notes ?? null,
       terms_and_conditions: resolvedTermsAndConditions,
       terms_and_conditions_block: resolvedTermsAndConditionsBlock,
       currency_code: input.currency_code ?? template.currency_code,
       is_template: false,
-      created_by: input.created_by ?? actorUserId,
     }));
 
     const createdQuote = await Quote.create(trx, tenant, {
       ...parsedQuote,
+      created_by: actorUserId,
+      updated_by: actorUserId,
       // `createQuoteSchema` has no template_id, so the parsed payload drops the
       // document-layout choice and the editor's selection came back as "use
       // default layout" after the first save. Carry it explicitly: a supplied
@@ -1570,7 +1508,7 @@ export const createQuoteFromTemplate = withAuth(async (
     if (Array.isArray(input.items)) {
       await createDraftItemsOnQuote(trx, tenant, createdQuote.quote_id, input.items, {
         createdBy: actorUserId,
-        resolveLocationId,
+        resolveLocationId: (locationId) => locationId ?? null,
       });
     } else {
       await copyQuoteItemsToQuote(
@@ -1587,7 +1525,8 @@ export const createQuoteFromTemplate = withAuth(async (
 
     await recalculateQuoteFinancials(trx, tenant, createdQuote.quote_id);
 
-    return await Quote.getById(trx, tenant, createdQuote.quote_id) as IQuote;
+    if (opportunityId) await linkNewQuote(trx, tenant, user as BillingAuthUser, createdQuote.quote_id, opportunityId);
+    return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, createdQuote.quote_id))!);
   });
   });
 });
@@ -1606,12 +1545,13 @@ export const duplicateQuote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    const sourceQuote = await assertQuoteReadAllowedForMutation(
+    const sourceQuote = await assertAuthorizedQuoteMutation(
       trx,
       tenant,
       user as BillingAuthUser,
       quoteId,
-      'Permission denied: Cannot duplicate quote'
+      'Permission denied: Cannot duplicate quote',
+      'create'
     );
 
     if (sourceQuote.is_template) {
@@ -1636,7 +1576,6 @@ export const duplicateQuote = withAuth(async (
       currency_code: sourceQuote.currency_code,
       tax_source: sourceQuote.tax_source ?? 'internal',
       is_template: false,
-      opportunity_id: sourceQuote.opportunity_id ?? null,
       created_by: actorUserId,
       subtotal: 0,
       discount_total: 0,
@@ -1658,7 +1597,7 @@ export const duplicateQuote = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, duplicatedQuote.quote_id) as IQuote;
+    return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, duplicatedQuote.quote_id))!);
   });
   });
 });
@@ -1681,12 +1620,13 @@ export const saveQuoteAsTemplate = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    const sourceQuote = await assertQuoteReadAllowedForMutation(
+    const sourceQuote = await assertAuthorizedQuoteMutation(
       trx,
       tenant,
       user as BillingAuthUser,
       quoteId,
-      'Permission denied: Cannot read quote'
+      'Permission denied: Cannot read quote',
+      'create'
     );
 
     if (sourceQuote.is_template) {
@@ -1719,7 +1659,7 @@ export const saveQuoteAsTemplate = withAuth(async (
       total_amount: 0,
     } as any);
 
-    await copyQuoteItemsToQuote(trx, tenant, templateQuote.quote_id, sourceQuote.quote_items ?? [], {
+    await copyQuoteItemsToQuote(trx, tenant, templateQuote.quote_id, (sourceQuote.quote_items ?? []).map((item) => ({ ...item, location_id: null })), {
       forceSelected: true,
       createdBy: actorUserId,
     });
@@ -1734,7 +1674,7 @@ export const saveQuoteAsTemplate = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, templateQuote.quote_id) as IQuote;
+    return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, templateQuote.quote_id))!);
   });
   });
 });
@@ -1751,16 +1691,20 @@ export const createQuoteRevision = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await withTransaction(knex, (trx) => Quote.createRevision(trx, tenant, quoteId, getActorUserId(user)));
+  const revision = await Quote.createRevision(trx, tenant, quoteId, getActorUserId(user));
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, revision);
+  });
   });
 });
+
 
 export const submitQuoteForApproval = withAuth(async (
   user,
@@ -1778,26 +1722,8 @@ export const submitQuoteForApproval = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be submitted for approval');
-  }
-
-  if (quote.status !== 'draft') {
-    throw new Error('Only draft quotes can be submitted for approval');
-  }
-
-  return await Quote.update(knex, tenant, quoteId, {
-    status: 'pending_approval',
-    updated_by: getActorUserId(user),
-  });
+  const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'submit');
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, quote);
   });
 });
 
@@ -1816,7 +1742,17 @@ export const listQuoteVersions = withAuth(async (
   if (!readableQuote) {
     return permissionError('Permission denied: Cannot read quote', 'msp/quotes:errors.permissions.readOne');
   }
-  return await Quote.listVersions(knex, tenant, quoteId);
+  const versions = await Quote.listVersions(knex, tenant, quoteId);
+  const authorize = await quoteActionAuthorizer(knex, tenant, user as BillingAuthUser);
+  const projected: IQuote[] = [];
+  for (const version of versions) {
+    const decision = await authorize('read', version);
+    if (decision.allowed) {
+      const record = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(version, QUOTE_RECORD_SOURCE);
+      if (record) projected.push(record as IQuote);
+    }
+  }
+  return projected;
 });
 
 /**
@@ -1920,66 +1856,17 @@ export const approveQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot approve quote'
-  );
-
-  if (quote.status !== 'pending_approval') {
-    throw new Error('Only quotes pending approval can be approved');
-  }
-
-  const subject = await resolveAuthorizationSubjectForUser(knex, tenant, user as BillingAuthUser);
-  const authorizationKernel = createQuoteAuthorizationKernel(knex, true);
-  const quoteRecord = toQuoteAuthorizationRecord(quote);
-  // Self-approval is allowed only when no OTHER active approver exists in the tenant
-  // (alga-2026-0002597). Computed here, not in the kernel, so the kernel stays DB-free.
-  const allowSelfApproval = await resolveAllowSelfApprovalFlag(knex, tenant, subject.userId, quoteRecord.ownerUserId);
-  const mutationInput = {
-    subject,
-    resource: {
-      type: 'billing',
-      action: 'approve',
-      id: quote.quote_id,
-    },
-    record: quoteRecord,
-    mutation: {
-      kind: 'approve',
-      record: quoteRecord,
-      allowSelfApproval,
-    },
-    requestCache: new RequestLocalAuthorizationCache(),
-    knex,
-  };
-  const mutationDecision = await authorizationKernel.authorizeMutation(mutationInput);
-  if (!mutationDecision.allowed) {
-    // Defers to the shared kernel decision above -- same answer the bundle
-    // not_self_approver rule and the EE guard give for this input.
-    throw new Error('Permission denied: Cannot approve your own quote');
-  }
-
-  const selfApproved = isSelfApprovalAttempt(mutationInput);
-
-  const updatedQuote = await Quote.update(knex, tenant, quoteId, {
-    status: 'approved',
-    updated_by: getActorUserId(user),
-  });
-
-  await QuoteActivity.create(knex, tenant, {
-    quote_id: quoteId,
-    activity_type: QUOTE_ACTIVITY_TYPES.approved,
-    description: comment?.trim() ? `Quote approved: ${comment.trim()}` : 'Quote approved',
-    performed_by: getActorUserId(user),
-    metadata: {
-      comment: comment?.trim() || null,
-      ...(selfApproved ? SELF_APPROVAL_AUDIT_METADATA : {}),
-    },
-  });
-
-  return updatedQuote;
+  const result = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'approve',
+    async (trx, _before, _after, selfApproved) => {
+      await QuoteActivity.create(trx, tenant, {
+        quote_id: quoteId,
+        activity_type: QUOTE_ACTIVITY_TYPES.approved,
+        description: comment?.trim() ? `Quote approved: ${comment.trim()}` : 'Quote approved',
+        performed_by: getActorUserId(user),
+        metadata: { comment: comment?.trim() || null, ...(selfApproved ? SELF_APPROVAL_AUDIT_METADATA : {}) },
+      });
+    });
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result.quote);
   });
 });
 
@@ -2001,30 +1888,13 @@ export const requestQuoteApprovalChanges = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.status !== 'pending_approval') {
-    throw new Error('Only quotes pending approval can be sent back for changes');
-  }
-
-  const updatedQuote = await Quote.update(knex, tenant, quoteId, {
-    status: 'draft',
-    updated_by: getActorUserId(user),
-  });
-
-  await QuoteActivity.create(knex, tenant, {
-    quote_id: quoteId,
-    ...buildApprovalChangesRequestedActivity(trimmedComment),
-    performed_by: getActorUserId(user),
-  });
-
-  return updatedQuote;
+  const result = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'requestChanges',
+    async (trx) => {
+      await QuoteActivity.create(trx, tenant, {
+        quote_id: quoteId, ...buildApprovalChangesRequestedActivity(trimmedComment), performed_by: getActorUserId(user),
+      });
+    });
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result.quote);
   });
 });
 
@@ -2033,8 +1903,7 @@ export const requestQuoteApprovalChanges = withAuth(async (
  * the client portal (verbal / email acceptance). Moves sent -> accepted through the
  * normal transition map, stamps who/when, keeps an optional note, and runs the same
  * accepted-quote hook as portal acceptance so it flows into the Accepted ->
- * invoice/contract conversion path. Gated by billing:update like send/resend and the
- * generic status update.
+ * invoice/contract conversion path. Gated by billing:update like send and resend.
  */
 export const markQuoteAccepted = withAuth(async (
   user,
@@ -2043,50 +1912,27 @@ export const markQuoteAccepted = withAuth(async (
   note?: string
 ): Promise<IQuote | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
-  if ((user as any).user_type === 'client') {
-    throw new Error('Permission denied: operation not available in client portal');
-  }
+    const denied = await requireBillingUpdatePermission(user);
+    if (denied) return denied;
 
-  const denied = await requireBillingUpdatePermission(user);
-  if (denied) {
-    return denied;
-  }
+    const { knex } = await createTenantKnex();
+    return withTransaction(knex, async (trx) => {
+      const quote = await assertAuthorizedQuoteMutation(
+        trx, tenant, user as BillingAuthUser, quoteId, 'Permission denied: Cannot update quote',
+      );
+      assertQuoteDecisionCommand('markAccepted', quote);
 
-  const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
+      const result = await decideQuote({
+        tenantId: tenant,
+        quoteId,
+        action: 'accept',
+        actor: { kind: 'msp_user', userId: getActorUserId(user) },
+        comment: note,
+      }, trx);
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be marked as accepted');
-  }
-
-  if (quote.status !== 'sent') {
-    throw new Error('Only sent quotes can be marked as accepted');
-  }
-
-  const actorUserId = getActorUserId(user);
-
-  return await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const result = await decideQuote({
-      tenantId: tenant,
-      quoteId,
-      action: 'accept',
-      actor: { kind: 'msp_user', userId: actorUserId },
-      comment: note,
-    }, trx);
-
-    if (result.status !== 'decided') {
-      // Somebody decided the quote between the status check above and the transition.
-      throw new Error('Only sent quotes can be marked as accepted');
-    }
-
-    return result.quote;
-  });
+      if (result.status !== 'decided') throw new Error('Only sent quotes can be marked as accepted');
+      return projectActionQuote(trx, tenant, user as BillingAuthUser, result.quote);
+    });
   });
 });
 
@@ -2107,40 +1953,10 @@ export const sendQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be sent to clients');
-  }
-
-  const approvalSettings = await loadQuoteApprovalWorkflowSettings(knex, tenant);
-
-  if (approvalSettings.approvalRequired) {
-    if (quote.status !== 'approved') {
-      throw new Error('Only approved quotes can be sent when quote approval is required');
-    }
-  } else if (quote.status !== 'draft' && quote.status !== 'approved') {
-    throw new Error('Only draft or approved quotes can be sent');
-  }
-
-  await generatePendingQuoteImagePreviews(knex, tenant, quoteId);
-
-  // Transition to "sent" first — this publishes the quote in the client portal
   const actorUserId = getActorUserId(user);
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const sentQuote = await Quote.update(trx, tenant, quoteId, {
-      status: 'sent',
-      sent_at: new Date().toISOString(),
-      updated_by: actorUserId,
-    });
-    await onQuoteSent(trx, sentQuote);
-  });
+  const { quote, transitioned } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'send',
+    async (trx, _before, after) => onQuoteSent(trx, after));
+  if (!transitioned) return projectActionQuote(knex, tenant, user as BillingAuthUser, quote);
 
   // Store the generated PDF as a document associated with the quote (best-effort)
   try {
@@ -2179,7 +1995,7 @@ export const sendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return withEmailDelivery(await projectActionQuote(knex, tenant, user as BillingAuthUser, (await Quote.getById(knex, tenant, quoteId))!), delivery);
   });
 });
 
@@ -2200,21 +2016,7 @@ export const resendQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be resent to clients');
-  }
-
-  if (quote.status !== 'sent') {
-    throw new Error('Only sent quotes can be resent');
-  }
+  const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'resend');
 
   let delivery: QuoteEmailDelivery = { recipients: [], emailSent: false, messageId: null };
   try {
@@ -2241,7 +2043,7 @@ export const resendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return withEmailDelivery(await projectActionQuote(knex, tenant, user as BillingAuthUser, (await Quote.getById(knex, tenant, quoteId))!), delivery);
   });
 });
 
@@ -2262,21 +2064,7 @@ export const sendQuoteReminder = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot receive reminders');
-  }
-
-  if (quote.status !== 'sent') {
-    throw new Error('Only sent quotes can receive reminders');
-  }
+  const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'remind');
 
   let delivery: QuoteEmailDelivery = { recipients: [], emailSent: false, messageId: null };
   try {
@@ -2303,7 +2091,7 @@ export const sendQuoteReminder = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return withEmailDelivery(await projectActionQuote(knex, tenant, user as BillingAuthUser, (await Quote.getById(knex, tenant, quoteId))!), delivery);
   });
 });
 
@@ -2370,16 +2158,18 @@ export const convertQuoteToContract = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
-    'Permission denied: Cannot convert quote'
+    'Permission denied: Cannot convert quote',
+    'convert'
   );
 
-  return await withTransaction(knex, async (trx) => {
-    return convertQuoteToDraftContract(trx, tenant, quoteId, getActorUserId(user));
+    const result = await convertQuoteToDraftContract(trx, tenant, quoteId, getActorUserId(user));
+    return projectConversionResult(trx, tenant, user as BillingAuthUser, result);
   });
   });
 });
@@ -2411,21 +2201,20 @@ export const convertQuoteToSalesOrder = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
-    'Permission denied: Cannot convert quote'
+    'Permission denied: Cannot convert quote',
+    'convert'
   );
 
-  return await withTransaction(knex, async (trx) => {
     const result = await convertQuoteToDraftSalesOrder(trx, tenant, quoteId, getActorUserId(user));
-    return {
-      quote: result.quote,
-      so_id: result.salesOrder.so_id,
-      so_number: result.salesOrder.so_number,
-    };
+    return projectConversionResult(trx, tenant, user as BillingAuthUser, {
+      quote: result.quote, so_id: result.salesOrder.so_id, so_number: result.salesOrder.so_number,
+    });
   });
   });
 });
@@ -2451,16 +2240,18 @@ export const convertQuoteToInvoice = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
-    'Permission denied: Cannot convert quote'
+    'Permission denied: Cannot convert quote',
+    'convert'
   );
 
-  return await withTransaction(knex, async (trx) => {
-    return convertQuoteToDraftInvoice(trx, tenant, quoteId, getActorUserId(user));
+    const result = await convertQuoteToDraftInvoice(trx, tenant, quoteId, getActorUserId(user));
+    return projectConversionResult(trx, tenant, user as BillingAuthUser, result);
   });
   });
 });
@@ -2486,21 +2277,18 @@ export const convertQuoteToBoth = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
-    'Permission denied: Cannot convert quote'
+    'Permission denied: Cannot convert quote',
+    'convert'
   );
 
-  return await withTransaction(knex, async (trx) => {
     const result = await convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, getActorUserId(user));
-    return {
-      quote: result.quote,
-      contract: result.contract,
-      invoice: result.invoice,
-    };
+    return projectConversionResult(trx, tenant, user as BillingAuthUser, result);
   });
   });
 });
@@ -2517,12 +2305,13 @@ export const getQuoteConversionPreview = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
-  if (!quote) {
-    throw new Error('Permission denied: Cannot read quote');
-  }
-
-  return buildQuoteConversionPreview(quote, knex, tenant);
+  const quote = await Quote.getById(knex, tenant, quoteId);
+  if (!quote) throw new Error('Permission denied: Cannot read quote');
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed) throw new Error('Permission denied: Cannot read quote');
+  const preview = await buildQuoteConversionPreview(quote, knex, tenant);
+  return (createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(preview, QUOTE_CONVERSION_PREVIEW_SOURCE) ?? {}) as QuoteConversionPreview;
   });
 });
 
@@ -2585,10 +2374,10 @@ export const getQuotePdfFileId = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
-  if (!quote) {
-    return null;
-  }
+  const quote = await Quote.getById(knex, tenant, quoteId);
+  if (!quote) return null;
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || decision.redactedFields.length > 0) return null;
 
   const db = tenantDb(knex, tenant);
   const docQuery = db.table('document_associations as da');
@@ -2622,7 +2411,7 @@ export const regenerateQuotePdf = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
+  const quote = await assertAuthorizedQuoteMutation(
     knex,
     tenant,
     user as BillingAuthUser,
@@ -2630,6 +2419,10 @@ export const regenerateQuotePdf = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || decision.redactedFields.length > 0) {
+    throw new Error('Permission denied: Cannot regenerate stored quote PDF');
+  }
   const actorUserId = getActorUserId(user) ?? quote.created_by ?? 'system';
   const fileId = await storeQuotePdf(tenant, quote, actorUserId);
   return fileId;
@@ -2664,13 +2457,18 @@ export const downloadQuotePdf = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) {
     throw new Error('Permission denied: Cannot read quote');
   }
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || !createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(quote, QUOTE_RECORD_SOURCE)) {
+    throw new Error('Permission denied: Cannot read quote');
+  }
+
 
   const pdfService = createPDFGenerationService(tenant);
-  const pdfBuffer = await pdfService.generatePDF({ quoteId, userId: user.user_id });
+  const pdfBuffer = await pdfService.generatePDF({ quoteId, userId: user.user_id, redactedFields: decision.redactedFields });
 
   return {
     pdfData: Array.from(pdfBuffer),
@@ -2697,10 +2495,15 @@ export const renderQuotePreview = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) {
     throw new Error('Permission denied: Cannot read quote');
   }
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || !createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(quote, QUOTE_RECORD_SOURCE)) {
+    throw new Error('Permission denied: Cannot read quote');
+  }
+
 
   let templateAst: TemplateAst | undefined;
   if (templateId) {
@@ -2713,7 +2516,7 @@ export const renderQuotePreview = withAuth(async (
   }
 
   const service = createPDFGenerationService(tenant);
-  const preview = await service.renderQuotePreview({ quoteId: quote.quote_id, templateAst });
+  const preview = await service.renderQuotePreview({ quoteId: quote.quote_id, templateAst, redactedFields: decision.redactedFields });
   if (!options?.paginate || !preview.templateAst) {
     return { html: preview.html, css: preview.css };
   }

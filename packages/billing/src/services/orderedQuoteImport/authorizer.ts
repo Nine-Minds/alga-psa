@@ -1,3 +1,5 @@
+import { createQuoteActionAuthorizer } from '@alga-psa/authorization/quoteActionAuthorization';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission as userHasPermission } from '@alga-psa/auth/rbac';
@@ -18,9 +20,14 @@ export function createOrderedQuoteImportAuthorizer(params: {
   canReadQuote: OrderedQuoteImportAuthorizer['canReadQuote'];
 }): OrderedQuoteImportAuthorizer {
   const { tenant, user, apiKeyId } = params;
+  const hasPermission: OrderedQuoteImportAuthorizer['hasPermission'] = params.hasPermission
+    ?? ((resource, action) => userHasPermission({ ...user, tenant }, resource, action));
   return {
-    hasPermission: params.hasPermission
-      ?? ((resource, action) => userHasPermission({ ...user, tenant }, resource, action)),
+    hasPermission,
+    async authorizeQuote(conn, action, quote) {
+      const subject = await resolveAuthorizationSubject(conn, { tenant, user, apiKeyId });
+      return createQuoteActionAuthorizer(conn, subject, hasPermission)(action, quote);
+    },
     async canUpdateTicket(conn, ticketId) {
       try {
         await authorizeTicketRecordAccess({

@@ -16,6 +16,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "@alga-psa/opportunities": "*",
     "@alga-psa/co-managed": "*",
     "@alga-psa/conversations": "*",
     "@alga-psa/shared": "^1.0.0",

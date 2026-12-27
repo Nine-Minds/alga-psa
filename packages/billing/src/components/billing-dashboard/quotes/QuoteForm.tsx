@@ -38,7 +38,7 @@ import { getActiveClientLocationsForBilling, type BillingLocationSummary } from 
 import { QuoteDecisionLine } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
-import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { addQuoteItem, approveQuote, cancelQuote, createQuoteForOpportunity, createQuoteFromTemplateForOpportunity, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
@@ -845,7 +845,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         tax: 0,
         total_amount: 0,
         currency_code: form.currency_code,
-        opportunity_id: initialContext?.opportunityId ?? quote?.opportunity_id ?? null,
         is_template: isTemplate,
         template_id: documentTemplateId || null,
       };
@@ -859,16 +858,21 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         // edits — above all the per-item location choices — are what gets
         // created, instead of the template's own rows (whose locations may
         // belong to an entirely different client).
-        result = await createQuoteFromTemplate(form.source_template_id, {
+        const templateInput = {
           ...payload,
           items: lineItems.map((item) => ({
             ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
             service_id: item.service_id ?? null,
             local_id: item.local_id,
           })),
-        } as any);
+        } as any;
+        result = initialContext?.opportunityId
+          ? await createQuoteFromTemplateForOpportunity(initialContext.opportunityId, form.source_template_id, templateInput)
+          : await createQuoteFromTemplate(form.source_template_id, templateInput);
       } else {
-        result = await createQuote(payload as any);
+        result = initialContext?.opportunityId
+          ? await createQuoteForOpportunity(initialContext.opportunityId, payload as any)
+          : await createQuote(payload as any);
       }
 
       if (!result || isReturnedActionError(result)) {
@@ -1200,7 +1204,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     if (!quote) return;
     const result = await runWorkflowAction(
       t('quoteForm.errorActions.cancelQuote', { defaultValue: 'cancel quote' }),
-      () => updateQuote(quote.quote_id, { status: 'cancelled' }),
+      () => cancelQuote(quote.quote_id),
     );
     if (result) {
       setNotice(t('quoteForm.notices.cancelled', { defaultValue: 'Quote cancelled.' }));

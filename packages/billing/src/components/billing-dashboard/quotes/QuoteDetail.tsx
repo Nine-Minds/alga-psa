@@ -26,7 +26,7 @@ import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import type { IQuoteDocumentTemplate } from '@alga-psa/types';
 import { QuoteDecisionLine, signedDecisionForActivity } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
-import { approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuoteRevision, deleteQuote, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuoteVersions, markQuoteAccepted, renderQuotePreview, requestQuoteApprovalChanges, resendQuote, saveQuoteAsTemplate, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote } from '../../../actions/quoteActions';
+import { approveQuote, cancelQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuoteRevision, deleteQuote, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuoteVersions, markQuoteAccepted, renderQuotePreview, requestQuoteApprovalChanges, resendQuote, saveQuoteAsTemplate, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote } from '../../../actions/quoteActions';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
@@ -388,7 +388,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
       setIsWorking(true);
       setError(null);
       setNotice(null);
-      const result = await updateQuote(quote.quote_id, { status: 'cancelled' });
+      const result = await cancelQuote(quote.quote_id);
 
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
@@ -1180,6 +1180,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
             <div className="w-full md:w-72">
               <CustomSelect
                 id="quote-detail-template-select"
+                disabled={!quote.is_template && quote.status !== 'draft'}
                 value={quote.template_id || undefined}
                 onValueChange={(value) => void handleAssignTemplate(value || null)}
                 placeholder={t('quoteForm.placeholders.useDefaultLayout', { defaultValue: 'Use default layout' })}
