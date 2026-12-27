@@ -312,7 +312,8 @@ export function EntraClientsTab({
         const previewing = busy && busyRow?.action === 'preview';
         const syncing = busy && busyRow?.action === 'sync';
         return (
-          <div className="flex flex-nowrap justify-end gap-1 whitespace-nowrap">
+          <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+            {/* The table keeps a button on one line and cuts it; the span lets a long label wrap. */}
             {/* Preview is the encouraged move — it writes nothing — so it
                 leads. Sync writes to contacts and is not the loudest thing on
                 a 200-row table. */}
@@ -324,11 +325,13 @@ export function EntraClientsTab({
               onClick={() => void handlePreview(mapping)}
               disabled={busy}
             >
-              {previewing
-                ? t('integrations.entra.pilot.actions.previewing')
-                : isExpanded
-                  ? t('integrations.entra.console.clients.hidePreview')
-                  : t('integrations.entra.pilot.actions.preview')}
+              <span className="whitespace-normal">
+                {previewing
+                  ? t('integrations.entra.pilot.actions.previewing')
+                  : isExpanded
+                    ? t('integrations.entra.console.clients.hidePreview')
+                    : t('integrations.entra.pilot.actions.preview')}
+              </span>
             </Button>
             <Button
               id={`entra-client-sync-${mapping.managedTenantId}`}
@@ -350,7 +353,7 @@ export function EntraClientsTab({
               onClick={() => setUnlinkTarget(mapping)}
               disabled={busy}
             >
-              {t('integrations.entra.console.clients.unlink')}
+              <span className="whitespace-normal">{t('integrations.entra.console.clients.unlink')}</span>
             </Button>
           </div>
         );
@@ -384,7 +387,7 @@ export function EntraClientsTab({
               control on the screen. Counts say whether a filter is worth a
               click — "Failing" alone answers nothing. */}
           <div
-            className="flex flex-shrink-0 flex-wrap items-center gap-0.5 rounded-md border border-border/70 p-0.5"
+            className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md border border-border/70 p-0.5"
             role="group"
           >
             {ENTRA_CLIENT_FILTERS.map((candidate) => (

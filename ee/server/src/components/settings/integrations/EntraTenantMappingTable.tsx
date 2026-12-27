@@ -473,11 +473,16 @@ export function EntraTenantMappingTable({
     );
   }, []);
 
+  // The minimum widths let all nine columns stand in a 1440 px window with the menu open.
+  // A heading wraps instead of widening its column, which would push the last one out.
+  const wrappingHeader = 'whitespace-normal hyphens-auto [overflow-wrap:anywhere]';
   const mappingColumns: ColumnDefinition<MappingTenantRow>[] = [
     {
       title: t('integrations.entra.tenantMapping.columns.entraTenant'),
       dataIndex: 'displayName',
       width: '180px',
+      minWidth: '125px',
+      headerClassName: wrappingHeader,
       render: (_value, row) => (
         <div className="min-w-0">
           <p className="font-medium">{row.displayName || row.entraTenantId}</p>
@@ -489,12 +494,16 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.primaryDomain'),
       dataIndex: 'primaryDomain',
       width: '150px',
+      minWidth: '105px',
+      headerClassName: wrappingHeader,
       render: (_value, row) => row.primaryDomain || '—',
     },
     {
       title: t('integrations.entra.tenantMapping.columns.status'),
       dataIndex: 'state',
       width: '120px',
+      minWidth: '108px',
+      headerClassName: wrappingHeader,
       render: (_value, row) => {
         const state = row.isSkipped ? 'skipped' : row.state;
         const variant: BadgeVariant =
@@ -508,7 +517,7 @@ export function EntraTenantMappingTable({
                   ? 'needsReview'
                   : 'unmatched';
         return (
-          <Badge variant={variant} size="sm">
+          <Badge variant={variant} size="sm" className="whitespace-normal">
             {state === 'create_new'
               ? t('integrations.entra.tenantMapping.actions.import')
               : t(`integrations.entra.tenantMapping.states.${labelKey}`)}
@@ -520,6 +529,8 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.suggestedClient'),
       dataIndex: 'candidates',
       width: '190px',
+      minWidth: '112px',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => {
         const topCandidate = row.candidates[0];
@@ -541,6 +552,8 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.selectClient'),
       dataIndex: 'selectedClientId',
       width: '230px',
+      minWidth: '195px',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => (
         <div className={loading ? 'pointer-events-none opacity-50' : ''}>
@@ -566,6 +579,8 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.portalAccessGroup'),
       dataIndex: 'selectedEntitlementGroupId',
       width: '220px',
+      minWidth: '128px',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => {
         const options = groupOptionsByTenant[row.managedTenantId] || [];
@@ -575,7 +590,7 @@ export function EntraTenantMappingTable({
           <div className="flex flex-col gap-1">
             <select
               id={`entra-entitlement-group-${row.managedTenantId}`}
-              className="h-control rounded-md border border-input bg-background px-2 text-sm"
+              className="h-control w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
               disabled={
                 !row.selectedClientId ||
                 row.isSkipped ||
@@ -617,11 +632,13 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.provisioningModeOverride'),
       dataIndex: 'selectedProvisioningMode',
       width: '200px',
+      minWidth: '128px',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => (
         <select
           id={`entra-provisioning-mode-${row.managedTenantId}`}
-          className="h-control rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedProvisioningMode}
           onChange={(event) =>
@@ -650,6 +667,8 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.defaultRole'),
       dataIndex: 'selectedDefaultRoleName',
       width: '160px',
+      minWidth: '92px',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => (
         <input
@@ -666,23 +685,26 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
       width: '176px',
+      minWidth: '124px',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => (
-        <div className="flex flex-nowrap items-center gap-2">
+        <div className="flex flex-col items-start gap-1">
           <Button
             id={`entra-import-row-${row.managedTenantId}`}
             type="button"
-            size="sm"
+            size="xs"
             variant="outline"
             onClick={() => handleImportAsClient(row)}
             disabled={loading}
           >
-            {t('integrations.entra.tenantMapping.actions.import')}
+            {/* The table keeps a button on one line and cuts it; the span lets a long label wrap. */}
+            <span className="whitespace-normal">{t('integrations.entra.tenantMapping.actions.import')}</span>
           </Button>
           <Button
             id={`entra-skip-row-${row.managedTenantId}`}
             type="button"
-            size="sm"
+            size="xs"
             variant="outline"
             onClick={() => handleSkip(row)}
             disabled={loading}
