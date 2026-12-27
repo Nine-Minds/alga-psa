@@ -2554,17 +2554,231 @@
           }
         }
       },
-      "AccessTeamHierarchyBodyV1": {
+      "AccessTeamHierarchyCollectionV1": {
         "type": "object",
         "properties": {
-          "parent_team_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "team_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "team_name": {
+                  "type": "string"
+                },
+                "manager_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "manager_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "parent_team_id": {
+                  "type": "null"
+                },
+                "level": {
+                  "type": "number",
+                  "enum": [
+                    0
+                  ]
+                },
+                "member_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "subteams": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {}
+                  },
+                  "maxItems": 0
+                }
+              },
+              "required": [
+                "team_id",
+                "team_name",
+                "manager_id",
+                "manager_name",
+                "parent_team_id",
+                "level",
+                "member_count",
+                "subteams"
+              ]
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
           }
-        }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AccessTeamHierarchyDetailV1": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "team_name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "manager_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "manager_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "manager_email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "user_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "first_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "last_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "user_id",
+                    "username",
+                    "email",
+                    "first_name",
+                    "last_name"
+                  ]
+                }
+              },
+              "_links": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "href": {
+                      "type": "string"
+                    },
+                    "method": {
+                      "type": "string"
+                    },
+                    "rel": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "href",
+                    "method",
+                    "rel"
+                  ]
+                }
+              },
+              "parent": {
+                "type": "null"
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "team_id",
+              "tenant",
+              "team_name",
+              "description",
+              "manager_id",
+              "manager_name",
+              "manager_email",
+              "created_at",
+              "updated_at",
+              "members",
+              "_links",
+              "parent",
+              "children"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "AccessTeamBulkUpdateBodyV1": {
         "type": "object",
@@ -41647,7 +41861,7 @@
     "/api/v1/teams/hierarchy": {
       "get": {
         "summary": "Get team hierarchy",
-        "description": "Current controller parses team id from URL tail; this route passes literal \"hierarchy\" as id and can fail validation/service lookup.",
+        "description": "Returns each team in the requesting tenant as a root with its manager name and active member count. An empty tenant returns an empty array.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -41662,8 +41876,7 @@
           "x-rbac-action": "read",
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or equivalent controller-specific auth path",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-controller-handler": "getTeamHierarchyRoot",
-          "x-route-controller-mismatch": true
+          "x-controller-handler": "getTeamHierarchy"
         },
         "x-alga-products": [
           "psa",
@@ -41671,21 +41884,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Operation succeeded.",
+            "description": "Hierarchy roots in the requesting tenant.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccessApiSuccessV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed (payload/query/path parsing).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                  "$ref": "#/components/schemas/AccessTeamHierarchyCollectionV1"
                 }
               }
             }
@@ -41702,6 +41905,16 @@
           },
           "403": {
             "description": "RBAC denied for team:read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API request rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -42359,9 +42572,9 @@
       }
     },
     "/api/v1/teams/{id}/hierarchy": {
-      "post": {
-        "summary": "Attach team to parent hierarchy",
-        "description": "Creates parent relationship for team UUID using parent_team_id payload.",
+      "get": {
+        "summary": "Get hierarchy for a team",
+        "description": "Returns the team in the requesting tenant with parent set to null and children set to an empty array.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -42373,10 +42586,10 @@
         "extensions": {
           "x-tenant-scoped": true,
           "x-rbac-resource": "team",
-          "x-rbac-action": "update",
+          "x-rbac-action": "read",
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or equivalent controller-specific auth path",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-controller-handler": "createTeamHierarchy"
+          "x-controller-handler": "getTeamHierarchyById"
         },
         "x-alga-products": [
           "psa",
@@ -42395,23 +42608,13 @@
             "in": "path"
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AccessTeamHierarchyBodyV1"
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
-            "description": "Resource created successfully.",
+          "200": {
+            "description": "The requested team as a hierarchy root.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccessApiSuccessV1"
+                  "$ref": "#/components/schemas/AccessTeamHierarchyDetailV1"
                 }
               }
             }
@@ -42437,7 +42640,27 @@
             }
           },
           "403": {
-            "description": "RBAC denied for team:update.",
+            "description": "RBAC denied for team:read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Team not found in the requesting tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API request rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -42458,9 +42681,9 @@
           }
         }
       },
-      "delete": {
-        "summary": "Detach team from hierarchy",
-        "description": "Removes hierarchy relationship for team UUID.",
+      "post": {
+        "summary": "Attach team to parent hierarchy",
+        "description": "Returns 501 because team hierarchy relationships are not supported.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -42475,7 +42698,8 @@
           "x-rbac-action": "update",
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or equivalent controller-specific auth path",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-controller-handler": "removeTeamHierarchy"
+          "x-controller-handler": "rejectHierarchyMutation",
+          "x-implementation-status": "not-implemented"
         },
         "x-alga-products": [
           "psa",
@@ -42495,9 +42719,6 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Operation completed with no response body."
-          },
           "400": {
             "description": "Validation failed (payload/query/path parsing).",
             "content": {
@@ -42528,8 +42749,128 @@
               }
             }
           },
+          "429": {
+            "description": "API request rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Team hierarchy relationships are not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Detach team from hierarchy",
+        "description": "Returns 501 because team hierarchy relationships are not supported.",
+        "tags": [
+          "Access Control & Users v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "team",
+          "x-rbac-action": "update",
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or equivalent controller-specific auth path",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-controller-handler": "rejectHierarchyMutation",
+          "x-implementation-status": "not-implemented"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Team UUID from teams.team_id."
+            },
+            "required": true,
+            "description": "Team UUID from teams.team_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (payload/query/path parsing).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for team:update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API request rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Team hierarchy relationships are not supported.",
             "content": {
               "application/json": {
                 "schema": {
