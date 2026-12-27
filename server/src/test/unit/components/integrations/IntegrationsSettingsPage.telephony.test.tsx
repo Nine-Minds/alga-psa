@@ -209,7 +209,8 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
 
     expect(screen.getByText('Inbound email')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Teams')).toBeInTheDocument();
-    expect(screen.getByText('Telephony')).toBeInTheDocument();
+    // The hidden sub-section has the same name in its own heading once it has loaded.
+    expect(screen.getByText('Telephony', { selector: 'button *, button' })).toBeInTheDocument();
 
     // Email is the landing sub-section; the others stay mounted but hidden so
     // switching back does not refetch.

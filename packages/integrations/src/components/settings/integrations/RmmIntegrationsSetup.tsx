@@ -20,9 +20,12 @@ import type { RmmIntegrationStatus } from '../../../lib/rmm/rmmIntegrationStatus
 
 import TacticalRmmIntegrationSettings from './TacticalRmmIntegrationSettings';
 
+/** Each screen reports a possible change of its connection, so that the line above it stays true. */
+type RmmSettingsComponent = React.ComponentType<{ onConnectionChange?: () => void }>;
+
 type RmmIntegrationOption = {
   metadata: RmmProviderMetadata;
-  component: React.ComponentType;
+  component: RmmSettingsComponent;
 };
 
 function RmmProviderState({ status, loaded }: { status?: RmmIntegrationStatus; loaded: boolean }) {
@@ -134,7 +137,7 @@ const HuntressIntegrationSettings = dynamic(
   }
 );
 
-const providerSettingsComponents: Partial<Record<RmmProvider, React.ComponentType>> = {
+const providerSettingsComponents: Partial<Record<RmmProvider, RmmSettingsComponent>> = {
   xcitium: XcitiumIntegrationSettings,
   action1: Action1IntegrationSettings,
   tacticalrmm: TacticalRmmIntegrationSettings,
@@ -237,7 +240,7 @@ export default function RmmIntegrationsSetup() {
     return (
       <div className="space-y-head" id="rmm-integrations-setup">
         {tactical ? header(tactical) : null}
-        <TacticalRmmIntegrationSettings />
+        <TacticalRmmIntegrationSettings onConnectionChange={loadStatuses} />
       </div>
     );
   }
@@ -254,7 +257,7 @@ export default function RmmIntegrationsSetup() {
           backTo: 'rmmIntegrations'
         })}
 
-        <selectedOption.component />
+        <selectedOption.component onConnectionChange={loadStatuses} />
       </div>
     );
   }
