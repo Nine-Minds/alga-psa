@@ -427,7 +427,7 @@ describe('resource consumption plan', () => {
     await expect(b.completeWrite(restored, [receipt])).rejects.toThrow('Temporary rename failure');
     expect(await b.exists('many/good.png')).toBe(false);
     await expect(b.completeWrite(restored, [receipt])).resolves.toMatchObject({ mime_type: 'image/png' });
-    expect(rename).toHaveBeenCalledTimes(2);
+    expect(rename.mock.calls.filter(([, target]) => target === path.join(parent, 'good.png'))).toHaveLength(2);
     expect(await a.download('many/good.png')).toEqual(PNG_1X1);
     for (const invalid of [`${staging}/../assembled`, `${dir}/assembled`, `${staging}/invalid/assembled`]) {
       await expect(b.abortWrite({ ...good, partialPath: invalid })).rejects.toMatchObject({ code: 'INVALID_WRITE_HANDLE' });
@@ -489,4 +489,46 @@ it.each([
   expect(stored).toMatchObject({ mime_type: mime, file_size: body.length });
   expect(await provider.download(stored.storage_path)).toEqual(body);
   vi.unstubAllEnvs();
+});
+
+it('T003: publishes from a fresh instance after deleting the last sibling', async () => {
+  await provider.upload(Buffer.from('old'), 'tenant/old.txt', { mime_type: 'text/plain' });
+  const handle = await provider.beginWrite('tenant/new.txt', { mimeType: 'text/plain' });
+  const content = Buffer.from('new');
+  const part = await provider.writePart(handle, 1, content, content.length, { final: true });
+  await provider.delete('tenant/old.txt');
+
+  const resumed = new LocalStorageProvider({ type: 'local', basePath: dir } as any);
+  await expect(resumed.completeWrite(JSON.parse(JSON.stringify(handle)), [part])).resolves.toMatchObject({
+    path: 'tenant/new.txt', size: content.length,
+  });
+  expect(await resumed.download('tenant/new.txt')).toEqual(content);
+  expect(await resumed.exists('tenant/old.txt')).toBe(false);
+});
+
+it.each(['retiring', 'removing'])('T003: failure %s staging after publication cannot fail or reopen the upload', async (phase) => {
+  const handle = await provider.beginWrite('tenant/new.txt', { mimeType: 'text/plain' });
+  const content = Buffer.from('new');
+  const part = await provider.writePart(handle, 1, content, content.length, { final: true });
+  const failure = Object.assign(new Error('Could not clean staging files'), { code: 'EACCES' });
+  const rename = fs.rename.bind(fs);
+  const renamed = vi.spyOn(fs, 'rename');
+  if (phase === 'retiring') {
+    renamed.mockImplementation(async (from, to) => {
+      if (path.basename(String(to)).startsWith('completed-')) throw failure;
+      await rename(from, to);
+    });
+  } else {
+    vi.spyOn(fs, 'rm').mockRejectedValueOnce(failure);
+  }
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  await expect(provider.completeWrite(handle, [part])).resolves.toMatchObject({ path: 'tenant/new.txt' });
+  expect(warning).toHaveBeenCalledOnce();
+  const resumed = new LocalStorageProvider({ type: 'local', basePath: dir } as any);
+  await expect(resumed.completeWrite(JSON.parse(JSON.stringify(handle)), [part])).rejects.toMatchObject({
+    code: phase === 'retiring' ? 'WRITE_SESSION_PUBLISHED' : 'WRITE_SESSION_CLOSED',
+  });
+  expect(renamed.mock.calls.filter(([, target]) => target === path.join(dir, 'tenant/new.txt'))).toHaveLength(1);
+  expect(await resumed.download('tenant/new.txt')).toEqual(content);
 });

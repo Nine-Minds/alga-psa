@@ -101,8 +101,19 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     protected async doCompleteWrite(handle: WriteSessionHandle, parts: PartReceipt[]): Promise<UploadResult> {
         const local = this.localHandle(handle);
-        const partial = await this.stagedFile(local.partialPath);
+        const partial = await this.stagedFile(local.partialPath).catch((error) => {
+            if (error?.code === 'ENOENT') {
+                throw this.writeError('WRITE_SESSION_CLOSED', 'Write session staging directory is missing');
+            }
+            throw error;
+        });
         const finalPath = this.resolveRelative(local.path);
+        const sessionDir = path.dirname(partial);
+        const publicationMarker = path.join(sessionDir, 'ready-to-publish');
+        const readyToPublish = await fs.stat(publicationMarker).then(() => true, (error) => {
+            if (error.code === 'ENOENT') return false;
+            throw error;
+        });
         let total = 0;
         let mime = local.mimeType || 'application/octet-stream';
 
@@ -111,8 +122,17 @@ export class LocalStorageProvider extends BaseStorageProvider {
             if (expectedSize > this.maxFileSize) {
                 throw this.writeError('FILE_TOO_LARGE', 'Assembled file exceeds the upload size limit');
             }
-            const out = await fs.open(partial, 'w+');
+            // Once ready to publish, only rename may remove the assembled file.
+            // Retrying after a transient failure reuses it, while a successful
+            // rename consumes it even if removing the staging directory fails.
+            const out = await fs.open(partial, readyToPublish ? 'r+' : 'w+').catch((error) => {
+                if (readyToPublish && error.code === 'ENOENT') {
+                    throw this.writeError('WRITE_SESSION_PUBLISHED', 'Write session has already published its file');
+                }
+                throw error;
+            });
             try {
+                await out.truncate(0);
                 for (const part of parts) {
                     const sidecar = `${partial}.${part.partNumber}`;
                     const stats = await fs.lstat(sidecar).catch(() => null);
@@ -145,16 +165,27 @@ export class LocalStorageProvider extends BaseStorageProvider {
             } finally {
                 await out.close();
             }
+            if (!readyToPublish) await fs.writeFile(publicationMarker, '', { flag: 'wx' });
             await fs.rename(partial, finalPath);
         } catch (error) {
             const failedValidation = isUploadContentTypeError(error) ||
                 (error instanceof StorageError && ['FILE_TOO_LARGE', 'INVALID_PARTS'].includes(error.code));
             if (failedValidation) {
-                await fs.rm(path.dirname(partial), { recursive: true, force: true });
+                await fs.rm(sessionDir, { recursive: true, force: true });
             }
             throw error;
         }
-        await fs.rm(path.dirname(partial), { recursive: true, force: true });
+        // Retire the handle before recursively removing files. If removal
+        // fails partway, it cannot erase the marker from a resumable session.
+        const retired = path.join(path.dirname(sessionDir), `completed-${path.basename(sessionDir)}`);
+        try {
+            await fs.rename(sessionDir, retired);
+            await fs.rm(retired, { recursive: true, force: true });
+        } catch (error) {
+            console.warn('Published local upload staging cleanup failed', {
+                code: error instanceof Error && 'code' in error ? error.code : undefined,
+            });
+        }
 
         return { path: local.path, size: total, mime_type: mime, metadata: local.metadata };
     }
@@ -246,11 +277,8 @@ export class LocalStorageProvider extends BaseStorageProvider {
                 return; // File doesn't exist, consider delete successful
             }
 
+            // Leave the parent available for sessions still staging their parts.
             await fs.unlink(fullPath);
-            
-            // rmdir is atomic with respect to other writers creating files.
-            const dir = path.dirname(fullPath);
-            if (dir !== path.resolve(this.basePath)) await fs.rmdir(dir).catch(() => undefined);
         } catch (error) {
             this.handleError('delete', error);
         }

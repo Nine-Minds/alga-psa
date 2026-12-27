@@ -754,9 +754,9 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
     }
   } catch (error) {
     if (error instanceof UploadSessionError) throw error;
-    // The local provider discards its staging session after validation fails.
+    // A local staging session cannot resume after failing validation or publishing.
     const discard = session.write_handle.provider === 'local' && error instanceof Error &&
-      'code' in error && ['FILE_TOO_LARGE', 'UPLOAD_CONTENT_TYPE_REJECTED', 'INVALID_PARTS'].includes(String(error.code));
+      'code' in error && ['FILE_TOO_LARGE', 'UPLOAD_CONTENT_TYPE_REJECTED', 'INVALID_PARTS', 'WRITE_SESSION_PUBLISHED', 'WRITE_SESSION_CLOSED'].includes(String(error.code));
     await transition(knex, tenant, sessionId, 'completing', { status: discard ? 'aborted' : 'active' });
     throw new UploadSessionError(502, 'STORAGE_COMPLETE_FAILED',
       `Storage could not assemble the upload: ${error instanceof Error ? error.message : String(error)}`);
