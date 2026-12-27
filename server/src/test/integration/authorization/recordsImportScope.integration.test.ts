@@ -100,7 +100,7 @@ describe('records import stays inside the importing user\'s access', () => {
   beforeEach(() => { captureJobs(); ref.onEvent = null; });
 
   describe.each([['off', false], ['on', true]])('with "update existing" %s', (_label, updateExisting) => {
-    it('refuses rows for a hidden client and imports the rows around them', async () => {
+    it('T028 refuses out-of-scope candidates and existing rows independently', async () => {
       const before = await hidden();
       const mark = uuidv4().slice(0, 8);
       const result = await run('clients', [
@@ -112,13 +112,16 @@ describe('records import stays inside the importing user\'s access', () => {
       ], updateExisting);
       expect(result.job.state).toBe('completed_with_errors');
       expect(told(result)).toEqual([
-        ['created', 'Client created'],
+        ['failed', NOT_PERMITTED],
         ['failed', NOT_PERMITTED],
         ['failed', NOT_PERMITTED],
         updateExisting ? ['updated', 'Client updated'] : ['skipped', 'Client with name Alpha already exists'],
-        ['created', 'Client created'],
+        ['failed', NOT_PERMITTED],
       ]);
       expect(await hidden()).toEqual(before);
+      expect(await db('clients').where({ tenant }).whereIn('client_name', [`Before ${mark}`, `After ${mark}`])).toEqual([]);
+      const unrestricted = await run('clients', [{ client_name: `Allowed ${mark}` }], updateExisting, adminId);
+      expect(told(unrestricted)).toEqual([['created', 'Client created']]);
     });
 
     it('refuses contact rows that match a hidden contact or name a hidden client', async () => {

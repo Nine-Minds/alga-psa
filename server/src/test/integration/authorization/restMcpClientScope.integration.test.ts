@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTestApiKey } from '../../e2e/utils/apiTestHelpers';
 import {
@@ -275,6 +276,11 @@ beforeAll(async () => {
   routes.contacts = (await import('../../../app/api/v1/contacts/route')).GET as Handler;
   routes['contacts:post'] = (await import('../../../app/api/v1/contacts/route')).POST as Handler;
   routes['contacts/[id]'] = (await import('../../../app/api/v1/contacts/[id]/route')).GET as Handler;
+  routes['contacts:put'] = (await import('../../../app/api/v1/contacts/[id]/route')).PUT as Handler;
+  routes['contacts:delete'] = (await import('../../../app/api/v1/contacts/[id]/route')).DELETE as Handler;
+  routes['clients:put'] = (await import('../../../app/api/v1/clients/[id]/route')).PUT as Handler;
+  routes['clients:delete'] = (await import('../../../app/api/v1/clients/[id]/route')).DELETE as Handler;
+  routes['clients:contacts'] = (await import('../../../app/api/v1/clients/[id]/contacts/route')).GET as Handler;
   routes.interactions = (await import('../../../app/api/v1/interactions/route')).GET as Handler;
   routes['interactions:post'] = (await import('../../../app/api/v1/interactions/route')).POST as Handler;
   routes['interactions/[id]'] = (await import('../../../app/api/v1/interactions/[id]/route')).GET as Handler;
@@ -650,4 +656,117 @@ describe('T019: REST and MCP return only in-scope records', () => {
     expect((await list('tickets', control, 'limit=100')).total).toBe((await dbIds('tickets', 'ticket_id')).length);
     expect(bundleId).toBeTruthy();
   });
+
+  it('T026 narrows a user-bound key as well as a key carrying its own bundle', async () => {
+    const ownerRole = await connection.db!('user_roles').where({ tenant, user_id: ids.owner }).first('role_id');
+    const owner = await createUser('Restricted owner', ownerRole.role_id);
+    const key = await createCaller(owner, 'user restriction only');
+    await createBundleAssignment(connection.db!, {
+      tenant, bundleId, targetType: 'user', targetId: owner, actorUserId: ids.admin,
+    });
+    for (const caller of [key, narrowed]) {
+      expect((await list('clients', caller)).total).toBe(1);
+      const contacts = await list('contacts', caller, 'limit=100');
+      expect(idsOf(contacts.rows, 'contact_name_id')).toEqual(await clientAIds('contacts', 'contact_name_id'));
+      expect(contacts.total).toBe(contacts.rows.length);
+      expect((await call(routes['clients/[id]'], caller, `/api/v1/clients/${ids.B.client}`)).status).toBe(404);
+      expect((await call(routes['contacts/[id]'], caller, `/api/v1/contacts/${ids.B.contacts[0]}`)).status).toBe(404);
+    }
+    expect((await list('clients', await createCaller(ids.owner, 'owner without a key bundle'))).total).toBe(2);
+  });
+
+  it('T011 and T027 narrow root SQL, totals, detail, search, stats, export and hydration IDs', async () => {
+    const { ClientService } = await import('@/lib/api/services/ClientService');
+    const { ContactService } = await import('@/lib/api/services/ContactService');
+    const svc = new ContactService();
+    const context = { tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId };
+    const sql: Array<{ sql: string; bindings: unknown[] }> = [];
+    const capture = (query: typeof sql[number]) => sql.push(query);
+    db.on('query', capture);
+    try {
+      const clients = await new ClientService().list({ page: 1, limit: 100 }, context);
+      const contacts = await svc.list({ page: 1, limit: 100 }, context);
+      expect(await svc.getById(ids.A.contacts[0], context)).toMatchObject({ contact_name_id: ids.A.contacts[0] });
+      expect(await svc.getById(ids.B.contacts[0], context)).toBeNull();
+      const search = await svc.search({ query: TERM, limit: 100, include_inactive: true }, context);
+      expect(idsOf(search, 'contact_name_id')).toEqual(await clientAIds('contacts', 'contact_name_id'));
+      expect(await svc.getContactStats(context)).toMatchObject({ total_contacts: contacts.total });
+      const exported = JSON.parse(await svc.exportContacts({}, 'json', context));
+      expect(idsOf(exported, 'contact_name_id')).toEqual(idsOf(contacts.data, 'contact_name_id'));
+      expect(clients.total).toBe(1);
+      expect(contacts.total).toBe((await clientAIds('contacts', 'contact_name_id')).length);
+    } finally {
+      db.off('query', capture);
+    }
+
+    const rootReads = sql.filter(({ sql }) => /from "(clients|contacts)" as "(c|r)" where|from "(clients|contacts)" as "c" left join/.test(sql));
+    expect(rootReads.filter(({ sql }) => /count\(/i.test(sql)).length).toBeGreaterThanOrEqual(2);
+    for (const query of rootReads) {
+      expect(query.sql).toMatch(/"client_id" in \(/);
+      expect(query.bindings).toContain(ids.A.client);
+    }
+    const hydration = sql.filter(({ sql }) => /from "(contact_phone_numbers|contact_locations|contact_additional_email_addresses|tag_mappings|document_associations)"/.test(sql));
+    expect(hydration.length).toBeGreaterThan(0);
+    for (const query of hydration) {
+      for (const id of ids.B.contacts) expect(query.bindings).not.toContain(id);
+    }
+  });
+
+  it('T012 and T021 conceal out-of-scope REST writes', async () => {
+    const clientPath = `/api/v1/clients/${ids.B.client}`;
+    expect((await call(routes['clients:put'], narrowed, clientPath, 'PUT', { client_name: 'Hidden change' })).status).toBe(404);
+    expect((await call(routes['clients:delete'], narrowed, clientPath, 'DELETE')).status).toBe(404);
+    const candidate = { client_name: 'Denied REST candidate', client_type: 'company' };
+    expect((await call(routes['clients:post'], narrowed, '/api/v1/clients', 'POST', candidate)).status).toBe(403);
+    const hiddenPath = `/api/v1/contacts/${ids.B.contacts[0]}`;
+    expect((await call(routes['contacts:put'], narrowed, hiddenPath, 'PUT', { full_name: 'Hidden change' })).status).toBe(404);
+    expect((await call(routes['contacts:delete'], narrowed, hiddenPath, 'DELETE')).status).toBe(404);
+    expect(await dbIds('contacts', 'contact_name_id', { contact_name_id: ids.B.contacts[0] })).toEqual([ids.B.contacts[0]]);
+    expect(await dbIds('clients', 'client_id', { client_name: candidate.client_name })).toEqual([]);
+    expect((await call(routes['contacts:put'], narrowed, `/api/v1/contacts/${ids.A.contacts[0]}`, 'PUT', {
+      client_id: ids.B.client,
+    })).status).toBe(404);
+  });
+
+  it('T019 admits contact listing only under a scoped parent', async () => {
+    expect((await call(routes['clients:contacts'], narrowed, `/api/v1/clients/${ids.A.client}/contacts`)).status).toBe(200);
+    expect((await call(routes['clients:contacts'], narrowed, `/api/v1/clients/${ids.B.client}/contacts`)).status).toBe(404);
+  });
+
+  it('T015 exports all formula prefixes as text, including linked and primary location names', async () => {
+    const { ContactService } = await import('@/lib/api/services/ContactService');
+    const contactId = randomUUID();
+    const locationId = randomUUID();
+    const fullName = '=name,"quoted"\nsecond line';
+    const locationName = '\rPrimary, "HQ"';
+    await insert('contacts', {
+      contact_name_id: contactId, client_id: ids.A.client, full_name: fullName,
+      email: '+formula@example.test', role: '-formula', is_inactive: false,
+    });
+    await insert('client_locations', {
+      location_id: locationId, client_id: ids.A.client, location_name: locationName,
+      address_line1: '1 Main St', city: 'Town', country_code: 'US', country_name: 'United States', is_active: true,
+    });
+    await insert('contact_locations', { location_id: locationId, contact_name_id: contactId, is_primary: true });
+    await connection.db!('clients').where({ tenant, client_id: ids.A.client }).update({ client_name: '@Export client' });
+    const service = new ContactService();
+    try {
+      const result = await service.exportContacts({ search: 'second line' }, 'csv', {
+        tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId,
+      });
+      const [header, row] = parseCSV(result) as string[][];
+      expect(header).toEqual(['ID', 'Full Name', 'Email', 'Phone', 'Phone Type', 'Role', 'Client',
+        'Inactive', 'Work Arrangement', 'Locations', 'Primary Location', 'Created At']);
+      expect(row.slice(0, 11)).toEqual([
+        contactId, "'" + fullName, "'+formula@example.test", '', '', "'-formula", "'@Export client",
+        'No', '', "'" + locationName, "'" + locationName,
+      ]);
+    } finally {
+      await connection.db!('contact_locations').where({ tenant, contact_name_id: contactId }).del();
+      await connection.db!('contacts').where({ tenant, contact_name_id: contactId }).del();
+      await connection.db!('client_locations').where({ tenant, location_id: locationId }).del();
+      await connection.db!('clients').where({ tenant, client_id: ids.A.client }).update({ client_name: `${TERM} client A` });
+    }
+  });
+
 });

@@ -3,6 +3,7 @@
  * Business logic for contact-related operations
  */
 
+import { unparseCSV } from '@alga-psa/core/csvParser';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { deleteContactAs, updateContactAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { isRecordCreateDeniedError } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -628,7 +629,7 @@ export class ContactService extends BaseService<IContact> {
       )
       .orderBy('c.full_name', 'asc');
 
-    const contacts = await attachLocations(knex, context.tenant, baseRows as IContact[]);
+    const contacts = await attachLocations(knex, context.tenant, baseRows as (IContact & { client_name?: string })[]);
 
     if (format === 'json') {
       return JSON.stringify(contacts, null, 2);
@@ -639,25 +640,21 @@ export class ContactService extends BaseService<IContact> {
       'Client', 'Inactive', 'Work Arrangement', 'Locations', 'Primary Location', 'Created At',
     ];
 
-    const rows = contacts.map((contact: any) => [
-      contact.contact_name_id,
-      contact.full_name,
-      contact.email,
-      contact.default_phone_number,
-      contact.default_phone_type || '',
-      contact.role || '',
-      contact.client_name || '',
-      contact.is_inactive ? 'Yes' : 'No',
-      contact.work_arrangement || '',
-      // "Warehouse; Head office" — the same separator CSV import reads back.
-      (contact.locations ?? []).map((location: any) => location.location_name ?? '').filter(Boolean).join('; '),
-      (contact.locations ?? []).find((location: any) => location.is_primary)?.location_name || '',
-      contact.created_at,
-    ]);
-
-    return [headers, ...rows]
-      .map((row) => row.map((field) => `"${String(field || '').replace(/"/g, '""')}"`).join(','))
-      .join('\n');
+    const rows = contacts.map((contact) => ({
+      ID: contact.contact_name_id,
+      'Full Name': contact.full_name,
+      Email: contact.email,
+      Phone: contact.default_phone_number,
+      'Phone Type': contact.default_phone_type,
+      Role: contact.role,
+      Client: contact.client_name,
+      Inactive: contact.is_inactive ? 'Yes' : 'No',
+      'Work Arrangement': contact.work_arrangement,
+      Locations: contact.locations?.map((location) => location.location_name).filter(Boolean).join('; '),
+      'Primary Location': contact.locations?.find((location) => location.is_primary)?.location_name,
+      'Created At': contact.created_at,
+    }));
+    return unparseCSV(rows, headers);
   }
 
   private applyContactFilters(query: Knex.QueryBuilder, filters: ContactFilterData, knex: Knex, tenant: string): Knex.QueryBuilder {
