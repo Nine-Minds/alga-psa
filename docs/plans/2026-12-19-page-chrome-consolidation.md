@@ -874,10 +874,15 @@ way to keep the filters. The rules are in
 
 Cards 3 and 4 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
 
-Two parts of the rules are not built yet (operator, 2026-12-27): filters that stay in the row
-while they fit on one line and move behind the Filters button when they do not, and a
-filter's name inside its control. The list pages card of the sizes and spacing series adds
-both to the shared toolbar; cards 3 and 4 then use them on each list.
+Still to do in the filter cards (operator, 2026-12-27):
+
+- Build the rule that filters stay in the row while they fit on one line and move behind the
+  Filters button when they do not. It goes into the shared toolbar in card 2; cards 3 and 4
+  use it on each list.
+- Decide where a filter's name stands, and use that one form on every list. Today some
+  lists put the name above the control and some inside it. The operator prefers the name
+  inside the control; the decision is made in the filter cards, with the lists in front of
+  her, not in the list pages card of the sizes and spacing series.
 
 ### Starting totals for list filters
 

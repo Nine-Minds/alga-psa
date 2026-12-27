@@ -422,17 +422,11 @@ opens a panel under the row. A narrower window moves more of them there. The row
 takes a second line of filters. Search is not one of the filters, in this rule or in that
 number.
 
-**A filter's name stands inside its control**, never in a row of labels above. An empty
-filter shows its name as the placeholder ("Type"). A filter with a value shows the name in
-quiet text before the value ("Status: Active clients"), because many filters always have a
-value and a placeholder alone would never show. The name is also the control's accessible
-name.
-
-The shared toolbar does not yet move filters behind the button by itself, and a dropdown
-has no name-inside form yet. Until both exist, decide at 1024 px which filters go behind
-the button, and see the
-[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) for the
-card that adds them.
+The shared toolbar does not yet move filters behind the button by itself. Until it does,
+decide at 1024 px which filters go behind the button. Where a filter's name stands, above
+its control or inside it, is not settled yet: every list will use one form, and the
+[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) says
+which card decides it.
 
 **Reset** clears the search and every filter. It shows only while one of them is active,
 and keeps its place while hidden, so the toolbar does not jump.
