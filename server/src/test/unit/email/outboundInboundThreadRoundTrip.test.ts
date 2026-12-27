@@ -46,10 +46,10 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({
-    knex: vi.fn((table: string) => makeQueryBuilder(table)),
+    knex: Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql }),
   })),
   withAdminTransaction: vi.fn(async (callback: (trx: any) => Promise<unknown>) => {
-    const trx = vi.fn((table: string) => makeQueryBuilder(table));
+    const trx = Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql });
     return callback(trx);
   }),
   tenantDb: (conn: any, tenant: string) => ({

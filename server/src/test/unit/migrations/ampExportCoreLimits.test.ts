@@ -32,6 +32,7 @@ beforeEach(() => {
   for (const [, entity, table, key, columns] of sources) {
     fixture.sqlite.exec(`CREATE TABLE ${table} (tenant text, ${key} text, ${[...new Set([...columns.split(' '), ...Object.values(CORE_DETAIL_MAPPING[entity].columns)])].map(column => `${column} text`).join(', ')})`);
   }
+  fixture.sqlite.exec('CREATE TABLE comment_threads (tenant text, thread_id text, conversation_id text)');
   fixture.sqlite.exec('CREATE TABLE statuses (tenant text, status_id text, name text); CREATE TABLE priorities (tenant text, priority_id text, priority_name text); CREATE TABLE categories (tenant text, category_id text, category_name text)');
   queries = [];
   fixture.db.on('query', query => { if (query.sql.startsWith('select')) queries.push(query); });

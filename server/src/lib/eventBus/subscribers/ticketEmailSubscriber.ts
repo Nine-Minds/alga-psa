@@ -1,3 +1,4 @@
+import { mainStreamCommentSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import {
   readNotificationGate,
   type NotificationGate,
@@ -3315,16 +3316,19 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     if (payload.comment?.id) {
       const scopedDb = tenantDb(db, tenantId);
       const commentAuthorQuery = scopedDb.table('comments as cm')
-        .select({ comment_user_id: 'cm.user_id', comment_author_type: 'cm.author_type', comment_metadata: 'cm.metadata', comment_contact_id: 'cu.contact_id', comment_user_email: 'cu.email', comment_contact_email: 'cc.email' });
+        .select({ main_stream: mainStreamThreadSql(db, 'ct'), comment_user_id: 'cm.user_id', comment_author_type: 'cm.author_type', comment_metadata: 'cm.metadata', comment_contact_id: 'cu.contact_id', comment_user_email: 'cu.email', comment_contact_email: 'cc.email' });
       scopedDb.tenantJoin(commentAuthorQuery, 'users as cu', 'cm.user_id', 'cu.user_id', { type: 'left' });
       scopedDb.tenantJoin(commentAuthorQuery, 'contacts as cc', 'cu.contact_id', 'cc.contact_name_id', {
         type: 'left',
         rootTenantColumn: 'cu.tenant',
       });
+      // Joined, not an anti-join in the select list: Citus cannot plan that beside the joins above.
+      scopedDb.tenantJoin(commentAuthorQuery, 'comment_threads as ct', 'cm.thread_id', 'ct.thread_id', { type: 'left' });
 
       const commentAuthor = await commentAuthorQuery
         .where({ 'cm.comment_id': payload.comment.id })
         .first<{
+          main_stream?: boolean;
           comment_user_id?: string | null;
           comment_author_type?: string | null;
           comment_metadata?: Record<string, unknown> | null;
@@ -3332,6 +3336,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           comment_user_email?: string | null;
           comment_contact_email?: string | null;
         }>();
+
+      // A named conversation never reaches the ticket's email path, whatever published this event.
+      if (commentAuthor?.main_stream === false) return;
 
       if (commentAuthor) {
         commentAuthorUserId = commentAuthor.comment_user_id ?? null;
@@ -4561,6 +4568,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     const closingComments: ResolutionCommentRow[] = closingCommentIds.length > 0
       ? await tenantDb(db, tenantId).table('comments')
         .where({ ticket_id: payload.ticketId, publish_state: 'published' })
+        .whereRaw('?', [mainStreamCommentSql(db, 'comments')])
         .whereIn('comment_id', closingCommentIds)
         .whereNull('deleted_at')
         .orderBy('created_at', 'asc')
@@ -4575,6 +4583,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     // Resolution box, but none of its files, links or images travel with this message.
     const storedResolutionQuery = () => tenantDb(db, tenantId).table('comments')
       .where({ ticket_id: payload.ticketId, is_resolution: true, publish_state: 'published' })
+      .whereRaw('?', [mainStreamCommentSql(db, 'comments')])
       .whereNull('deleted_at')
       .orderBy('created_at', 'desc');
     const storedResolution = async (clientVisibleOnly: boolean): Promise<ResolutionCommentRow> => {
