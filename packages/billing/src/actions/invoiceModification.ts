@@ -1321,6 +1321,11 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Invoice not found');
     }
 
+    // A void can commit after preflight while finalization waits on this row.
+    if (invoice.status === 'cancelled') {
+      throw expectedInvoiceActionError('Cancelled invoices cannot be finalized');
+    }
+
     if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
       throw expectedInvoiceActionError('An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice.');
     }

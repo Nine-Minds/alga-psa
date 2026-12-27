@@ -7,12 +7,13 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   deleteDraftInvoice,
   deleteInvoiceWithKnex,
+  finalizeInvoice,
   hardDeleteInvoice,
   unfinalizeInvoice,
   updateDraftInvoiceProperties,
 } from '@alga-psa/billing/actions/invoiceModification';
 import { reverseRecurringInvoice } from '@alga-psa/billing/actions/billingCycleActions';
-import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
+import { changeInvoiceTaxSourceInternal, validateInvoiceFinalization } from '@alga-psa/billing/actions/taxSourceActions';
 import { getEnrichedInvoiceViewModel } from '@alga-psa/billing/actions/invoiceQueries';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { ExpectedInvoiceActionError } from '@alga-psa/billing/lib/invoiceDeletionErrors';
@@ -421,12 +422,35 @@ describe('invoice deletion actions and REST', () => {
 
     await expect(getEnrichedInvoiceViewModel(invoiceId)).resolves.toMatchObject({ canVoidExportedDraft: true });
     await expect(voidInvoice(invoiceId, 'Duplicate invoice')).resolves.toEqual({ success: true });
-    expect(await invoice().first()).toMatchObject({ status: 'cancelled', finalized_at: null });
+    const cancelledInvoice = await invoice().first();
+    expect(cancelledInvoice).toMatchObject({ status: 'cancelled', finalized_at: null });
+    const cancellationEntries = () => table('transactions').where({ invoice_id: invoiceId, type: 'invoice_cancelled' });
+    const cancellation = await cancellationEntries();
+    expect(cancellation).toHaveLength(1);
+
+    await expect(validateInvoiceFinalization(invoiceId)).resolves.toEqual({
+      canFinalize: false,
+      code: 'cancelled',
+      error: 'Cancelled invoices cannot be finalized',
+    });
+    await expect(finalizeInvoice(invoiceId)).resolves.toEqual({
+      actionError: 'Cancelled invoices cannot be finalized',
+    });
+    expect(await invoice().first()).toEqual(cancelledInvoice);
+    expect(await cancellationEntries()).toEqual(cancellation);
     expect(await evidence.readBatch()).toEqual(evidence.batch);
     expect(await evidence.readLine()).toEqual(evidence.line);
     expect(await deleteAudit()).toEqual([]);
-    expect(await table('transactions').where({ invoice_id: invoiceId, type: 'invoice_cancelled' })).toHaveLength(1);
+    expect(await table('audit_logs').where({ record_id: invoiceId, operation: 'invoice_finalized' })).toEqual([]);
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
     expect(await table('accounting_sync_operations').where({ alga_entity_id: invoiceId })).toEqual([]);
+  });
+
+  it('still validates and finalizes an ordinary draft', async () => {
+    await expect(validateInvoiceFinalization(invoiceId)).resolves.toEqual({ canFinalize: true });
+    await expect(finalizeInvoice(invoiceId)).resolves.toMatchObject({ success: true });
+    expect(await invoice().first()).toMatchObject({ status: 'sent', finalized_at: expect.anything() });
+    expect(await table('audit_logs').where({ record_id: invoiceId, operation: 'invoice_finalized' })).toHaveLength(1);
   });
 
   it.each([

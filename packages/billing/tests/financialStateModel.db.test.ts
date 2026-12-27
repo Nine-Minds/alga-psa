@@ -100,7 +100,9 @@ async function execute(trx: Knex.Transaction, models: Account[], step: Step) {
   await runWithTenant(m.tenant, async () => {
     switch (step.operation) {
       case 'finalize':
-        if (!m.finalized) {
+        if (m.status === 'cancelled') {
+          await expect(finalizeInvoiceWithKnex(m.invoice, trx, m.tenant, null, { skipAutoApply: true })).rejects.toThrow('Cancelled invoices cannot be finalized');
+        } else if (!m.finalized) {
           await finalizeInvoiceWithKnex(m.invoice, trx, m.tenant, null, { skipAutoApply: true });
           m.finalized = true; m.status = 'sent';
         } else {
@@ -140,7 +142,7 @@ async function execute(trx: Knex.Transaction, models: Account[], step: Step) {
         break;
       }
       case 'void':
-        if (!m.finalized || m.status === 'cancelled' || m.paid > 0) {
+        if (m.status === 'cancelled' || m.paid > 0) {
           expect((await voidInvoice(m.invoice, 'Model void')).success).toBe(false);
         } else {
           expect(await voidInvoice(m.invoice, 'Model void')).toEqual({ success: true });
