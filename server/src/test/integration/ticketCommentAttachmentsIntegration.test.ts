@@ -560,6 +560,32 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, watcher)).toBeNull();
   });
 
+  // The contact group on the ticket is emailed what the requester is emailed, bundled tickets included.
+  it.each(['the ticket', 'a bundled ticket'])('sends the comment files to a member of the contact group of %s, while they are one', async where => {
+    const { pdf } = await attachPdfAndImage();
+    const group = randomUUID(), member = randomUUID(), email = 'group-member@example.test';
+    await table('contacts').insert({ tenant, contact_name_id: member, client_id: client, full_name: 'Member', email });
+    await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'Approvers', limits_portal_visibility: false });
+    // A second group with no boards, so nothing but the email itself grants the files.
+    const noBoards = randomUUID();
+    await table('client_portal_visibility_groups').insert({ tenant, group_id: noBoards, client_id: client, name: 'No boards' });
+    await setContactGroups(trx, tenant, member, group, noBoards);
+    const files = async () => (await prepareFor(email)).attachments.length;
+    expect(await files()).toBe(0);
+
+    if (where === 'the ticket') await table('tickets').where({ ticket_id: ticket }).update({ contact_group_id: group });
+    else await table('tickets').insert({ tenant, ticket_id: randomUUID(), ticket_number: 'ATT-2', client_id: client, title: 'Bundled', master_ticket_id: ticket, contact_group_id: group });
+    expect(await files()).toBe(2);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, email)).toBeTruthy();
+
+    await table('comments').where({ comment_id: comment }).update({ is_internal: true });
+    expect(await files()).toBe(0);
+    await table('comments').where({ comment_id: comment }).update({ is_internal: false });
+    await setContactGroups(trx, tenant, member, noBoards);
+    expect(await files()).toBe(0);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, email)).toBeNull();
+  });
+
   // A board notification rule addresses the message that quotes a client's reply, so its plain
   // address is sent that comment's files — but only a rule that fires for this ticket and this kind
   // of comment. A create-only rule addresses no message quoting it and grants nothing.
