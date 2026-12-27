@@ -3993,8 +3993,7 @@
         "comment": "Commentaire",
         "asset": "Actif",
         "product": "Produit",
-        "vendor": "Fournisseur",
-        "audit_logs": "Journaux d’audit"
+        "vendor": "Fournisseur"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Des tickets sont préparés, mais aucune configuration n’a été fournie (tableau, correspondances des statuts et priorités, client demandeur par défaut).",

@@ -3993,8 +3993,7 @@
         "comment": "Kommentar",
         "asset": "Tillgång",
         "product": "Produkt",
-        "vendor": "Leverantör",
-        "audit_logs": "Granskningsloggar"
+        "vendor": "Leverantör"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Ärenden har förberetts men saknar konfiguration (tavla, status- och prioritetsmappningar, förvald beställarkund).",

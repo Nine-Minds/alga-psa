@@ -3993,8 +3993,7 @@
         "comment": "Comentario",
         "asset": "Activo",
         "product": "Producto",
-        "vendor": "Proveedor",
-        "audit_logs": "Registros de auditoría"
+        "vendor": "Proveedor"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Hay tickets preparados, pero no se proporcionó su configuración (tablero, asignaciones de estados y prioridades, cliente solicitante predeterminado).",

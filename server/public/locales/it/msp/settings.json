@@ -3993,8 +3993,7 @@
         "comment": "Commento",
         "asset": "Asset",
         "product": "Prodotto",
-        "vendor": "Fornitore",
-        "audit_logs": "Registri di controllo"
+        "vendor": "Fornitore"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Sono presenti ticket predisposti per l’importazione, ma manca la configurazione (bacheca, mappature di stati e priorità, cliente richiedente predefinito).",

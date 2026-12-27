@@ -3993,8 +3993,7 @@
         "comment": "Opmerking",
         "asset": "Bate",
         "product": "Produk",
-        "vendor": "Verskaffer",
-        "audit_logs": "Ouditlogboeke"
+        "vendor": "Verskaffer"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Ondersteuningskaartjies is voorberei, maar die opstelling daarvoor ontbreek (bord, status- en prioriteitskarterings en verstekkliënt vir versoeke).",

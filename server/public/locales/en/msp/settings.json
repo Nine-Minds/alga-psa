@@ -3993,8 +3993,7 @@
         "comment": "Comment",
         "asset": "Asset",
         "product": "Product",
-        "vendor": "Vendor",
-        "audit_logs": "Audit logs"
+        "vendor": "Vendor"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.",

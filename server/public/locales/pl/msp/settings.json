@@ -4007,8 +4007,7 @@
         "comment": "Komentarz",
         "asset": "Zasób",
         "product": "Produkt",
-        "vendor": "Dostawca",
-        "audit_logs": "Dzienniki audytu"
+        "vendor": "Dostawca"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Zgłoszenia są przygotowane, ale nie podano ich konfiguracji (tablica, mapowania statusów i priorytetów, domyślny klient zgłaszający).",

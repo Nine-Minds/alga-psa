@@ -3993,8 +3993,7 @@
         "comment": "Kommentar",
         "asset": "Asset",
         "product": "Produkt",
-        "vendor": "Lieferant",
-        "audit_logs": "Audit-Protokolle"
+        "vendor": "Lieferant"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Tickets sind bereitgestellt, aber es wurde keine Ticket-Konfiguration angegeben (Board, Status- und Prioritätszuordnungen, Standard-Anfragekunde).",

@@ -1445,6 +1445,7 @@ export const MIGRATION_TARGET_ENTITIES = {
   urgencies: 'work_urgencies',
   impacts: 'work_impacts',
   ticket_audit_logs: 'work_activity',
+  audit_logs: 'audit_entries',
   handoff_history: 'handoff_activity',
   asset_associations: 'asset_links',
   time_period_types: 'time_period_kinds',
@@ -1613,7 +1614,6 @@ const MIGRATION_TARGET_LABELS = {
   asset: 'Asset',
   product: 'Product',
   vendor: 'Vendor',
-  audit_logs: 'Audit logs',
 };
 
 export function migrationTargetEntityLabel(entityType: string, translate: MigrationTranslate): string {

@@ -3993,8 +3993,7 @@
         "comment": "Opmerking",
         "asset": "Asset",
         "product": "Product",
-        "vendor": "Leverancier",
-        "audit_logs": "Auditlogboeken"
+        "vendor": "Leverancier"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Er staan tickets klaar, maar er is geen ticketconfiguratie opgegeven (bord, status- en prioriteitskoppelingen, klant die als standaardaanvrager is ingesteld).",
