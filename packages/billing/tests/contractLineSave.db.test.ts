@@ -215,6 +215,66 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     ...over,
   });
 
+  async function addHourlyService(rateDraft: { hourly_rate?: number }, price?: {
+    currency_code: string;
+    effective_date: string;
+    is_retired?: boolean;
+  }) {
+    const { lineId } = seed;
+    const line = await db('contract_lines').where({ tenant, contract_line_id: lineId }).first('contract_id');
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+    await db('contracts').where({ tenant, contract_id: line.contract_id }).update({ currency_code: 'JPY' });
+    const serviceId = await seedService('New hourly service', 'hourly');
+    if (price) await db('service_prices').insert({ tenant, service_id: serviceId, rate: 125, ...price });
+
+    const before = await snapshot();
+    const result = await saveContractLineEdit(lineId, draft(await version(), {
+      line: { invoice_line_description: 'Updated description' },
+      added_service_ids: [serviceId],
+      members: [{
+        service_id: serviceId,
+        configuration_type: 'Hourly',
+        quantity: 1,
+        custom_rate: undefined,
+        ...rateDraft,
+      }],
+    }));
+    return { before, result, serviceId };
+  }
+
+  it.each([
+    { scenario: 'no published price', price: undefined, rateDraft: { hourly_rate: undefined } },
+    { scenario: 'a retired price only', price: { currency_code: 'JPY', effective_date: '2020-01-01', is_retired: true }, rateDraft: {} },
+    { scenario: 'a future price only', price: { currency_code: 'JPY', effective_date: '2999-01-01' }, rateDraft: {} },
+    { scenario: 'a current price in another currency only', price: { currency_code: 'USD', effective_date: '2020-01-01' }, rateDraft: {} },
+  ])('rejects an untouched new Hourly addition with $scenario atomically', async ({ price, rateDraft }) => {
+    const { before, result, serviceId } = await addHourlyService(rateDraft, price);
+    expect(result).toMatchObject({
+      messageKey: 'msp/contracts:wizardHourly.labels.hourlyRateRequiredForServices',
+      messageParams: { services: 'New hourly service', currency: 'JPY' },
+    });
+    const identity = { tenant, contract_line_id: seed.lineId, service_id: serviceId };
+    expect(await db('contract_line_services').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+    expect(await snapshot()).toBe(before);
+  });
+
+  it.each([
+    { scenario: 'inherited', price: { currency_code: 'JPY', effective_date: '2020-01-01' }, rateDraft: {}, stored: null, effective: 125 },
+    { scenario: 'positive override', price: undefined, rateDraft: { hourly_rate: 75 }, stored: 75, effective: 75 },
+    { scenario: 'explicit zero', price: undefined, rateDraft: { hourly_rate: 0 }, stored: 0, effective: 0 },
+  ])('reopens a new Hourly addition with its $scenario rate', async ({ price, rateDraft, stored, effective }) => {
+    const { result, serviceId } = await addHourlyService(rateDraft, price);
+    expect(result).toMatchObject({ status: 'saved' });
+    const lines = await getContractLineServicesWithConfigurations(seed.lineId, 'live');
+    if (!Array.isArray(lines)) throw new Error('Contract roster read failed');
+    const member = lines.find(({ service }) => service.service_id === serviceId);
+    expect(member?.configuration_missing).toBeFalsy();
+    expect(member?.typeConfig).toMatchObject({ hourly_rate: stored });
+    expect(member?.effective_hourly_rate).toBe(effective);
+    if (stored === null) expect(member?.configuration.custom_rate).toBeNull();
+  });
+
   it('persists inheritance, deliberate zero, and untouched hourly rates through the Lines save', async () => {
     const { lineId, hourlyServiceId, hourlyConfigId, newServiceId } = seed;
     const { contract_id: contractId } = await db('contract_lines').where({ tenant, contract_line_id: lineId }).first();
@@ -222,16 +282,18 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     await db('contracts').where({ tenant, contract_id: contractId }).update({ currency_code: 'JPY' });
     await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: newServiceId });
     await db('contract_line_service_configuration').where({ tenant, config_id: hourlyConfigId }).update({ custom_rate: 80 });
-    const write = async (hourly_rate?: number | null) => saveContractLineEdit(lineId, draft(await version(), {
-      members: [{ service_id: hourlyServiceId, config_id: hourlyConfigId, hourly_rate }],
+    const write = async (fields: { hourly_rate?: number | null; quantity?: number }) => saveContractLineEdit(lineId, draft(await version(), {
+      members: [{ service_id: hourlyServiceId, config_id: hourlyConfigId, ...fields }],
     }));
     const stored = () => db('contract_line_service_hourly_configs').where({ tenant, config_id: hourlyConfigId }).first();
 
-    expect(await write(75)).toMatchObject({ status: 'saved' });
+    expect(await write({ hourly_rate: 75 })).toMatchObject({ status: 'saved' });
     expect(Number((await stored()).hourly_rate)).toBe(75);
-    expect(await write()).toMatchObject({ status: 'saved' });
+    expect(await write({ quantity: 2 })).toMatchObject({ status: 'saved' });
+    expect(await db('contract_line_service_configuration').where({ tenant, config_id: hourlyConfigId }).first())
+      .toMatchObject({ quantity: 2 });
     expect(Number((await stored()).hourly_rate)).toBe(75);
-    expect(await write(null)).toMatchObject({ actionError: expect.stringContaining('publish a current JPY catalog price') });
+    expect(await write({ hourly_rate: null })).toMatchObject({ actionError: expect.stringContaining('publish a current JPY catalog price') });
     expect(Number((await stored()).hourly_rate)).toBe(75);
     await db('service_prices').insert({
       tenant, service_id: hourlyServiceId, currency_code: 'JPY', rate: 125, effective_date: '2020-01-01',
@@ -251,14 +313,14 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
       expect(lines.find(({ service }) => service.service_id === newServiceId)?.configuration_missing).toBe(true);
     };
 
-    expect(await write(null)).toMatchObject({ status: 'saved' });
+    expect(await write({ hourly_rate: null })).toMatchObject({ status: 'saved' });
     expect(await stored()).toMatchObject({ hourly_rate: null, hourly_rate_explicit_zero: false });
     expect(await db('contract_line_service_configuration').where({ tenant, config_id: hourlyConfigId }).first())
       .toMatchObject({ custom_rate: null });
     await assertRoster(125);
 
     await db('service_prices').where({ tenant, service_id: hourlyServiceId }).delete();
-    expect(await write(0)).toMatchObject({ status: 'saved' });
+    expect(await write({ hourly_rate: 0 })).toMatchObject({ status: 'saved' });
     expect(await stored()).toMatchObject({ hourly_rate_explicit_zero: true });
     expect(Number((await stored()).hourly_rate)).toBe(0);
     await assertRoster(0);

@@ -600,6 +600,50 @@ describe('contract line service membership editing', () => {
     expect(actionMocks.updateContractLine).not.toHaveBeenCalled();
   });
 
+  it('sends an untouched Hourly addition to the transactional save after a pricing date reload', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_id: 'contract-1', contract_line_id: 'line-1', contract_line_name: 'Hourly agreement',
+      contract_line_type: 'Hourly', billing_frequency: 'monthly', display_order: 1,
+    }]);
+    // A historical mixed line has an existing member with dated unit pricing.
+    const existing = { ...existingServiceConfiguration, typeConfig: { base_rate: 12000, pricing_basis: 'unit' } };
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([existing]);
+    actionMocks.getConfigurationWithDetails.mockResolvedValue({
+      baseConfig: existing.configuration,
+      typeConfig: existing.typeConfig,
+    });
+    actionMocks.getServices.mockResolvedValue({
+      services: [{ ...availableServices[2], billing_method: 'hourly', unit_of_measure: 'hour' }],
+      totalCount: 1,
+    });
+
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByText('Fallback service'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add selected services' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const boundary = document.getElementById('quantity-effective-line-1') as HTMLInputElement;
+    fireEvent.change(boundary, { target: { value: '2026-11-01' } });
+    await waitFor(() => expect(actionMocks.getConfigurationWithDetails).toHaveBeenCalledWith('existing-config', '2026-11-01'));
+    const save = screen.getByRole('button', { name: 'common:actions.save' }) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+      added_service_ids: ['fallback-service'],
+      members: expect.arrayContaining([{
+        service_id: 'fallback-service',
+        configuration_type: 'Hourly',
+        quantity: 1,
+        custom_rate: undefined,
+        hourly_rate: undefined,
+      }]),
+    })));
+  });
+
   it('preserves the selected base rate when creating a usage-service configuration', async () => {
     const onServicesSelected = vi.fn();
     render(

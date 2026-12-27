@@ -47,7 +47,7 @@ export interface ContractLineEditMemberDraft {
   quantity?: number;
   /** Minor units; null = use the catalog price. */
   custom_rate?: number | null;
-  /** Minor units. Null clears both hourly overrides. Undefined leaves them untouched. */
+  /** Minor units. Null inherits. Undefined leaves existing overrides untouched. */
   hourly_rate?: number | null;
   /** Fixed/Usage unit rate (minor units); null = use the catalog price (Fixed). */
   base_rate?: number | null;
@@ -247,12 +247,15 @@ export const saveContractLineEdit = withAuth(async (
           }
           const type = member.configuration_type;
           if (!type) throw new Error('A configuration type is required for an added service.');
-          if (type === 'Hourly' && member.hourly_rate === null) inheritedHourlyServiceIds.add(member.service_id);
+          // Decide inheritance from the same rate we pass to configuration creation.
+          const hourlyRate = member.hourly_rate === undefined ? member.custom_rate ?? null : member.hourly_rate;
+          const inheritsHourlyRate = type === 'Hourly' && hourlyRate === null;
+          if (inheritsHourlyRate) inheritedHourlyServiceIds.add(member.service_id);
           const customRate = type === 'Usage' ? (member.base_rate ?? member.custom_rate)
-            : type === 'Hourly' && member.hourly_rate === null ? null : member.custom_rate;
+            : inheritsHourlyRate ? null : member.custom_rate;
           const typeConfig =
             type === 'Hourly'
-              ? { hourly_rate: member.hourly_rate === undefined ? member.custom_rate : member.hourly_rate }
+              ? { hourly_rate: hourlyRate }
               : type === 'Usage'
                 ? {
                     base_rate: member.base_rate ?? member.custom_rate ?? undefined,
