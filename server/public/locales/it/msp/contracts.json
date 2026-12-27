@@ -1880,7 +1880,8 @@
       "hint": "Gli addebiti di questo contratto vengono fatturati a questo profilo, salvo override di una riga."
     },
     "billingTiming": {
-      "label": "Tempistica di fatturazione"
+      "label": "Tempistica di fatturazione",
+      "templateHelp": "Ogni riga mantiene la tempistica di fatturazione impostata nel modello. Puoi verificarla in «{{templateLines}}» e «{{reviewCreate}}»."
     }
   },
   "wizardFixed": {

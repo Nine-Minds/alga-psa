@@ -1880,7 +1880,8 @@
       "hint": "Les charges de ce contrat sont facturées à ce profil, sauf si une ligne le remplace."
     },
     "billingTiming": {
-      "label": "Moment de facturation"
+      "label": "Moment de facturation",
+      "templateHelp": "Chaque ligne conserve le moment de facturation défini dans le modèle. Vous pouvez le consulter dans « {{templateLines}} » et « {{reviewCreate}} »."
     }
   },
   "wizardFixed": {

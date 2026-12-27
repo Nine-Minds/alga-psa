@@ -1884,7 +1884,8 @@
       "hint": "Opłaty z tej umowy są rozliczane w tym profilu, chyba że pozycja go zastąpi."
     },
     "billingTiming": {
-      "label": "Moment rozliczenia"
+      "label": "Moment rozliczenia",
+      "templateHelp": "Każda pozycja zachowuje moment rozliczenia określony w szablonie. Możesz go sprawdzić w krokach „{{templateLines}}” i „{{reviewCreate}}”."
     }
   },
   "wizardFixed": {

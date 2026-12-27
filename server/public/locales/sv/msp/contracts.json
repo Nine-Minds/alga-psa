@@ -1880,7 +1880,8 @@
       "hint": "Debiteringar från det här avtalet faktureras till den här profilen om inte en avtalsrad åsidosätter den."
     },
     "billingTiming": {
-      "label": "Faktureringstidpunkt"
+      "label": "Faktureringstidpunkt",
+      "templateHelp": "Varje rad behåller den faktureringstidpunkt som anges i mallen. Du kan se den under ”{{templateLines}}” och ”{{reviewCreate}}”."
     }
   },
   "wizardFixed": {

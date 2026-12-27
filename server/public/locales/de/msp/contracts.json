@@ -1880,7 +1880,8 @@
       "hint": "Positionen dieses Vertrags werden diesem Profil zugeordnet, sofern keine Vertragsposition dies überschreibt."
     },
     "billingTiming": {
-      "label": "Abrechnungszeitpunkt"
+      "label": "Abrechnungszeitpunkt",
+      "templateHelp": "Jede Position behält den in der Vorlage festgelegten Abrechnungszeitpunkt. Sie können ihn unter „{{templateLines}}“ und „{{reviewCreate}}“ überprüfen."
     }
   },
   "wizardFixed": {
