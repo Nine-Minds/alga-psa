@@ -5,7 +5,7 @@ import { Eye, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -807,26 +807,23 @@ export function EntraSharedDirectoryEditorDialog({
               const missingPositive = isMultiClient && !hasPositiveSelector(row);
 
               return (
-                <Card
+                <SettingsSection
                   key={row.rowKey}
                   id={`entra-shared-row-card-${row.rowKey}`}
-                  className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
-                >
-                  <CardHeader className="pb-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <CardTitle className="text-base">{rowHeading}</CardTitle>
-                        <Badge variant={row.mappingId ? 'secondary' : 'outline'} size="sm">
-                          {row.mappingId
-                            ? t('integrations.entra.sharedDirectory.badges.saved')
-                            : t('integrations.entra.sharedDirectory.badges.draft')}
+                  wide
+                  title={rowHeading}
+                  actions={
+                    <>
+                      <Badge variant={row.mappingId ? 'secondary' : 'outline'} size="sm">
+                        {row.mappingId
+                          ? t('integrations.entra.sharedDirectory.badges.saved')
+                          : t('integrations.entra.sharedDirectory.badges.draft')}
+                      </Badge>
+                      {missingPositive ? (
+                        <Badge variant="warning" size="sm">
+                          {t('integrations.entra.sharedDirectory.badges.selectorRequired')}
                         </Badge>
-                        {missingPositive ? (
-                          <Badge variant="warning" size="sm">
-                            {t('integrations.entra.sharedDirectory.badges.selectorRequired')}
-                          </Badge>
-                        ) : null}
-                      </div>
+                      ) : null}
                       <Button
                         id={`entra-shared-row-remove-${row.rowKey}`}
                         type="button"
@@ -843,10 +840,11 @@ export function EntraSharedDirectoryEditorDialog({
                           ? t('integrations.entra.sharedDirectory.actions.unmapClient')
                           : t('integrations.entra.sharedDirectory.actions.removeDraft')}
                       </Button>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-4">
+                    </>
+                  }
+                  className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
+                >
+                  <div className="space-y-4">
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-1.5">
                         <Label htmlFor={`entra-shared-row-client-${row.rowKey}`}>
@@ -1248,8 +1246,8 @@ export function EntraSharedDirectoryEditorDialog({
                         </div>
                       ) : null}
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </SettingsSection>
               );
             })}
           </div>

@@ -1368,4 +1368,87 @@ describe('S16 Shared Entra Directory Multi-Client Editor & Lifecycle UI (F040, F
     expect(runEntraPreflightMock).not.toHaveBeenCalled();
     assertNoRawUuidsVisible(container);
   });
+
+  it('renders each client row with SettingsSection heading isolated from status badges and remove actions', async () => {
+    const directory = {
+      managedTenantId: UUID_MT_SHARED,
+      displayName: 'Contoso Ltd',
+      primaryDomain: 'contoso.onmicrosoft.com',
+      initialRows: [
+        {
+          rowKey: 'saved-a',
+          mappingId: UUID_MAP_A,
+          revision: 1,
+          clientId: UUID_CLIENT_A,
+          clientName: 'Alpha Corp',
+          groupIds: [UUID_GRP_SEC_ALPHA],
+          emailDomains: [],
+          upnSuffixes: [],
+          companyNames: [],
+          departments: [],
+          deactivateExcludedContacts: null,
+          clientPortalEntraProvisioningMode: 'inherit' as const,
+          clientPortalEntitlementGroupId: null,
+          clientPortalEntitlementMembershipMode: 'transitive' as const,
+          clientPortalDefaultRoleName: null,
+          clientPortalWorkflowTarget: null,
+          clientPortalWorkflowConfig: null,
+        },
+        {
+          rowKey: 'draft-b',
+          mappingId: null,
+          revision: null,
+          clientId: UUID_CLIENT_B,
+          clientName: 'Beta LLC',
+          groupIds: [],
+          emailDomains: [],
+          upnSuffixes: [],
+          companyNames: [],
+          departments: [],
+          deactivateExcludedContacts: null,
+          clientPortalEntraProvisioningMode: 'inherit' as const,
+          clientPortalEntitlementGroupId: null,
+          clientPortalEntitlementMembershipMode: 'transitive' as const,
+          clientPortalDefaultRoleName: null,
+          clientPortalWorkflowTarget: null,
+          clientPortalWorkflowConfig: null,
+        },
+      ],
+    };
+
+    render(
+      <EntraSharedDirectoryEditorDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        directory={directory}
+        knownClients={[
+          { client_id: UUID_CLIENT_A, client_name: 'Alpha Corp' },
+          { client_id: UUID_CLIENT_B, client_name: 'Beta LLC' },
+        ]}
+        onSaved={vi.fn()}
+        onReload={vi.fn()}
+      />
+    );
+
+    await screen.findByTestId('entra-shared-directory-editor-dialog');
+
+    const savedCard = document.getElementById('entra-shared-row-card-saved-a') as HTMLElement;
+    expect(within(savedCard).getByRole('heading').textContent).toBe('Alpha Corp');
+    expect(within(savedCard).getByText('Saved')).toBeTruthy();
+    expect(within(savedCard).queryByText('Positive selector required')).toBeNull();
+    expect(document.getElementById('entra-shared-row-remove-saved-a')?.textContent).toContain(
+      'Unmap'
+    );
+
+    const draftCard = document.getElementById('entra-shared-row-card-draft-b') as HTMLElement;
+    expect(within(draftCard).getByRole('heading').textContent).toBe('Beta LLC');
+    expect(within(draftCard).getByText('Draft')).toBeTruthy();
+    expect(within(draftCard).getByText('Positive selector required')).toBeTruthy();
+    expect(document.getElementById('entra-shared-row-remove-draft-b')?.textContent).toContain(
+      'Remove'
+    );
+
+    fireEvent.click(document.getElementById('entra-shared-row-remove-draft-b')!);
+    expect(document.getElementById('entra-shared-row-card-draft-b')).toBeNull();
+  });
 });
