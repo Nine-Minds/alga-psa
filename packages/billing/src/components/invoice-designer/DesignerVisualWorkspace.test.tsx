@@ -305,7 +305,7 @@ describe('DesignerVisualWorkspace', () => {
   it('updates sample scenario selection while in Sample source mode', async () => {
     renderWorkspace('preview');
     fireEvent.click(screen.getByRole('combobox', { name: 'Select scenario...' }));
-    fireEvent.click(await screen.findByText('High Line Count'));
+    fireEvent.click(await screen.findByText('High line count'));
     expect(
       document.querySelector('[data-automation-id=\"invoice-designer-preview-sample-description\"]')?.textContent
     ).toContain('Large invoice');

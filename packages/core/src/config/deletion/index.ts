@@ -1,7 +1,6 @@
 import { predicateReferencesValue, type PredicateNode } from '@alga-psa/predicates';
 import type { EntityDeletionConfig } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { isCapabilityServed } from '../../lib/capability';
 import { releaseClientMemberships } from './clientDeletionGuard';
 import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementClientGuard';
 
@@ -86,9 +85,8 @@ export const countLiveCoManagedEscalationsForBoard = async (
   trx: Knex | Knex.Transaction,
   options: { tenant: string; entityId: string }
 ): Promise<number> => {
-  // Neutrality: a tenant that does not participate in co-managed IT pays no
-  // co-managed statement here (the capability verdict is cached per tenant).
-  if (!(await isCapabilityServed('co-managed', options.tenant))) return 0;
+  // Not gated on the co-managed capability: these rows outlive its rollout state,
+  // and a zero here lets the board be removed from under them.
   if (!(await trx.schema.hasTable('co_managed_provisioning_operations')) ||
       !(await trx.schema.hasTable('co_managed_allocations'))) return 0;
   const result = await tenantScopedTable(trx, options.tenant, 'co_managed_provisioning_operations')
@@ -111,9 +109,8 @@ export const countCoManagedBoardScopes = async (
   trx: Knex | Knex.Transaction,
   options: { tenant: string; entityId: string }
 ): Promise<number> => {
-  // Neutrality: a tenant that does not participate in co-managed IT pays no
-  // co-managed statement here (the capability verdict is cached per tenant).
-  if (!(await isCapabilityServed('co-managed', options.tenant))) return 0;
+  // Not gated on the co-managed capability: these rows outlive its rollout state,
+  // and a zero here lets the board be removed from under them.
   if (!(await trx.schema.hasTable('co_management_relationships')) ||
       !(await trx.schema.hasTable('co_management_board_scopes'))) return 0;
   const live = await tenantScopedTable(trx, options.tenant, 'co_management_relationships')

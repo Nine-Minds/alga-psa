@@ -9,7 +9,7 @@ import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSetti
 import {
   AdjustmentQuoteError, calculateAdjustmentQuote, minor, quoteError, requireEvidence, sumMinor,
   type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
-  type SettlementCommitment, type SettlementSource,
+  type AdjustmentQuoteState, type SettlementCommitment, type SettlementSource,
 } from './adjustmentQuoteCalculation';
 import {
   readAdjustmentCommitments, type PostedReversal, type RefundCommandEntitlement,
@@ -503,17 +503,20 @@ function readPendingRefunds(
 // Resolve settlement and dispute identities without following billing claims.
 // Both sides of an ownership collision must use the same opening verification.
 async function readPostingEvidence(
-  db: ReturnType<typeof tenantDb>, pay: ReturnType<typeof algapayTables>, ids: AdjustmentQuoteSourceIds, currency: string,
+  db: ReturnType<typeof tenantDb>, pay: ReturnType<typeof algapayTables>, invoiceId: string, currency: string,
+  selector?: SettlementSelector,
 ) {
-  const { invoiceId } = ids;
   const [payments, invoiceAllocations, delegations] = await Promise.all([
     db.table('invoice_payments').where({ invoice_id: invoiceId }),
     pay.allocationIdentities().where({ invoice_id: invoiceId }),
     pay.invoiceDelegations().where({ invoice_id: invoiceId }),
   ]);
-  const selected = invoiceAllocations.find(row => row.connection_id === ids.connectionId
-    && row.allocation_id === ids.allocationId && row.alga_payment_id === ids.paymentId);
-  if (!selected?.applied_at) {
+  const selected = selector && invoiceAllocations.filter(row => row.applied_at && (
+    'transactionReference' in selector ? row.transaction_id === selector.transactionReference
+      : row.connection_id === selector.connectionId && row.allocation_id === selector.allocationId
+        && row.alga_payment_id === selector.paymentId
+  ));
+  if (selected && selected.length !== 1) {
     throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
   }
 
@@ -575,8 +578,11 @@ async function readPostingEvidence(
     billingPostings.push({ source: settlement, transaction: txn, refundIds: [] });
     verifiedPostings.set(txn, settlement);
   }
-  const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
-  if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
+  const selectedSources = selected ? sources.filter(row => row.connectionId === selected[0].connection_id
+    && row.allocationId === selected[0].allocation_id) : sources;
+  if (!selectedSources.length) {
+    throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
+  }
 
   const ownership = settlementOwnership(sources);
   const reversals = new Map<string, PostedReversal>();
@@ -779,7 +785,7 @@ async function readPostingEvidence(
   }
   return {
     payments, invoiceAllocations, delegations, delegationKeys, ownership, transactions,
-    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, billingPostings, settlementConnections,
+    sources, selectedSources, sourceByTxn, matchingTxn, reversals, reversalReferences, billingPostings, settlementConnections,
     settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
   };
@@ -808,10 +814,10 @@ async function requireNoForeignOpening(
   for (const owner of owners) {
     let posting;
     try {
-      posting = await readPostingEvidence(db, pay, {
+      posting = await readPostingEvidence(db, pay, owner.invoice_id, owner.currency_code, {
         invoiceId: owner.invoice_id, connectionId: owner.connection_id,
         paymentId: owner.alga_payment_id, allocationId: owner.allocation_id,
-      }, owner.currency_code);
+      });
     } catch (error) {
       // A discrepancy alone cannot establish another invoice's ownership.
       if (error instanceof AdjustmentQuoteError) continue;
@@ -823,21 +829,24 @@ async function requireNoForeignOpening(
   }
 }
 
-async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
+type SettlementSelector = AdjustmentQuoteSourceIds | { transactionReference: string };
+
+async function loadQuoteStates(
+  trx: Knex.Transaction, tenant: string, invoiceId: string, selector?: SettlementSelector,
+) {
   const db = tenantDb(trx, tenant);
   const pay = algapayTables(trx, tenant);
-  const invoice = await db.table('invoices').where({ invoice_id: ids.invoiceId }).first();
+  const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).first();
   if (!invoice?.finalized_at || isNonPayableInvoiceStatus(invoice.status)
       || invoice.invoice_type !== 'standard' || invoice.is_prepayment || Number(invoice.total_amount) <= 0) {
     throw new AdjustmentQuoteError('ineligible_invoice', 'Choose a finalized positive standard invoice.');
   }
-  const invoiceId: string = invoice.invoice_id;
   const currency = invoice.currency_code;
   requireEvidence(typeof currency === 'string' && isSupportedCurrency(currency), 'Resolve the original invoice currency.');
   const invoiceGross = minor(invoice.total_amount, 'invoice gross', 1);
   const profile = invoice.billing_profile_id && await db.table('client_billing_profiles').where({
     billing_profile_id: invoice.billing_profile_id, client_id: invoice.client_id,
-  }).first('billing_profile_id', 'is_active');
+  }).first('billing_profile_id', 'is_active', 'name');
   if (!profile) {
     throw new AdjustmentQuoteError('unresolved_profile', 'Resolve the original invoice billing profile before quoting.');
   }
@@ -846,10 +855,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const profileId: string = profile.billing_profile_id;
   const {
     payments, invoiceAllocations, delegations, delegationKeys, ownership, transactions,
-    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, billingPostings, settlementConnections,
+    sources, selectedSources, sourceByTxn, matchingTxn, reversals, reversalReferences, billingPostings, settlementConnections,
     settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
-  } = await readPostingEvidence(db, pay, { ...ids, invoiceId }, currency);
+  } = await readPostingEvidence(db, pay, invoiceId, currency, selector);
   const [commands, ledger, lines, policy] = await Promise.all([
     pay.commandOutbox().whereIn('connection_id', settlementConnections)
       .where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
@@ -1107,12 +1116,39 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   }
   const creditApplied = minor(invoice.credit_applied ?? 0, 'applied invoice credits');
   requireEvidence(creditApplied >= ledger.consumedCredit, 'Reconcile the invoice balance with its consumed corrections.');
-  return {
-    tenant, source: { ...source, clientId, billingProfileId: profileId, billingProfileActive: Boolean(profile.is_active), currency }, invoiceGross, creditApplied,
+  const common = {
+    tenant, invoiceGross, creditApplied,
     netPaid: sumMinor(payments.map(row => minor(row.amount, 'recorded invoice payment', Number.MIN_SAFE_INTEGER))),
     availableFutureCredit: ledger.availableFutureCredit,
     lines, priorCorrections: ledger.corrections, commitments, policy,
   };
+  return selectedSources.map(source => {
+    const posting = matchingTxn(source.connectionId, source.transactionId);
+    requireEvidence(posting?.applied_at, 'Reconcile the original AlgaPay posting.');
+    const method = posting.metadata?.method;
+    const state: AdjustmentQuoteState = {
+      ...common, source: { ...source, clientId, billingProfileId: profileId, billingProfileActive: Boolean(profile.is_active), currency },
+    };
+    return {
+      state,
+      billingProfileName: profile.name as string,
+      paymentDate: payments.find(payment => payment.payment_id === source.paymentId)?.payment_date as Date | null,
+      method: method === 'card' || method === 'ach_debit' ? method : null,
+    };
+  });
+}
+
+/** Read verified settlement evidence without choosing a trial amount. Caller checks invoice access. */
+export async function inspectAlgaPayAdjustmentSettlements(
+  trx: Knex.Transaction, tenant: string, invoiceId: string, transactionReference?: string,
+) {
+  const settlements = await loadQuoteStates(
+    trx, tenant, invoiceId, transactionReference === undefined ? undefined : { transactionReference },
+  );
+  return settlements.map(({ paymentDate, ...settlement }) => ({
+    ...settlement,
+    settledAt: paymentDate?.toISOString() ?? null,
+  }));
 }
 
 /**
@@ -1136,8 +1172,10 @@ export async function quoteAlgaPayAdjustment(
       connectionId: ids.connectionId.toLowerCase(),
       allocationId: ids.allocationId,
     };
-    const quote = async (trx: Knex.Transaction) =>
-      calculateAdjustmentQuote(await loadQuoteState(trx, tenant, canonicalIds), request);
+    const quote = async (trx: Knex.Transaction) => {
+      const [settlement] = await loadQuoteStates(trx, tenant, canonicalIds.invoiceId, canonicalIds);
+      return calculateAdjustmentQuote(settlement.state, request);
+    };
     if (connection.isTransaction) return await quote(connection as Knex.Transaction);
     return await connection.transaction(quote, { isolationLevel: 'repeatable read', readOnly: true });
   } catch (error) {

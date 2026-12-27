@@ -104,7 +104,7 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
           id="notification-bell"
           variant="ghost"
           size="icon"
-          className={`relative h-9 w-9 ${className}`}
+          className={`relative h-control w-control ${className}`}
           aria-label={
             ariaUnread > 0
               ? t('notifications.bellUnreadAria', 'Notifications ({{unread}} unread)', { unread: ariaUnread })

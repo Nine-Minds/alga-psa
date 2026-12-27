@@ -1,7 +1,7 @@
 # @alga-psa/emulator-stripe
 
-An emulator for the part of the Stripe API behind customers and Checkout, with
-signed webhooks. It runs inside your test process, so you need no Stripe
+An emulator for the part of the Stripe API behind customers, Checkout, saved
+payment methods and payment corrections, with signed webhooks. It runs inside your test process, so you need no Stripe
 account, container or registry login.
 
 It covers a subset of Stripe. See [What is emulated](#what-is-emulated) before
@@ -128,11 +128,109 @@ run its own seed, and log it so you can reproduce a failure.
 shorter than some format checks accept. Set longer ones through `config`, and
 use the same values in your application.
 
+## Refund a charge
+
+Charges come from the `charge` seeder, on a connected account or on the platform.
+Actions change them and send the webhooks.
+
+```ts
+const { controls } = host.instance('stripe');
+await controls.runSeeder('account', { id: 'acct_merchant', state: 'ready' });
+const charge = (await controls.runSeeder('charge', {
+  account: 'acct_merchant',
+  amount: 10_000,
+  applicationFeeAmount: 500,
+})) as { id: string };
+
+const { object: refund } = (await controls.runAction('create-refund', {
+  chargeId: charge.id,
+  amount: 2500,
+})) as { object: { id: string } };
+
+await stripe.refunds.retrieve(refund.id, { expand: ['balance_transaction'] }, { stripeAccount: 'acct_merchant' });
+```
+
+A connected-account endpoint (`connect: true`) or a `config` target receives
+`refund.created` and `charge.refunded`, both with `event.account`.
+
+## Saved payment methods
+
+`POST /v1/setup_intents` supports immediate confirmation (`confirm: true`) for
+`card` and `us_bank_account`, from a `confirmation_token` or a `payment_method`.
+A customer must belong to the account the request names.
+
+These test methods work without seeding, and each confirmation yields a new
+`pm_`: `pm_card_visa`, `pm_card_mastercard`, `pm_card_visa_chargeDeclined`,
+`pm_card_visa_chargeDeclinedInsufficientFunds`,
+`pm_card_chargeDeclinedExpiredCard`, `pm_card_authenticationRequired` and
+`pm_usBankAccount_success`. For other cases, seed a method or token with an
+`outcome` of `succeed`, `decline`, `authenticate` or `microdeposits`.
+
+For authentication and microdeposits, `redirect_to_url.url` and
+`hosted_verification_url` point to a page on the emulator with success and
+failure buttons. Card authentication then redirects to `return_url`. Without a
+browser, use `complete-setup-intent`. No `setup_intent.*` or `payment_method.*`
+webhooks are sent.
+
+`Idempotency-Key` is honoured on `POST /v1/customers` and
+`POST /v1/setup_intents`, per account. Keys last until `reset`.
+
+## Controls for saved methods and corrections
+
+Seeders are silent. Every action returns `{ object, eventIds }`. Actions that
+send webhooks take `deliver` (default `true`); with `false` the events are only
+stored, and `redeliver-event` can send them in any order. An impossible change is
+rejected and changes nothing.
+
+| Seeder | Creates |
+| --- | --- |
+| `payment-method` | A card or bank account with an outcome, optionally attached to a customer |
+| `confirmation-token` | A single-use token with an outcome and optional mandate acceptance |
+| `charge` | A settled charge, its balance transaction and an optional application fee |
+| `customer` | As before, with an optional `account` |
+
+| Action | Webhooks, in order |
+| --- | --- |
+| `complete-setup-intent` | none |
+| `create-refund` | `refund.created`, `charge.refunded` |
+| `update-refund` | `refund.updated`, `charge.refund.updated`, then `refund.failed` for a failure |
+| `create-dispute` | `charge.dispute.created`, then `charge.dispute.funds_withdrawn` unless it is an inquiry |
+| `update-dispute`, open status or evidence | `charge.dispute.updated`, then `charge.dispute.funds_withdrawn` when an inquiry escalates |
+| `update-dispute` to `won` | `charge.dispute.funds_reinstated` (if funds were withdrawn), `charge.dispute.closed` |
+| `update-dispute` to `lost` or `warning_closed` | `charge.dispute.closed` |
+| `return-ach-charge` | see below |
+| `refund-application-fee` | `application_fee.refunded` |
+| `update-application-fee-refund` | `application_fee.refund.updated` |
+
+A late ACH return has two modes:
+
+- `dispute` (default): a `lost` dispute, as Stripe documents for an ACH debit
+  that fails after it succeeded. The charge stays `succeeded` with
+  `disputed: true`. Sends `charge.dispute.created`,
+  `charge.dispute.funds_withdrawn` and `charge.dispute.closed`.
+- `charge_failed`: the charge becomes `failed`. Takes `returnFee` or
+  `processorFeeRefund`, not both. Sends `charge.failed`.
+
+`charge.returned` is never sent. It is not a Stripe event type.
+
+State views: `payment-methods`, `confirmation-tokens`, `setup-intents`,
+`charges`, `refunds`, `disputes`, `application-fees` and `balance-transactions`.
+`owningAccount` is `null` for the platform. The `operation-fault` control also
+accepts `setup_intents.create`, `setup_intents.retrieve`,
+`payment_methods.retrieve`, `refunds.retrieve`, `charges.retrieve`,
+`disputes.retrieve`, `application_fees.retrieve`,
+`application_fees.refunds.retrieve` and `balance_transactions.retrieve`.
+
 ## What is emulated
 
 | Area | Stripe API calls |
 | --- | --- |
-| Customers | create, list, retrieve |
+| Customers | create (email optional), list, retrieve |
+| SetupIntents | create with immediate confirmation, retrieve; card and US bank account |
+| Payment methods | retrieve (create them with the `payment-method` seeder) |
+| Charges, refunds, disputes | retrieve on a connected account (create them with the `charge` seeder and actions) |
+| Application fees and fee refunds | retrieve on the platform |
+| Balance transactions | retrieve |
 | Checkout sessions | create, retrieve, list, expire |
 | Products and prices | retrieve (create them with the `product` and `price` seeders) |
 | Subscriptions | list, retrieve, update, cancel (create them through Checkout or the `subscription` seeder) |
@@ -142,8 +240,31 @@ use the same values in your application.
 | Connect capabilities | list, retrieve, update (`capability.updated` + `account.updated` webhooks) |
 | AccountLinks | create (`account_onboarding` / `account_update`), single-use 5-minute hosted onboarding with `return_url` & `refresh_url` |
 
-Refunds, disputes and payouts are not emulated. Calls outside this table
-fail.
+Payouts, PaymentIntent calls and creating refunds through the API are not
+emulated. Calls outside this table fail.
+
+Refunds, charges and disputes are read with `Stripe-Account`. Application fees
+and their refunds belong to the platform: read them without it, and their
+webhooks have no `event.account`. Older routes, such as subscriptions, Checkout
+and customer reads, ignore the header.
+
+A refund of a charge never refunds its application fee. ACH charges use `py_`
+ids and ACH refunds `pyr_`; `charge` and `create-refund` accept an `id` if your
+code expects another prefix.
+
+### Behaviour chosen by the emulator
+
+Stripe's documentation does not settle these, and they have not been checked
+against a Stripe sandbox. Do not treat them as evidence of what Stripe does:
+
+- A failed or canceled refund lowers the charge's `amount_refunded` again.
+- A failed or canceled refund records a balance transaction of type and category
+  `refund_failure`. A `charge_failed` ACH return records type
+  `payment_failure_refund` with category `charge_failure`.
+- Default fees are 2.9% + 30 for cards, 0.8% capped at 500 for ACH, and 1500 per
+  dispute, in minor units. Every fee can be overridden.
+- A charge cannot be refunded while it has a dispute that is neither an inquiry
+  nor `won`.
 
 ## Network access
 

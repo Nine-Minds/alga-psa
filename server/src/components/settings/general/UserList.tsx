@@ -228,6 +228,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       title: t('users.table.firstName'),
       dataIndex: 'first_name',
       width: '15%',
+      minWidth: '150px',
       render: (firstName: string, record: IUser) => (
         <div className="flex items-center space-x-3">
           <UserAvatar
@@ -243,7 +244,8 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastName'),
       dataIndex: 'last_name',
-      width: '15%'
+      width: '15%',
+      minWidth: '120px'
     },
     {
       title: t('users.table.email'),
@@ -255,6 +257,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
           title: t('users.table.client'),
           dataIndex: 'client',
           width: '15%',
+          minWidth: '130px',
           render: (_: any, record: IUser) => {
             const client = userClients[record.user_id];
             if (client === undefined) {
@@ -299,6 +302,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       title: t('users.table.lastLogin'),
       dataIndex: 'last_login_at',
       width: '17%',
+      minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{t('users.table.never')}</span>;

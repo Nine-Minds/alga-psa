@@ -279,7 +279,7 @@ function DraftPoolCard({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={effectiveScheduleId}
                 onChange={(e) => {
                   const scheduleId = e.target.value;
@@ -336,7 +336,7 @@ function DraftPoolCard({
         {!pool.covers_all_services && unpooledServices.length > 0 && (
           <div className="flex items-center gap-2">
             <select
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -504,7 +504,7 @@ function CreateDraftPoolForm({
           <div className="flex items-center gap-2">
             <select
               disabled={availableServices.length === 0}
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -572,7 +572,7 @@ function CreateDraftPoolForm({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
               >

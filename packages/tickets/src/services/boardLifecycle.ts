@@ -647,8 +647,7 @@ export async function deleteBoardCore(
 
   // 3d. Co-management depends on this board while its relationship is live: the
   // MSP's escalation queue for a customer workspace, or a customer board the MSP
-  // oversees. Deleting it (even with force) would orphan that access. The counters
-  // issue no co-managed query for a tenant that does not participate.
+  // oversees. Deleting it (even with force) would orphan that access.
   const coManagedEscalations = await countLiveCoManagedEscalationsForBoard(trx, { tenant, entityId: boardId });
   if (coManagedEscalations > 0) {
     return {

@@ -4435,8 +4435,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           <Skeleton className="h-4 w-80" />
                         </div>
                         <div className="flex items-center gap-2">
-                          <Skeleton className="h-8 w-16 rounded-md" />
-                          <Skeleton className="h-8 w-16 rounded-md" />
+                          <Skeleton className="h-control w-16 rounded-md" />
+                          <Skeleton className="h-control w-16 rounded-md" />
                         </div>
                       </div>
                       <Skeleton className="h-[650px] w-full rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))]" />

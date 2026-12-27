@@ -10,7 +10,12 @@ import { upsertInstallConfigRecord } from '../extensions/installConfig';
 import { isKnownCapability, normalizeCapability } from '../extensions/providers';
 import { getJobRunnerInstance, initializeJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { withOptionalAuth, hasPermission } from '@alga-psa/auth';
-import { ExtensionUpdateBlockedError } from './extRegistryV2Errors';
+import { callerMayUseRegistryEntry, ExtensionBundleCheckError, hasOwnBundleCopy } from '../extensions/registryAccess';
+import {
+  EXTENSION_BUNDLE_CHECK_FAILED_CODE,
+  EXTENSION_BUNDLE_NOT_AVAILABLE_CODE,
+  ExtensionUpdateBlockedError,
+} from './extRegistryV2Errors';
 
 type ExtensionPermissionAction = 'read' | 'write';
 
@@ -32,11 +37,6 @@ type V2ExtensionListItem = {
   is_enabled: boolean;
   tenant_id: string;
   description?: string | null;
-};
-
-type BundleInfo = {
-  content_hash: string;
-  canonical_key: string; // sha256/<hex>/bundle.tar.zst
 };
 
 export const fetchInstalledExtensionsV2 = withOptionalAuth(async (user, ctx): Promise<V2ExtensionListItem[]> => {
@@ -183,7 +183,29 @@ async function materializeEndpointsForVersion(trx: Knex.Transaction, versionId: 
     .merge({ handler: trx.raw('excluded.handler'), updated_at: trx.raw('excluded.updated_at') });
 }
 
-export const updateExtensionForCurrentTenantV2 = withOptionalAuth(async (user, ctx, params: { registryId: string; version: string; disableMissingSchedules?: boolean }): Promise<{ success: boolean; message: string }> => {
+type BundleRefusal = { success: false; code: string; message: string };
+
+/** Null when the tenant holds its own copy of the version's package and may install it. */
+async function refuseWithoutOwnBundle(knex: Knex, tenant: string, registryId: string, versionId: string): Promise<BundleRefusal | null> {
+  try {
+    if (await hasOwnBundleCopy(knex, tenant, registryId, versionId)) return null;
+    return {
+      success: false,
+      code: EXTENSION_BUNDLE_NOT_AVAILABLE_CODE,
+      message: 'Your workspace has no copy of the package for this version. Upload it as a new version and try again.',
+    };
+  } catch (error) {
+    if (!(error instanceof ExtensionBundleCheckError)) throw error;
+    console.error('[extRegistryV2Actions] failed to check the extension package', { tenant, registryId, versionId, error: error.cause });
+    return {
+      success: false,
+      code: EXTENSION_BUNDLE_CHECK_FAILED_CODE,
+      message: 'The extension package could not be checked in storage. Nothing was changed. Try again later.',
+    };
+  }
+}
+
+export const updateExtensionForCurrentTenantV2 = withOptionalAuth(async (user, ctx, params: { registryId: string; version: string; disableMissingSchedules?: boolean }): Promise<{ success: boolean; message: string; code?: string }> => {
   const { knex } = await createTenantKnex();
   const tenant = ctx?.tenant;
   if (!tenant) throw new Error('Tenant not found');
@@ -193,23 +215,32 @@ export const updateExtensionForCurrentTenantV2 = withOptionalAuth(async (user, c
   const targetVersion = params.version;
   const disableMissingSchedules = Boolean(params.disableMissingSchedules);
 
+  // Everything that can refuse the update comes before the transaction: the package check calls storage.
+  if (!(await callerMayUseRegistryEntry(knex, tenant, registryId))) {
+    return { success: false, message: 'Install not found' };
+  }
+  const db = tenantDb(knex, tenant);
+  const install = await db.table('tenant_extension_install')
+    .where({ registry_id: registryId })
+    .first(['id', 'version_id']);
+  if (!install) {
+    return { success: false, message: 'Install not found' };
+  }
+  const installId = String((install as any).id);
+
+  const ev = await db.table('extension_version')
+    .where({ registry_id: registryId, version: targetVersion })
+    .first(['id']);
+  if (!ev) {
+    return { success: false, message: 'Target version not found' };
+  }
+  const newVersionId = String((ev as any).id);
+
+  const refusal = await refuseWithoutOwnBundle(knex, tenant, registryId, newVersionId);
+  if (refusal) return refusal;
+
   return await knex.transaction(async (trx: Knex.Transaction) => {
     const txDb = tenantDb(trx, tenant);
-    const install = await txDb.table('tenant_extension_install')
-      .where({ registry_id: registryId })
-      .first(['id', 'version_id']);
-    if (!install) {
-      return { success: false, message: 'Install not found' };
-    }
-    const installId = String((install as any).id);
-
-    const ev = await txDb.table('extension_version')
-      .where({ registry_id: registryId, version: targetVersion })
-      .first(['id']);
-    if (!ev) {
-      return { success: false, message: 'Target version not found' };
-    }
-    const newVersionId = String((ev as any).id);
 
     // Ensure endpoints are materialized for the new version.
     await materializeEndpointsForVersion(trx, newVersionId);
@@ -402,17 +433,22 @@ export const uninstallExtensionV2 = withOptionalAuth(async (user, ctx, registryI
   return { success: true, message: 'Uninstalled' };
 })
 
-export const installExtensionForCurrentTenantV2 = withOptionalAuth(async (user, ctx, params: { registryId: string; version: string }): Promise<{ success: boolean; installId?: string }> => {
+export const installExtensionForCurrentTenantV2 = withOptionalAuth(async (user, ctx, params: { registryId: string; version: string }): Promise<{ success: boolean; installId?: string; code?: string; message?: string }> => {
   const { knex } = await createTenantKnex();
   const tenant = ctx?.tenant;
   if (!tenant) throw new Error('Tenant not found');
   await assertExtensionPermissionIfUserPresent('write', knex, user);
+
+  if (!(await callerMayUseRegistryEntry(knex, tenant, params.registryId))) throw new Error('Version not found');
 
   // Lookup extension version outside transaction (read-only)
   const ev = await tenantDb(knex, tenant).table('extension_version')
     .where({ registry_id: params.registryId, version: params.version })
     .first(['id', 'capabilities']);
   if (!ev) throw new Error('Version not found');
+
+  const refusal = await refuseWithoutOwnBundle(knex, tenant, params.registryId, ev.id);
+  if (refusal) return refusal;
 
   let capabilities: string[] = [];
   try {
@@ -516,29 +552,4 @@ export const installExtensionForCurrentTenantV2 = withOptionalAuth(async (user, 
   }
 
   return { success: true, installId };
-})
-
-/**
- * Get the current bundle content hash and storage key (canonical) for the tenant's install of a registry entry.
- */
-export const getBundleInfoForInstall = withOptionalAuth(async (user, ctx, registryId: string): Promise<BundleInfo | null> => {
-  const { knex } = await createTenantKnex();
-  const tenant = ctx?.tenant;
-  if (!tenant) throw new Error('Tenant not found');
-
-  const ti = await tenantDb(knex, tenant).table('tenant_extension_install')
-    .where({ registry_id: registryId })
-    .first(['version_id']);
-  if (!ti) return null;
-
-  const bundle = await tenantDb(knex, tenant).table('extension_bundle')
-    .where({ version_id: (ti as any).version_id })
-    .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }])
-    .first(['content_hash']);
-  if (!bundle) return null;
-
-  const ch = (bundle as any).content_hash as string; // expected sha256:<hex>
-  const hex = ch.startsWith('sha256:') ? ch.substring('sha256:'.length) : ch;
-  const canonical_key = `tenants/${tenant}/extensions/${registryId}/sha256/${hex}/bundle.tar.zst`;
-  return { content_hash: ch, canonical_key };
 })

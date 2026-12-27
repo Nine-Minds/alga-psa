@@ -577,9 +577,9 @@ function TreeSelect<T extends string>({
   // caused by Radix UI's useId() generating different IDs on server vs client
   if (!isClient) {
     return (
-      <div className={label ? 'mb-4' : ''}>
+      <div className={label ? 'mb-field' : ''}>
         {label && (
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {label}
           </label>
         )}
@@ -587,8 +587,8 @@ function TreeSelect<T extends string>({
           <div
             className={`
               inline-flex items-center justify-center
-              border border-border rounded-lg p-2
-              bg-[rgb(var(--color-card))] min-h-[36px]
+              border border-border rounded-lg px-3 py-0.5
+              bg-[rgb(var(--color-card))] min-h-control
               text-sm w-full
               ${className}
             `}
@@ -601,9 +601,9 @@ function TreeSelect<T extends string>({
   }
 
   return (
-    <div className={label ? 'mb-4' : ''}>
+    <div className={label ? 'mb-field' : ''}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-gray-700 mb-label">
           {label}
         </label>
       )}
@@ -618,8 +618,8 @@ function TreeSelect<T extends string>({
           <RadixSelect.Trigger
             className={`
               inline-flex items-center justify-between
-              border border-border rounded-lg p-2
-              bg-[rgb(var(--color-card))] min-h-[36px]
+              border border-border rounded-lg px-3 py-0.5
+              bg-[rgb(var(--color-card))] min-h-control
               ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
               text-sm w-full min-w-0 gap-2 overflow-hidden
               ${triggerClassName}

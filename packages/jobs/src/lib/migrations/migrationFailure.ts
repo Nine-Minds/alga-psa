@@ -31,6 +31,17 @@ export const MIGRATION_FAILURE_CODES = [
   'source_missing',
   /** No column of the uploaded spreadsheet matched a known header. */
   'spreadsheet_unrecognized',
+  // What is wrong with a CSV file, as `SpreadsheetReadError` of the connectors names it.
+  /** Nothing in it, or nothing below the header row. */
+  'csv_empty',
+  /** The first row holds no column names. */
+  'csv_no_header',
+  /** A row has more or fewer columns than the header row; the finding says which. */
+  'csv_column_count',
+  /** A quotation mark is not closed correctly. */
+  'csv_unclosed_quote',
+  /** Text in an encoding that is not supported. */
+  'csv_encoding',
   /** An AMP 1.x bare-SQLite package, which has no conversion path. */
   'unsupported_format',
   /** The package is valid but carries no record any entity could import. */

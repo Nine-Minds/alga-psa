@@ -345,6 +345,15 @@
       "nextInvoice": "Wird mit der nächsten Rechnung abgerechnet",
       "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet"
     },
+    "inactiveLineWork": {
+      "title": "Nicht abgerechnet: Leistungen auf inaktiven Vertragszeilen",
+      "description": "Diese genehmigten Zeiten und Nutzungsdaten wurden nie in Rechnung gestellt, und ihre Vertragszeile wurde entfernt oder deaktiviert. Solange die Zeile inaktiv ist, werden sie auf keiner Rechnung berücksichtigt.",
+      "columns": {
+        "contractLine": "Vertragszeile",
+        "quantity": "Menge"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",
       "automatic": "Das den ausgewählten Leistungen zugewiesene Profil verwenden"
@@ -768,6 +777,8 @@
       "integrity_repair": "Aus Gründen der Integrität repariert",
       "invoice_linkage_repair": "Nach Korrektur der Rechnungsverknüpfung repariert",
       "admin_correction": "Administrativ korrigiert",
+      "contract_line_inactive": "Vertragszeile war inaktiv",
+      "contract_line_fee_discarded": "Gebühr beim Entfernen der Vertragszeile verworfen",
       "initial_materialization": "Generiert aus der Quellkadenz",
       "backfill_materialization": "Wird während des Backfills generiert",
       "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (Stunden- und Nutzungslinien werden nachträglich abgerechnet)",
@@ -2042,6 +2053,44 @@
           "running": "Läuft",
           "success": "Erfolgreich",
           "error": "Fehler"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Einfache Dienste",
+            "description": "Kleine Dienstleistungsrechnung mit einfachen Positionen für Arbeitsleistungen und Überwachung."
+          },
+          "sample-mixed-recurring": {
+            "label": "Wiederkehrend + einmalig",
+            "description": "Rechnung mit wiederkehrenden Diensten und einmaligen Projektgebühren."
+          },
+          "sample-discount-credit": {
+            "label": "Rabatt + Gutschrift",
+            "description": "Rechnung mit Rabatten und Anpassungen in Form von Gutschriften."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Detaillierte Ticketzeiten",
+            "description": "Abgerechnete Ticketzeiten, nach Ticket gruppiert, darunter ein Ticket mit unterschiedlichen Sätzen, sowie Zeiten für Projektaufgaben."
+          },
+          "sample-high-line-count": {
+            "label": "Viele Positionen",
+            "description": "Umfangreiche Rechnung zur Prüfung der Darstellung von Summen und dicht gefüllten Tabellen."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Managed-Services-Pakete",
+            "description": "Festpreispakete mit Komponentenzeilen: Anzahl der Plätze, Änderung zur Vorperiode (+/-) und ein gemischtes Paket, dessen Komponenten teils pro Platz, teils über den Paketpreis abgerechnet werden."
+          },
+          "sample-simple-quote": {
+            "label": "Einfaches Angebot",
+            "description": "Kleines Dienstleistungsangebot mit einfachen wiederkehrenden Positionen."
+          },
+          "sample-phased-quote": {
+            "label": "Projekt mit mehreren Phasen",
+            "description": "Angebot für ein mehrphasiges Projekt mit optionalen Zusatzleistungen und Rabatten."
+          },
+          "sample-large-quote": {
+            "label": "Großunternehmen",
+            "description": "Angebot mit vielen Positionen für eine unternehmensweite Bereitstellung."
+          }
         }
       },
       "tabs": {

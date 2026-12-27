@@ -160,6 +160,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: { schemaRef: 'payload.ProjectTaskDependencyUnblocked.v1' },
   PROJECT_TASK_STATUS_CHANGED: { schemaRef: 'payload.ProjectTaskStatusChanged.v1' },
   PROJECT_TASK_UNASSIGNED: { schemaRef: 'payload.ProjectTaskUnassigned.v1' },
+  PROJECT_TASK_CHECKLIST_UPDATED: { schemaRef: 'payload.ProjectTaskChecklistUpdated.v1' },
   PROJECT_UPDATED: { schemaRef: 'payload.ProjectUpdated.v1' },
   RECURRING_BILLING_RUN_COMPLETED: { schemaRef: 'payload.RecurringBillingRunCompleted.v1' },
   RECURRING_BILLING_RUN_FAILED: { schemaRef: 'payload.RecurringBillingRunFailed.v1' },

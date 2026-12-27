@@ -11,6 +11,8 @@ const getProjectMock = vi.hoisted(() => vi.fn());
 const getClientByIdMock = vi.hoisted(() => vi.fn());
 const getContactByContactNameIdMock = vi.hoisted(() => vi.fn());
 const getAssetDetailBundleMock = vi.hoisted(() => vi.fn());
+const runAppSearchMock = vi.hoisted(() => vi.fn());
+const searchKnex = vi.hoisted(() => ({}));
 const secretState = vi.hoisted(() => ({ values: {} as Record<string, string | undefined> }));
 const googleAccessTokenState = vi.hoisted(() => ({ token: 'adc-token' as string | undefined }));
 const PLACEHOLDER_REGISTRY_DESCRIPTION = 'This operation was generated automatically from the route inventory. Replace with canonical OpenAPI metadata.';
@@ -64,6 +66,16 @@ vi.mock('@alga-psa/clients/actions', () => ({
 
 vi.mock('@alga-psa/assets/actions/assetActions', () => ({
   getAssetDetailBundle: getAssetDetailBundleMock,
+}));
+
+vi.mock('@alga-psa/search/runAppSearch', () => ({
+  runAppSearch: runAppSearchMock,
+}));
+
+vi.mock('@/lib/db', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  createTenantKnex: async (tenant: string) => ({ knex: searchKnex, tenant }),
+  runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
 }));
 
 vi.mock('google-auth-library', () => ({
@@ -1933,6 +1945,73 @@ describe('ChatCompletionsService (unit)', () => {
           reasoning_content: 'persist this reasoning',
         }),
       ]),
+    );
+  });
+
+  describe('search_business_data execution', () => {
+    const sessionUser = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
+    const search = async (args: Record<string, unknown>) => {
+      const { ChatCompletionsService } = await import('@ee/services/chatCompletionsService');
+      return (ChatCompletionsService as any).searchBusinessData(args, { tenantId: 'tenant-1', userId: 'user-1' });
+    };
+
+    beforeEach(() => {
+      getCurrentUserMock.mockReset();
+      getCurrentUserMock.mockResolvedValue(sessionUser);
+      runAppSearchMock.mockReset();
+      runAppSearchMock.mockResolvedValue({ results: [], groups: { ticket: 0 }, totalCount: 0 });
+    });
+
+    it('searches once through runAppSearch and maps its result', async () => {
+      runAppSearchMock.mockResolvedValue({
+        results: [{
+          type: 'ticket', id: 'ticket-1', title: 'Printer', subtitle: 'Acme | T-1', snippet: 'paper jam',
+          url: '/msp/tickets/ticket-1', score: 0.123456, updatedAt: '2026-01-01T00:00:00.000Z',
+        }],
+        groups: { ticket: 3, ticket_comment: 0, project: 1 },
+        totalCount: 4,
+        nextCursor: 'next',
+      });
+
+      const result = await search({ query: '  printer ', limit: 500, sort: 'recent', cursor: 'previous', types: ['ticket', 'nonsense'] });
+
+      expect(runAppSearchMock).toHaveBeenCalledTimes(1);
+      expect(runAppSearchMock).toHaveBeenCalledWith(searchKnex, 'tenant-1', sessionUser, {
+        query: 'printer', types: ['ticket'], limit: 25, cursor: 'previous', sort: 'recent',
+      });
+      expect(result).toEqual({
+        query: 'printer',
+        sort: 'recent',
+        totalCount: 4,
+        countsByType: { ticket: 3, project: 1 },
+        results: [{
+          id: 'ticket-1', type: 'ticket', parentId: undefined, title: 'Printer', subtitle: 'Acme | T-1',
+          preview: 'paper jam', url: '/msp/tickets/ticket-1', updatedAt: '2026-01-01T00:00:00.000Z', score: 0.1235,
+        }],
+        nextCursor: 'next',
+      });
+    });
+
+    it('defaults to ten relevance-sorted results over every type', async () => {
+      await search({ query: 'printer' });
+      expect(runAppSearchMock.mock.calls[0][3]).toEqual({
+        query: 'printer', types: undefined, limit: 10, cursor: undefined, sort: 'relevance',
+      });
+    });
+
+    it('returns a search failure as an error', async () => {
+      runAppSearchMock.mockRejectedValue(new Error('resolver unavailable'));
+      await expect(search({ query: 'printer' })).resolves.toEqual({ error: 'resolver unavailable' });
+    });
+
+    it.each([{ user_id: 'user-2' }, { tenant: 'tenant-2' }])(
+      'refuses a session that does not match (%o) before searching', async mismatch => {
+        getCurrentUserMock.mockResolvedValue({ ...sessionUser, ...mismatch });
+        await expect(search({ query: 'printer' })).resolves.toEqual({
+          error: 'Unable to search business data without a matching authenticated user.',
+        });
+        expect(runAppSearchMock).not.toHaveBeenCalled();
+      },
     );
   });
 });

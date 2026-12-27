@@ -2,6 +2,46 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-25 — Project tasks: deletes refused when time is logged, new task webhook events
+
+**Affected:** `DELETE /api/v1/projects/tasks/{taskId}`, `DELETE /api/v1/projects/{id}/phases/{phaseId}`; project webhooks
+
+**Changes:**
+
+- **Deletion with logged time.** Deleting a task that has time entries, or a phase with any such task, now fails with `409` and changes nothing. A successful delete removes the task's comments, checklist items, resources, dependencies, ticket links and tags with it.
+- **New webhook events.** `project.task.unassigned`, `project.task.deleted`, `project.task.comment.added`, `project.task.comment.updated` and `project.task.comment.deleted`. `project.task.deleted` carries a snapshot of the task as it was before deletion, and one is sent per task when a phase or project is deleted. In co-managed workspaces only comments on explicitly shared threads are delivered. See [Project Webhooks](api-rate-limiting-and-webhooks.md#project-webhooks).
+- **Every write path publishes.** Task events now fire for changes made through REST, the screens, My Activities, workflows, inbound webhooks, imports, templates and cascades. A patch that changes nothing, or only reorders tasks inside a status, sends nothing. A by-product assignee change (template applied, removed user's tasks reassigned, time logged on an unassigned task) sends `project.task.created` or `project.task.updated` without `project.task.assigned`.
+- **Inbound webhooks.** Mappings that create a record with an external ID no longer fail on upsert.
+
+**Migration note:** Integrations that delete tasks or phases should handle `409` by leaving the task in place or removing its time entries first. Subscribers that react to `project.task.assigned` will no longer see it for by-product assignee changes.
+
+## 2026-12-24 — Ordered quote import: free-text lines, a discount on the whole order, and a new ticket for materials
+
+**Affected endpoint:** `POST /api/v1/quotes/import-ordered`
+
+**Changes:**
+
+- **Free-text lines.** A line can be `custom: true` instead of naming a `service_id` or a `product`. It stays on the accepted quote (`not_converted` code `one_time_service`). A recurring line cannot be `custom`.
+- **Whole-order discount.** An optional top-level `discount`, with the same shape as a line discount, applies to the whole order on top of the discounts of its lines. A fixed discount larger than the order total returns `400`.
+- **New ticket for materials.** With `one_time_products: "ticket_materials"`, `options.new_ticket` (`board_id`, optional `title`) opens a ticket for the order instead of using an existing `ticket_id`. It needs `ticket:create`. The response returns it as `ticket`, and a repeat returns the same ticket.
+- **Refused win.** When open commitments keep the opportunity from being won, the `opportunity` step carries `refusal` (`code: "open_commitments"`, `count`) next to its English `reason`.
+- **Unchanged.** Requests that were valid before behave as before. The response has one new top-level field, `ticket`, which is `null` unless a ticket was opened.
+
+## 2026-12-24 — Removing a contract line works again; contract-line calls check billing permissions
+
+**Affected:** `DELETE /api/v1/client-contract-lines/{id}`; `PUT /api/v1/contract-lines/{id}/activation`; `PUT /api/v1/contract-lines/{id}`; `PUT /api/v1/contract-lines/bulk`; `GET /api/v1/contract-lines/{id}/usage-metrics`; `POST /api/v1/contract-line-templates`; `POST /api/v1/contract-line-templates/{id}/create-contract-line`; permissions on `/api/v1/contract-lines/*`, `/api/v1/client-contract-lines/*`, `/api/v1/contract-line-templates/*`, `GET /api/v1/contracts`, `/api/v1/contracts/{contractId}/contract-lines/*`, `GET /api/v1/billing-analytics/overview` and the deprecated `/api/v1/company-contract-lines/*`
+
+Removing a contract line, usage metrics and the two template calls always failed with `500`.
+
+**Changes:**
+
+- **Remove a contract line.** The call returns `204` and deactivates the line; its uninvoiced service periods and its scheduled prepaid block are cancelled. It returns `409` and changes nothing when the line is invoiced through a later date, when a service period with a fee has ended and is not invoiced, when its bucket of hours has usage in a period that has not ended, or when its contract has more than one active assignment for the client. `error.details.reason` is `INVOICED_THROUGH`, `UNBILLED_PERIODS`, `ACTIVE_BUCKET_USAGE` or `SHARED_BY_ASSIGNMENTS`; all but the last also carry `error.details.date`. A finished period whose draft invoice was deleted counts as not invoiced. Invoice the finished periods first, or send `?discard_unbilled_periods=true` to remove the line and give up their fees for good. The fee of a period that is still running and not invoiced is cancelled with the line. An unknown line returns `404`. A line that is already inactive returns `204`. Approved time and usage already assigned to the line and not yet invoiced do not block the removal and are not billed while the line is inactive; Billing > Automatic Invoices lists them. To bill them, invoice the period before removing the line, or activate the line again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire, and only the minutes beyond them are charged. New time and usage no longer attach to a removed line. A time entry that names one in `contract_line_id` is refused with `contract_line_not_eligible`, and work that no other line covers is saved without a contract line.
+- **Activate or deactivate a contract line.** `PUT /api/v1/contract-lines/{id}/activation` now updates the invoicing schedule too: deactivating cancels the uninvoiced service periods and the scheduled prepaid block, and activating schedules them again. Every period the line was active in for at least a part is then invoiced; the fees of periods that began and ended while it was inactive are not. Lines deactivated before this release have no recorded deactivation date: the day the line was last changed counts instead, so if it was edited while inactive, periods that began before that edit are invoiced too. Deactivating returns `409` for the same reasons as removing the line, and only the removal call accepts `discard_unbilled_periods`. Changing `is_active` through `PUT /api/v1/contract-lines/{id}` or the bulk update does the same, and prepaid hours already paid for stay usable as described above. A caller outside the client scope of the line's contract gets `403` from the activation call, and from the other two when they deactivate the line.
+- **Permissions.** These calls accepted any valid API key. The user of the key now needs `billing:read` to read, `billing:create` to create, copy, assign or attach, `billing:update` to change a line, its services, configuration or activation, and `billing:delete` to delete, unassign or detach. Without it the call returns `403`. Check the role of the user behind each integration key.
+- **Usage metrics.** The response reports minutes only: `billable_usage`, `usage_by_service`, `usage_by_user`, `bucket_minutes_used` and `overage_usage`. `total_usage` and `cost_breakdown` are gone. The window includes `period_start` and excludes `period_end`; `period_start` defaults to 30 days before `period_end`.
+- **Create a template.** A template is now a Contract Line Preset and appears in the product as one. The body accepts `base_rate` for Fixed templates, and rates are whole minor units (cents). `default_rate` is required for services on Hourly templates. `template_description` and `is_public` are ignored.
+- **Create a line from a template.** `contract_id` is required and names the client contract that gets the line. `contract_line_name` is optional and defaults to the template name. `modify_rates` changes the base rate and service rates of the template, not bucket overage rates or prepaid block prices. The body accepts `divergent_frequency_resolution`.
+
 ## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
 
 **Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`

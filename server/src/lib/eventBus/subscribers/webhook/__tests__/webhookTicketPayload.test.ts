@@ -123,6 +123,7 @@ describe('buildTicketWebhookPayload (T020)', () => {
       'updated_at',
       'closed_at',
       'due_date',
+      'origin',
       'ticket_origin',
       'source',
       'tags',
@@ -278,6 +279,16 @@ describe('buildTicketWebhookPayload (T020)', () => {
       expect(payload.suppress_internal_notifications).toBe(suppressInternalNotifications);
     }
   );
+
+  it('says where this change came from, or null when the event does not', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex } = createFakeKnex(makeTicketRow());
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' } as const;
+
+    const known = await buildTicketWebhookPayload({ ...ASSIGNED_EVENT, payload: { ...ASSIGNED_EVENT.payload, origin } }, knex);
+    expect(known.origin).toEqual(origin);
+    expect((await buildTicketWebhookPayload(ASSIGNED_EVENT, knex)).origin).toBeNull();
+  });
 
   it('reads the ticket and its tags for every event', async () => {
     tagMappingState.getByEntityMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{ tag_text: 'urgent' }]);

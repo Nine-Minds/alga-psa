@@ -556,6 +556,7 @@
       "title": "Account",
       "subtitle": "License management is available in the MSP portal",
       "howToPurchaseTitle": "How to purchase additional licenses:",
+      "howToPurchaseDescription": "Licenses are bought in the MSP portal. These are the steps to follow there.",
       "step1": "Sign in to the MSP portal (if you have admin access)",
       "step2": "Navigate to Settings → Account management",
       "step3": "Click \"Add licenses\" to purchase more licenses",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "My profile",
+    "pageDescription": "Manage your personal details, password and notifications.",
     "personalInfo": "Personal information",
+    "personalInfoDescription": "Your name, phone number and time zone in the portal, and the email address you sign in with.",
     "contactInfo": "Contact information",
     "clientInfo": "Client information",
     "preferences": "Preferences",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} unread notification",
       "unreadCount_other": "{{count}} unread notifications",
       "title": "Notification settings",
+      "description": "Choose which notifications you get by email and which you get in the client portal. This changes only your own notifications.",
       "email": "Email notifications",
       "ticketUpdates": "Ticket updates",
       "projectUpdates": "Project updates",
@@ -1097,10 +1101,20 @@
       "description": "Pro tenants can host the portal on a custom domain. Your default hosted address is shown below.",
       "defaultAddressLabel": "Default portal address",
       "upgradeHint": "Upgrade to Pro to configure a branded customer portal domain and automated certificates."
+    },
+    "groupDescriptions": {
+      "account": "The name and website your service provider has on record for your company.",
+      "contractLine": "The contract line you are on now and how often it is billed.",
+      "invoices": "Up to ten of the finalized invoices for your company, with their amount and status.",
+      "logo": "Your service provider sees this logo next to the name of your company.",
+      "details": "What your service provider has on record about your company. They see your changes as soon as you save.",
+      "locations": "The sites of your company and their addresses, as your service provider sees them.",
+      "userManagement": "The people in your company who have a client portal account, and their roles."
     }
   },
   "notifications": {
     "title": "Notifications",
+    "description": "The notifications you have received in the client portal, newest first.",
     "bellUnreadAria": "Notifications ({{unread}} unread)",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
