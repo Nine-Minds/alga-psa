@@ -115,13 +115,13 @@ export async function createPurchaseOrderDraftCore(
   let currency = input.currency_code?.trim();
   if (currency === undefined) {
     // Use the first priced offer in request order to choose the currency for the entire PO.
-    const serviceIds = (input.lines ?? []).map((line) => line.service_id);
+    const serviceIds = (input.lines ?? []).map((line) => line.service_id.toLowerCase());
     const offers = await trx('vendor_products')
       .where({ tenant, vendor_id: input.vendor_id })
       .whereIn('service_id', serviceIds)
       .whereNotNull('unit_cost')
       .select('service_id', 'cost_currency');
-    const currencies = new Map(offers.map((offer) => [offer.service_id, offer.cost_currency?.trim()]));
+    const currencies = new Map(offers.map((offer) => [offer.service_id.toLowerCase(), offer.cost_currency?.trim()]));
     currency = serviceIds.map((id) => currencies.get(id)).find(Boolean)
       ?? await resolveConfiguredTenantCurrency(trx, tenant)
       ?? undefined;

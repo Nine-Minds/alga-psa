@@ -678,6 +678,22 @@ describe('inventory REST API (integration)', () => {
       .toMatchObject({ status: 'partially_received' });
   }, HOOK_TIMEOUT);
 
+  it('uses the vendor price and currency for an uppercase service UUID', async () => {
+    const fixture = await seedFixture();
+    const draft = await createDraft(fixture, {
+      lines: [{ service_id: fixture.stockedServiceId.toUpperCase(), quantity_ordered: 2 }],
+    });
+
+    expect(draft.currency_code).toBe('USD');
+    expect(draft.lines).toMatchObject([{
+      service_id: fixture.stockedServiceId,
+      cost_currency: 'USD',
+      unit_cost: 125,
+      vendor_sku: 'V-CABLE',
+    }]);
+    await expectPoDetails(fixture, draft);
+  }, HOOK_TIMEOUT);
+
   it('T002: adds, edits, removes, and deletes a draft with persisted totals and hydrated responses', async () => {
     const fixture = await seedFixture();
     // Empty drafts fall back to tenant currency. Creation accepts a van assigned to another user.
