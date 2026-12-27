@@ -130,7 +130,9 @@ describe('billing action tenant facade migration contract', () => {
     expect(membership).toContain('function tenantScopedTable(');
     expect(membership).toContain("tenantScopedTable(trx, tenant, 'contract_template_lines')");
     expect(source).toContain("tenantScopedTable(trx, tenant, 'contract_line_services')");
-    expect(source).toContain("tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')");
+    expect(source).toContain("db.table('contract_template_line_service_configuration as config')");
+    expect(source).toContain("db.tenantJoin(query, 'contract_template_line_services as member'");
+    expect(source).toContain("join.andOn('config.service_id', '=', 'member.service_id')");
     expect(source).toContain("facade.tenantJoin(query, 'service_catalog as sc'");
     expect(source).toContain("facade.tenantJoin(query, 'service_types as st'");
 
