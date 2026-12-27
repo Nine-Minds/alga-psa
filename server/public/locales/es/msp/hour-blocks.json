@@ -30,7 +30,8 @@
     "expiration": "Vencimiento",
     "source": "Origen",
     "actions": "Acciones",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Pendiente",
@@ -131,7 +132,8 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor de las horas restantes: {{value}}",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "No se pudo caducar el bloque de horas.",

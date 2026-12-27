@@ -11,6 +11,7 @@ import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/c
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from './shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 
 const DEEP_LINKABLE_FOCUS_VIEWS = ['software'];
@@ -43,6 +44,7 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
   });
   // F021: the print header reads the status label, not the stored slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
+  const typeLabel = useAssetTypeLabel([asset?.asset_type])(asset?.asset_type);
 
   if (isLoading && !asset) {
     return (
@@ -85,7 +87,7 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
         <div className="app-print-section">
           <PrintableDetailHeader
             title={asset.name}
-            subtitle={[asset.asset_type, asset.client?.client_name].filter(Boolean).join(' — ')}
+            subtitle={[typeLabel, asset.client?.client_name].filter(Boolean).join(' — ')}
             fields={[
               {
                 label: t('assetDetailView.fields.assetTag', { defaultValue: 'Asset tag' }),
@@ -97,7 +99,7 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
               },
               {
                 label: t('assetDetailView.fields.assetType', { defaultValue: 'Type' }),
-                value: asset.asset_type,
+                value: typeLabel,
               },
               {
                 label: t('assetDetailView.fields.client', { defaultValue: 'Client' }),

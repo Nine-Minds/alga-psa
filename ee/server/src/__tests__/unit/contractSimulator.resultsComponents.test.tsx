@@ -210,6 +210,7 @@ describe("contract simulator result components", () => {
       ).not.toBeNull();
     }
     expect(screen.getByText(/Issued invoice INV-1/)).toBeInTheDocument();
+    expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText(/Billed in arrears/)).toBeInTheDocument();
     expect(screen.getByText(/Aug 1, 2026 – Aug 31, 2026/)).toBeInTheDocument();
     fireEvent.click(screen.getByTitle("Show how this amount was computed"));

@@ -268,6 +268,10 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
     expect(panel).toHaveTextContent(/Open payment dispute/i);
     expect(panel).toHaveTextContent(/insufficient_funds/i);
     expect(panel).toHaveTextContent('Morgan Billing');
+    // Status badges read as words: an open delegation is "Active", not "open".
+    const events = within(document.getElementById('algapay-invoice-timeline-list')!);
+    expect(events.getByText('Active')).toBeTruthy();
+    expect(events.getByText('Settled')).toBeTruthy();
 
     // Zero raw UUIDs
     expect(container.textContent).not.toContain(INVOICE_UUID);

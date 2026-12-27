@@ -71,7 +71,9 @@ export function BucketPoolEditor({
       setPools(result);
       setError(null);
     } else {
-      setError((result as { message?: string } | null)?.message ?? 'Unable to load bucket pools');
+      setError((result as { message?: string } | null)?.message ?? t('bucketPools.errors.loadFailed', {
+        defaultValue: 'Unable to load bucket pools',
+      }));
     }
     setLoading(false);
   };
@@ -95,7 +97,9 @@ export function BucketPoolEditor({
   const defaultSchedule = schedules.find((schedule) => schedule.is_default) ?? schedules[0];
 
   const handleError = (result: BucketPoolActionError): void => {
-    setError((result as { message?: string }).message ?? 'An error occurred');
+    setError((result as { message?: string }).message ?? t('bucketPools.errors.generic', {
+      defaultValue: 'An error occurred',
+    }));
   };
 
   const handleCreatePool = async (draft: {
@@ -432,7 +436,7 @@ function PoolCard({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={effectiveScheduleId}
                 onChange={(e) => setRuleScheduleId(e.target.value)}
               >
@@ -487,7 +491,7 @@ function PoolCard({
         {!pool.covers_all_services && unpooledServices.length > 0 && (
           <div className="flex items-center gap-2">
             <select
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -650,7 +654,7 @@ function CreatePoolForm({
           ))}
           <div className="flex items-center gap-2">
             <select
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -709,7 +713,7 @@ function CreatePoolForm({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
               >

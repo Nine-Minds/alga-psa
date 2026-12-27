@@ -395,6 +395,17 @@
     },
     "footer": {
       "note": "Wszystkie pola na tej stronie są wymagane, aby kontynuować."
+    },
+    "validation": {
+      "email": {
+        "required": "Adres e-mail jest wymagany",
+        "spacesOnly": "Adres e-mail nie może składać się wyłącznie ze spacji",
+        "noEmoji": "Adres e-mail nie może zawierać emoji",
+        "invalid": "Wprowadź prawidłowy adres e-mail",
+        "permanentBusiness": "Użyj stałego służbowego adresu e-mail",
+        "business": "Wprowadź prawidłowy służbowy adres e-mail",
+        "domain": "Wprowadź prawidłową domenę e-mail"
+      }
     }
   },
   "teamMembersStep": {

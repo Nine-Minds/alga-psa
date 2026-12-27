@@ -60,6 +60,29 @@ function StepHeading({ step, title, description }: { step: number; title: string
   );
 }
 
+/** A failed request that came back without a message; the screen words it in the user's language. */
+class McpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`MCP request failed (${status})`);
+  }
+}
+
+function requestErrorMessage(error: unknown, t: ReturnType<typeof useTranslation>['t']): string {
+  if (error instanceof McpStatusError) {
+    if (error.status === 404) {
+      return t('mcpServer.errors.notAvailable', { defaultValue: "MCP settings aren't available here. The MCP server may be turned off." });
+    }
+    if (error.status === 401) {
+      return t('mcpServer.errors.sessionExpired', { defaultValue: 'Your session expired. Sign in again.' });
+    }
+    return t('mcpServer.errors.status', { defaultValue: 'Something went wrong ({{status}}).', status: error.status });
+  }
+  return (
+    (error instanceof Error && error.message) ||
+    t('mcpServer.errors.update', { defaultValue: 'Failed to update MCP settings.' })
+  );
+}
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: 'same-origin',
@@ -71,11 +94,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     const editionGate = getEditionGateResponse(res.status, body);
     if (editionGate) throw new EditionGateError(editionGate);
 
-    const friendly =
-      res.status === 404 ? "MCP settings aren't available here. The MCP server may be turned off." :
-      res.status === 401 ? 'Your session expired. Sign in again.' :
-      `Something went wrong (${res.status}).`;
-    throw new Error(body?.error || friendly);
+    throw body?.error ? new Error(body.error) : new McpStatusError(res.status);
   }
   return body as T;
 }
@@ -215,10 +234,7 @@ export default function McpServerSettings() {
         setEditionGate(e.response);
         return;
       }
-      setError(
-        (e instanceof Error && e.message) ||
-          t('mcpServer.errors.update', { defaultValue: 'Failed to update MCP settings.' }),
-      );
+      setError(requestErrorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -300,7 +316,7 @@ export default function McpServerSettings() {
       await new Promise<void>((resolve, reject) => {
         const popup = window.open(authUrl, 'mcp-connect', 'width=600,height=720,menubar=no,toolbar=no');
         if (!popup) {
-          reject(new Error('Popup blocked — allow popups for this site and try again.'));
+          reject(new Error(t('mcpServer.errors.popupBlocked', { defaultValue: 'Popup blocked — allow popups for this site and try again.' })));
           return;
         }
         const onMessage = (event: MessageEvent) => {
@@ -313,7 +329,7 @@ export default function McpServerSettings() {
             applyConnected(d.data);
             resolve();
           } else {
-            reject(new Error(d.error || 'Connect failed.'));
+            reject(new Error(d.error || t('mcpServer.errors.connectFailed', { defaultValue: 'Connect failed.' })));
           }
         };
         const poll = setInterval(() => {
@@ -658,7 +674,7 @@ export default function McpServerSettings() {
                 </button>
                 {showAdvanced && (
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div><Label htmlFor="idp-claim-ms">{t('mcpServer.providers.fields.subjectClaim', { defaultValue: 'Identify agents by' })}</Label><Input id="idp-claim-ms" value={idpForm.subjectClaim} onChange={(e) => setIdpForm({ ...idpForm, subjectClaim: e.target.value })} placeholder="azp (default)" /><p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('mcpServer.providers.fields.subjectClaimHelp', { defaultValue: 'Leave blank unless your provider tells you otherwise.' })}</p></div>
+                    <div><Label htmlFor="idp-claim-ms">{t('mcpServer.providers.fields.subjectClaim', { defaultValue: 'Identify agents by' })}</Label><Input id="idp-claim-ms" value={idpForm.subjectClaim} onChange={(e) => setIdpForm({ ...idpForm, subjectClaim: e.target.value })} placeholder={t('mcpServer.providers.fields.subjectClaimPlaceholder', { defaultValue: 'azp (default)' })} /><p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('mcpServer.providers.fields.subjectClaimHelp', { defaultValue: 'Leave blank unless your provider tells you otherwise.' })}</p></div>
                   </div>
                 )}
               </div>

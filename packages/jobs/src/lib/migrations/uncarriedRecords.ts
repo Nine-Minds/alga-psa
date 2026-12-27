@@ -16,20 +16,17 @@ interface BlockingArea extends UncarriedArea {
 
 /** Money AMP cannot express. A tenant that uses one of these is refused by the transfer preflight. */
 export const BLOCKING_AREAS = {
-  contract_pricing: { label: 'Contract buckets, block schedules and unit pricing', reason: 'planned for AMP 2.9', tables: [
-    'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
-    'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
-    'contract_recurring_unit_adjustments', 'contract_assignment_unit_pricing_revisions', 'contract_recurring_unit_adjustment_segments',
-    'service_rate_tiers', 'catalog_price_book_staged_prices'] },
+  // The file they came from, the match somebody reviewed and who may publish them belong to an import that is still open at the source.
+  price_list_drafts: { label: 'Prices waiting in unfinished price book imports', reason: 'stays behind; apply or discard the price book at the source, or import its file again here', tables: [
+    'catalog_price_book_staged_prices'] },
   // The feeds behind these are reconnected at the destination; the prices, quantities and billing holds decided from them are not.
-  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', reason: 'planned for AMP 2.11; needs a way to bind the connections made at the destination', tables: [
+  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', reason: 'planned for a later minor; needs a way to bind the connections made at the destination', tables: [
     'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
     'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
     'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
     'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
     'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
-  discounts: { label: 'Discounts', reason: 'planned for AMP 2.9', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
-  contract_templates: { label: 'Contract templates and presets', reason: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy', tables: [
+  contract_templates: { label: 'Contract templates and presets', reason: 'planned for a later minor, after the buckets, blocks and discounts they copy', tables: [
     'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
     'contract_template_line_service_configuration', 'contract_template_line_service_fixed_config',
     'contract_template_line_service_hourly_config', 'contract_template_line_service_usage_config',
@@ -38,16 +35,10 @@ export const BLOCKING_AREAS = {
     'contract_template_services', 'contract_template_pricing_schedules', 'contract_template_price_sets',
     'contract_template_prices', 'contract_template_discount_copies',
     'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks'] },
-  billing_access: { label: 'Portal access to billing profiles', reason: 'planned for AMP 2.9', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
-  external_tax: { label: 'Imported external tax records', reason: 'planned for AMP 2.9', tables: ['external_tax_imports'] },
-  // These have no tenant column: the tenant is the rate's. See UNCARRIED_PARENT_SCOPED_TABLES.
-  special_tax_rules: { label: 'Tax holidays, thresholds and composite rates', reason: 'planned for AMP 2.9', tables: ['tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings'] },
-  usage_totals: { label: 'Usage totals and bucket usage', reason: 'planned for AMP 2.9, with the buckets they belong to', tables: ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage'] },
 } as const satisfies Record<string, BlockingArea>;
 
 /** Business records outside billing. Each is declared, and a transfer goes ahead only once the operator accepts doing without it. */
 export const ACCEPTABLE_AREAS = {
-  tags: { label: 'Tags', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
   opportunities: { label: 'Opportunities', tables: [
     'opportunities', 'opportunity_commitments', 'opportunity_evidence', 'opportunity_evidence_citations', 'opportunity_meeting_reviews',
     'opportunity_meeting_sessions', 'opportunity_qbr_triggers', 'opportunity_settings', 'opportunity_step_templates',
@@ -63,6 +54,7 @@ export const ACCEPTABLE_AREAS = {
     'ticket_watchers', 'board_default_watchers', 'ticket_entity_links', 'ticket_bundle_settings', 'ticket_bundle_mirrors'] },
   // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
+  ticket_conversations: { label: 'Named ticket conversations', tables: ['conversations'] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
     'board_auto_close_rules', 'board_close_rules', 'board_notification_rules', 'board_notification_rule_escalations',
     'board_notification_rule_recipients', 'board_notification_rule_statuses', 'escalation_managers', 'status_sla_pause_config'] },
@@ -82,7 +74,6 @@ export const ACCEPTABLE_AREAS = {
     'asset_group_contacts', 'asset_audits', 'asset_audit_items', 'asset_checkout_settings', 'asset_statuses',
     'acceptance_requests', 'acceptance_decisions'] },
   software_licenses: { label: 'Software licenses', tables: ['software_licenses'] },
-  custom_fields: { label: 'Custom field definitions', tables: ['custom_fields', 'attribute_definitions'] },
   marketing: { label: 'Marketing campaigns and social posts', tables: [
     'marketing_campaigns', 'marketing_capture_forms', 'marketing_channels', 'marketing_contact_state', 'marketing_content',
     'marketing_engagements', 'marketing_sequences', 'marketing_sequence_steps', 'marketing_sequence_enrollments',
@@ -90,9 +81,11 @@ export const ACCEPTABLE_AREAS = {
   call_records: { label: 'Phone call and chat records', tables: ['telephony_call_records', 'telephony_call_artifacts', 'telephony_chat_records'] },
   assistant_chats: { label: 'AI Assistant conversations', tables: ['chats', 'messages'] },
   saved_views: { label: 'Custom reports and saved views', tables: ['custom_reports', 'list_views'] },
-  report_schedules: { label: 'Scheduled reports', tables: ['report_schedules', 'report_schedule_runs'] },
+  report_schedules: { label: 'Scheduled reports', tables: ['report_schedules'] },
+  report_runs: { label: 'Log of past report runs', tables: ['report_schedule_runs'] },
   email_setup: { label: 'Email templates and inbound email rules', tables: [
-    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults', 'email_sender_routes', 'email_sender_addresses'] },
+    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults'] },
+  email_senders: { label: 'Email sender addresses and their routing', tables: ['email_sender_addresses', 'email_sender_routes'] },
   notification_settings: { label: 'Notification settings', tables: [
     'notification_settings', 'tenant_notification_category_settings', 'tenant_notification_subtype_settings',
     'tenant_internal_notification_category_settings', 'tenant_internal_notification_subtype_settings'] },
@@ -111,6 +104,15 @@ export const ACCEPTABLE_AREAS = {
   webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
 } as const satisfies Record<string, UncarriedArea>;
 
+/** Areas that stay at the source for good, and why. Any other one is not carried yet. */
+export const STAY_BEHIND_REASONS = {
+  webhooks: 'They hold signing secrets, which never leave a workspace.',
+  extensions: 'An extension is installed in each workspace separately, and its data belongs to that installation.',
+  monitoring_alerts: 'Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.',
+  email_senders: 'An address is verified for one workspace, and the routing depends on the verified addresses.',
+  report_runs: 'It only records past runs.',
+} as const satisfies Partial<Record<keyof typeof ACCEPTABLE_AREAS, string>>;
+
 /** Areas an older export declares and this build carries. Such an export still says what it left out, by area or by table. */
 export const RETIRED_AREAS = {
   materials: { label: 'Ticket and project materials', money: true, carriedSince: '2.8', tables: ['ticket_materials', 'project_materials'] },
@@ -123,7 +125,19 @@ export const RETIRED_AREAS = {
   stock: { label: 'Stock, stock movements and returns', money: true, carriedSince: '2.8', tables: [
     'stock_levels', 'stock_movements', 'stock_transfers', 'stock_transfer_lines', 'stock_units', 'count_sessions', 'count_lines',
     'kit_components', 'rma_cases', 'rma_events', 'staging_containers', 'staging_container_members', 'project_staging_lines'] },
+  contract_pricing: { label: 'Contract buckets, block schedules and unit pricing', money: true, carriedSince: '2.9', tables: [
+    'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+    'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
+    'contract_recurring_unit_adjustments', 'contract_assignment_unit_pricing_revisions', 'contract_recurring_unit_adjustment_segments',
+    'service_rate_tiers'] },
+  usage_totals: { label: 'Usage totals and bucket usage', money: true, carriedSince: '2.9', tables: ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage'] },
+  discounts: { label: 'Discounts', money: true, carriedSince: '2.9', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
+  special_tax_rules: { label: 'Tax holidays, thresholds and composite rates', money: true, carriedSince: '2.9', tables: ['tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings'] },
+  external_tax: { label: 'Imported external tax records', money: true, carriedSince: '2.9', tables: ['external_tax_imports'] },
+  billing_access: { label: 'Portal access to billing profiles', money: true, carriedSince: '2.9', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
   suppliers: { label: 'Vendors and stock locations', money: false, carriedSince: '2.8', tables: ['vendors', 'stock_locations', 'product_inventory_settings'] },
+  tags: { label: 'Tags', money: false, carriedSince: '2.10', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
+  custom_fields: { label: 'Custom field definitions', money: false, carriedSince: '2.10', tables: ['custom_fields', 'attribute_definitions'] },
 } as const satisfies Record<string, UncarriedArea & { money: boolean; carriedSince: string }>;
 const retired = (money: boolean) => Object.entries(RETIRED_AREAS).filter(([, area]) => area.money === money).map(([key]) => key);
 /** Every area a package may declare as missing money, and every one it may declare as other records. */
@@ -184,6 +198,11 @@ export const UNCARRIED_DETAIL_LABELS = {
   opportunity: 'linked opportunity',
   work_link: 'link to the interaction, appointment request or opportunity step they belong to',
   check_out: 'link to the asset check-out or custody record',
+  asset_holder: 'who holds them',
+  inbound_defaults: 'inbound ticket defaults',
+  calendar: 'calendar they are on',
+  document_template: 'document template they were made from',
+  service_request: 'service request condition',
   additional_fields: 'additional fields',
 } as const;
 export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

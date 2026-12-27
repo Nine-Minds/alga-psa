@@ -1117,7 +1117,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         <div className="flex gap-2">
           <input
             id="service-request-linked-service-search"
-            className="border rounded px-3 py-2 text-sm flex-1"
+            className="border rounded px-3 h-control text-sm flex-1"
             placeholder={t('editor.linkage.searchPlaceholder')}
             value={linkedServiceQuery}
             onChange={(event) => setLinkedServiceQuery(event.target.value)}

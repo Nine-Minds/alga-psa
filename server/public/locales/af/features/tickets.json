@@ -461,6 +461,7 @@
     "removeAgentFailed": "Kon nie die agent verwyder nie.",
     "saveCommentFailed": "Kon nie die wysigings aan die opmerking stoor nie.",
     "updateDescriptionFailed": "Kon nie die beskrywing bywerk nie.",
+    "updateDescriptionAuthRequired": "U moet aangemeld wees om die beskrywing by te werk.",
     "prepareTimeEntryFailed": "’n Fout het voorgekom tydens die voorbereiding van die tydinskrywing. Probeer weer.",
     "updateContactFailed": "Kon nie die kontakpersoon bywerk nie.",
     "updateClientFailed": "Kon nie die kliënt bywerk nie.",
@@ -611,7 +612,12 @@
       "fromTicketView": "Tyd op hierdie kaartjie. Pas dit aan indien nodig.",
       "chip": "Tyd saam met hierdie opmerking aangeteken",
       "unavailableScheduled": "Tyd kan nie saam met ’n geskeduleerde opmerking aangeteken word nie"
-    }
+    },
+    "publishTimeRequired": "Kies ’n publikasietyd",
+    "publishTimeInPast": "Kies ’n publikasietyd in die toekoms",
+    "publishTimeInvalid": "Kies ’n geldige publikasietyd",
+    "publishesTimeZone": "Word gepubliseer: {{timeZone}}",
+    "deletedPlaceholder": "[geskrap]"
   },
   "responseState": {
     "awaitingYourResponse": "Wag op u antwoord",
@@ -1162,6 +1168,8 @@
     "clipboardDraftMessage": "Hierdie beskrywing bevat geplakte prente wat nog nie by ’n gestoorde ondersteuningskaartjie aangeheg is nie. Wil u voortgaan met redigering of die tydelik gestoorde prente skrap en die venster sluit?",
     "clipboardUploadSessionRequired": "’n Gebruikersessie word vereis om ’n prent van die knipbord af op te laai.",
     "clipboardUploadFailed": "Kon nie die prent van die knipbord af oplaai nie.",
+    "clipboardImageTooLarge": "Die prent van die knipbord af is groter as die oplaailimiet van {{limit}} MB.",
+    "clipboardNotAnImage": "Van die knipbord af kan slegs prente by opmerkings op ondersteuningskaartjies aangeheg word.",
     "clipboardUploadPartialFailure": "Die ondersteuningskaartjie is geskep, maar die geplakte prente kon nie by die beskrywing aangeheg word nie.",
     "teamAssignmentPartialFailure": "Die ondersteuningskaartjie is geskep, maar die spantoewysing het misluk.",
     "tagCreatePartialFailure_one": "{{count}} etiket kon nie geskep word nie.",
@@ -2029,7 +2037,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status wanneer hulle gebundel word. In die modus “Sync updates” word hulle almal gesluit of heropen wanneer die hoofondersteuningskaartjie gesluit of heropen word. Wysigings aan die hoofondersteuningskaartjie se status, toegewysde persoon en prioriteit geld ook vir die ondergeskikte ondersteuningskaartjies. U kan nie die werkvloeivelde op dié ondersteuningskaartjies wysig nie. In die modus “Link only” kan u dié drie waardes vir elke ondergeskikte ondersteuningskaartjie afsonderlik bestuur. Interne notas bly op die hoofondersteuningskaartjie.",
+      "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status wanneer hulle gebundel word. In die modus “Sinchroniseer bywerkings” word hulle almal gesluit of heropen wanneer die hoofondersteuningskaartjie gesluit of heropen word. Wysigings aan die hoofondersteuningskaartjie se status, toegewysde persoon en prioriteit geld ook vir die ondergeskikte ondersteuningskaartjies. U kan nie die werkvloeivelde op dié ondersteuningskaartjies wysig nie. In die modus “Slegs koppel” kan u dié drie waardes vir elke ondergeskikte ondersteuningskaartjie afsonderlik bestuur. Interne notas bly op die hoofondersteuningskaartjie.",
       "title": "Bundel",
       "masterBanner": "Dit is die hoofondersteuningskaartjie van die bundel. Ondergeskikte ondersteuningskaartjies: {{count}}. Modus: {{mode}}.",
       "childLockedNotice": "U kan nie die werkvloeivelde hier wysig nie. Maak die wysigings op die hoofondersteuningskaartjie.",
@@ -2070,19 +2078,26 @@
       "reopenMasterLabel": "Voeg by en heropen die hoofondersteuningskaartjie",
       "reopenMasterHelp": "Heropen net die hoofondersteuningskaartjie. Die ondergeskikte ondersteuningskaartjies in hierdie bundel wat reeds gesluit is, bly gesluit. Kennisgewings oor heropening en die SLA geld vir die hoofondersteuningskaartjie.",
       "closedMasterGating": "Die bord se sluitingsreëls laat nie oop ondergeskikte ondersteuningskaartjies onder ’n geslote hoofondersteuningskaartjie toe nie. U kan dus nie die hoofondersteuningskaartjie gesluit hou nie.",
-      "modeSwitchDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die oop ondergeskikte ondersteuningskaartjies moet gebeur wanneer die bundel na “Sync updates” oorskakel.",
-      "modeSwitchConfirm": "Skakel oor na “Sync updates”",
+      "modeSwitchDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die oop ondergeskikte ondersteuningskaartjies moet gebeur wanneer die bundel na “Sinchroniseer bywerkings” oorskakel.",
+      "modeSwitchConfirm": "Skakel oor na “Sinchroniseer bywerkings”",
       "keepClosedSwitchLabel": "Skakel oor en hou die hoofondersteuningskaartjie gesluit",
       "keepClosedSwitchHelp": "Oop ondergeskikte ondersteuningskaartjies bly oop met hul eie SLA-tydhouers. Die bundel sal as inkonsekwent vertoon word totdat die probleme op dié ondersteuningskaartjies opgelos is.",
       "applyResolutionSwitchLabel": "Skakel oor en pas die hoofondersteuningskaartjie se oplossing toe",
       "applyResolutionSwitchHelp": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}} en plaas die hoofondersteuningskaartjie se oplossing as ’n openbare opmerking daarop.",
       "applyResolutionSwitchHelpNoComment": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}}. Die hoofondersteuningskaartjie het geen openbare opmerking oor die oplossing om te plaas nie.",
-      "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie"
+      "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie",
+      "modes": {
+        "sync_updates": "Sinchroniseer bywerkings",
+        "link_only": "Slegs koppel"
+      },
+      "childBanner": "Hierdie ondersteuningskaartjie is onder {{ticket}} gebundel."
     },
     "autoClose": "Sal op {{date}} outomaties sluit tensy daar nuwe aktiwiteit is.",
     "autoCloseWarned": "Die kliënt is gewaarsku.",
     "duplicatedFrom": "Gedupliseer vanaf #{{number}}",
-    "fromTemplate": "Uit sjabloon: {{name}}"
+    "fromTemplate": "Uit sjabloon: {{name}}",
+    "checklistProgress_one": "{{done}} van {{count}} vereiste kontrolelysitem voltooi",
+    "checklistProgress_other": "{{done}} van {{count}} vereiste kontrolelysitems voltooi"
   },
   "invalidTicketData": "Ongeldige data vir ondersteuningskaartjie",
   "timeEntries": {
@@ -2645,7 +2660,10 @@
     "notConfigured": "Slimsoektog is nie op hierdie bediener opgestel nie.",
     "failedCount": "Ondersteuningskaartjies wat nie beoordeel kon word nie: {{count}}",
     "unscored": "Kon nie beoordeel word nie",
-    "addOnRequired": "Slimsoektog vereis die AI Assistant-byvoeging."
+    "addOnRequired": "Slimsoektog vereis die AI Assistant-byvoeging.",
+    "failed": "Slimsoektog het misluk",
+    "endedEarly": "Die soektog het geëindig voordat alles beoordeel is",
+    "interrupted": "Die verbinding het gesluit voordat die soektog klaar was"
   },
   "recurring": {
     "actions": {
@@ -3567,7 +3585,8 @@
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",
     "bundledTo": "Gebundel → {{ticketNumber}}",
     "master": "Hoofondersteuningskaartjie",
-    "openChildrenShort": "oop"
+    "openChildrenShort": "oop",
+    "masterCount": "Bundel · {{childCount}}"
   },
   "statusChange": {
     "title": "Werk status van ondersteuningskaartjie by",
@@ -3656,5 +3675,13 @@
       "codeEmailSubject": "U kode om die aanhegsel af te laai",
       "codeEmailBody": "U kode om die aanhegsel af te laai, is {{code}}. Dit verval binne tien minute. As u dit nie aangevra het nie, ignoreer hierdie e-pos."
     }
+  },
+  "assetTypes": {
+    "workstation": "Werkstasie",
+    "server": "Bediener",
+    "networkDevice": "Netwerktoestel",
+    "mobileDevice": "Mobiele toestel",
+    "printer": "Drukker",
+    "unknown": "Ander"
   }
 }

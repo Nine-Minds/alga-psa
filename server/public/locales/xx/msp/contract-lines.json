@@ -696,7 +696,10 @@
         "defaultConfigType": "⟦Ḓḗƒȧŭŀŧ⟧",
         "standard": "⟦Şŧȧƞḓȧřḓ⟧",
         "custom": "⟦Ƈŭşŧȯḿ⟧",
-        "unreviewed": "⟦Ŭƞřḗṽīḗẇḗḓ⟧"
+        "unreviewed": "⟦Ŭƞřḗṽīḗẇḗḓ⟧",
+        "fixed": "⟦Ƒīẋḗḓ⟧",
+        "hourly": "⟦Ħȯŭřŀẏ⟧",
+        "usage": "⟦Ŭşȧɠḗ⟧"
       },
       "billingMethod": {
         "fixed": "⟦Ƒīẋḗḓ ƥřīƈḗ⟧",

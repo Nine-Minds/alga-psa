@@ -77,15 +77,20 @@ const ClientGridCard = ({
 
     const hasMeta = Boolean(email || phone || address || url);
 
+    // Without tags the plus sign stands at the end of the card's last line instead of on a row of its
+    // own, so that line leaves it room.
+    const hasTags = tags.length > 0;
+    const lastLineClass = onTagsChange && !hasTags ? 'pr-6' : '';
+
     return (
         <div
-            className="group flex flex-col rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 cursor-pointer card-elevated card-elevated-hover transition-colors hover:border-[rgb(var(--color-primary-500)/0.5)] hover:bg-[rgb(var(--color-primary-500)/0.03)]"
+            className="group relative flex flex-col rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card cursor-pointer card-elevated card-elevated-hover transition-colors hover:border-[rgb(var(--color-primary-500)/0.5)] hover:bg-[rgb(var(--color-primary-500)/0.03)]"
             onClick={handleCardClick}
             data-testid={`client-card-${client.client_id}`}
         >
             {/* Header: selection, identity, actions */}
-            <div className="flex items-start gap-3">
-                <div onClick={stopPropagation} className="flex-shrink-0 pt-1">
+            <div className="flex items-center gap-2">
+                <div onClick={stopPropagation} className="flex-shrink-0">
                     <Checkbox
                         id={`client-checkbox-${client.client_id}`}
                         checked={selectedClients.includes(client.client_id)}
@@ -98,12 +103,12 @@ const ClientGridCard = ({
                     />
                 </div>
 
-                <div className="flex-shrink-0">
+                <div className="flex flex-shrink-0">
                     <ClientAvatar
                         clientId={client.client_id}
                         clientName={client.client_name}
                         logoUrl={client.logoUrl ?? null}
-                        size="lg"
+                        size="sm"
                     />
                 </div>
 
@@ -151,7 +156,7 @@ const ClientGridCard = ({
                             })}
                         </span>
                     ) : null}
-                    <div onClick={stopPropagation}>
+                    <div onClick={stopPropagation} className="flex">
                     <ReflectedDropdownMenu
                         id={`client-actions-${client.client_id}`}
                         triggerLabel={t('clientGridCard.clientActions', { defaultValue: 'Client actions' })}
@@ -204,12 +209,12 @@ const ClientGridCard = ({
             {/* Contact block. Email leads: at 71% it is the best-filled field on
                 the record, and it was missing from this card entirely. */}
             {!hasMeta && (
-                <p className="mt-3 text-sm text-[rgb(var(--color-text-400))]">
+                <p className="mt-card-head text-sm text-[rgb(var(--color-text-400))]">
                     {t('clientGridCard.noContactDetails', { defaultValue: 'No contact details' })}
                 </p>
             )}
             {hasMeta && (
-                <div className="mt-3 flex flex-col gap-1.5">
+                <div className={`mt-card-head flex flex-col gap-fact ${accountManager ? '' : lastLineClass}`}>
                     {email && (
                         <MetaRow icon={<Mail className="h-3.5 w-3.5" />}>
                             <a
@@ -242,7 +247,7 @@ const ClientGridCard = ({
             )}
 
             {accountManager && (
-                <div className="mt-3 flex items-center gap-1.5 min-w-0 text-xs text-[rgb(var(--color-text-500))]">
+                <div className={`mt-card-head flex items-center gap-1.5 min-w-0 text-xs text-[rgb(var(--color-text-500))] ${lastLineClass}`}>
                     <UserCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[rgb(var(--color-text-400))]" />
                     <span className="truncate">{accountManager}</span>
                 </div>
@@ -250,7 +255,9 @@ const ClientGridCard = ({
 
             {onTagsChange && (
                 <div
-                    className={`mt-3 ${tags.length > 0 ? 'pt-3 border-t border-[rgb(var(--color-border-200))] dark:border-[rgb(var(--color-border-300))]' : ''}`}
+                    className={hasTags
+                        ? 'mt-line pt-line border-t border-[rgb(var(--color-border-200))] dark:border-[rgb(var(--color-border-300))]'
+                        : 'absolute right-card-x bottom-[calc(var(--ui-space-card-y)+2px)] leading-4'}
                     onClick={stopPropagation}
                 >
                     <TagManager

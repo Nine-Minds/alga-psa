@@ -127,7 +127,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
             id="refresh-rmm-vitals-btn"
             variant="ghost" 
             size="sm" 
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={onRefresh}
             disabled={isRefreshing}
           >
@@ -191,7 +191,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
               label={t('rmmVitalsPanel.fields.taniumCriticality', { defaultValue: 'Tanium criticality' })}
               value={
                 <Badge variant={criticalityBadgeVariant}>
-                  {criticalityLabel?.replace(/^./, (letter) => letter.toUpperCase()) || (taniumCriticalityFact.value_number != null ? String(taniumCriticalityFact.value_number) : 'Unknown')}
+                  {criticalityLabel?.replace(/^./, (letter) => letter.toUpperCase()) || (taniumCriticalityFact.value_number != null ? String(taniumCriticalityFact.value_number) : t('rmmVitalsPanel.values.unknown', { defaultValue: 'Unknown' }))}
                 </Badge>
               }
             />

@@ -113,6 +113,7 @@ const UserAndTeamPicker = ({
   'data-automation-type': dataAutomationType = 'user-and-team-picker'
 }: UserAndTeamPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const unknownLead = t('pickers.unknownLead', 'Unknown lead');
   const notAssignedLabel = t('pickers.notAssigned', 'Not assigned');
   const resolvedPlaceholder = placeholder ?? notAssignedLabel;
   const [isOpen, setIsOpen] = useState(false);
@@ -164,7 +165,7 @@ const UserAndTeamPicker = ({
     .filter(team => {
       if (!searchQuery) return true;
       const needle = searchQuery.toLowerCase();
-      const leadName = getTeamLeadName(team).toLowerCase();
+      const leadName = getTeamLeadName(team, unknownLead).toLowerCase();
       return `${team.team_name || ''}`.toLowerCase().includes(needle)
         || leadName.includes(needle)
         || (team.description || '').toLowerCase().includes(needle);
@@ -498,7 +499,7 @@ const UserAndTeamPicker = ({
               className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
               autoComplete="off"
             />
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           </div>
         </div>
 
@@ -554,11 +555,11 @@ const UserAndTeamPicker = ({
           })()}
 
           {filteredTeams.length > 0 && (
-            <div className="px-3 pt-2 pb-1 text-xs uppercase text-gray-500 tracking-wide">Teams</div>
+            <div className="px-3 pt-2 pb-1 text-xs uppercase text-gray-500 tracking-wide">{t('pickers.teams', 'Teams')}</div>
           )}
 
           {filteredTeams.map((team): React.JSX.Element => {
-            const leadName = getTeamLeadName(team);
+            const leadName = getTeamLeadName(team, unknownLead);
             const memberCount = team.members?.length ?? 0;
             return (
               <OptionButton
@@ -578,7 +579,7 @@ const UserAndTeamPicker = ({
                   />
                   <div className="flex flex-col flex-1 min-w-0">
                     <span>{team.team_name || t('pickers.unnamedTeam', 'Unnamed team')}</span>
-                    <span className="text-xs text-gray-500">{memberCount} members · Lead: {leadName}</span>
+                    <span className="text-xs text-gray-500">{t('pickers.teamMembersAndLead', { count: memberCount, lead: leadName, defaultValue: '{{count}} members · Lead: {{lead}}' })}</span>
                     {team.description && (
                       <span className="text-xs text-gray-500 truncate" title={team.description}>
                         {truncateTeamDescription(team.description)}
@@ -591,7 +592,7 @@ const UserAndTeamPicker = ({
           })}
 
           {filteredUsers.length === 0 && filteredTeams.length === 0 && searchQuery && (
-            <div className="px-3 py-2 text-sm text-gray-500">No results found</div>
+            <div className="px-3 py-2 text-sm text-gray-500">{t('form.noResults', 'No results found')}</div>
           )}
         </div>
       </div>
@@ -621,13 +622,13 @@ const UserAndTeamPicker = ({
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex items-center justify-between rounded-lg font-medium ${
+        className={`inline-flex align-top items-center justify-between rounded-lg font-medium ${
           size === 'xs'
-            ? 'p-1 h-7 text-xs min-w-0 gap-1'
+            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
             : size === 'sm'
               // Matches CustomSelect's trigger so a row of mixed pickers reads as one control family.
-              ? 'p-2 h-9 text-sm !font-normal !border-border'
-              : 'p-2 h-10 text-sm'
+              ? 'px-3 py-0 h-control-sm text-sm !font-normal !border-border'
+              : 'px-3 py-0 h-control text-sm'
         } ${
           buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[min(150px,100%)] max-w-full'
         }`}
@@ -638,7 +639,7 @@ const UserAndTeamPicker = ({
               userId={currentUser.user_id}
               userName={`${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim()}
               avatarUrl={resolveUserAvatar(currentUser.user_id)}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {currentTeam && (
@@ -646,7 +647,7 @@ const UserAndTeamPicker = ({
               teamId={currentTeam.team_id}
               teamName={currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed team')}
               avatarUrl={resolveTeamAvatar(currentTeam.team_id)}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {size !== 'xs' && (
@@ -664,22 +665,22 @@ const UserAndTeamPicker = ({
   );
 };
 
-function getTeamLeadName(team: ITeam): string {
+function getTeamLeadName(team: ITeam, unknownLead: string): string {
   if (team.members && team.members.length > 0) {
     const lead = team.members.find(member => member.role === 'lead' || member.user_id === team.manager_id);
     if (lead) {
-      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown lead';
+      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || unknownLead;
     }
   }
 
   if (team.manager_id) {
     const manager = team.members?.find(member => member.user_id === team.manager_id);
     if (manager) {
-      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown lead';
+      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || unknownLead;
     }
   }
 
-  return 'Unknown lead';
+  return unknownLead;
 }
 
 export default UserAndTeamPicker;

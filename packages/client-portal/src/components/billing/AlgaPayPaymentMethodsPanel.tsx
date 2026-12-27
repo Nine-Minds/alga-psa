@@ -157,7 +157,10 @@ export default function AlgaPayPaymentMethodsPanel({
       setProfiles([]);
       onAvailabilityChange?.({ resolved: true, available: false, coveredProfileIds: [] });
       setErrorMessage(
-        userFacingErrorMessage(error, 'Unable to load AlgaPay payment settings.'),
+        userFacingErrorMessage(
+          error,
+          t('account.billing.algapay.loadError', { defaultValue: 'Unable to load AlgaPay payment settings.' }),
+        ),
       );
     } finally {
       setLoading(false);

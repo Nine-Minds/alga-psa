@@ -1148,23 +1148,15 @@ export async function updateBucketUsageMinutes(
 
 
 /**
- * Recalculates and updates the minutes_used and overage_minutes for a specific bucket usage record
- * based on the sum of associated billable time entries and usage tracking records within its period,
- * recomputed through the weighted burn calculator with the bucket's CURRENT config (re-weighting on
- * reconcile is the intended behavior for in-flight periods).
- *
- * @param trx The Knex transaction object.
- * @param bucketUsageId The ID of the bucket_usage record to reconcile.
- * @throws Error if the tenant context cannot be determined, the record or its pool is not found,
- *         or if the database queries/update fail.
+ * What the minutes_used and overage_minutes of a bucket usage record should be: the billable time
+ * entries and usage tracking records within its period, weighted with the bucket's CURRENT config.
+ * Reads only; `reconcileBucketUsageRecord` stores the result.
  */
-export async function reconcileBucketUsageRecord(
+export async function calculateBucketUsageRecord(
    trx: Knex.Transaction,
    bucketUsageId: string,
    explicitTenant?: string | null
- ): Promise<void> {
-   console.log(`Starting reconciliation for bucket usage ID: ${bucketUsageId}`);
-
+ ): Promise<{ minutesUsed: number; overageMinutes: number; timeEntriesWeighted: number; usageTrackingWeighted: number }> {
    const tenant = await resolveTenant(trx, explicitTenant);
 
    const db = tenantDb(trx, tenant);
@@ -1320,7 +1312,6 @@ export async function reconcileBucketUsageRecord(
            }
        }
    }
-   console.log(`Reconciliation: Found ${timeEntriesWeighted} weighted minutes from time entries.`);
 
    // 4. Sum weighted usage tracking: quantities at member multiplier (usage
    //    draws have no time span — no after-hours proration).
@@ -1355,7 +1346,6 @@ export async function reconcileBucketUsageRecord(
            }
        }
    }
-   console.log(`Reconciliation: Found ${usageTrackingWeighted} weighted minutes from usage tracking.`);
 
    // 5. Calculate total minutes used and overage
    const totalMinutesUsed = timeEntriesWeighted + usageTrackingWeighted;
@@ -1364,10 +1354,36 @@ export async function reconcileBucketUsageRecord(
        + toBucketNumber(usageRecord.rolled_over_minutes, 'bucket_usage.rolled_over_minutes');
    const newOverageMinutes = Math.max(0, totalMinutesUsed - totalAvailableMinutes);
 
+   return { minutesUsed: totalMinutesUsed, overageMinutes: newOverageMinutes, timeEntriesWeighted, usageTrackingWeighted };
+}
+
+/**
+ * Recalculates and updates the minutes_used and overage_minutes for a specific bucket usage record
+ * based on the sum of associated billable time entries and usage tracking records within its period,
+ * recomputed through the weighted burn calculator with the bucket's CURRENT config (re-weighting on
+ * reconcile is the intended behavior for in-flight periods).
+ *
+ * @param trx The Knex transaction object.
+ * @param bucketUsageId The ID of the bucket_usage record to reconcile.
+ * @throws Error if the tenant context cannot be determined, the record or its pool is not found,
+ *         or if the database queries/update fail.
+ */
+export async function reconcileBucketUsageRecord(
+   trx: Knex.Transaction,
+   bucketUsageId: string,
+   explicitTenant?: string | null
+ ): Promise<void> {
+   console.log(`Starting reconciliation for bucket usage ID: ${bucketUsageId}`);
+
+   const tenant = await resolveTenant(trx, explicitTenant);
+   const { minutesUsed: totalMinutesUsed, overageMinutes: newOverageMinutes, timeEntriesWeighted, usageTrackingWeighted } =
+       await calculateBucketUsageRecord(trx, bucketUsageId, tenant);
+   console.log(`Reconciliation: Found ${timeEntriesWeighted} weighted minutes from time entries.`);
+   console.log(`Reconciliation: Found ${usageTrackingWeighted} weighted minutes from usage tracking.`);
    console.log(`Reconciliation: Calculated total_minutes_used = ${totalMinutesUsed}, new_overage_minutes = ${newOverageMinutes}`);
 
    // 6. Update Bucket Usage Record
-   const updateCount = await db.table('bucket_usage')
+   const updateCount = await tenantDb(trx, tenant).table('bucket_usage')
        .where({
            usage_id: bucketUsageId,
        })

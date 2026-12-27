@@ -181,6 +181,12 @@ components:
         - project.task.status_changed
         - project.task.assigned
         - project.task.completed
+        - project.task.unassigned
+        - project.task.deleted
+        - project.task.checklist.updated
+        - project.task.comment.added
+        - project.task.comment.updated
+        - project.task.comment.deleted
         - client.created
         - client.updated
         - client.deactivated
@@ -481,6 +487,30 @@ components:
           type:
             - string
             - "null"
+        origin:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - ui
+                - api_key
+                - service_principal
+                - workflow
+                - inbound_webhook
+                - inbound_email
+                - integration
+                - system
+            id:
+              type: string
+              description: The API key, service principal, workflow, inbound webhook or email
+                provider, where one applies.
+          required:
+            - kind
+          description: Which door this change came through; null when unknown. Always
+            present, whatever payload_fields or payload_mode says.
         tags:
           type: array
           items:
@@ -500,6 +530,7 @@ components:
             subscription opted into the `comments` field.
       required:
         - ticket_id
+        - origin
     TicketWebhookChangeEntryV1:
       type: object
       properties:
@@ -17680,6 +17711,11 @@ components:
                   - changes
                   - phases
                   - task_counts
+                  - comment
+                  - comment_id
+                  - checklist
+                  - checklist_items
+                  - previous_assigned_to
                   - task_id
                   - phase_id
                   - phase_name
@@ -17867,15 +17903,16 @@ components:
             is_closed, previous_status_id, previous_status_name, client_id,
             client_name, contact_name_id, contact_name, contact_email,
             assigned_to, assigned_to_name, start_date, end_date, budgeted_hours,
-            url, changes, phases, task_counts, task_id, phase_id, phase_name,
-            task_name, estimated_hours, actual_hours, due_date, priority_id,
-            priority_name, tags; client: changed_fields; contact: client_id,
-            changed_fields; client_location: client_id, changed_fields; quote:
-            client_id, quote_number, version, contact_id, opportunity_id,
-            previous_status, new_status, currency_code, total_amount,
-            performed_by_type, performed_by_id, sent_at, viewed_at, approved_at,
-            accepted_at, rejected_at, expired_at, converted_at,
-            conversion_reverted_at, superseded_at, cancelled_at,
+            url, changes, phases, task_counts, comment, comment_id, checklist,
+            checklist_items, previous_assigned_to, task_id, phase_id,
+            phase_name, task_name, estimated_hours, actual_hours, due_date,
+            priority_id, priority_name, tags; client: changed_fields; contact:
+            client_id, changed_fields; client_location: client_id,
+            changed_fields; quote: client_id, quote_number, version, contact_id,
+            opportunity_id, previous_status, new_status, currency_code,
+            total_amount, performed_by_type, performed_by_id, sent_at,
+            viewed_at, approved_at, accepted_at, rejected_at, expired_at,
+            converted_at, conversion_reverted_at, superseded_at, cancelled_at,
             accepted_by_name, accepted_on_behalf, selected_optional_item_ids,
             rejection_reason, conversion_targets, contract_id, invoice_id,
             sales_order_id, released_invoice_id, superseded_by_quote_id,
@@ -18191,6 +18228,11 @@ components:
                   - changes
                   - phases
                   - task_counts
+                  - comment
+                  - comment_id
+                  - checklist
+                  - checklist_items
+                  - previous_assigned_to
                   - task_id
                   - phase_id
                   - phase_name
@@ -18378,15 +18420,16 @@ components:
             is_closed, previous_status_id, previous_status_name, client_id,
             client_name, contact_name_id, contact_name, contact_email,
             assigned_to, assigned_to_name, start_date, end_date, budgeted_hours,
-            url, changes, phases, task_counts, task_id, phase_id, phase_name,
-            task_name, estimated_hours, actual_hours, due_date, priority_id,
-            priority_name, tags; client: changed_fields; contact: client_id,
-            changed_fields; client_location: client_id, changed_fields; quote:
-            client_id, quote_number, version, contact_id, opportunity_id,
-            previous_status, new_status, currency_code, total_amount,
-            performed_by_type, performed_by_id, sent_at, viewed_at, approved_at,
-            accepted_at, rejected_at, expired_at, converted_at,
-            conversion_reverted_at, superseded_at, cancelled_at,
+            url, changes, phases, task_counts, comment, comment_id, checklist,
+            checklist_items, previous_assigned_to, task_id, phase_id,
+            phase_name, task_name, estimated_hours, actual_hours, due_date,
+            priority_id, priority_name, tags; client: changed_fields; contact:
+            client_id, changed_fields; client_location: client_id,
+            changed_fields; quote: client_id, quote_number, version, contact_id,
+            opportunity_id, previous_status, new_status, currency_code,
+            total_amount, performed_by_type, performed_by_id, sent_at,
+            viewed_at, approved_at, accepted_at, rejected_at, expired_at,
+            converted_at, conversion_reverted_at, superseded_at, cancelled_at,
             accepted_by_name, accepted_on_behalf, selected_optional_item_ids,
             rejection_reason, conversion_targets, contract_id, invoice_id,
             sales_order_id, released_invoice_id, superseded_by_quote_id,
@@ -93680,6 +93723,11 @@ paths:
                           - changes
                           - phases
                           - task_counts
+                          - comment
+                          - comment_id
+                          - checklist
+                          - checklist_items
+                          - previous_assigned_to
                           - task_id
                           - phase_id
                           - phase_name
@@ -93870,21 +93918,23 @@ paths:
                     previous_status_name, client_id, client_name,
                     contact_name_id, contact_name, contact_email, assigned_to,
                     assigned_to_name, start_date, end_date, budgeted_hours, url,
-                    changes, phases, task_counts, task_id, phase_id, phase_name,
-                    task_name, estimated_hours, actual_hours, due_date,
-                    priority_id, priority_name, tags; client: changed_fields;
-                    contact: client_id, changed_fields; client_location:
-                    client_id, changed_fields; quote: client_id, quote_number,
-                    version, contact_id, opportunity_id, previous_status,
-                    new_status, currency_code, total_amount, performed_by_type,
-                    performed_by_id, sent_at, viewed_at, approved_at,
-                    accepted_at, rejected_at, expired_at, converted_at,
-                    conversion_reverted_at, superseded_at, cancelled_at,
-                    accepted_by_name, accepted_on_behalf,
-                    selected_optional_item_ids, rejection_reason,
-                    conversion_targets, contract_id, invoice_id, sales_order_id,
-                    released_invoice_id, superseded_by_quote_id, next_version;
-                    asset: name, asset_tag, serial_number, asset_type, status,
+                    changes, phases, task_counts, comment, comment_id,
+                    checklist, checklist_items, previous_assigned_to, task_id,
+                    phase_id, phase_name, task_name, estimated_hours,
+                    actual_hours, due_date, priority_id, priority_name, tags;
+                    client: changed_fields; contact: client_id, changed_fields;
+                    client_location: client_id, changed_fields; quote:
+                    client_id, quote_number, version, contact_id,
+                    opportunity_id, previous_status, new_status, currency_code,
+                    total_amount, performed_by_type, performed_by_id, sent_at,
+                    viewed_at, approved_at, accepted_at, rejected_at,
+                    expired_at, converted_at, conversion_reverted_at,
+                    superseded_at, cancelled_at, accepted_by_name,
+                    accepted_on_behalf, selected_optional_item_ids,
+                    rejection_reason, conversion_targets, contract_id,
+                    invoice_id, sales_order_id, released_invoice_id,
+                    superseded_by_quote_id, next_version; asset: name,
+                    asset_tag, serial_number, asset_type, status,
                     previous_status, location_id, changed_fields, created_at,
                     updated_at, deleted_at, client_id, checkout_id, item_kind,
                     item_id, quantity, holder_kind, holder_id, holder_name,
@@ -101443,11 +101493,14 @@ paths:
                   - error
     delete:
       summary: Delete project task
-      description: Permanently deletes a project task by task UUID. The controller
+      description: "Permanently deletes a project task by task UUID. The controller
         resolves the task's parent project through project_tasks.phase_id and
         project_phases.project_id, checks project:delete permission, and
         verifies row-level read access to that project before deleting the task.
-        Returns 204 No Content on success.
+        The task's comments, checklist items, resources, dependencies, ticket
+        links and tags are deleted with it. A task with logged time entries is
+        not deleted: the request fails with 409. Returns 204 No Content on
+        success."
       tags:
         - Projects
       security:
@@ -101532,6 +101585,13 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Project task not found, or its parent project could not be resolved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Time entries are logged on the task, so it cannot be deleted.
+            Nothing was changed.
           content:
             application/json:
               schema:
@@ -105120,7 +105180,10 @@ paths:
   /api/v1/projects/{id}/phases/{phaseId}:
     delete:
       summary: Delete project phase
-      description: Deletes phase UUID under project UUID.
+      description: Deletes phase UUID under project UUID together with its tasks and
+        their comments, checklist items, resources, dependencies, ticket links
+        and tags. When time is logged on any of those tasks, nothing is deleted
+        and the request fails with 409.
       tags:
         - Work Management v1
       security:
@@ -105204,6 +105267,13 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
         "404":
           description: Target resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "409":
+          description: Time entries are logged on tasks of the phase, so it cannot be
+            deleted. Nothing was changed.
           content:
             application/json:
               schema:

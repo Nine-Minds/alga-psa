@@ -182,7 +182,7 @@ const UserManagement = (): React.JSX.Element => {
   const [invitationSettingsReadable, setInvitationSettingsReadable] = useState(true);
   const { isSolo } = useTier();
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
-  const soloMspLimitMessage = 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.';
+  const soloMspLimitMessage = t('users.messages.error.soloPlanLimit', { defaultValue: 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.' });
   // Seat state as the server's own seat checks answer it, never recomputed here.
   // An invitation also counts pending invitations, so it is refused first.
   const mspSeatLimitReached = portalType === 'msp' && seatAvailability?.inviteRefusal === 'LICENSE_LIMIT_REACHED';

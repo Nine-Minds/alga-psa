@@ -38,6 +38,8 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpWor
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { nativeJson } from '@alga-psa/jobs/lib/migrations/apply/workspaceAppliers';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { tenantDb } from '@alga-psa/db';
+import { isParentScoped, ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 import '@alga-psa/co-managed/attachmentExport';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
@@ -292,7 +294,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.8.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.10.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
@@ -362,7 +364,10 @@ describe('AMP workspace replacement', () => {
         expect(failures.map(row => row.errors)).toEqual([]);
         expect(job.state, job.error).toBe('completed');
         expect(publishWorkflowEvent).not.toHaveBeenCalled();
-        for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength((await db(WORKSPACE_MAPPING[entity].table).where({ tenant: source })).length);
+        for (const entity of AMP_BILLING_TABLES) {
+          const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), WORKSPACE_MAPPING[entity].table);
+          expect(await rowsOf(proposedTarget), entity).toHaveLength((await rowsOf(source)).length);
+        }
         const restoredLocation = await own('client_locations').first();
         expect(restoredLocation).toMatchObject({ region_code: 'AMP', email: 'ap@example.invalid',
           is_active: false, is_default: false, is_billing_address: true });
@@ -505,7 +510,7 @@ describe('AMP workspace replacement', () => {
     for (const [entity, mapping] of Object.entries(WORKSPACE_MAPPING)) {
       const columns = await db(mapping.table).columnInfo();
       if (Object.keys(columns).length === 0) { missing.push(`${entity}: ${mapping.table}`); continue; }
-      for (const column of ['tenant', mapping.key, ...Object.values(mapping.columns)]) {
+      for (const column of [...isParentScoped(mapping.table) ? [] : ['tenant'], mapping.key, ...Object.values(mapping.columns)]) {
         if (!columns[column]) missing.push(`${entity}: ${mapping.table}.${column}`);
       }
     }
@@ -521,13 +526,14 @@ describe('AMP workspace replacement', () => {
         arrays.push(`${mapping.table}.${column}`);
         expect(workspaceFields(entity as AmpWorkspaceEntity)[field].kind, `${entity}.${field}`).toBe('json');
         const { rows: [{ type }] } = await db.raw(`SELECT format_type(atttypid, atttypmod) AS type FROM pg_attribute WHERE attrelid = ?::regclass AND attname = ?`, [mapping.table, column]);
-        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : ['in_app', 'email'];
+        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : type.startsWith('uuid') ? [randomUUID(), randomUUID()] : ['in_app', 'email'];
         // What the applier binds, against the column's own type.
         const { rows: [stored] } = await db.raw(`SELECT ?::${type} AS value`, [nativeJson(JSON.stringify(values), columns[column].type)]);
         expect(stored.value, `${mapping.table}.${column}`).toEqual(values);
       }
     }
-    expect(arrays.sort()).toEqual(['client_billing_settings.credit_expiration_notification_days', 'sla_notification_thresholds.channels']);
+    expect(arrays.sort()).toEqual(['checklist_template_apply_rules.client_ids', 'checklist_template_apply_rules.keywords', 'checklist_template_apply_rules.ticket_origins',
+      'client_billing_settings.credit_expiration_notification_days', 'interactions.tags', 'sla_notification_thresholds.channels']);
     expect(nativeJson('["a"]', 'jsonb')).toBe('["a"]');
     expect(() => nativeJson('{"a":1}', 'ARRAY')).toThrow();
   });

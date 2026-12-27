@@ -4,7 +4,7 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { attachThreadAudiencesOnSeatTicket } from './commentAudienceRead';
 import { assertNativeEditKeepsAudience, resolveCommentWriteAuthor } from '@alga-psa/shared/lib/commentAudience';
-import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@alga-psa/shared/lib/ticketCommentAttachments';
 
 import { withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import Comment from '../../models/comment';
@@ -160,9 +160,13 @@ async function assertCanCreateComment(
         'parent.thread_id',
         'thread.thread_id'
       )
-      .select('thread.is_internal as thread_is_internal')
+      .select('thread.is_internal as thread_is_internal', 'thread.conversation_id as thread_conversation_id')
       .where('parent.comment_id', comment.parent_comment_id)
       .first();
+    // A named conversation's thread is refused as if the parent did not exist.
+    if (parentThread?.thread_conversation_id) {
+      throw new Error('Parent comment not found');
+    }
     if (parentThread?.thread_is_internal) {
       throw new Error('Reply visibility must match the thread root visibility');
     }
@@ -336,7 +340,9 @@ export const createComment = withAuth(async (
     // Create a copy of the comment object to ensure markdown_content is included
     const commentToInsert = {
       ...comment,
-      markdown_content: comment.markdown_content || "[No markdown content]"
+      markdown_content: comment.markdown_content || "[No markdown content]",
+      // Stored with the insert so the publishing job can report this write's origin.
+      ...(comment.publish_state === 'scheduled' ? scheduledCommentPublicationColumns() : {}),
     };
     
     console.log(`[createComment] Final comment object for insertion:`, {
@@ -363,9 +369,16 @@ export const createComment = withAuth(async (
             'parent.thread_id',
             'thread.thread_id'
           )
-          .select('thread.is_internal as thread_is_internal', 'thread.collaboration_audience as thread_audience')
+          .select(
+            'thread.is_internal as thread_is_internal',
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
+          )
           .where('parent.comment_id', commentToInsert.parent_comment_id)
           .first();
+        if (parentThread?.thread_conversation_id) {
+          throw new Error('Parent comment not found');
+        }
         if (parentThread) {
           effectiveIsInternal = Boolean(parentThread.thread_is_internal);
           // Replies inherit a labelled thread's audience; Comment.insert asserts it against the parent.
@@ -526,23 +539,22 @@ export const createComment = withAuth(async (
       if (isScheduled && labelledAudience && commentTenant && comment.ticket_id) {
         // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
         const scheduledComment = insertedComment;
-        await tenantDb(trx, commentTenant).table('comments').where({ comment_id: commentId }).update({
-          comment_publication_payload: JSON.stringify({
-            ...buildTicketCommentAddedPayload({
-              tenantId: commentTenant,
-              occurredAt: new Date().toISOString(),
-              ticketId: comment.ticket_id,
-              commentId,
-              userId: comment.user_id ?? undefined,
-              thread_id: scheduledComment?.thread_id,
-              parent_comment_id: scheduledComment?.parent_comment_id ?? null,
-              is_reply: Boolean(scheduledComment?.parent_comment_id),
-              comment: { content: comment.note!, author: 'Unknown User', isInternal: effectiveIsInternal, authorType: comment.author_type },
-              collaboration_audience: labelledAudience as 'requester' | 'shared_it' | 'organization_private',
-            }),
+        const publicationColumns = scheduledCommentPublicationColumns({
+          ...buildTicketCommentAddedPayload({
+            tenantId: commentTenant,
+            occurredAt: new Date().toISOString(),
+            ticketId: comment.ticket_id,
             commentId,
+            userId: comment.user_id ?? undefined,
+            thread_id: scheduledComment?.thread_id,
+            parent_comment_id: scheduledComment?.parent_comment_id ?? null,
+            is_reply: Boolean(scheduledComment?.parent_comment_id),
+            comment: { content: comment.note!, author: 'Unknown User', isInternal: effectiveIsInternal, authorType: comment.author_type },
+            collaboration_audience: labelledAudience as 'requester' | 'shared_it' | 'organization_private',
           }),
+          commentId,
         });
+        await tenantDb(trx, commentTenant).table('comments').where({ comment_id: commentId }).update(publicationColumns);
       }
 
       if (isScheduled && commentTenant && comment.ticket_id && comment.scheduled_publish_at) {

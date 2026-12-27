@@ -137,7 +137,9 @@
     "collapseSection": "Réduire {{section}}",
     "expandSection": "Développer {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Propulsé par"
+    "poweredBy": "Propulsé par",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Propulsé par AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -292,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Demander à l’IA au sujet de ce workflow",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick ask pour l’aide sur le workflow"
+      "shortcutHint": "Ouvrir « Question rapide » pour l’aide sur le workflow"
     },
     "stopwatch": {
       "untitled": "Sans titre",
@@ -382,7 +384,8 @@
       "opportunity": "Nouvelle opportunité",
       "project": "Ajouter un projet",
       "service": "Ajouter un service"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Discussion",

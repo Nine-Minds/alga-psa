@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
 import {
@@ -43,10 +44,14 @@ import {
 } from '../../../actions/taxSettingsActions';
 
 // Zod schema for form validation
-const taxHolidaySchema = z.object({
-  start_date: z.string().min(1, 'Start date is required'),
-  end_date: z.string().min(1, 'End date is required'),
-  description: z.string().max(255, 'Description max 255 characters').optional(),
+const buildTaxHolidaySchema = (t: TFunction) => z.object({
+  start_date: z.string().min(1, t('tax.holidays.validation.startDateRequired', {
+    defaultValue: 'Start date is required',
+  })),
+  end_date: z.string().min(1, t('tax.holidays.validation.endDateRequired', { defaultValue: 'End date is required' })),
+  description: z.string().max(255, t('tax.holidays.validation.descriptionMax', {
+    defaultValue: 'Description max 255 characters',
+  })).optional(),
 }).refine(
   (data) => {
     const start = new Date(data.start_date);
@@ -54,12 +59,12 @@ const taxHolidaySchema = z.object({
     return end > start;
   },
   {
-    message: 'End date must be after start date',
+    message: t('tax.holidays.validation.endAfterStart', { defaultValue: 'End date must be after start date' }),
     path: ['end_date'],
   }
 );
 
-type TaxHolidayFormData = z.infer<typeof taxHolidaySchema>;
+type TaxHolidayFormData = z.infer<ReturnType<typeof buildTaxHolidaySchema>>;
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -93,6 +98,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     setCurrentPage(1);
   };
 
+  const taxHolidaySchema = useMemo(() => buildTaxHolidaySchema(t), [t]);
   const form = useForm<TaxHolidayFormData>({
     resolver: zodResolver(taxHolidaySchema),
     defaultValues: {

@@ -148,6 +148,7 @@ const TaniumIntegrationSettings = dynamic(
 const LevelIoIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/LevelIoIntegrationSettings'),
   {
+    // i18n-literal: RMM product name
     loading: () => <ProviderLoading title="Level" />,
     ssr: false
   }

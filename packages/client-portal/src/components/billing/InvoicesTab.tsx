@@ -76,8 +76,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
       return null;
     }
 
-    return getRecurringServicePeriodSummary(selectedInvoice, formatDate);
-  }, [formatDate, selectedInvoice]);
+    return getRecurringServicePeriodSummary(selectedInvoice, formatDate, t);
+  }, [formatDate, selectedInvoice, t]);
 
   // Function to update URL parameters
   const updateUrlParams = (params: { [key: string]: string | null }) => {
@@ -387,7 +387,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               className="h-8 w-8 p-0"
               onClick={(e) => e.stopPropagation()}
             >
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">{tCommon('actions.openMenu', { defaultValue: 'Open menu' })}</span>
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -535,7 +535,10 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {selectedInvoice.credit_applied > 0 && (
               <div className="mx-4 mb-4 p-4 bg-primary/10 rounded-md">
                 <p className="text-primary">
-                  Credit applied: {formatCurrency(selectedInvoice.credit_applied, selectedInvoice.currencyCode)}
+                  {t('invoice.creditAppliedAmount', {
+                    amount: formatCurrency(selectedInvoice.credit_applied, selectedInvoice.currencyCode),
+                    defaultValue: 'Credit applied: {{amount}}',
+                  })}
                 </p>
               </div>
             )}
@@ -622,7 +625,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 onClick={() => handleSendEmail(selectedInvoice.invoice_id)}
               >
                 <Mail className="mr-2 h-4 w-4" />
-                {sendingEmails.has(selectedInvoice.invoice_id) ? 'Sending...' : 'Send as email'}
+                {sendingEmails.has(selectedInvoice.invoice_id)
+                  ? t('invoice.sending', { defaultValue: 'Sending...' })
+                  : t('invoice.sendEmail', { defaultValue: 'Send as email' })}
               </Button>
               <Button
                 id={`download-invoice-${selectedInvoice.invoice_number}`}
@@ -631,7 +636,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 onClick={() => handleDownloadPdf(selectedInvoice.invoice_id)}
               >
                 <Download className="mr-2 h-4 w-4" />
-                {downloadingInvoices.has(selectedInvoice.invoice_id) ? 'Preparing...' : 'Download PDF'}
+                {downloadingInvoices.has(selectedInvoice.invoice_id)
+                  ? t('invoice.preparing', { defaultValue: 'Preparing...' })
+                  : t('invoice.download', { defaultValue: 'Download PDF' })}
               </Button>
               {isVoidedInvoice(selectedInvoice) ? (
                 <Badge variant="secondary" id={`voided-invoice-${selectedInvoice.invoice_number}-badge`}>
@@ -644,7 +651,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
                   <CreditCard className="mr-2 h-4 w-4" />
-                  Pay now
+                  {t('invoice.pay', { defaultValue: 'Pay now' })}
                 </Button>
               )}
             </div>

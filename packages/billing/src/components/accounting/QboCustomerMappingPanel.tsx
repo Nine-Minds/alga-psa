@@ -315,7 +315,7 @@ function PickerInline({
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         onClear={() => setSearchQuery('')}
-        className="h-8 text-sm w-full"
+        className="text-sm w-full"
       />
       <div className="max-h-40 overflow-y-auto rounded border bg-background shadow-sm">
         {filtered.length === 0 ? (

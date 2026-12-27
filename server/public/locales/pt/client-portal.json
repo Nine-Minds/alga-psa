@@ -37,7 +37,9 @@
       "apps": "Aplicativos"
     },
     "licenses": "Licenças",
-    "reports": "Relatórios"
+    "reports": "Relatórios",
+    "userMenu": "Menu do usuário",
+    "userFallbackName": "Usuário"
   },
   "sidebar": {
     "goToDashboard": "Vá para o painel",
@@ -87,7 +89,8 @@
     "detailsTitle": "Detalhes do recurso",
     "createTicket": "Criar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
-    "rowActionsLabel": "Ações de linha"
+    "rowActionsLabel": "Ações de linha",
+    "loadFailed": "Falha ao carregar os dispositivos"
   },
   "checkouts": {
     "pageTitle": "Empréstimos",
@@ -526,7 +529,10 @@
       "resetExpiration": "1 hora",
       "verificationExpiration": "24 horas",
       "superadminRole": "Função de superadministrador"
-    }
+    },
+    "clientLogoAlt": "Logotipo do cliente",
+    "logoAlt": "Logotipo",
+    "errorTitle": "Erro"
   },
   "account": {
     "title": "Conta",
@@ -721,7 +727,8 @@
           "dueDateSummary": "No vencimento (aviso de {{days}} d)",
           "finalization": "Na finalização",
           "finalizationSummary": "Na finalização (aviso de {{days}} d)"
-        }
+        },
+        "loadError": "Não foi possível carregar as configurações de pagamento do AlgaPay."
       }
     }
   },
@@ -839,7 +846,9 @@
       "userNotFound": "Usuário não encontrado",
       "loadError": "Falha ao carregar perfil",
       "loading": "Carregando perfil...",
-      "avatarDescription": "Este avatar é mostrado à equipe do MSP quando eles visualizam suas informações de contato."
+      "avatarDescription": "Este avatar é mostrado à equipe do MSP quando eles visualizam suas informações de contato.",
+      "scimManagedInactive": "Este usuário está inativo no diretório conectado. Primeiro, reative-o nesse diretório ou desvincule o gerenciamento SCIM.",
+      "permissionDenied": "Você não tem permissão para atualizar este perfil"
     },
     "imageUpload": {
       "uploadAvatar": "Carregar avatar",
@@ -877,7 +886,10 @@
       "recropError": "Não foi possível atualizar a marca.",
       "fileNameLabel": "Arquivo armazenado",
       "changeLogo": "Alterar logotipo",
-      "changeAvatar": "Alterar avatar"
+      "changeAvatar": "Alterar avatar",
+      "logoLinked": "Logotipo vinculado com sucesso",
+      "avatarLinked": "Avatar vinculado com sucesso",
+      "linkError": "Falha ao vincular o documento"
     },
     "validation": {
       "clientNameRequired": "O nome do cliente é obrigatório",
@@ -958,6 +970,7 @@
       "reportsToCycle": "Isto criaria uma cadeia circular de relatórios",
       "createError": "Falha ao criar usuário",
       "deleteError": "Falha ao excluir usuário",
+      "updateFailed": "Falha ao atualizar o usuário",
       "reportsTo": "Reporta a",
       "noManager": "Sem gestor",
       "reportsToHelp": "Um gestor pode ver os tickets, dispositivos e projetos das pessoas que se reportam a ele, quando o grupo de visibilidade dele está limitado aos próprios registros.",
@@ -1133,7 +1146,8 @@
     },
     "card": {
       "unread": "Não lida",
-      "noMessage": "Nenhuma mensagem"
+      "noMessage": "Nenhuma mensagem",
+      "priority": "Prioridade: {{priority}}"
     },
     "unreadCount_few": "{{count}} notificações não lidas",
     "unreadCount_many": "{{count}} notificações não lidas",
@@ -1387,6 +1401,36 @@
     "roles": {
       "lastMspAdmin": "Um tenant deve manter pelo menos um usuário MSP Admin ativo.",
       "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta."
+    },
+    "algapay": {
+      "notEnabled": "O AlgaPay não está habilitado para esta conta.",
+      "unauthorized": "Não autorizado",
+      "billingPermissionDenied": "Sem autorização para acessar os dados de faturamento",
+      "invalidInput": "Solicitação inválida.",
+      "invalidPolicy": "Configurações de pagamento automático inválidas.",
+      "profileAccessDenied": "Você não tem acesso a esse perfil de faturamento.",
+      "unavailable": "O AlgaPay está indisponível para esta conta no momento.",
+      "remote": "Não foi possível concluir sua solicitação do AlgaPay. Tente novamente.",
+      "failed": "Não foi possível concluir sua solicitação de pagamento. Tente novamente.",
+      "notConfigured": "O AlgaPay não está configurado para esta instalação.",
+      "profileNotFound": "Perfil de faturamento não encontrado.",
+      "directMandateActive": "Este perfil de faturamento usa um mandato direto de pagamento automático. Continue usando os controles de pagamento direto existentes.",
+      "directMandateInUse": "Este perfil de faturamento usa um mandato direto de pagamento automático.",
+      "connectionNotReadyForPayer": "A conexão com o AlgaPay não está pronta para o autoatendimento do pagador.",
+      "noPaymentMethods": "Nenhum método de pagamento online está habilitado nesta conexão com o AlgaPay.",
+      "autopayNotEnabled": "O pagamento automático do AlgaPay não está habilitado para esta conexão de comerciante.",
+      "invalidSessionUrl": "O AlgaPay retornou uma URL inválida para a sessão hospedada do pagador.",
+      "connectionNotReady": "A conexão com o AlgaPay não está pronta.",
+      "authorizationMissing": "Não existe autorização do AlgaPay para este perfil de faturamento.",
+      "invoiceNotFound": "Fatura não encontrada.",
+      "invoiceProfileNotFound": "Perfil de faturamento não encontrado para a fatura.",
+      "invoiceProfileAccessDenied": "Você não tem acesso ao perfil de faturamento desta fatura.",
+      "invoiceNotApprovable": "A fatura não é elegível para aprovação de pagamento automático.",
+      "invoiceNoBalance": "A fatura não tem saldo positivo a cobrar.",
+      "invoiceNotDelegated": "A fatura não está delegada ao AlgaPay no momento.",
+      "invoiceAuthorizationRequired": "É necessária uma autorização de pagamento automático do AlgaPay ativa para aprovar esta fatura.",
+      "invoiceCurrencyMismatch": "A moeda da fatura não corresponde à moeda da autorização de pagamento automático.",
+      "capNotApplicable": "Esta fatura não excede o limite de aprovação de pagamento automático do perfil de faturamento."
     }
   },
   "tabs": {

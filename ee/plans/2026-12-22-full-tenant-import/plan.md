@@ -9,11 +9,63 @@ Older packages stay readable, and what is not carried yet stays declared
 | Part | Format | Areas (`uncarriedRecords.ts`) | Needs |
 | --- | --- | --- | --- |
 | 1, done | AMP 2.8 | `suppliers`, `stock`, `purchasing`, `sales_orders`, `materials`, `billing_layouts`, and the product catalog | |
-| 2 | AMP 2.9 | `contract_pricing` (12 tables), `usage_totals` (3), `discounts` (3), `special_tax_rules` (3), `external_tax` (1), `billing_access` (2) | Part 1: services that are products |
-| 3 | AMP 2.10 | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
-| 4 | AMP 2.11, Enterprise | `marketplace_pricing` (12) | Part 2: unit pricing revisions |
+| 2, done | AMP 2.9 | `contract_pricing` (11 tables), `usage_totals` (3), `discounts` (3), `special_tax_rules` (3), `external_tax` (1), `billing_access` (2) | Part 1: services that are products |
+| 3 | next free minor | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
+| 4 | next free minor, Enterprise | `marketplace_pricing` (12), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
 
-The areas outside billing (`ACCEPTABLE_AREAS`) are a card of their own and come after these.
+`price_list_drafts` (`catalog_price_book_staged_prices`) stays behind and stays declared: the prices belong to a price
+book import that is still open at the source, with its file, matches and reviewer.
+
+## Areas outside billing
+
+`ACCEPTABLE_AREAS`, in five parts with a card each. Part 1 came before the contract templates and took 2.10; the others
+come at the end of the series. None of them blocks an import: what is missing is declared.
+
+| Part | Areas | Arrives |
+| --- | --- | --- |
+| 1, done, AMP 2.10 | Missing fields of carried records, `tags`, `custom_fields` | Unfinished SLA clocks paused |
+| 2 | `ticket_templates`, `recurring_tickets`, `ticket_followers`, `comment_time`, `board_rules`, `canned_responses`, `time_sheet_notes` | Recurring definitions inactive, with the record of past occurrences, so that switching one on does not create past tickets again. Auto-close and notification rules disabled. The reminder state per ticket (`board_notification_rule_escalations`) stays behind |
+| 3 | `project_templates`, `client_relationships`, `portal_content`, `shared_calendars`, `technician_capacity`, `saved_views`, `document_templates`, `notification_settings`, `email_setup`, `workflow_data` | Inbound rules off, with their provider list cleared. Workflow schedules disabled, without runner ids |
+| 4 | `opportunities`, `surveys`, `service_requests`, `marketing` | Reminder clocks reset, survey triggers off, sequences and enrollments paused, scheduled posts unscheduled. Consent and suppressions as they were |
+| 5 | `asset_tracking`, `software_licenses`, `access_policies`, `report_schedules`, `call_records`, `assistant_chats` | Check-outs without drawing stock again, reminders off, schedules paused. Access policies and calls: see below |
+
+### Details that wait for a part
+
+They stay declared (`UNCARRIED_DETAILS`) until the part that carries what they point at.
+
+| Part | Detail |
+| --- | --- |
+| 2 | Bundle and duplicate links of a ticket |
+| 3 | Portal visibility group of a contact, calendar of a calendar entry, template a document was made from, inbound ticket defaults of a client or contact |
+| 4 | Opportunity of a quote or interaction, service request condition of a checklist rule |
+| 5 | Holder of an asset, check-out behind a stock movement, custody behind a return |
+
+### What stays at the source for good
+
+Listed on the export and the import screen, each with its own reason (`STAY_BEHIND_REASONS`).
+
+| Area | Why |
+| --- | --- |
+| `webhooks` | They hold signing secrets |
+| `extensions` | An extension is installed in each workspace separately, and its data belongs to that installation |
+| `monitoring_alerts` | Alerts and rules belong to a monitoring connection. A maintenance window can exist without one, but it only silences alerts that do not travel |
+| `email_senders` | An address is verified for one workspace, and the routing depends on the verified addresses |
+| `report_runs` | Only a log of past runs. It holds no secret and no connection |
+
+Links that were emailed to customers stay behind too, because an open link holds an access token: open survey
+invitations (part 4) and asset acceptance requests (part 5). The answers and decisions already given travel.
+
+### Open for part 5
+
+- **Access policies: the operator decides.** They only take access away: "Bundle rules only ever narrow what RBAC granted,
+  so 'no rules' means 'unrestricted'". If they arrive unassigned, imported people can see more than they could at the
+  source until an admin assigns the policies again. The plan of part 5 compares that with keeping the assignments.
+  Either way the admin is told before the import starts. Until then the area is listed as not carried.
+- **Calls and AI conversations** travel as read-only history, without the raw data of the phone provider. Recordings and
+  transcripts that were saved can be files and documents of the workspace itself: keep the link from the call to them.
+  Leaving them out is a question for the operator.
+- A background job picks up calls that wait for a recording or for a voicemail ticket. Imported calls arrive with both
+  marks cleared, and the nothing-is-sent test covers that job.
 
 ## Columns of carried records that are still left out
 
@@ -21,8 +73,6 @@ The areas outside billing (`ACCEPTABLE_AREAS`) are a card of their own and come 
 
 | Column | Part |
 | --- | --- |
-| `hour_blocks.issuance_id`, `hour_blocks.replenishment_bucket_usage_id` | 2 |
-| `invoice_charge_details.effective_pricing`, `invoice_charges.adjustment_source_id`, `invoices.custom_fields` | 2 |
 | `client_contracts.template_contract_id` | 3 |
 | `credit_tracking.refund_origin_leg_id`, `invoices.refund_origin_leg_id`, `transactions.refund_origin_leg_id` | never: state of the payment provider |
 
@@ -38,16 +88,54 @@ The areas outside billing (`ACCEPTABLE_AREAS`) are a card of their own and come 
 4. Move the area from `BLOCKING_AREAS` to `RETIRED_AREAS`, so that older exports still read.
 5. Labels in every locale, the dictionary, and a database suite that compares every row.
 
-## Open for part 2
-
-- `bucket_usage` has to reconcile with the time and usage records that drew on it.
-- The three tables of `special_tax_rules` have no tenant column; the tenant is the rate's.
-
 ## Open for part 4
 
 - Policies, bindings and quantity links point at marketplace connections, offers and subject mappings, which
   are made anew at the destination on purpose. Decide how a restored rule finds its connection. What cannot be
   bound stays declared with that reason.
+
+## Found while building part 1 of the areas outside billing
+
+- The co-managed export must not change. A new table goes into `AMP_TENANT_OWNER_TABLES` and a new field into
+  `TENANT_OWNER_FIELDS`.
+- Merged clients, comments written by the system, the last audit result of an asset and the label of a contact's primary
+  email were neither carried nor declared. The pinned list in `ampWorkspaceRecordDetails.db.test.ts` finds such columns
+  now: a new column of a carried record has to be carried, declared or left behind on purpose.
+- A `jsonb` column can hold a plain text, such as the default of an invoice custom field. It is exported as JSON, or the
+  value is lost.
+- Nothing resumes SLA clocks in bulk. In Enterprise a clock belongs to a Temporal workflow, which an imported ticket does
+  not have: resuming one starts it (`TemporalSlaBackend.ts`).
+- Imported workflows arrive paused, but one the admin made before the import does not, and due dates travel. The review
+  names those that start from a date. Later parts that carry a date the daily scan reads (check-outs in part 5) have to
+  look at this again: a due check-in also sends mail.
+- `slaTimerHandler` reads `is_24x7` from `sla_policies`, which has no such column. In Community the SLA timer therefore
+  fails for every running ticket and sends no threshold notices. Not changed here.
+
+## Found while building part 2
+
+- Tables without a tenant column go through `ownRows` everywhere a loop reads or writes any mapped table. That
+  includes the count in the export dialog (`tenantExportActions.ts`): when it fails, nobody can start an export.
+- `adjustment_source_id`, `revision_id` and the authors of revisions name a record of one of several types, or a
+  plain word, and nothing says which. `lookedUpLinks.ts` looks the type up at export; part 3 has the same authors.
+- The database takes no contract block without its purchase or period, so that link cannot be deferred: the
+  purchase's links to blocks are. For packages before 2.9 the import adds a finished purchase.
+- A client's first billing profile has to be the default one after every record, not only at the end. An import
+  stopped when another profile came first; default profiles are written first now.
+- Deleting a contract line or a discount leaves `contract_line_discounts` behind, and a deleted portal user its
+  billing profiles. Such rows are left out like the layout assignments of part 1.
+- Deleting a contract, a contract line or a client's assignment leaves dated prices, their history, adjustments and
+  usage behind. They are left out too, or a tenant that deleted a contract would read that money is missing. Two
+  kinds stay declared: what an invoice was made from, and an adjustment or usage total that lost only its
+  configuration, because billing finds those by their line. An adjustment without its assignment must not travel:
+  with the link cleared, it would be billed to whichever client uses the line.
+- Removing a line from a contract (`removeContractLine` in `contractLineRepository.ts`) keeps its services and
+  configurations. They travel since 2.7 and are still named as missing then, with the usage prices of such a
+  configuration. Not changed here.
+- `billing_profile_contacts` and `client_portal_user_billing_profiles` have no matching rule. Clients, contacts and
+  billing profiles of a package are always created new, so none of their rows, nor their one manager, can be there before.
+- Only the bucket period that is running is recalculated, every night. An entry that changes adds or takes away its own
+  minutes, so a past period that was off at the source stays off.
+- `csvTaxImportService` writes `external_tax_imports` without an invoice, which the column refuses. Not fixed here.
 
 ## Found while building part 1
 

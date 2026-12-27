@@ -173,6 +173,189 @@
           "taxCodes": "Códigos fiscais",
           "paymentTerms": "Condições de pagamento",
           "discounts": "Descontos"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Adicionar mapeamento de cliente",
+            "externalColumn": "Cliente do QuickBooks",
+            "addTitle": "Adicionar mapeamento de cliente do QuickBooks",
+            "editTitle": "Editar mapeamento de cliente do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de cliente"
+          },
+          "itemsServices": {
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de item do QuickBooks",
+            "editTitle": "Editar mapeamento de item do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "discounts": {
+            "description": "Escolha o item do QuickBooks em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de desconto do QuickBooks",
+            "editTitle": "Editar mapeamento de desconto do QuickBooks",
+            "externalField": "Nome do item do QuickBooks",
+            "helpText": "Informe o nome do item do QuickBooks a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          },
+          "taxCodes": {
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Código fiscal do QuickBooks",
+            "addTitle": "Adicionar mapeamento de código fiscal do QuickBooks",
+            "editTitle": "Editar mapeamento de código fiscal do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "paymentTerms": {
+            "addButton": "Adicionar mapeamento de condição de pagamento",
+            "externalColumn": "Condição de pagamento do QuickBooks",
+            "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks",
+            "editTitle": "Editar mapeamento de condição de pagamento do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de condição de pagamento"
+          }
+        },
+        "alga": {
+          "client": "Cliente do Alga",
+          "service": "Serviço do Alga",
+          "discount": "Desconto do Alga",
+          "taxRegion": "Região fiscal do Alga",
+          "paymentTerm": "Condição de pagamento do Alga",
+          "automaticDiscounts": "Descontos automáticos de contrato",
+          "product": "[Produto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Mapeie os clientes do Alga para os nomes de contatos do Xero. O nome do contato aparece na coluna \"ContactName\" da exportação CSV.",
+            "addButton": "Adicionar mapeamento de cliente",
+            "externalColumn": "Contato do Xero",
+            "addTitle": "Adicionar mapeamento de contato do Xero",
+            "editTitle": "Editar mapeamento de contato do Xero",
+            "externalField": "Nome do contato do Xero",
+            "helpText": "Informe o nome exato do contato como aparece no Xero.",
+            "deleteTitle": "Excluir mapeamento de cliente"
+          },
+          "itemsServices": {
+            "description": "Mapeie os serviços do Alga para os códigos de itens de estoque do Xero. O código do item aparece na coluna \"InventoryItemCode\" da exportação CSV.",
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do Xero",
+            "addTitle": "Adicionar mapeamento de item do Xero",
+            "editTitle": "Editar mapeamento de item do Xero",
+            "externalField": "Código do item do Xero",
+            "helpText": "Informe o código do item do Xero (encontrado em Produtos e serviços).",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "discounts": {
+            "description": "Escolha o código do item do Xero em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do Xero",
+            "addTitle": "Adicionar mapeamento de desconto do Xero",
+            "editTitle": "Editar mapeamento de desconto do Xero",
+            "externalField": "Código do item do Xero",
+            "helpText": "Informe o código do item do Xero a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto do Xero. O tipo de imposto aparece na coluna \"TaxType\" da exportação CSV. Encontre os tipos de imposto no Xero em Configurações → Taxas de imposto.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Tipo de imposto do Xero",
+            "addTitle": "Adicionar mapeamento de tipo de imposto do Xero",
+            "editTitle": "Editar mapeamento de tipo de imposto do Xero",
+            "helpText": "Informe o código do tipo de imposto do Xero (por exemplo, OUTPUT2, ZERORATEDINPUT, TAX001). Encontre esses códigos em Configurações → Taxas de imposto no Xero.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Mapeie os serviços do Alga para os itens do QuickBooks. Os itens são carregados em tempo real da empresa conectada do QuickBooks.",
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de item do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de item do QuickBooks em tempo real",
+            "helpText": "Escolha o item do QuickBooks a ser usado na exportação deste serviço.",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os códigos fiscais da empresa conectada do QuickBooks.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Código fiscal do QuickBooks",
+            "addTitle": "Adicionar mapeamento fiscal do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento fiscal do QuickBooks em tempo real",
+            "helpText": "Selecione o código fiscal do QuickBooks a ser exportado para esta região fiscal do Alga.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "paymentTerms": {
+            "description": "Mapeie as condições de pagamento do Alga para as condições de pagamento da empresa conectada do QuickBooks.",
+            "addButton": "Adicionar mapeamento de condição de pagamento",
+            "externalColumn": "Condição de pagamento do QuickBooks",
+            "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de condição de pagamento do QuickBooks em tempo real",
+            "helpText": "Selecione a condição de pagamento do QuickBooks que corresponde a esta condição de pagamento do Alga.",
+            "deleteTitle": "Excluir mapeamento de condição de pagamento"
+          },
+          "discounts": {
+            "description": "Escolha o item do QuickBooks em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de desconto do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de desconto do QuickBooks em tempo real",
+            "helpText": "Selecione o item do QuickBooks a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Mapeie cada serviço do Alga para um destino no Xero. \"Item do Xero\" envia o código do item (ItemCode) do seu catálogo de Produtos e serviços. \"Conta de receita do Xero\" é para organizações que emitem faturas sem itens: as linhas são enviadas apenas com o código da conta (AccountCode). Códigos de item e códigos de conta são conceitos distintos no Xero — um valor como 200 pode existir em ambos os catálogos, por isso escolha o tipo de destino explicitamente. As categorias de rastreamento podem ser referenciadas no JSON de metadados como `tracking`.",
+            "addButton": "Adicionar mapeamento de serviço",
+            "externalColumn": "Destino no Xero",
+            "addTitle": "Adicionar mapeamento de serviço do Xero em tempo real",
+            "editTitle": "Editar mapeamento de serviço do Xero em tempo real",
+            "externalField": "Item ou conta do Xero",
+            "helpText": "Código de item e código de conta são conceitos distintos no Xero: um item vem de Produtos e serviços, enquanto uma conta de receita vem do plano de contas. Escolha primeiro o tipo de destino e depois selecione o registro. O JSON opcional de metadados pode incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; os mapeamentos de itens também podem definir {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Excluir mapeamento de serviço",
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada do Xero. Escolha um item válido do Xero ou altere explicitamente o destino para uma conta de receita do Xero — a conversão não será automática."
+          },
+          "discounts": {
+            "description": "Escolha onde os descontos automáticos de contrato serão lançados no Xero. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item ou de uma conta de receita própria no Xero.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Destino no Xero",
+            "addTitle": "Adicionar mapeamento de desconto do Xero em tempo real",
+            "editTitle": "Editar mapeamento de desconto do Xero em tempo real",
+            "helpText": "Escolha o item ou a conta de receita do Xero para usar na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto",
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada do Xero. Escolha um item ou uma conta de receita válida do Xero."
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto da organização padrão conectada do Xero.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Tipo de imposto do Xero",
+            "addTitle": "Adicionar mapeamento fiscal do Xero em tempo real",
+            "editTitle": "Editar mapeamento fiscal do Xero em tempo real",
+            "helpText": "Selecione o tipo de imposto do Xero a ser exportado para esta região fiscal do Alga.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "target": {
+            "label": "Mapear para",
+            "item": "Item do Xero",
+            "account": "Conta de receita do Xero",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Conta de receita · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Excluir mapeamento de {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Excluir mapeamento de {{algaName}}?",
+          "externalOnly": "Excluir mapeamento ↔ {{externalName}}?",
+          "unnamed": "Excluir mapeamento?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Excluir mapeamento de {{algaName}} ↔ {{externalName}}? Esta ação não pode ser desfeita.",
+          "algaOnly": "Excluir mapeamento de {{algaName}}? Esta ação não pode ser desfeita.",
+          "externalOnly": "Excluir mapeamento ↔ {{externalName}}? Esta ação não pode ser desfeita.",
+          "unnamed": "Excluir mapeamento? Esta ação não pode ser desfeita."
+        },
+        "deleteDiscountMessage": {
+          "named": "Excluir o mapeamento de desconto ↔ {{externalName}}? As faturas com descontos automáticos não serão exportadas até que um novo mapeamento seja adicionado.",
+          "unnamed": "Excluir o mapeamento de desconto? As faturas com descontos automáticos não serão exportadas até que um novo mapeamento seja adicionado."
         }
       },
       "adjustmentMappings": {
@@ -787,7 +970,9 @@
         "pendingCreate": "Os novos clientes aprovados ({{count}}) serão criados por esta sincronização explícita. As sincronizações agendadas não podem criá-los.",
         "previewPrompt": "Visualize as alterações deste cliente antes de fazer qualquer modificação.",
         "remainingStarted": "Sincronização iniciada para os demais {{count}} clientes.",
-        "started": "Sincronização iniciada para {{client}}."
+        "started": "Sincronização iniciada para {{client}}.",
+        "unnamedClient": "Cliente mapeado",
+        "sharedDirectoryContext": "Diretório compartilhado · {{count}} clientes"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +1005,134 @@
         "showNames": "Mostrar nomes",
         "summary": "{{count}} identidades verificadas às {{time}}. Nada foi alterado.",
         "summaryNoTime": "{{count}} identidades verificadas. Nada foi alterado.",
-        "title": "O que esta sincronização faria"
+        "title": "O que esta sincronização faria",
+        "unnamedPerson": "Usuário do diretório",
+        "unnamedClient": "Cliente mapeado",
+        "sharedDirectoryBadge": "Diretório compartilhado · {{count}} clientes",
+        "clientIdentityCount": "{{count}} identidades",
+        "showDetails": "Mostrar detalhes",
+        "hideDetails": "Ocultar detalhes",
+        "incompleteSnapshotNotice": "A leitura do diretório foi incompleta. As decisões de titularidade afetadas foram adiadas e nenhum contato será desativado por dados ausentes.",
+        "reasons": {
+          "noMatchingRule": "Não corresponde às regras do cliente",
+          "guestUser": "Conta de convidado",
+          "unlicensed": "Sem licença Microsoft",
+          "excludedGroup": "Em grupo excluído",
+          "notInIncludeGroup": "Fora do grupo obrigatório",
+          "excludedPattern": "Corresponde ao padrão de exclusão",
+          "accountDisabled": "Desativado no Entra",
+          "accountDeleted": "Excluído no Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Todos os usuários elegíveis",
+          "group": "Grupo: {{value}}",
+          "unnamedGroupOne": "Grupo de diretório configurado",
+          "unnamedGroupMany": "{{count}} grupos de diretório configurados",
+          "emailDomain": "Domínio de e-mail: {{value}}",
+          "upnSuffix": "Sufixo UPN: {{value}}",
+          "department": "Departamento: {{value}}",
+          "companyName": "Empresa: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Acesso ao portal de origem revogado",
+          "sourcePortalInviteRevokedOne": "1 convite pendente do portal revogado",
+          "sourcePortalInviteRevokedMany": "{{count}} convites pendentes do portal revogados",
+          "destPortalEnable": "Acesso ao portal de destino habilitado",
+          "destPortalEnableWithRole": "Acesso ao portal de destino habilitado ({{role}})",
+          "destPortalDeny": "Acesso ao portal de destino negado",
+          "destPortalDenyMissingGroup": "Acesso ao portal de destino negado (não está em {{group}})",
+          "destPortalWorkflow": "Portal de destino gerenciado por fluxo de trabalho",
+          "destPortalDisabled": "Provisionamento do portal de destino desativado",
+          "destPortalUnknown": "Acesso ao portal de destino avaliado na sincronização",
+          "withdrawCoManagedInvitation": "Convite cogerenciado pendente retirado",
+          "revokeCoManagedSeat": "Licença cogerenciada ativa revogada",
+          "legacySeatReviewOne": "1 licença cogerenciada legada sem vínculo marcada para revisão manual (mantida inalterada)",
+          "legacySeatReviewMany": "{{count}} licenças cogerenciadas legadas sem vínculo marcadas para revisão manual (mantidas inalteradas)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Entradas e retornos",
+            "description": "Novos contatos criados, contatos existentes vinculados ou contatos inativos reativados neste cliente.",
+            "createdCount": "{{count}} novos",
+            "linkedCount": "{{count}} vinculados",
+            "returnedCount": "{{count}} retornos",
+            "actionCreate": "Novo contato",
+            "actionLink": "Vincular existente",
+            "actionReturn": "Contato de retorno"
+          },
+          "updates": {
+            "label": "Atualizações",
+            "description": "Já vinculados a este cliente com campos sincronizados a atualizar."
+          },
+          "transfers": {
+            "label": "Transferências",
+            "description": "Usuários de diretório mudando de cliente. Ambos os lados da movimentação e os efeitos em portal, convites e licenças cogerenciadas são exibidos abaixo.",
+            "incomingCount": "{{count}} entradas",
+            "outgoingCount": "{{count}} saídas"
+          },
+          "exclusions": {
+            "label": "Exclusões",
+            "description": "Contatos vinculados anteriormente que não correspondem mais a este cliente ou foram excluídos por filtro.",
+            "deactivatedCount": "{{count}} desativados",
+            "retainedCount": "{{count}} mantidos ativos"
+          },
+          "departures": {
+            "label": "Desligamentos",
+            "description": "Contatos vinculados cujas contas Microsoft foram desativadas ou excluídas."
+          },
+          "unchanged": {
+            "label": "Sem alterações",
+            "description": "Já vinculados a este cliente sem alterações sincronizadas."
+          },
+          "ambiguous": {
+            "label": "Precisa de decisão",
+            "description": "Identidades retidas para revisão por múltiplos contatos correspondentes ou regras sobrepostas."
+          },
+          "ownershipConflictBadge": "Conflito de titularidade",
+          "localAmbiguousBadge": "Múltiplos contatos correspondentes",
+          "priorOwnerHeld": "A titularidade atual para {{client}} permanece inalterada."
+        },
+        "transfers": {
+          "sourceDeactivate": "Origem ({{client}}): o contato será marcado como inativo.",
+          "sourceRetain": "Origem ({{client}}): o contato permanecerá ativo conforme a política do cliente.",
+          "destCreate": "Destino ({{client}}): um novo contato será criado.",
+          "destLink": "Destino ({{client}}): um contato existente será vinculado.",
+          "destAmbiguous": "Destino ({{client}}): vários contatos correspondentes encontrados; transferência retida para decisão.",
+          "destBlocked": "Destino ({{client}}): transferência bloqueada."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Desativado por política",
+          "retainedBadge": "Mantido ativo para revisão"
+        },
+        "departures": {
+          "disabledBadge": "Desativado no Entra",
+          "deletedBadge": "Excluído no Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Conflitos de titularidade ({{count}})",
+          "conflictsDescription": "Estes usuários correspondem a regras de mais de um cliente. Nenhuma alteração de titularidade ou novo acesso ocorrerá até a resolução das regras.",
+          "unassignedTitle": "Usuários não atribuídos ({{count}})",
+          "deferredTitle": "Adiados por dados incompletos do diretório ({{count}})",
+          "deferredDescription": "Dados obrigatórios estavam indisponíveis nesta leitura. Usuários afetados foram adiados sem inferir desligamentos."
+        },
+        "accessConsequences": {
+          "title": "Consequências em licenças e convites cogerenciados",
+          "withdrawInvitations": "Convites cogerenciados pendentes a retirar: {{count}}",
+          "revokeSeats": "Licenças cogerenciadas ativas a revogar: {{count}}",
+          "legacyReviews": "Licenças cogerenciadas legadas sem vínculo para revisão manual (mantidas inalteradas): {{count}}",
+          "stateInvited": "Convite pendente",
+          "stateActive": "Licença ativa"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Associação a grupos indisponível",
+          "incomplete_directory_read": "Leitura incompleta do diretório",
+          "incomplete_delta": "Sincronização incremental incompleta",
+          "incomplete_user_facts": "Dados de usuário incompletos",
+          "unavailable_attribute": "Atributo de usuário indisponível",
+          "unknown_eligibility_group": "Grupo de elegibilidade indisponível",
+          "fresh_read_required": "Nova leitura do diretório obrigatória",
+          "fallback": "Dados do diretório incompletos"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +1162,97 @@
         "success": {
           "dismissed": "{{identity}} dispensado. Não volta na próxima sincronização.",
           "resolvedExisting": "Item de fila {{queueItemId}} resolvido para o contato existente {{contactNameId}}.",
-          "resolvedNew": "Item da fila {{queueItemId}} resolvido criando o contato {{contactNameId}}."
+          "resolvedNew": "Item da fila {{queueItemId}} resolvido criando o contato {{contactNameId}}.",
+          "resolvedExistingNamed": "{{identity}} vinculado a {{contact}}.",
+          "resolvedNewNamed": "Novo contato criado para {{identity}}."
         },
-        "title": "Fila de correspondência ambígua"
+        "title": "Fila de correspondência ambígua",
+        "unnamedPerson": "Usuário do diretório",
+        "unnamedClient": "Cliente mapeado",
+        "selectedContactFallback": "contato selecionado",
+        "scopedToNamedClient": "As opções de contato existente são limitadas a {{client}}.",
+        "filters": {
+          "all": "Todos ({{count}})",
+          "conflicts": "Conflitos de titularidade ({{count}})",
+          "access": "Acesso pendente ({{count}})",
+          "incomplete": "Reconciliações incompletas ({{count}})",
+          "matches": "Correspondências de contato ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Conflitos de titularidade ({{count}})",
+            "description": "Estes usuários corresponderam a mais de uma regra de cliente. A titularidade existente permanece inalterada até que as regras ou grupos sejam atualizados."
+          },
+          "unresolvedAccess": {
+            "title": "Itens de acesso não resolvidos ({{count}})"
+          },
+          "incomplete": {
+            "title": "Reconciliações incompletas ({{count}})",
+            "description": "Ações de portal e licenças cogerenciadas ainda pendentes ou aguardando atenção."
+          },
+          "ambiguousMatches": {
+            "title": "Correspondências ambíguas de contato ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Conflito de titularidade",
+          "priorOwnerHeld": "A titularidade existente para {{client}} permanece inalterada.",
+          "competingClients": "Clientes concorrentes e regras correspondentes",
+          "correction": "Ajuste as regras de partição sobrepostas ou atualize os grupos/atributos do usuário e execute a prévia e sincronização novamente. Este item é limpo automaticamente quando a titularidade é única."
+        },
+        "legacySeats": {
+          "badge": "Licença cogerenciada legada",
+          "stateActive": "Licença ativa",
+          "stateInvited": "Convite pendente",
+          "untouchedReason": "Mantida inalterada porque esta licença legada não tem vínculo de contato verificado. O Entra nunca revoga licenças apenas por e-mail.",
+          "correction": "Revise este usuário nas configurações de TI cogerenciada e vincule a licença a um contato ou revogue o acesso manualmente."
+        },
+        "portalConflicts": {
+          "badge": "Conflito de identidade do portal",
+          "sources": {
+            "entraSync": "Sincronização Entra",
+            "microsoftSignIn": "Login Microsoft"
+          },
+          "reasons": {
+            "emailConflict": "O endereço de e-mail já está em uso por outra conta.",
+            "oauthLinkConflict": "A identidade de login Microsoft já está vinculada a outra conta.",
+            "contactConflict": "Várias contas do portal estão vinculadas a este contato.",
+            "roleConflict": "Não foi possível resolver a função padrão do portal do cliente.",
+            "signInConflict": "Os dados de login Microsoft não correspondem ao contato vinculado."
+          },
+          "correction": "Revise a conta de usuário existente e as configurações do portal do cliente para resolver o conflito e sincronize novamente ou tente entrar de novo."
+        },
+        "retainedExclusion": {
+          "badge": "Contato excluído mantido ativo",
+          "explanation": "Este contato não corresponde mais ao escopo Entra do cliente, mas permaneceu ativo conforme a política de exclusão.",
+          "correction": "Desative o contato manualmente se não dever continuar ativo, atualize as regras do cliente ou dispense este aviso."
+        },
+        "triggers": {
+          "transfer": "Transferência",
+          "departure": "Desligamento",
+          "exclusion": "Exclusão",
+          "overlap": "Conflito de titularidade",
+          "join": "Entrada",
+          "return": "Retorno",
+          "sameOwner": "Atualização"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Revisão manual obrigatória",
+          "statusInProgress": "Em andamento",
+          "statusRetrying": "Tentando novamente",
+          "statusPending": "Pendente",
+          "phaseBlock": "Bloquear acesso antigo",
+          "phaseEnable": "Habilitar novo acesso",
+          "attempts": "Tentativa {{count}} de {{max}}",
+          "waitingOnBlockPhase": "Aguardando a conclusão da revogação do acesso de origem antes de habilitar o acesso de destino.",
+          "nextActionManual": "As tentativas automáticas se esgotaram. Verifique o erro, corrija o problema subjacente e execute a sincronização novamente.",
+          "nextActionAutomatic": "A reconciliação será tentada novamente na próxima sincronização.",
+          "effects": {
+            "portalAccess": "Reconciliação de acesso ao portal do cliente",
+            "coManagedSeat": "Reconciliação de licença cogerenciada",
+            "pendingLinkPromotion": "Promoção pendente do vínculo de contato"
+          }
+        }
       },
       "settings": {
         "actions": {
@@ -1232,7 +1632,7 @@
             "link": "associação",
             "match": "correspondência"
           },
-          "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado",
+          "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado, {{skipped}} ignorado",
           "summaryFailed": "Contatos com falha: {{count}}",
           "summarySkipped": "Resultados de provisionamento ignorados: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",
@@ -1252,7 +1652,21 @@
           "tenants": "Locatários: {{processed}}/{{total}} · Sucesso: {{success}} · Falha: {{failed}}",
           "timing": "{{started}} iniciado · {{completed}} concluído"
         },
-        "title": "Execuções de sincronização recentes"
+        "title": "Execuções de sincronização recentes",
+        "runTypes": {
+          "initial": "Sincronização inicial",
+          "allTenants": "Todos os tenants",
+          "singleTenant": "Um único tenant",
+          "preflight": "Verificação prévia"
+        },
+        "statuses": {
+          "queued": "Na fila",
+          "running": "Em andamento",
+          "completed": "Concluída",
+          "partial": "Concluída parcialmente",
+          "failed": "Falhou",
+          "skipped": "Ignorada"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2491,7 +2905,8 @@
           "unmappedTax": "Código tributário não mapeado",
           "skuConflict": "Conflito de SKU",
           "nameCollision": "Nome já mapeado",
-          "categorySkipped": "Categoria (não importada)"
+          "categorySkipped": "Categoria (não importada)",
+          "sharedItemMapping": "Compartilhado por vários serviços"
         },
         "result": {
           "summary": "Importação concluída — criados: {{created}}, atualizados: {{updated}}, vinculados: {{linked}}, ignorados: {{skipped}}.",
@@ -2500,6 +2915,24 @@
         "errors": {
           "previewFailed": "Falha ao carregar a pré-visualização da importação.",
           "executeFailed": "A importação falhou."
+        },
+        "fields": {
+          "serviceName": "Nome",
+          "defaultRate": "Tarifa",
+          "sku": "SKU",
+          "description": "Descrição",
+          "cost": "Custo",
+          "isActive": "Ativo"
+        },
+        "values": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "itemTypes": {
+          "service": "Serviço",
+          "inventory": "Inventário",
+          "nonInventory": "Fora de inventário",
+          "category": "Categoria"
         }
       },
       "taxCodes": {
@@ -2509,6 +2942,75 @@
         "pseudo": {
           "nonTaxable": "NON — não tributável",
           "taxable": "TAX — tributável (o Automated Sales Tax escolhe a taxa)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Revise seus clientes do Alga e vincule-os aos correspondentes no QuickBooks. Correspondências exatas podem ser aceitas em massa; correspondências aproximadas precisam de confirmação individual; todo o resto pode ser vinculado manualmente ou criado no QuickBooks sob demanda."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Falha ao carregar as correspondências históricas.",
+            "backfillFailed": "Falha no preenchimento.",
+            "linkFailed": "Falha ao vincular as faturas."
+          },
+          "description": "Relacione as faturas históricas do QuickBooks às faturas do Alga pelo número do documento e pelo total. As faturas correspondentes são vinculadas — não exportadas —, para que sua contabilidade continue limpa. É normal não encontrar correspondências se os números de fatura do Alga forem diferentes dos do QuickBooks.",
+          "windowStart": "Início do período histórico (opcional)",
+          "load": "Carregar correspondências",
+          "reload": "Recarregar",
+          "confidentTitle": "Correspondências confiáveis ({{count}})",
+          "linked_one": "{{count}} fatura vinculada",
+          "linked_other": "{{count}} faturas vinculadas",
+          "linking": "Vinculando…",
+          "linkAll": "Vincular todas ({{count}})",
+          "noConfident": "Nenhuma correspondência confiável encontrada. Isso é normal se os números de fatura forem diferentes no Alga e no QuickBooks.",
+          "columns": {
+            "algaNumber": "N.º do Alga",
+            "qboNumber": "N.º do doc. no QBO",
+            "total": "Total",
+            "reason": "Motivo"
+          },
+          "backfillLabel": "Preencher o status de pagamento das faturas vinculadas (recomendado)",
+          "backfilling": "Preenchendo o status de pagamento…",
+          "backfillComplete_one": "Preenchimento de pagamentos concluído: {{applied}} aplicados, {{alreadyPaid}} já pagos, {{count}} erro.",
+          "backfillComplete_other": "Preenchimento de pagamentos concluído: {{applied}} aplicados, {{alreadyPaid}} já pagos, {{count}} erros.",
+          "reviewTitle": "Precisam de revisão ({{count}}) — não vinculadas automaticamente",
+          "reviewDescription": "Estes candidatos têm correspondências ambíguas. Revise-os manualmente no QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Várias faturas do QuickBooks usam este número",
+            "totalMismatch": "Os totais não coincidem",
+            "customerMismatch": "Os clientes não coincidem",
+            "other": "Requer verificação manual"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Falha ao concluir o assistente.",
+          "description": "Defina uma data de corte para a entrada em operação. Somente as faturas finalizadas nessa data ou depois serão exportadas automaticamente para o QuickBooks. As faturas anteriores continuam sendo apenas manuais.",
+          "startDate": "Data de início da sincronização automática",
+          "startDateHelp": "Somente as faturas finalizadas nessa data ou depois serão exportadas automaticamente.",
+          "enableAutoSync": "Ativar a sincronização automática",
+          "enableAutoSyncHelp": "Quando ativada, faturas, pagamentos e créditos são sincronizados com o QuickBooks a cada 15 minutos a partir de agora. Deixe desativada para revisar as configurações primeiro — você pode ativá-la a qualquer momento no painel de configurações do QuickBooks.",
+          "complete": "Concluir configuração"
+        },
+        "done": {
+          "title": "Configuração concluída",
+          "description": "Sua integração com o QuickBooks está configurada. Os mapeamentos de clientes, os vínculos de faturas históricas e a data de corte da entrada em operação estão definidos.",
+          "rerun": "Executar o assistente novamente"
+        },
+        "steps": {
+          "customers": "Clientes",
+          "history": "Histórico",
+          "items": "Produtos e serviços",
+          "goLive": "Entrada em operação"
+        },
+        "title": "Assistente de conciliação do QuickBooks",
+        "description": "Mapeie clientes, vincule faturas históricas e defina a data de corte da entrada em operação.",
+        "entry": {
+          "title": "Executar o assistente de conciliação",
+          "description": "Mapeie clientes, vincule faturas históricas e defina a data de corte da entrada em operação antes da primeira sincronização.",
+          "run": "Executar o assistente de configuração",
+          "completed": "Assistente de conciliação concluído em {{date}}",
+          "rerun": "Executar novamente o assistente de conciliação"
         }
       }
     },

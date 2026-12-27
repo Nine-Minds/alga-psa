@@ -239,7 +239,7 @@ const ColorPicker = ({
                         className="text-xs font-medium"
                         style={{ color: displayPreset.text }}
                       >
-                        Aa
+                        {t('colorPicker.textSample', 'Aa')}
                       </span>
                     )}
                   </button>

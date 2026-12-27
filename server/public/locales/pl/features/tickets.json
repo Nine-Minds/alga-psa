@@ -461,6 +461,7 @@
     "removeAgentFailed": "Nie udało się usunąć pracownika",
     "saveCommentFailed": "Nie udało się zapisać zmian komentarza",
     "updateDescriptionFailed": "Nie udało się zaktualizować opisu",
+    "updateDescriptionAuthRequired": "Zaloguj się, aby zaktualizować opis",
     "prepareTimeEntryFailed": "Wystąpił błąd podczas przygotowywania wpisu czasu. Spróbuj ponownie.",
     "updateContactFailed": "Nie udało się zaktualizować kontaktu",
     "updateClientFailed": "Nie udało się zaktualizować klienta",
@@ -613,7 +614,12 @@
       "fromTicketView": "Czas spędzony na tym zgłoszeniu. W razie potrzeby zmień go.",
       "chip": "Czas zarejestrowany z tym komentarzem",
       "unavailableScheduled": "Nie można zarejestrować czasu z zaplanowanym komentarzem"
-    }
+    },
+    "publishTimeRequired": "Wybierz czas publikacji",
+    "publishTimeInPast": "Wybierz przyszły czas publikacji",
+    "publishTimeInvalid": "Wybierz prawidłowy czas publikacji",
+    "publishesTimeZone": "Publikacja: {{timeZone}}",
+    "deletedPlaceholder": "[usunięto]"
   },
   "responseState": {
     "awaitingYourResponse": "Oczekuje na Twoją odpowiedź",
@@ -960,7 +966,7 @@
       "selectMasterTicket": "Wybierz zgłoszenie nadrzędne...",
       "syncUpdates": "Synchronizuj aktualizacje z nadrzędnego do podrzędnych (publiczne odpowiedzi + zmiany workflow)",
       "syncUpdatesHelp": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. Przy włączonej synchronizacji zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. Bez synchronizacji zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
-      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie Sync updates. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
+      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie „Synchronizuj aktualizacje”. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
       "checkingMasters": "Sprawdzanie istniejących połączeń...",
       "existingMasterSuffix": "(istniejące zgłoszenie nadrzędne)",
       "existingMasterLocked": "Jedno z wybranych zgłoszeń jest już zgłoszeniem nadrzędnym. Zostanie użyte jako nadrzędne; pozostałe zostaną dodane jako podrzędne.",
@@ -1170,6 +1176,8 @@
     "clipboardDraftMessage": "Ten opis szybkiego dodawania zawiera wklejone obrazy, które nie zostały jeszcze dołączone do zapisanego zgłoszenia. Kontynuować edycję czy usunąć przygotowane obrazy i zamknąć?",
     "clipboardUploadSessionRequired": "Do przesłania obrazu z schowka wymagana jest sesja użytkownika.",
     "clipboardUploadFailed": "Nie udało się przesłać obrazu z schowka.",
+    "clipboardImageTooLarge": "Obraz ze schowka przekracza limit przesyłania wynoszący {{limit}} MB.",
+    "clipboardNotAnImage": "Do komentarzy zgłoszenia można dołączać ze schowka tylko obrazy.",
     "clipboardUploadPartialFailure": "Zgłoszenie zostało utworzone, ale wklejone obrazy nie mogły zostać dołączone do opisu.",
     "teamAssignmentPartialFailure": "Zgłoszenie zostało utworzone, ale przypisanie zespołu nie powiodło się",
     "tagCreatePartialFailure_one": "Nie udało się utworzyć {{count}} tagu",
@@ -2037,7 +2045,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. W trybie Sync updates zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. W trybie Link only zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
+      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. W trybie „Synchronizuj aktualizacje” zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. W trybie „Tylko powiązanie” zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
       "title": "Pakiet",
       "masterBanner": "To zgłoszenie jest nadrzędnym w pakiecie ({{count}} podrzędnych). Tryb: {{mode}}.",
       "childLockedNotice": "Pola workflow są zablokowane; pracuj w zgłoszeniu nadrzędnym.",
@@ -2078,19 +2086,28 @@
       "reopenMasterLabel": "Dodaj i otwórz ponownie zgłoszenie nadrzędne",
       "reopenMasterHelp": "Otwiera ponownie tylko zgłoszenie nadrzędne. Już zamknięte zgłoszenia podrzędne w tym pakiecie pozostają zamknięte; powiadomienia o ponownym otwarciu i SLA dotyczą zgłoszenia nadrzędnego.",
       "closedMasterGating": "Reguły zamykania tablicy nie zezwalają na otwarte zgłoszenia podrzędne w ramach zamkniętego zgłoszenia nadrzędnego, więc pozostawienie zgłoszenia nadrzędnego zamkniętego nie jest możliwe.",
-      "modeSwitchDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać z otwartymi zgłoszeniami podrzędnymi po przełączeniu pakietu na Sync updates.",
-      "modeSwitchConfirm": "Przełącz na Sync updates",
+      "modeSwitchDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać z otwartymi zgłoszeniami podrzędnymi po przełączeniu pakietu na „Synchronizuj aktualizacje”.",
+      "modeSwitchConfirm": "Przełącz na „Synchronizuj aktualizacje”",
       "keepClosedSwitchLabel": "Przełącz i pozostaw zgłoszenie nadrzędne zamknięte",
       "keepClosedSwitchHelp": "Otwarte zgłoszenia podrzędne pozostają otwarte z własnym licznikiem SLA. Pakiet będzie oznaczony jako niespójny, dopóki nie zostaną rozwiązane.",
       "applyResolutionSwitchLabel": "Przełącz i zastosuj rozwiązanie zgłoszenia nadrzędnego do otwartych zgłoszeń podrzędnych",
       "applyResolutionSwitchHelp": "Zamyka każde otwarte zgłoszenie podrzędne ze statusem {{status}} i publikuje w nim rozwiązanie zgłoszenia nadrzędnego jako komentarz publiczny.",
       "applyResolutionSwitchHelpNoComment": "Zamyka każde otwarte zgłoszenie podrzędne ze statusem {{status}}. Zgłoszenie nadrzędne nie ma publicznego komentarza z rozwiązaniem do opublikowania.",
-      "reopenMasterSwitchLabel": "Przełącz i otwórz ponownie zgłoszenie nadrzędne"
+      "reopenMasterSwitchLabel": "Przełącz i otwórz ponownie zgłoszenie nadrzędne",
+      "modes": {
+        "sync_updates": "Synchronizuj aktualizacje",
+        "link_only": "Tylko powiązanie"
+      },
+      "childBanner": "To zgłoszenie jest zgrupowane pod {{ticket}}."
     },
     "autoClose": "Zostanie automatycznie zamknięte {{date}}, jeśli nie pojawi się nowa aktywność.",
     "autoCloseWarned": "Klient został powiadomiony.",
     "duplicatedFrom": "Zduplikowano ze zgłoszenia #{{number}}",
-    "fromTemplate": "Z szablonu: {{name}}"
+    "fromTemplate": "Z szablonu: {{name}}",
+    "checklistProgress_one": "Ukończono {{done}} z {{count}} wymaganego elementu listy kontrolnej",
+    "checklistProgress_other": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej",
+    "checklistProgress_many": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej",
+    "checklistProgress_few": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej"
   },
   "invalidTicketData": "Nieprawidłowe dane zgłoszenia",
   "timeEntries": {
@@ -2653,7 +2670,10 @@
     "notConfigured": "Inteligentne wyszukiwanie nie jest skonfigurowane na tym serwerze",
     "failedCount": "Nie udało się ocenić {{count}} zgłoszeń",
     "unscored": "Nieocenione",
-    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI"
+    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI",
+    "failed": "Inteligentne wyszukiwanie nie powiodło się",
+    "endedEarly": "Wyszukiwanie zakończyło się, zanim wszystko zostało ocenione",
+    "interrupted": "Połączenie zostało zamknięte przed zakończeniem wyszukiwania"
   },
   "recurring": {
     "actions": {
@@ -3587,7 +3607,8 @@
     "toggleChildren": "Pokaż lub ukryj zgłoszenia podrzędne pakietu",
     "bundledTo": "W pakiecie → {{ticketNumber}}",
     "master": "Nadrzędne",
-    "openChildrenShort": "otw."
+    "openChildrenShort": "otw.",
+    "masterCount": "Pakiet · {{childCount}}"
   },
   "statusChange": {
     "title": "Zaktualizuj status zgłoszenia",
@@ -3676,5 +3697,13 @@
       "codeEmailSubject": "Kod do pobrania załącznika",
       "codeEmailBody": "Kod do pobrania załącznika to {{code}}. Wygasa po dziesięciu minutach. Jeśli nie wysłano takiej prośby, zignoruj tę wiadomość."
     }
+  },
+  "assetTypes": {
+    "workstation": "Stacja robocza",
+    "server": "Serwer",
+    "networkDevice": "Urządzenie sieciowe",
+    "mobileDevice": "Urządzenie mobilne",
+    "printer": "Drukarka",
+    "unknown": "Inne"
   }
 }

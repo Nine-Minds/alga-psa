@@ -128,7 +128,22 @@
     "downgrade": "Downgraden"
   },
   "addOns": {
-    "title": "Add-ons"
+    "title": "Add-ons",
+    "startCheckoutFailed": "Kan het afrekenen voor {{name}} niet starten",
+    "cancelFailed": "Kan add-on {{name}} niet opzeggen",
+    "enterprise": {
+      "description": "Activeer Microsoft Entra-synchronisatie voor tenantontdekking, klantkoppeling, contactsynchronisatie, veldsynchronisatie en afstemmingsworkflows.",
+      "addTitle": "Enterprise toevoegen",
+      "addBody": "Koop de Enterprise-add-on om Microsoft Entra-synchronisatie voor deze tenant te activeren.",
+      "activeTitle": "Enterprise-add-on actief",
+      "activeBody": "Microsoft Entra-synchronisatie is beschikbaar voor deze tenant."
+    },
+    "checkoutTitle": "Afrekenen voor {{name}}",
+    "checkoutBody": "Rond het afrekenen af om deze add-on voor uw tenant te activeren.",
+    "cancelTitle": "Add-on {{name}} opzeggen?",
+    "cancelBody": "Hiermee wordt het abonnement op de add-on {{name}} voor deze tenant opgezegd.",
+    "cancelAccessNote": "De toegang blijft afhankelijk van de actieve add-onregistratie en kan eindigen wanneer Stripe de opzegging bevestigt.",
+    "removed": "Add-on {{name}} verwijderd"
   },
   "aiAssistant": {
     "statusActive": "Actief",
@@ -196,7 +211,14 @@
     "paidOn": "Betaald op {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "PDF bekijken",
-    "noInvoices": "Geen facturen gevonden"
+    "noInvoices": "Geen facturen gevonden",
+    "statuses": {
+      "draft": "Concept",
+      "open": "Open",
+      "paid": "Betaald",
+      "uncollectible": "Oninbaar",
+      "void": "Gestorneerd"
+    }
   },
   "dangerZone": {
     "title": "Gevarenzone",
@@ -312,7 +334,18 @@
     "retrying": "Opnieuw proberen...",
     "close": "Sluiten",
     "previewFailed": "Upgradedetails konden niet worden geladen",
-    "startFailed": "Upgrade kon niet worden gestart"
+    "startFailed": "Upgrade kon niet worden gestart",
+    "steps": {
+      "preflight": "Werkruimte controleren",
+      "backfillSeeds": "Standaardgegevens toevoegen",
+      "rbacDelta": "Rollen en machtigingen bijwerken",
+      "clientBackfill": "Klanten bijwerken",
+      "slaParity": "SLA’s instellen",
+      "coManaged": "Toegang voor gezamenlijk beheer instellen",
+      "stripeSwap": "Abonnement bijwerken",
+      "flip": "Overschakelen naar AlgaPSA",
+      "verify": "Laatste controles uitvoeren"
+    }
   },
   "downgradeDialog": {
     "title": "Downgraden naar Solo",
@@ -426,6 +459,24 @@
       "empty": "Nog geen gebruik geregistreerd.",
       "loading": "Laden…",
       "loadMore": "Meer laden"
+    },
+    "status": {
+      "none": "Geen",
+      "active": "Actief",
+      "trialing": "In proefperiode",
+      "pastDue": "Achterstallig",
+      "canceled": "Opgezegd",
+      "unpaid": "Onbetaald"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Chattitel",
+      "emailReplyAck": "Bevestiging van e-mailantwoorden",
+      "emailRuleClassifier": "Classificatie van e-mailregels",
+      "opportunityDrafting": "Opstellen van verkoopkansen",
+      "workflowInference": "Workflowinferentie",
+      "inventoryClassifier": "Classificatie van voorraad",
+      "documentAssist": "Documenthulp"
     }
   },
   "communityEdition": {

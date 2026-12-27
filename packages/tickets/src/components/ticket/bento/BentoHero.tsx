@@ -26,6 +26,7 @@ import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { computeSlaClocks, formatSlaLabel, type TicketSlaFields } from './slaClocks';
+import { HeroField } from './HeroField';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import { useInboundEmailView } from '@alga-psa/ui/components/EmailHtmlViewer';
@@ -164,17 +165,6 @@ interface BentoHeroProps {
     documentIds: string[];
   }) => Promise<{ deletedDocumentIds: string[]; failures: Array<{ documentId: string; reason: string }> }>;
   resolveTicketAttachmentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
-}
-
-function HeroField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`min-w-0 ${className ?? ''}`}>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-0.5">
-        {label}
-      </div>
-      {children}
-    </div>
-  );
 }
 
 /**
@@ -918,7 +908,7 @@ export function BentoHero({
                   containerClassName="mb-0"
                 />
               ) : (
-                <h2 ref={titleRef} className="text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
+                <h2 ref={titleRef} className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
                   <span className="break-words">
                     {ticket.ticket_number ? (
                       <span className="mr-2 font-semibold text-[rgb(var(--color-text-400))]">#{ticket.ticket_number}</span>
@@ -1012,7 +1002,7 @@ export function BentoHero({
 
         {/* Metadata and the personal "My group" control span the full hero
             width under the title row. */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div className="mt-fact flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <div id={`${id}-meta-line`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
             <p>
               {openedByName
@@ -1059,7 +1049,7 @@ export function BentoHero({
         </div>
 
         {hasUnsavedChanges ? (
-          <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-3">
+          <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-field">
             <AlertDescription>
               {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
@@ -1067,7 +1057,7 @@ export function BentoHero({
         ) : null}
 
         {requiresDestinationStatusSelection ? (
-          <Alert id={`${id}-destination-status-warning`} variant="warning" className="mt-3">
+          <Alert id={`${id}-destination-status-warning`} variant="warning" className="mt-field">
             <AlertDescription>
               {t('bento.hero.selectDestinationStatus', 'Select a status for the new board before saving.')}
             </AlertDescription>
@@ -1076,8 +1066,8 @@ export function BentoHero({
 
         {/* Two balanced rows at hero width: triage state (status, owner,
             priority, reply) first, then routing (due, board, category). */}
-        <div className="@container mt-4">
-        <div className="grid grid-cols-2 @[720px]:grid-cols-4 gap-x-3 gap-y-3">
+        <div className="@container mt-field">
+        <div className="grid grid-cols-2 @[720px]:grid-cols-4 gap-field">
           <HeroField label={t('bento.hero.status', 'Status')}>
             {renderLiveField('status_id', '', (
               <CustomSelect
@@ -1137,7 +1127,15 @@ export function BentoHero({
               </>
             ))}
           </HeroField>
-          <HeroField label={t('bento.hero.priority', 'Priority')}>
+          <HeroField
+            label={t('bento.hero.priority', 'Priority')}
+            // D5: changing the priority here clears Impact and Urgency, so say so when the ticket
+            // on an ITIL board carries no assessment.
+            note={itilAssessmentMissing
+              ? `${t('itil.impact', 'Impact')} × ${t('itil.urgency', 'Urgency')}: ${t('itil.notAssessed', 'Not assessed')}`
+              : undefined}
+            noteId={`${id}-itil-not-assessed`}
+          >
             {renderLiveField('priority_id', '', (
               <CustomSelect
                 id={`${id}-priority-select`}
@@ -1149,13 +1147,6 @@ export function BentoHero({
                 className="!w-full"
               />
             ))}
-            {/* D5: changing the priority here clears Impact and Urgency, so say so when the ticket
-                on an ITIL board carries no assessment. */}
-            {itilAssessmentMissing ? (
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]" id={`${id}-itil-not-assessed`}>
-                {t('itil.impact', 'Impact')} × {t('itil.urgency', 'Urgency')}: {t('itil.notAssessed', 'Not assessed')}
-              </p>
-            ) : null}
           </HeroField>
           {responseStateTrackingEnabled ? (
             <HeroField label={t('bento.hero.replyStatus', 'Reply status')}>
@@ -1236,9 +1227,9 @@ export function BentoHero({
         </div>
         {/* With no description yet, tags and the description prompt share one row. */}
 
-        <div id={`${id}-description-section`} className="mt-3">
+        <div id={`${id}-description-section`} className="mt-field">
           {hasDescription || isEditingDescription ? (
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-label">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
               {t('fields.description', 'Description')}
             </span>
@@ -1282,7 +1273,8 @@ export function BentoHero({
             <>
               <div
                 ref={descriptionBodyRef}
-                className={`text-sm ${descriptionExpanded ? 'max-h-[60vh] overflow-y-auto overscroll-contain pr-1' : 'max-h-40 overflow-hidden'}`}
+                // The editor keeps 54px each side for its drag handles, which a reader never sees.
+                className={`text-sm [&_.bn-editor]:!px-0 ${descriptionExpanded ? 'max-h-[60vh] overflow-y-auto overscroll-contain pr-1' : 'max-h-40 overflow-hidden'}`}
               >
                 {emailView.body(
                   <RichTextViewer id={`${id}-description-view`} content={descriptionContent} />,
@@ -1323,7 +1315,7 @@ export function BentoHero({
         {hasUnsavedChanges || isEditingDescription ? (
           <div
             id={`${id}-save-bar`}
-            className="mt-4 flex flex-wrap items-center gap-3 border-t border-[rgb(var(--color-border-200))] pt-3"
+            className="mt-field flex flex-wrap items-center gap-3 border-t border-[rgb(var(--color-border-200))] pt-field"
           >
             <TicketNotificationSuppressionControl
               idPrefix={`${id}-save-bar`}

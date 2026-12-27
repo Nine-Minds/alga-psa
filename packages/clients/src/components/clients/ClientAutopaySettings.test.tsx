@@ -1,12 +1,20 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const mocks = vi.hoisted(() => ({ getClientAutopaySettings: vi.fn(), setClientAutopay: vi.fn(), startClientAutopaySetup: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getClientAutopaySettings: vi.fn(), setClientAutopay: vi.fn(), startClientAutopaySetup: vi.fn(), labels: {} as Record<string, string> }));
 
 vi.mock('../../actions/clientBillingProfileActions', () => mocks);
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, options: any) => options?.defaultValue ?? _key }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, options: any = {}) => (mocks.labels[key] ?? options.defaultValue ?? key)
+      .replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) => String(options[name] ?? '')),
+  }),
+  useFormatters: () => ({ formatDate: (value: Date | string, options?: object) => new Intl.DateTimeFormat('de-DE', { ...options, timeZone: 'UTC' }).format(new Date(value)) }),
+}));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ getErrorMessage: (error: any) => error?.message ?? String(error), isActionMessageError: () => false, isActionPermissionError: () => false }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <section>{children}</section>, CardContent: ({ children }: any) => <div>{children}</div>, CardHeader: ({ children }: any) => <div>{children}</div>, CardTitle: ({ children }: any) => <h2>{children}</h2> }));
@@ -16,9 +24,13 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, value, 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ children }: any) => <>{children}</>, DialogContent: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 
+import { toast } from 'react-hot-toast';
 import { ClientAutopaySettings } from './ClientAutopaySettings';
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const de = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../server/public/locales/de/msp/clients.json'), 'utf8'));
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.labels = {}; });
 
 describe('ClientAutopaySettings auto-pay card selection', () => {
   it('preselects the only chargeable replacement card when enrollment references a removed card', async () => {
@@ -63,5 +75,57 @@ describe('ClientAutopaySettings auto-pay card selection', () => {
     fireEvent.click(change);
     await waitFor(() => expect(mocks.setClientAutopay).toHaveBeenCalledWith(expect.objectContaining({ paymentMethodId: 'card-b', enabled: true, clientAuthorized: true })));
     expect(screen.getByRole('button', { name: 'Disable auto-pay' })).toBeInTheDocument();
+  });
+
+  it('shows dates, authorization source, attempt status and card status in the app language', async () => {
+    const flatten = (value: object, prefix: string): Array<[string, string]> => Object.entries(value).flatMap(([key, child]) =>
+      typeof child === 'string' ? [[`${prefix}.${key}`, child] as [string, string]] : flatten(child, `${prefix}.${key}`));
+    mocks.labels = Object.fromEntries(flatten(de.clientAutopay, 'clientAutopay'));
+    const cards = ['card-a', 'card-b'].map((payment_method_id) => ({ payment_method_id, brand: 'Visa', last4: '0341', exp_month: '12', exp_year: '2030', status: 'active' }));
+    mocks.getClientAutopaySettings.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1',
+      enrollment: { is_enabled: true, payment_method_id: 'card-a', authorized_at: '2026-09-21T15:05:00Z', authorization_source: 'client_portal', authorized_by_user_id: 'user-1', authorized_by_display_name: 'Ada' },
+      methods: cards, chargeableMethods: cards,
+      attempts: [
+        { attempt_id: 'attempt-1', attempt_number: 1, status: 'requires_action', scheduled_for: '2026-09-25T00:00:00Z' },
+        { attempt_id: 'attempt-2', attempt_number: 2, status: 'a_new_status', scheduled_for: '2026-09-28T00:00:00Z' },
+      ],
+    });
+
+    render(<ClientAutopaySettings clientId="client-1" billingProfileId="profile-1" profileName="Main" />);
+
+    expect(await screen.findByText('Autorisiert von Ada am 21.09.2026, 15:05 (Kundenportal)')).toBeInTheDocument();
+    expect(screen.getByText('25.9.2026 · Aktion erforderlich')).toBeInTheDocument();
+    // A status this screen does not know yet is shown as stored.
+    expect(screen.getByText('28.9.2026 · a_new_status')).toBeInTheDocument();
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('· Aktiv');
+  });
+
+  it('names an authorizer without a name or record in the reader language', async () => {
+    mocks.labels = {
+      'clientAutopay.authorization': de.clientAutopay.authorization,
+      'clientAutopay.unknownUser': de.clientAutopay.unknownUser,
+    };
+    mocks.getClientAutopaySettings.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1',
+      enrollment: { is_enabled: true, payment_method_id: 'card-a', authorized_at: '2026-09-21T15:05:00Z', authorization_source: 'msp', authorized_by_user_id: 'user-1', authorized_by_display_name: null },
+      methods: [], chargeableMethods: [], attempts: [],
+    });
+
+    render(<ClientAutopaySettings clientId="client-1" billingProfileId="profile-1" profileName="Main" />);
+
+    expect(await screen.findByText(new RegExp(`Autorisiert von ${de.clientAutopay.unknownUser} am`))).toBeInTheDocument();
+    expect(screen.queryByText(/Unknown user/)).not.toBeInTheDocument();
+  });
+
+  it('reports a missing setup link with the translated message', async () => {
+    mocks.labels = { 'clientAutopay.setupLinkFailed': de.clientAutopay.setupLinkFailed };
+    mocks.getClientAutopaySettings.mockResolvedValue({ enabled: true, consentText: '', consentTextVersion: 'v1', enrollment: null, methods: [], chargeableMethods: [], attempts: [] });
+    mocks.startClientAutopaySetup.mockResolvedValue({ url: null });
+
+    render(<ClientAutopaySettings clientId="client-1" billingProfileId="profile-1" profileName="Main" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy setup link' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Der Einrichtungslink konnte nicht erstellt werden'));
   });
 });

@@ -7,10 +7,10 @@ import { jsonReferenceKeys, mapJsonReferences } from '@alga-psa/jobs/lib/migrati
 
 const root = resolve(__dirname, '../../../../..');
 /** Columns a transfer maps identities in, under the names the product writes them by. */
-const COLUMNS = new Set(['manual_line_metadata', 'template_metadata', 'bundle_presentation', 'work_item_snapshot']);
+const COLUMNS = new Set(['manual_line_metadata', 'template_metadata', 'bundle_presentation', 'work_item_snapshot', 'effective_pricing', 'effectivePricing', 'custom_fields']);
 /** Hands the `payload` of a return's event to its writer through helpers of its own. */
 const RETURN_TRANSITIONS = /warrantyTransitions\.ts$/;
-const WRITES = /recordRmaEvent|quote_activities|QuoteActivity\.create|hour_block_audit|manual_line_metadata|template_metadata|quote_decisions|transitionQuoteStatus\(/;
+const WRITES = /recordRmaEvent|quote_activities|QuoteActivity\.create|hour_block_audit|manual_line_metadata|template_metadata|quote_decisions|transitionQuoteStatus\(|effective_pricing|effectivePricing|external_tax_imports|inbound_webhook_payment/;
 const IDENTITY = /(?:_ids?|[a-z]Ids?)$/;
 
 /** Identity keys inside the documents one source file writes. */
@@ -35,7 +35,7 @@ function identityKeys(path: string): string[] {
     ts.forEachChild(node, declare);
   };
   declare(source);
-  const history = /QuoteActivity\.create|hour_block_audit|quote_activities|quote_decisions|writeAudit|transitionQuoteStatus|recordRmaEvent/;
+  const history = /QuoteActivity\.create|hour_block_audit|quote_activities|quote_decisions|writeAudit|transitionQuoteStatus|recordRmaEvent|external_tax_imports/;
   const visit = (node: ts.Node, inHistory: boolean): void => {
     let inside = inHistory;
     if (ts.isCallExpression(node)) {
@@ -64,7 +64,7 @@ describe('identities inside billing documents', () => {
     const found = new Map(writers.map(path => [path, identityKeys(path)] as const).filter(([, keys]) => keys.length));
     // The scan itself has to see the shapes it exists for.
     expect([...new Set([...found.values()].flat())]).toEqual(expect.arrayContaining(
-      ['tax_rate_id', 'message_id', 'time_entry_ids', 'supersededByQuoteId', 'releasedInvoiceId', 'decision_id', 'claim_id', 'source_invoice_id', 'source_item_id', 'asset_id', 'custody_id', 'vendor_id']));
+      ['tax_rate_id', 'message_id', 'time_entry_ids', 'supersededByQuoteId', 'releasedInvoiceId', 'decision_id', 'claim_id', 'source_invoice_id', 'source_item_id', 'asset_id', 'custody_id', 'vendor_id', 'revisionId', 'catalogPriceId', 'externalInvoiceId']));
     const missing = [...found].flatMap(([path, keys]) => keys.filter(key => !jsonReferenceKeys.has(key)).map(key => `${path}: ${key}`));
     expect(missing).toEqual([]);
   });
@@ -85,5 +85,35 @@ describe('identities inside billing documents', () => {
     expect(unknown).toBe(0);
     expect(map({ shipment: id })).toEqual({ shipment: null });
     expect(unknown).toBe(1);
+    // A price that was billed names a revision of one of two kinds. The package spells the kind out.
+    const located = (document: unknown) => mapJsonReferences('effective_pricing', document, (entity, value) => `${entity}:${value}`, () => { unknown += 1; },
+      targets => targets.find(target => target === 'assignment_unit_pricing_revisions'));
+    expect(located({ revisionId: id, catalogPriceId: id, version: 2 })).toEqual({ revisionId: `assignment_unit_pricing_revisions:${id}`, catalogPriceId: `service_prices:${id}`, version: 2 });
+    expect(map({ revisionId: id })).toEqual({ revisionId: null });
+    expect(mapJsonReferences('effective_pricing', { revisionId: `unit_pricing_revisions:${id}` }, (entity, value) => value.replace(`${entity}:`, 'native '))).toEqual({ revisionId: `native ${id}` });
+    expect(unknown).toBe(1);
+  });
+});
+
+describe('identities inside settings', () => {
+  const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b', gone = '00000000-0000-0000-0000-000000000000';
+  const map = (column: string, document: unknown) => mapJsonReferences(column, document, (entity, value) => entity === 'teams' ? null : `${entity}:${value}`);
+
+  it('names the records of a setting, and leaves its words alone', () => {
+    expect(map('ticket_display', { defaultFilters: { boardId: id, statusId: 'open', assignedToIds: ['me', id], assignedTeamIds: [id] }, dateTimeFormat: 'yyyy' }))
+      .toEqual({ defaultFilters: { boardId: `work_boards:${id}`, statusId: 'open', assignedToIds: ['me', `people:${id}`], assignedTeamIds: [] }, dateTimeFormat: 'yyyy' });
+    expect(map('settings', { branding: { logoUrl: `/api/documents/view/${id}?v=2` } })).toEqual({ branding: { logoUrl: `/api/documents/view/files:${id}?v=2` } });
+  });
+
+  it('never widens a condition whose record is gone', () => {
+    const condition = (path: string, value: unknown) => ({ join: 'and', clauses: [{ path, operator: 'in', value }] });
+    expect(map('applies_when', condition('board_id', [id]))).toEqual(condition('board_id', [`work_boards:${id}`]));
+    expect(map('applies_when', condition('assigned_team_id', [id]))).toEqual(condition('assigned_team_id', [gone]));
+    expect(map('applies_when', condition('title', id))).toEqual(condition('title', id));
+    expect(map('organizations', [id])).toEqual([`organizations:${id}`]);
+  });
+
+  it('keeps an identity nobody named in a custom field', () => {
+    expect(map('properties', { Region: 'North', serial: id, parent_client_id: id })).toEqual({ Region: 'North', serial: id, parent_client_id: `organizations:${id}` });
   });
 });

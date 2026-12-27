@@ -36,7 +36,7 @@ export default function ProjectPhasesSection({ projectId, showCompletion }: Proj
         }
       } catch (err) {
         console.error('Error fetching project phases:', err);
-        setError('Failed to load project phases');
+        setError(t('projectDetail.phasesLoadFailed', { defaultValue: 'Failed to load project phases' }));
       } finally {
         setLoading(false);
       }

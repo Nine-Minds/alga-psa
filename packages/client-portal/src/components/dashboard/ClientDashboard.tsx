@@ -356,7 +356,7 @@ export function ClientDashboard({
     return (
       <div className="space-y-6">
         <Card>
-          <CardContent className="p-8 pt-8">
+          <CardContent className="pt-card-y">
             <div className="text-center text-[rgb(var(--color-text-700))]">
               <p>{errorMessage || t('dashboard.error')}</p>
             </div>
@@ -370,7 +370,7 @@ export function ClientDashboard({
     return (
       <div className="space-y-6">
         <Card>
-          <CardContent className="p-8 pt-8">
+          <CardContent className="pt-card-y">
             <div className="text-center text-[rgb(var(--color-text-700))]">
               <p>{t('dashboard.loading')}</p>
             </div>
@@ -686,7 +686,7 @@ export function ClientDashboard({
                           <Clock className="h-3 w-3" />
                           {dt
                             ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })
-                            : 'N/A'}
+                            : t('account.notAvailable', { defaultValue: 'N/A' })}
                           <span>· {appointment.requested_duration}m</span>
                         </div>
                       </div>

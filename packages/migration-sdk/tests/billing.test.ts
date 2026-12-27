@@ -4,7 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  AMP_210_COLUMNS,
   AMP_28_COLUMNS,
+  AMP_29_COLUMNS,
   AMP_ADDITIVE_COLUMNS,
   AMP_BILLING_TABLES,
   AMP_ENTITY_REFERENCES,
@@ -12,11 +14,14 @@ import {
   AMP_FORMAT_VERSION,
   AMP_MONEY_CURRENCY_SOURCES,
   AMP_SCHEMA_SQL,
+  AMP_TENANT_OWNER_TABLES,
   AMP_WORKSPACE_TABLES,
   isSupportedFormatVersion,
   moneyFields,
   tablesRequiringAmp27,
   tablesRequiringAmp28,
+  tablesRequiringAmp29,
+  tablesRequiringAmp210,
   workspaceFields,
   type AmpEntityType,
   type AmpPackageRows,
@@ -175,9 +180,9 @@ describe('the origin of a stock movement', () => {
   });
 });
 
-describe('format version after the stock and order addition', () => {
-  it('writes 2.8.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.8.0');
+describe('format version after the record detail addition', () => {
+  it('writes 2.10.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.10.0');
   });
 
   it('keeps what each minor introduced apart', () => {
@@ -185,8 +190,15 @@ describe('format version after the stock and order addition', () => {
     expect(tablesRequiringAmp27('2.7.0')).toEqual([]);
     expect(tablesRequiringAmp28('2.7.0')).toHaveLength(33);
     expect(tablesRequiringAmp28('2.8.0')).toEqual([]);
-    expect(AMP_BILLING_TABLES).toEqual([...tablesRequiringAmp27('2.6.0'), ...tablesRequiringAmp28('2.7.0')]);
-    for (const [table, columns] of Object.entries(AMP_28_COLUMNS)) {
+    expect(tablesRequiringAmp29('2.8.0')).toHaveLength(23);
+    expect(tablesRequiringAmp29('2.9.0')).toEqual([]);
+    expect(tablesRequiringAmp210('2.9.0')).toHaveLength(6);
+    expect(tablesRequiringAmp210('2.10.0')).toEqual([]);
+    // Tags and invoice fields of a workspace are its own, but they are not billing.
+    expect(AMP_BILLING_TABLES.filter(table => (AMP_TENANT_OWNER_TABLES as readonly string[]).includes(table))).toEqual([]);
+    expect(AMP_TENANT_OWNER_TABLES).toEqual(tablesRequiringAmp210('2.9.0'));
+    expect(AMP_BILLING_TABLES).toEqual([...tablesRequiringAmp27('2.6.0'), ...tablesRequiringAmp28('2.7.0'), ...tablesRequiringAmp29('2.8.0')]);
+    for (const [table, columns] of [...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS)]) {
       expect(AMP_ADDITIVE_COLUMNS[table], table).toEqual(expect.arrayContaining([...columns]));
     }
   });
@@ -201,7 +213,9 @@ describe('format version after the stock and order addition', () => {
     expect(isSupportedFormatVersion('2.6.0')).toBe(true);
     expect(isSupportedFormatVersion('2.7.0')).toBe(true);
     expect(isSupportedFormatVersion('2.8.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.9.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.9.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.10.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.11.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

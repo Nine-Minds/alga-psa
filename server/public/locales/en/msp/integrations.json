@@ -173,6 +173,189 @@
           "taxCodes": "Tax codes",
           "paymentTerms": "Payment terms",
           "discounts": "Discounts"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Add client mapping",
+            "externalColumn": "QuickBooks customer",
+            "addTitle": "Add QuickBooks customer mapping",
+            "editTitle": "Edit QuickBooks customer mapping",
+            "deleteTitle": "Delete client mapping"
+          },
+          "itemsServices": {
+            "addButton": "Add item mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add QuickBooks item mapping",
+            "editTitle": "Edit QuickBooks item mapping",
+            "deleteTitle": "Delete item mapping"
+          },
+          "discounts": {
+            "description": "Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add QuickBooks discount mapping",
+            "editTitle": "Edit QuickBooks discount mapping",
+            "externalField": "QuickBooks item name",
+            "helpText": "Enter the QuickBooks item name that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          },
+          "taxCodes": {
+            "addButton": "Add tax code mapping",
+            "externalColumn": "QuickBooks tax code",
+            "addTitle": "Add QuickBooks tax code mapping",
+            "editTitle": "Edit QuickBooks tax code mapping",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "paymentTerms": {
+            "addButton": "Add term mapping",
+            "externalColumn": "QuickBooks term",
+            "addTitle": "Add QuickBooks term mapping",
+            "editTitle": "Edit QuickBooks term mapping",
+            "deleteTitle": "Delete term mapping"
+          }
+        },
+        "alga": {
+          "client": "Alga client",
+          "service": "Alga service",
+          "discount": "Alga discount",
+          "taxRegion": "Alga tax region",
+          "paymentTerm": "Alga payment term",
+          "automaticDiscounts": "Automatic contract discounts",
+          "product": "[Product] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Map Alga clients to Xero contact names. The contact name appears in the \"ContactName\" column of the CSV export.",
+            "addButton": "Add client mapping",
+            "externalColumn": "Xero contact",
+            "addTitle": "Add Xero contact mapping",
+            "editTitle": "Edit Xero contact mapping",
+            "externalField": "Xero contact name",
+            "helpText": "Enter the exact contact name as it appears in Xero.",
+            "deleteTitle": "Delete client mapping"
+          },
+          "itemsServices": {
+            "description": "Map Alga services to Xero inventory item codes. The item code appears in the \"InventoryItemCode\" column of the CSV export.",
+            "addButton": "Add item mapping",
+            "externalColumn": "Xero item",
+            "addTitle": "Add Xero item mapping",
+            "editTitle": "Edit Xero item mapping",
+            "externalField": "Xero item code",
+            "helpText": "Enter the item code from Xero (found in Products and Services).",
+            "deleteTitle": "Delete item mapping"
+          },
+          "discounts": {
+            "description": "Choose the Xero item code that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "Xero item",
+            "addTitle": "Add Xero discount mapping",
+            "editTitle": "Edit Xero discount mapping",
+            "externalField": "Xero item code",
+            "helpText": "Enter the item code from Xero that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to Xero tax types. The tax type appears in the \"TaxType\" column of the CSV export. Find tax types in Xero under Settings → Tax Rates.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "Xero tax type",
+            "addTitle": "Add Xero tax type mapping",
+            "editTitle": "Edit Xero tax type mapping",
+            "helpText": "Enter the tax type code from Xero (e.g., OUTPUT2, ZERORATEDINPUT, TAX001). Find these under Settings → Tax Rates in Xero.",
+            "deleteTitle": "Delete tax code mapping"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Map Alga services to QuickBooks items. Items are loaded live from the connected QuickBooks company.",
+            "addButton": "Add item mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add live QuickBooks item mapping",
+            "editTitle": "Edit live QuickBooks item mapping",
+            "helpText": "Choose the QuickBooks item that should be used when exporting this service.",
+            "deleteTitle": "Delete item mapping"
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to QuickBooks tax codes from the connected QuickBooks company.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "QuickBooks tax code",
+            "addTitle": "Add live QuickBooks tax mapping",
+            "editTitle": "Edit live QuickBooks tax mapping",
+            "helpText": "Select the QuickBooks tax code that should be exported for this Alga tax region.",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "paymentTerms": {
+            "description": "Map Alga payment terms to QuickBooks terms from the connected QuickBooks company.",
+            "addButton": "Add payment term mapping",
+            "externalColumn": "QuickBooks term",
+            "addTitle": "Add live QuickBooks term mapping",
+            "editTitle": "Edit live QuickBooks term mapping",
+            "helpText": "Select the QuickBooks term that matches this Alga payment term.",
+            "deleteTitle": "Delete payment term mapping"
+          },
+          "discounts": {
+            "description": "Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add live QuickBooks discount mapping",
+            "editTitle": "Edit live QuickBooks discount mapping",
+            "helpText": "Select the QuickBooks item that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Map each Alga service to a Xero target. \"Xero item\" sends the item code (ItemCode) from your Products and Services catalog. \"Xero revenue account\" is for organisations that invoice without items: lines are sent with the account code (AccountCode) only. Item codes and account codes are different Xero concepts — a value like 200 can exist in both catalogs, so pick the target type explicitly. Tracking categories may be referenced in the metadata JSON as `tracking`.",
+            "addButton": "Add service mapping",
+            "externalColumn": "Xero target",
+            "addTitle": "Add live Xero service mapping",
+            "editTitle": "Edit live Xero service mapping",
+            "externalField": "Xero item or account",
+            "helpText": "Xero item code and account code are different concepts: an item comes from Products and Services, while a revenue account comes from the chart of accounts. Choose the target type first, then pick the record. Optional metadata JSON may include {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; item mappings may also set {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Delete service mapping",
+            "invalidNotice": "This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item, or explicitly switch it to a Xero revenue account — it will not convert automatically."
+          },
+          "discounts": {
+            "description": "Choose where automatic contract discounts post in Xero. Discount lines have no Alga service, so they need their own Xero item or revenue account.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "Xero target",
+            "addTitle": "Add live Xero discount mapping",
+            "editTitle": "Edit live Xero discount mapping",
+            "helpText": "Pick the Xero item or revenue account that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping",
+            "invalidNotice": "This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item or revenue account."
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to Xero tax types from the default connected Xero organisation.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "Xero tax type",
+            "addTitle": "Add live Xero tax mapping",
+            "editTitle": "Edit live Xero tax mapping",
+            "helpText": "Select the Xero tax type that should be exported for this Alga tax region.",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "target": {
+            "label": "Map to",
+            "item": "Xero item",
+            "account": "Xero revenue account",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Revenue account · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Delete mapping for {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Delete mapping for {{algaName}}?",
+          "externalOnly": "Delete mapping ↔ {{externalName}}?",
+          "unnamed": "Delete mapping?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Delete mapping for {{algaName}} ↔ {{externalName}}? This action cannot be undone.",
+          "algaOnly": "Delete mapping for {{algaName}}? This action cannot be undone.",
+          "externalOnly": "Delete mapping ↔ {{externalName}}? This action cannot be undone.",
+          "unnamed": "Delete mapping? This action cannot be undone."
+        },
+        "deleteDiscountMessage": {
+          "named": "Delete the discount mapping ↔ {{externalName}}? Invoices with automatic discounts will not export until a new one is added.",
+          "unnamed": "Delete the discount mapping? Invoices with automatic discounts will not export until a new one is added."
         }
       },
       "adjustmentMappings": {
@@ -787,7 +970,9 @@
         "pendingCreate": "Approved create-new clients ({{count}}) will be created by this explicit sync. Scheduled syncs cannot create them.",
         "previewPrompt": "Preview the changes for this client before anything is written.",
         "remainingStarted": "Sync started for the remaining {{count}} clients.",
-        "started": "Sync started for {{client}}."
+        "started": "Sync started for {{client}}.",
+        "unnamedClient": "Mapped client",
+        "sharedDirectoryContext": "Shared directory · {{count}} clients"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +1005,134 @@
         "showNames": "Show names",
         "summary": "{{count}} identities checked at {{time}}. Nothing was changed.",
         "summaryNoTime": "{{count}} identities checked. Nothing was changed.",
-        "title": "What this sync would do"
+        "title": "What this sync would do",
+        "unnamedPerson": "Directory user",
+        "unnamedClient": "Mapped client",
+        "sharedDirectoryBadge": "Shared directory · {{count}} clients",
+        "clientIdentityCount": "{{count}} identities",
+        "showDetails": "Show details",
+        "hideDetails": "Hide details",
+        "incompleteSnapshotNotice": "The directory read was incomplete. Affected ownership decisions were deferred and no contacts will be marked inactive from missing data.",
+        "reasons": {
+          "noMatchingRule": "Does not match client rules",
+          "guestUser": "Guest account",
+          "unlicensed": "No Microsoft license",
+          "excludedGroup": "In excluded group",
+          "notInIncludeGroup": "Not in required group",
+          "excludedPattern": "Matches exclusion pattern",
+          "accountDisabled": "Disabled in Entra",
+          "accountDeleted": "Deleted in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "All eligible users",
+          "group": "Group: {{value}}",
+          "unnamedGroupOne": "Configured directory group",
+          "unnamedGroupMany": "{{count}} configured directory groups",
+          "emailDomain": "Email domain: {{value}}",
+          "upnSuffix": "UPN suffix: {{value}}",
+          "department": "Department: {{value}}",
+          "companyName": "Company: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Source portal access revoked",
+          "sourcePortalInviteRevokedOne": "1 pending portal invitation revoked",
+          "sourcePortalInviteRevokedMany": "{{count}} pending portal invitations revoked",
+          "destPortalEnable": "Destination portal access enabled",
+          "destPortalEnableWithRole": "Destination portal access enabled ({{role}})",
+          "destPortalDeny": "Destination portal access denied",
+          "destPortalDenyMissingGroup": "Destination portal access denied (not in {{group}})",
+          "destPortalWorkflow": "Destination portal managed by workflow",
+          "destPortalDisabled": "Destination portal provisioning disabled",
+          "destPortalUnknown": "Destination portal access evaluated on sync",
+          "withdrawCoManagedInvitation": "Pending co-managed invitation withdrawn",
+          "revokeCoManagedSeat": "Active co-managed seat revoked",
+          "legacySeatReviewOne": "1 unlinked legacy co-managed seat flagged for manual review (left untouched)",
+          "legacySeatReviewMany": "{{count}} unlinked legacy co-managed seats flagged for manual review (left untouched)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Joins & returns",
+            "description": "New contacts created, existing contacts linked, or returning inactive contacts re-enabled in this client.",
+            "createdCount": "{{count}} new",
+            "linkedCount": "{{count}} linked",
+            "returnedCount": "{{count}} returning",
+            "actionCreate": "New contact",
+            "actionLink": "Link existing",
+            "actionReturn": "Returning contact"
+          },
+          "updates": {
+            "label": "Updates",
+            "description": "Already linked to this client with synchronized contact fields that will be updated."
+          },
+          "transfers": {
+            "label": "Transfers",
+            "description": "Directory users moving between clients. Both sides of the move and any portal, invitation, or co-managed seat consequences are shown below.",
+            "incomingCount": "{{count}} incoming",
+            "outgoingCount": "{{count}} outgoing"
+          },
+          "exclusions": {
+            "label": "Exclusions",
+            "description": "Previously linked contacts that no longer match this client or are excluded by directory filter rules.",
+            "deactivatedCount": "{{count}} deactivated",
+            "retainedCount": "{{count}} kept active"
+          },
+          "departures": {
+            "label": "Departures",
+            "description": "Linked contacts whose Microsoft accounts are disabled or deleted."
+          },
+          "unchanged": {
+            "label": "Unchanged",
+            "description": "Already linked to this client with no synchronized changes."
+          },
+          "ambiguous": {
+            "label": "Needs a decision",
+            "description": "Identities held for operator review due to multiple matching contacts or overlapping client rules."
+          },
+          "ownershipConflictBadge": "Ownership conflict",
+          "localAmbiguousBadge": "Multiple matching contacts",
+          "priorOwnerHeld": "Current ownership held unchanged for {{client}}."
+        },
+        "transfers": {
+          "sourceDeactivate": "Source ({{client}}): contact will be marked inactive.",
+          "sourceRetain": "Source ({{client}}): contact will remain active per client policy.",
+          "destCreate": "Destination ({{client}}): new contact will be created.",
+          "destLink": "Destination ({{client}}): existing contact will be linked.",
+          "destAmbiguous": "Destination ({{client}}): multiple matching contacts found; transfer held for decision.",
+          "destBlocked": "Destination ({{client}}): transfer blocked."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Deactivated per policy",
+          "retainedBadge": "Kept active for review"
+        },
+        "departures": {
+          "disabledBadge": "Disabled in Entra",
+          "deletedBadge": "Deleted in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Ownership conflicts ({{count}})",
+          "conflictsDescription": "These users match rules for more than one client. No ownership changes or new access grants will happen until the rules are disambiguated.",
+          "unassignedTitle": "Unassigned users ({{count}})",
+          "deferredTitle": "Deferred due to incomplete directory data ({{count}})",
+          "deferredDescription": "Required directory facts were unavailable during this read. Affected users are deferred with zero inferred departures."
+        },
+        "accessConsequences": {
+          "title": "Co-managed seat and invitation consequences",
+          "withdrawInvitations": "Pending co-managed invitations to withdraw: {{count}}",
+          "revokeSeats": "Active co-managed seats to revoke: {{count}}",
+          "legacyReviews": "Unlinked legacy co-managed seats flagged for manual review (left untouched): {{count}}",
+          "stateInvited": "Pending invitation",
+          "stateActive": "Active seat"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Group membership unavailable",
+          "incomplete_directory_read": "Incomplete directory read",
+          "incomplete_delta": "Incomplete delta sync",
+          "incomplete_user_facts": "Incomplete user details",
+          "unavailable_attribute": "User attribute unavailable",
+          "unknown_eligibility_group": "Eligibility group unavailable",
+          "fresh_read_required": "Fresh directory read required",
+          "fallback": "Incomplete directory data"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +1162,97 @@
         "success": {
           "dismissed": "Dismissed {{identity}}. It will not come back on the next sync.",
           "resolvedExisting": "Resolved queue item {{queueItemId}} to existing contact {{contactNameId}}.",
-          "resolvedNew": "Resolved queue item {{queueItemId}} by creating contact {{contactNameId}}."
+          "resolvedNew": "Resolved queue item {{queueItemId}} by creating contact {{contactNameId}}.",
+          "resolvedExistingNamed": "Linked {{identity}} to {{contact}}.",
+          "resolvedNewNamed": "Created a new contact for {{identity}}."
         },
-        "title": "Ambiguous match queue"
+        "title": "Ambiguous match queue",
+        "unnamedPerson": "Directory user",
+        "unnamedClient": "Mapped client",
+        "selectedContactFallback": "selected contact",
+        "scopedToNamedClient": "Existing contact options are limited to {{client}}.",
+        "filters": {
+          "all": "All ({{count}})",
+          "conflicts": "Ownership conflicts ({{count}})",
+          "access": "Unresolved access ({{count}})",
+          "incomplete": "Incomplete reconciliations ({{count}})",
+          "matches": "Contact matches ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Ownership conflicts ({{count}})",
+            "description": "These directory users matched more than one client rule. Existing ownership is held unchanged until rules or directory memberships are updated."
+          },
+          "unresolvedAccess": {
+            "title": "Unresolved access items ({{count}})"
+          },
+          "incomplete": {
+            "title": "Incomplete reconciliations ({{count}})",
+            "description": "Cross-boundary portal and co-managed seat actions still pending completion or requiring operator attention."
+          },
+          "ambiguousMatches": {
+            "title": "Ambiguous contact matches ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Ownership conflict",
+          "priorOwnerHeld": "Existing ownership held unchanged for {{client}}.",
+          "competingClients": "Competing clients and matched rules",
+          "correction": "Adjust the overlapping client partition rules or update this user's directory group membership or attributes, then preview and sync again. This item clears automatically once ownership is unique."
+        },
+        "legacySeats": {
+          "badge": "Legacy co-managed seat",
+          "stateActive": "Active seat",
+          "stateInvited": "Pending invitation",
+          "untouchedReason": "Left untouched because this legacy seat has no verified contact link. Entra sync never revokes seats by email address.",
+          "correction": "Review this user in co-managed IT settings and link the seat to a contact or revoke access manually if no longer entitled."
+        },
+        "portalConflicts": {
+          "badge": "Portal identity conflict",
+          "sources": {
+            "entraSync": "Entra sync",
+            "microsoftSignIn": "Microsoft sign-in"
+          },
+          "reasons": {
+            "emailConflict": "Email address is already used by another account.",
+            "oauthLinkConflict": "Microsoft sign-in identity is already linked to another account.",
+            "contactConflict": "Multiple portal accounts are linked to this contact.",
+            "roleConflict": "The configured default client portal role could not be resolved.",
+            "signInConflict": "Microsoft sign-in details do not match the linked client contact."
+          },
+          "correction": "Review the existing user account and client portal settings to resolve the account conflict, then sync again or have the user retry sign-in."
+        },
+        "retainedExclusion": {
+          "badge": "Excluded contact kept active",
+          "explanation": "This contact no longer matches the client's Entra sync scope, but remained active according to the client's exclusion policy.",
+          "correction": "Deactivate the contact manually if they should no longer be active, update the client's rules, or dismiss this notice."
+        },
+        "triggers": {
+          "transfer": "Transfer",
+          "departure": "Departure",
+          "exclusion": "Exclusion",
+          "overlap": "Ownership conflict",
+          "join": "Join",
+          "return": "Return",
+          "sameOwner": "Update"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Manual review required",
+          "statusInProgress": "In progress",
+          "statusRetrying": "Retrying",
+          "statusPending": "Pending",
+          "phaseBlock": "Block old access",
+          "phaseEnable": "Enable new access",
+          "attempts": "Attempt {{count}} of {{max}}",
+          "waitingOnBlockPhase": "Waiting for source access revocation to finish before enabling destination access.",
+          "nextActionManual": "Automatic retries are exhausted. Inspect the error, fix the underlying account or arrangement issue, and re-run sync.",
+          "nextActionAutomatic": "Reconciliation will retry automatically on the next sync pass.",
+          "effects": {
+            "portalAccess": "Client portal access reconciliation",
+            "coManagedSeat": "Co-managed seat reconciliation",
+            "pendingLinkPromotion": "Pending contact link promotion"
+          }
+        }
       },
       "settings": {
         "actions": {
@@ -1232,7 +1632,7 @@
             "link": "linking",
             "match": "matching"
           },
-          "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}",
+          "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}, skipped {{skipped}}",
           "summaryFailed": "Contacts that failed: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
@@ -1252,7 +1652,21 @@
           "tenants": "Tenants: {{processed}}/{{total}} · Success: {{success}} · Failed: {{failed}}",
           "timing": "Started {{started}} · Completed {{completed}}"
         },
-        "title": "Recent sync runs"
+        "title": "Recent sync runs",
+        "runTypes": {
+          "initial": "Initial sync",
+          "allTenants": "All tenants",
+          "singleTenant": "Single tenant",
+          "preflight": "Preflight check"
+        },
+        "statuses": {
+          "queued": "Queued",
+          "running": "Running",
+          "completed": "Completed",
+          "partial": "Partly completed",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2491,7 +2905,8 @@
           "unmappedTax": "Tax code not mapped",
           "skuConflict": "SKU conflict",
           "nameCollision": "Name already mapped",
-          "categorySkipped": "Category (not imported)"
+          "categorySkipped": "Category (not imported)",
+          "sharedItemMapping": "Shared by several services"
         },
         "result": {
           "summary": "Import complete: {{created}} created, {{updated}} updated, {{linked}} linked, {{skipped}} skipped.",
@@ -2500,6 +2915,24 @@
         "errors": {
           "previewFailed": "Failed to load the import preview.",
           "executeFailed": "The import failed."
+        },
+        "fields": {
+          "serviceName": "Name",
+          "defaultRate": "Rate",
+          "sku": "SKU",
+          "description": "Description",
+          "cost": "Cost",
+          "isActive": "Active"
+        },
+        "values": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Inventory",
+          "nonInventory": "Non-inventory",
+          "category": "Category"
         }
       },
       "taxCodes": {
@@ -2509,6 +2942,75 @@
         "pseudo": {
           "nonTaxable": "NON — non-taxable",
           "taxable": "TAX — taxable (Automated Sales Tax picks the rate)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Review and link your Alga clients to their QuickBooks counterparts. Exact matches can be accepted in bulk; fuzzy matches need individual confirmation; everything else can be linked manually or created in QuickBooks on demand."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Failed to load historical matches.",
+            "backfillFailed": "Backfill failed.",
+            "linkFailed": "Failed to link invoices."
+          },
+          "description": "Match historical QuickBooks invoices to Alga invoices by document number and total. Matched invoices are linked — not exported — so your books stay clean. Zero matches is a normal outcome if your Alga invoice numbers differ from QuickBooks.",
+          "windowStart": "History window start (optional)",
+          "load": "Load matches",
+          "reload": "Reload",
+          "confidentTitle": "Confident matches ({{count}})",
+          "linked_one": "Linked {{count}} invoice",
+          "linked_other": "Linked {{count}} invoices",
+          "linking": "Linking…",
+          "linkAll": "Link all {{count}}",
+          "noConfident": "No confident matches found. This is normal if invoice numbers differ between Alga and QuickBooks.",
+          "columns": {
+            "algaNumber": "Alga #",
+            "qboNumber": "QBO doc #",
+            "total": "Total",
+            "reason": "Reason"
+          },
+          "backfillLabel": "Backfill payment status for linked invoices (recommended)",
+          "backfilling": "Backfilling payment status…",
+          "backfillComplete_one": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} error.",
+          "backfillComplete_other": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} errors.",
+          "reviewTitle": "Needs review ({{count}}) — not auto-linked",
+          "reviewDescription": "These candidates have ambiguous matches. Review them manually in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Several QuickBooks invoices use this number",
+            "totalMismatch": "Totals do not match",
+            "customerMismatch": "Customers do not match",
+            "other": "Needs a manual check"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Failed to complete wizard.",
+          "description": "Set a go-live cutoff date. Only invoices finalized on or after this date will be automatically exported to QuickBooks. Earlier invoices remain manual-only.",
+          "startDate": "Auto-sync start date",
+          "startDateHelp": "Only invoices finalized on or after this date will auto-export.",
+          "enableAutoSync": "Enable automatic sync",
+          "enableAutoSyncHelp": "When enabled, invoices, payments, and credits sync with QuickBooks every 15 minutes starting now. Leave off to review settings first — you can turn it on any time from the QuickBooks settings panel.",
+          "complete": "Complete setup"
+        },
+        "done": {
+          "title": "Setup complete",
+          "description": "Your QuickBooks integration is configured. Customer mappings, historical invoice links, and your go-live cutoff are all set.",
+          "rerun": "Re-run wizard"
+        },
+        "steps": {
+          "customers": "Customers",
+          "history": "History",
+          "items": "Products & services",
+          "goLive": "Go-live"
+        },
+        "title": "QuickBooks reconciliation wizard",
+        "description": "Map customers, link historical invoices, and set your go-live cutoff.",
+        "entry": {
+          "title": "Run the reconciliation wizard",
+          "description": "Map customers, link historical invoices, and set your go-live cutoff before your first sync.",
+          "run": "Run setup wizard",
+          "completed": "Reconciliation wizard completed {{date}}",
+          "rerun": "Re-run reconciliation wizard"
         }
       }
     },
