@@ -223,7 +223,7 @@ async function seedVisibleTicketBoard({ tenant, table, group }: Fixture) {
 async function publishPolicy(
   fixture: Fixture,
   user: IUserWithRoles,
-  templateKey: 'own' | 'same_visibility_group' | 'selected_clients',
+  templateKey: 'own' | 'same_visibility_group' | 'selected_clients' | 'same_client' | 'client_portfolio',
   redactedFields?: string[],
   { resourceType = type, action = 'read', baseline = 'open' }: {
     resourceType?: 'ticket' | typeof type;
@@ -314,9 +314,10 @@ describe('service-request visibility across search and portal reads', () => {
   afterAll(async () => { await db?.destroy(); });
 
 
-  it('serves and writes a hidden-board public conversation without granting general portal visibility', async () => {
+  it.each(['same_client', 'client_portfolio'] as const)('serves and writes a hidden-board public conversation under %s', async (policy) => {
     const fixture = await seed();
     const { tenant, table, ids, client, contactIds, internal } = fixture;
+    await publishPolicy(fixture, viewer, policy);
     const boardId = randomUUID();
     const ticketId = randomUUID();
     const statusId = randomUUID();
@@ -371,26 +372,27 @@ describe('service-request visibility across search and portal reads', () => {
       metadata: { internalOrigin: 'nonpublic-metadata-marker' },
     });
     const tombstone = await createComment('deleted body', { deleted_at: new Date() });
-    const createDocument = async (name: string, attachment?: { commentId?: string; clientVisible?: boolean }) => {
+    const createDocument = async (name: string, attachment?: { commentId?: string; clientVisible?: boolean; owner?: string }) => {
+      const owner = attachment?.owner ?? viewer.user_id;
       const documentId = randomUUID();
       const fileId = randomUUID();
       await table('external_files').insert({
         tenant, file_id: fileId, file_name: name, original_name: name, mime_type: 'application/pdf',
-        file_size: 12, storage_path: `/fixtures/${fileId}`, uploaded_by_id: viewer.user_id,
+        file_size: 12, storage_path: `/fixtures/${fileId}`, uploaded_by_id: owner,
       });
       await table('documents').insert({
         tenant, document_id: documentId, file_id: fileId, document_name: name, mime_type: 'application/pdf',
-        file_size: 12, user_id: viewer.user_id, created_by: viewer.user_id, is_client_visible: attachment?.clientVisible ?? true,
+        file_size: 12, user_id: owner, created_by: owner, is_client_visible: attachment?.clientVisible ?? true,
       });
       await table('document_associations').insert({ tenant, document_id: documentId, entity_type: 'ticket', entity_id: ticketId });
       if (attachment) await table('ticket_comment_attachments').insert({
-        tenant, document_id: documentId, ticket_id: ticketId, created_by: viewer.user_id,
+        tenant, document_id: documentId, ticket_id: ticketId, created_by: owner,
         comment_id: attachment.commentId ?? null, state: attachment.commentId ? 'attached' : 'draft',
         expires_at: new Date(Date.now() + 86400000),
       });
       return { documentId, fileId };
     };
-    const publicFile = await createDocument('public.pdf', { commentId: parent });
+    const publicFile = await createDocument('public.pdf', { commentId: parent, owner: internal.user_id });
     const privateFile = await createDocument('private.pdf', { commentId: parent, clientVisible: false });
     const restrictedFile = await createDocument('restricted.pdf', { commentId: restricted });
     const generalFile = await createDocument('ticket-document.pdf');
@@ -453,6 +455,18 @@ describe('service-request visibility across search and portal reads', () => {
     expect(await getMyServiceRequestLinkedTicketAction(ids.direct)).toBeNull();
     const denied = await addMyServiceRequestCommentAction(ids.other, note, parent);
     expect(await addMyServiceRequestCommentAction(randomUUID(), note, parent)).toEqual(denied);
+    const commentPublicationState = () => table('comments').where({ ticket_id: ticketId }).orderBy('comment_id')
+      .select('comment_id', 'publish_state', 'comment_publication_payload', 'scheduled_publish_event_id');
+    const before = await commentPublicationState();
+    for (const empty of [[], [{ type: 'paragraph', content: [{ type: 'text', text: '  ', styles: {} }] }]]) {
+      expect(await addMyServiceRequestCommentAction(ids.viewer, JSON.stringify(empty), parent))
+        .toMatchObject({ messageKey: 'client-portal/service-requests:submissionDetail.replyEmpty' });
+    }
+    expect(await commentPublicationState()).toEqual(before);
+    expect(await table('tickets').where({ ticket_id: ticketId }).first('response_state'))
+      .toMatchObject({ response_state: 'awaiting_client' });
+    expect(await table('ticket_comment_attachments').where({ document_id: staged.documentId }).first())
+      .toMatchObject({ state: 'draft', comment_id: null });
     expect(await addMyServiceRequestCommentAction(ids.viewer, note, parent)).toBe(true);
     const reply = await table('comments').where({ ticket_id: ticketId, parent_comment_id: parent }).first();
     expect(reply).toMatchObject({

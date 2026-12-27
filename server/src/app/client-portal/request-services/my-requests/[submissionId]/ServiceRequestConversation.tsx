@@ -9,6 +9,7 @@ import { TicketDataSourceProvider } from '@alga-psa/tickets/components/ticket/Ti
 import { nativeTicketDataSource } from '@alga-psa/tickets/lib/nativeTicketDataSource';
 import { NO_TICKET_CAPABILITIES } from '@alga-psa/tickets/lib/ticketDataSource';
 import type { IDocument } from '@alga-psa/types';
+import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import type { ServiceRequestLinkedTicketPublicView } from '../../../../../lib/service-requests/clientLinkedTicket.server';
@@ -29,6 +30,7 @@ interface ServiceRequestConversationProps {
     empty: string;
     unavailable: string;
     replyFailed: string;
+    replyEmpty: string;
     refreshFailed: string;
     attachments: string;
   };
@@ -66,6 +68,10 @@ export function ServiceRequestConversation({ submissionId, initialView, labels }
   };
 
   const post = async (content: PartialBlock[], parentId?: string) => {
+    if (!hasEditorContent(content)) {
+      toast.error(labels.replyEmpty);
+      return false;
+    }
     try {
       const result = await addMyServiceRequestCommentAction(submissionId, JSON.stringify(content), parentId);
       if (result !== true) {

@@ -59,7 +59,9 @@ async function canAccessTicket(conn: Conn, tenant: string, userId: string, ticke
       if (options?.allowServiceRequestSubmissionLink !== true || !ticket.client_id ||
           ticket.client_id !== visibility.clientId) return false;
 
-      const scope = await createServiceRequestReadScope(conn, tenant, user, { contactVisibility: visibility });
+      const scope = await createServiceRequestReadScope(conn, tenant, { ...user, clientId: visibility.clientId }, {
+        contactVisibility: visibility,
+      });
       if (!scope.subject) return false;
       const submissions = await selectReadableServiceRequests(conn, scope,
         db.table('service_request_submissions as submission').where({

@@ -7,8 +7,8 @@ import type { PartialBlock } from '@blocknote/core';
 import type { ServiceRequestLinkedTicketPublicView } from '../../../../../lib/service-requests/clientLinkedTicket.server';
 import { ServiceRequestConversation } from './ServiceRequestConversation';
 
-const mocks = vi.hoisted(() => ({ add: vi.fn(), load: vi.fn(), refresh: vi.fn(), error: vi.fn() }));
-const reply: PartialBlock[] = [{ type: 'paragraph', content: 'Reply' }];
+const mocks = vi.hoisted(() => ({ add: vi.fn(), load: vi.fn(), refresh: vi.fn(), error: vi.fn(), draft: [] as PartialBlock[] }));
+const reply: PartialBlock[] = [{ type: 'file', props: { name: 'report.pdf', url: '/api/documents/download/file' } }];
 
 vi.mock('../actions', () => ({
   addMyServiceRequestCommentAction: mocks.add,
@@ -31,7 +31,7 @@ vi.mock('@alga-psa/tickets/components', () => ({
   }) => (
     <>
       {conversations.map(comment => <p key={comment.comment_id}>{comment.note}</p>)}
-      <button id="test-reply" disabled={readOnly} onClick={() => void onAddReplyComment(reply, 'parent')}>Reply</button>
+      <button id="test-reply" disabled={readOnly} onClick={() => void onAddReplyComment(mocks.draft, 'parent')}>Reply</button>
     </>
   ),
 }));
@@ -55,11 +55,18 @@ it('posts by submission id and reloads served comments and attachments', async (
   });
   render(<ServiceRequestConversation submissionId="submission" initialView={view} labels={{
     heading: 'Conversation', empty: 'No updates yet.', unavailable: 'Unavailable', replyFailed: 'Could not post',
-    refreshFailed: 'Could not refresh', attachments: 'Attachments',
+    refreshFailed: 'Could not refresh', replyEmpty: 'Enter a reply.', attachments: 'Attachments',
   }} />);
 
   const button = screen.getByRole('button', { name: 'Reply' });
   await waitFor(() => expect(button).toBeEnabled());
+  for (const draft of [[], [{ type: 'paragraph', content: [{ type: 'text', text: '  ', styles: {} }] }]] as PartialBlock[][]) {
+    mocks.draft = draft;
+    fireEvent.click(button);
+    expect(mocks.error).toHaveBeenLastCalledWith('Enter a reply.');
+    expect(mocks.add).not.toHaveBeenCalled();
+  }
+  mocks.draft = reply;
   fireEvent.click(button);
   await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('Unavailable'));
   expect(mocks.load).not.toHaveBeenCalled();

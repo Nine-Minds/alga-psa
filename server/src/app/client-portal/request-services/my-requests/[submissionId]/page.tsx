@@ -167,6 +167,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
             empty: t('submissionDetail.conversationEmpty'),
             unavailable: t('submissionDetail.conversationUnavailable'),
             replyFailed: t('submissionDetail.replyFailed'),
+            replyEmpty: t('submissionDetail.replyEmpty'),
             refreshFailed: t('submissionDetail.refreshFailed'),
             attachments: t('submissionDetail.conversationAttachments'),
           }}

@@ -5,6 +5,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import { writeClientTicketComment } from '@alga-psa/client-portal/lib/clientTicketCommentWriter.server';
+import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isUuidShaped } from '@alga-psa/validation';
 import {
@@ -65,6 +66,16 @@ export const getMyServiceRequestLinkedTicketAction = withAuth(async (
   }
 });
 
+function hasSerializedReplyContent(content: unknown): boolean {
+  if (typeof content !== 'string') return false;
+  try {
+    const blocks: unknown = JSON.parse(content);
+    return Array.isArray(blocks) && hasEditorContent(blocks);
+  } catch {
+    return false;
+  }
+}
+
 export const addMyServiceRequestCommentAction = withAuth(async (
   user: IUserWithRoles,
   { tenant }: AuthContext,
@@ -78,7 +89,7 @@ export const addMyServiceRequestCommentAction = withAuth(async (
   );
   if (!isClientUserType(user.user_type) || !isUuidShaped(submissionId)) return unavailable();
   if (parentCommentId !== undefined && !isUuidShaped(parentCommentId)) return unavailable();
-  if (typeof content !== 'string' || !content.trim()) {
+  if (!hasSerializedReplyContent(content)) {
     return actionError('Enter a reply.', 'client-portal/service-requests:submissionDetail.replyEmpty');
   }
 
