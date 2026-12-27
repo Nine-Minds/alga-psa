@@ -2929,6 +2929,16 @@ export const WORKSPACE_MAPPING = {
     description: 'description',
     metadata: 'metadata',
   } },
+  // What the export reads. An import does not write these columns: it keeps the entry as history (`apply/auditHistory.ts`).
+  audit_entries: { table: 'audit_logs', key: 'audit_id', columns: {
+    occurred_at: 'timestamp',
+    operation: 'operation',
+    record_type: 'table_name',
+    record_source_id: 'record_id',
+    actor_source_id: 'user_id',
+    changes: 'changed_data',
+    details: 'details',
+  } },
 } as const satisfies Record<AmpWorkspaceEntity, { table: string; key: string; identity?: readonly string[]; columns: Record<string, string> }>;
 
 /** The same for the fields 2.10 added to core records, whose older fields `AmpExportService` and `applyQuietCore` write by hand. */

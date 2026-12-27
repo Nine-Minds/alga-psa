@@ -7,6 +7,7 @@ import {
   AMP_210_COLUMNS,
   AMP_211_COLUMNS,
   AMP_212_COLUMNS,
+  AMP_213_COLUMNS,
   AMP_28_COLUMNS,
   AMP_29_COLUMNS,
   AMP_ADDITIVE_COLUMNS,
@@ -27,6 +28,7 @@ import {
   tablesRequiringAmp210,
   tablesRequiringAmp211,
   tablesRequiringAmp212,
+  tablesRequiringAmp213,
   workspaceFields,
   type AmpEntityType,
   type AmpPackageRows,
@@ -186,8 +188,8 @@ describe('the origin of a stock movement', () => {
 });
 
 describe('format version after the marketplace pricing addition', () => {
-  it('writes 2.12.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.12.0');
+  it('writes 2.13.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.13.0');
   });
 
   it('keeps what each minor introduced apart', () => {
@@ -203,13 +205,15 @@ describe('format version after the marketplace pricing addition', () => {
     expect(tablesRequiringAmp211('2.11.0')).toEqual([]);
     expect(tablesRequiringAmp212('2.11.0')).toHaveLength(14);
     expect(tablesRequiringAmp212('2.12.0')).toEqual([]);
+    expect(tablesRequiringAmp213('2.12.0')).toEqual(['audit_entries']);
+    expect(tablesRequiringAmp213('2.13.0')).toEqual([]);
     // Only these may be missing from an installation that imports them.
     expect(AMP_OPTIONAL_DOMAIN_TABLES).toEqual(tablesRequiringAmp212('2.11.0'));
-    // Tags and invoice fields of a workspace are its own, but they are not billing.
+    // The audit log, tags and invoice fields of a workspace are its own, but they are not billing.
     expect(AMP_BILLING_TABLES.filter(table => (AMP_TENANT_OWNER_TABLES as readonly string[]).includes(table))).toEqual([]);
-    expect(AMP_TENANT_OWNER_TABLES).toEqual(tablesRequiringAmp210('2.9.0'));
+    expect(AMP_TENANT_OWNER_TABLES).toEqual([...tablesRequiringAmp210('2.9.0'), ...tablesRequiringAmp213('2.12.0')]);
     expect(AMP_BILLING_TABLES).toEqual([...tablesRequiringAmp27('2.6.0'), ...tablesRequiringAmp28('2.7.0'), ...tablesRequiringAmp29('2.8.0'), ...tablesRequiringAmp211('2.10.0'), ...tablesRequiringAmp212('2.11.0')]);
-    for (const [table, columns] of [...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS)]) {
+    for (const [table, columns] of [...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS), ...Object.entries(AMP_213_COLUMNS)]) {
       expect(AMP_ADDITIVE_COLUMNS[table], table).toEqual(expect.arrayContaining([...columns]));
     }
   });
@@ -228,7 +232,8 @@ describe('format version after the marketplace pricing addition', () => {
     expect(isSupportedFormatVersion('2.10.0')).toBe(true);
     expect(isSupportedFormatVersion('2.11.0')).toBe(true);
     expect(isSupportedFormatVersion('2.12.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.13.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.13.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.14.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

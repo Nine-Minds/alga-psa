@@ -4295,5 +4295,24 @@
       "description": "description example",
       "metadata": "{}"
     }
+  ],
+  "audit_entries": [
+    {
+      "package_record_id": "audit_entries-example",
+      "source_record_id": "source-audit_entries",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "occurred_at": "2026-11-01T00:00:00Z",
+      "operation": "operation example",
+      "record_type": "record_type example",
+      "record_source_id": "record_source_id example",
+      "record_entity": "people",
+      "record_package_record_id": "people-example",
+      "actor_package_record_id": "people-example",
+      "actor_source_id": "actor_source_id example",
+      "actor_name": "actor_name example",
+      "changes": "{}",
+      "details": "{}"
+    }
   ]
 }

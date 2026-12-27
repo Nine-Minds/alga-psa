@@ -3086,6 +3086,23 @@ export const AMP_WORKSPACE_FIELDS = {
     description: { kind: 'text' },
     metadata: { kind: 'json', required: true },
   },
+  /** What happened, who did it and to which record. The record and the person may be gone, so their original identities stand on their own. */
+  audit_entries: {
+    occurred_at: { kind: 'timestamp', required: true },
+    operation: { kind: 'text', required: true },
+    /** The kind of record as the source system wrote it, and the format's own record type when there is one. */
+    record_type: { kind: 'text', required: true },
+    record_source_id: { kind: 'text' },
+    record_entity: { kind: 'text' },
+    /** Set only when the record is in the package, as a record of `record_entity`. */
+    record_package_record_id: { kind: 'text' },
+    actor_package_record_id: { kind: 'reference', target: 'people' },
+    actor_source_id: { kind: 'text' },
+    /** The name at export time. Empty when the person is gone. */
+    actor_name: { kind: 'text' },
+    changes: { kind: 'json' },
+    details: { kind: 'json' },
+  },
 } as const satisfies Record<string, Record<string, WorkspaceField>>;
 export type AmpWorkspaceEntity = keyof typeof AMP_WORKSPACE_FIELDS;
 export const AMP_WORKSPACE_TABLES = Object.keys(AMP_WORKSPACE_FIELDS) as AmpWorkspaceEntity[];
@@ -3433,6 +3450,9 @@ export const AMP_212_TABLES: readonly AmpWorkspaceEntity[] = [
   'marketplace_renewal_rules',
 ];
 
+/** The audit log of recorded changes, whole in 2.13. */
+export const AMP_213_TABLES: readonly AmpWorkspaceEntity[] = ['audit_entries'];
+
 /** Record types not every installation has. A package without rows of one says nothing about it, and one with rows can still be imported without them. */
 export const AMP_OPTIONAL_DOMAIN_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_212_TABLES];
 
@@ -3447,7 +3467,7 @@ export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_27_TABL
  * Tables only a tenant's own export carries although they hold no money: the co-managed
  * package keeps the content it always had.
  */
-export const AMP_TENANT_OWNER_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_210_TABLES];
+export const AMP_TENANT_OWNER_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_210_TABLES, ...AMP_213_TABLES];
 
 /** Entity columns holding integer minor units, keyed by entity. */
 export function moneyFields(entity: string): string[] {

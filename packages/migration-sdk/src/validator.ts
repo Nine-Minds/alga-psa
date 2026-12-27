@@ -32,6 +32,7 @@ import {
   tablesRequiringAmp210,
   tablesRequiringAmp211,
   tablesRequiringAmp212,
+  tablesRequiringAmp213,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -299,6 +300,7 @@ export function validateAmpPackage(
             ['2.10.0', 'AMP_210_REQUIRED', tablesRequiringAmp210(manifest.format_version)],
             ['2.11.0', 'AMP_211_REQUIRED', tablesRequiringAmp211(manifest.format_version)],
             ['2.12.0', 'AMP_212_REQUIRED', tablesRequiringAmp212(manifest.format_version)],
+            ['2.13.0', 'AMP_213_REQUIRED', tablesRequiringAmp213(manifest.format_version)],
           ] as const) {
             for (const table of tables) {
               if (presentTables.includes(table)) diagnostics.push({
@@ -433,6 +435,10 @@ export function validateAmpPackage(
       const named = columns[String(row[kindColumn])];
       const other = Object.values(columns).find(column => column !== named && row[column] != null);
       if (other) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `"${other}" does not belong to a record whose "${kindColumn}" is "${String(row[kindColumn])}".`, table, recordId: String(row.package_record_id), field: other });
+    }
+    for (const row of entityRows.audit_entries ?? []) {
+      if (row.record_package_record_id == null) continue;
+      if (!idsByTable[row.record_entity as AmpEntityType]?.has(String(row.record_package_record_id))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'The record of an audit entry does not resolve to an included entity.', table: 'audit_entries', recordId: String(row.package_record_id), field: 'record_package_record_id' });
     }
     const attachmentRows = { [Symbol.iterator]: () => presentTables.includes('attachments') ? reader.readRows('attachments') : [][Symbol.iterator]() };
     const attachmentIndex = new Map<string, number>();
