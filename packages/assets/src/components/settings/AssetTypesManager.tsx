@@ -307,15 +307,15 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      minWidth: '200px',
+      minWidth: '240px',
       render: (value: string, record: AssetTypeRegistryEntry) => {
         const IconComponent = record.icon ? getIconComponent(record.icon) : null;
         return (
           <div className="flex items-center gap-2">
-            {IconComponent && <IconComponent className="h-4 w-4 text-gray-600" />}
-            <span className="text-gray-700">{value}</span>
+            {IconComponent && <IconComponent className="h-4 w-4 shrink-0 text-gray-600" />}
+            <span className="min-w-0 truncate text-gray-700">{value}</span>
             {record.is_builtin && (
-              <Badge variant="primary">
+              <Badge variant="primary" className="shrink-0">
                 {t('settings.assetTypes.table.builtin', { defaultValue: 'Built-in' })}
               </Badge>
             )}
