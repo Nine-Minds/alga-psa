@@ -4,9 +4,10 @@ import { withAuth } from '@alga-psa/auth';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import {
   ConversationError, createConversation, getConversation, getConversationKind, INTERNAL_CONVERSATION_KIND,
-  isConversationError, isTicketConversationsOpen, listConversations, resolveConversationAccess,
+  isConversationError, isTicketConversationsOpen, listConversations, publishConversationMessage, resolveConversationAccess,
   type Conversation, type ConversationAudience, type ConversationErrorCode, type ConversationOwnerRef,
-  type CreateConversationInput,
+  type ConversationMessagePublication, type CreateConversationInput, type PostConversationMessageInput,
+  type ReplyToConversationMessageInput,
 } from '@alga-psa/conversations/server';
 import '../lib/conversations/registerTicketConversationAccess';
 import { hasLiveTicketSeatArrangement } from '../lib/conversations/seatEligibility';
@@ -18,6 +19,36 @@ export type CreateTicketConversationInput = Omit<CreateConversationInput, 'kind'
 export type CreateTicketConversationResult =
   | { ok: true; conversation: Conversation }
   | { ok: false; code: ConversationErrorCode };
+
+export type TicketConversationPublicationResult =
+  | { ok: true; publication: ConversationMessagePublication }
+  | { ok: false; code: ConversationErrorCode };
+
+async function publishTicketConversationMessage(
+  tenant: string, userId: string, ticketId: string, conversationId: string,
+  input: PostConversationMessageInput, parentCommentId: string | null,
+): Promise<TicketConversationPublicationResult> {
+  try {
+    const db = await getConnection(tenant);
+    const publication = await publishConversationMessage(
+      db, { tenant, userId }, ticketOwner(tenant, ticketId), conversationId, input, parentCommentId,
+    );
+    return { ok: true, publication };
+  } catch (error) {
+    if (isConversationError(error)) return { ok: false, code: error.code };
+    throw error;
+  }
+}
+
+export const postTicketConversationMessage = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, input: PostConversationMessageInput,
+): Promise<TicketConversationPublicationResult> =>
+  publishTicketConversationMessage(tenant, user.user_id, ticketId, conversationId, input, null));
+
+export const replyToTicketConversationMessage = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, input: ReplyToConversationMessageInput,
+): Promise<TicketConversationPublicationResult> =>
+  publishTicketConversationMessage(tenant, user.user_id, ticketId, conversationId, input, input?.parentCommentId ?? ''));
 
 export interface TicketConversationMessage {
   comment_id: string;

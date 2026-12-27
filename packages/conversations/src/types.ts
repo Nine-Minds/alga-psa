@@ -66,9 +66,26 @@ export interface CreateConversationInput {
   kindInput?: unknown;
 }
 
+export interface PostConversationMessageInput {
+  /** Plain text or the serialized rich-text document used by ticket comments. */
+  content: string;
+  /** Caller-supplied idempotency key, unique per tenant for message publication. */
+  operationId: string;
+}
+
+export interface ReplyToConversationMessageInput extends PostConversationMessageInput {
+  parentCommentId: string;
+}
+
+export interface ConversationMessagePublication {
+  commentId: string;
+  threadId: string;
+}
+
 export const CONVERSATION_ERROR_CODES = [
   'CONVERSATION_UNAVAILABLE', 'INVALID_CONVERSATION', 'CONVERSATION_NOT_FOUND', 'CONVERSATION_FORBIDDEN',
   'CONVERSATION_NOT_SUPPORTED', 'CONVERSATION_KIND_UNAVAILABLE', 'CONVERSATION_AUDIENCE_NOT_ALLOWED',
-  'CONVERSATION_OPERATION_CONFLICT',
+  'CONVERSATION_OPERATION_CONFLICT', 'INVALID_CONVERSATION_MESSAGE', 'CONVERSATION_PARENT_NOT_FOUND',
+  'CONVERSATION_MENTION_NOT_ALLOWED',
 ] as const;
 export type ConversationErrorCode = (typeof CONVERSATION_ERROR_CODES)[number];

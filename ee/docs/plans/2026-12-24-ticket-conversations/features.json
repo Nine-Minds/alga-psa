@@ -147,7 +147,7 @@
     "id": "F017",
     "area": "Internal",
     "description": "A technician can post and reply in an internal conversation without emailing anyone outside",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -156,7 +156,7 @@
     "id": "F018",
     "area": "Internal",
     "description": "Posting in a named conversation leaves response state, SLA, ticket status and bundles unchanged",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
