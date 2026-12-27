@@ -3681,7 +3681,7 @@
           "devices": "Urządzenia",
           "devicesDescription": "Synchronizuj urządzenia Datto jako zasoby Alga dla lokalizacji z włączoną automatyczną synchronizacją.",
           "alerts": "Alerty",
-          "alertsDescription": "Alerty są odpytywane zgodnie z harmonogramem skonfigurowanym poniżej w sekcji Automatyzacja alertów. Użyj „Synchronizuj alerty”, aby pobrać otwarte alerty teraz.",
+          "alertsDescription": "Alerty są odpytywane zgodnie z harmonogramem skonfigurowanym poniżej w sekcji „Odpytywanie o alerty”. Użyj „Synchronizuj alerty”, aby pobrać otwarte alerty teraz.",
           "webhooks": "Webhook (opcjonalna szybka ścieżka)",
           "webhooksDescription": "Odpytywanie jest ścieżką gwarantowaną. Aby otrzymywać alerty w ciągu kilku sekund, dodaj akcję odpowiedzi webhooka do polityk monitorowania Datto, używając poniższego URL, niestandardowego nagłówka i szablonu treści.",
           "assetActions": "Akcje na zasobach",

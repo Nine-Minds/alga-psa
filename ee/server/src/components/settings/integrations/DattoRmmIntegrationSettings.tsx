@@ -1188,7 +1188,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
 
       <SettingsSection
         title={t('integrations.rmm.datto.sections.alerts', { defaultValue: 'Alerts' })}
-        description={t('integrations.rmm.datto.sections.alertsDescription', { defaultValue: 'Alerts are polled on the schedule configured under Alert automation below. Use Sync alerts to pull open alerts now.' })}
+        description={t('integrations.rmm.datto.sections.alertsDescription', { defaultValue: 'Alerts are polled on the schedule configured under Alert polling below. Use Sync alerts to pull open alerts now.' })}
       >
         <SettingsRow>
           <Button

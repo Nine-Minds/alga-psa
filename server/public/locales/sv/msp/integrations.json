@@ -3692,7 +3692,7 @@
           "devices": "Enheter",
           "devicesDescription": "Synkronisera Datto-enheter till Alga-tillgångar för platser där automatisk synkronisering är aktiverad.",
           "alerts": "Larm",
-          "alertsDescription": "Larm hämtas enligt det schema som anges under Automatisering av larm nedan. Använd ”Synkronisera larm” för att hämta öppna larm direkt.",
+          "alertsDescription": "Larm hämtas enligt det schema som anges under ”Larmavfrågning” nedan. Använd ”Synkronisera larm” för att hämta öppna larm direkt.",
           "webhooks": "Webhook (valfri snabbväg)",
           "webhooksDescription": "Regelbunden hämtning är den garanterade vägen. För att få larm inom några sekunder lägger du till en webhook-svarsåtgärd i dina Datto-övervakningspolicyer med URL:en, det anpassade HTTP-huvudet och brödtextmallen nedan.",
           "assetActions": "Tillgångsåtgärder",

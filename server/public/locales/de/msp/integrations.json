@@ -3669,7 +3669,7 @@
           "devices": "Geräte",
           "devicesDescription": "Datto-Geräte in Alga-Assets für Standorte mit aktivierter automatischer Synchronisation synchronisieren.",
           "alerts": "Alarme",
-          "alertsDescription": "Alarme werden gemäß dem unten unter Alarmautomatisierung konfigurierten Zeitplan abgerufen. Mit „Alarme synchronisieren“ rufen Sie offene Alarme sofort ab.",
+          "alertsDescription": "Alarme werden gemäß dem unten unter „Alarmabfrage“ konfigurierten Zeitplan abgerufen. Mit „Alarme synchronisieren“ rufen Sie offene Alarme sofort ab.",
           "webhooks": "Webhook (optionaler Schnellpfad)",
           "webhooksDescription": "Das Abrufen per Polling ist der garantierte Weg. Damit Alarme innerhalb von Sekunden ankommen, fügen Sie Ihren Datto-Monitor-Richtlinien eine Webhook-Antwortaktion mit der URL, dem benutzerdefinierten Header und der Body-Vorlage unten hinzu.",
           "assetActions": "Asset-Aktionen",

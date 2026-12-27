@@ -3692,7 +3692,7 @@
           "devices": "Toestelle",
           "devicesDescription": "Sinchroniseer Datto-toestelle met Alga-bates vir vestigings waar outomatiese sinchronisasie aan is.",
           "alerts": "Waarskuwings",
-          "alertsDescription": "Waarskuwings word volgens die skedule onder “Waarskuwingsoutomatisering” hier onder nagegaan. Kies “Sinchroniseer waarskuwings” om oop waarskuwings nou te gaan haal.",
+          "alertsDescription": "Waarskuwings word volgens die skedule onder “Navrae oor waarskuwings” hier onder nagegaan. Kies “Sinchroniseer waarskuwings” om oop waarskuwings nou te gaan haal.",
           "webhooks": "Webhook (opsionele vinnige roete)",
           "webhooksDescription": "Alga doen altyd periodieke navrae om waarskuwings op te spoor. Voeg ’n webhook-antwoordaksie by u Datto-moniteringsbeleide om waarskuwings binne sekondes te ontvang. Gebruik die URL, pasgemaakte kopveld en sjabloon vir boodskapinhoud hier onder.",
           "assetActions": "Bate-aksies",

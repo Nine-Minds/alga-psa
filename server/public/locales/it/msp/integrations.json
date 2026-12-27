@@ -3669,7 +3669,7 @@
           "devices": "Dispositivi",
           "devicesDescription": "Sincronizza i dispositivi Datto come asset Alga per i siti con la sincronizzazione automatica attiva.",
           "alerts": "Avvisi",
-          "alertsDescription": "Gli avvisi vengono recuperati secondo la pianificazione configurata in Automazione degli avvisi, più in basso. Usa «Sincronizza avvisi» per recuperare subito gli avvisi aperti.",
+          "alertsDescription": "Gli avvisi vengono recuperati secondo la pianificazione configurata in «Polling degli avvisi», più in basso. Usa «Sincronizza avvisi» per recuperare subito gli avvisi aperti.",
           "webhooks": "Webhook (percorso rapido opzionale)",
           "webhooksDescription": "Il polling è il percorso garantito. Per ricevere gli avvisi in pochi secondi, aggiungi un’azione di risposta webhook alle policy di monitoraggio Datto usando l’URL, l’intestazione personalizzata e il modello del corpo qui sotto.",
           "assetActions": "Azioni sugli asset",

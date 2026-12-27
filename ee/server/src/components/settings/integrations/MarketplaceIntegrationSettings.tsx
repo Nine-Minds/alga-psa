@@ -1209,7 +1209,9 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 ? t('integrations.marketplace.badges.stale', { defaultValue: 'Stale' })
                 : t('integrations.marketplace.badges.fresh', { defaultValue: 'Fresh' })}
             </>
-          ) : undefined}
+          ) : t('integrations.marketplace.inspection.description', {
+            defaultValue: 'What one source read, run by run: its staged pages, rejected rows and observations, and the contracts it affects.',
+          })}
           actions={(
             <Button
               id="marketplace-close-inspection-button"

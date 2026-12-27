@@ -3692,7 +3692,7 @@
           "devices": "Dispositivos",
           "devicesDescription": "Sincronize os dispositivos do Datto em ativos do Alga para os sites com sincronização automática ativada.",
           "alerts": "Alertas",
-          "alertsDescription": "Os alertas são consultados no cronograma configurado em Automação de alertas, abaixo. Use \"Sincronizar alertas\" para buscar agora os alertas abertos.",
+          "alertsDescription": "Os alertas são consultados no cronograma configurado em \"Consulta de alertas\", abaixo. Use \"Sincronizar alertas\" para buscar agora os alertas abertos.",
           "webhooks": "Webhook (via rápida opcional)",
           "webhooksDescription": "A consulta periódica é o caminho garantido. Para receber alertas em segundos, adicione uma ação de resposta de webhook às políticas de monitoramento do Datto usando a URL, o cabeçalho personalizado e o modelo do corpo abaixo.",
           "assetActions": "Ações de ativos",
