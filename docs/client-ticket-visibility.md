@@ -73,6 +73,23 @@ Sharing never overrides boards. A member who is limited to other boards, or a ti
 
 Everyone who can open the ticket sees the group's name on it. Contacts who are in a group can filter their ticket list by **Shared with my groups**. Members who already see all of the client's tickets see the same tickets as before.
 
+Members are also emailed about the ticket. Every active member with an email address gets the emails the requester gets, addressed to them, in their own language and with their own reply address:
+
+- the ticket is created, updated or closed;
+- a team or the first technician is assigned;
+- your team posts a public reply, including the files attached to it.
+
+The rest follows the requester's emails too:
+
+- **Don't notify the customer** silences members as well. So does switching off a client email in the notification settings.
+- Internal notes and replies written by the client side are not sent to members. Neither is a change of the contact group itself.
+- Someone who is also the requester, a watcher or copied on the reply gets one email, not two.
+- A member who answers by email adds a comment to the ticket as themselves.
+- On bundled tickets, each bundled ticket's own group is emailed about that ticket.
+- A member who cannot open the ticket in the portal, for example because of a board limit, is still emailed.
+
+The ticket's activity history shows each round: which group was notified and how many members were reached. If no active member has an email address, it says that nobody was notified.
+
 The restriction applies to ticket lists, details, documents, dashboard totals and activity, and API access. A direct ticket link does not grant access. Comments and status changes require access to the ticket.
 
 ## Devices
