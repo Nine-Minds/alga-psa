@@ -39,6 +39,13 @@ export async function deleteEntityWithValidation(
 
     await performDelete(trx, tenant);
 
+    if (config.ownedExternalMappingTypes?.length) {
+      await trx('tenant_external_entity_mappings')
+        .where({ tenant, alga_entity_id: entityId })
+        .whereIn('alga_entity_type', config.ownedExternalMappingTypes)
+        .del();
+    }
+
     return { ...validation, deleted: true };
   });
 }

@@ -404,15 +404,12 @@ export const updateServiceAsync = withAuth(async (
 });
 
 export const deleteServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   serviceId: string
 ): Promise<void> => {
   const { knex } = await createTenantKnex();
-
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await deleteService(trx, tenant, serviceId);
-  });
+  await deleteService(knex, tenant, serviceId, user.user_id);
 });
 
 export const getInvoiceTemplatesAsync = withAuth(async (

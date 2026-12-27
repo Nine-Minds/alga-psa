@@ -59,6 +59,7 @@ export type EntityDeletionConfig = {
   supportsInactive?: boolean;
   supportsArchive?: boolean;
   tagEntityType?: string;
+  ownedExternalMappingTypes?: readonly string[];
   /**
    * Runs in the delete transaction after validation passes and before the entity is deleted.
    * Returns a refusal to stop the deletion.

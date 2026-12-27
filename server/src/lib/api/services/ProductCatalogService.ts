@@ -10,7 +10,7 @@ import {
 } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { isServiceCatalogPricingError } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
-import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
+import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import { ListOptions } from '../controllers/types';
 import { publishServiceCatalogSearchEvent } from './ServiceCatalogService';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -305,12 +305,15 @@ export class ProductCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
 
-    await withTransaction(knex, async (trx) => {
-      await tenantDb(trx, tenant).table('service_catalog')
-        .where('service_id', id)
-        .delete();
-      await detachProductDocuments(trx, tenant, id);
-    });
+    const result = await deleteServiceWithValidation(knex, tenant, id, context.userId, 'product');
+    if (result.code === 'NOT_FOUND') {
+      throw new NotFoundError('Product not found');
+    }
+    if (!result.deleted) {
+      throw new ConflictError(result.message ?? 'Cannot delete product', {
+        dependencies: result.dependencies.filter((dependency) => dependency.blocking !== false),
+      });
+    }
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, id, {
       userId: context.userId,

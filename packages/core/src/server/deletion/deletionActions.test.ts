@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('../../config/deletion', () => ({
+vi.mock('../../config/deletion/index', () => ({
   getDeletionConfig: vi.fn()
 }));
 
@@ -8,7 +8,7 @@ vi.mock('./deletionValidation', () => ({
   validateDeletion: vi.fn()
 }));
 
-import { getDeletionConfig } from '../../config/deletion';
+import { getDeletionConfig } from '../../config/deletion/index';
 import { releaseClientMemberships } from '../../config/deletion/clientDeletionGuard';
 import { validateDeletion } from './deletionValidation';
 import { deleteEntityWithValidation, validateBulkDeletion } from './deletionActions';
@@ -16,12 +16,18 @@ import { deleteEntityWithValidation, validateBulkDeletion } from './deletionActi
 const lockClient = vi.fn();
 const readDefault = vi.fn();
 const deleteMembership = vi.fn();
+const deleteMappings = vi.fn();
 const fakeTrx = (table: string) => ({
   where: (key: Record<string, unknown>) => {
     if (table === 'clients') return { forUpdate: () => ({ first: () => lockClient(key) }) };
     if (table === 'tenant_companies') return {
       first: () => readDefault(key),
       delete: () => deleteMembership(key),
+    };
+    if (table === 'tenant_external_entity_mappings') return {
+      whereIn: (column: string, types: readonly string[]) => ({
+        del: () => deleteMappings(key, column, types),
+      }),
     };
     throw new Error(`Unexpected table ${table}`);
   },
@@ -42,6 +48,7 @@ beforeEach(() => {
   (getDeletionConfig as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
     entityType: 'client',
     beforeDelete: releaseClientMemberships,
+    ownedExternalMappingTypes: ['client'],
     dependencies: []
   });
 });
@@ -62,6 +69,10 @@ describe('deleteEntityWithValidation', () => {
     expect(readDefault).toHaveBeenCalledBefore(deleteMembership);
     expect(deleteMembership).toHaveBeenCalledBefore(performDelete);
     expect(performDelete).toHaveBeenCalledWith(fakeTrx, 'tenant-1');
+    expect(deleteMappings).toHaveBeenCalledWith(
+      { tenant: 'tenant-1', alga_entity_id: 'client-1' }, 'alga_entity_type', ['client']
+    );
+    expect(performDelete).toHaveBeenCalledBefore(deleteMappings);
   });
 
   it('refuses a default assigned after preflight without deleting the membership', async () => {
