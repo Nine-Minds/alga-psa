@@ -665,7 +665,6 @@ function EmailTemplatesContent() {
           'Your edits to this template will be replaced by the standard template in your brand. This cannot be undone.'
         )}
         confirmLabel={t('notifications.emailTemplatesUi.actions.resetToStandard', 'Reset to standard')}
-        cancelLabel={t('notifications.emailTemplatesUi.actions.cancel', 'Cancel')}
       />
 
       <DataTable

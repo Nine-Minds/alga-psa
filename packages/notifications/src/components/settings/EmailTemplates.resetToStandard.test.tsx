@@ -81,7 +81,8 @@ describe('Reset to standard', () => {
     await openResetDialog();
     expect(actions.applyEmailBrandingAction).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // The dialog's own cancel label comes from common (t('actions.cancel')); the i18n mock returns the key.
+    fireEvent.click(document.getElementById('confirm-reset-to-standard-close')!);
 
     await waitFor(() => expect(screen.queryByText(/will be replaced by the standard template/)).toBeNull());
     expect(actions.applyEmailBrandingAction).not.toHaveBeenCalled();
