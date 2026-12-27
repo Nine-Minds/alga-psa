@@ -116,7 +116,11 @@ export abstract class ApiBaseController {
   /**
    * Check permissions
    */
-  protected async checkPermission(req: AuthenticatedApiRequest, action: string): Promise<void> {
+  protected async checkPermission(
+    req: AuthenticatedApiRequest,
+    action: string,
+    resource = this.options.permissionResource ?? this.options.resource,
+  ): Promise<void> {
     if (!req.context.user) {
       throw new UnauthorizedError('User context required');
     }
@@ -124,10 +128,9 @@ export abstract class ApiBaseController {
     // Get a connection within the current tenant context
     const knex = await getConnection(req.context.tenant);
     
-    const permissionResource = this.options.permissionResource ?? this.options.resource;
-    const hasAccess = await hasApiContextPermission(req.context, permissionResource, action, knex);
+    const hasAccess = await hasApiContextPermission(req.context, resource, action, knex);
     if (!hasAccess) {
-      throw new ForbiddenError(`Permission denied: Cannot ${action} ${this.options.resource}`);
+      throw new ForbiddenError(`Permission denied: Cannot ${action} ${resource}`);
     }
   }
 

@@ -1,7 +1,9 @@
 'use server'
 
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { deleteContactAs, updateContactAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { checkClientPortalContactAvailability } from '@alga-psa/db';
-import { queueContactUpdated } from '../../lib/contactEvents';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 import type {
@@ -13,9 +15,7 @@ import type {
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { unparseCSV } from '@alga-psa/core';
-import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getContactAvatarUrlsBatchAsync } from '../../lib/documentsHelpers';
-import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import {
   assertMspOrClientPortalOwnClientPermission,
   assertMspPermission,
@@ -25,15 +25,8 @@ import {
 } from '../../lib/authHelpers';
 import type { IBoard } from '@alga-psa/types';
 import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
-import { removeInvoiceCopyRecipientsForContact } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
-import { assertContactIsNotSharedMailbox, deleteContactCascade, ContactModel, CreateContactInput } from '@alga-psa/shared/models/contactModel';
+import { assertContactIsNotSharedMailbox, ContactModel, CreateContactInput } from '@alga-psa/shared/models/contactModel';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
-import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import {
-  buildContactArchivedPayload,
-  buildContactCreatedPayload,
-  buildContactUpdatedPayload,
-} from '@alga-psa/workflow-streams';
 import {
   formatContactCsvAdditionalEmailAddresses,
   formatContactCsvPrimaryEmailType,
@@ -57,7 +50,6 @@ import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAut
 import { attachContactLocations } from '../../lib/contactLocations';
 import {
   getContactLocationCount as readContactLocationCount,
-  getContactLocations,
   isContactLocationClientMismatch,
   replaceContactLocations,
 } from '../../models/contactLocation';
@@ -122,11 +114,6 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
-function maybeUserActor(user: any) {
-  const userId = user?.user_id;
-  if (typeof userId !== 'string' || !userId) return undefined;
-  return { actorType: 'USER' as const, actorUserId: userId };
-}
 
 type ContactActionInput = Omit<Partial<IContact>, 'phone_numbers' | 'additional_email_addresses' | 'locations'> & {
   /** Omitted leaves the location links unchanged; [] removes them all. */
@@ -387,56 +374,12 @@ export const deleteContact = withAuth(async (
 
     await assertMspPermission(user, 'contact', 'delete', `Permission denied: ${await contactText('errors.contact.permissions.deleteContacts')}`, db);
 
-    const contact = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ contact_name_id: contactId })
-        .first();
-    });
-
-    if (!contact) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'NOT_FOUND',
-        message: await contactText('errors.contact.deleteMissing'),
-        dependencies: [],
-        alternatives: []
-      };
-    }
-
-    const result = await deleteEntityWithValidation('contact', contactId, db, tenant, async (trx, tenantId) => {
-      const deleted = await deleteContactCascade(trx, tenantId, contactId, {
-        deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),
-      });
-
-      if (!deleted || deleted === 0) {
-        throw new Error(await contactText('errors.contact.deleteRecordFailed'));
-      }
-    });
+    const result = await withTransaction(db, (trx) => deleteContactAs(trx, { tenant, user, contactId }));
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {
       acc[dependency.type] = dependency.count;
       return acc;
     }, {});
-
-    if (result.deleted) {
-      const occurredAt = new Date().toISOString();
-      await publishNonCatalogWorkflowEvent({
-        eventType: 'CONTACT_DELETED',
-        payload: {
-          contactId,
-          clientId: typeof contact.client_id === 'string' ? contact.client_id : undefined,
-          deletedByUserId: user.user_id,
-          deletedAt: occurredAt,
-        },
-        ctx: {
-          tenantId: tenant,
-          occurredAt,
-          actor: maybeUserActor(user),
-        },
-        idempotencyKey: `contact_deleted:${contactId}:${occurredAt}`,
-      });
-    }
 
     return {
       ...result,
@@ -445,6 +388,12 @@ export const deleteContact = withAuth(async (
       counts,
     };
   } catch (err) {
+    if (err instanceof RecordMutationNotFoundError) {
+      return {
+        success: false, canDelete: false, code: 'NOT_FOUND',
+        message: await contactText('errors.contact.deleteMissing'), dependencies: [], alternatives: [],
+      };
+    }
     console.error('Error deleting contact:', err);
 
     const expected = await contactUpdateActionErrorFrom(err);
@@ -725,172 +674,61 @@ export const updateContact = withAuth(async (
 
     await assertMspPermission(user, 'contact', 'update', `Permission denied: ${await contactText('errors.contact.permissions.updateContacts')}`, db);
 
-    if (contactData.email) {
-      const existingContact = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'contacts', tenant)
-          .where({ email: contactData.email!.trim().toLowerCase() })
-          .whereNot({ contact_name_id: contactData.contact_name_id })
-          .first();
-      });
+    const contactId = contactData.contact_name_id;
+    const destinationId = contactData.client_id?.trim();
+    const destination = destinationId ? { clientId: destinationId } : undefined;
+    return await withTransaction(db, (trx) => updateContactAs(trx, {
+      tenant, user, contactId, destination,
+      updatedFieldKeys: Object.keys(contactData).filter((key) => key !== 'contact_name_id'),
+      applyLocations: contactData.locations === undefined ? undefined : () =>
+        replaceContactLocations(trx, tenant, contactId, contactData.locations!, { createdBy: user.user_id }),
+      prepare: async (existingContact) => {
+        const inboundId = typeof contactData.inbound_ticket_defaults_id === 'string'
+          ? contactData.inbound_ticket_defaults_id.trim()
+          : contactData.inbound_ticket_defaults_id;
+        if (inboundId) {
+          const inbound = await tenantScopedTable(trx, 'inbound_ticket_defaults', tenant)
+            .where({ id: inboundId }).first('id');
+          if (!inbound) throw await contactError('errors.contact.destinationMissing', 'FOREIGN_KEY_ERROR: ');
+        }
 
-      if (existingContact) {
-        throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
-      }
-    }
+        // Structural rules come from the shared schema, measured against the stored
+        // row: a contact that predates the schema keeps its legacy values until
+        // somebody actually edits them.
+        const structural = await applyContactStructuralSchema(contactData, { existing: existingContact as Record<string, unknown> });
+        if (isStructuralFailure(structural)) {
+          throw new Error(structural.error);
+        }
+        Object.assign(contactData, structural.data);
 
-    if ('client_id' in contactData && contactData.client_id) {
-      const client = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'clients', tenant)
-          .where({ client_id: contactData.client_id })
-          .first();
-      });
+        const phoneRowError = await validateContactPhoneRows(contactData.phone_numbers, existingContact.phone_numbers);
+        if (phoneRowError) {
+          throw new Error(phoneRowError);
+        }
 
-      if (!client) {
-        throw await contactError('errors.contact.clientMissing', 'FOREIGN_KEY_ERROR: ');
-      }
-    }
-
-    const inboundDestinationIdRaw = (contactData as any).inbound_ticket_defaults_id;
-    if (
-      inboundDestinationIdRaw !== undefined &&
-      inboundDestinationIdRaw !== null &&
-      String(inboundDestinationIdRaw).trim() !== ''
-    ) {
-      const inboundDestinationId = String(inboundDestinationIdRaw).trim();
-      const destination = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'inbound_ticket_defaults', tenant)
-          .where({ id: inboundDestinationId })
-          .first();
-      });
-
-      if (!destination) {
-        throw await contactError('errors.contact.destinationMissing', 'FOREIGN_KEY_ERROR: ');
-      }
-
-      (contactData as any).inbound_ticket_defaults_id = inboundDestinationId;
-    }
-
-    const updateResult = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const existingContact = await ContactModel.getContactById(contactData.contact_name_id!, tenant, trx);
-
-      if (!existingContact) {
-        throw await contactError('errors.contact.updateMissing', 'VALIDATION_ERROR: ');
-      }
-
-      // Structural rules come from the shared schema, measured against the stored
-      // row: a contact that predates the schema keeps its legacy values until
-      // somebody actually edits them.
-      const structural = await applyContactStructuralSchema(contactData, { existing: existingContact as Record<string, unknown> });
-      if (isStructuralFailure(structural)) {
-        throw new Error(structural.error);
-      }
-      Object.assign(contactData, structural.data);
-
-      const phoneRowError = await validateContactPhoneRows(contactData.phone_numbers, existingContact.phone_numbers);
-      if (phoneRowError) {
-        throw new Error(phoneRowError);
-      }
-
-      const updated = await ContactModel.updateContact(contactData.contact_name_id!, {
-        full_name: contactData.full_name,
-        client_id: contactData.client_id === '' ? undefined : contactData.client_id || undefined,
-        // undefined = leave unchanged; null/'' = clear. Validated (same client,
-        // acyclic) and reconciled with client changes inside ContactModel.
-        manager_contact_id:
-          contactData.manager_contact_id === undefined ? undefined : contactData.manager_contact_id || null,
-        phone_numbers: contactData.phone_numbers,
-        email: contactData.email ?? undefined,
-        primary_email_canonical_type: contactData.primary_email_canonical_type ?? undefined,
-        primary_email_custom_type: contactData.primary_email_custom_type ?? undefined,
-        additional_email_addresses: contactData.additional_email_addresses,
-        // Persist the validated inbound ticket destination override. An empty string
-        // clears it (null); undefined leaves it unchanged.
-        inbound_ticket_defaults_id:
-          (contactData as any).inbound_ticket_defaults_id === ''
-            ? null
-            : ((contactData as any).inbound_ticket_defaults_id ?? undefined),
-        role: contactData.role ?? undefined,
-        notes: contactData.notes ?? undefined,
-        is_inactive: contactData.is_inactive ?? undefined,
-        // undefined = leave unchanged; null (the editor's "Not set") clears it. Collapsing null to
-        // undefined here would make "Not set" a silent no-op.
-        work_arrangement:
-          contactData.work_arrangement === undefined ? undefined : (contactData.work_arrangement || null),
-      }, tenant, trx);
-
-      // ContactModel already dropped every link when the client changed (a link never crosses
-      // clients) and reported how many went; an explicit `locations` then writes the new set, so a
-      // move plus a new selection in one call lands only the new links.
-      const removedLocationCount = Number((updated as { removedLocationCount?: number }).removedLocationCount ?? 0);
-      if (contactData.locations !== undefined) {
-        await replaceContactLocations(trx, tenant, contactData.contact_name_id!, contactData.locations, {
-          createdBy: user?.user_id ?? null,
-        });
-      }
-      const locations = await getContactLocations(trx, tenant, contactData.contact_name_id!);
-
-      if (contactData.is_inactive === true) {
-        await tenantScopedTable(trx, 'users', tenant)
-          .where({ contact_id: contactData.contact_name_id, user_type: 'client' })
-          .update({ is_inactive: true });
-      }
-
-      return {
-        before: existingContact,
-        after: { ...updated, locations, removedLocationCount },
-        updatedFieldKeys: Object.keys(contactData).filter((key) => key !== 'contact_name_id'),
-        occurredAt: updated.updated_at,
-      };
-    });
-
-    const updatedContact = updateResult.after;
-    if (!updatedContact) {
-      throw new Error(await contactText('errors.contact.updateRecordMissing'));
-    }
-
-    const occurredAt = updateResult.occurredAt ?? (updatedContact as any)?.updated_at ?? new Date().toISOString();
-    const actor = maybeUserActor(user);
-    const clientId = (updatedContact as any)?.client_id ?? (updateResult.before as any)?.client_id;
-
-    // Client-less contacts emit too: the webhook layer carries client_id only when present.
-    const wasInactive = Boolean((updateResult.before as any)?.is_inactive);
-    const isInactive = Boolean((updatedContact as any)?.is_inactive);
-    if (!wasInactive && isInactive) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_ARCHIVED',
-        payload: buildContactArchivedPayload({
-          contactId: updatedContact.contact_name_id,
-          clientId,
-          archivedByUserId: user?.user_id,
-          archivedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `contact_archived:${updatedContact.contact_name_id}:${occurredAt}`,
-      });
-    }
-
-    const updatedPayload = buildContactUpdatedPayload({
-      contactId: updatedContact.contact_name_id,
-      clientId,
-      before: updateResult.before as any,
-      after: updatedContact as any,
-      updatedFieldKeys: updateResult.updatedFieldKeys ?? [],
-      updatedByUserId: user?.user_id,
-      updatedAt: occurredAt,
-    });
-
-    const updatedFields = (updatedPayload as any).updatedFields;
-    const changes = (updatedPayload as any).changes;
-    if ((Array.isArray(updatedFields) && updatedFields.length) || (changes && Object.keys(changes).length)) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_UPDATED',
-        payload: updatedPayload,
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `contact_updated:${updatedContact.contact_name_id}:${occurredAt}`,
-      });
-    }
-
-    return updatedContact;
+        return {
+          full_name: contactData.full_name,
+          client_id: destination?.clientId,
+          // undefined = leave unchanged; null/'' = clear. Validated (same client,
+          // acyclic) and reconciled with client changes inside ContactModel.
+          manager_contact_id:
+            contactData.manager_contact_id === undefined ? undefined : contactData.manager_contact_id || null,
+          phone_numbers: contactData.phone_numbers,
+          email: contactData.email ?? undefined,
+          primary_email_canonical_type: contactData.primary_email_canonical_type ?? undefined,
+          primary_email_custom_type: contactData.primary_email_custom_type ?? undefined,
+          additional_email_addresses: contactData.additional_email_addresses,
+          role: contactData.role ?? undefined,
+          notes: contactData.notes ?? undefined,
+          is_inactive: contactData.is_inactive ?? undefined,
+          // undefined = leave unchanged; null (the editor's "Not set") clears it. Collapsing null to
+          // undefined here would make "Not set" a silent no-op.
+          work_arrangement:
+            contactData.work_arrangement === undefined ? undefined : (contactData.work_arrangement || null),
+          inbound_ticket_defaults_id: inboundId === '' ? null : inboundId ?? undefined,
+        };
+      },
+    }));
   } catch (err) {
     console.error('Error updating contact:', err);
 
@@ -915,16 +753,6 @@ export const updateContactsForClient = withAuth(async (
     }
 
     await assertMspPermission(user, 'contact', 'update', `Permission denied: ${await contactText('errors.contact.permissions.updateContacts')}`, db);
-
-    const client = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
-    });
-
-    if (!client) {
-      throw await contactError('errors.contact.specifiedClientMissing', 'VALIDATION_ERROR: ');
-    }
 
     if (Object.keys(updateData).length === 0) {
       throw await contactError('errors.contact.updateDataRequired', 'VALIDATION_ERROR: ');
@@ -978,40 +806,27 @@ export const updateContactsForClient = withAuth(async (
     }, {});
 
     await withTransaction(db, async (trx: Knex.Transaction) => {
-      const beforeRows = await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ client_id: clientId })
-        .select('*');
-
-      const updated = await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ client_id: clientId })
-        .update({
-          ...sanitizedData,
-          updated_at: new Date().toISOString()
+      const requestCache = new RequestLocalAuthorizationCache();
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
+      });
+      const rows = await tenantScopedTable(trx, 'contacts', tenant)
+        .where({ client_id: clientId }).orderBy('contact_name_id').select('contact_name_id');
+      if (!rows.length) throw new Error(await contactText('errors.contact.bulkUpdateFailed'));
+      const destination = sanitizedData.client_id === undefined ? undefined : { clientId: sanitizedData.client_id };
+      for (const { contact_name_id } of rows) {
+        await updateContactAs(trx, {
+          tenant, user, contactId: contact_name_id, expectedClientId: clientId, destination, requestCache,
+          updatedFieldKeys: Object.keys(sanitizedData),
+          prepare: () => ({
+            full_name: sanitizedData.full_name,
+            email: sanitizedData.email ?? undefined,
+            client_id: destination?.clientId,
+            role: sanitizedData.role ?? undefined,
+            notes: sanitizedData.notes ?? undefined,
+            is_inactive: sanitizedData.is_inactive ?? undefined,
+          }),
         });
-
-      if (!updated) {
-        throw new Error(await contactText('errors.contact.bulkUpdateFailed'));
-      }
-
-      if ('client_id' in sanitizedData && sanitizedData.client_id !== clientId) {
-        for (const row of beforeRows) {
-          await removeInvoiceCopyRecipientsForContact(trx, tenant, row.contact_name_id, {
-            keepClientId: sanitizedData.client_id ?? undefined,
-          });
-        }
-      }
-
-      // One contact.updated (and contact.deactivated on an active -> inactive flip) per affected contact.
-      // A client_id change (bulk move) shows up as `client_id` in changed_fields.
-      const afterRows = await tenantScopedTable(trx, 'contacts', tenant)
-        .whereIn('contact_name_id', beforeRows.map((row: any) => row.contact_name_id))
-        .select('*');
-      const afterById = new Map<string, any>(afterRows.map((row: any) => [row.contact_name_id, row]));
-      for (const beforeRow of beforeRows as any[]) {
-        const afterRow = afterById.get(beforeRow.contact_name_id);
-        if (afterRow) {
-          queueContactUpdated(trx, tenant, beforeRow, afterRow, Object.keys(sanitizedData), { actorUserId: user?.user_id });
-        }
       }
     });
   } catch (err) {

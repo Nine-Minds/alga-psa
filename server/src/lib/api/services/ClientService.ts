@@ -1,3 +1,4 @@
+import { setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
 /**
  * Client Service
  * Business logic for client-related operations
@@ -73,7 +74,7 @@ import {
   buildClientStatusChangedPayload,
   buildClientUpdatedPayload,
 } from '@alga-psa/workflow-streams';
-import { buildContactPrimarySetPayload, buildContactArchivedPayload } from '@alga-psa/workflow-streams';
+import { buildContactPrimarySetPayload } from '@alga-psa/workflow-streams';
 import {
   createClientWithDefaults,
   type CreateClientWithDefaultsData,
@@ -764,7 +765,6 @@ export class ClientService extends BaseService<IClient> {
   async update(id: string, data: UpdateClientData, context: ServiceContext): Promise<IClient> {
     const { knex } = await this.getKnex();
     const result = await withTransaction(knex, async (trx) => {
-      let newlyDeactivatedContactIds: string[] = [];
       const db = tenantDb(trx, context.tenant);
       const before = await this.authorizeClientWrite(trx, id, context);
 
@@ -831,34 +831,13 @@ export class ClientService extends BaseService<IClient> {
       // Deactivating a client also deactivates its contacts and their portal users
       // unless the caller chose "client only" — the same choice the web dialog offers.
       if (data.is_inactive === true && data.deactivate_contacts !== false) {
-        if (!before.is_inactive && !(await hasApiContextPermission(context, 'contact', 'update', trx))) {
+        if (!(await hasApiContextPermission(context, 'contact', 'update', trx))) {
           throw new ForbiddenError('Permission denied: Cannot update contacts');
         }
-        // Get all contact IDs for this client
-        const contacts = await db.table('contacts')
-          .select('contact_name_id')
-          .where({ client_id: id });
-
-        const contactIds = contacts.map((c) => c.contact_name_id);
-
-        // Only contacts that were active flip state (and get contact.deactivated).
-        const activeNow = await db.table('contacts')
-          .select('contact_name_id')
-          .where({ client_id: id, is_inactive: false });
-        newlyDeactivatedContactIds = activeNow.map((c) => c.contact_name_id);
-
-        // Deactivate all contacts
-        await db.table('contacts')
-          .where({ client_id: id })
-          .update({ is_inactive: true });
-
-        // Deactivate all users associated with these contacts
-        if (contactIds.length > 0) {
-          await db.table('users')
-            .whereIn('contact_id', contactIds)
-            .andWhere({ user_type: 'client' })
-            .update({ is_inactive: true });
-        }
+        await setClientContactsInactiveAs(trx, {
+          tenant: context.tenant, user: subjectFromServiceContext(context),
+          clientId: id, inactive: true, includeAlreadyInactive: true,
+        });
       }
 
       // In the update's transaction, so a tag failure fails the update (see create: it cannot be skipped).
@@ -866,7 +845,10 @@ export class ClientService extends BaseService<IClient> {
         await this.handleTags(id, data.tags, context, trx);
       }
 
-      return { before, after: client, updatedFieldKeys, newlyDeactivatedContactIds };
+      return { before, after: client, updatedFieldKeys };
+    }).catch((error: unknown) => {
+      if (error instanceof RecordMutationNotFoundError) throw new NotFoundError('Client not found');
+      throw error;
     });
 
     const occurredAt = (result.after as any).updated_at ?? new Date().toISOString();
@@ -949,19 +931,7 @@ export class ClientService extends BaseService<IClient> {
     }
 
     // Contacts the cascade flipped to inactive are real contact.deactivated transitions.
-    for (const contactId of result.newlyDeactivatedContactIds) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_ARCHIVED',
-        payload: buildContactArchivedPayload({
-          contactId,
-          clientId: id,
-          archivedByUserId: typeof context.userId === 'string' ? context.userId : undefined,
-          archivedAt: occurredAt,
-        }),
-        ctx: { tenantId: context.tenant, occurredAt, actor },
-        idempotencyKey: `contact_archived:${contactId}:${occurredAt}`,
-      });
-    }
+
 
     const updatedPayload = buildClientUpdatedPayload({
       clientId: id,

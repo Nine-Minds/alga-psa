@@ -100,6 +100,7 @@ export class ApiClientController extends ApiBaseController {
         // Run within tenant context
         return await runWithTenant(apiRequest.context.tenant, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          await this.checkPermission(apiRequest, 'read', 'contact');
 
           // Verify client exists
           const client = await this.clientService.getById(clientId, apiRequest.context!);

@@ -7,7 +7,7 @@ import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { removeInvoiceCopyRecipientsForClient } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
-import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
 import type { DeletionValidationResult, IClient, IClientWithLocation, IUserWithRoles } from '@alga-psa/types';
@@ -41,7 +41,7 @@ import {
   buildClientStatusChangedPayload,
   buildClientUpdatedPayload,
 } from '@alga-psa/workflow-streams';
-import { buildContactPrimarySetPayload, buildContactArchivedPayload } from '@alga-psa/workflow-streams';
+import { buildContactPrimarySetPayload } from '@alga-psa/workflow-streams';
 import {
   createClientWithDefaults,
   type CreateClientWithDefaultsData,
@@ -1852,43 +1852,14 @@ export const deactivateClientContacts = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await authorizeRecordMutation(trx, {
-        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
-      });
-      const db = tenantDb(trx, tenant);
-
-      // Get all active contact IDs for this client
-      const activeContacts = await db.table('contacts')
-        .select('contact_name_id')
-        .where({ client_id: clientId, is_inactive: false });
-
-      const contactIds = activeContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-      if (contactIds.length === 0) {
-        return { contactsDeactivated: 0 };
-      }
-
-      // Deactivate all contacts (contact.deactivated per contact, queued for after commit)
-      await trackContactUpdates(trx, tenant, contactIds, ['is_inactive'], () =>
-        db.table('contacts')
-          .where({ client_id: clientId, is_inactive: false })
-          .update({ is_inactive: true }),
-        { actorUserId: user.user_id });
-
-      // Deactivate all users associated with these contacts
-      await db.table('users')
-        .whereIn('contact_id', contactIds)
-        .andWhere({ user_type: 'client' })
-        .update({ is_inactive: true });
-
-      return { contactsDeactivated: contactIds.length };
-    });
+    const changed = await withTransaction(knex, (trx) =>
+      setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: true })
+    );
 
     revalidatePath(`/msp/clients/${clientId}`);
     revalidatePath(`/msp/contacts`);
 
-    return { success: true, contactsDeactivated: result.contactsDeactivated };
+    return { success: true, contactsDeactivated: changed.length };
   } catch (error) {
     console.error('Error deactivating client contacts:', error);
     const message = await clientActionMessageFrom(error, 'Failed to deactivate client contacts');
@@ -1924,44 +1895,17 @@ export const markClientInactiveWithContacts = withAuth(async (
         tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
       });
       const db = tenantDb(trx, tenant);
-      let contactsDeactivated = 0;
-      let deactivatedContactIds: string[] = [];
-
-      // Before the contact cascade, so a refusal leaves the client's contacts and their users alone.
-      // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, { is_inactive: true });
-
-      if (deactivateContacts) {
-        // Get all active contact IDs for this client
-        const activeContacts = await db.table('contacts')
-          .select('contact_name_id')
-          .where({ client_id: clientId, is_inactive: false });
-
-        const contactIds = activeContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-        if (contactIds.length > 0) {
-          // Deactivate all contacts
-          await db.table('contacts')
-            .where({ client_id: clientId, is_inactive: false })
-            .update({ is_inactive: true });
-
-          // Deactivate all users associated with these contacts
-          await db.table('users')
-            .whereIn('contact_id', contactIds)
-            .andWhere({ user_type: 'client' })
-            .update({ is_inactive: true });
-
-          contactsDeactivated = contactIds.length;
-          deactivatedContactIds = contactIds;
-        }
-      }
+      const changed = deactivateContacts
+        ? await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: true })
+        : [];
 
       // Mark the client as inactive
       await db.table('clients')
         .where({ client_id: clientId })
         .update({ is_inactive: true, updated_at: occurredAt });
 
-      return { contactsDeactivated, deactivatedContactIds };
+      return { contactsDeactivated: changed.length };
     });
 
     revalidatePath(`/msp/clients/${clientId}`);
@@ -1977,21 +1921,6 @@ export const markClientInactiveWithContacts = withAuth(async (
       ctx: { tenantId: tenant, occurredAt, actor: maybeUserActor(user) },
       idempotencyKey: `client_archived:${clientId}:${occurredAt}`,
     });
-
-    // Each contact the cascade deactivated is a real contact.deactivated.
-    for (const contactId of result.deactivatedContactIds) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_ARCHIVED',
-        payload: buildContactArchivedPayload({
-          contactId,
-          clientId,
-          archivedByUserId: user.user_id,
-          archivedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor: maybeUserActor(user) },
-        idempotencyKey: `contact_archived:${contactId}:${occurredAt}`,
-      });
-    }
 
     return { success: true, contactsDeactivated: result.contactsDeactivated };
   } catch (error) {
@@ -2061,29 +1990,7 @@ export const markClientActiveWithContacts = withAuth(async (
       }
 
       if (reactivateContacts) {
-        // Get all inactive contact IDs for this client
-        const inactiveContacts = await db.table('contacts')
-          .select('contact_name_id')
-          .where({ client_id: clientId, is_inactive: true });
-
-        const contactIds = inactiveContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-        if (contactIds.length > 0) {
-          // Reactivate all contacts (contact.updated with is_inactive per contact)
-          await trackContactUpdates(trx, tenant, contactIds, ['is_inactive'], () =>
-            db.table('contacts')
-              .where({ client_id: clientId, is_inactive: true })
-              .update({ is_inactive: false }),
-            { actorUserId: user.user_id });
-
-          // Reactivate all users associated with these contacts
-          await db.table('users')
-            .whereIn('contact_id', contactIds)
-            .andWhere({ user_type: 'client' })
-            .update({ is_inactive: false });
-
-          contactsReactivated = contactIds.length;
-        }
+        contactsReactivated = (await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: false })).length;
       }
 
       return { contactsReactivated };
@@ -2115,43 +2022,14 @@ export const reactivateClientContacts = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await authorizeRecordMutation(trx, {
-        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
-      });
-      const db = tenantDb(trx, tenant);
-
-      // Get all inactive contact IDs for this client
-      const inactiveContacts = await db.table('contacts')
-        .select('contact_name_id')
-        .where({ client_id: clientId, is_inactive: true });
-
-      const contactIds = inactiveContacts.map((c: { contact_name_id: string }) => c.contact_name_id);
-
-      if (contactIds.length === 0) {
-        return { contactsReactivated: 0 };
-      }
-
-      // Reactivate all contacts (contact.updated with is_inactive per contact)
-      await trackContactUpdates(trx, tenant, contactIds, ['is_inactive'], () =>
-        db.table('contacts')
-          .where({ client_id: clientId, is_inactive: true })
-          .update({ is_inactive: false }),
-        { actorUserId: user.user_id });
-
-      // Reactivate all users associated with these contacts
-      await db.table('users')
-        .whereIn('contact_id', contactIds)
-        .andWhere({ user_type: 'client' })
-        .update({ is_inactive: false });
-
-      return { contactsReactivated: contactIds.length };
-    });
+    const changed = await withTransaction(knex, (trx) =>
+      setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: false })
+    );
 
     revalidatePath(`/msp/clients/${clientId}`);
     revalidatePath(`/msp/contacts`);
 
-    return { success: true, contactsReactivated: result.contactsReactivated };
+    return { success: true, contactsReactivated: changed.length };
   } catch (error) {
     console.error('Error reactivating client contacts:', error);
     const message = await clientActionMessageFrom(error, 'Failed to reactivate client contacts');

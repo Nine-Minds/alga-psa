@@ -2,9 +2,10 @@
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { assertMspPermission } from '../../lib/authHelpers';
+import { assertMspPermission, hasMspPermission } from '../../lib/authHelpers';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { invitationRefusedAtUseTime } from '@alga-psa/portal-shared/lib/portalInvitationStateQuery';
 
@@ -196,8 +197,16 @@ export const getContactStats = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('contact', contactId)
+        || !await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId }).first('contact_name_id')) {
+      throw new Error('Contact not found');
+    }
+    const canReadTickets = await hasMspPermission(user, 'ticket', 'read', trx);
     const [tickets, lastInteraction, surveyRows] = await Promise.all([
-      fetchTicketSummary(trx, tenant, contactId, user as IUserWithRoles),
+      canReadTickets
+        ? fetchTicketSummary(trx, tenant, contactId, user as IUserWithRoles)
+        : { openCount: 0, urgentCount: 0, totalCount: 0 },
       scopedTable(trx, tenant, 'interactions as i')
         .leftJoin('interaction_types as it', function joinInteractionType() {
           this.on('it.type_id', '=', 'i.type_id').andOn('it.tenant', '=', 'i.tenant');

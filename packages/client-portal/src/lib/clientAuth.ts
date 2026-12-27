@@ -68,7 +68,7 @@ export async function getAuthenticatedPortalVisibility(
   tenant: string
 ): Promise<ContactVisibilityContext> {
   const userRecord = await tenantDb(trx, tenant).table('users')
-    .where({ user_id: userId })
+    .where({ user_id: userId, user_type: 'client', is_inactive: false })
     .first();
   if (!userRecord?.contact_id) {
     throw new Error('User not associated with a contact');

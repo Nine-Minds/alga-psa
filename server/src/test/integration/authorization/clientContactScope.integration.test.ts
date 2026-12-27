@@ -16,7 +16,7 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 
-const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any }));
+const ref = vi.hoisted(() => ({ ticketRead: true, knex: null as Knex | null, tenant: '', user: null as any }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -28,7 +28,7 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
   // The coarse grant, also for actions that answer several permissions from one roles load.
-  ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
+  ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async (_user, resource, action) => ref.ticketRead || resource !== 'ticket' || action !== 'read')),
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
@@ -45,6 +45,15 @@ import { searchClientsForPicker } from '../../../../../packages/clients/src/acti
 import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInvitation }
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
+import { createClient, updateClient, deleteClient, deactivateClientContacts,
+  markClientInactiveWithContacts, markClientActiveWithContacts, reactivateClientContacts }
+  from '../../../../../packages/clients/src/actions/clientActions';
+import { deleteContact, updateContact, updateContactsForClient }
+  from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { getClientPulse } from '../../../../../packages/clients/src/actions/clientPulseActions';
+import { getContactStats } from '../../../../../packages/clients/src/actions/contact-actions/contactBentoActions';
+import { createClientLocation, updateClientLocation, deleteClientLocation, setDefaultClientLocation }
+  from '../../../../../packages/clients/src/actions/clientLocationActions';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
@@ -331,4 +340,93 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       });
     }, HOOK_TIMEOUT);
   });
+  describe('record scope on CRM actions', () => {
+    it('T001 denies client update and deletion outside scope, and updates a visible client', async () => {
+      asUser(restrictedId);
+      expect(await updateClient(clients.c, { client_name: 'Out of scope' })).toMatchObject({ actionError: expect.any(String) });
+      expect(await deleteClient(clients.c)).toMatchObject({ code: 'NOT_FOUND', success: false });
+      await expect(db('clients').where({ tenant, client_id: clients.c }).first())
+        .resolves.toMatchObject({ client_name: `Charlie ${mark}` });
+      expect(await updateClient(clients.a, { url: 'https://example.test' })).toMatchObject({ client_id: clients.a });
+    });
+
+    it('T003 refuses a new client candidate for a selected-client user', async () => {
+      asUser(restrictedId);
+      const client = { client_name: `Candidate ${mark}`, client_type: 'company' } as const;
+      expect(await createClient(client as any)).toMatchObject({ success: false });
+      expect(await db('clients').where({ tenant, client_name: client.client_name }).first()).toBeUndefined();
+    });
+
+    it('T004 denies out-of-scope client lifecycle and contact bulk writes', async () => {
+      asUser(restrictedId);
+      expect(await deactivateClientContacts(clients.c)).toMatchObject({ success: false });
+      expect(await reactivateClientContacts(clients.c)).toMatchObject({ success: false });
+      expect(await markClientInactiveWithContacts(clients.c)).toMatchObject({ success: false });
+      expect(await markClientActiveWithContacts(clients.c, true)).toMatchObject({ success: false });
+      expect(await updateContactsForClient(clients.c, { role: 'Changed' })).toMatchObject({ actionError: expect.any(String) });
+      await expect(db('contacts').where({ tenant, contact_name_id: contacts.c1 }).first())
+        .resolves.toMatchObject({ is_inactive: false, role: null });
+    });
+
+    it('T025 denies every location mutation outside scope and accepts the same operations in scope', async () => {
+      asUser(restrictedId);
+      const input = { location_name: 'Scope test location', address_line1: '1 Main St', city: 'Town',
+        country_code: 'US', country_name: 'United States', is_active: true };
+      const denied = { actionError: expect.any(String) };
+      expect(await createClientLocation(clients.c, { ...input, client_id: clients.c } as any)).toMatchObject(denied);
+      expect(await updateClientLocation(locations.c, { location_name: 'Out of scope' })).toMatchObject(denied);
+      expect(await setDefaultClientLocation(locations.c)).toMatchObject(denied);
+      expect(await deleteClientLocation(locations.c)).toMatchObject(denied);
+      expect(await db('client_locations').where({ tenant, client_id: clients.c }).pluck('location_id')).toEqual([locations.c]);
+      const created = await createClientLocation(clients.a, { ...input, client_id: clients.a } as any);
+      expect(created).toMatchObject({ client_id: clients.a });
+      const id = (created as { location_id: string }).location_id;
+      expect(await updateClientLocation(id, { location_name: 'Renamed location' })).toMatchObject({ location_name: 'Renamed location' });
+      expect(await setDefaultClientLocation(id)).toBeUndefined();
+      expect(await deleteClientLocation(id)).toBeUndefined();
+    });
+
+    it('T006 refuses Client Pulse before sending any section query', async () => {
+      asUser(restrictedId);
+      const sql: string[] = [];
+      const capture = (query: { sql: string }) => sql.push(query.sql);
+      db.on('query', capture);
+      try {
+        expect(await getClientPulse(clients.c)).toMatchObject({ actionError: expect.any(String) });
+        expect(sql.join('\n')).not.toMatch(/"(contacts|client_locations|tickets|documents|assets)"/);
+      } finally {
+        db.off('query', capture);
+      }
+    });
+
+    it('T009 and T024 deny hidden contact stats and keep a stable payload without ticket:read', async () => {
+      asUser(restrictedId);
+      await expect(getContactStats(contacts.c1)).rejects.toThrow('Contact not found');
+      ref.ticketRead = false;
+      const queries: string[] = [];
+      const capture = (query: { sql: string }) => queries.push(query.sql);
+      db.on('query', capture);
+      try {
+        expect(await getContactStats(contacts.a1)).toEqual({
+          openTickets: 0, urgentTickets: 0, totalTickets: 0, lastInteraction: null,
+          satisfaction: { average: null, count: 0 },
+        });
+        expect(queries.join('\n')).not.toMatch(/from "tickets"/);
+      } finally {
+        db.off('query', capture);
+        ref.ticketRead = true;
+      }
+    });
+
+    it('T007 and T008 conceal hidden contacts and require a readable destination on move', async () => {
+      asUser(restrictedId);
+      expect(await deleteContact(contacts.c1)).toMatchObject({ success: false, code: 'NOT_FOUND' });
+      expect(await updateContact({ contact_name_id: contacts.c1, role: 'Out of scope' })).toMatchObject({ actionError: expect.any(String) });
+      expect(await updateContact({ contact_name_id: contacts.a1, client_id: clients.c })).toMatchObject({ actionError: expect.any(String) });
+      expect(await updateContact({ contact_name_id: contacts.a1, client_id: clients.b })).toMatchObject({ client_id: clients.b });
+      await expect(db('contacts').where({ tenant, contact_name_id: contacts.c1 }).first())
+        .resolves.toMatchObject({ client_id: clients.c, role: null });
+    });
+  });
+
 });

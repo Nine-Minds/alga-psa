@@ -58,6 +58,7 @@
     "./models/clientCreation": "./dist/models/clientCreation.js",
     "./models/clientCreation.js": "./dist/models/clientCreation.js",
     "./models/clientModel.js": "./dist/models/clientModel.js",
+    "./models/contactMutationCommands": "./dist/models/contactMutationCommands.js",
     "./models/contactModel.js": "./dist/models/contactModel.js",
     "./models/kbArticleModel": "./dist/models/kbArticleModel.js",
     "./models/kbArticleModel.js": "./dist/models/kbArticleModel.js",

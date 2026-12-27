@@ -1,0 +1,134 @@
+import type { Knex } from 'knex';
+import { registerAfterCommit, runWithTenant, tenantDb } from '@alga-psa/db';
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
+import {
+  authorizeRecordMutation,
+  RecordMutationNotFoundError,
+} from '@alga-psa/authorization/recordMutationAuthorization';
+import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
+import type { IContact } from '@alga-psa/types';
+import { queueContactUpdated } from '../lib/contacts/contactEvents';
+import { ContactModel, deleteContactCascade, type UpdateContactInput } from './contactModel';
+import { getContactLocations } from './contactLocation';
+
+type MutationUser = Parameters<typeof authorizeRecordMutation>[1]['user'];
+
+interface ContactActor {
+  tenant: string;
+  user: MutationUser;
+  requestCache?: AuthorizationRequestCache;
+}
+
+interface ContactUpdate extends ContactActor {
+  contactId: string;
+  destination?: { clientId: string | null };
+  expectedClientId?: string;
+  prepare: (before: IContact) => UpdateContactInput | Promise<UpdateContactInput>;
+  applyLocations?: () => Promise<unknown>;
+  updatedFieldKeys: string[];
+}
+
+async function setPortalUsersInactive(
+  trx: Knex.Transaction, tenant: string, contactIds: string[], inactive: boolean,
+) {
+  if (!contactIds.length) return;
+  await tenantDb(trx, tenant).table('users')
+    .where({ user_type: 'client' }).whereIn('contact_id', contactIds)
+    .update({ is_inactive: inactive });
+}
+
+/** Coarse permission checks remain at the caller. All reads and effects here use its write transaction. */
+export async function updateContactAs(trx: Knex.Transaction, command: ContactUpdate): Promise<IContact> {
+  const { tenant, user, contactId, destination, expectedClientId, requestCache } = command;
+  const locked = await authorizeRecordMutation(trx, {
+    tenant, user, resourceType: 'contact', action: 'update', recordId: contactId, destination, requestCache,
+  });
+  if (expectedClientId !== undefined && locked.client_id !== expectedClientId) {
+    throw new RecordMutationNotFoundError('contact');
+  }
+  const before = await ContactModel.getContactById(contactId, tenant, trx);
+  if (!before) throw new RecordMutationNotFoundError('contact');
+
+  const data = await command.prepare(before);
+  if (data.client_id !== undefined && data.client_id !== locked.client_id
+      && (!destination || destination.clientId !== data.client_id)) {
+    throw new Error('Contact update requires an authorized destination');
+  }
+  const updated = await ContactModel.updateContact(contactId, data, tenant, trx);
+  await command.applyLocations?.();
+  const after = { ...updated, locations: await getContactLocations(trx, tenant, contactId) };
+
+  if (data.is_inactive === true) await setPortalUsersInactive(trx, tenant, [contactId], true);
+  queueContactUpdated(trx, tenant, before, after, command.updatedFieldKeys, { actorUserId: user.user_id ?? undefined });
+  return after;
+}
+
+/** Bulk lifecycle changes preserve the existing explicit bulk reactivation of linked portal users. */
+export async function setClientContactsInactiveAs(
+  trx: Knex.Transaction,
+  command: ContactActor & { clientId: string; inactive: boolean; includeAlreadyInactive?: boolean },
+): Promise<string[]> {
+  const { tenant, user, clientId, inactive } = command;
+  const requestCache = command.requestCache ?? new RequestLocalAuthorizationCache();
+  await authorizeRecordMutation(trx, {
+    tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
+  });
+  const db = tenantDb(trx, tenant);
+  const contacts = db.table('contacts').where({ client_id: clientId }).orderBy('contact_name_id');
+  if (!command.includeAlreadyInactive) contacts.where({ is_inactive: !inactive });
+  const changed: string[] = [];
+  const lockedIds: string[] = [];
+  for (const { contact_name_id } of await contacts.select('contact_name_id')) {
+    const before = await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'contact', action: 'update', recordId: contact_name_id, requestCache,
+    });
+    if (before.client_id !== clientId) throw new RecordMutationNotFoundError('contact');
+    if (Boolean(before.is_inactive) !== inactive) {
+      changed.push(contact_name_id);
+      const snapshot = { ...before, contact_name_id };
+      queueContactUpdated(trx, tenant, snapshot, { ...snapshot, is_inactive: inactive }, ['is_inactive'], {
+        actorUserId: user.user_id ?? undefined,
+      });
+    }
+    lockedIds.push(contact_name_id);
+  }
+  if (changed.length) {
+    await db.table('contacts').whereIn('contact_name_id', changed).update({ is_inactive: inactive });
+  }
+  await setPortalUsersInactive(trx, tenant, lockedIds, inactive);
+  return changed;
+}
+
+export async function deleteContactAs(trx: Knex.Transaction, command: ContactActor & { contactId: string }) {
+  const { tenant, user, contactId } = command;
+  const contact = await authorizeRecordMutation(trx, {
+    tenant, user, resourceType: 'contact', action: 'delete', recordId: contactId,
+    requestCache: command.requestCache,
+  });
+  const result = await runWithTenant(tenant, () =>
+    deleteEntityWithValidation('contact', contactId, trx, tenant, async (conn, tenantId) => {
+      const deleted = await deleteContactCascade(conn, tenantId, contactId, {
+        deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),
+      });
+      if (!deleted) throw new RecordMutationNotFoundError('contact');
+    })
+  );
+  if (result.deleted) {
+    const occurredAt = new Date().toISOString();
+    const userId = user.user_id ?? undefined;
+    registerAfterCommit(trx, () => publishNonCatalogWorkflowEvent({
+      eventType: 'CONTACT_DELETED',
+      payload: {
+        contactId,
+        clientId: contact.client_id ?? undefined,
+        deletedByUserId: userId,
+        deletedAt: occurredAt,
+      },
+      ctx: { tenantId: tenant, occurredAt, actor: userId ? { actorType: 'USER', actorUserId: userId } : undefined },
+      idempotencyKey: `contact_deleted:${contactId}:${occurredAt}`,
+    }), `CONTACT_DELETED contact=${contactId}`);
+  }
+  return result;
+}
