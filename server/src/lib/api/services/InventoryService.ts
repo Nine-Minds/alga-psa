@@ -29,12 +29,23 @@ import {
   submitCountForReviewCore,
   cancelCountSessionCore,
   timestampPayload,
+  createVendorBillCore,
+  createVendorBillFromPoCore,
+  queryOpenVendorBillsAging,
+  queryVendorBill,
+  queryVendorBills,
+  setVendorBillStatusCore,
+  VendorBillError,
+  type CreateVendorBillInput,
+  type CreateVendorBillFromPoInput,
 } from '@alga-psa/inventory';
 import type {
   IPurchaseOrder,
   IPurchaseOrderLine,
   IStockTransfer,
   PurchaseOrderStatus,
+  IVendorBill,
+  VendorBillStatus,
 } from '@alga-psa/types';
 import {
   ConflictError,
@@ -53,6 +64,7 @@ import type {
   InventoryStockListQuery,
   InventoryTransferListQuery,
   InventoryUnitListQuery,
+  InventoryVendorBillListQuery,
 } from '../schemas/inventorySchemas';
 
 type InventoryProduct = Extract<InventoryLookupResult, { type: 'product' }>['product'];
@@ -89,6 +101,11 @@ function pageSlice<T>(rows: T[], page: number, limit: number): ListResult<T> {
     data: rows.slice((page - 1) * limit, page * limit),
     total: rows.length,
   };
+}
+
+// PostgreSQL returns bigint columns as strings. REST exposes minor units as numbers.
+function vendorBillAmounts<T extends IVendorBill>(bill: T): T {
+  return { ...bill, total_amount: Number(bill.total_amount) };
 }
 
 function numeric(value: unknown): number {
@@ -851,6 +868,71 @@ export class InventoryService extends BaseService<any> {
         };
       }),
     };
+  }
+
+  private async withVendorBillTransaction<T>(
+    context: ServiceContext,
+    work: (trx: Knex.Transaction) => Promise<T>,
+  ): Promise<T> {
+    const knex = await this.getDbForContext(context);
+    try {
+      return await withTransaction(knex, work);
+    } catch (error) {
+      if (!(error instanceof VendorBillError)) throw error;
+      switch (error.code) {
+        case 'billNotFound':
+        case 'vendorNotFound':
+        case 'poNotFound':
+        case 'serviceNotFound':
+          throw new NotFoundError(error.message);
+        case 'invalidTransition':
+        case 'nothingReceived':
+        case 'duplicateNumber':
+          throw new ConflictError(error.message);
+        default:
+          throw new ValidationError(error.message, [{ path: error.path, message: error.message }]);
+      }
+    }
+  }
+
+  async listVendorBills({ page, limit, ...filters }: InventoryVendorBillListQuery, context: ServiceContext) {
+    const result = await this.withVendorBillTransaction(context, (trx) =>
+      queryVendorBills(trx, context.tenant, filters, { page, limit }));
+    return { data: result.data.map(vendorBillAmounts), total: result.total };
+  }
+
+  async getVendorBill(billId: string, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) => queryVendorBill(trx, context.tenant, billId));
+    return vendorBillAmounts({
+      ...bill,
+      lines: bill.lines.map((line) => ({
+        ...line,
+        unit_cost: Number(line.unit_cost),
+        amount: Number(line.amount),
+      })),
+    });
+  }
+
+  async createVendorBill(input: CreateVendorBillInput, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) =>
+      createVendorBillCore(trx, context.tenant, context.userId, input));
+    return vendorBillAmounts(bill);
+  }
+
+  async createVendorBillFromPo(poId: string, input: CreateVendorBillFromPoInput, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) =>
+      createVendorBillFromPoCore(trx, context.tenant, context.userId, poId, input));
+    return vendorBillAmounts(bill);
+  }
+
+  async setVendorBillStatus(billId: string, status: VendorBillStatus, context: ServiceContext) {
+    const bill = await this.withVendorBillTransaction(context, (trx) =>
+      setVendorBillStatusCore(trx, context.tenant, billId, status));
+    return vendorBillAmounts(bill);
+  }
+
+  getVendorBillAging(context: ServiceContext) {
+    return this.withVendorBillTransaction(context, (trx) => queryOpenVendorBillsAging(trx, context.tenant));
   }
 
   async listPurchaseOrders(
