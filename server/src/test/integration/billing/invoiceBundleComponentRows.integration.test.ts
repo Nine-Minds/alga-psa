@@ -367,7 +367,7 @@ describe('invoice bundle component rows (DB)', () => {
 
     const plain = (await Invoice.getInvoiceCharges(db, tenantId, generated.invoice_id))[0] as any;
     const presentationOnly = (await Invoice.getInvoiceCharges(db, tenantId, generated.invoice_id, { includeBundlePresentation: true }))[0] as any;
-    const both = (await Invoice.getInvoiceCharges(db, tenantId, generated.invoice_id, { includeBundlePresentation: true, includeBundleComponentAmounts: true }))[0] as any;
+    const both = (await Invoice.getInvoiceCharges(db, tenantId, generated.invoice_id, { includeBundlePresentation: true, bundleComponentAmountFields: ['allocated_amount', 'rate'] }))[0] as any;
 
     expect('bundle_presentation' in plain).toBe(false);
     expect('bundle_component_amounts' in plain).toBe(false);
@@ -389,7 +389,7 @@ describe('invoice bundle component rows (DB)', () => {
     const preview = unwrap(await previewInvoice(cycleIds[1]));
     expect(preview.success, JSON.stringify(preview).slice(0, 800)).toBe(true);
     const generated = unwrap(await generateInvoiceForCycle(cycleIds[1]));
-    const persisted = await Invoice.getInvoiceCharges(db, tenantId, generated.invoice_id, { includeBundlePresentation: true, includeBundleComponentAmounts: true });
+    const persisted = await Invoice.getInvoiceCharges(db, tenantId, generated.invoice_id, { includeBundlePresentation: true, bundleComponentAmountFields: ['allocated_amount', 'rate'] });
     const persistedParent = persisted[0] as any;
     const persistedComponents = buildBundleComponents(persistedParent.bundle_presentation, { includePricing: true, amounts: persistedParent.bundle_component_amounts });
 

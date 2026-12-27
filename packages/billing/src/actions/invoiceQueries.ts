@@ -15,7 +15,7 @@ import {
 import { createTenantKnex } from '@alga-psa/db';
 import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
 import Invoice from '@alga-psa/billing/models/invoice';
-import { templateUsesComponentPricing, decideBundleLoad } from '@alga-psa/billing/lib/invoice-template-ast/componentPricing';
+import { templateComponentAmountFields, decideBundleLoad, type BundleLoadDecision } from '@alga-psa/billing/lib/invoice-template-ast/componentPricing';
 import { extractBundleRowsLayout } from '@alga-psa/billing/lib/invoice-template-ast/bundleChildRows';
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
@@ -842,16 +842,14 @@ async function resolveClientInvoiceTemplate(
  * Component names/quantities always load. Component *prices* are client-visible
  * data once serialized to the portal browser, so for client-portal callers they
  * load only when the invoice's resolved template binds one
- * (`templateUsesComponentPricing`). MSP users already see every price.
+ * (`templateComponentAmountFields`). MSP users already see every price.
  */
 async function resolveBundleLoadOptions(
   knex: Knex | Knex.Transaction,
   tenant: string,
   user: InvoiceQueryUser,
   invoiceId: string,
-): Promise<{
-  includeBundlePresentation: boolean;
-  includeBundleComponentAmounts: boolean;
+): Promise<BundleLoadDecision & {
   /** Client readers only: how their template draws component rows, for non-template surfaces. */
   bundleRowsLayout?: InvoiceBundleRowsLayout | null;
 }> {
@@ -859,7 +857,7 @@ async function resolveBundleLoadOptions(
   const invoice = await tenantDb(knex, tenant).table('invoices').where({ invoice_id: invoiceId }).first('client_id');
   const { templateId, templates } = await resolveClientInvoiceTemplate(knex, tenant, invoice?.client_id);
   const template = templates.find((entry) => entry.template_id === templateId);
-  const ast = (template?.templateAst ?? null) as Parameters<typeof templateUsesComponentPricing>[0] | null;
+  const ast = (template?.templateAst ?? null) as Parameters<typeof templateComponentAmountFields>[0] | null;
   // Unknown/missing template fails closed; see decideBundleLoad.
   const decision = decideBundleLoad('client', ast);
   return {
@@ -893,8 +891,17 @@ export const getInvoiceForRendering = withAuth(async (
     // detail-aware reader so canonical recurring periods survive after persistence.
     const { bundleRowsLayout, ...bundleLoad } = await resolveBundleLoadOptions(knex, tenant, user, invoiceId);
     const invoice = await Invoice.getFullInvoiceById(knex, tenant, invoiceId, bundleLoad);
-    if (bundleRowsLayout !== undefined) {
-      invoice.bundle_rows_layout = bundleRowsLayout;
+    if (isClientUserType(user.user_type)) {
+      const { buildBundleComponents } = await import('../lib/invoiceBundleComponents/components');
+      invoice.bundle_rows_layout = bundleRowsLayout ?? null;
+      invoice.invoice_charges = invoice.invoice_charges.map(({
+        bundle_component_amounts: amounts,
+        bundle_presentation: presentation,
+        ...item
+      }) => {
+        const bundle = buildBundleComponents(presentation, { includePricing: Boolean(amounts), amounts });
+        return bundle ? { ...item, bundle_components: bundle } : item;
+      });
     }
     return enrichInvoiceWithProjectRenderingData(
       knex,

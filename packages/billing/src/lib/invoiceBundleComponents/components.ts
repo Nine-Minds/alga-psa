@@ -3,7 +3,7 @@ import type { InvoiceBundlePresentation, IInvoiceBundleComponentAmount, WasmInvo
 export interface BundleComponentBuildOptions {
   /**
    * Include `unitPrice`/`total`. Client-visible data sets this only when the
-   * rendering template binds a component price (`templateUsesComponentPricing`).
+   * rendering template binds a component price.
    */
   includePricing: boolean;
   /** Detail-row money keyed by item_detail_id; required for priced output. */
@@ -42,17 +42,15 @@ export function buildBundleComponents(
   const priceOf = (detailItemIds: string[]) => {
     if (!options.includePricing) return null;
     const amounts = options.amounts ?? {};
-    let total = 0;
+    let total: number | undefined;
     let rate: number | null = null;
-    let found = false;
     for (const id of detailItemIds) {
       const entry = amounts[id];
       if (!entry) continue;
-      found = true;
-      total += Number(entry.allocated_amount) || 0;
-      rate = Number(entry.rate);
+      if (entry.allocated_amount !== undefined) total = (total ?? 0) + Number(entry.allocated_amount);
+      if (entry.rate !== undefined) rate = Number(entry.rate);
     }
-    return found || detailItemIds.length === 0 ? { total, rate } : null;
+    return { total, rate };
   };
 
   const byService = new Map<string, typeof snapshot.components>();
@@ -84,7 +82,7 @@ export function buildBundleComponents(
       }
       if (options.includePricing) {
         const prices = priceOf(group.flatMap((entry) => entry.detailItemIds));
-        row.total = prices?.total ?? 0;
+        if (prices?.total !== undefined) row.total = prices.total;
         if (head.pricingBasis === 'unit' && prices?.rate !== null && prices?.rate !== undefined) {
           row.unitPrice = prices.rate;
         }

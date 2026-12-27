@@ -5,7 +5,7 @@ import { evaluateTemplateAst } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { validateTemplateAst } from './schema';
 import { buildBundleChildRowsPreset } from './bundleChildRows';
-import { templateHasComponentRows, templateUsesComponentPricing } from './componentPricing';
+import { templateHasComponentRows, templateComponentAmountFields } from './componentPricing';
 
 const quantitiesOnly: TemplateChildRows = {
   sourcePath: 'item.components',
@@ -114,23 +114,23 @@ describe('dynamic-table childRows', () => {
   });
 });
 
-describe('templateUsesComponentPricing', () => {
+describe('templateComponentAmountFields', () => {
   it('is false without childRows and for the quantities-only mapping', () => {
-    expect(templateUsesComponentPricing(buildAst())).toBe(false);
-    expect(templateUsesComponentPricing(buildAst(quantitiesOnly))).toBe(false);
+    expect(templateComponentAmountFields(buildAst())).toEqual([]);
+    expect(templateComponentAmountFields(buildAst(quantitiesOnly))).toEqual([]);
     expect(templateHasComponentRows(buildAst(quantitiesOnly))).toBe(true);
     expect(templateHasComponentRows(buildAst())).toBe(false);
   });
-  it('is true when a child cell binds component total or unitPrice', () => {
-    expect(templateUsesComponentPricing(buildAst({ ...quantitiesOnly, cells: pricedCells }))).toBe(true);
-    expect(templateUsesComponentPricing(buildAst({
+  it('returns the exact fields bound in component row scopes', () => {
+    expect(templateComponentAmountFields(buildAst({ ...quantitiesOnly, cells: pricedCells }))).toEqual(['allocated_amount', 'rate']);
+    expect(templateComponentAmountFields(buildAst({
       ...quantitiesOnly,
       cells: { ...quantitiesOnly.cells, rate: { value: { type: 'path', path: 'component.unitPrice' }, format: 'currency' } },
-    }))).toBe(true);
-    expect(templateUsesComponentPricing(buildAst({
+    }))).toEqual(['rate']);
+    expect(templateComponentAmountFields(buildAst({
       ...quantitiesOnly,
       cells: { ...quantitiesOnly.cells, amount: { value: { type: 'template', template: '{{component.total}}' } } },
-    }))).toBe(true);
+    }))).toEqual(['allocated_amount']);
   });
 
   it('renders an unbound component price blank, not $0.00, under Quantities and prices', async () => {

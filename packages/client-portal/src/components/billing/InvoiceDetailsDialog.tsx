@@ -18,7 +18,6 @@ import {
 } from '@alga-psa/client-portal/actions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '@alga-psa/billing/actions/billingClientLocationActions';
-import { buildBundleComponents } from '@alga-psa/billing/lib/invoiceBundleComponents/components';
 import {
   isBundleParentRoleBlank,
   resolveBundleRowCells,
@@ -342,10 +341,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
     const layout = invoice.bundle_rows_layout ?? null;
     const bundleOf = (item: IInvoiceCharge) => {
       if (!layout) return null;
-      const bundle = buildBundleComponents(item.bundle_presentation ?? null, {
-        includePricing: Boolean(item.bundle_component_amounts),
-        amounts: item.bundle_component_amounts ?? null,
-      });
+      const bundle = item.bundle_components;
       return bundle?.hasComponents ? bundle : null;
     };
     const parentBlank = (item: IInvoiceCharge, role: BundleRowRole) =>

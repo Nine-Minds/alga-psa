@@ -34,7 +34,7 @@ import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { attachQuoteLineImages } from './quoteLineImageService';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
-import { templateUsesComponentPricing } from '../lib/invoice-template-ast/componentPricing';
+import { templateComponentAmountFields } from '../lib/invoice-template-ast/componentPricing';
 import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
 import { localizeTemplateAstForLocale, loadDocumentLabelTranslator, DOCUMENT_LABEL_NAMESPACE } from '../lib/invoice-template-ast/i18nLabels';
@@ -1358,7 +1358,7 @@ export class PDFGenerationService {
 
   /**
    * Bundle component names/quantities always load; component prices load only
-   * when the resolved template binds one (see templateUsesComponentPricing), so
+   * when the resolved template binds one (see templateComponentAmountFields), so
    * a template that shows quantities only never has prices in its view model.
    */
   private async getInvoiceForRendering(
@@ -1368,7 +1368,7 @@ export class PDFGenerationService {
   ): Promise<any> {
     const invoice = await Invoice.getFullInvoiceById(knex, this.tenant, invoiceId, {
       includeBundlePresentation: true,
-      includeBundleComponentAmounts: templateAst ? templateUsesComponentPricing(templateAst) : false,
+      bundleComponentAmountFields: templateComponentAmountFields(templateAst),
     });
     return invoice ? enrichContractChangeDescriptions(knex, this.tenant, invoiceId, invoice) : invoice;
   }
@@ -1379,7 +1379,7 @@ export class PDFGenerationService {
     loaded: any,
     templateAst: TemplateAst,
   ): Promise<any> {
-    return templateUsesComponentPricing(templateAst)
+    return templateComponentAmountFields(templateAst).length > 0
       ? this.getInvoiceForRendering(knex, invoiceId, templateAst)
       : loaded;
   }

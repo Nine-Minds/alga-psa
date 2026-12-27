@@ -1,6 +1,7 @@
 import type { DateValue, ISO8601String } from '../lib/temporal';
 import { TenantEntity } from './index';
 import { WasmInvoiceViewModel as RendererInvoiceViewModel, WasmInvoiceViewModel } from '../lib/invoice-renderer/types'; // Import the correct ViewModel
+import type { WasmInvoiceBundleComponent } from '../lib/invoice-renderer/types';
 import type { TemplateAst, TemplateChildRows } from '../lib/invoice-template-ast';
 import type {
   BillingProfileSource,
@@ -164,16 +165,18 @@ export interface InvoiceBundlePresentation {
 
 /** Opt-in (invoice model option): fixed-detail money for one component detail row. */
 export interface IInvoiceBundleComponentAmount {
-  allocated_amount: number;
+  allocated_amount?: number;
   /** Persisted detail rate; only meaningful for unit-basis services. */
-  rate: number;
+  rate?: number;
 }
 
 export interface IInvoiceCharge extends TenantEntity, NetAmountItem {
   /** Bundle component snapshot; loaded only with the `includeBundlePresentation` option. */
   bundle_presentation?: InvoiceBundlePresentation | null;
-  /** Detail-row money keyed by item_detail_id; loaded only with `includeBundleComponentAmounts`. */
+  /** Detail-row money keyed by item_detail_id; loaded only with `bundleComponentAmountFields`. */
   bundle_component_amounts?: Record<string, IInvoiceBundleComponentAmount>;
+  /** Authorized component rows for the client-facing invoice display. */
+  bundle_components?: { subtitle: string | null; hasComponents: boolean; components: WasmInvoiceBundleComponent[] };
   unit_code?: string | null;
   unit_label?: string | null;
   item_id: string;

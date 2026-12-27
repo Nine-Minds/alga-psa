@@ -1,64 +1,59 @@
 import type { TemplateAst } from '@alga-psa/types';
 import { decodeTemplatePathExpression } from './templateInterpolationFilters';
 
-/** Component fields that carry money. Everything else on a component is a quantity or a label. */
-export const BUNDLE_COMPONENT_PRICE_FIELDS = ['unitPrice', 'total'] as const;
+import { resolveInvoiceTemplateBindingAlias } from './bindingAliases';
 
-const PRICE_FIELD_SET = new Set<string>(BUNDLE_COMPONENT_PRICE_FIELDS);
+export const BUNDLE_COMPONENT_AMOUNT_FIELDS = ['allocated_amount', 'rate'] as const;
+export type BundleComponentAmountField = typeof BUNDLE_COMPONENT_AMOUNT_FIELDS[number];
 
-const stripBindingPrefix = (path: string, itemBinding: string | null): string => {
-  if (itemBinding && path.startsWith(`${itemBinding}.`)) return path.slice(itemBinding.length + 1);
-  return path;
-};
+function componentAmountField(path: string, itemBinding: string | null): BundleComponentAmountField | undefined {
+  const decoded = decodeTemplatePathExpression(path).path;
+  const local = itemBinding && decoded.startsWith(`${itemBinding}.`)
+    ? decoded.slice(itemBinding.length + 1)
+    : decoded;
+  const field = /(?:^|\.)components\.(?:\d+\.)?(unitPrice|total)$/.exec(decoded)?.[1] ??
+    (itemBinding && (local === 'total' || local === 'unitPrice') ? local : undefined);
+  return field === 'total' ? 'allocated_amount' : field === 'unitPrice' ? 'rate' : undefined;
+}
 
-const pathBindsPrice = (rawPath: string, itemBinding: string | null): boolean => {
-  const { path } = decodeTemplatePathExpression(rawPath);
-  if (itemBinding) {
-    const relative = stripBindingPrefix(path, itemBinding);
-    if (PRICE_FIELD_SET.has(relative.split('.')[0])) return true;
-  }
-  // Direct reference through the item: `item.components.0.total`, `components.unitPrice`.
-  return /(^|\.)components\.(\d+\.)?(unitPrice|total)(\.|$)/.test(path);
-};
-
-const templateBindsPrice = (template: string, itemBinding: string | null): boolean => {
-  const re = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(template)) !== null) {
-    if (pathBindsPrice(match[1], itemBinding)) return true;
-  }
-  return false;
-};
-
-const walk = (value: unknown, itemBinding: string | null): boolean => {
-  if (Array.isArray(value)) return value.some((entry) => walk(entry, itemBinding));
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-
-  if (record.type === 'path' && typeof record.path === 'string' && pathBindsPrice(record.path, itemBinding)) {
-    return true;
-  }
-  if (record.type === 'template' && typeof record.template === 'string' && templateBindsPrice(record.template, itemBinding)) {
-    return true;
-  }
-
-  return Object.entries(record).some(([key, child]) => {
-    if (key === 'childRows' && typeof child === 'object' && child !== null) {
-      const binding = (child as Record<string, unknown>).itemBinding;
-      return walk(child, typeof binding === 'string' ? binding : itemBinding);
+export function templateComponentAmountFields(ast: TemplateAst | null | undefined): BundleComponentAmountField[] {
+  const fields = new Set<BundleComponentAmountField>();
+  const add = (path: string, itemBinding: string | null) => {
+    const field = componentAmountField(path, itemBinding);
+    if (field) fields.add(field);
+  };
+  const walk = (value: unknown, itemBinding: string | null): void => {
+    if (Array.isArray(value)) {
+      value.forEach((entry) => walk(entry, itemBinding));
+      return;
     }
-    return walk(child, itemBinding);
-  });
-};
-
-/**
- * Whether the AST renders a bundle component's money fields (`unitPrice` or
- * `total`). Client-visible data carries component prices only when this is
- * true for the template that will render the document; hiding prices only in
- * the layout would leave them in the serialized view model.
- */
-export const templateUsesComponentPricing = (ast: TemplateAst | null | undefined): boolean =>
-  ast ? walk(ast.layout, null) || walk(ast.bindings, null) : false;
+    if (!value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if (record.type === 'path' && typeof record.path === 'string') add(record.path, itemBinding);
+    if (record.type === 'binding' && typeof record.bindingId === 'string') {
+      const binding = ast?.bindings?.values?.[record.bindingId];
+      if (binding) add(resolveInvoiceTemplateBindingAlias(binding.path), null);
+    }
+    if (record.type === 'template' && typeof record.template === 'string') {
+      const args = record.args as Record<string, unknown> | undefined;
+      for (const [, path] of record.template.matchAll(/\{\{([a-zA-Z0-9_.-]+)\}\}/g)) {
+        if (args && Object.hasOwn(args, path)) walk(args[path], itemBinding);
+        else add(path, itemBinding);
+      }
+      return;
+    }
+    for (const [key, child] of Object.entries(record)) {
+      if (key === 'childRows' && child && typeof child === 'object') {
+        const binding = (child as Record<string, unknown>).itemBinding;
+        walk(child, typeof binding === 'string' ? binding : itemBinding);
+      } else {
+        walk(child, itemBinding);
+      }
+    }
+  };
+  walk(ast?.layout, null);
+  return BUNDLE_COMPONENT_AMOUNT_FIELDS.filter((field) => fields.has(field));
+}
 
 const hasChildRows = (value: unknown): boolean => {
   if (Array.isArray(value)) return value.some(hasChildRows);
@@ -74,7 +69,7 @@ export const templateHasComponentRows = (ast: TemplateAst | null | undefined): b
 
 export interface BundleLoadDecision {
   includeBundlePresentation: boolean;
-  includeBundleComponentAmounts: boolean;
+  bundleComponentAmountFields: readonly BundleComponentAmountField[];
 }
 
 /**
@@ -86,9 +81,12 @@ export const decideBundleLoad = (
   viewer: 'msp' | 'client',
   ast: TemplateAst | null | undefined,
 ): BundleLoadDecision => {
-  if (viewer === 'msp') return { includeBundlePresentation: true, includeBundleComponentAmounts: true };
+  if (viewer === 'msp') {
+    return { includeBundlePresentation: true, bundleComponentAmountFields: BUNDLE_COMPONENT_AMOUNT_FIELDS };
+  }
+  const fields = templateComponentAmountFields(ast);
   return {
-    includeBundlePresentation: ast ? templateHasComponentRows(ast) : false,
-    includeBundleComponentAmounts: ast ? templateUsesComponentPricing(ast) : false,
+    includeBundlePresentation: templateHasComponentRows(ast) || fields.length > 0,
+    bundleComponentAmountFields: fields,
   };
 };
