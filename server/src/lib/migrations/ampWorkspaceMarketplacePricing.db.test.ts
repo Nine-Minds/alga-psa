@@ -42,7 +42,9 @@ vi.mock('@alga-psa/jobs/lib/jobRunnerAccessor', () => ({ getJobRunner: async () 
 vi.mock('@alga-psa/jobs/runner', () => ({ getJobRunner: async () => runner }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_noStore: vi.fn() }));
 
+import { recordManualSupplierCost, upsertSupplierOffer } from '@ee/lib/integrations/marketplace/catalogMappingRepository';
 import { evaluateClientBillingHoldsForPeriod } from '@ee/lib/integrations/marketplace/reconciliationEngine';
+import { applyMarketplaceSpreadsheetImport, type MarketplaceSpreadsheetJobConfig } from '@ee/lib/integrations/marketplace/spreadsheetImportService';
 import { rowsAsAtSource } from '../../../test-utils/commerceFixture';
 import { CONNECTION_SECRET, CONNECTION_SETTING, MARKETPLACE_PRICING_TABLES, seedMarketplacePricing, type MarketplacePricingIds } from '../../../test-utils/marketplacePricingFixture';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -144,6 +146,40 @@ async function work(): Promise<void> {
   }
 }
 
+/** Uploads, starts and finishes the import in this workspace as its admin does. */
+async function importInto(workspace: { tenant: string; admin: string }, path: string) {
+  vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
+  const migrationJobId = await uploadPackage(workspace, await readFile(path)), { review } = (await getTenantImport(migrationJobId))!;
+  expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+  expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+  await work();
+  const own = (table: string): any => db(table).where({ tenant: workspace.tenant });
+  expect((await own('migration_record_outcomes').where({ action: 'failed' })).map((row: any) => row.errors)).toEqual([]);
+  const job = await own('migration_jobs').first();
+  expect(job.state, job.error).toBe('completed');
+  return { migrationJobId, review: review!, own, report: (await getTenantImport(migrationJobId))!.report! };
+}
+/** A workspace that is set up and already sells the seat. The sign-up itself announces things; an import may not. */
+async function workspaceSelling(name: string, sku: string) {
+  vi.mocked(publishEvent).mockImplementation(async () => undefined as any); vi.mocked(publishWorkflowEvent).mockImplementation(async () => undefined as any);
+  const workspace = await signUp(db, 'enterprise', name), product = randomUUID();
+  const type = (await db('service_types').where({ tenant: workspace.tenant }).first()).id;
+  await db('service_catalog').insert({ tenant: workspace.tenant, service_id: product, service_name: 'Seat', sku, custom_service_type_id: type, billing_method: 'fixed', item_kind: 'product' });
+  return { workspace, product, put: (table: string, row: object) => db(table).insert({ ...row, tenant: workspace.tenant }) };
+}
+/** The product's own import of a price list with one line. */
+const applyPriceList = (tenant: string, user: string, line: { sku: string; vendorName: string; wholesaleCost: string }) => applyMarketplaceSpreadsheetImport(db, tenant, user, {
+  sourceDigest: `digest-${line.vendorName}`, defaultEffectiveDate: '2026-09-01', monetaryDestinations: [],
+  rows: [{ sourceRow: 2, itemRef: null, name: null, offerCode: null, offerName: null, billingTerm: null, commitmentTerm: null, unitOfMeasure: 'seat', effectiveDate: null, effectiveDateError: null, wholesaleCostRaw: line.wholesaleCost,
+    wholesaleCostError: null, wholesaleCurrency: 'USD', wholesaleCurrencyError: null, suggestedRetail: null, suggestedRetailRaw: null, suggestedRetailCurrency: null, sellPrices: [], ...line }],
+} satisfies MarketplaceSpreadsheetJobConfig);
+/** What the hold check of billing says about September: each link with the quantity of the contract, whether its charge is held, and the cost it was calculated from. */
+async function holds(tenant: string): Promise<unknown[]> {
+  const client = await db('clients').where({ tenant, client_name: 'Harbor Dental' }).first('client_id');
+  const result = await evaluateClientBillingHoldsForPeriod(db, tenant, { clientId: client.client_id, periodStart: '2026-09-01', periodEnd: '2026-10-01' });
+  return result.holds.filter(hold => hold.quantityAuthority === 'contracted').map(hold => [hold.measure, hold.isHeld, hold.lastGoodEvidence.price?.unitCost ?? null, hold.holdReasons.map(reason => reason.message)]);
+}
+
 const NATIVE_TABLES = AMP_212_TABLES.map(entity => WORKSPACE_MAPPING[entity].table);
 const keyOf = (table: string) => Object.values(WORKSPACE_MAPPING).find(mapping => mapping.table === table)!.key;
 
@@ -214,8 +250,8 @@ describe('marketplace pricing of a full transfer', () => {
     await expectRestored(source, target, id);
 
     expect((await report()).marketplacePricing).toEqual({
-      policies: { active: 1, archived: 1 }, assignments: { on: 2, held: 2 }, quantityLinks: { on: 1, held: 2 },
-      waitsFor: { count: 2, names: ['Backup, yearly (example_provider)', 'Harbor Dental seats (example_provider)'] },
+      policies: { active: 1, archived: 1 }, assignments: { on: 2, held: 1 }, quantityLinks: { on: 1, held: 1 },
+      waitsFor: { count: 1, names: ['Backup, yearly (example_provider)'] }, // not the ones that were off or ended before
       calculations: 2, publications: 2, invoices: 1, disagreements: 0,
     });
     expect(publishEvent).not.toHaveBeenCalled();
@@ -272,25 +308,14 @@ describe('marketplace pricing of a full transfer', () => {
     expect(exportRestoreVerdict({ formats: ['amp'], rowCounts, exclusions: notes }).verdict).toBe('partial');
 
     // The new workspace already sells the product, by a policy of that key and from the same price list.
-    vi.mocked(publishEvent).mockImplementation(async () => undefined as any); vi.mocked(publishWorkflowEvent).mockImplementation(async () => undefined as any);
-    const workspace = await signUp(db, 'enterprise', 'Reseller MSP, new'), here = { policy: randomUUID(), product: randomUUID(), rule: randomUUID(), offer: randomUUID() };
-    const own = (table: string): any => db(table).where({ tenant: workspace.tenant }), put = (table: string, row: object) => db(table).insert({ ...row, tenant: workspace.tenant });
-    await put('service_catalog', { service_id: here.product, service_name: 'Seat', sku: 'SEAT-1', custom_service_type_id: (await own('service_types').first()).id, billing_method: 'fixed', item_kind: 'product' });
+    const { workspace, product, put } = await workspaceSelling('Reseller MSP, new', 'SEAT-1'), here = { policy: randomUUID(), rule: randomUUID(), offer: randomUUID() };
     await put('marketplace_pricing_policies', { policy_id: here.policy, policy_key: 'standard-margin', policy_name: 'Mine' });
-    await put('marketplace_pricing_policy_assignments', { assignment_id: here.rule, scope_kind: 'product', service_id: here.product, policy_id: here.policy, effective_start: '2026-09-01T00:00:00Z' });
-    await put('marketplace_supplier_offers', { supplier_offer_id: here.offer, offer_key: 'wholesale:seat', offer_name: 'Seat from a list', mapping_status: 'mapped', service_id: here.product });
-    vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
-    const migrationJobId = await uploadPackage(workspace, await readFile(path));
-    const { review } = (await getTenantImport(migrationJobId))!;
-    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
-    expect(review!.duplicates).toContainEqual({ area: 'marketplace_pricing_policies', count: 1, names: ['Standard margin'] });
-    expect(review!.gaps.filter(gap => gap.entity?.startsWith('marketplace_')).map(gap => [gap.entity, gap.category])).toEqual(expect.arrayContaining([
+    await put('marketplace_pricing_policy_assignments', { assignment_id: here.rule, scope_kind: 'product', service_id: product, policy_id: here.policy, effective_start: '2026-09-01T00:00:00Z' });
+    await put('marketplace_supplier_offers', { supplier_offer_id: here.offer, offer_key: 'wholesale:seat', offer_name: 'Seat from a list', mapping_status: 'mapped', service_id: product });
+    const { migrationJobId, review, own, report } = await importInto(workspace, path);
+    expect(review.duplicates).toContainEqual({ area: 'marketplace_pricing_policies', count: 1, names: ['Standard margin'] });
+    expect(review.gaps.filter(gap => gap.entity?.startsWith('marketplace_')).map(gap => [gap.entity, gap.category])).toEqual(expect.arrayContaining([
       ['marketplace_quantity_updates', 'money'], ['marketplace_quantity_links', 'money'], ['marketplace_invoice_evidence', 'money'], ['marketplace_renewal_rules', 'money']]));
-    expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
-    await work();
-    expect((await own('migration_record_outcomes').where({ action: 'failed' })).map((row: any) => row.errors)).toEqual([]);
-    const job = await own('migration_jobs').first();
-    expect(job.state, job.error).toBe('completed');
 
     // Both policies are here, neither changed by the other. The product is priced as at the source.
     const mine = own('marketplace_pricing_policies').where({ policy_id: here.policy }), replaced = own('marketplace_pricing_policy_assignments').where({ assignment_id: here.rule });
@@ -300,11 +325,117 @@ describe('marketplace pricing of a full transfer', () => {
     await replaced.clone().delete();
     await mine.clone().delete();
     await expectRestored(source, workspace.tenant, id, { [id.policy]: { policy_key: 'standard-margin-2' }, [id.offer]: { created_at: expect.any(String) } });
-    const { report } = (await getTenantImport(migrationJobId))!;
-    expect(report).toMatchObject({ partial: true, gaps: review!.gaps, marketplacePricing: { assignments: { on: 2, held: 2 }, quantityLinks: { on: 1, held: 2 }, calculations: 2, publications: 2, invoices: 1, disagreements: 0 } });
+    expect(report).toMatchObject({ partial: true, gaps: review.gaps, adjustments: { PRODUCT_PRICING_REPLACED: ['Business seat'] }, marketplacePricing: { assignments: { on: 2, held: 1 }, quantityLinks: { on: 1, held: 1 }, calculations: 2, publications: 2, invoices: 1, disagreements: 0 } });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
     expect(publishEvent).not.toHaveBeenCalled();
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  }, 300_000);
+
+  /** The margin rule of the fixture waits for the renewal of a contract that has none. */
+  const everyMonth = (source: string, id: MarketplacePricingIds, values = {}) => db('marketplace_pricing_policy_versions').where({ tenant: source, policy_version_id: id.margin })
+    .update({ repricing_timing: 'next_service_period_boundary', ...values });
+  const reportedCost = (source: string, id: MarketplacePricingIds, offer: string, unit_cost: string) => db('marketplace_offer_costs').insert({ tenant: source, cost_entry_id: randomUUID(), supplier_offer_id: offer, connection_id: id.connection,
+    source_kind: 'provider_api', finality: 'final', unit: 'seat', currency_code: 'USD', unit_cost, effective_start: '2026-09-01T00:00:00Z', effective_date_basis: 'source_effective', observed_at: '2026-09-01T00:00:00Z', source_evidence_ref: 'reported', content_fingerprint: 'reported' });
+
+  /** The seat is priced by the margin rule, and neither the rule nor the quantity link says from which offer. */
+  async function calculatesWithoutNaming(source: string, id: MarketplacePricingIds): Promise<void> {
+    const change = (table: string, where: object, values: object) => db(table).where({ tenant: source, ...where }).update(values);
+    await everyMonth(source, id);
+    await change('service_catalog', { service_id: id.seat }, { sku: 'SEAT-1' });
+    await change('marketplace_pricing_policy_assignments', { assignment_id: id.itemRule }, { status: 'archived' });
+    await change('marketplace_pricing_policy_assignments', { assignment_id: id.productRule }, { supplier_offer_id: null, cost_authority_policy: null });
+    await change('marketplace_contract_item_bindings', { binding_id: id.contracted }, { supplier_offer_id: null, cost_authority_policy: null, stale_after_ms: null });
+  }
+
+  it.each(['product', 'contract_item'] as const)('calculates from the offer of the source when the product had offers and a rule of its own here (rule of the source: %s)', async scope_kind => {
+    const { tenant: source, id } = await priced();
+    await calculatesWithoutNaming(source, id);
+    if (scope_kind === 'contract_item') {
+      await db('marketplace_pricing_policy_assignments').where({ tenant: source, assignment_id: id.productRule }).update({ scope_kind, client_contract_id: id.assignment, contract_line_id: id.line, config_id: id.seatConfig });
+    }
+    const { workspace, product, put } = await workspaceSelling('Reseller MSP, own list', 'SEAT-1');
+    // Another distributor sells it too, and the offer both workspaces have costs something else here.
+    const { rows: [other] } = await applyPriceList(workspace.tenant, workspace.admin, { sku: 'SEAT-1', vendorName: 'Other distributor', wholesaleCost: '7.10' });
+    const same = await upsertSupplierOffer(db, workspace.tenant, { offerKey: 'wholesale:seat', offerName: 'Seat here', serviceId: product });
+    await recordManualSupplierCost(db, workspace.tenant, { supplierOfferId: same.supplier_offer_id, unit: 'seat', currencyCode: 'USD', unitCost: '5', finality: 'final', effectiveStart: '2026-09-10T00:00:00Z', attributedBy: workspace.admin, attributionNote: 'Typed here', sourceEvidenceRef: 'typed' });
+    const policy_id = randomUUID();
+    await put('marketplace_pricing_policies', { policy_id, policy_key: 'mine', policy_name: 'Mine' });
+    await put('marketplace_pricing_policy_assignments', { assignment_id: randomUUID(), scope_kind: 'product', service_id: product, policy_id, supplier_offer_id: other.supplierOfferId, effective_start: '2026-09-12T00:00:00Z' });
+    const { own, report } = await importInto(workspace, (await exportPackage(source, `own-list-${scope_kind}`)).path);
+
+    expect(await holds(source)).toEqual([['seats', false, '9.123456', []]]);
+    expect(await holds(workspace.tenant)).toEqual(await holds(source));
+    // What was set up here is still here, but no longer decides anything, and the result says so.
+    expect(await own('marketplace_pricing_policy_assignments').where({ policy_id })).toEqual([expect.objectContaining({ status: 'inactive', supplier_offer_id: other.supplierOfferId })]);
+    expect(await own('marketplace_supplier_offers').where({ service_id: null, mapping_status: 'unmapped' }).whereLike('offer_key', 'csv:%')).toHaveLength(1);
+    expect(await own('marketplace_offer_costs').where({ supplier_offer_id: same.supplier_offer_id, source_evidence_ref: 'typed' })).toEqual([expect.objectContaining({ status: 'superseded', unit_cost: '5.000000' })]);
+    expect({ ...report.adjustments, PRODUCT_PRICING_REPLACED: [...new Set(report.adjustments.PRODUCT_PRICING_REPLACED)] }).toEqual({ PRODUCT_PRICING_REPLACED: ['Business seat'], OFFER_COSTS_REPLACED: ['Seat, monthly'] });
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  }, 300_000);
+
+  // The rule of the backup, and whether it and the quantity link need the offer the provider reported.
+  it.each([
+    ['none of the two names an offer', { supplier_offer_id: null }, true],
+    ['only the rule of the product names it', { assignment_note: 'Names it' }, true],
+    ['the contract item has a fixed price', { status: 'inactive', supplier_offer_id: null }, false],
+  ] as const)('holds nothing back for a cost that stayed with the provider: %s', async (_name, rule, needed) => {
+    const { tenant: source, id } = await priced(), put = (table: string, row: object) => db(table).insert({ ...row, tenant: source });
+    await db('marketplace_pricing_policy_assignments').where({ tenant: source, assignment_id: id.providerRule }).update(rule);
+    const item = { client_contract_id: id.assignment, contract_line_id: id.line, service_id: id.backup, config_id: id.backupConfig, effective_start: '2026-09-01T00:00:00Z' }, link = randomUUID();
+    if (!needed) await put('marketplace_pricing_policy_assignments', { ...item, assignment_id: randomUUID(), scope_kind: 'contract_item', pricing_override_mode: 'fixed_rate', fixed_unit_price: '4.5', fixed_unit_rate_minor_units: 450, fixed_currency_code: 'USD', assignment_note: 'Fixed' });
+    await put('marketplace_contract_item_bindings', { ...item, binding_id: link, quantity_authority: 'contracted', measure: 'backups', unit_of_measure: 'seat', binding_note: 'Names no offer' });
+    await everyMonth(source, id, { cost_authority_policy: 'provider_api' });
+    await reportedCost(source, id, id.providerOffer, '3');
+    const seat = ['seats', false, null, []];
+    expect(new Set(await holds(source))).toEqual(new Set([seat, ['backups', false, needed ? '3.000000' : null, []]]));
+
+    const { path } = await exportPackage(source, `unnamed-${id.contract}`);
+    expectNothingOfTheConnection(path, id);
+    const { target, own, report, activate } = await transfer(path);
+    expect(new Set(await holds(target))).toEqual(new Set(needed ? [seat] : [seat, ['backups', false, null, []]]));
+    const restored = await own('marketplace_contract_item_bindings').where({ binding_note: 'Names no offer' }).first();
+    const waits = { held_by_import: { status_at_source: 'active', waits_for: { offer: { ...OFFER, implied: true } } } };
+    expect(restored).toMatchObject(needed ? { status: 'inactive', supplier_offer_id: null, metadata: waits } : { status: 'active', metadata: {} });
+    if (needed) expect((await report()).marketplacePricing).toMatchObject({ assignments: { held: 1 }, quantityLinks: { held: 2 }, waitsFor: { count: 1, names: ['Backup, yearly (example_provider)'] } });
+    else expect(await own('marketplace_pricing_policy_assignments').where({ assignment_note: 'Fixed' })).toEqual([expect.objectContaining({ status: 'active', metadata: {} })]);
+    expect((await activate()).state).toBe('activated');
+  }, 240_000);
+
+  it('switches off a rule whose offer comes across and whose costs stay with the provider', async () => {
+    const { tenant: source, id } = await priced();
+    await calculatesWithoutNaming(source, id);
+    await everyMonth(source, id, { cost_authority_policy: 'provider_api' });
+    await reportedCost(source, id, id.offer, '6');
+    expect(await holds(source)).toEqual([['seats', false, '6.000000', []]]);
+    const { target, own, report } = await transfer((await exportPackage(source, 'reported-costs')).path);
+    expect(await holds(target)).toEqual([]);
+    expect(await own('marketplace_pricing_policy_assignments').where({ assignment_note: 'Whole catalog' }).first()).toMatchObject({ status: 'inactive', supplier_offer_id: null,
+      metadata: { held_by_import: { waits_for: { offer: { provider_key: 'example_provider', display_name: 'Seat, monthly', external_id: null, implied: true } } } } });
+    expect((await report()).marketplacePricing.waitsFor.names).toContain('Seat, monthly (example_provider)');
+  }, 240_000);
+
+  it.each([true, false])('knows a price list and a typed cost again when they are entered once more (list applied here before: %s)', async before => {
+    const { tenant: source, user, id } = await priced(), list = { sku: 'SEAT-1', vendorName: 'Wholesale Cloud', wholesaleCost: '9.50' };
+    await db('service_catalog').where({ tenant: source, service_id: id.seat }).update({ sku: 'SEAT-1' });
+    expect(await applyPriceList(source, user, list)).toMatchObject({ appliedWholesaleCount: 1 });
+    // As the screen writes it: the author is in the text the cost is found by.
+    const typed = (tenant: string, author: string, supplierOfferId: string) => recordManualSupplierCost(db, tenant, { supplierOfferId, unit: 'seat', currencyCode: 'USD', unitCost: '9.75', effectiveStart: '2026-09-15T00:00:00.000Z',
+      attributedBy: author, attributionNote: 'Typed', sourceEvidenceRef: `manual:${author}:2026-09-15T00:00:00.000Z` });
+    expect(await typed(source, user, id.unmapped)).toMatchObject({ created: true });
+    const { workspace } = await workspaceSelling('Reseller MSP, same list', 'SEAT-1');
+    if (before) expect(await applyPriceList(workspace.tenant, workspace.admin, list)).toMatchObject({ appliedWholesaleCount: 1 });
+    const { own, report } = await importInto(workspace, (await exportPackage(source, `list-${before}`)).path);
+
+    const listed = () => own('marketplace_offer_costs').where({ source_kind: 'csv_import' });
+    expect(await listed()).toEqual([expect.objectContaining({ status: 'active', unit_cost: '9.500000' })]);
+    expect(report.adjustments).toEqual({});
+    expect(await applyPriceList(workspace.tenant, workspace.admin, list)).toMatchObject({ appliedWholesaleCount: 0, reusedWholesaleCount: 1 });
+    expect(await listed()).toEqual([expect.objectContaining({ status: 'active', unit_cost: '9.500000' })]);
+    const author = await own('users').where({ email: `${user}@example.invalid` }).first('user_id'), vendor = await own('vendors').where({ vendor_name: 'Wholesale Cloud' });
+    expect(vendor).toHaveLength(1);
+    const offer = await own('marketplace_supplier_offers').where({ offer_key: `manual:${vendor[0].vendor_id}:mail-archive:standard` }).first('supplier_offer_id');
+    expect(await typed(workspace.tenant, author.user_id, offer.supplier_offer_id)).toMatchObject({ created: false });
   }, 300_000);
 
   it('copies what contradicts itself at the source, and says how much does', async () => {
