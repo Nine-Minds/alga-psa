@@ -35,7 +35,7 @@ export function MetricCard({ label, value, href }: { label: string; value: numbe
     </>
   );
   const className = 'block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3';
-  return href && value !== 0 ? (
+  return href ? (
     <Link
       id={`report-metric-link-${id}`}
       href={href}

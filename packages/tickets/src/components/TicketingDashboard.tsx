@@ -1506,6 +1506,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const exportFilters = useMemo((): ITicketListFilters => ({
     reportScope: filterValues.reportScope,
+    reportWhere: filterValues.reportWhere,
     quickStat: filterValues.quickStat,
     listView: filterValues.listView,
     boardIds: selectedBoards.length > 0 ? selectedBoards : undefined,
@@ -1535,7 +1536,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     selectedBoards, excludedBoards, selectedStatus, selectedPriority, selectedCategories, excludedCategories,
     selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
     selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter,
-    filterValues.reportScope, filterValues.quickStat, filterValues.listView,
+    filterValues.reportScope, filterValues.reportWhere, filterValues.quickStat, filterValues.listView,
     filterValues.dueDateFrom, filterValues.dueDateTo, selectedResponseState,
     allowSlaStatusFilter, selectedSlaStatus, sortBy, sortDirection, bundleView, selectedWhere,
   ]);
@@ -2539,6 +2540,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       slaStatusFilter: undefined,
       quickStat: undefined,
       reportScope: undefined,
+      reportWhere: undefined,
       bundleView: 'bundled',
     });
   }, [onFilterChange, exitSmartSearch]);
@@ -2872,7 +2874,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             id="clear-ticket-report-filter"
             variant="outline"
             size="sm"
-            onClick={() => onFilterChange({ reportScope: undefined, where: undefined }, { pushHistory: true })}
+            onClick={() => onFilterChange({ reportScope: undefined, reportWhere: undefined }, { pushHistory: true })}
           >
             {t('dashboard.stats.clearReport', 'Clear report filter')}
           </Button>

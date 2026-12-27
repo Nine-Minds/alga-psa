@@ -229,7 +229,7 @@ export function SlaDashboardView({
           overallRate={data?.overview?.compliance?.overallRate ?? 0}
           responseRate={data?.overview?.compliance?.responseRate ?? 0}
           resolutionRate={data?.overview?.compliance?.resolutionRate ?? 0}
-          overallHref={data?.overview?.compliance.totalTickets ? data.overview.links?.tracked : undefined}
+          overallHref={data?.overview?.links?.tracked}
           responseHref={data?.overview?.links?.responseMeasured}
           resolutionHref={data?.overview?.links?.resolutionMeasured}
           loading={loading}

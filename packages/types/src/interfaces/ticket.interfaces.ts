@@ -185,6 +185,7 @@ export interface TicketStats {
 
 export interface ITicketListFilters {
   reportScope?: TicketReportScope;
+  reportWhere?: PredicateGroup;
   quickStat?: { key: TicketStat; asOf: string };
   boardId?: string;                   // Legacy single-board include (deep links)
   boardIds?: string[];                // Boards to include ('no-board' sentinel matches tickets with no board)

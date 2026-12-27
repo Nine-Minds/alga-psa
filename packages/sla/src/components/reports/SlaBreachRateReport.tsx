@@ -44,7 +44,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 function RateCell({ outcome, t, interactive = false }: { outcome: SlaBreachOutcome; t: Translate; interactive?: boolean }) {
   const { formatNumber } = useFormatters();
-  if (outcome.breachRate === null) {
+  if (outcome.breachRate === null && !(interactive && outcome.links)) {
     return (
       <span className="text-[rgb(var(--color-text-500))]">
         {t('slaBreach.notMeasured', { defaultValue: 'Not measured' })}
@@ -53,14 +53,14 @@ function RateCell({ outcome, t, interactive = false }: { outcome: SlaBreachOutco
   }
   return (
     <span className="tabular-nums">
-      {t('slaBreach.ratePercent', {
+      {outcome.breachRate === null ? t('slaBreach.notMeasured', { defaultValue: 'Not measured' }) : t('slaBreach.ratePercent', {
         defaultValue: '{{rate}}%',
         rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
       })}
       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
         {interactive && outcome.links ? (
           <>
-            <SlaReportTicketLink href={outcome.breached ? outcome.links.breached : undefined}>
+            <SlaReportTicketLink href={outcome.links.breached}>
               {t('slaBreach.breachedTickets', { defaultValue: '{{count}} breached', count: outcome.breached })}
             </SlaReportTicketLink>
             {' / '}
@@ -331,10 +331,6 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         </p>
       ) : !report ? (
         <Skeleton className="h-72" />
-      ) : report.rows.length === 0 ? (
-        <p className="rounded-md border border-[rgb(var(--color-border-200))] px-4 py-6 text-sm text-[rgb(var(--color-text-500))]">
-          {emptyMessage}
-        </p>
       ) : (
         <div className="overflow-x-auto rounded-md border border-[rgb(var(--color-border-200))]">
           <table id="sla-breach-table" className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
@@ -355,6 +351,11 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
+              {report.rows.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</td>
+                </tr>
+              )}
               {report.rows.map((row) => {
                 const key = row.dimensionId ?? 'none';
                 const isExpanded = expanded.has(key);
@@ -380,7 +381,7 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                         </button>
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                        <SlaReportTicketLink href={row.ticketCount ? row.href : undefined}>{row.ticketCount}</SlaReportTicketLink>
+                        <SlaReportTicketLink href={row.href}>{row.ticketCount}</SlaReportTicketLink>
                       </td>
                       <td className="px-3 py-3 text-right text-[rgb(var(--color-text-700))]">
                         <RateCell outcome={row.response} t={t} interactive />
@@ -402,7 +403,7 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
               <tr className="bg-[rgb(var(--color-border-100))]">
                 <td className="px-4 py-3 font-semibold text-[rgb(var(--color-text-900))]">{csvLabels.totalsRow}</td>
                 <td className="px-3 py-3 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
-                  <SlaReportTicketLink href={report.totals.ticketCount ? report.totals.href : undefined}>{report.totals.ticketCount}</SlaReportTicketLink>
+                  <SlaReportTicketLink href={report.totals.href}>{report.totals.ticketCount}</SlaReportTicketLink>
                 </td>
                 <td className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-900))]">
                   <RateCell outcome={report.totals.response} t={t} interactive />

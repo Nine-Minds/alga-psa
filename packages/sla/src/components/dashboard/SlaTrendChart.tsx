@@ -126,7 +126,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
             </LineChart>
           </ResponsiveContainer>
         </div>
-        {data.some(point => point.ticketsHref) && (
+        {data.some(point => point.ticketsHref || point.breachesHref) && (
           <details className="mt-3 text-sm">
             <summary id="sla-trend-ticket-days" className="cursor-pointer font-medium">
               {t('sla.dashboard.trendChart.ticketsByDay', { defaultValue: 'Tickets by day' })}
@@ -135,10 +135,10 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
               {data.map((point, i) => (
                 <li key={point.date} className="flex flex-wrap items-center gap-2">
                   <span>{chartData[i].date}</span>
-                  <SlaReportTicketLink href={point.ticketCount ? point.ticketsHref : undefined}>
+                  <SlaReportTicketLink href={point.ticketsHref}>
                     {t('sla.dashboard.trendChart.ticketCount', { defaultValue: '{{count}} tickets', count: point.ticketCount })}
                   </SlaReportTicketLink>
-                  <SlaReportTicketLink href={point.breachCount ? point.breachesHref : undefined}>
+                  <SlaReportTicketLink href={point.breachesHref}>
                     {t('sla.dashboard.metrics.responseBreached', { defaultValue: '{{count}} breached', count: point.breachCount })}
                   </SlaReportTicketLink>
                 </li>

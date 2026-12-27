@@ -518,35 +518,34 @@ export function GhostUsageReport({
       {report && funnel && (
         <>
           <div className="space-y-2" id="ghost-usage-funnel">
-            {funnelStages.map((s) => (
-              <div key={s.label} className="flex items-center gap-3">
-                <div className="w-36 shrink-0 text-sm text-gray-600">
-                  {s.href && s.value > 0 ? (
-                    <Link
-                      id={`ghost-usage-${s.key.replaceAll('_', '-')}-tickets`}
-                      href={s.href}
-                      className="text-[rgb(var(--color-primary-600))] underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
-                      aria-label={`${s.label} (${s.value})`}
-                    >
-                      {s.label}
-                    </Link>
-                  ) : s.label}
-                </div>
-                <div className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
-                  <div
-                    className={`h-full ${s.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}
-                    style={{ width: `${(s.value / funnelDenom) * 100}%` }}
-                  />
-                </div>
-                <div
-                  className={`w-12 text-right text-sm tabular-nums ${
-                    s.amber ? 'font-semibold text-amber-700' : 'text-gray-700'
-                  }`}
+            {funnelStages.map((stage) => {
+              const content = (
+                <>
+                  <span className="w-36 shrink-0 text-sm">{stage.label}</span>
+                  <div aria-hidden="true" className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
+                    <div
+                      className={`h-full ${stage.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}
+                      style={{ width: `${(stage.value / funnelDenom) * 100}%` }}
+                    />
+                  </div>
+                  <span className={`w-12 text-right text-sm tabular-nums ${stage.amber ? 'font-semibold text-amber-700' : 'text-gray-700'}`}>
+                    {stage.value}
+                  </span>
+                </>
+              );
+              return stage.href ? (
+                <Link
+                  key={stage.key}
+                  id={`ghost-usage-${stage.key.replaceAll('_', '-')}-tickets`}
+                  href={stage.href}
+                  className="flex items-center gap-3 rounded-sm text-[rgb(var(--color-primary-600))] underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
                 >
-                  {s.value}
-                </div>
-              </div>
-            ))}
+                  {content}
+                </Link>
+              ) : (
+                <div key={stage.key} className="flex items-center gap-3 text-gray-600">{content}</div>
+              );
+            })}
           </div>
 
           {getAiStatus ? (

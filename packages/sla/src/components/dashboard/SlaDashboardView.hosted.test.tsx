@@ -141,3 +141,25 @@ describe('SlaDashboardView hosted in the reports hub', () => {
     });
   });
 });
+
+it('keeps links to tracked, at-risk and paused populations when all three counts are zero', async () => {
+  const links = {
+    tracked: '/msp/tickets?reportWhere=measured',
+    responseMet: '/msp/tickets?reportWhere=met',
+    responseBreached: '/msp/tickets?reportWhere=breached',
+    atRisk: '/msp/tickets?reportWhere=risk',
+    paused: '/msp/tickets?reportWhere=paused',
+  };
+  getSlaOverview.mockResolvedValue({
+    ...overview,
+    links,
+    compliance: { ...overview.compliance, totalTickets: 0, responseMetCount: 0, responseBreachedCount: 0 },
+    atRiskCount: 0,
+    pausedCount: 0,
+  });
+  render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+  await waitFor(() => {
+    const destinations = screen.getAllByRole('link').map(link => link.getAttribute('href'));
+    for (const destination of Object.values(links)) expect(destinations).toContain(destination);
+  });
+});

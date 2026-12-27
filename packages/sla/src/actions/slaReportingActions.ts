@@ -17,14 +17,13 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import {
-  isActionMessageError,
-  isActionPermissionError,
+  permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { PredicateClause } from '@alga-psa/predicates';
-import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { resolveTicketPopulationScope, TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import { SLA_AT_RISK_REMAINING_FRACTION } from '@alga-psa/shared/lib/ticketQuery/ticketSlaSql';
 import { openTicket, ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { filterReportTickets, ticketBucketDimension, ticketReportCount } from '@alga-psa/reporting/actions/ticketReportPopulation';
@@ -84,6 +83,11 @@ function applyFilters(
   return applySlaMetricsFilters(query, zonedFilters(tenant, filters), tableAlias);
 }
 
+function ticketPopulationError(error: unknown) {
+  if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);
+  throw error;
+}
+
 async function slaScopedDb(trx: Knex.Transaction, tenant: string, user: IUserWithRoles) {
   const db = tenantDb(trx, tenant);
   const scope = await resolveTicketPopulationScope(trx, tenant, user, 'client');
@@ -115,7 +119,7 @@ export const getSlaComplianceRate = withAuth(async (
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await slaScopedDb(trx, tenant, user);
     return querySlaComplianceRate(trx, tenant, zonedFilters(tenant, filters), scopedDb);
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -137,7 +141,7 @@ export const getAverageTimesMetrics = withAuth(async (
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await slaScopedDb(trx, tenant, user);
     return querySlaAverageTimes(trx, tenant, zonedFilters(tenant, filters), scopedDb);
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -182,7 +186,7 @@ export const getBreachRateByPriority = withAuth(async (
       breachedCount: parseInt(row.breached_count),
       breachRate: Math.round((parseInt(row.breached_count) / parseInt(row.total_tickets)) * 1000) / 10
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 /**
@@ -224,7 +228,7 @@ export const getBreachRateByTechnician = withAuth(async (
       breachedCount: parseInt(row.breached_count),
       breachRate: Math.round((parseInt(row.breached_count) / parseInt(row.total_tickets)) * 1000) / 10
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 /**
@@ -266,7 +270,7 @@ export const getBreachRateByClient = withAuth(async (
       breachedCount: parseInt(row.breached_count),
       breachRate: Math.round((parseInt(row.breached_count) / parseInt(row.total_tickets)) * 1000) / 10
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -319,7 +323,7 @@ export const getSlaTrend = withAuth(async (
         breachCount
       };
     });
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -379,7 +383,7 @@ export const getRecentBreaches = withAuth(async (
       resolutionBreached: row.sla_resolution_met === false,
       breachedAt: row.breached_at instanceof Date ? row.breached_at.toISOString() : row.breached_at
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -489,7 +493,7 @@ export const getTicketsAtRisk = withAuth(async (
     return atRiskTickets
       .sort((a, b) => a.minutesRemaining - b.minutesRemaining)
       .slice(0, limit);
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -537,15 +541,13 @@ export const getSlaOverview = withAuth(async (
       pausedCount: Number(counts?.paused ?? 0),
       links: {
         tracked: ticketReportHref('client', measured),
-        responseMeasured: compliance.responseMetCount + compliance.responseBreachedCount > 0
-          ? ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'is_not_empty' }]) : undefined,
-        resolutionMeasured: compliance.resolutionMetCount + compliance.resolutionBreachedCount > 0
-          ? ticketReportHref('client', [...measured, { path: 'sla_resolution_met', operator: 'is_not_empty' }]) : undefined,
+        responseMeasured: ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'is_not_empty' }]),
+        resolutionMeasured: ticketReportHref('client', [...measured, { path: 'sla_resolution_met', operator: 'is_not_empty' }]),
         responseMet: ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'equals', value: true }]),
         responseBreached: ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'equals', value: false }]),
         atRisk: ticketReportHref('client', [...open, risk]),
         paused: ticketReportHref('client', [...open, paused]),
       },
     };
-  });
+  }).catch(ticketPopulationError);
 });

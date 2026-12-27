@@ -14,7 +14,7 @@ import {
   queryGhostUsageReport,
   setGhostUsageReviewDisposition,
 } from '../lib/ghostUsage';
-import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { resolveTicketPopulationScope, TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import type {
   GhostUsageActionError,
   GhostUsageFilters,
@@ -42,10 +42,15 @@ export const getGhostUsageReport = withAuth(async (
   // count and row list is built from.
   const refused = await reportAccessRefusal(_user as IUserWithRoles, _tenant, 'inventory-ghost-usage', db);
   if (refused) return refused;
-  const scope = await resolveTicketPopulationScope(db, _tenant, _user as IUserWithRoles, 'client');
-  return withTransaction(db, async (trx: Knex.Transaction) =>
-    queryGhostUsageReport(trx, _tenant, _filters, 500, query => { scope.apply(query); }),
-  );
+  try {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const scope = await resolveTicketPopulationScope(trx, _tenant, _user as IUserWithRoles, 'client');
+      return queryGhostUsageReport(trx, _tenant, _filters, 500, query => { scope.apply(query); });
+    });
+  } catch (error) {
+    if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);
+    throw error;
+  }
 });
 
 /** §17.6 — human disposition on a review row. Requires inventory:update. */

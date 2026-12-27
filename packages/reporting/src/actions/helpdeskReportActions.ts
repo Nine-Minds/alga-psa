@@ -426,35 +426,29 @@ export const getTeamPerformanceReport = withAuth(
       const resolutionPredicate = ticketReportPredicate(tenant, resolved);
       const openPredicate = ticketReportPredicate(tenant, [openTicket]);
 
-    const [createdRows, closedRows, openRows, summaryRow] = await Promise.all([
-      filterReportTickets(withAssignee(), tenant, created)
+    const [assigneeRows, summaryRow] = await Promise.all([
+      withAssignee()
+        .whereRaw(`(${enteredInRange.sql} OR ${closedInRange.sql} OR ${openPredicate.sql})`,
+          [...enteredInRange.bindings, ...closedInRange.bindings, ...openPredicate.bindings])
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
+          ticketReportCount(knex, tenant, 'created_tickets', created),
+          ticketReportCount(knex, tenant, 'closed_tickets', closed),
+          ticketReportCount(knex, tenant, 'open_tickets', [openTicket]),
+          knex.raw(
+            `AVG(EXTRACT(EPOCH FROM (t.closed_at - t.entered_at)) / 3600) FILTER (WHERE ${resolutionPredicate.sql}) as avg_resolution_hours`,
+            resolutionPredicate.bindings,
+          ),
         )
-        .count<{ user_id: string; name: string; count: string }[]>('* as count')
-        .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
-        .orderBy('count', 'desc')
-        .limit(10),
-      filterReportTickets(withAssignee(), tenant, closed)
-        .select(
-          knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
-          userNameExpression,
-          knex.raw('AVG(EXTRACT(EPOCH FROM (t.closed_at - t.entered_at)) / 3600) as avg_resolution_hours'),
-        )
-        .count<{ user_id: string; name: string; count: string; avg_resolution_hours: string | null }[]>('* as count')
-        .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
-        .orderBy('count', 'desc')
-        .limit(10),
-      filterReportTickets(withAssignee(), tenant, [openTicket])
-        .select(
-          knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
-          userNameExpression,
-        )
-        .count<{ user_id: string; name: string; count: string }[]>('* as count')
-        .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
-        .orderBy('count', 'desc')
-        .limit(10),
+        .groupBy('t.assigned_to', 'u.first_name', 'u.last_name') as PromiseLike<Array<{
+          user_id: string;
+          name: string | null;
+          created_tickets: string;
+          closed_tickets: string;
+          open_tickets: string;
+          avg_resolution_hours: string | null;
+        }>>,
       base
         .select(
           ticketReportCount(knex, tenant, 'created_tickets', created),
@@ -473,44 +467,34 @@ export const getTeamPerformanceReport = withAuth(
     ]);
 
     const assignee = (id: string) => ticketBucketDimension('assigned_to', id === 'unassigned' ? null : id);
-    const rowsByUser = new Map<string, TeamPerformanceReport['byAssignee'][number]>();
-    const ensureUser = (userId: string, name: string): TeamPerformanceReport['byAssignee'][number] => {
-      const existing = rowsByUser.get(userId);
-      if (existing) return existing;
-      const row = {
-        userId,
-        name: name || 'Unassigned',
-        ...(!name ? { nameKey: 'scheduledReports.labels.unassigned' } : {}),
-        createdTickets: 0,
-        closedTickets: 0,
-        openTickets: 0,
-        links: {
-          created: ticketReportHref('roster', [...created, assignee(userId)]),
-          closed: ticketReportHref('roster', [...closed, assignee(userId)]),
-          open: ticketReportHref('roster', [openTicket, assignee(userId)]),
-          resolutionTime: ticketReportHref('roster', [...resolved, assignee(userId)]),
-        },
-        avgResolutionHours: null,
-      };
-      rowsByUser.set(userId, row);
-      return row;
-    };
-
-    for (const row of createdRows) {
-      ensureUser(row.user_id, row.name).createdTickets = toCount(row.count);
-    }
-    for (const row of closedRows) {
-      const user = ensureUser(row.user_id, row.name);
-      user.closedTickets = toCount(row.count);
-      user.avgResolutionHours = toNullableNumber(row.avg_resolution_hours);
-    }
-    for (const row of openRows) {
-      ensureUser(row.user_id, row.name).openTickets = toCount(row.count);
-    }
-
-    const byAssignee = Array.from(rowsByUser.values())
-      .sort((left, right) => (right.closedTickets + right.createdTickets + right.openTickets) - (left.closedTickets + left.createdTickets + left.openTickets))
-      .slice(0, 10);
+    const allAssignees: TeamPerformanceReport['byAssignee'] = assigneeRows.map(row => ({
+      userId: row.user_id,
+      name: row.name || 'Unassigned',
+      ...(!row.name ? { nameKey: 'scheduledReports.labels.unassigned' } : {}),
+      createdTickets: toCount(row.created_tickets),
+      closedTickets: toCount(row.closed_tickets),
+      openTickets: toCount(row.open_tickets),
+      links: {
+        created: ticketReportHref('roster', [...created, assignee(row.user_id)]),
+        closed: ticketReportHref('roster', [...closed, assignee(row.user_id)]),
+        open: ticketReportHref('roster', [openTicket, assignee(row.user_id)]),
+        resolutionTime: ticketReportHref('roster', [...resolved, assignee(row.user_id)]),
+      },
+      avgResolutionHours: toNullableNumber(row.avg_resolution_hours),
+    }));
+    const activity = (row: typeof allAssignees[number]) => row.createdTickets + row.closedTickets + row.openTickets;
+    const byAssignee = [...allAssignees].sort((left, right) =>
+      activity(right) - activity(left) || left.userId.localeCompare(right.userId)).slice(0, 10);
+    const topBuckets = (metric: 'open' | 'closed', countKey: 'openTickets' | 'closedTickets'): ReportBucket[] =>
+      allAssignees.filter(row => row[countKey] > 0)
+        .sort((left, right) => right[countKey] - left[countKey] || left.userId.localeCompare(right.userId))
+        .slice(0, 10)
+        .map(row => ({
+          label: row.name,
+          labelKey: row.nameKey,
+          count: row[countKey],
+          href: row.links?.[metric],
+        }));
 
       return {
         rangeDays: reportWindow.rangeDays,
@@ -530,18 +514,8 @@ export const getTeamPerformanceReport = withAuth(
           avgResolutionHours: toNullableNumber((summaryRow as any)?.avg_resolution_hours),
         },
         byAssignee,
-        openByAssignee: openRows.map((row) => ({
-          label: row.name || 'Unassigned',
-          ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
-          count: toCount(row.count),
-          href: ticketReportHref('roster', [openTicket, assignee(row.user_id)]),
-        })),
-        closedByAssignee: closedRows.map((row) => ({
-          label: row.name || 'Unassigned',
-          ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
-          count: toCount(row.count),
-          href: ticketReportHref('roster', [...closed, assignee(row.user_id)]),
-        })),
+        openByAssignee: topBuckets('open', 'openTickets'),
+        closedByAssignee: topBuckets('closed', 'closedTickets'),
       };
     } catch (error) {
       const expected = reportingActionErrorFrom(error);

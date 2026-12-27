@@ -316,3 +316,37 @@ describe('ticket list URL sync after navigating away', () => {
     await waitFor(() => expect(dashboardProps?.filterValues?.contactId).toBe(CONTACT_A));
   });
 });
+
+it('clears a report population while preserving refinements and saving them independently', async () => {
+  const { ticketReportHref } = await import('@alga-psa/shared/lib/ticketQuery/ticketPopulation');
+  const { encodeTicketWhere } = await import('../lib/ticketWhereUrl');
+  const { captureTicketListView } = await import('../lib/ticketListViewAdapter');
+  const { resolveTicketViewSettings } = await import('../lib/ticketViewSettings');
+  const refinements: ITicketListFilters['where'] = { join: 'and', clauses: [
+    { path: 'client.id', operator: 'in', value: [CONTACT_A] },
+    { path: 'tags', operator: 'in', value: [CONTACT_A] },
+    { path: 'location_id', operator: 'in', value: [CONTACT_A] },
+  ] };
+  renderContainer();
+  const href = new URL(ticketReportHref('client', [{ path: 'status_closed', operator: 'equals', value: false }]), window.location.origin);
+  href.searchParams.set('where', encodeTicketWhere(refinements));
+  act(() => {
+    window.history.replaceState(null, '', href.pathname + href.search);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await waitFor(() => expect(dashboardProps?.filterValues?.reportWhere).toBeDefined());
+  const saved = captureTicketListView({
+    filters: dashboardProps!.filterValues!,
+    presentation: resolveTicketViewSettings({ board: null, tenant: null }),
+    pageSize: 10,
+  });
+  expect(saved.filters).toMatchObject({ where: refinements });
+  expect(saved.filters).not.toHaveProperty('reportWhere');
+  expect(saved.filters).not.toHaveProperty('reportScope');
+
+  act(() => dashboardProps?.onFilterChange({ reportScope: undefined, reportWhere: undefined }, { pushHistory: true }));
+  const cleared = new URLSearchParams(window.location.search);
+  expect(cleared.has('reportWhere')).toBe(false);
+  expect(cleared.has('reportScope')).toBe(false);
+  expect(cleared.get('where')).toBe(encodeTicketWhere(refinements));
+});

@@ -137,7 +137,6 @@ function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = t
   const filters: Partial<ITicketListFilters> = foldLegacyClientId({
     ...readTicketPopulationParams(params, allowSlaStatusFilter),
     boardId: params.get('boardId') || undefined,
-    where: decodedWhere.where,
     listView: params.get('listView') || undefined,
     boardIds: decodeCsvParam(params.get('boardIds')),
     excludeBoardIds: decodeCsvParam(params.get('excludeBoardIds')),
@@ -586,6 +585,7 @@ export default function TicketingDashboardContainer({
 
       const currentFiltersWithDefaults: ITicketListFilters = {
         reportScope: filters.reportScope,
+        reportWhere: filters.reportWhere,
         quickStat: filters.quickStat,
         boardId: filters.boardId || undefined,
         boardIds: filters.boardIds && filters.boardIds.length > 0 ? filters.boardIds : undefined,

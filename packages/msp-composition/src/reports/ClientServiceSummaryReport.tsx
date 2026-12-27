@@ -260,12 +260,12 @@ function SummaryBody({
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' })}
                 value={formatCompliance(report.sla.responseMet, report.sla.responseMissed, report.sla.responseRate)}
-                href={report.sla.responseRate === null ? undefined : report.sla.links?.response}
+                href={report.sla.links?.response}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' })}
                 value={formatCompliance(report.sla.resolutionMet, report.sla.resolutionMissed, report.sla.resolutionRate)}
-                href={report.sla.resolutionRate === null ? undefined : report.sla.links?.resolution}
+                href={report.sla.links?.resolution}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}

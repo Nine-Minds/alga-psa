@@ -1,6 +1,5 @@
 import { readTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { loadAccessibleReports } from '@/lib/reportsHubAccess';
-import { decodeTicketWhere } from '@alga-psa/tickets/lib/ticketWhereUrl';
 import { getConsolidatedTicketListData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions, getUserPreference } from '@alga-psa/user-composition/actions';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
@@ -192,11 +191,6 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
       filtersFromURL.tags = normalizeTags(params.tags);
     }
-    if (params?.where && typeof params.where === 'string') {
-      // Same v1 form the container writes; malformed or unknown-version values are dropped.
-      const decoded = decodeTicketWhere(params.where);
-      if (decoded.where) filtersFromURL.where = decoded.where;
-    }
     if (params?.assignedToIds && typeof params.assignedToIds === 'string') {
       // The CSV comes straight off the URL; only well-formed assignee ids may
       // reach ticketListFiltersSchema (uuid array) or the list query throws.
@@ -265,12 +259,6 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       }
     }
 
-    // A legacy `?clientId=` is a v2 filter: fold it into the client.id `where` row (the explicit
-    // row wins), so old links open with the client selected in "Any of" mode.
-    const foldedFromURL = foldLegacyClientId(filtersFromURL);
-    delete filtersFromURL.clientId;
-    if (foldedFromURL.where) filtersFromURL.where = foldedFromURL.where;
-
     // ── Board memory, resolved before first paint ──────────────────────────
     //
     // The remembered board tab used to be restored by a client effect that fired
@@ -293,6 +281,11 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     const population = readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter);
     const hasPopulation = Boolean(population.reportScope || population.quickStat);
     Object.assign(filtersFromURL, population);
+    // A legacy `?clientId=` is a v2 filter: fold it into the client.id `where` row (the explicit
+    // row wins), so old links open with the client selected in "Any of" mode.
+    const foldedFromURL = foldLegacyClientId(filtersFromURL);
+    delete filtersFromURL.clientId;
+    if (foldedFromURL.where) filtersFromURL.where = foldedFromURL.where;
 
     // ── The opening named view, resolved before first paint ────────────────
     //
@@ -427,7 +420,9 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
 
     // Create full filter object for data fetching
     const fetchFilters: ITicketListFilters = {
-      ...population,
+      reportScope: initialFilters.reportScope,
+      reportWhere: initialFilters.reportWhere,
+      quickStat: initialFilters.quickStat,
       boardId: initialFilters.boardId || undefined,
       boardIds: initialFilters.boardIds || undefined,
       excludeBoardIds: initialFilters.excludeBoardIds || undefined,

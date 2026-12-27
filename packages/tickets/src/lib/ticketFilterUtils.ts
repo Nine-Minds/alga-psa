@@ -3,7 +3,6 @@ import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { migrateTicketFilters } from '@alga-psa/list-views';
 import { setWhereTagSelection, type WhereSelection } from './ticketWhereFilters';
-import { decodeTicketWhere } from './ticketWhereUrl';
 import {
   isTicketStatusOpenFilter,
   TICKET_STATUS_FILTER_OPEN,
@@ -205,6 +204,5 @@ export function parseReturnFilters(returnFiltersEncoded: string): ITicketListFil
     sortBy: params.get('sortBy') || 'entered_at',
     sortDirection: (params.get('sortDirection') as 'asc' | 'desc') || 'desc',
     bundleView: (params.get('bundleView') as 'bundled' | 'individual') || 'bundled',
-    where: decodeTicketWhere(params.get('where')).where,
   });
 }

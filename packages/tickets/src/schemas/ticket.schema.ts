@@ -166,6 +166,7 @@ export const ticketListItemSchema = baseTicketSchema.extend({
 
 export const ticketListFiltersSchema = z.object({
   reportScope: z.enum(['client', 'roster']).optional(),
+  reportWhere: ticketWhereSchema.optional(),
   quickStat: z.object({ key: z.enum(TICKET_STAT_KEYS), asOf: z.iso.datetime({ precision: 3 }) }).strict().optional(),
   boardId: z.string().guid().nullish(),
   boardIds: z.array(z.union([z.string().guid(), z.literal('no-board')])).optional(),

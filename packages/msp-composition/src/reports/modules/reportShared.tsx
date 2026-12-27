@@ -133,23 +133,18 @@ export function BucketList({ title, buckets, emptyText }: { title: string; bucke
         ) : (
           buckets.map((bucket, index) => (
             <div key={bucket.href ?? `${bucket.label}-${index}`}>
-              {bucket.href && bucket.count > 0 ? (
-                <ReportTicketLink href={bucket.href} className="mb-1 flex items-center justify-between gap-3 text-sm">
+              <ReportTicketLink href={bucket.href} className="block">
+                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
                   <span className="truncate">{bucket.label}</span>
                   <span className="font-medium">{bucket.count}</span>
-                </ReportTicketLink>
-              ) : (
-                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label}</span>
-                  <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
                 </div>
-              )}
-              <div className="h-2 rounded-full bg-[rgb(var(--color-border-200))]">
-                <div
-                  className="h-2 rounded-full bg-[rgb(var(--color-primary-500))]"
-                  style={{ width: `${bucket.count > 0 ? Math.max(6, (bucket.count / max) * 100) : 0}%` }}
-                />
-              </div>
+                <div aria-hidden="true" className="h-2 rounded-full bg-[rgb(var(--color-border-200))]">
+                  <div
+                    className="h-full rounded-full bg-[rgb(var(--color-primary-500))]"
+                    style={{ width: `${bucket.count > 0 ? Math.max(6, (bucket.count / max) * 100) : 0}%` }}
+                  />
+                </div>
+              </ReportTicketLink>
             </div>
           ))
         )}

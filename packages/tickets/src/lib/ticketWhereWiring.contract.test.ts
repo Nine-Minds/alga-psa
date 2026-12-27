@@ -22,7 +22,7 @@ describe('where is carried by every list surface', () => {
   });
   it('SSR page parses where and passes it to the first fetch', () => {
     const src = readFileSync(resolve(__dirname, '../../../../server/src/app/msp/tickets/page.tsx'), 'utf8');
-    expect(src).toContain('decodeTicketWhere(params.where)');
+    expect(src).toContain('readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter)');
     expect(src).toContain('where: initialFilters.where');
   });
   it('the dead server ticket schema is gone', () => {

@@ -114,9 +114,9 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
                     report.byAssignee.map((assignee) => (
                       <tr key={assignee.userId}>
                         <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(assignee, t)}</td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.createdTickets ? assignee.links?.created : undefined}>{assignee.createdTickets}</ReportTicketLink></td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.closedTickets ? assignee.links?.closed : undefined}>{assignee.closedTickets}</ReportTicketLink></td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.openTickets ? assignee.links?.open : undefined}>{assignee.openTickets}</ReportTicketLink></td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.created}>{assignee.createdTickets}</ReportTicketLink></td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.closed}>{assignee.closedTickets}</ReportTicketLink></td>
+                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.open}>{assignee.openTickets}</ReportTicketLink></td>
                         <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.avgResolutionHours === null ? undefined : assignee.links?.resolutionTime}>{formatHoursDuration(assignee.avgResolutionHours, emptyDuration)}</ReportTicketLink></td>
                       </tr>
                     ))

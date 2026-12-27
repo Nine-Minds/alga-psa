@@ -651,10 +651,10 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
   });
   async function drill(href: string, page = 1, pageSize = 30) {
     const params = new URL(href, 'http://tickets.test').searchParams;
-    const decoded = decodeTicketWhere(params.get('where'));
+    const decoded = decodeTicketWhere(params.get('reportWhere'));
     expect(decoded.dropped).toBe(0);
     const filters = parseReturnFilters(params.toString());
-    expect(filters.where).toEqual(decoded.where);
+    expect(filters.reportWhere).toEqual(decoded.where);
     return list(filters, page, pageSize);
   }
 
@@ -748,6 +748,41 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     }
   });
 
+  it('keeps all three metrics for a ranked assignee outside the closed top ten', async () => {
+    const tenant = fx.tenantId;
+    const others = Array.from({ length: 11 }, () => uuidv4());
+    const tickets = Array.from({ length: 28 }, () => uuidv4());
+    const entered_at = new Date(Date.now() - 40 * DAY);
+    const closed_at = new Date(Date.now() - DAY);
+    const sample = await db('users').where({ tenant, user_id: fx.agentX })
+      .first('user_type', 'hashed_password');
+    await db('users').insert(others.map((user_id, index) => ({
+      ...sample, tenant, user_id, username: `team-report-${index}`, email: `team-report-${index}@example.test`,
+      first_name: 'Team', last_name: String(index),
+    })));
+    try {
+      await db('tickets').insert(tickets.map((ticket_id, index) => ({
+        tenant, ticket_id, ticket_number: `TEAM-METRIC-${index}`, title: 'Ranking fixture',
+        board_id: fx.b1, client_id: fx.c1, entered_by: fx.actorId, priority_id: fx.p2,
+        assigned_to: index < 22 ? others[Math.floor(index / 2)] : fx.agentX,
+        status_id: index < 23 ? fx.sClosed1 : fx.sOpen1,
+        entered_at: index < 23 ? entered_at : closed_at,
+        closed_at: index < 23 ? closed_at : null,
+      })));
+      const { getTeamPerformanceReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
+      const report = await getTeamPerformanceReport(30);
+      if (!('byAssignee' in report)) throw new Error(JSON.stringify(report));
+      expect(report.byAssignee).toHaveLength(10);
+      const target = report.byAssignee.find(row => row.userId === fx.agentX);
+      expect(target).toMatchObject({ createdTickets: 5, closedTickets: 1, openTickets: 6 });
+      expect((await drill(target!.links!.closed)).tickets.map(row => row.ticket_id)).toEqual([tickets[22]]);
+      expect(report.closedByAssignee.every(bucket => bucket.count === 2)).toBe(true);
+    } finally {
+      await db('tickets').where({ tenant }).whereIn('ticket_id', tickets).del();
+      await db('users').where({ tenant }).whereIn('user_id', others).del();
+    }
+  }, 30000);
+
   it('preserves ghost funnel filters, SLA outcomes and historical client filters in report links', async () => {
     const ticketWhere = (name: TicketName) => db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds[name] });
     await ticketWhere('M').update({ sla_response_met: false, sla_resolution_met: true });
@@ -830,6 +865,18 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       if (!('tickets' in result)) throw new Error(JSON.stringify(result));
       expect(result.stats?.counts.open).toBe(3);
       expect(result.tickets.map(row => row.ticket_id).sort()).toEqual(expected);
+
+      await db('authorization_bundle_rules').where({ tenant, bundle_id, resource_type: 'ticket' }).update({
+        constraint_key: 'hide_sensitive_fields',
+        config: JSON.stringify({ selectedClientIds: [fx.c1], redactedFields: ['tickets.assignee_name'] }),
+      });
+      expect(await getTicketWorkloadReport()).toHaveProperty('permissionError');
+      const { getSlaOverview, getSlaComplianceRate } = await import('@alga-psa/sla/actions/slaReportingActions');
+      expect(await getSlaOverview()).toHaveProperty('permissionError');
+      expect(await getSlaComplianceRate()).toHaveProperty('permissionError');
+      expect(await optimized.getTicketsForList(parseReturnFilters(new URL(high!.href!, 'http://tickets.test').searchParams.toString())))
+        .toHaveProperty('permissionError');
+
     } finally {
       await db('authorization_bundle_assignments').where({ tenant, bundle_id }).del();
       await db('authorization_bundle_rules').where({ tenant, bundle_id }).del();

@@ -1631,6 +1631,12 @@ async function buildTicketListBaseQuery(
     if (validatedFilters.reportScope) {
       const reportScope = await resolveTicketPopulationScope(trx, tenant, user as IUserWithRoles, validatedFilters.reportScope);
       reportScope.apply(baseQuery);
+      if (validatedFilters.reportWhere) {
+        const population = compilePredicateFragment(createTicketQuerySchema(), validatedFilters.reportWhere, {
+          rootAlias: 't', tenant,
+        });
+        baseQuery.whereRaw(population.sql, population.bindings as Knex.RawBinding[]);
+      }
     }
 
     // Every filter goes through the predicate compiler: the legacy keys are translated by the codec,
