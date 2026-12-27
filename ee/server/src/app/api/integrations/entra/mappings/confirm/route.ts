@@ -316,6 +316,9 @@ export async function POST(request: Request): Promise<Response> {
       return conflict(error.message, error.code);
     }
     if (isEntraMappingValidationError(error)) {
+      if (error.code === 'SHARED_DIRECTORY_WRITES_DISABLED') {
+        return conflict(error.message, error.code);
+      }
       return badRequest(error.message);
     }
     return badRequest(

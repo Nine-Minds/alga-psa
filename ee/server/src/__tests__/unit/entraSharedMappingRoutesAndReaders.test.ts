@@ -406,6 +406,31 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
         success: false,
         error: 'Invalid criteria payload.',
       });
+
+      // Closed shared-directory capability gate (rollback posture) -> HTTP 409 with SHARED_DIRECTORY_WRITES_DISABLED
+      hoisted.confirmEntraMappingsMock.mockRejectedValueOnce(
+        new EntraMappingValidationError(
+          'Shared multi-client Entra directory mappings are not enabled.',
+          'SHARED_DIRECTORY_WRITES_DISABLED'
+        )
+      );
+      const gatedRes = await POST(
+        new Request('http://localhost/api/integrations/entra/mappings/confirm', {
+          method: 'POST',
+          body: JSON.stringify({
+            mappings: [
+              { managedTenantId: 'mt-1', clientId: 'client-1', mappingState: 'mapped' },
+              { managedTenantId: 'mt-1', clientId: 'client-2', mappingState: 'mapped' },
+            ],
+          }),
+        })
+      );
+      expect(gatedRes.status).toBe(409);
+      expect(await gatedRes.json()).toEqual({
+        success: false,
+        error: 'Shared multi-client Entra directory mappings are not enabled.',
+        code: 'SHARED_DIRECTORY_WRITES_DISABLED',
+      });
     });
 
     it('preserves omitted confidenceScore as undefined and forwards explicit invalid enum/config inputs for service validation', async () => {

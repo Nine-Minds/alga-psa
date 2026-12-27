@@ -61,7 +61,7 @@ FROM entra_transition_pending_effects
 WHERE status IN ('pending', 'in_progress', 'failed')
 ORDER BY created_at ASC;
 
-SELECT tenant, managed_tenant_id, client_id, entra_object_id, link_status, is_active
+SELECT tenant, entra_tenant_id, client_id, entra_object_id, link_status, is_active
 FROM entra_contact_links
 WHERE link_status = 'pending_reconciliation'
 ORDER BY updated_at ASC;
