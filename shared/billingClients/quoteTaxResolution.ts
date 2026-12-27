@@ -18,6 +18,12 @@ export interface UnresolvedQuoteTaxBlocker {
   quoteItemId: string;
   region: string;
   date: string;
-  /** The same message invoice generation gives for a region with no rate. */
+  /**
+   * `no_rate`: the row's region has no active rate. `invalid_default_rate`: the
+   * row has no region and the tenant default rate cannot be provisioned for the
+   * client (`message` is the actionable text; `region` is empty).
+   */
+  reason: 'no_rate' | 'invalid_default_rate';
+  /** For `no_rate`, the same message invoice generation gives for a region with no rate. */
   message: string;
 }

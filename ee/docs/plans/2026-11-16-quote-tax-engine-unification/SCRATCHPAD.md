@@ -159,3 +159,22 @@ For the review step's fixture and demo:
   first submit, one row after the second); `quote_activities`.
 - DB test: `server/src/test/integration/quoteLinkDecision.integration.test.ts` "stored tax that differs from the
   engine". Fixtures there now call `recalculateQuoteFinancials` so a sent quote's stored totals match the engine.
+
+## Repair round 5: a default rate that cannot be provisioned (alga-2026-0003321)
+
+A client with no `client_tax_settings` row and no region, whose tenant default cannot be provisioned
+(a location-specific `client_tax_rates` row already holds the default rate, or the configured default is
+inactive/expired), made every quote path throw `InvalidDefaultTaxRateError` out of the engine's read-only planner.
+
+- Decision: **flagged, not taxed 0.** The engine's non-provisioning branch (`clientDefaultTaxRateId`) catches
+  `InvalidDefaultTaxRateError` only and returns `{ resolved: false, reason: 'invalid_default_rate', clientId, message, ... }`
+  from `calculateTaxForAmount` / `calculateTaxForPeriod`. Quote rows get `tax_unresolved = true`, tax 0.
+- Conversion (billing and worker) refuses with code `INVALID_DEFAULT_TAX_RATE` and the planner's own actionable message;
+  `NO_TAX_RATE` is not reused because its translated text names a region and date. No invoice is created.
+- `TaxService` provisions, so it never sees the new reason and still throws `InvalidDefaultTaxRateError` from
+  `createDefaultTaxSettings`; its switches handle the reason only for exhaustiveness. The planner and
+  `initializeClientDefaultTax` are unchanged (the writer still throws).
+- Editor badge for a row with no region now reads "Default tax rate unavailable" (`quoteLineItems.taxUnresolved.badgeNoRegion`)
+  instead of "No tax rate for " with a blank region.
+- Test: T014 in `quoteTaxEngine.test.ts` (both cases). `calculateQuoteDraftTax` is a session-bound server action the T011
+  harness does not reach; `resolveQuoteDraftTax` is what it calls.

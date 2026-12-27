@@ -38,7 +38,9 @@ import { mapLoadedQuoteToViewModel } from '../../../../../../packages/billing/sr
 import { convertQuoteToDraftInvoice } from '../../../../../../packages/billing/src/services/quoteConversionService';
 import Quote from '../../../../../../packages/billing/src/models/quote';
 import QuoteItem from '../../../../../../packages/billing/src/models/quoteItem';
-import { calculateTaxForAmount } from '../../../../../../shared/billingClients/taxEngine';
+import { calculateTaxForAmount, calculateTaxForPeriod } from '../../../../../../shared/billingClients/taxEngine';
+import { InvalidDefaultTaxRateError } from '../../../../../../shared/billingClients/defaultTaxRate';
+import { createClientLocation } from '../../../../../test-utils/testDataFactory';
 import { Quote as WorkerQuote, convertQuoteToDraftInvoice as workerConvertQuoteToDraftInvoice } from '../../../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 
 const {
@@ -538,6 +540,122 @@ describe('One tax engine: quotes and invoices', () => {
       const result = await convert(quoteId);
       const charges = await db()('invoice_charges').where({ tenant: tenant(), invoice_id: result.invoice.invoice_id });
       expect(charges.map((charge) => [Number(charge.net_amount), Number(charge.tax_amount)])).toEqual([[15000, 0]]);
+    });
+  });
+
+  describe('T014: a default rate that cannot be provisioned flags quote rows instead of throwing', () => {
+    const RATE_DATE = '2026-03-10';
+
+    async function setTenantDefault(rateId: string | null) {
+      await db()('tenant_settings')
+        .insert({ tenant: tenant(), default_tax_rate_id: rateId })
+        .onConflict('tenant')
+        .merge({ default_tax_rate_id: rateId });
+    }
+
+    /** (a) The tenant default rate already has a location-specific row for the client. */
+    async function locationConflict() {
+      await addRegion('QTX-DEF', 'Tenant default region');
+      const rateId = await addRate({ region_code: 'QTX-DEF', tax_percentage: 10 });
+      await setTenantDefault(rateId);
+      const locationId = await createClientLocation(db(), context.clientId, tenant(), {});
+      await db()('client_locations').where({ tenant: tenant(), location_id: locationId }).update({ region_code: null });
+      await db()('client_tax_rates').insert({
+        tenant: tenant(), client_id: context.clientId, tax_rate_id: rateId, is_default: false, location_id: locationId,
+      });
+    }
+
+    /** (b) The configured tenant default points at an inactive rate. */
+    async function invalidConfiguredDefault() {
+      await addRegion('QTX-DEF', 'Tenant default region');
+      const rateId = await addRate({ region_code: 'QTX-DEF', tax_percentage: 10, is_active: false });
+      await setTenantDefault(rateId);
+    }
+
+    const counts = async () => ({
+      settings: Number((await db()('client_tax_settings').where({ tenant: tenant(), client_id: context.clientId }).count('* as n').first())!.n),
+      rates: Number((await db()('client_tax_rates').where({ tenant: tenant(), client_id: context.clientId }).count('* as n').first())!.n),
+    });
+    const invoiceCount = async () => Number((await db()('invoices').where({ tenant: tenant() }).count('* as n').first())!.n);
+
+    describe.each([
+      ['(a) location-specific conflict', locationConflict],
+      ['(b) invalid configured default', invalidConfiguredDefault],
+    ] as Array<[string, () => Promise<void>]>)('%s', (_name, arrange) => {
+      it('quotes complete with the row flagged and tax 0, conversion refuses, nothing is written, TaxService still throws', async () => {
+        await arrange();
+        await db()('client_tax_settings').where({ tenant: tenant(), client_id: context.clientId }).del();
+        const { quoteId, items } = await createQuote([{ unit_price: 10000 }], 'accepted');
+        const itemId = items[0].quote_item_id;
+        const before = await counts();
+        expect(before.settings).toBe(0);
+
+        // The engine reports it unresolved on both entry points.
+        const single = await calculateTaxForAmount(db(), tenant(), { clientId: context.clientId, netAmount: 10000, date: RATE_DATE });
+        expect(single).toMatchObject({ resolved: false, reason: 'invalid_default_rate', clientId: context.clientId });
+        const period = await calculateTaxForPeriod(db(), tenant(), {
+          clientId: context.clientId, netAmount: 10000, startDate: '2026-03-01', endDate: '2026-04-01',
+        });
+        expect(period).toMatchObject({ resolved: false, reason: 'invalid_default_rate', clientId: context.clientId });
+
+        // Billing recalculation completes and saves; the row is flagged with tax 0.
+        await recalculateQuoteFinancials(db(), tenant(), quoteId);
+        const row = await readItem(itemId);
+        expect(row.tax_unresolved).toBe(true);
+        expect(Number(row.tax_amount)).toBe(0);
+        const saved = await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).first();
+        expect(Number(saved.tax)).toBe(0);
+        expect(Number(saved.subtotal)).toBe(10000);
+        expect(Number(saved.total_amount)).toBe(10000);
+        const viaBilling = {
+          quote: { subtotal: saved.subtotal, tax: saved.tax, total_amount: saved.total_amount },
+          row: { net: row.net_amount, tax: row.tax_amount, rate: row.tax_rate, region: row.tax_region, flag: row.tax_unresolved },
+        };
+
+        // Editor draft tax completes and reports the row unresolved.
+        const draft = await resolveQuoteDraftTax(db(), tenant(), {
+          client_id: context.clientId, quote_id: quoteId, quote_date: QUOTE_DATE, currency_code: 'USD',
+          items: [{
+            id: itemId, quantity: 1, unit_price: 10000, is_optional: false,
+            is_selected: true, is_recurring: false, is_taxable: true, tax_region: null,
+          }],
+        } as any);
+        expect(draft.rows[itemId]).toMatchObject({ taxAmount: 0, taxUnresolved: true });
+        expect(draft.totals.tax).toBe(0);
+
+        // The workflow worker's recalculation matches billing's.
+        await db()('quote_items').where({ tenant: tenant(), quote_id: quoteId })
+          .update({ tax_amount: 0, net_amount: 0, tax_unresolved: false });
+        await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).update({ tax: 0, total_amount: 0 });
+        await WorkerQuote.update(db(), tenant(), quoteId, { title: 'Renamed by workflow' } as any);
+        const workerRow = await readItem(itemId);
+        const workerQuote = await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).first();
+        expect({
+          quote: { subtotal: workerQuote.subtotal, tax: workerQuote.tax, total_amount: workerQuote.total_amount },
+          row: { net: workerRow.net_amount, tax: workerRow.tax_amount, rate: workerRow.tax_rate, region: workerRow.tax_region, flag: workerRow.tax_unresolved },
+        }).toEqual(viaBilling);
+
+        // Both conversions refuse with an actionable message and create nothing.
+        const invoicesBefore = await invoiceCount();
+        for (const convert of [
+          () => convertQuoteToDraftInvoice(db(), tenant(), quoteId),
+          () => workerConvertQuoteToDraftInvoice(db(), tenant(), quoteId),
+        ]) {
+          await expect(convert()).rejects.toMatchObject({
+            code: 'INVALID_DEFAULT_TAX_RATE',
+            message: expect.stringMatching(/location-specific association|default tax rate is no longer valid/),
+          });
+        }
+        expect(await invoiceCount()).toBe(invoicesBefore);
+        expect((await Quote.getById(db(), tenant(), quoteId))!.converted_invoice_id ?? null).toBeNull();
+
+        // The engine wrote nothing.
+        expect(await counts()).toEqual(before);
+
+        // Invoices are unchanged: TaxService provisions and still throws.
+        await expect(new TaxService().calculateTax(context.clientId, 10000, QUOTE_DATE))
+          .rejects.toBeInstanceOf(InvalidDefaultTaxRateError);
+      });
     });
   });
 

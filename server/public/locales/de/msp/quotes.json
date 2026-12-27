@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Kein Steuersatz für {{region}}",
+      "badgeNoRegion": "Standardsteuersatz nicht verfügbar",
       "totalsNote": "Für einige Positionen konnte die Steuer nicht berechnet werden. Diese Positionen zeigen 0 Steuer."
     },
     "image": {

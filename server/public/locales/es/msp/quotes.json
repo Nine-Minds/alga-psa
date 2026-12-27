@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Sin tipo impositivo para {{region}}",
+      "badgeNoRegion": "Tasa de impuesto predeterminada no disponible",
       "totalsNote": "No se pudo calcular el impuesto de algunas líneas. Esas líneas muestran 0 de impuesto."
     },
     "image": {

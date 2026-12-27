@@ -6,7 +6,7 @@ import type {
   ISO8601String,
 } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { initializeClientDefaultTax } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { initializeClientDefaultTax, InvalidDefaultTaxRateError } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
   calculateTaxForAmount,
   calculateTaxForPeriod as calculateTaxForPeriodWithEngine,
@@ -21,7 +21,11 @@ import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
 export { normalizeTaxCapAmount } from '../lib/billing/taxCapMath';
 
 /** The invoice-side meaning of an unresolved single-date result. */
-function noTaxRateError(unresolved: UnresolvedTax): ManualInvoiceError {
+function noTaxRateError(unresolved: UnresolvedTax): Error {
+  if (unresolved.reason === 'invalid_default_rate') {
+    // Unreachable through TaxService (it provisions, which raises this itself); kept exhaustive.
+    return new InvalidDefaultTaxRateError(unresolved.message);
+  }
   return new ManualInvoiceError(
     'NO_TAX_RATE',
     noTaxRateMessage(unresolved.regionCode, unresolved.date),
@@ -30,7 +34,7 @@ function noTaxRateError(unresolved: UnresolvedTax): ManualInvoiceError {
 }
 
 /** The invoice-side meaning of an unresolved period result. */
-function periodTaxError(unresolved: UnresolvedPeriodTax): ManualInvoiceError {
+function periodTaxError(unresolved: UnresolvedPeriodTax): Error {
   const { startDate, endDate } = unresolved;
   switch (unresolved.reason) {
     case 'no_rate':
@@ -51,6 +55,9 @@ function periodTaxError(unresolved: UnresolvedPeriodTax): ManualInvoiceError {
         `Default tax rate (ID: ${unresolved.defaultTaxRateId}) is inactive or does not cover period ${startDate} - ${endDate}`,
         { clientId: unresolved.clientId, startDate, endDate },
       );
+    case 'invalid_default_rate':
+      // Unreachable through TaxService (it provisions); kept exhaustive.
+      return new InvalidDefaultTaxRateError(unresolved.message);
     case 'coverage_gap':
       return new ManualInvoiceError(
         'TAX_RATE_COVERAGE_GAP',

@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Sem taxa de imposto para {{region}}",
+      "badgeNoRegion": "Taxa de imposto padrão indisponível",
       "totalsNote": "Não foi possível calcular o imposto de algumas linhas. Essas linhas mostram 0 de imposto."
     },
     "image": {

@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Geen belastingkoers vir {{region}}",
+      "badgeNoRegion": "Verstekbelastingkoers onbeskikbaar",
       "totalsNote": "Belasting kon nie vir sommige reëls bereken word nie. Daardie reëls wys 0 belasting."
     },
     "image": {

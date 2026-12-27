@@ -63,6 +63,11 @@ export interface ResolvedRowTax {
   taxRegion: string | null;
   /** A taxable row whose region has no active rate: tax is 0, not genuinely nil. */
   taxUnresolved: boolean;
+  /**
+   * Set when the row is unresolved because the client's tenant default rate
+   * cannot be provisioned (no region to name): the actionable message to show.
+   */
+  invalidDefaultRateMessage?: string;
 }
 
 function toNumber(value: unknown): number {
@@ -153,6 +158,7 @@ export async function resolveQuoteRowTaxes(
     let taxRate = toNumber(item.tax_rate);
     let taxPercentage = taxRate;
     let taxUnresolved = false;
+    let invalidDefaultRateMessage: string | undefined;
 
     if (!isDiscount) {
       if (quote.client_id && taxSource === 'internal') {
@@ -177,6 +183,7 @@ export async function resolveQuoteRowTaxes(
           taxAmount = 0;
           taxPercentage = 0;
           taxUnresolved = true;
+          if (taxResult.resolved === false && taxResult.reason === 'invalid_default_rate') invalidDefaultRateMessage = taxResult.message;
         }
         // Store the exact percentage: `quote_items.tax_rate` is numeric.
         taxRate = taxPercentage;
@@ -187,7 +194,7 @@ export async function resolveQuoteRowTaxes(
       }
     }
 
-    resolved.set(item.quote_item_id, { taxAmountIfIncluded: taxAmount, taxRate, taxPercentage, taxRegion, taxUnresolved });
+    resolved.set(item.quote_item_id, { taxAmountIfIncluded: taxAmount, taxRate, taxPercentage, taxRegion, taxUnresolved, ...(invalidDefaultRateMessage ? { invalidDefaultRateMessage } : {}) });
   }
 
   return resolved;
@@ -260,9 +267,22 @@ export async function resolveQuoteConversionTax(
   if (!blocked) return { rowTaxes, blocker: null };
 
   const date = toQuoteTaxDate(quote.quote_date);
-  const region = rowTaxes.get(blocked.quote_item_id)?.taxRegion ?? '';
+  const blockedTax = rowTaxes.get(blocked.quote_item_id);
+  const region = blockedTax?.taxRegion ?? '';
+  if (blockedTax?.invalidDefaultRateMessage) {
+    return {
+      rowTaxes,
+      blocker: {
+        quoteItemId: blocked.quote_item_id,
+        region,
+        date,
+        reason: 'invalid_default_rate',
+        message: blockedTax.invalidDefaultRateMessage,
+      },
+    };
+  }
   return {
     rowTaxes,
-    blocker: { quoteItemId: blocked.quote_item_id, region, date, message: noTaxRateMessage(region, date) },
+    blocker: { quoteItemId: blocked.quote_item_id, region, date, reason: 'no_rate', message: noTaxRateMessage(region, date) },
   };
 }

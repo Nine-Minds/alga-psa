@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "No tax rate for {{region}}",
+      "badgeNoRegion": "Default tax rate unavailable",
       "totalsNote": "Tax could not be calculated for some lines. Those lines show 0 tax."
     },
     "image": {

@@ -27,7 +27,7 @@ import type {
   ISO8601String,
 } from '@alga-psa/types';
 
-import { effectiveDefaultTaxRateId, planClientDefaultTaxRate } from './defaultTaxRate';
+import { effectiveDefaultTaxRateId, InvalidDefaultTaxRateError, planClientDefaultTaxRate } from './defaultTaxRate';
 import { divideRational, multiplyRational, normalizeTaxCapAmount, rationalInteger, regionalTaxAmount, toRational } from './taxCapMath';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -172,12 +172,29 @@ interface BuiltPeriodSegment extends ITaxPeriodSegment {
 }
 
 /** A taxable amount whose region has no active rate on the date. */
-export interface UnresolvedTax {
+export interface UnresolvedNoRateTax {
   resolved: false;
   reason: 'no_rate';
   regionCode: string;
   date: ISO8601String;
 }
+
+/**
+ * The client has no tax settings and no region, and the tenant default rate
+ * cannot be provisioned for it (a location-specific association already holds
+ * the rate, or the configured default is invalid). Only a non-provisioning
+ * caller sees this; `TaxService` provisions and so still throws
+ * `InvalidDefaultTaxRateError`. `message` is that error's actionable text.
+ */
+export interface UnresolvedInvalidDefaultTax {
+  resolved: false;
+  reason: 'invalid_default_rate';
+  clientId: string;
+  message: string;
+  date: ISO8601String;
+}
+
+export type UnresolvedTax = UnresolvedNoRateTax | UnresolvedInvalidDefaultTax;
 
 export type TaxCalculationOutcome =
   | ({ resolved: true } & ITaxCalculationResult)
@@ -199,7 +216,15 @@ export type UnresolvedPeriodTax =
       startDate: ISO8601String;
       endDate: ISO8601String;
     }
-  | { resolved: false; reason: 'coverage_gap'; regionCode?: string; startDate: ISO8601String; endDate: ISO8601String };
+  | { resolved: false; reason: 'coverage_gap'; regionCode?: string; startDate: ISO8601String; endDate: ISO8601String }
+  | {
+      resolved: false;
+      reason: 'invalid_default_rate';
+      clientId: string;
+      message: string;
+      startDate: ISO8601String;
+      endDate: ISO8601String;
+    };
 
 export type TaxPeriodCalculationOutcome =
   | ({ resolved: true } & ITaxPeriodCalculationResult)
@@ -539,14 +564,26 @@ async function settingsForCalculation(
  * planned read-only by `planClientDefaultTaxRate` (the initializer's own rules),
  * so a non-provisioning caller prices the client exactly as invoices do.
  */
+type ClientDefaultTaxRateLookup =
+  | { invalid?: undefined; taxRateId: string | null }
+  | { invalid: string; taxRateId?: undefined };
+
 async function clientDefaultTaxRateId(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
   inMemoryDefaults: boolean,
-): Promise<string | null> {
+): Promise<ClientDefaultTaxRateLookup> {
   if (inMemoryDefaults) {
-    return effectiveDefaultTaxRateId(await planClientDefaultTaxRate(knexOrTrx, tenant, clientId));
+    // Provisioning would raise InvalidDefaultTaxRateError here; a read-only
+    // caller reports that as unresolved (`invalid`, carrying the error's
+    // message) instead of throwing. Any other error propagates.
+    try {
+      return { taxRateId: effectiveDefaultTaxRateId(await planClientDefaultTaxRate(knexOrTrx, tenant, clientId)) };
+    } catch (error) {
+      if (error instanceof InvalidDefaultTaxRateError) return { invalid: error.message };
+      throw error;
+    }
   }
   const assoc = await tenantDb(knexOrTrx, tenant).table('client_tax_rates')
     .where({
@@ -556,7 +593,7 @@ async function clientDefaultTaxRateId(
     .whereNull('location_id')
     .select('tax_rate_id')
     .first();
-  return assoc ? (assoc.tax_rate_id as string) : null;
+  return { taxRateId: assoc ? (assoc.tax_rate_id as string) : null };
 }
 
 async function isClientTaxExempt(
@@ -655,7 +692,11 @@ export async function calculateTaxForAmount(
 
   // Fallback: Get the client's default tax rate if no regionCode provided
   // Find the default tax rate association
-  const defaultTaxRateId = await clientDefaultTaxRateId(knexOrTrx, tenant, clientId, inMemoryDefaults);
+  const defaultLookup = await clientDefaultTaxRateId(knexOrTrx, tenant, clientId, inMemoryDefaults);
+  if (defaultLookup.invalid !== undefined) {
+    return { resolved: false, reason: 'invalid_default_rate', clientId, message: defaultLookup.invalid, date };
+  }
+  const defaultTaxRateId = defaultLookup.taxRateId;
 
   if (!defaultTaxRateId) {
     // No default rate configured: zero tax, not unresolved (no region to name).
@@ -826,7 +867,18 @@ export async function calculateTaxForPeriod(
   }
 
   // Default-rate fallback, mirroring the single-date calculation's precedence.
-  const defaultTaxRateId = await clientDefaultTaxRateId(knexOrTrx, tenant, clientId, inMemoryDefaults);
+  const defaultLookup = await clientDefaultTaxRateId(knexOrTrx, tenant, clientId, inMemoryDefaults);
+  if (defaultLookup.invalid !== undefined) {
+    return {
+      resolved: false,
+      reason: 'invalid_default_rate',
+      clientId,
+      message: defaultLookup.invalid,
+      startDate: normalizedStart,
+      endDate: normalizedEnd,
+    };
+  }
+  const defaultTaxRateId = defaultLookup.taxRateId;
 
   if (!defaultTaxRateId) {
     return { resolved: false, reason: 'no_default_rate', clientId, startDate: normalizedStart, endDate: normalizedEnd };

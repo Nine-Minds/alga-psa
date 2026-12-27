@@ -377,6 +377,12 @@ async function resolveQuoteConversionTaxOrRefuse(
     (quote.quote_items ?? []) as unknown as Parameters<typeof resolveQuoteConversionTax>[3],
   );
   if (resolved.blocker) {
+    if (resolved.blocker.reason === 'invalid_default_rate') {
+      throw Object.assign(new Error(resolved.blocker.message), {
+        code: 'INVALID_DEFAULT_TAX_RATE',
+        params: { date: resolved.blocker.date },
+      });
+    }
     throw Object.assign(new Error(resolved.blocker.message), {
       code: 'NO_TAX_RATE',
       params: { region: resolved.blocker.region, date: resolved.blocker.date },

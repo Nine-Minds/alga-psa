@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Geen belastingtarief voor {{region}}",
+      "badgeNoRegion": "Standaardbelastingtarief niet beschikbaar",
       "totalsNote": "De belasting kon niet worden berekend voor sommige regels. Die regels tonen 0 belasting."
     },
     "image": {

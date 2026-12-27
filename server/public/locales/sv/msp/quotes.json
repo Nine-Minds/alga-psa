@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Ingen skattesats för {{region}}",
+      "badgeNoRegion": "Standardskattesats är inte tillgänglig",
       "totalsNote": "Skatten kunde inte beräknas för vissa rader. Dessa rader visar 0 i skatt."
     },
     "image": {

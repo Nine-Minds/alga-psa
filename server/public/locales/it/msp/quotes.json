@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Nessuna aliquota fiscale per {{region}}",
+      "badgeNoRegion": "Aliquota fiscale predefinita non disponibile",
       "totalsNote": "Non è stato possibile calcolare l'imposta per alcune righe. Tali righe mostrano 0 di imposta."
     },
     "image": {

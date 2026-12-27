@@ -606,6 +606,7 @@
     },
     "taxUnresolved": {
       "badge": "Brak stawki podatku dla {{region}}",
+      "badgeNoRegion": "Domyślna stawka podatku jest niedostępna",
       "totalsNote": "Nie można obliczyć podatku dla niektórych pozycji. Te pozycje pokazują podatek 0."
     },
     "image": {

@@ -657,13 +657,19 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               />
               {isTaxUnresolvedLine(item, rowTaxById) ? (
                 <Badge id={`quote-line-tax-unresolved-${item.local_id}`} variant="warning">
-                  {t('quoteLineItems.taxUnresolved.badge', {
-                    defaultValue: 'No tax rate for {{region}}',
-                    region: (() => {
-                      const region = rowTaxById?.[draftTaxRowKey(item)]?.taxRegion ?? item.tax_region ?? '';
-                      return (region && taxRegionNames[region]) || region;
-                    })(),
-                  })}
+                  {(() => {
+                    const region = rowTaxById?.[draftTaxRowKey(item)]?.taxRegion ?? item.tax_region ?? '';
+                    // No region: the default rate could not be provisioned, so there is no region to name.
+                    if (!region) {
+                      return t('quoteLineItems.taxUnresolved.badgeNoRegion', {
+                        defaultValue: 'Default tax rate unavailable',
+                      });
+                    }
+                    return t('quoteLineItems.taxUnresolved.badge', {
+                      defaultValue: 'No tax rate for {{region}}',
+                      region: taxRegionNames[region] || region,
+                    });
+                  })()}
                 </Badge>
               ) : null}
               <Checkbox
