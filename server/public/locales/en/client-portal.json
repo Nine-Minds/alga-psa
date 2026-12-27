@@ -786,7 +786,7 @@
     "title": "My profile",
     "pageDescription": "Manage your personal details, password and notifications.",
     "personalInfo": "Personal information",
-    "personalInfoDescription": "Your name and contact details as your service provider sees them, and the email address you sign in with.",
+    "personalInfoDescription": "Your name, phone number and time zone in the portal, and the email address you sign in with.",
     "contactInfo": "Contact information",
     "clientInfo": "Client information",
     "preferences": "Preferences",

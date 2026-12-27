@@ -786,7 +786,7 @@
     "title": "Mi perfil",
     "pageDescription": "Administre sus datos personales, contraseña y notificaciones.",
     "personalInfo": "Información personal",
-    "personalInfoDescription": "Su nombre y sus datos de contacto tal como los ve su proveedor de servicios, y el correo electrónico con el que inicia sesión.",
+    "personalInfoDescription": "Su nombre, su número de teléfono y su zona horaria en el portal, y el correo electrónico con el que inicia sesión.",
     "contactInfo": "Información de contacto",
     "clientInfo": "Información de la empresa",
     "preferences": "Preferencias",

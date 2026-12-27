@@ -786,7 +786,7 @@
     "title": "Mon profil",
     "pageDescription": "Gérez vos informations personnelles, votre mot de passe et vos notifications.",
     "personalInfo": "Informations personnelles",
-    "personalInfoDescription": "Votre nom et vos coordonnées tels que votre prestataire de services les voit, et l'adresse e-mail avec laquelle vous vous connectez.",
+    "personalInfoDescription": "Votre nom, votre numéro de téléphone et votre fuseau horaire dans le portail, ainsi que l'adresse e-mail avec laquelle vous vous connectez.",
     "contactInfo": "Coordonnées",
     "clientInfo": "Informations sur l'entreprise",
     "preferences": "Préférences",

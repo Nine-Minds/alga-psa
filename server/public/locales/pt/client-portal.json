@@ -771,7 +771,7 @@
     "title": "Meu perfil",
     "pageDescription": "Gerencie seus dados pessoais, senha e notificações.",
     "personalInfo": "Informações pessoais",
-    "personalInfoDescription": "Seu nome e seus dados de contato como seu provedor de serviços os vê, e o email com que você faz login.",
+    "personalInfoDescription": "Seu nome, seu número de telefone e seu fuso horário no portal, e o email com que você faz login.",
     "contactInfo": "Informações de contato",
     "clientInfo": "Informações do cliente",
     "preferences": "Preferências",

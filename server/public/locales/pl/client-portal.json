@@ -790,7 +790,7 @@
     "title": "Mój profil",
     "pageDescription": "Zarządzaj danymi osobowymi, hasłem i powiadomieniami.",
     "personalInfo": "Dane osobowe",
-    "personalInfoDescription": "Imię i nazwisko oraz dane kontaktowe widoczne dla dostawcy usług, a także adres e-mail używany do logowania.",
+    "personalInfoDescription": "Imię i nazwisko, numer telefonu i strefa czasowa w portalu, a także adres e-mail używany do logowania.",
     "contactInfo": "Dane kontaktowe",
     "clientInfo": "Informacje o kliencie",
     "preferences": "Preferencje",

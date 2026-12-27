@@ -786,7 +786,7 @@
     "title": "Min profil",
     "pageDescription": "Hantera dina personuppgifter, ditt lösenord och dina aviseringar.",
     "personalInfo": "Personuppgifter",
-    "personalInfoDescription": "Ditt namn och dina kontaktuppgifter så som din tjänsteleverantör ser dem, och e-postadressen du loggar in med.",
+    "personalInfoDescription": "Ditt namn, ditt telefonnummer och din tidszon i portalen, och e-postadressen du loggar in med.",
     "contactInfo": "Kontaktuppgifter",
     "clientInfo": "Kunduppgifter",
     "preferences": "Inställningar",
