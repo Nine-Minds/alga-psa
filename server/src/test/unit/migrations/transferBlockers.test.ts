@@ -37,6 +37,11 @@ describe('what a package says it left out', () => {
     for (const area of RECORD_AREAS) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
   });
 
+  it('reads a record area by its id, whatever label the export was written with', () => {
+    expect(readStatement(row('not-carried:records:portal_content', 'Client portal visibility groups and notices: these records are not part of this export.')))
+      .toEqual({ code: 'RECORDS_NOT_CARRIED', entity: 'portal_content' });
+  });
+
   it('names the billing details a record type travels without, and only names it knows', () => {
     const note = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'invoices', fields: 'billing_layout,refund_origin' };
     expect(readStatement(row(statedId(note, 7)))).toEqual(note);

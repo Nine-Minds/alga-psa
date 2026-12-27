@@ -194,6 +194,9 @@
     "allStatuses": "Todos os status",
     "allClients": "Todos os clientes",
     "unknownClient": "Cliente desconhecido",
+    "unknownContactGroup": "Grupo desconhecido",
+    "allTickets": "Todos os tickets",
+    "sharedWithMyGroups": "Compartilhados com meus grupos",
     "allOpen": "Todos os tickets abertos",
     "allClosed": "Todos os tickets fechados",
     "allPriorities": "Todas as prioridades",
@@ -298,6 +301,7 @@
     "requester": "Solicitante",
     "client": "Cliente",
     "contact": "Contato",
+    "contactGroup": "Grupo de contatos",
     "dueDate": "Data de vencimento",
     "resolution": "Resolução",
     "timeSpent": "Tempo gasto",
@@ -339,6 +343,7 @@
     "tags": "Etiquetas",
     "sla": "SLA",
     "updated": "Atualizado",
+    "sharedWith": "Compartilhado com",
     "updatedAtBy": "Atualizado {{time}} por {{name}}",
     "byName": "por {{name}}",
     "openInNewTab": "Abrir em nova aba",
@@ -466,6 +471,8 @@
     "updateContactFailed": "Falha ao atualizar contato",
     "updateClientFailed": "Falha ao atualizar o cliente",
     "updateLocationFailed": "Falha ao atualizar o local",
+    "contactGroupUpdated": "Grupo de contatos atualizado",
+    "updateContactGroupFailed": "Falha ao atualizar o grupo de contatos",
     "deleteCommentFailed": "Falha ao excluir o comentário",
     "pastedImagesDeleted_one": "Imagem colada {{count}} excluída.",
     "pastedImagesDeleted_other": "Imagens coladas {{count}} excluídas.",
@@ -1361,6 +1368,7 @@
     "changeContactTitle": "Alterar o contato do ticket?",
     "removeContactTitle": "Remover o contato do ticket?",
     "changeContactPrompt": "O contato, o responsável e os observadores são avisados desta atualização, a menos que você desative as notificações deles.",
+    "changeContactPromptWithGroup": "O contato, o grupo de contatos, o responsável e os observadores são avisados desta atualização, a menos que você desative as notificações deles.",
     "changeContact": "Alterar contato",
     "removeContact": "Remover contato"
   },
@@ -1837,6 +1845,7 @@
       "ticketResourceNotFound": "Recurso do ticket não encontrado. Atualize a página e tente novamente.",
       "agentAlreadyAssigned": "Este usuário já está atribuído como agente adicional.",
       "teamNotFound": "Equipe não encontrada. Ela pode ter sido excluída. Atualize a página e tente novamente.",
+      "contactGroupUnavailable": "Este grupo de contatos não está disponível para o cliente do ticket. Escolha outro grupo.",
       "teamLeadNotFound": "A equipe selecionada não tem líder. Escolha outra equipe ou defina um líder primeiro.",
       "commentNotFound": "Comentário não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "boardNotFound": "Quadro não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
@@ -2461,6 +2470,7 @@
         "client": "cliente",
         "contact_name": "contato",
         "contact": "contato",
+        "contact_group": "grupo de contatos",
         "due_date": "data de vencimento",
         "response_state": "estado de resposta",
         "closed_at": "data de fechamento",
@@ -3441,6 +3451,7 @@
       "subcategory": "subcategoria",
       "client": "cliente",
       "contact": "contato",
+      "contactGroup": "grupo de contatos",
       "dueDate": "data de vencimento",
       "responseState": "estado de resposta",
       "closedAt": "data de fechamento",
@@ -3495,7 +3506,16 @@
       "externalLinkAdded": "{{actor}} vinculou {{reference}}",
       "externalLinkUpdated": "{{actor}} atualizou o link de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculou {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Grupo de contatos {{group}} notificado: {{count}} membro",
+      "contactGroupNotified_few": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotified_many": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotified_other": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotifiedPartly_one": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membro",
+      "contactGroupNotifiedPartly_few": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedPartly_many": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedPartly_other": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedNobody": "Ninguém do grupo de contatos {{group}} foi notificado: nenhum membro ativo tem um endereço de e-mail"
     },
     "comment": {
       "added": "Comentário adicionado",
@@ -3530,7 +3550,8 @@
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",
-        "bundleStatusPropagated": "Status do pacote propagado"
+        "bundleStatusPropagated": "Status do pacote propagado",
+        "contactGroupNotified": "Grupo de contatos notificado"
       },
       "sources": {
         "all": "Todas as origens",
@@ -3676,6 +3697,19 @@
       "codeEmailSubject": "Seu código para baixar o anexo",
       "codeEmailBody": "Seu código para baixar o anexo é {{code}}. Ele expira em dez minutos. Se você não o solicitou, ignore este email."
     }
+  },
+  "contactGroup": {
+    "none": "Nenhum",
+    "sharedWithGroup": "Compartilhado com {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} membro)",
+    "optionWithCount_few": "{{name}} ({{count}} membros)",
+    "optionWithCount_many": "{{name}} ({{count}} membros)",
+    "optionWithCount_other": "{{name}} ({{count}} membros)",
+    "nobodyNotified": "Ninguém será notificado",
+    "portalBlocked_one": "{{count}} membro não pode abrir este ticket no portal",
+    "portalBlocked_few": "{{count}} membros não podem abrir este ticket no portal",
+    "portalBlocked_many": "{{count}} membros não podem abrir este ticket no portal",
+    "portalBlocked_other": "{{count}} membros não podem abrir este ticket no portal"
   },
   "assetTypes": {
     "workstation": "Estação de trabalho",

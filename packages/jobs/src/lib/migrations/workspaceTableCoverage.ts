@@ -23,8 +23,9 @@ const OWN_ROWS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
  */
 export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; details: Partial<Record<UncarriedDetail, readonly string[]>> }>> = {
   organizations: { table: 'clients', details: { automatic_invoicing: ['auto_invoice'], inbound_defaults: ['inbound_ticket_defaults_id'] } },
-  contacts: { table: 'contacts', details: { portal: ['portal_visibility_group_id'], inbound_defaults: ['inbound_ticket_defaults_id'] } },
-  tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'] } },
+  contacts: { table: 'contacts', details: { inbound_defaults: ['inbound_ticket_defaults_id'] } },
+  // The contact group a ticket is shared with stays behind with the groups.
+  tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'], portal: ['contact_group_id'] } },
   ticket_comments: { table: 'comments', details: { scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: { asset_holder: ['holder_id'] } },
   calendar_entries: { table: 'schedule_entries', details: { work_link: ['work_item_type'], calendar: ['calendar_id'] } },

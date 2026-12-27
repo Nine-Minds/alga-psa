@@ -4,9 +4,12 @@ import { randomUUID } from 'node:crypto';
 import Handlebars from 'handlebars';
 import { describe, expect, it, vi } from 'vitest';
 
+import { NotificationAccumulator } from '../../../notifications/NotificationAccumulator';
 import { ticketEmailSubscriberTestHarness } from '../ticketEmailSubscriber';
 
 const {
+  handleTicketUpdated,
+  splitAccumulatedChangesForContact,
   resolveChangeItems,
   resolveAccumulatedChangeGroups,
   flattenChangeGroups,
@@ -68,6 +71,29 @@ describe('ticket email change items', () => {
       { label: 'Title', oldValue: 'Printer jam', newValue: 'Printer jam on floor 3', updatedBy: '', updatedAt: '' },
       { label: 'Is Closed', oldValue: '', newValue: 'Yes', updatedBy: '', updatedAt: '' },
     ]);
+  });
+
+  it('sends nothing for a contact group change, and leaves it out of an email about other changes', async () => {
+    const accumulate = vi.fn();
+    const accumulator = vi.spyOn(NotificationAccumulator, 'getInstance').mockReturnValue({ isReady: () => true, accumulate } as any);
+    try {
+      const group = { contact_group_id: { old: null, new: randomUUID() } };
+      const updated = (changes: Record<string, unknown>, contactGroupOnly?: boolean) =>
+        handleTicketUpdated({ id: randomUUID(), eventType: 'TICKET_UPDATED', payload: { tenantId: tenant, ticketId: randomUUID(), changes, contactGroupOnly } } as any);
+      await updated(group, true);
+      expect(accumulate).not.toHaveBeenCalled();
+      // A client change that also dropped the group: `changes` names only the group, and a batch
+      // with nothing to list is skipped, as it is for a ticket without a group.
+      const accumulated = (changes: Record<string, unknown>) => ({ timestamp: '2026-12-24T10:00:00.000Z', userId: graceId, eventType: 'TICKET_UPDATED', payload: { changes } }) as any;
+      expect(splitAccumulatedChangesForContact([accumulated(group)]).allChanges).toEqual([]);
+      expect(splitAccumulatedChangesForContact([accumulated({ ...group, title: { old: 'a', new: 'b' } })]).allChanges).toMatchObject([{ changes: { title: { old: 'a', new: 'b' } } }]);
+      await updated({ ...group, title: { old: 'a', new: 'b' } });
+      expect(accumulate).toHaveBeenCalledTimes(1);
+
+      expect((await resolveChangeItems(makeDb(), { ...group, title: { old: 'a', new: 'b' } }, tenant)).map((item) => item.label)).toEqual(['Title']);
+    } finally {
+      accumulator.mockRestore();
+    }
   });
 
   it('flattens bundled updates, putting the updater on the first item of each update only', async () => {

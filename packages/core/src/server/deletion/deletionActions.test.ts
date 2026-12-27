@@ -17,7 +17,8 @@ const lockClient = vi.fn();
 const readDefault = vi.fn();
 const deleteMembership = vi.fn();
 const deleteMappings = vi.fn();
-const fakeTrx = (table: string) => ({
+const noGroups = { where: () => noGroups, select: async () => [] };
+const fakeTrx = (table: string) => table === 'client_portal_visibility_groups' ? noGroups : ({
   where: (key: Record<string, unknown>) => {
     if (table === 'clients') return { forUpdate: () => ({ first: () => lockClient(key) }) };
     if (table === 'tenant_companies') return {

@@ -383,7 +383,8 @@
       "clientPortfolio": "rekordy dla portfolio klientów użytkownika",
       "selectedClients": "rekordy w wybranych zakresach klientów",
       "sameTeam": "rekordy należące do tego samego zespołu",
-      "selectedBoards": "rekordy na wybranych tablicach"
+      "selectedBoards": "rekordy na wybranych tablicach",
+      "sameVisibilityGroup": "rekordy kontaktów, które należą do wspólnej grupy kontaktów z osobą przeglądającą"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokuje samozatwierdzenie",
@@ -645,6 +646,7 @@
         "unsupportedAction": "Symulator obsługuje sprawdzanie działań Odczyt, Tworzenie, Aktualizacja, Usuwanie i Zatwierdzanie. Wybierz jedno z nich i spróbuj ponownie.",
         "unsupportedResource": "Ten typ rekordu nie jest jeszcze dostępny w symulatorze. Wybierz obsługiwany typ rekordu i spróbuj ponownie.",
         "clientTicketNotSupported": "Sprawdzenia zgłoszeń dla użytkowników klienta nie są jeszcze dostępne w symulatorze, ponieważ widoczność tablicy zgłoszeń nie jest uwzględniona. Spróbuj z użytkownikiem wewnętrznym lub zweryfikuj dostęp klienta do zgłoszeń w aplikacji.",
+        "serviceRequestNotSupported": "Sprawdzenia wniosków o usługi nie są jeszcze dostępne w symulatorze, ponieważ grupy kontaktów i zależności służbowe nie są uwzględniane. Zweryfikuj dostęp w portalu klienta.",
         "syntheticRecordRequired": "Ten typ rekordu nie ma zapisanych rekordów do wyboru. Użyj scenariusza rekordu syntetycznego i spróbuj ponownie."
       },
       "saveBaseline": "Nie udało się zmienić ustawienia pakietu zamkniętego."
@@ -660,7 +662,8 @@
       "client": "Klienci",
       "contact": "Kontakty",
       "interaction": "Interakcje",
-      "schedule_entry": "Wpisy harmonogramu"
+      "schedule_entry": "Wpisy harmonogramu",
+      "service_request_submission": "Wnioski o usługi"
     },
     "actions": {
       "read": "Odczyt",

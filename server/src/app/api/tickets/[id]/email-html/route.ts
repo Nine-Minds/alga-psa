@@ -171,6 +171,7 @@ async function resolveForPortalUser(
         contactColumn: 't.contact_name_id',
         billingProfileColumn: 't.billing_profile_id',
         watchListColumn: 't.attributes',
+        contactGroupColumn: 't.contact_group_id',
         sharedWorkspaceTickets: {
           ticketIdColumn: 't.ticket_id',
           closedColumn: 't.is_closed',

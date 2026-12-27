@@ -1373,7 +1373,11 @@
       "notConfigured": "Dla tego klienta nie skonfigurowano żadnego adresu e-mail.",
       "billingProfile": "Profil rozliczeniowy",
       "billingProfileNamed": "Profil rozliczeniowy: {{name}}",
-      "billingProfileDefault": "domyślny profil klienta"
+      "billingProfileDefault": "domyślny profil klienta",
+      "onlyCopies_one": "Brak głównego odbiorcy. Kopię ma otrzymać {{count}} osoba, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_few": "Brak głównego odbiorcy. Kopie mają otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_many": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osób, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_other": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego."
     },
     "fields": {
       "due": "Termin",

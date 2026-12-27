@@ -281,15 +281,19 @@ describe('T005', { shuffle: false }, () => {
   });
 
   describe('main-stream replies are unchanged', () => {
-    /** Statement counts measured on the base commit (6d471ce40d) with this same suite. */
+    /**
+     * Statement counts measured on the base commit (6d471ce40d) with this same suite. The two
+     * client-user paths cost two more since contact groups: resolving portal visibility now reads the
+     * contact's group memberships and, for service requests, its reporting tree.
+     */
     const paths: Array<[string, number, (ticket: Ticket, parent: Thread) => Promise<unknown>]> = [
       ['comment action (staff)', 29, (t, p) => viaAction(agentId, t, p, false)],
-      ['comment action (client user)', 30, (t, p) => viaAction(clientUserId, t, p, false)],
+      ['comment action (client user)', 32, (t, p) => viaAction(clientUserId, t, p, false)],
       ['comment model', 9, (t, p) => viaModel(agentId, 'internal', t, p)],
       ['ticket model', 8, (t, p) => viaTicketModel('internal', t, p)],
       ['workflow', 19, (t, p) => viaWorkflow('contact', t, p)],
       ['REST', 21, viaRest],
-      ['portal', 24, viaPortal],
+      ['portal', 26, viaPortal],
       ['inbound reply token', 70, async (t, p) => { expect(await inbound('contact', await replyToken(t, p))).toMatchObject({ outcome: 'replied' }); }],
       ['inbound headers', 67, async (t, p) => { expect(await inbound('contact', await outboundLog(p, t))).toMatchObject({ outcome: 'replied' }); }],
     ];

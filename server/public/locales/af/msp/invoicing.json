@@ -1327,7 +1327,9 @@
       "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
       "billingProfile": "Faktureringsprofiel",
       "billingProfileNamed": "Faktureringsprofiel: {{name}}",
-      "billingProfileDefault": "die kliënt se verstekprofiel"
+      "billingProfileDefault": "die kliënt se verstekprofiel",
+      "onlyCopies_one": "Geen hoofontvanger nie. {{count}} persoon is ingestel om ’n afskrif te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig.",
+      "onlyCopies_other": "Geen hoofontvanger nie. {{count}} mense is ingestel om afskrifte te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig."
     },
     "fields": {
       "due": "Uiterste betaaldatum",
