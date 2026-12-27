@@ -68,6 +68,7 @@
 
   <section>
     <h2>Automated results</h2>
+    <p>The review follow-up checks the USD 7 Usage scenario override before and after membership repair. It prices the retired period while the override is set and restores dated inheritance after clearing it. Wizard tests cover delayed and rejected lookups as well as confirmed missing prices.</p>
     <ul>
       <li>259 billing UI and unit tests, 58 server billing engine tests, 180 simulator unit tests, and 20 migrated-schema simulator integration tests passed.</li>
       <li>61 wizard and template integration tests, nine Lines save tests, and 74 clone and live REST regression tests passed.</li>
@@ -77,11 +78,14 @@
 
   <section>
     <h2>Repeat the automated checks</h2>
-    <p>Run from the checkout containing this guide. Ports 5472 and 5473 are for disposable PostgreSQL and Citus containers. The commands source credentials without printing them and run independently of the application server.</p>
+    <p>Run from the checkout containing this guide. Ports 5472 and 5473 are for disposable PostgreSQL and Citus containers. The commands generate disposable passwords and use the environment secret provider. CI mode keeps <code>wireLocalTestDbEnv</code> from substituting checkout credentials. The checks run independently of the application server.</p>
     <pre><code>set -euo pipefail
 export DB_HOST=127.0.0.1 DB_PORT=5472 DB_USER_ADMIN=postgres DB_USER_SERVER=app_user
-export DB_PASSWORD_ADMIN="$(cat secrets/postgres_password)"
+export CI=true SECRET_READ_CHAIN=env SECRET_WRITE_PROVIDER=env SECRET_ENV_PREFIX=ALGA_REVIEW_2302
+export DB_PASSWORD_ADMIN="$(openssl rand -hex 32)"
 export DB_PASSWORD_SERVER="$(openssl rand -hex 32)"
+export ALGA_REVIEW_2302_postgres_password="$DB_PASSWORD_ADMIN"
+export ALGA_REVIEW_2302_db_password_server="$DB_PASSWORD_SERVER"
 export POSTGRES_PASSWORD="$DB_PASSWORD_ADMIN"
 docker run --detach --rm --name line-review-pg-2302 -p 127.0.0.1:5472:5432 \
   -e POSTGRES_PASSWORD pgvector/pgvector:0.8.7-pg15-bookworm
@@ -139,7 +143,7 @@ NEXT_DIST_DIR=.next-contract-line-repair NEXT_BUILD_CPUS=2 EDITION=enterprise \
   </section>
   <section>
     <h2>Review recommendation</h2>
-    <p>Start with the cleared override after reopening and the January Bucket-only Usage preview. Those checks verify the editor’s persisted intent and the allowance’s charge independently. Confirm the expected Fixed and mixed Hourly invoice changes for the repaired memberships.</p>
+    <p>Start with a live Usage scenario that spans a retired-price period. Set the scenario rate to USD 7 and simulate. Clear the rate and rerun. The earlier periods should return to their dated catalog prices, and the retired period should report unavailable pricing. In the Hourly wizard, verify that a slow lookup displays a progress message and a failed lookup explains how to proceed. Then reopen a cleared Lines override and compare both tabs.</p>
   </section>
 </main>
 </body>

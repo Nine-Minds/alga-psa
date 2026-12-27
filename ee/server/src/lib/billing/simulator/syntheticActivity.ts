@@ -170,7 +170,7 @@ export function buildUsageServiceConfigMap(
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        custom_rate: usageCustomRate(service, usage),
+        custom_rate: usageCustomRate(service),
         minimum_usage: usage.minimum_usage,
         enable_tiered_pricing: usage.enable_tiered_pricing,
       },
@@ -180,16 +180,23 @@ export function buildUsageServiceConfigMap(
   return configMap;
 }
 
-function usageCustomRate(service: ScenarioLineService, usage: ScenarioUsageConfig): number | null {
+export function usageCustomRate(service: ScenarioLineService): number | null {
+  const usage = expectUsageConfig(service);
   // Live billing uses the base configuration override. The typed base rate
   // remains available to draft/template scenarios that author amounts there.
   return service.usage_catalog_prices ? service.custom_rate : service.custom_rate ?? usage.base_rate;
 }
 
+export function setUsageCustomRate(service: ScenarioLineService, rate: number | null): void {
+  const usage = expectUsageConfig(service);
+  service.custom_rate = rate;
+  usage.base_rate = null;
+}
+
 export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
   const usage = expectUsageConfig(service);
   return (
-    Boolean(usageCustomRate(service, usage)) ||
+    Boolean(usageCustomRate(service)) ||
     service.default_rate != null ||
     (usage.enable_tiered_pricing && usage.tiers.length > 0)
   );

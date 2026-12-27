@@ -1979,6 +1979,8 @@
       "hourlyRatePerHour": "{{rate}}/godz.",
       "inheritPublishedHourlyRate": "Pozostaw pole puste, aby użyć ceny katalogowej {{rate}} za godzinę.",
       "hourlyRateRequiredForServices": "Wprowadź stawkę godzinową dla {{services}} lub opublikuj aktualną cenę katalogową w walucie {{currency}}.",
+      "catalogLookupPending": "Sprawdzanie opublikowanych stawek godzinowych…",
+      "catalogLookupFailed": "Nie udało się zweryfikować katalogowych stawek godzinowych. Wprowadź stawkę lub otwórz kreator ponownie.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Usługi godzinowe",
       "selectServicePlaceholder": "Wybierz usługę",

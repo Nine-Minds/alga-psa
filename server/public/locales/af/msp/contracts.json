@@ -1975,6 +1975,8 @@
       "hourlyRatePerHour": "{{rate}}/uur",
       "inheritPublishedHourlyRate": "Laat leeg om die katalogusprys van {{rate}} per uur te gebruik.",
       "hourlyRateRequiredForServices": "Voer ’n uurtarief vir {{services}} in of publiseer ’n geldige katalogusprys in {{currency}}.",
+      "catalogLookupPending": "Gepubliseerde uurtariewe word nagegaan…",
+      "catalogLookupFailed": "Gepubliseerde uurtariewe kon nie bevestig word nie. Voer ’n tarief in of heropen die assistent om weer te probeer.",
       "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Dienste per uur",
       "selectServicePlaceholder": "Kies ’n diens",

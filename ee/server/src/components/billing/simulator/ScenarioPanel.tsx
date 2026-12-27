@@ -1,5 +1,6 @@
 "use client";
 
+import { usageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
 import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingClients/clientCadenceFrequencyRule";
 
 import React, { useEffect, useState } from "react";
@@ -211,7 +212,7 @@ const serviceRateEditor = (
         id={`edit-rate-${line.key}-${service.service_id}`}
         label={label}
         cents={
-          configuration.base_rate ?? service.custom_rate ?? service.default_rate
+          usageCustomRate(service) ?? service.default_rate
         }
         suffix={`/${configuration.unit_of_measure}`}
         currencyCode={currencyCode}

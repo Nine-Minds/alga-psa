@@ -33,7 +33,7 @@ import {
   simulateContractScenario,
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
-import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
+import { assumptionKey, setUsageCustomRate, usageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
 import { fingerprintTenantTables } from "../utils/tableFingerprint";
@@ -541,6 +541,30 @@ describe("Contract simulator – migrated-schema integration", () => {
         expect(simulated.diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining("has no USD usage rate") }));
       } else {
         expect(simulated.diagnostics).toEqual([]);
+      }
+
+      const usageMember = line.services.find((service) => service.service_id === orphan)!;
+      expect(usageCustomRate(usageMember)).toBe(override === undefined ? null : 274.25);
+      if (override === undefined) {
+        setUsageCustomRate(usageMember, 700);
+        expect(usageCustomRate(usageMember)).toBe(700);
+        const edited = await simulateContractScenario(db, tenant, scenario);
+        expect(edited.periods.flatMap((period) => period.lines)
+          .filter((charge) => charge.charge_type === "usage")
+          .map((charge) => [charge.unit_price, charge.quantity, charge.net_amount]))
+          .toEqual([[700, 3, 2100], [700, 3, 2100], [700, 3, 2100]]);
+        expect(edited.diagnostics).toEqual([]);
+
+        setUsageCustomRate(usageMember, null);
+        expect(usageCustomRate(usageMember)).toBeNull();
+        const cleared = await simulateContractScenario(db, tenant, scenario);
+        expect(cleared.periods.flatMap((period) => period.lines)
+          .filter((charge) => charge.charge_type === "usage")
+          .map((charge) => [charge.unit_price, charge.quantity, charge.net_amount]))
+          .toEqual([[200, 3, 600], [300, 3, 900]]);
+        expect(cleared.diagnostics).toContainEqual(expect.objectContaining({
+          message: expect.stringContaining("has no USD usage rate"),
+        }));
       }
 
       const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);

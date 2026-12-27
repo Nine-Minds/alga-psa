@@ -23,12 +23,13 @@ import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
 
 interface HourlyServicesStepProps {
+  catalogPricesUnverified?: boolean;
   data: ContractWizardData;
   catalogRates?: Readonly<Record<string, number | null>>;
   updateData: (data: Partial<ContractWizardData>) => void;
 }
 
-export function HourlyServicesStep({ data, updateData, catalogRates = {} }: HourlyServicesStepProps) {
+export function HourlyServicesStep({ data, updateData, catalogRates = {}, catalogPricesUnverified = false }: HourlyServicesStepProps) {
   const { t } = useTranslation('msp/contracts');
   const [bucketSchedules, setBucketSchedules] = React.useState<Array<{
     schedule_id: string;
@@ -282,7 +283,7 @@ export function HourlyServicesStep({ data, updateData, catalogRates = {} }: Hour
                           defaultValue: 'Leave blank to use the catalog price of {{rate}}/hour.',
                           rate: money(catalogRate, rateCurrency),
                         })
-                        : service.service_id && t('wizardHourly.labels.hourlyRateRequiredForServices', {
+                        : !catalogPricesUnverified && service.service_id && t('wizardHourly.labels.hourlyRateRequiredForServices', {
                           defaultValue: 'Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.',
                           services: service.service_name || t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly services' }),
                           currency: rateCurrency,

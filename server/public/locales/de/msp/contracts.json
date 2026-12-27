@@ -1975,6 +1975,8 @@
       "hourlyRatePerHour": "{{rate}}/Stunde",
       "inheritPublishedHourlyRate": "Leer lassen, um den Katalogpreis von {{rate}} pro Stunde zu verwenden.",
       "hourlyRateRequiredForServices": "Geben Sie einen Stundensatz für {{services}} ein oder veröffentlichen Sie einen aktuellen Katalogpreis in {{currency}}.",
+      "catalogLookupPending": "Veröffentlichte Katalogstundensätze werden geprüft…",
+      "catalogLookupFailed": "Die Katalogstundensätze konnten nicht geprüft werden. Geben Sie einen Satz ein oder öffnen Sie den Assistenten erneut.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Stunden-Services",
       "selectServicePlaceholder": "Service auswählen",

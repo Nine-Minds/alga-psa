@@ -54,11 +54,12 @@ import {
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
 interface ReviewContractStepProps {
+  catalogPricesUnverified?: boolean;
   data: ContractWizardData;
   hourlyCatalogRates?: Readonly<Record<string, number | null>>;
 }
 
-export function ReviewContractStep({ data, hourlyCatalogRates = {} }: ReviewContractStepProps) {
+export function ReviewContractStep({ data, hourlyCatalogRates = {}, catalogPricesUnverified = false }: ReviewContractStepProps) {
   const { t } = useTranslation('msp/contracts');
   const { formatCurrency, formatNumber, formatDate: formatDateInLocale } = useFormatters();
   const billingFrequencyOptions = useBillingFrequencyOptions();
@@ -826,7 +827,7 @@ export function ReviewContractStep({ data, hourlyCatalogRates = {} }: ReviewCont
                   return (
                     <li key={idx} className="space-y-1">
                       <span className="font-medium">
-                        {rate == null ? t('wizardHourly.labels.hourlyRateRequiredForServices', {
+                        {rate == null && catalogPricesUnverified ? serviceName : rate == null ? t('wizardHourly.labels.hourlyRateRequiredForServices', {
                           defaultValue: 'Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.',
                           services: serviceName,
                           currency: currencyCode,

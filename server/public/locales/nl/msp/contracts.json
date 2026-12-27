@@ -1975,6 +1975,8 @@
       "hourlyRatePerHour": "{{rate}}/uur",
       "inheritPublishedHourlyRate": "Laat dit veld leeg om de catalogusprijs van {{rate}} per uur te gebruiken.",
       "hourlyRateRequiredForServices": "Voer een uurtarief voor {{services}} in of publiceer een actuele catalogusprijs in {{currency}}.",
+      "catalogLookupPending": "Gepubliceerde catalogusuurtarieven worden gecontroleerd…",
+      "catalogLookupFailed": "De catalogusuurtarieven konden niet worden gecontroleerd. Voer een tarief in of open de wizard opnieuw.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Uurservices",
       "selectServicePlaceholder": "Selecteer een service",

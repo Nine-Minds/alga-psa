@@ -1975,6 +1975,8 @@
       "hourlyRatePerHour": "{{rate}}/timme",
       "inheritPublishedHourlyRate": "Lämna fältet tomt för att använda katalogpriset på {{rate}} per timme.",
       "hourlyRateRequiredForServices": "Ange ett timpris för {{services}} eller publicera ett aktuellt katalogpris i {{currency}}.",
+      "catalogLookupPending": "Kontrollerar publicerade timpriser…",
+      "catalogLookupFailed": "Katalogens timpriser kunde inte verifieras. Ange ett pris eller öppna guiden igen.",
       "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Timdebiterade tjänster",
       "selectServicePlaceholder": "Välj en tjänst",

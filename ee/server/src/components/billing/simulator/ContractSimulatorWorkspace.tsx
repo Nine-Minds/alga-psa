@@ -1,5 +1,6 @@
 "use client";
 
+import { setUsageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
 import React, {
   useCallback,
   useEffect,
@@ -285,7 +286,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         } else if (configuration.configuration_type === "Fixed") {
           configuration.base_rate = cents;
         } else if (configuration.configuration_type === "Usage") {
-          configuration.base_rate = cents;
+          setUsageCustomRate(service, cents);
         } else if (configuration.configuration_type === "Bucket") {
           configuration.overage_rate = cents ?? 0;
         }

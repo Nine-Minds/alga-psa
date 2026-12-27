@@ -1975,6 +1975,8 @@
       "hourlyRatePerHour": "{{rate}}/heure",
       "inheritPublishedHourlyRate": "Laissez le champ vide pour utiliser le tarif catalogue de {{rate}} par heure.",
       "hourlyRateRequiredForServices": "Saisissez un tarif horaire pour {{services}} ou publiez un tarif catalogue en vigueur en {{currency}}.",
+      "catalogLookupPending": "Vérification des tarifs horaires publiés…",
+      "catalogLookupFailed": "Les tarifs horaires du catalogue n’ont pas pu être vérifiés. Saisissez un tarif ou rouvrez l’assistant.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Services horaires",
       "selectServicePlaceholder": "Sélectionnez un service",
