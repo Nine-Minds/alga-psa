@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { Knex } from 'knex';
+import knex, { type Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-// Real-Postgres bootstrap local to this package (importing billing's would create a project cycle).
-import { createTestDbConnection, wireLocalTestDbEnv } from './_dbTestUtils';
+import { getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
 
 // T002: ticket materials can be added and edited as billable, non_billable or contract_covered
 // through the canonical core (addMaterial) and its edit twin (updateTicketMaterial). Real Postgres;
@@ -18,10 +17,7 @@ vi.mock('@alga-psa/auth', () => ({
     ),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
-vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
-  authorizeTicketRecordAccess: vi.fn(async () => undefined),
-  TicketRecordAccessDeniedError: class extends Error {},
-}));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: mocks.tenantKnex,
@@ -100,8 +96,7 @@ async function rejection(promise: Promise<unknown>, path: string) {
 }
 
 beforeAll(async () => {
-  wireLocalTestDbEnv();
-  db = await createTestDbConnection();
+  db = knex({ client: 'pg', connection: getInventoryTestDatabaseConnection() });
   mocks.tenantKnex.mockImplementation(async () => ({ knex: db, tenant }));
   mocks.tenant.value = tenant;
   mocks.userId.value = userId;
@@ -359,13 +354,13 @@ describe('updateTicketMaterial', () => {
 
 describe('listClientActiveContractsForMaterial', () => {
   it('returns only active, actively assigned contracts for the client, by name', async () => {
-    const result = await actions.listClientActiveContractsForMaterial(clientId);
+    const result = await actions.listClientActiveContractsForMaterial(ticketId);
     expect(result).toEqual([{ contract_id: contracts.active, contract_name: 'Alpha contract' }]);
-    expect(await actions.listClientActiveContractsForMaterial(otherClientId))
-      .toEqual([{ contract_id: contracts.foreign, contract_name: 'Other client contract' }]);
+    expect(await actions.listClientActiveContractsForMaterial(ticketId))
+      .not.toContainEqual({ contract_id: contracts.foreign, contract_name: 'Other client contract' });
   });
 
-  it('rejects a non-UUID client id', async () => {
+  it('rejects a non-UUID ticket id', async () => {
     expect(await actions.listClientActiveContractsForMaterial('nope')).toMatchObject({ actionError: expect.any(String) });
   });
 });

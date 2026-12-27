@@ -1,5 +1,6 @@
+import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import type { IUserWithRoles } from '@alga-psa/types';
+import type { IProject, IUserWithRoles } from '@alga-psa/types';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -135,4 +136,23 @@ export async function createProjectReadAuthorizer(
       : await authorizationKernel.authorizeMutation(evaluation);
     return decision.allowed;
   };
+}
+
+/** Load and authorize a tenant-scoped project for a subresource operation. */
+export async function authorizeProjectRecordAccess(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+  action: 'read' | 'update',
+): Promise<IProject> {
+  const query = tenantDb(trx, tenant).table<IProject>('projects').where({ project_id: projectId });
+  if (action === 'update') query.forUpdate();
+  const project = await query.first();
+  if (!project) throw new Error('Permission denied: Cannot access project');
+  const authorize = await createProjectReadAuthorizer(trx, tenant, user, action);
+  if (!(await authorize(project))) {
+    throw new Error('Permission denied: Cannot access project');
+  }
+  return project;
 }

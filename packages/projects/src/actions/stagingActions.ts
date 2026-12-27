@@ -2,7 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex } from '@alga-psa/db';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import type {
   IProjectStagingLine,
   IStagingContainer,
@@ -13,6 +13,8 @@ import type {
 import type { Knex } from 'knex';
 import {
   addClientLines,
+  authorizeMaterialParent,
+  hasMspMaterialPermission,
   adjustReservation,
   countActiveStockClaims,
   createContainer,
@@ -77,7 +79,7 @@ function stagingActionErrorFrom(error: unknown): StagingActionError | StockConfl
     if (error.message === 'Permission denied: Cannot update project') {
       return permissionError(UPDATE_DENIED, 'projects:staging.errors.permission.update');
     }
-    if (error.message === 'Project not found' || error.message === 'Permission denied: Cannot read project') {
+    if (['Project not found', 'Permission denied: Cannot read project', 'Permission denied: Cannot access project'].includes(error.message)) {
       // Missing and forbidden look the same.
       return actionError('Project not found', 'projects:staging.errors.notFound');
     }
@@ -252,14 +254,25 @@ export const installProjectStagingLines = withAuth(async (
   lineIds: string[],
   options: { allowReservedOverride?: boolean } = {},
 ): Promise<InstallLineResult[] | StagingActionError | StockConflictResult> => run(async () => {
-  const g = await gate(user, tenant, projectId, 'update');
-  if (isGateError(g)) return g;
-  // Install creates a billable project_materials row: same gate as the billing material wrapper (addMaterial).
-  if (!(await hasPermission(user, 'billing', 'create'))) {
+  if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
+    return permissionError(UPDATE_DENIED, 'projects:staging.errors.permission.update');
+  }
+  if (!await hasMspMaterialPermission(user, tenant, 'billing', 'create')) {
     return permissionError('Permission denied: billing create required', 'projects:staging.errors.permission.billing');
   }
-  await assertLinesInProject(g.db, tenant, projectId, lineIds);
-  return installLines(g.db, tenant, lineIds, userId(user), { projectId, allowReservedOverride: options.allowReservedOverride === true });
+  const { knex } = await createTenantKnex();
+  const authorizeProject = async (trx: Knex.Transaction, owningProjectId: string) => {
+    await authorizeMaterialParent(trx, tenant, user, 'project', owningProjectId, 'update');
+  };
+  await withTransaction(knex, async (trx) => {
+    await authorizeProject(trx, projectId);
+    await assertLinesInProject(trx, tenant, projectId, lineIds);
+  });
+  return installLines(knex, tenant, lineIds, userId(user), {
+    projectId,
+    allowReservedOverride: options.allowReservedOverride === true,
+    authorizeProject,
+  });
 }));
 
 export const undoProjectStagingInstall = withAuth(async (
@@ -268,10 +281,16 @@ export const undoProjectStagingInstall = withAuth(async (
   projectId: string,
   lineId: string,
 ): Promise<IProjectStagingLine | StagingActionError | StockConflictResult> => run(async () => {
-  const g = await gate(user, tenant, projectId, 'update');
-  if (isGateError(g)) return g;
-  await assertLinesInProject(g.db, tenant, projectId, [lineId]);
-  return undoInstall(g.db, tenant, lineId, userId(user), { projectId });
+  if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
+    return permissionError(UPDATE_DENIED, 'projects:staging.errors.permission.update');
+  }
+  const { knex } = await createTenantKnex();
+  return undoInstall(knex, tenant, lineId, userId(user), {
+    projectId,
+    authorizeProject: async (trx, owningProjectId) => {
+      await authorizeMaterialParent(trx, tenant, user, 'project', owningProjectId, 'update');
+    },
+  });
 }));
 
 export const addProjectClientItems = withAuth(async (

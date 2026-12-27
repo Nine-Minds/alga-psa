@@ -22,7 +22,7 @@ describe('Ticket materials controller contract', () => {
     const source = readControllerSource();
 
     expect(source).toContain('const validatedData = await this.validateData(apiRequest, createTicketMaterialSchema);');
-    expect(source).toContain('const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context!);');
+    expect(source).toContain('const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context, async (trx)');
   });
 
   it('S6: the controller hands the validated body (incl. billing_mode/contract_id/asset_ownership) to the service unchanged', () => {

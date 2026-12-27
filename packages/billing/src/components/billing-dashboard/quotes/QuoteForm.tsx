@@ -222,8 +222,6 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   tax_region: item.tax_region ?? null,
   tax_rate: item.tax_rate ?? null,
   location_id: item.location_id ?? null,
-  cost: item.cost ?? null,
-  cost_currency: item.cost_currency ?? null,
   image_choice: item.image_choice,
 });
 

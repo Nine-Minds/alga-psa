@@ -22,6 +22,10 @@ class PickerQuery {
     return this;
   }
 
+  where(columnOrCallback: unknown) {
+    if (typeof columnOrCallback === 'function') columnOrCallback(this);
+    return this;
+  }
   whereIn() { return this; }
 
   whereILike(column: string, value: string) {
@@ -87,12 +91,14 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
+
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(() => true) }));
 
 vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
   hasCommercialReadPermission: vi.fn(async () => true),
@@ -136,7 +142,7 @@ describe('searchServiceCatalogForPicker label (product_category)', () => {
       column: 'sc.product_category',
       value: '%GRP2614%',
     });
-    expect(currentState.selected).toContain('sc.product_category as product_category');
+    expect(currentState.selected).toContain('sc.product_category');
     expect((result as { items: Array<{ product_category?: string | null }> }).items[0]?.product_category).toBe('Grandstream GRP2614');
   });
 });

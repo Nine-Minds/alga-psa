@@ -31,6 +31,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    testState.permissions.has(`${resource}:${action}`)),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(),
@@ -42,6 +46,16 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   }),
 }));
 
+import * as tickets from '../../../tickets/src/actions/materialCatalogActions';
+import * as billing from '../../../billing/src/actions/materialActions';
+import { getServices as getBillingServices, searchServiceCatalogForPicker as billingPicker } from '../../../billing/src/actions/serviceActions';
+import { getServices as getIntegrationServices } from '../../../integrations/src/actions/serviceCatalogActions';
+import { getServices as getSchedulingServices } from '../../../scheduling/src/actions/serviceCatalogActions';
+import { getServices as getProjectServices } from './serviceCatalogActions';
+import { authorizeProjectRecordAccess } from '../lib/projectReadAuthorization';
+import { BillingEngine } from '../../../billing/src/lib/billing/billingEngine';
+import Quote from '../../../billing/src/models/quote';
+import QuoteItem from '../../../billing/src/models/quoteItem';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { withTransaction } from '@alga-psa/db';
 import { addMaterial as addInventoryMaterial } from '@alga-psa/inventory/lib';
@@ -51,6 +65,9 @@ import {
   getProjectMaterialBillingOptions,
   listProjectMaterials,
   updateProjectMaterial,
+  searchServiceCatalogForPicker,
+  getServicePrices,
+  listAvailableStockUnitsForMaterial,
 } from './materialCatalogActions';
 import {
   createInventoryTestTenant,
@@ -73,7 +90,7 @@ let CLIENT_A: string;
 let CLIENT_B: string;
 let TYPE_ID: string;
 let FOREIGN_MATERIAL_ID: string;
-const ALL = ['project:read', 'project:update', 'inventory:read', 'asset:create'];
+const ALL = ['project:read', 'project:update', 'ticket:read', 'ticket:update', 'billing:read', 'billing:create', 'billing:delete', 'inventory:read', 'asset:create'];
 
 beforeAll(async () => {
   knex = knexLib({ client: 'pg', connection: databaseConnection, pool: { min: 1, max: 4 } });
@@ -94,10 +111,10 @@ beforeAll(async () => {
     await trx('authorization_bundles').insert({ tenant: TENANT, bundle_id, bundle_key: `materials-${bundle_id.slice(0, 8)}`, name: 'Client A projects', is_system: false, status: 'active' });
     await trx('authorization_bundle_revisions').insert({ tenant: TENANT, revision_id, bundle_id, revision_number: 1, lifecycle_state: 'published' });
     await trx('authorization_bundles').where({ tenant: TENANT, bundle_id }).update({ published_revision_id: revision_id });
-    await trx('authorization_bundle_rules').insert({
-      tenant: TENANT, bundle_id, revision_id, resource_type: 'project', action: 'read', template_key: 'selected_clients',
-      effect: 'narrow', config: JSON.stringify({ selectedClientIds: [CLIENT_A] }), position: 0,
-    });
+    await trx('authorization_bundle_rules').insert(['project', 'ticket'].map((resource_type, position) => ({
+      tenant: TENANT, bundle_id, revision_id, resource_type, action: 'read', template_key: 'selected_clients',
+      effect: 'narrow', config: JSON.stringify({ selectedClientIds: [CLIENT_A] }), position,
+    })));
     await trx('authorization_bundle_assignments').insert({ tenant: TENANT, bundle_id, target_type: 'user', target_id: RESTRICTED, status: 'active' });
   });
 
@@ -171,6 +188,8 @@ describe('project material actions: coarse RBAC and record scope', () => {
 
     expect(isActionPermissionError(await listProjectMaterials(projectB))).toBe(true);
     expect(isActionPermissionError(await getProjectMaterialBillingOptions(projectB))).toBe(true);
+    expect(await listProjectMaterials(projectB)).toEqual(await listProjectMaterials(randomUUID()));
+    expect(await getProjectMaterialBillingOptions(projectB)).toEqual(await getProjectMaterialBillingOptions(randomUUID()));
     const materials: any = await listProjectMaterials(projectA);
     expect(materials).toHaveLength(1);
     expect(Number(materials[0].rate)).toBe(125);
@@ -181,7 +200,7 @@ describe('project material actions: coarse RBAC and record scope', () => {
     const projectB = await makeProject(CLIENT_B);
     const product = await makeProduct({ stock: 5 });
     const before = { materials: await count('project_materials', { project_id: projectB }), movements: await count('stock_movements', { service_id: product }), stock: Number((await trx()('stock_levels').where({ tenant: TENANT, service_id: product, location_id: LOCATION }).first()).quantity_on_hand), billing: await count('project_billing_configs', { project_id: projectB }) };
-    const result = await addProjectMaterial({ project_id: projectB, client_id: CLIENT_B, service_id: product, quantity: 2, rate: 100, currency_code: 'USD' });
+    const result = await addProjectMaterial({ project_id: projectB, service_id: product, quantity: 2, rate: 100, currency_code: 'USD' });
     expect(isActionPermissionError(result)).toBe(true);
     expect({ materials: await count('project_materials', { project_id: projectB }), movements: await count('stock_movements', { service_id: product }), stock: Number((await trx()('stock_levels').where({ tenant: TENANT, service_id: product, location_id: LOCATION }).first()).quantity_on_hand), billing: await count('project_billing_configs', { project_id: projectB }) }).toEqual(before);
   });
@@ -262,18 +281,22 @@ describe('project material actions: coarse RBAC and record scope', () => {
   it('allows in-bundle add/delete and applies inventory effects', async () => {
     const projectA = await makeProject(CLIENT_A);
     const lowStockProduct = await makeProduct({ stock: 3, reorder: 1 });
-    const added: any = await addProjectMaterial({ project_id: projectA, client_id: CLIENT_A, service_id: lowStockProduct, quantity: 2, rate: 500, currency_code: 'USD' });
+    const added: any = await addProjectMaterial({ project_id: projectA, service_id: lowStockProduct, quantity: 2, rate: 500, currency_code: 'USD' });
     expect(added).toMatchObject({ project_id: projectA, billing_destination: 'next_project_invoice' });
     expect(Number((await trx()('stock_levels').where({ tenant: TENANT, service_id: lowStockProduct, location_id: LOCATION }).first()).quantity_on_hand)).toBe(1);
     expect(await count('stock_movements', { service_id: lowStockProduct, movement_type: 'consume' })).toBe(1);
     const deleteProduct = await makeProduct({ stock: 2 });
-    const materialId = await seedMaterial(projectA, CLIENT_A, deleteProduct, 200);
+    const materialId = await seedConsumedMaterial(projectA, CLIENT_A, deleteProduct);
+    const deleteStock = () => trx()('stock_levels').where({ tenant: TENANT, service_id: deleteProduct, location_id: LOCATION }).first();
+    expect(Number((await deleteStock()).quantity_on_hand)).toBe(1);
     expect(await deleteProjectMaterial(materialId)).toBeUndefined();
     expect(await trx()('project_materials').where({ tenant: TENANT, project_material_id: materialId }).first()).toBeUndefined();
+    expect(Number((await deleteStock()).quantity_on_hand)).toBe(2);
+    expect(await count('stock_movements', { service_id: deleteProduct, movement_type: 'return_restock' })).toBe(1);
 
     const serialized = await makeProduct({ stock: 0, serialized: true, createsAsset: true });
     const unitId = (await trx()('stock_units').where({ tenant: TENANT, service_id: serialized }).first()).unit_id;
-    const delivered: any = await addProjectMaterial({ project_id: projectA, client_id: CLIENT_A, service_id: serialized, unit_id: unitId, quantity: 1, rate: 900, currency_code: 'USD' });
+    const delivered: any = await addProjectMaterial({ project_id: projectA, service_id: serialized, unit_id: unitId, quantity: 1, rate: 900, currency_code: 'USD' });
     expect(delivered.project_id).toBe(projectA);
     expect((await trx()('stock_units').where({ tenant: TENANT, unit_id: unitId }).first()).status).toBe('delivered');
   });
@@ -297,8 +320,8 @@ describe('project material actions: coarse RBAC and record scope', () => {
 
     await withTransaction(knex, async (outer) => {
       testState.trx = outer;
-      const lowStockAdd: any = await addProjectMaterial({ project_id: projectId, client_id: CLIENT_A, service_id: lowStockServiceId, quantity: 2, rate: 500, currency_code: 'USD' });
-      const assetAdd: any = await addProjectMaterial({ project_id: projectId, client_id: CLIENT_A, service_id: serializedServiceId, unit_id: unitId, quantity: 1, rate: 900, currency_code: 'USD' });
+      const lowStockAdd: any = await addProjectMaterial({ project_id: projectId, service_id: lowStockServiceId, quantity: 2, rate: 500, currency_code: 'USD' });
+      const assetAdd: any = await addProjectMaterial({ project_id: projectId, service_id: serializedServiceId, unit_id: unitId, quantity: 1, rate: 900, currency_code: 'USD' });
       expect(lowStockAdd.project_id).toBe(projectId);
       expect(assetAdd.project_id).toBe(projectId);
       expect(testState.publishedEvents).toEqual([]);
@@ -334,8 +357,8 @@ describe('project material actions: coarse RBAC and record scope', () => {
     testState.publishedEvents = [];
     await expect(withTransaction(knex, async (outer) => {
       testState.trx = outer;
-      await addProjectMaterial({ project_id: projectId, client_id: CLIENT_A, service_id: lowStockServiceId, quantity: 2, rate: 500, currency_code: 'USD' });
-      await addProjectMaterial({ project_id: projectId, client_id: CLIENT_A, service_id: serializedServiceId, unit_id: unitId, quantity: 1, rate: 900, currency_code: 'USD' });
+      await addProjectMaterial({ project_id: projectId, service_id: lowStockServiceId, quantity: 2, rate: 500, currency_code: 'USD' });
+      await addProjectMaterial({ project_id: projectId, service_id: serializedServiceId, unit_id: unitId, quantity: 1, rate: 900, currency_code: 'USD' });
       testState.trx = knex;
       throw new Error('force material transaction rollback');
     })).rejects.toThrow('force material transaction rollback');
@@ -349,5 +372,232 @@ describe('project material actions: coarse RBAC and record scope', () => {
     expect(unit.status).toBe('in_stock');
     expect(unit.asset_id).toBeNull();
     expect(await knex('assets').where({ tenant: TENANT, stock_unit_id: unitId })).toHaveLength(0);
+  });
+});
+
+async function makeTicket(clientId: string) {
+  const seed = await trx()('tickets').where({ tenant: TENANT }).first('board_id', 'status_id', 'priority_id');
+  const ticketId = randomUUID();
+  await trx()('tickets').insert({
+    ...seed, tenant: TENANT, ticket_id: ticketId, ticket_number: `M-${ticketId}`,
+    title: 'Material authorization fixture', entered_by: USER, client_id: clientId,
+  });
+  return ticketId;
+}
+
+const inputFor = (service_id: string) => ({ service_id, quantity: 1, rate: 100, currency_code: 'USD' });
+
+describe('material parent boundary', () => {
+  it('T001 conceals out-of-bundle ticket materials and preserves authorized stock mutations', async () => {
+    const hidden = await makeTicket(CLIENT_B);
+    const visible = await makeTicket(CLIENT_A);
+    const product = await makeProduct({ stock: 5 });
+    const input = inputFor(product);
+    const existing = await tickets.addTicketMaterial({ ...input, ticket_id: hidden });
+    expect(existing).toHaveProperty('ticket_material_id');
+    const id = (existing as { ticket_material_id: string }).ticket_material_id;
+    const snapshot = await trx()('stock_levels').where({ tenant: TENANT, service_id: product }).first();
+    testState.user.user_id = RESTRICTED;
+    expect(isActionPermissionError(await tickets.listTicketMaterials(hidden))).toBe(true);
+    expect(isActionPermissionError(await tickets.listClientActiveContractsForMaterial(hidden))).toBe(true);
+    expect(isActionPermissionError(await tickets.addTicketMaterial({ ...input, ticket_id: hidden }))).toBe(true);
+    expect(isActionPermissionError(await tickets.updateTicketMaterial(id, { quantity: 2, description: 'refused' }))).toBe(true);
+    expect(isActionPermissionError(await tickets.deleteTicketMaterial(id))).toBe(true);
+    expect(await count('ticket_materials', { ticket_id: hidden })).toBe(1);
+    expect(await count('stock_movements', { service_id: product })).toBe(1);
+    expect(await trx()('stock_levels').where({ tenant: TENANT, service_id: product }).first()).toEqual(snapshot);
+
+    const added = await tickets.addTicketMaterial({ ...input, ticket_id: visible }) as { ticket_material_id: string };
+    expect(await tickets.listTicketMaterials(visible)).toMatchObject([{ ticket_material_id: added.ticket_material_id }]);
+    expect(await tickets.deleteTicketMaterial(added.ticket_material_id)).toBeUndefined();
+    expect(await trx()('stock_levels').where({ tenant: TENANT, service_id: product }).first())
+      .toMatchObject({ quantity_on_hand: snapshot.quantity_on_hand });
+  });
+
+  it('T004/T005 refuse portal billing materials before consuming serialized stock, and admit an MSP user', async () => {
+    const ticket = await makeTicket(CLIENT_B);
+    const project = await makeProject(CLIENT_B);
+    const product = await makeProduct({ stock: 0, serialized: true });
+    const unitQuery = trx()('stock_units').where({ tenant: TENANT, service_id: product });
+    const { unit_id } = await unitQuery.clone().first();
+    const input = { ...inputFor(product), unit_id };
+    const materialId = await seedMaterial(project, CLIENT_B, product);
+    testState.user.user_type = 'client';
+    expect(isActionPermissionError(await billing.addTicketMaterial({ ...input, ticket_id: ticket }))).toBe(true);
+    expect(isActionPermissionError(await billing.addProjectMaterial({ ...input, project_id: project }))).toBe(true);
+    expect(isActionPermissionError(await billing.listTicketMaterials(ticket))).toBe(true);
+    expect(isActionPermissionError(await billing.listProjectMaterials(project))).toBe(true);
+    expect(isActionPermissionError(await billing.deleteTicketMaterial(randomUUID()))).toBe(true);
+    expect(isActionPermissionError(await billing.deleteProjectMaterial(materialId))).toBe(true);
+    expect(await unitQuery.clone().first()).toMatchObject({ status: 'in_stock' });
+    expect(await count('stock_movements', { service_id: product })).toBe(0);
+    expect(await count('ticket_materials', { ticket_id: ticket })).toBe(0);
+    expect(await count('project_materials', { project_id: project })).toBe(1);
+    testState.user.user_type = 'internal';
+    expect(await billing.addTicketMaterial({ ...input, ticket_id: ticket })).toHaveProperty('ticket_material_id');
+    expect(await unitQuery.clone().first()).toMatchObject({ status: 'delivered', client_id: CLIENT_B });
+    expect(await count('stock_movements', { service_id: product, movement_type: 'consume' })).toBe(1);
+  });
+
+  it('T005 denies billing list, add and delete on both hidden parent types', async () => {
+    const ticket = await makeTicket(CLIENT_B);
+    const project = await makeProject(CLIENT_B);
+    const product = await makeProduct({ stock: 5 });
+    const input = inputFor(product);
+    const ticketRow = await billing.addTicketMaterial({ ...input, ticket_id: ticket }) as { ticket_material_id: string };
+    const projectRow = await billing.addProjectMaterial({ ...input, project_id: project }) as { project_material_id: string };
+    testState.user.user_id = RESTRICTED;
+    expect(isActionPermissionError(await billing.listTicketMaterials(ticket))).toBe(true);
+    expect(isActionPermissionError(await billing.listProjectMaterials(project))).toBe(true);
+    expect(isActionPermissionError(await billing.addTicketMaterial({ ...input, ticket_id: ticket }))).toBe(true);
+    expect(isActionPermissionError(await billing.addProjectMaterial({ ...input, project_id: project }))).toBe(true);
+    expect(isActionPermissionError(await billing.deleteTicketMaterial(ticketRow.ticket_material_id))).toBe(true);
+    expect(isActionPermissionError(await billing.deleteProjectMaterial(projectRow.project_material_id))).toBe(true);
+    expect(await count('ticket_materials', { ticket_id: ticket })).toBe(1);
+    expect(await count('project_materials', { project_id: project })).toBe(1);
+    expect(await count('stock_movements', { service_id: product })).toBe(2);
+  });
+
+  it('T002 billing selection sees material charges only for the parent client', async () => {
+    const project = await makeProject(CLIENT_A);
+    const ticket = await makeTicket(CLIENT_A);
+    const product = await makeProduct({ stock: 5 });
+    const engine = BillingEngine.forTransaction(trx(), TENANT);
+    const period = { startDate: '2025-01-01', endDate: '2099-01-01' } as Parameters<BillingEngine['calculateMaterialCharges']>[1];
+    const ticketCharge = await tickets.addTicketMaterial({ ...inputFor(product), ticket_id: ticket });
+    const projectCharge = await addProjectMaterial({ ...inputFor(product), project_id: project });
+    expect(ticketCharge).toHaveProperty('client_id', CLIENT_A);
+    expect(projectCharge).toHaveProperty('client_id', CLIENT_A);
+    for (const projectId of [undefined, project]) {
+      await expect(engine['calculateMaterialCharges'](CLIENT_B, period, 'USD', projectId)).resolves.toEqual([]);
+      await expect(engine['calculateMaterialCharges'](CLIENT_A, period, 'USD', projectId))
+        .resolves.toMatchObject([{ serviceId: product, quantity: 1 }]);
+    }
+  });
+
+  it('T008 enforces project update narrowing even when the project is readable', async () => {
+    const role = await trx()('authorization_bundle_assignments').where({ tenant: TENANT, target_id: RESTRICTED }).first('bundle_id');
+    await trx()('authorization_bundle_rules').where({ tenant: TENANT, bundle_id: role.bundle_id, resource_type: 'project' }).update({ action: 'update' });
+    testState.user.user_id = RESTRICTED;
+    const hiddenOnUpdate = await makeProject(CLIENT_B);
+    const visible = await makeProject(CLIENT_A);
+    const user = testState.user as unknown as Parameters<typeof authorizeProjectRecordAccess>[2];
+    await expect(authorizeProjectRecordAccess(trx(), TENANT, user, hiddenOnUpdate, 'read')).resolves.toHaveProperty('project_id', hiddenOnUpdate);
+    await expect(authorizeProjectRecordAccess(trx(), TENANT, user, hiddenOnUpdate, 'update')).rejects.toThrow('Cannot access project');
+    await expect(authorizeProjectRecordAccess(trx(), TENANT, user, randomUUID(), 'read')).rejects.toThrow('Cannot access project');
+    await expect(authorizeProjectRecordAccess(trx(), TENANT, user, visible, 'update')).resolves.toHaveProperty('project_id', visible);
+    const product = await makeProduct({ stock: 5 });
+    expect(isActionPermissionError(await addProjectMaterial({ ...inputFor(product), project_id: hiddenOnUpdate }))).toBe(true);
+    expect(await count('stock_movements', { service_id: product })).toBe(0);
+  });
+});
+
+describe('authorized catalog projections', () => {
+  const sensitiveKeys = ['default_rate', 'cost', 'cost_currency', 'on_hand_total', 'free_total', 'reorder_point'];
+  const createdProduct = async (serialized = false) => {
+    const product = await makeProduct({ stock: 5, serialized, reorder: 2 });
+    const [row] = await trx()('service_catalog').where({ tenant: TENANT, service_id: product })
+      .update({ cost: 55, cost_currency: 'USD', billing_method: 'fixed', unit_of_measure: 'each' })
+      .returning('sku');
+    await trx()('service_prices').insert({ tenant: TENANT, service_id: product, currency_code: 'USD', rate: 125 });
+    return { product, options: { search: row.sku } };
+  };
+
+  it('T009/T011 project and ticket picker, rates and serialized choices require both MSP catalog grants', async () => {
+    const { product, options } = await createdProduct(true);
+    for (const grants of [[], ['service:read'], ['inventory:read'], ['service:read', 'inventory:read']]) {
+      testState.permissions = new Set(grants);
+      for (const principal of ['internal', 'client']) {
+        testState.user.user_type = principal;
+        const allowed = principal === 'internal' && grants.length === 2;
+        for (const surface of [{ searchServiceCatalogForPicker, getServicePrices, listAvailableStockUnitsForMaterial }, tickets]) {
+          const result = await surface.searchServiceCatalogForPicker(options);
+          expect(result.totalCount).toBe(allowed ? 1 : 0);
+          expect(await surface.getServicePrices(product)).toHaveLength(allowed ? 1 : 0);
+          expect(await surface.listAvailableStockUnitsForMaterial(product)).toHaveLength(allowed ? 1 : 0);
+          if (allowed) {
+            expect(result.items[0]).toHaveProperty('reorder_point', 2);
+            expect(result.items[0]).not.toHaveProperty('cost');
+            expect(result.items[0]).not.toHaveProperty('cost_currency');
+          }
+        }
+      }
+    }
+    testState.user.user_type = 'internal';
+    testState.permissions.add('service:update');
+    expect((await searchServiceCatalogForPicker(options)).items[0]).toMatchObject({ cost: 55, cost_currency: 'USD', on_hand_total: expect.any(Number) });
+  });
+
+  it('T010 billing picker and paginated list preserve the same item set with and without cost access', async () => {
+    const { product, options } = await createdProduct();
+    testState.permissions.add('service:read');
+    const pick = () => billingPicker({ ...options, limit: 1 });
+    const list = () => getBillingServices(1, 1, { ...options, item_kind: 'product' });
+    const picker = await pick();
+    const services = await list();
+    expect(picker).toMatchObject({ items: [{ service_id: product }], totalCount: 1 });
+    expect(services).toMatchObject({ services: [{ service_id: product }], totalCount: 1, page: 1, pageSize: 1 });
+    for (const item of [...(picker as any).items, ...(services as any).services]) {
+      for (const field of sensitiveKeys.slice(1)) expect(item).not.toHaveProperty(field);
+    }
+    testState.permissions.add('service:update');
+    expect(await pick()).toMatchObject({ items: [{ service_id: product, cost: 55, cost_currency: 'USD' }], totalCount: 1 });
+    expect(await list()).toMatchObject({ services: [{ service_id: product, cost: 55, cost_currency: 'USD' }], totalCount: 1 });
+  });
+
+  it('T012 operational selectors return only choice fields for technicians and deny unauthorized roles', async () => {
+    for (const getServices of [getProjectServices, getIntegrationServices, getSchedulingServices]) {
+      testState.permissions = new Set(['project:read', 'billing:read', 'time_entry:read']);
+      await expect(getServices(1, 1)).rejects.toThrow('Permission denied');
+      testState.permissions.add('service:read');
+      const result = await getServices(1, 1);
+      expect(result.totalCount).toBe(3);
+      const expectedFields = ['service_id', 'service_name', 'item_kind', 'billing_method', 'unit_of_measure'];
+      if (getServices === getIntegrationServices) expectedFields.push('sku');
+      expect(Object.keys(result.services[0]).sort()).toEqual(expectedFields.sort());
+      testState.user.user_type = 'client';
+      await expect(getServices(1, 1)).rejects.toThrow('Permission denied');
+      testState.user.user_type = 'internal';
+    }
+  });
+
+  it('T013 material list cost keys are conditional on service:update', async () => {
+    const { product } = await createdProduct();
+    const project = await makeProject(CLIENT_A);
+    const ticket = await makeTicket(CLIENT_A);
+    await seedMaterial(project, CLIENT_A, product);
+    await tickets.addTicketMaterial({ ...inputFor(product), ticket_id: ticket });
+    for (const result of [await listProjectMaterials(project), await tickets.listTicketMaterials(ticket)]) {
+      expect(result).toHaveLength(1);
+      expect((result as any)[0]).not.toHaveProperty('catalog_unit_cost');
+      expect((result as any)[0]).not.toHaveProperty('catalog_cost_currency');
+    }
+    testState.permissions.add('service:update');
+    for (const result of [await listProjectMaterials(project), await tickets.listTicketMaterials(ticket)]) {
+      expect(result).toMatchObject([{ catalog_unit_cost: expect.anything(), catalog_cost_currency: 'USD' }]);
+      expect(Number((result as any)[0].catalog_unit_cost)).toBe(55);
+    }
+  });
+
+  it('T014 persists catalog cost including null and ignores forged cost on edits', async () => {
+    const { product } = await createdProduct();
+    const quote = await Quote.create(trx(), TENANT, {
+      client_id: CLIENT_A, title: 'Catalog cost snapshot', quote_date: '2026-12-01',
+      valid_until: '2027-01-01', subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
+      currency_code: 'USD', is_template: false, created_by: USER,
+    });
+    const input = {
+      quote_id: quote.quote_id, service_id: product, description: 'Product', quantity: 1,
+      unit_price: 120, is_optional: false, is_selected: true, is_recurring: false, is_discount: false,
+    };
+    expect(await QuoteItem.create(trx(), TENANT, input)).toMatchObject({ cost: 55, cost_currency: 'USD' });
+    const created = await QuoteItem.create(trx(), TENANT, { ...input, cost: 1, cost_currency: 'EUR' });
+    expect(created).toMatchObject({ cost: 55, cost_currency: 'USD' });
+    expect(await QuoteItem.update(trx(), TENANT, created.quote_item_id, { cost: 1, cost_currency: 'EUR' }))
+      .toMatchObject({ cost: 55, cost_currency: 'USD' });
+    await trx()('service_catalog').where({ tenant: TENANT, service_id: product }).update({ cost: null, cost_currency: null });
+    expect(await QuoteItem.create(trx(), TENANT, input)).toMatchObject({ cost: null, cost_currency: null });
+    expect(await QuoteItem.create(trx(), TENANT, { ...input, cost: 1, cost_currency: 'EUR' }))
+      .toMatchObject({ cost: null, cost_currency: null });
   });
 });

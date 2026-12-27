@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { queryCatalogPickerItems } from '@alga-psa/inventory/lib/materials';
 
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: async (_user: unknown, _resource: string, action: string) => action === 'read',
+}));
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('ticket catalog category queries', () => {
@@ -16,7 +20,7 @@ describe('ticket catalog category queries', () => {
       return query;
     });
     try {
-      await queryCatalogPickerItems(knex as Knex.Transaction, 'tenant-a', {
+      await queryCatalogPickerItems(knex as Knex.Transaction, 'tenant-a', { user_type: 'internal' } as any, {
         category_id: 'category-a', item_kinds: ['service'], billing_methods: ['fixed'],
         is_active: true, search: 'license', page: 2, limit: 10,
       });
@@ -28,6 +32,7 @@ describe('ticket catalog category queries', () => {
         expect(query.sql).toMatch(/"sc"\."billing_method" in \(\$\d+\)/);
         expect(query.bindings).toEqual(expect.arrayContaining(['tenant-a', 'category-a', 'service', 'fixed', '%license%']));
       }
+      expect(queries[1].sql).not.toMatch(/sc"\."cost/);
       expect(queries[1].sql).toMatch(/limit \$\d+ offset \$\d+/);
       expect(queries[1].bindings.slice(-2)).toEqual([10, 10]);
     } finally {

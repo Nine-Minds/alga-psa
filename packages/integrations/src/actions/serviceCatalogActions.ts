@@ -1,13 +1,11 @@
 'use server';
 
-import type { IService } from '@alga-psa/types';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import type { Knex } from 'knex';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { queryAuthorizedCatalog, type CatalogMappingChoice } from '@alga-psa/authorization/catalogQuery';
 
 export interface PaginatedServicesResponse {
-  services: IService[];
+  services: CatalogMappingChoice[];
   totalCount: number;
   page: number;
   pageSize: number;
@@ -30,29 +28,15 @@ export const getServices = withAuth(async (
   pageSize: number = 999,
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
-  await assertCommercialReadPermission(user);
-  const { knex: db } = await createTenantKnex();
-
-  const itemKind = options.item_kind ?? 'service';
-
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const offset = (page - 1) * pageSize;
-
-    const base = tenantDb(trx, tenant).table('service_catalog as sc');
-    if (itemKind !== 'any') {
-      base.andWhere('sc.item_kind', itemKind);
-    }
-
-    const countRow = await base.clone().count('* as count').first();
-    const totalCount = parseInt((countRow?.count as any) ?? '0', 10);
-
-    const services = (await base
-      .clone()
-      .select('sc.*')
-      .orderBy('sc.service_name', 'asc')
-      .limit(pageSize)
-      .offset(offset)) as unknown as IService[];
-
-    return { services, totalCount, page, pageSize };
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
+    const kind = options.item_kind ?? 'service';
+    const result = await queryAuthorizedCatalog(trx, tenant, user, 'mapping', {
+      page,
+      limit: pageSize,
+      item_kinds: kind === 'any' ? undefined : [kind],
+    });
+    if (!result) throw new Error('Permission denied: service read required');
+    return { services: result.items, totalCount: result.totalCount, page, pageSize };
   });
 });

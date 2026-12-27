@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (input?: any) =>
-    fn({ user_id: 'user-1' }, { tenant: 'tenant-test' }, input)
+    fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-test' }, input)
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -75,7 +75,7 @@ describe('qboItemImportActions', () => {
     previewForTenant.mockResolvedValue({ realm: 'realm-1', summary: { create: 1, update: 0, link: 0, skip: 0 }, rows: [] });
     const result = await previewQboItemImport(OPTIONS as any);
     expect(result.realm).toBe('realm-1');
-    expect(previewForTenant).toHaveBeenCalledWith({ tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS });
+    expect(previewForTenant).toHaveBeenCalledWith({ tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, includeCost: true });
   });
 
   it('execute: returns the service result on the happy path', async () => {
@@ -85,6 +85,20 @@ describe('qboItemImportActions', () => {
     expect(executeForTenant).toHaveBeenCalledWith({
       tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, userId: 'user-1'
     });
+  });
+
+  it('refuses mixed create/update import when the principal can only create catalog rows', async () => {
+    vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
+      resource !== 'service' || action !== 'update');
+    await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    expect(executeForTenant).not.toHaveBeenCalled();
+  });
+
+  it('previews without catalog cost for an accounting reader', async () => {
+    vi.mocked(hasPermission).mockImplementation(async (_user, resource) => resource !== 'service');
+    previewForTenant.mockResolvedValue({ realm: 'realm-1', rows: [] });
+    await previewQboItemImport(OPTIONS as any);
+    expect(previewForTenant).toHaveBeenCalledWith(expect.objectContaining({ includeCost: false }));
   });
 
   it('throws the typed "not enabled" error when the flag is off (never silent success)', async () => {

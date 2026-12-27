@@ -49,7 +49,8 @@ describe('low-risk billing tenant-scoped query contract', () => {
 
     // Material queries moved into @alga-psa/inventory/lib: the billing action
     // delegates, and the lib scopes its list root and joins through the facade.
-    expect(material).toContain("import { addMaterial, deleteMaterial, listMaterials } from '@alga-psa/inventory/lib';");
+    expect(material).toContain("from '@alga-psa/inventory/lib';");
+    expect(material).toContain('authorizeMaterialParent(trx, tenant');
     const inventoryMaterials = readSource('packages/inventory/src/lib/materials.ts');
     expect(inventoryMaterials).toContain('const scoped = tenantDb(trx, tenant);');
     expect(inventoryMaterials).toContain('scoped.table(`${cfg.table} as m`)');

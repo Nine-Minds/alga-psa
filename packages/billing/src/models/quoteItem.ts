@@ -114,7 +114,7 @@ function normalizeCatalogDescription(value: unknown): string | null {
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
   /** The cost the order was placed at (ordered-quote import). Replaces the catalog cost snapshot on a product line. */
-  costSnapshot?: { cost: number; cost_currency: string };
+  costSnapshot?: { cost: number | null; cost_currency: string | null };
   /** Copy flows: the picture of the source line. Without it a product line takes the product's current picture. */
   imageSnapshot?: QuoteLineImage;
 };
@@ -123,7 +123,7 @@ export type QuoteItemCreateOptions = {
 function withoutServerFields<T extends Partial<IQuoteItem>>(item: T & { image_choice?: unknown }): T {
   const {
     catalog_description: _snapshot, image_document_id: _document, image_file_id: _file, image_hidden: _hidden,
-    image_choice: _choice, ...rest
+    image_choice: _choice, cost: _cost, cost_currency: _costCurrency, ...rest
   } = item;
   return rest as unknown as T;
 }
@@ -290,8 +290,8 @@ const QuoteItem = {
         description: resolvedItem.description || service.service_name,
         catalog_description: resolvedCatalogDescription,
         // Snapshot cost for product items so markup can be calculated on the quote
-        cost: resolvedItemKind === 'product' && service.cost != null ? Number(service.cost) : (resolvedItem as any).cost ?? null,
-        cost_currency: resolvedItemKind === 'product' && service.cost_currency ? service.cost_currency : (resolvedItem as any).cost_currency ?? null,
+        cost: service.item_kind === 'product' && service.cost != null ? Number(service.cost) : null,
+        cost_currency: service.item_kind === 'product' ? service.cost_currency ?? null : null,
       };
     } else {
       // Custom and discount lines have no catalog identity, so there is no
@@ -392,7 +392,7 @@ const QuoteItem = {
       if (updateData.service_id) {
         const service = await quoteTable<QuoteItemServiceLookupRow>(knexOrTrx, tenant, 'service_catalog')
           .where({ service_id: updateData.service_id })
-          .select('service_name', 'description', 'sku', 'unit_of_measure', 'unit_code', 'billing_method', 'item_kind', 'tax_rate_id')
+          .select('service_name', 'description', 'sku', 'unit_of_measure', 'unit_code', 'billing_method', 'item_kind', 'tax_rate_id', 'cost', 'cost_currency')
           .first();
 
         if (!service) {
@@ -421,6 +421,8 @@ const QuoteItem = {
           billing_method: service.billing_method ?? null,
           service_item_kind: service.item_kind ?? 'service',
           catalog_description: normalizeCatalogDescription(service.description),
+          cost: service.item_kind === 'product' && service.cost != null ? Number(service.cost) : null,
+          cost_currency: service.item_kind === 'product' ? service.cost_currency ?? null : null,
         };
         imageSource = service.item_kind === 'product' ? { productId: updateData.service_id } : 'none';
       } else {
@@ -431,6 +433,8 @@ const QuoteItem = {
           service_sku: null,
           service_item_kind: null,
           catalog_description: null,
+          cost: null,
+          cost_currency: null,
         };
       }
     }

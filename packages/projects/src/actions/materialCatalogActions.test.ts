@@ -12,23 +12,29 @@ const state = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(state.user, { tenant: state.tenant }, ...args),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({
+vi.mock('@alga-psa/authorization/rbac', () => ({
   hasPermission: async (_user: unknown, resource: string, action: string) =>
     state.permissions.has(`${resource}:${action}`),
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: state.db }),
+  tenantDb: (conn: any, tenant: string) => ({
+    table: (name: string) => ({
+      where: (filter: object) => conn(name).where({ tenant, ...filter }),
+    }),
+  }),
   withTransaction: async (_db: unknown, fn: any) => fn(state.trx),
 }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
   assertResourceOperationOpen: vi.fn(),
 }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  assertProjectReadAllowed: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, projectId: string) => {
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
+  authorizeProjectRecordAccess: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, projectId: string) => {
     if (!state.allowedProjects.has(projectId)) throw new Error('Permission denied: Cannot read project');
   }),
 }));
-vi.mock('@alga-psa/inventory/lib', () => ({
+vi.mock('@alga-psa/inventory/lib', async () => ({
+  ...(await import('@alga-psa/inventory/lib/materialAuthorization')),
   MaterialValidationError: class extends Error {},
   listMaterials: vi.fn(),
   addMaterial: vi.fn(),
@@ -45,7 +51,7 @@ vi.mock('@alga-psa/inventory/lib/consume', () => ({
 
 import * as inventory from '@alga-psa/inventory/lib';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';
+import { authorizeProjectRecordAccess } from '@alga-psa/authorization/projectReadAuthorization';
 import {
   addProjectMaterial, deleteProjectMaterial, getProjectMaterialBillingOptions, getServicePrices,
   listAvailableStockUnitsForMaterial, listProjectMaterials,
@@ -53,12 +59,12 @@ import {
 } from './materialCatalogActions';
 
 const input = {
-  project_id: 'project-a', client_id: 'client-a', service_id: 'product-a',
+  project_id: 'project-a', service_id: 'product-a',
   quantity: 1, rate: 100, currency_code: 'USD',
 };
 const billing = { rate: 200, billing_destination: 'next_project_invoice' as const };
 const operations = [
-  { name: 'list', run: () => listProjectMaterials('project-a'), service: inventory.listMaterials, args: ['project', 'project-a'] },
+  { name: 'list', run: () => listProjectMaterials('project-a'), service: inventory.listMaterials, args: ['project', 'project-a', state.user] },
   { name: 'add', run: () => addProjectMaterial(input), service: inventory.addMaterial, args: [{ ...input, parent_type: 'project', parent_id: 'project-a' }, state.user.user_id, { assetWarnings: [] }] },
   { name: 'update', run: () => updateProjectMaterial('material-a', billing), service: inventory.updateProjectMaterialBilling, args: ['material-a', billing] },
   { name: 'delete', run: () => deleteProjectMaterial('material-a'), service: inventory.deleteMaterial, args: ['project', 'material-a', state.user.user_id] },
@@ -67,7 +73,7 @@ const operations = [
 beforeEach(() => {
   vi.clearAllMocks();
   state.tenant = 'tenant-a';
-  state.permissions = new Set(['project:read', 'project:update', 'inventory:read']);
+  state.permissions = new Set(['project:read', 'project:update', 'inventory:read', 'service:read']);
   state.allowedProjects = new Set(['project-a']);
   // Model the resolver's lookup against records from two tenants. Missing a tenant
   // predicate would expose material-b's parent and let the write reach inventory.
@@ -84,11 +90,11 @@ beforeEach(() => {
 });
 
 describe('project material action boundaries', () => {
-  it.each(operations)('$name delegates using the authenticated tenant and the authorization transaction', async ({ run, service, args }) => {
+  it.each(operations)('$name delegates using the authenticated tenant and the authorization transaction', async ({ name, run, service, args }) => {
     await run();
-    expect(assertProjectReadAllowed).toHaveBeenCalledWith(state.trx, state.tenant, state.user, 'project-a');
+    expect(authorizeProjectRecordAccess).toHaveBeenCalledWith(state.trx, state.tenant, state.user, 'project-a', name === 'list' ? 'read' : 'update');
     expect(service).toHaveBeenCalledExactlyOnceWith(state.trx, state.tenant, ...args);
-    expect(vi.mocked(assertProjectReadAllowed).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(service).mock.invocationCallOrder[0]);
+    expect(vi.mocked(authorizeProjectRecordAccess).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(service).mock.invocationCallOrder[0]);
   });
 
   it.each(operations)('$name refuses inaccessible projects before reading or changing materials', async ({ run, service }) => {
@@ -100,7 +106,7 @@ describe('project material action boundaries', () => {
   it.each(operations)('$name refuses callers without coarse permission', async ({ run, service }) => {
     state.permissions.clear();
     expect(isActionPermissionError(await run())).toBe(true);
-    expect(assertProjectReadAllowed).not.toHaveBeenCalled();
+    expect(authorizeProjectRecordAccess).not.toHaveBeenCalled();
     expect(service).not.toHaveBeenCalled();
   });
 
@@ -110,7 +116,7 @@ describe('project material action boundaries', () => {
     const missing = await run('missing');
     expect(isActionPermissionError(missing)).toBe(true);
     expect(await run('material-b')).toEqual(missing);
-    expect(assertProjectReadAllowed).not.toHaveBeenCalled();
+    expect(authorizeProjectRecordAccess).not.toHaveBeenCalled();
     expect(inventory.updateProjectMaterialBilling).not.toHaveBeenCalled();
     expect(inventory.deleteMaterial).not.toHaveBeenCalled();
   });
@@ -151,7 +157,7 @@ describe('project material action boundaries', () => {
     await searchServiceCatalogForPicker(options);
     await getServicePrices('product-a');
     await listAvailableStockUnitsForMaterial('product-a');
-    expect(inventory.queryCatalogPickerItems).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, options);
+    expect(inventory.queryCatalogPickerItems).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, state.user, options);
     expect(inventory.queryServicePrices).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, 'product-a');
     expect(inventory.queryAvailableStockUnits).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, 'product-a');
   });

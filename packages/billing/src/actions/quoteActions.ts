@@ -407,6 +407,23 @@ async function authorizeQuoteReadDecision(
   return { decision, subject, authorizationKernel };
 }
 
+function omitQuoteItemCost({ cost, cost_currency, ...item }: IQuoteItem): IQuoteItem {
+  return item;
+}
+
+async function canViewQuoteCost(knex: Knex | Knex.Transaction, user: Parameters<typeof hasPermission>[0]) {
+  return isMspPrincipalUserType(user.user_type) && hasPermission(user, 'service', 'update', knex);
+}
+
+async function projectQuoteCosts<T extends IQuote | null>(
+  knex: Knex | Knex.Transaction,
+  user: Parameters<typeof hasPermission>[0],
+  quote: T,
+): Promise<T> {
+  if (!quote?.quote_items || await canViewQuoteCost(knex, user)) return quote;
+  return { ...quote, quote_items: quote.quote_items.map(omitQuoteItemCost) };
+}
+
 async function getAuthorizedQuoteForRead(
   knex: Knex | Knex.Transaction,
   tenant: string,
@@ -930,7 +947,7 @@ export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteI
     tax: input.tax ?? 0,
     total_amount: input.total_amount ?? 0,
   } as any);
-  return await Quote.getById(knex, tenant, createdQuote.quote_id) as IQuote;
+  return projectQuoteCosts(knex, user, await Quote.getById(knex, tenant, createdQuote.quote_id) as IQuote);
   });
 });
 
@@ -993,10 +1010,10 @@ export const updateQuote = withAuth(async (
       if (updated.status === 'sent') await onQuoteSent(trx, updated);
       return updated;
     });
-    return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
+    return projectQuoteCosts(knex, user, await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote);
   }
   const updatedQuote = await Quote.update(knex, tenant, quoteId, parsedInput as Partial<IQuote>);
-  return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
+  return projectQuoteCosts(knex, user, await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote);
   });
 });
 
@@ -1037,7 +1054,7 @@ export const getQuote = withAuth(async (
 
   quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
 
-  return quote;
+  return projectQuoteCosts(knex, user, quote);
 });
 
 /**
@@ -1193,7 +1210,8 @@ export const addQuoteItem = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.create(knex, tenant, parsedInput as any);
+  const item = await QuoteItem.create(knex, tenant, parsedInput as any);
+  return await canViewQuoteCost(knex, user) ? item : omitQuoteItemCost(item);
   });
 });
 
@@ -1231,7 +1249,8 @@ export const updateQuoteItem = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.update(knex, tenant, quoteItemId, parsedInput);
+  const item = await QuoteItem.update(knex, tenant, quoteItemId, parsedInput);
+  return await canViewQuoteCost(knex, user) ? item : omitQuoteItemCost(item);
   });
 });
 
@@ -1346,12 +1365,13 @@ export async function copyQuoteItemsToQuote(
       is_taxable: sourceItem.is_taxable ?? true,
       tax_region: sourceItem.tax_region ?? null,
       tax_rate: sourceItem.tax_rate ?? null,
-      cost: sourceItem.cost ?? null,
-      cost_currency: sourceItem.cost_currency ?? null,
       location_id: sourceItem.location_id ?? null,
       created_by: options.createdBy,
     }, {
       catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
+      ...(!sourceItem.service_id
+        ? { costSnapshot: { cost: sourceItem.cost ?? null, cost_currency: sourceItem.cost_currency ?? null } }
+        : {}),
       imageSnapshot: options.fromTemplate ? templateLineImageOf(sourceItem) : quoteLineImageOf(sourceItem),
     });
   };
@@ -1431,8 +1451,6 @@ async function createDraftItemsOnQuote(
       is_taxable: draft.is_taxable ?? true,
       tax_region: draft.tax_region ?? null,
       tax_rate: draft.tax_rate ?? null,
-      cost: draft.cost ?? null,
-      cost_currency: draft.cost_currency ?? null,
       location_id: options.resolveLocationId(draft.location_id),
       image_choice: draft.image_choice,
       created_by: options.createdBy,
@@ -1587,7 +1605,7 @@ export const createQuoteFromTemplate = withAuth(async (
 
     await recalculateQuoteFinancials(trx, tenant, createdQuote.quote_id);
 
-    return await Quote.getById(trx, tenant, createdQuote.quote_id) as IQuote;
+    return projectQuoteCosts(trx, user, await Quote.getById(trx, tenant, createdQuote.quote_id) as IQuote);
   });
   });
 });
@@ -1658,7 +1676,7 @@ export const duplicateQuote = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, duplicatedQuote.quote_id) as IQuote;
+    return projectQuoteCosts(trx, user, await Quote.getById(trx, tenant, duplicatedQuote.quote_id) as IQuote);
   });
   });
 });
@@ -1734,7 +1752,7 @@ export const saveQuoteAsTemplate = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, templateQuote.quote_id) as IQuote;
+    return projectQuoteCosts(trx, user, await Quote.getById(trx, tenant, templateQuote.quote_id) as IQuote);
   });
   });
 });
@@ -2179,7 +2197,7 @@ export const sendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return withEmailDelivery(await projectQuoteCosts(knex, user, await Quote.getById(knex, tenant, quoteId) as IQuote), delivery);
   });
 });
 
@@ -2241,7 +2259,7 @@ export const resendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return withEmailDelivery(await projectQuoteCosts(knex, user, await Quote.getById(knex, tenant, quoteId) as IQuote), delivery);
   });
 });
 
@@ -2303,7 +2321,7 @@ export const sendQuoteReminder = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return withEmailDelivery(await projectQuoteCosts(knex, user, await Quote.getById(knex, tenant, quoteId) as IQuote), delivery);
   });
 });
 
@@ -2545,7 +2563,7 @@ export const getQuoteByConvertedContractId = withAuth(async (
   if (!decision.allowed) {
     return null;
   }
-  return applyQuoteRedactions(quote, decision.redactedFields);
+  return projectQuoteCosts(knex, user, applyQuoteRedactions(quote, decision.redactedFields));
 });
 
 export const getQuoteByConvertedInvoiceId = withSerializableAuth(withAuth(async (
@@ -2567,7 +2585,7 @@ export const getQuoteByConvertedInvoiceId = withSerializableAuth(withAuth(async 
   if (!decision.allowed) {
     return null;
   }
-  return applyQuoteRedactions(quote, decision.redactedFields);
+  return projectQuoteCosts(knex, user, applyQuoteRedactions(quote, decision.redactedFields));
 }));
 
 /**

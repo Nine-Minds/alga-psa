@@ -11,30 +11,26 @@ import path from 'node:path';
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
 
 describe('material action wrappers delegate to the canonical service with permission gates', () => {
-  it('tickets wrapper gates on ticket:read/update and delegates', () => {
-    const src = read('../../../tickets/src/actions/materialCatalogActions.ts');
-    expect(src).toContain("hasPermission(user, 'ticket', 'read')");
-    expect(src).toContain("hasPermission(user, 'ticket', 'update')");
-    expect(src).toMatch(/addMaterial\(/);
-    expect(src).toMatch(/deleteMaterial\(/);
-    expect(src).not.toMatch(/trx\('ticket_materials'\)\s*\.insert/);
+  it.each([
+    ['tickets', 'materialCatalogActions.ts', 'ticket', ['read', 'update']],
+    ['projects', 'materialCatalogActions.ts', 'project', ['read', 'update']],
+    ['billing', 'materialActions.ts', 'billing', ['read', 'create', 'delete']],
+  ])('%s uses the shared MSP and material-owner authorization boundary', (pkg, file, resource, actions) => {
+    const source = read(`../../../${pkg}/src/actions/${file}`);
+    for (const action of actions) {
+      expect(source).toContain(`hasMspMaterialPermission(user, tenant, '${resource}', '${action}')`);
+    }
+    expect(source).toMatch(/authorizeMaterialParent\(trx,/);
+    expect(source).toMatch(/authorizeMaterialParentById\(trx,/);
+    expect(source).toMatch(/addMaterial\(/);
+    expect(source).toMatch(/deleteMaterial\(/);
+    expect(source).not.toMatch(/^\s*client_id\??:\s*string/m);
   });
 
-  it('projects wrapper gates on project:read/update and delegates', () => {
-    const src = read('../../../projects/src/actions/materialCatalogActions.ts');
-    expect(src).toContain("hasPermission(user, 'project', 'read')");
-    expect(src).toContain("hasPermission(user, 'project', 'update')");
-    expect(src).toMatch(/addMaterial\(/);
-    expect(src).toMatch(/deleteMaterial\(/);
-    expect(src).not.toMatch(/trx\('project_materials'\)\s*\.insert/);
-  });
-
-  it('billing wrapper keeps billing:* gates and delegates', () => {
-    const src = read('../../../billing/src/actions/materialActions.ts');
-    expect(src).toContain("hasPermission(user, 'billing', 'create')");
-    expect(src).toContain("hasPermission(user, 'billing', 'delete')");
-    expect(src).toMatch(/addMaterial\(/);
-    expect(src).not.toMatch(/recordStockConsumption/); // consumption belongs to the canonical layer now
+  it('requires an MSP principal before evaluating coarse permissions', () => {
+    const source = read('./materialAuthorization.ts');
+    expect(source).toContain('isMspPrincipalUserType(user.user_type) && hasPermission');
+    expect(source).toContain('tenantDb(trx, tenant).table');
   });
 
   it('REST API TicketService delegates to the canonical service (F051)', () => {

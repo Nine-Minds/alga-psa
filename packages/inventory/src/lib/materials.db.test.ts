@@ -6,6 +6,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import knexLib, { Knex } from 'knex';
+import type { CatalogPrincipal } from '@alga-psa/authorization/catalogQuery';
+import { setTimeout as delay } from 'node:timers/promises';
 import { recordStockMovement } from './movements';
 import { recordStockConsumption, InsufficientStockError } from './consume';
 import { addMaterial, deleteMaterial, isProjectMaterialEligible, listMaterials, MaterialValidationError, queryCatalogPickerItems, type MaterialRow } from './materials';
@@ -19,6 +21,7 @@ let TENANT: string;
 let LOCATION: string;
 let CLIENT: string;
 let TICKET: string;
+let catalogUser: CatalogPrincipal;
 
 beforeAll(async () => {
   knex = knexLib({ client: 'pg', connection: databaseConnection, pool: { min: 1, max: 6 } });
@@ -26,6 +29,17 @@ beforeAll(async () => {
   LOCATION = (await knex('stock_locations').where({ tenant: TENANT, is_default: true }).first()).location_id;
   CLIENT = (await knex('clients').where({ tenant: TENANT }).first()).client_id;
   TICKET = (await knex('tickets').where({ tenant: TENANT }).whereNotNull('client_id').first()).ticket_id;
+  const { user_id } = await knex('users').where({ tenant: TENANT }).first('user_id');
+  catalogUser = { user_id, user_type: 'internal' };
+  const role_id = randomUUID();
+  await knex('roles').insert({ tenant: TENANT, role_id, role_name: 'Material catalog reader', msp: true, client: false });
+  await knex('user_roles').insert({ tenant: TENANT, user_id, role_id });
+  for (const resource of ['service', 'inventory']) {
+    const permission_id = randomUUID();
+    await knex('permissions').insert({ tenant: TENANT, permission_id, resource, action: 'read', msp: true, client: false });
+    await knex('role_permissions').insert({ tenant: TENANT, role_id, permission_id });
+  }
+
 });
 
 afterAll(async () => { await knex?.destroy(); });
@@ -260,7 +274,7 @@ describe('catalog picker Label search', () => {
         })
         .returning('service_id');
 
-      const result = await queryCatalogPickerItems(trx, TENANT, {
+      const result = await queryCatalogPickerItems(trx, TENANT, catalogUser, {
         search: label,
         item_kinds: ['product'],
         is_active: true,
@@ -289,7 +303,7 @@ describe('catalog picker Label search', () => {
         .insert({ ...base, service_name: `ZZ Scanned product`, sku })
         .returning('service_id');
 
-      const result = await queryCatalogPickerItems(trx, TENANT, { search: sku.toLowerCase(), item_kinds: ['product'] });
+      const result = await queryCatalogPickerItems(trx, TENANT, catalogUser, { search: sku.toLowerCase(), item_kinds: ['product'] });
 
       expect(result.items).toHaveLength(2);
       expect(result.items[0].service_id).toBe(exact.service_id);
@@ -378,6 +392,81 @@ describe('F014 concurrency (T004) — committed race on a persistent fixture', (
       expect(Number(after?.c) - Number(before?.c)).toBe(1);
     } finally {
       await adjustTo(0);
+    }
+  });
+});
+
+describe('parent client attribution', () => {
+  it.each(['ticket', 'project'] as const)('T002 rejects a conflicting client for %s and attributes materials and stock to the parent', async (kind) => {
+    await inTx(async (trx) => {
+      const foreignClient = randomUUID();
+      await trx('clients').insert({ tenant: TENANT, client_id: foreignClient, client_name: 'Unrelated billing client' });
+      const parentId = kind === 'ticket' ? TICKET : randomUUID();
+      if (kind === 'project') {
+        const { status_id } = await trx('statuses').where({ tenant: TENANT }).first();
+        await trx('projects').insert({
+          tenant: TENANT, project_id: parentId, project_name: 'Attribution project',
+          client_id: CLIENT, status: status_id, wbs_code: 'MATERIAL', project_number: 'MATERIAL',
+        });
+      }
+      const serviceId = await makeTrackedProduct(trx, randomUUID(), 3);
+      const input = {
+        parent_type: kind, parent_id: parentId, service_id: serviceId, quantity: 1, rate: 100, currency_code: 'USD',
+      };
+      const materials = trx(`${kind}_materials`).where({ tenant: TENANT, service_id: serviceId, is_billed: false });
+      await expect(addMaterial(trx, TENANT, { ...input, client_id: foreignClient }, null))
+        .rejects.toMatchObject({ path: 'client_id' });
+      expect(await materials.clone()).toEqual([]);
+      expect(await onHand(trx, serviceId)).toBe(3);
+      const created = await addMaterial(trx, TENANT, input, null);
+      expect(await materials.clone().where({ client_id: foreignClient })).toEqual([]);
+      expect(await materials.clone().where({ client_id: CLIENT })).toHaveLength(1);
+      expect(await trx('stock_movements').where({ tenant: TENANT, service_id: serviceId, movement_type: 'consume' }).first())
+        .toMatchObject({ source_doc_type: `${kind}_material`, source_doc_id: 'ticket_material_id' in created ? created.ticket_material_id : created.project_material_id });
+    });
+  });
+
+  it('T003 waits for a concurrent ticket client change and uses the newly committed client', async () => {
+    const otherClientId = randomUUID();
+    const ticket = knex('tickets').where({ tenant: TENANT, ticket_id: TICKET });
+    await knex('clients').insert({ tenant: TENANT, client_id: otherClientId, client_name: 'New billing client' });
+    const product = await knex.transaction(async (trx) => {
+      const serviceId = await makeTrackedProduct(trx, randomUUID(), 0);
+      await trx('stock_levels').insert({ tenant: TENANT, service_id: serviceId, location_id: LOCATION, quantity_on_hand: 1 });
+      return serviceId;
+    });
+    const mover = await knex.transaction();
+    const writer = await knex.transaction();
+    let adding: Promise<MaterialRow> | undefined;
+    try {
+      await mover('tickets').where({ tenant: TENANT, ticket_id: TICKET }).update({ client_id: otherClientId });
+      const { rows: [{ pid }] } = await writer.raw('select pg_backend_pid() as pid');
+      adding = addMaterial(writer, TENANT, {
+        parent_type: 'ticket', parent_id: TICKET, service_id: product, quantity: 1, rate: 100, currency_code: 'USD',
+      }, null);
+      // Keep a failure handled until after synchronization, including if a regression completes early.
+      void adding.catch(() => undefined);
+      let blocked = false;
+      for (let attempt = 0; attempt < 100 && !blocked; attempt++) {
+        const { rows: [row] } = await knex.raw('select cardinality(pg_blocking_pids(?)) > 0 as blocked', [pid]);
+        blocked = row.blocked;
+        if (!blocked) await delay(10);
+      }
+      expect(blocked).toBe(true);
+      await mover.commit();
+      const created = await adding;
+      expect(created).toHaveProperty('client_id', otherClientId);
+      expect(await writer('stock_movements').where({ tenant: TENANT, service_id: product, movement_type: 'consume' }).first())
+        .toHaveProperty('source_doc_id', 'ticket_material_id' in created ? created.ticket_material_id : null);
+    } finally {
+      if (!mover.isCompleted()) await mover.rollback();
+      await adding?.catch(() => undefined);
+      await writer.rollback();
+      await ticket.update({ client_id: CLIENT });
+      await knex('clients').where({ tenant: TENANT, client_id: otherClientId }).delete();
+      for (const table of ['stock_levels', 'product_inventory_settings', 'service_catalog']) {
+        await knex(table).where({ tenant: TENANT, service_id: product }).delete();
+      }
     }
   });
 });

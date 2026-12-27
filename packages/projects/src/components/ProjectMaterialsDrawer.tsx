@@ -1,5 +1,7 @@
 'use client';
 
+import type { MaterialStockUnitChoice } from '@alga-psa/inventory/lib';
+
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
@@ -20,7 +22,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { IProjectMaterial, IServicePrice, IStockUnit, ProjectMaterialBillingDestination } from '@alga-psa/types';
+import type { IProjectMaterial, IServicePrice, ProjectMaterialBillingDestination } from '@alga-psa/types';
 import {
   listProjectMaterials,
   searchServiceCatalogForPicker,
@@ -92,7 +94,7 @@ export default function ProjectMaterialsDrawer({
   const [productPrices, setProductPrices] = useState<IServicePrice[]>([]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>('');
   const [saleRate, setSaleRate] = useState<number>(0);
-  const [selectedCatalogCost, setSelectedCatalogCost] = useState<{ cost: number; currency: string } | null>(null);
+  const [selectedCatalogCost, setSelectedCatalogCost] = useState<{ cost: number; currency: string } | null>();
   const catalogCostByProductId = useRef(new Map<string, { cost: number; currency: string } | null>());
   const [projectCurrency, setProjectCurrency] = useState<string | null>(null);
   const [billingOptions, setBillingOptions] = useState<Array<{ schedule_entry_id: string; description: string; phase_name: string | null }>>([]);
@@ -103,7 +105,7 @@ export default function ProjectMaterialsDrawer({
   const [description, setDescription] = useState<string>('');
   const [isAdding, setIsAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [availableUnits, setAvailableUnits] = useState<IStockUnit[]>([]);
+  const [availableUnits, setAvailableUnits] = useState<MaterialStockUnitChoice[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F016), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
@@ -168,9 +170,13 @@ export default function ProjectMaterialsDrawer({
       });
 
       const options: SelectOption[] = result.items.map((item) => {
-        catalogCostByProductId.current.set(item.service_id, item.cost == null || !item.cost_currency
-          ? null
-          : { cost: item.cost, currency: item.cost_currency });
+        if ('cost' in item) {
+          catalogCostByProductId.current.set(item.service_id, item.cost == null || !item.cost_currency
+            ? null
+            : { cost: item.cost, currency: item.cost_currency });
+        } else {
+          catalogCostByProductId.current.delete(item.service_id);
+        }
         return {
           value: item.service_id,
           label: item.sku ? `${item.service_name} (${item.sku})` : item.service_name,
@@ -295,7 +301,7 @@ export default function ProjectMaterialsDrawer({
     setProductPrices([]);
     setSelectedCurrency('');
     setSaleRate(0);
-    setSelectedCatalogCost(null);
+    setSelectedCatalogCost(undefined);
     setBillingDestination('next_project_invoice');
     setBillingScheduleEntryId(null);
     setQuantity(1);
@@ -331,7 +337,6 @@ export default function ProjectMaterialsDrawer({
     try {
       const result = await addProjectMaterial({
         project_id: projectId,
-        client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
         rate: saleRate,
@@ -558,7 +563,7 @@ export default function ProjectMaterialsDrawer({
                 onChange={(value, option) => {
                   setSelectedProductId(value);
                   setSelectedProductLabel(option?.label ?? '');
-                  setSelectedCatalogCost(catalogCostByProductId.current.get(value) ?? null);
+                  setSelectedCatalogCost(catalogCostByProductId.current.get(value));
                   setSelectedCurrency('');
                   setAddError(null);
                 }}
@@ -618,14 +623,14 @@ export default function ProjectMaterialsDrawer({
                     onChange={(event) => setSaleRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
                   />
                 </div>
-                <div className="space-y-2">
+                {selectedCatalogCost !== undefined && <div className="space-y-2">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
                   <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
                       ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                       : materialsT('costNotConfigured', 'Not configured')}
                   </div>
-                </div>
+                </div>}
               </div>
             )}
 
@@ -888,12 +893,12 @@ export default function ProjectMaterialsDrawer({
             <div className="space-y-4">
               <div>
                 <div className="font-medium">{editingMaterial.service_name}</div>
-                <div className="text-sm text-gray-500">
+                {'catalog_unit_cost' in editingMaterial && <div className="text-sm text-gray-500">
                   {materialsT('catalogUnitCost', 'Catalog unit cost')}: {' '}
                   {editingMaterial.catalog_unit_cost != null && editingMaterial.catalog_cost_currency
                     ? money(editingMaterial.catalog_unit_cost, editingMaterial.catalog_cost_currency)
                     : materialsT('costNotConfigured', 'Not configured')}
-                </div>
+                </div>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor={`${id}-edit-sale-price`}>{materialsT('salePrice', 'Sale price')}</Label>

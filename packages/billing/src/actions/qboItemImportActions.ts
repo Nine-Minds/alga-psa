@@ -4,7 +4,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { featureFlags } from '@alga-psa/core/server';
-import type { IUserWithRoles } from '@alga-psa/types';
+import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import logger from '@alga-psa/core/logger';
 
@@ -46,7 +46,7 @@ async function assertFeatureEnabled(user: IUserWithRoles, tenant: string): Promi
 }
 
 async function requirePermission(user: IUserWithRoles, resource: string, action: string): Promise<void> {
-  const allowed = await hasPermission(user, resource, action);
+  const allowed = isMspPrincipalUserType(user.user_type) && await hasPermission(user, resource, action);
   if (!allowed) throw new Error('Forbidden');
 }
 
@@ -68,9 +68,10 @@ export const previewQboItemImport = withAuth(async (
   await requirePermission(user, 'accounting_integrations', 'catalog_read');
 
   const realm = await requireDefaultRealm(tenant);
+  const includeCost = await hasPermission(user, 'service', 'update');
 
   try {
-    return await previewQboItemImportForTenant({ tenant, realm, options });
+    return await previewQboItemImportForTenant({ tenant, realm, options, includeCost });
   } catch (error) {
     logger.error('[qboItemImport] Preview failed', {
       tenant, realm, error: error instanceof Error ? error.message : error
@@ -88,6 +89,7 @@ export const executeQboItemImport = withAuth(async (
   await assertFeatureEnabled(user, tenant);
   await requirePermission(user, 'accounting_integrations', 'exports_execute');
   await requirePermission(user, 'service', 'create');
+  await requirePermission(user, 'service', 'update');
 
   const realm = await requireDefaultRealm(tenant);
 

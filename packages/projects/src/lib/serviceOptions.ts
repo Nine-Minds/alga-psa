@@ -1,15 +1,13 @@
-import type { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { getServices } from '../actions/serviceCatalogActions';
 
 /**
  * The service catalog for a project form's service picker, or an empty list when the lookup fails.
  *
- * The catalog is a commercial lookup: it is refused to a subject without `service:read` or
- * `billing:read` (`@alga-psa/auth/lib/commercialAccess`), such as a seat technician or a role an
- * administrator created without it. The picker is optional on every project form, so a refusal
- * must leave the form usable rather than abort the rest of its loading.
+ * The name picker needs MSP `service:read` and honors the project's catalog operation gate.
+ * The selection is optional, so the rest of the form can still load after a refusal.
  */
-export async function loadServiceOptions(): Promise<IService[]> {
+export async function loadServiceOptions(): Promise<CatalogChoice[]> {
   try {
     const response = await getServices(1, 999);
     return response.services;

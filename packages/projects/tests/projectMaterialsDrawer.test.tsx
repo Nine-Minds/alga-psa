@@ -498,7 +498,6 @@ describe('ProjectMaterialsDrawer', () => {
     await waitFor(() => {
       expect(actions.addProjectMaterial).toHaveBeenCalledWith({
         project_id: 'project-1',
-        client_id: 'client-1',
         service_id: 'service-1',
         quantity: 2,
         rate: 1500,
