@@ -62,8 +62,8 @@ it needs no fan-out across 47 tenants at deploy time.
 
 ### 1. Provenance on the row (schema)
 
-`tenant_email_templates` gains four nullable columns (three in `20261227010000_add_derived_provenance_…`,
-`derived_decoration` in `20261227011500_add_derived_decoration_…`; the backfill must run after both):
+`tenant_email_templates` gains four nullable columns (three in `20261227000100_add_derived_provenance_…`,
+`derived_decoration` in `20261227000200_add_derived_decoration_…`; the backfill must run after both):
 
 | column | meaning |
 | --- | --- |

@@ -1,7 +1,7 @@
 /**
  * The brand decoration a derived tenant email template was written with.
  *
- * Provenance (20261227010000) records the system template and palette a row was derived from.
+ * Provenance (20261227000100) records the system template and palette a row was derived from.
  * The brand decoration — logo tag (variant, alt) and the "Powered by AlgaPSA" line — is part of
  * that derivation too: the resolver replays it instead of re-reading the tenant's current
  * settings, so a derived row sends with exactly the brand assets it was written with.
