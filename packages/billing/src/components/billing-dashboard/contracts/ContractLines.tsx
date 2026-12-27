@@ -2346,7 +2346,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                               {serviceConfig.configuration.usage_pool_only
-                                                ? t('contractLines.services.usagePoolOnly', { defaultValue: 'Pool-only Usage' })
+                                                ? t('contractLines.services.usagePoolOnly', { defaultValue: 'Pool-only usage' })
                                                 : t('contractLines.services.typeLabel', {
                                                   defaultValue: '{{type}} service',
                                                   type: formatContractLineType(serviceConfig.configuration.configuration_type),
