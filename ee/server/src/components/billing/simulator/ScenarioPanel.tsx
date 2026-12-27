@@ -470,6 +470,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         tax_rate_id: catalog.tax_rate_id,
         item_kind: catalog.item_kind,
         is_license: catalog.is_license,
+        ...(configType === "Bucket" ? { bucket_membership_only: true } : {}),
         configuration: defaultConfiguration(configType),
       });
     });
@@ -721,6 +722,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             defaultValue: "Usage",
                           })}
                         </option>
+                        {line.contract_line_type === "Bucket" && (
+                          <option value="Bucket" disabled>{t("contractLines.types.bucket", { defaultValue: "Bucket" })}</option>
+                        )}
                       </select>
                     </label>
                     {resolveCadenceOwner(line.cadence_owner) === "client" ? (
@@ -1084,9 +1088,19 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     const updateService = (
                       update: (draft: ScenarioLineService) => void,
                     ) =>
-                      updateLine(line.key, (draft) =>
-                        update(draft.services[serviceIndex]),
-                      );
+                      updateLine(line.key, (draft) => {
+                        const edited = draft.services[serviceIndex];
+                        update(edited);
+                        const editedConfig = edited.configuration;
+                        if (config.configuration_type !== "Usage" || editedConfig.configuration_type !== "Usage") return;
+                        const changedTiers = JSON.stringify(config.tiers) !== JSON.stringify(editedConfig.tiers);
+                        for (const revision of editedConfig.pricing_revisions ?? []) {
+                          if (config.minimum_usage !== editedConfig.minimum_usage) delete revision.terms.minimum_usage;
+                          if (config.enable_tiered_pricing !== editedConfig.enable_tiered_pricing) delete revision.terms.enable_tiered_pricing;
+                          if (config.unit_of_measure !== editedConfig.unit_of_measure) delete revision.terms.unit_of_measure;
+                          if (changedTiers) delete revision.terms.tiers;
+                        }
+                      });
                     const rateLabel =
                       service.item_kind === "product"
                         ? t("contractSimulator.scenario.productUnitPrice", {
@@ -1157,9 +1171,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                       "Rate replaced by recurring line price",
                                   },
                                 )
-                              : rateLabel}
+                              : service.bucket_membership_only ? null : rateLabel}
                           </span>
-                          {editor}
+                          {!service.bucket_membership_only && editor}
                           <button
                             type="button"
                             className="text-[10px] text-red-600"
@@ -1192,7 +1206,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 "contractSimulator.scenario.fields.configurationType",
                                 { defaultValue: "Service billing method" },
                               )}
-                              disabled={service.item_kind === "product"}
+                              disabled={service.item_kind === "product" || service.bucket_membership_only}
                               className={fieldClass}
                               value={config.configuration_type}
                               onChange={(event) =>
@@ -1548,7 +1562,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </button>
                           </div>
                         )}
-                        {config.configuration_type === "Bucket" && (
+                        {config.configuration_type === "Bucket" && !service.bucket_membership_only &&
+                          !(line.contract_line_type === "Bucket" && line.pools !== undefined) && (
                           <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                             <label className={fieldLabelClass}>
                               {t(

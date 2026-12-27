@@ -1,3 +1,7 @@
+import {
+  ensureContractLineServiceConfiguration,
+  ensureTemplateBucketMembershipConfiguration,
+} from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
 // Not a 'use server' module: these helpers take a caller-owned transaction and a
 // tenant id, so they must never be reachable as action endpoints. The actions in
 // ../../actions/contractLineServiceActions.ts own auth and wrap these.
@@ -88,6 +92,13 @@ async function addServiceToTemplateLine(
     typeConfig,
   );
 
+  if (lineType === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
+    await tenantScopedTable(trx, tenant, 'contract_template_line_services')
+      .insert({ tenant, template_line_id: templateLine.template_line_id, service_id: serviceId, quantity })
+      .onConflict(['tenant', 'template_line_id', 'service_id']).ignore();
+    return ensureTemplateBucketMembershipConfiguration(trx, tenant, templateLine.template_line_id, serviceId);
+  }
+
   let resolvedTypeConfig: Record<string, any> = { ...policyTypeConfig };
   if (configurationType === 'Bucket') {
     // Template buckets have no pool row to inherit the period from.
@@ -160,6 +171,7 @@ async function addServiceToTemplateLine(
       .where({ config_id: existingConfig.config_id })
       .update({
         configuration_type: configurationType,
+        ...(lineType === 'Bucket' ? { bucket_membership_only: false } : {}),
         custom_rate: resolvedRate,
         quantity: resolvedQuantity,
         updated_at: now,
@@ -264,7 +276,12 @@ async function addServiceToLiveContractLine(
       tenant,
       contract_line_id: contractLineId,
       service_id: serviceId,
+      ...(contractLine.contract_line_type === 'Bucket' ? { quantity } : {}),
     });
+  }
+
+  if (contractLine.contract_line_type === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
+    return ensureContractLineServiceConfiguration(trx, tenant, contractLineId, serviceId);
   }
 
   const configurationService = new ContractLineServiceConfigurationService(trx, tenant);

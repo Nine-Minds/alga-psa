@@ -43,7 +43,7 @@ export interface ContractLineEditMemberDraft {
   config_id?: string;
   service_id: string;
   /** Required for an added member. */
-  configuration_type?: 'Fixed' | 'Hourly' | 'Usage';
+  configuration_type?: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
   quantity?: number;
   /** Minor units; null = use the catalog price. */
   custom_rate?: number | null;
@@ -266,7 +266,7 @@ export const saveContractLineEdit = withAuth(async (
                   }
                 // A Fixed member's authoring rate is a catalog price per unit; the
                 // resolver validates the pair and a null rate carries no basis.
-                : (() => {
+                : type === 'Bucket' ? undefined : (() => {
                     const rate = member.base_rate ?? member.custom_rate ?? null;
                     return resolveFixedMemberRatePair({ base_rate: rate, base_rate_basis: 'per_unit' });
                   })();

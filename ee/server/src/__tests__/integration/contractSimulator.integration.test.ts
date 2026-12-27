@@ -2,6 +2,8 @@ import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runWithTenant } from "@alga-psa/db";
 import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
+import { getContractLineEditVersion, saveContractLineEdit } from "@alga-psa/billing/actions/contractLineSaveAction";
+import { getContractLineServicesWithConfigurations } from "@alga-psa/billing/actions/contractLineServiceActions";
 import { deleteConfiguration } from "@alga-psa/billing/actions/contractLineServiceConfigurationActions";
 import { ensureTemplateLineSnapshot } from "@alga-psa/billing/actions/contractLineMappingActions";
 import { cloneContractLineToContract, cloneTemplateLineToContract } from "@alga-psa/billing/repositories/contractLineRepository";
@@ -51,6 +53,10 @@ process.env.DB_PORT =
 const { repairTenant: repairMemberships } = createRequire(import.meta.url)(
   "../../../../../server/migrations/20261227000000_persist_usage_pool_only_configurations.cjs",
 ) as { repairTenant(db: Knex, tenant: string): Promise<{ repaired: number; repairedPoolUsage: number; existingUsageWithPool: number; hourlyWithoutCurrentPrice: number }> };
+
+const { repairLiveTenant: repairLegacyBucket } = createRequire(import.meta.url)(
+  "../../../../../server/migrations/20261227110000_repair_legacy_bucket_memberships.cjs",
+) as { repairLiveTenant(db: Knex, tenant: string): Promise<{ repaired: number; skipped: number; unresolved: number }> };
 
 let authenticatedTenant = "";
 let authenticatedUser = "";
@@ -854,6 +860,228 @@ describe("Contract simulator – migrated-schema integration", () => {
       await compare(275);
       expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
     }
+  });
+
+  it.each([["JPY", 125], ["USD", 1250]] as const)(
+    "uses the persisted %s Lines rates in billing and simulation",
+    async (currency, minorRate) => {
+      const { db, tenantId: tenant, clientId } = context;
+      const start = "2025-01-15";
+      const end = "2025-02-15";
+      await ensureClientBillingSettingsRow(db, { tenant, clientId });
+      await db("clients").where({ tenant, client_id: clientId }).update({
+        billing_cycle: "monthly", is_tax_exempt: true,
+      });
+      await db("client_billing_settings").where({ tenant, client_id: clientId })
+        .update({ billing_cycle_anchor_day_of_month: 15 });
+
+      const fixture = await seedSimulatorFixture(context, false, false);
+      const { contractId, clientContractId } = fixture;
+      await db("contracts").where({ tenant, contract_id: contractId }).update({ currency_code: currency });
+      const fixedLineId = fixture.lines.fixed;
+      const usageLineId = fixture.lines.usage;
+      await db("contract_line_service_usage_config").where({ tenant, config_id: fixture.configs.usage })
+        .update({ enable_tiered_pricing: false });
+      const fixed = await db("contract_line_service_configuration")
+        .where({ tenant, contract_line_id: fixedLineId, service_id: fixture.services.fixed }).first();
+      await db("contract_line_service_fixed_config").where({ tenant, config_id: fixed.config_id })
+        .update({ base_rate: 10, pricing_basis: "unit", base_rate_basis: "per_unit" });
+      await db("contract_line_service_configuration").where({ tenant, config_id: fixed.config_id })
+        .update({ custom_rate: null, quantity: 2 });
+      await db("contract_lines").whereIn("contract_line_id", [fixedLineId, usageLineId]).where({ tenant })
+        .update({ cadence_owner: "contract", custom_rate: null });
+      await insertSupportedRows(db, "usage_tracking", [{
+        tenant, usage_id: uuidv4(), client_id: clientId, contract_line_id: usageLineId,
+        service_id: fixture.services.usage, usage_date: "2025-01-20", quantity: 3, invoiced: false,
+      }]);
+
+      await persistScenarioServicePeriods(context, await snapshotContractToScenario(db, tenant, fixture));
+      actionDatabase = db;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${start}T12:00:00Z`));
+      try {
+        for (const [lineId, serviceId] of [
+          [fixedLineId, fixture.services.fixed], [usageLineId, fixture.services.usage],
+        ]) {
+          const read = async () => {
+            const roster = await runWithTenant(tenant, () => getContractLineServicesWithConfigurations(lineId, "live"));
+            if (!Array.isArray(roster)) throw new Error(`Could not read Lines roster: ${JSON.stringify(roster)}`);
+            return roster.find((service) => service.service.service_id === serviceId)!;
+          };
+          const initial = await read();
+          for (const rate of [minorRate, minorRate]) {
+            const version = await runWithTenant(tenant, () => getContractLineEditVersion(lineId));
+            expect(typeof version).toBe("string");
+            const result = await runWithTenant(tenant, () => saveContractLineEdit(lineId, {
+              line: {}, expected_version: version as string, effective_boundary: start,
+              members: [{ config_id: initial.configuration.config_id, service_id: serviceId, base_rate: rate }],
+              added_service_ids: [], removed_service_ids: [], removed_config_ids: [], bucket_overlays: [],
+            }));
+            expect(result, `${currency} rate on ${lineId === fixedLineId ? "Fixed" : "Usage"}`).toMatchObject({ status: "saved" });
+            const reopened = await read();
+            const typed = reopened.typeConfig as { base_rate: number | string };
+            expect(Number(typed.base_rate)).toBe(minorRate);
+          }
+        }
+      } finally {
+        vi.useRealTimers();
+        actionDatabase = undefined;
+      }
+
+      const scenario = await snapshotContractToScenario(db, tenant, { contractId, clientContractId });
+      scenario.lines = scenario.lines.filter(({ key }) => key === fixedLineId || key === usageLineId);
+      scenario.horizon = { start_date: `${start}T00:00:00Z`, period_count: 2 };
+      scenario.assumptions[assumptionKey(usageLineId, fixture.services.usage)] = { flat: 0, overrides: { 1: 3 } };
+      const simulated = await simulateContractScenario(db, tenant, scenario);
+      const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);
+      const timing = {
+        duePosition: "arrears" as const, servicePeriodStart: start, servicePeriodEnd: end,
+        servicePeriodStartExclusive: start, servicePeriodEndExclusive: end, coverageRatio: 1,
+        servicePeriodRecordId: null,
+      };
+      for (const [lineId, quantity] of [[fixedLineId, 2], [usageLineId, 3]] as const) {
+        const type = lineId === fixedLineId ? "Fixed" : "Usage";
+        const live = await engine["calculateFamilyCharges"](type === "Fixed" ? "fixed" : "usage", {
+          clientId, billingPeriod: { tenant, startDate: start, endDate: end },
+          line: {
+            client_contract_line_id: lineId, contract_line_id: lineId, client_contract_id: clientContractId,
+            client_id: clientId, contract_line_name: type, contract_line_type: type,
+            currency_code: currency, billing_timing: "arrears", is_active: true, start_date: start, end_date: null,
+          },
+          cycle: "monthly", timing,
+        });
+        expect(live.map(({ total }) => total)).toEqual([quantity * minorRate]);
+        const charges = simulated.periods[1].lines.filter((charge) =>
+          charge.service_id === (type === "Fixed" ? fixture.services.fixed : fixture.services.usage),
+        );
+        expect(charges.map(({ unit_price, net_amount }) => [unit_price, net_amount]))
+          .toEqual([[minorRate, quantity * minorRate]]);
+        if (process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE) {
+          appendFileSync(process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE, JSON.stringify({
+            type, currency, persistedRate: minorRate, live: live[0].total, simulated: charges[0].net_amount,
+          }) + "\n");
+        }
+      }
+    },
+  );
+
+  it("keeps legacy Bucket coverage and charges stable after persisting its roster", async () => {
+    const { db, tenantId: tenant, clientId } = context;
+    const fixture = await seedSimulatorFixture(context, true, false);
+    const lineId = fixture.lines.hourly;
+    const covered = fixture.services.hourly;
+    const lineIdentity = { tenant, contract_line_id: lineId };
+    const authored = await createPricedService(context, "Authored catch-all member", "hourly", 8000, undefined);
+    const unpooled = await createPricedService(context, "Unpooled legacy member", "hourly", 8000, undefined);
+    const pools = () => db("contract_line_buckets").where(lineIdentity);
+    const poolId = (await pools().first()).bucket_id;
+
+    await db("contract_lines").where(lineIdentity)
+      .update({ contract_line_type: "Bucket", cadence_owner: "contract" });
+    for (const table of ["contract_line_service_hourly_configs", "contract_line_service_hourly_config"]) {
+      await db(table).where({ tenant, config_id: fixture.configs.hourly }).delete();
+    }
+    await db("contract_line_service_configuration").where(lineIdentity).delete();
+    await db("contract_line_services").insert([
+      { ...lineIdentity, service_id: unpooled, quantity: 3 },
+      { ...lineIdentity, service_id: authored, quantity: 2 },
+    ]);
+    const authoredConfig = { ...lineIdentity, config_id: uuidv4(), service_id: authored, configuration_type: "Bucket", quantity: 2 };
+    await db("contract_line_service_configuration").insert(authoredConfig);
+    await pools().update({ covers_all_services: true });
+    await seedHistoricalActivity(context, fixture);
+    await db("time_entries").where({ ...lineIdentity, work_date: "2025-01-20" })
+      .update({ billable_duration: 120, end_time: "2025-01-20T11:00:00Z" });
+    await insertSupportedRows(db, "bucket_usage", [{
+      ...lineIdentity, usage_id: uuidv4(), bucket_id: poolId, client_id: clientId,
+      period_start: "2025-01-15", period_end: "2025-02-14",
+      minutes_used: 120, overage_minutes: 60, rolled_over_minutes: 0, hours_used: 2, overage_hours: 1,
+    }]);
+    await db("clients").where({ tenant, client_id: clientId }).update({ is_tax_exempt: true });
+    await persistScenarioServicePeriods(context, await snapshotContractToScenario(db, tenant, fixture));
+    const original = await fingerprintTenantTables(db, tenant, [
+      "contract_line_services", "contract_line_buckets", "contract_line_bucket_services", "bucket_usage",
+    ]);
+    const compare = async (stage: string) => {
+      expect((await resolveBucketForLine(db, tenant, lineId, covered))?.bucket.bucket_id).toBe(poolId);
+      expect((await resolveBucketForLine(db, tenant, lineId, authored))?.bucket.bucket_id).toBe(poolId);
+      expect(await resolveBucketForLine(db, tenant, lineId, unpooled)).toBeNull();
+      expect(await db("contract_line_service_configuration").where({ tenant, config_id: authoredConfig.config_id }).first())
+        .toMatchObject({ ...authoredConfig, bucket_membership_only: false });
+      const scenario = await snapshotContractToScenario(db, tenant, fixture);
+      const line = scenario.lines.find(({ key }) => key === lineId)!;
+      expect(line.contract_line_type).toBe("Bucket");
+      expect(line.services.map((service) => service.service_id).sort()).toEqual([covered, unpooled, authored].sort());
+      expect(line.pools?.map((pool) => pool.pool_id)).toEqual([poolId]);
+      scenario.lines = [line];
+      scenario.horizon = { start_date: "2025-01-15T00:00:00Z", period_count: 2 };
+      scenario.assumptions[assumptionKey(lineId, covered)] = { flat: 0, overrides: { 1: 2 } };
+      scenario.assumptions[assumptionKey(lineId, unpooled)] = { flat: 0, overrides: { 1: 20 } };
+
+      const input = {
+        clientId, billingPeriod: { tenant, startDate: "2025-01-15", endDate: "2025-02-15" },
+        line: {
+          client_contract_line_id: lineId, contract_line_id: lineId, client_contract_id: fixture.clientContractId,
+          client_id: clientId, contract_line_name: line.contract_line_name, contract_line_type: "Bucket",
+          currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: "2025-01-15", end_date: null,
+        },
+        cycle: "monthly",
+        timing: {
+          duePosition: "arrears" as const, servicePeriodStart: "2025-01-15", servicePeriodEnd: "2025-02-15",
+          servicePeriodStartExclusive: "2025-01-15", servicePeriodEndExclusive: "2025-02-15", coverageRatio: 1,
+          servicePeriodRecordId: null,
+        },
+      };
+      const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);
+      const bucket = await engine["calculateFamilyCharges"]<IBucketCharge>("bucket", input);
+      const hourly = await engine["calculateFamilyCharges"]("hourly", input);
+      const usage = await engine["calculateFamilyCharges"]("usage", input);
+      const simulated = await simulateContractScenario(db, tenant, scenario);
+      const summary = {
+        stage, coverage: { explicit: true, catchAllAuthored: true, catchAllUnconfigured: false },
+        live: bucket.map(({ hoursUsed, overageHours, total }) => [hoursUsed, overageHours, total]),
+        simulated: simulated.periods.flatMap((period) => period.lines).map(({ charge_type, quantity, net_amount }) => [charge_type, quantity, net_amount]),
+      };
+      if (process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE) {
+        appendFileSync(process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE, JSON.stringify(summary) + "\n");
+      }
+      expect(hourly).toEqual([]);
+      expect(usage).toEqual([]);
+      expect(summary.live).toEqual([[2, 1, 1000]]);
+      expect(summary.simulated).toEqual([["bucket", 1, 1000]]);
+      const trx = await db.transaction();
+      try {
+        const invoice = await generateInvoiceForNormalizedSelectionInputs({
+          user: { user_id: context.userId, user_type: "internal", tenant } as never,
+          tenant,
+          knex: trx,
+          normalizedSelectorInputs: [buildContractCadenceDueSelectionInput({
+            clientId, contractId: fixture.contractId, contractLineId: lineId,
+            windowStart: "2025-02-15T00:00:00Z", windowEnd: "2025-03-15T00:00:00Z",
+          })],
+        });
+        expect(invoice).not.toBeNull();
+        const persisted = await trx("invoices").where({ tenant, invoice_id: invoice!.invoice_id }).first();
+        const totals = [Number(persisted.subtotal), Number(persisted.tax), Number(persisted.total_amount)];
+        expect(totals).toEqual([1000, 0, 1000]);
+        expect(simulated.periods.reduce((sum, period) => sum + period.total, 0)).toBe(totals[2]);
+        if (process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE) {
+          appendFileSync(process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE, JSON.stringify({ stage, invoice: totals }) + "\n");
+        }
+      } finally {
+        await trx.rollback();
+      }
+      expect(await fingerprintTenantTables(db, tenant, [
+        "contract_line_services", "contract_line_buckets", "contract_line_bucket_services", "bucket_usage",
+      ])).toEqual(original);
+    };
+    await compare("Bucket before repair");
+    const repair = await repairLegacyBucket(db, tenant);
+    expect(repair).toMatchObject({ repaired: 2, unresolved: 0 });
+    await compare("Bucket after repair");
+    const rerun = await repairLegacyBucket(db, tenant);
+    expect(rerun).toMatchObject({ repaired: 0, unresolved: 0 });
+    await compare("Bucket after rerun");
   });
 
   it("charges pool-only Usage once before and after membership repair", async () => {
@@ -1931,14 +2159,15 @@ describe("Contract simulator – migrated-schema integration", () => {
 async function seedSimulatorFixture(
   context: TestContext,
   withBucket = true,
+  withTax = true,
 ): Promise<SimulatorFixture> {
-  const taxRateId = await setupClientTaxConfiguration(context, {
+  const taxRateId = withTax ? await setupClientTaxConfiguration(context, {
     regionCode: "US-NY",
     regionName: "New York",
     description: "Simulator integration tax",
     startDate: "2020-01-01T00:00:00.000Z",
     taxPercentage: 10,
-  });
+  }) : undefined;
   await ensureClientBillingSettingsRow(context.db, {
     tenant: context.tenantId,
     clientId: context.clientId,

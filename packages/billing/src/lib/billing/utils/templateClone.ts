@@ -251,6 +251,7 @@ async function cloneServices(
 }
 
 type TemplateServiceConfigurationRow = {
+  bucket_membership_only?: boolean;
   config_id: string;
   configuration_type: string;
   custom_rate: number | string | null;
@@ -271,7 +272,7 @@ async function cloneServiceConfiguration(
   const configurations = await tenantDb(trx, tenant).table('contract_template_line_service_configuration')
     .where('template_line_id', templateContractLineId)
     .where('service_id', serviceId)
-    .select('config_id', 'configuration_type', 'custom_rate', 'quantity', 'usage_pool_only');
+    .select('config_id', 'configuration_type', 'custom_rate', 'quantity', 'usage_pool_only', 'bucket_membership_only');
 
   for (const configuration of configurations) {
     const newConfigId = uuidv4();
@@ -284,6 +285,7 @@ async function cloneServiceConfiguration(
       service_id: serviceId,
       configuration_type: configuration.configuration_type,
       ...(configuration.usage_pool_only ? { usage_pool_only: true } : {}),
+      ...(configuration.bucket_membership_only ? { bucket_membership_only: true } : {}),
       custom_rate: memberRate,
       quantity: configuration.quantity,
       created_at: trx.fn.now(),
@@ -293,7 +295,7 @@ async function cloneServiceConfiguration(
     // When the template carries pool rows, the pools were already cloned in
     // full by cloneTemplateLinePools — cloning the legacy per-config bucket
     // here would mint a duplicate pool.
-    if (configuration.configuration_type === 'Bucket' && !hasTemplatePools) {
+    if (configuration.configuration_type === 'Bucket' && !configuration.bucket_membership_only && !hasTemplatePools) {
       await cloneBucketConfig(trx, tenant, configuration.config_id, newConfigId, contractLineId, serviceId, reader.legacyBucketOverageRate(serviceId));
     }
 

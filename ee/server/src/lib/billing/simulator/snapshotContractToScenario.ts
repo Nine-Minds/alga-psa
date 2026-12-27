@@ -1,5 +1,10 @@
+import {
+  selectLatestApplicableRevision,
+  toRecurringUnitRevisionCandidate,
+  type RecurringUnitRevisionRow,
+} from "@alga-psa/shared/billingClients/recurringUnitPricing";
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
-import { loadPublishedCatalogRates, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
+import { loadPublishedCatalogRates, priceBookCreatedCatalogItemIds, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
 import { isUsagePoolOnly, readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 /**
  * Loads a live contract's full billing configuration into an in-memory
@@ -103,6 +108,7 @@ interface ContractLineServiceRow {
 
 interface TemplateServiceConfigRow {
   usage_pool_only?: boolean;
+  bucket_membership_only?: boolean;
   config_id: string;
   template_line_id: string;
   service_id: string;
@@ -466,6 +472,7 @@ export async function snapshotContractToScenario(
           "service_id",
           "configuration_type",
           "usage_pool_only",
+          "bucket_membership_only",
           "quantity",
           "custom_rate",
         )) as TemplateServiceConfigRow[])
@@ -621,6 +628,13 @@ export async function snapshotContractToScenario(
       currencyCode,
     );
 
+  if (!isTemplate) {
+    await Promise.all([
+      snapshotFixedUnitPricing(knex, tenant, lines, currencyCode, billingIdentitySource?.clientContractId ?? null),
+      snapshotUsagePricing(knex, tenant, lines),
+    ]);
+  }
+
   const assumptions: Record<string, ScenarioAssumption> = {};
   for (const line of lines) {
     for (const service of line.services) {
@@ -680,6 +694,100 @@ export async function snapshotContractToScenario(
   };
 }
 
+async function snapshotUsagePricing(knex: Knex, tenant: string, lines: ScenarioLine[]): Promise<void> {
+  const configs = new Map(lines.flatMap((line) => line.services).flatMap((service) =>
+    service.configuration.configuration_type === "Usage" && service.configuration_id
+      ? [[service.configuration_id, service.configuration] as const]
+      : [],
+  ));
+  if (configs.size === 0) return;
+  const rows = await tenantDb(knex, tenant).table("usage_measurement_revisions")
+    .whereIn("config_id", [...configs.keys()]).whereNotNull("pricing")
+    .orderBy("effective_period_start", "desc").select("config_id", "effective_period_start", "pricing");
+  for (const row of rows) {
+    const config = configs.get(row.config_id);
+    const effective_date = toCalendarDateString(row.effective_period_start);
+    if (!config || !effective_date) continue;
+    const { baseConfig, typeConfig, rateTiers } = row.pricing;
+    const customRate = baseConfig?.custom_rate;
+    const terms = typeConfig ?? {};
+    (config.pricing_revisions ??= []).push({
+      effective_date,
+      ...(customRate !== undefined ? { custom_rate: customRate === null ? null : Number(customRate) } : {}),
+      terms: {
+        ...(terms.unit_of_measure != null ? { unit_of_measure: terms.unit_of_measure } : {}),
+        ...(terms.minimum_usage !== undefined ? { minimum_usage: terms.minimum_usage === null ? null : Number(terms.minimum_usage) } : {}),
+        ...(terms.enable_tiered_pricing !== undefined ? { enable_tiered_pricing: Boolean(terms.enable_tiered_pricing) } : {}),
+        ...(terms.base_rate !== undefined ? { base_rate: toCents(terms.base_rate) } : {}),
+        ...(rateTiers ? { tiers: rateTiers.map((tier: { min_quantity: number; max_quantity: number | null; rate: number }) => ({
+          min_quantity: Number(tier.min_quantity),
+          max_quantity: tier.max_quantity == null ? null : Number(tier.max_quantity),
+          rate: Number(tier.rate),
+        })) } : {}),
+      },
+    });
+  }
+}
+
+async function snapshotFixedUnitPricing(
+  knex: Knex,
+  tenant: string,
+  lines: ScenarioLine[],
+  currency: string,
+  clientContractId: string | null,
+): Promise<void> {
+  const services = lines.flatMap((line) => line.services).filter((service) =>
+    service.item_kind !== "product" && service.configuration.configuration_type === "Fixed" &&
+    service.configuration.pricing_basis === "unit" && service.configuration_id,
+  );
+  if (!services.length) return;
+
+  const db = tenantDb(knex, tenant);
+  const configIds = services.map((service) => service.configuration_id!);
+  type StoredRevision = RecurringUnitRevisionRow & { config_id: string };
+  const [lineRows, assignmentRows] = await Promise.all([
+    db.table<StoredRevision>("contract_line_unit_pricing_revisions").whereIn("config_id", configIds),
+    clientContractId
+      ? db.table<StoredRevision>("contract_assignment_unit_pricing_revisions")
+        .where({ client_contract_id: clientContractId }).whereIn("config_id", configIds)
+      : [],
+  ]);
+  const revisions = [...lineRows, ...assignmentRows];
+  if (!revisions.length) return;
+  const revisedConfigs = new Set(revisions.map((row) => row.config_id));
+  const serviceIds = [...new Set(services.filter((service) => revisedConfigs.has(service.configuration_id!))
+    .map((service) => service.service_id))];
+  const [prices, createdByPriceBook, tenantCurrency] = await Promise.all([
+    publishedServicePriceRows(knex, tenant).where("currency_code", currency)
+      .whereIn("service_id", serviceIds).orderBy("effective_date", "desc")
+      .select("service_id", "effective_date", "rate", "is_retired"),
+    priceBookCreatedCatalogItemIds(knex, tenant, serviceIds),
+    getEffectiveTenantDefaultCurrency(knex, tenant),
+  ]);
+  for (const service of services) {
+    const config = service.configuration;
+    if (config.configuration_type !== "Fixed" || !revisedConfigs.has(service.configuration_id!)) continue;
+    const candidates = revisions.filter((row) => row.config_id === service.configuration_id)
+      .map(toRecurringUnitRevisionCandidate);
+    const dates = [...new Set(candidates.map((row) => row.effectivePeriodStart))].sort().reverse();
+    config.unit_pricing = {
+      revisions: dates.flatMap((effective_date) => {
+        const revision = selectLatestApplicableRevision(candidates, effective_date, { clientContractId });
+        return revision ? [{
+          effective_date, quantity: revision.quantity, rate: revision.unitRateCents, price_policy: revision.pricePolicy,
+        }] : [];
+      }),
+      currency_code: currency,
+      catalog_prices: prices.filter((row) => row.service_id === service.service_id).flatMap((row) => {
+        const effective_date = toCalendarDateString(row.effective_date);
+        return effective_date ? [{ effective_date, rate: row.is_retired ? null : toCents(row.rate) }] : [];
+      }),
+      legacy_catalog_rate: tenantCurrency === currency && !createdByPriceBook.has(service.service_id)
+        ? service.legacy_default_rate ?? null : null,
+    };
+  }
+}
+
 async function buildScenarioLine(
   lineRow: ContractLineRow,
   contract: ContractRow,
@@ -696,12 +804,13 @@ async function buildScenarioLine(
   if (
     contractLineType !== "Fixed" &&
     contractLineType !== "Hourly" &&
-    contractLineType !== "Usage"
+    contractLineType !== "Usage" &&
+    contractLineType !== "Bucket"
   ) {
     throw simulationRefusal(
       "CONTRACT_SIMULATION_UNSUPPORTED_LINE_TYPE",
       `Contract line "${lineRow.contract_line_name}" has the line type "${contractLineType}", which the simulator can't price. ` +
-        "Change the line to Fixed, Hourly or Usage, then simulate again.",
+        "Change the line to Fixed, Hourly, Usage or Bucket, then simulate again.",
       { lineName: lineRow.contract_line_name, lineType: String(contractLineType) },
     );
   }
@@ -762,6 +871,7 @@ async function buildScenarioLine(
       return {
         configuration_id: configDetails.baseConfig.config_id,
         ...(isUsagePoolOnly(configDetails.baseConfig) ? { usage_membership_fallback: true } : {}),
+        ...(configDetails.baseConfig.bucket_membership_only ? { bucket_membership_only: true } : {}),
         service_id: configDetails.serviceId,
         service_name: catalog.service_name,
         quantity: Math.max(
@@ -786,6 +896,7 @@ async function buildScenarioLine(
           db,
           tenant,
           contractLineId: lineRow.contract_line_id,
+          useLineOwnedBucketPools: contractLineType === "Bucket",
           contractLineName: lineRow.contract_line_name,
           serviceName: catalog.service_name,
           poolRowsByLine,
@@ -794,6 +905,27 @@ async function buildScenarioLine(
       };
     }),
   );
+
+  if (contractLineType === "Bucket") {
+    const configuredMembers = new Set(configs.map(({ serviceId }) => serviceId));
+    for (const member of members) {
+      if (configuredMembers.has(member.service_id)) continue;
+      const catalog = catalogByServiceId.get(member.service_id);
+      if (!catalog) continue;
+      services.push({
+        service_id: member.service_id,
+        service_name: catalog.service_name,
+        quantity: Number(member.quantity ?? 1),
+        custom_rate: toCents(member.custom_rate),
+        default_rate: toCents(catalog.currency_rate),
+        tax_rate_id: catalog.tax_rate_id,
+        item_kind: catalog.item_kind,
+        is_license: Boolean(catalog.is_license),
+        bucket_membership_only: true,
+        configuration: bucketMembershipConfig(),
+      });
+    }
+  }
 
   const linePools = poolRowsByLine.get(lineRow.contract_line_id) ?? [];
   const pools = toScenarioPools(linePools, poolMembersByBucket);
@@ -866,7 +998,7 @@ async function buildScenarioLine(
     ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
-    ...withPools(pools, services),
+    ...(contractLineType === "Bucket" ? { pools } : withPools(pools, services)),
   };
 }
 
@@ -886,11 +1018,11 @@ function buildTemplateScenarioLine(
   prepaidBlock: ScenarioPrepaidBlockConfig | null,
 ): ScenarioLine {
   const lineType = lineRow.contract_line_type;
-  if (lineType !== "Fixed" && lineType !== "Hourly" && lineType !== "Usage") {
+  if (lineType !== "Fixed" && lineType !== "Hourly" && lineType !== "Usage" && lineType !== "Bucket") {
     throw simulationRefusal(
       "CONTRACT_SIMULATION_UNSUPPORTED_LINE_TYPE",
       `Contract line "${lineRow.contract_line_name}" has the line type "${lineType}", which the simulator can't price. ` +
-        "Change the line to Fixed, Hourly or Usage, then simulate again.",
+        "Change the line to Fixed, Hourly, Usage or Bucket, then simulate again.",
       { lineName: lineRow.contract_line_name, lineType: String(lineType) },
     );
   }
@@ -914,6 +1046,7 @@ function buildTemplateScenarioLine(
       null;
     const configurationType = config?.configuration_type ?? lineType;
     const poolOnlyUsage = config && isUsagePoolOnly(config);
+    const bucketMembershipOnly = config?.bucket_membership_only || (!config && lineType === "Bucket");
     const configurationId =
       config?.config_id ??
       `template-${lineRow.contract_line_id}-${membership.service_id}-${configurationType}`;
@@ -961,6 +1094,8 @@ function buildTemplateScenarioLine(
           !poolOnlyUsage,
         ) ?? {}),
       };
+    } else if (bucketMembershipOnly) {
+      configuration = bucketMembershipConfig();
     } else if (configurationType === "Bucket") {
       const bucket = config ? bucketByConfigId.get(config.config_id) : undefined;
       // A template pool row keyed by the legacy config_id (migrated templates
@@ -1002,6 +1137,7 @@ function buildTemplateScenarioLine(
     const primary: ScenarioLineService = {
       configuration_id: configurationId,
       ...(poolOnlyUsage ? { usage_membership_fallback: true } : {}),
+      ...(bucketMembershipOnly ? { bucket_membership_only: true } : {}),
       service_id: membership.service_id,
       service_name: catalog.service_name,
       quantity: Math.max(
@@ -1062,7 +1198,9 @@ function buildTemplateScenarioLine(
     ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
-    ...withPools(toScenarioPools(templatePoolRows, poolMembersByBucket), services),
+    ...(lineType === "Bucket" && templatePoolRows.length > 0
+      ? { pools: toScenarioPools(templatePoolRows, poolMembersByBucket) }
+      : withPools(toScenarioPools(templatePoolRows, poolMembersByBucket), services)),
   };
 }
 
@@ -1072,6 +1210,7 @@ async function buildScenarioServiceConfig(
     db: ReturnType<typeof tenantDb>;
     tenant: string;
     contractLineId: string;
+    useLineOwnedBucketPools: boolean;
     /** Names the user sees, for refusal messages. */
     contractLineName: string;
     serviceName: string;
@@ -1153,6 +1292,23 @@ async function buildScenarioServiceConfig(
       };
     }
     case "Bucket": {
+      if (configDetails.baseConfig.bucket_membership_only) return bucketMembershipConfig();
+      const poolRows = poolContext.poolRowsByLine.get(poolContext.contractLineId) ?? [];
+      const poolRef = resolveScenarioPoolRef(poolRows, poolContext.poolMembersByBucket, configDetails.serviceId);
+      // Legacy live Bucket lines price their declared pools, including a
+      // catch-all that covers an authored config without an explicit member.
+      if (poolContext.useLineOwnedBucketPools) {
+        const pool = poolRows.find((row) => row.bucket_id === poolRef?.pool_id);
+        if (!pool) return bucketMembershipConfig();
+        return {
+          configuration_type: "Bucket",
+          total_minutes: Number(pool.total_minutes ?? 0),
+          billing_period: pool.billing_period ?? "monthly",
+          overage_rate: toCents(pool.overage_rate) ?? 0,
+          allow_rollover: Boolean(pool.allow_rollover),
+          ...poolRef,
+        };
+      }
       const bucket = configDetails.typeConfig as {
         config_id?: string;
         total_minutes?: number;
@@ -1168,13 +1324,6 @@ async function buildScenarioServiceConfig(
           { serviceName: poolContext.serviceName, lineName: poolContext.contractLineName },
         );
       }
-      // Preserve the weighted-burn pool configuration: the pool for this
-      // (line, service) via the scope rule (membership, else line catch-all).
-      const poolRef = resolveScenarioPoolRef(
-        poolContext.poolRowsByLine.get(poolContext.contractLineId) ?? [],
-        poolContext.poolMembersByBucket,
-        configDetails.serviceId,
-      );
       return {
         configuration_type: "Bucket",
         total_minutes: Number(bucket.total_minutes ?? 0),
@@ -1196,6 +1345,17 @@ async function buildScenarioServiceConfig(
         },
       );
   }
+}
+
+/** A roster-only configuration cannot describe or synthesize a pool. */
+function bucketMembershipConfig(): ScenarioServiceConfig {
+  return {
+    configuration_type: "Bucket",
+    total_minutes: 0,
+    billing_period: "monthly",
+    overage_rate: 0,
+    allow_rollover: false,
+  };
 }
 
 /**

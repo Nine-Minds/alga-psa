@@ -170,7 +170,10 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+  Input: ({ leadingAdornment, containerClassName: _containerClassName, ...props }: React.InputHTMLAttributes<HTMLInputElement> & {
+    leadingAdornment?: string;
+    containerClassName?: string;
+  }) => <input {...props} data-currency-symbol={leadingAdornment} />,
 }));
 
 vi.mock('@alga-psa/ui/components/Label', () => ({
@@ -286,14 +289,14 @@ const availableServices = [
   },
 ];
 
-const renderContractLines = (clientId: string | null = null, focusContractLineId?: string) => render(
+const renderContractLines = (clientId: string | null = null, focusContractLineId?: string, currency = 'USD') => render(
   <ContractLines
     clientId={clientId}
     focusContractLineId={focusContractLineId}
     contract={{
       contract_id: 'contract-1',
       contract_name: 'Managed Services',
-      currency_code: 'USD',
+      currency_code: currency,
       is_template: false,
     } as any}
   />
@@ -570,6 +573,61 @@ describe('contract line service membership editing', () => {
     expect(await screen.findByText('Existing service')).not.toBeNull();
     expect(screen.queryByText('New service')).toBeNull();
     expect(actionMocks.applyContractLineServiceMembershipChanges).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Usage', 'JPY', '125', 125],
+    ['Fixed', 'JPY', '125', 125],
+    ['Usage', 'USD', '12.50', 1250],
+    ['Fixed', 'USD', '12.50', 1250],
+  ])('round-trips an edited %s rate in %s through the Lines save', async (type, currency, entered, stored) => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_line_id: 'line-1', contract_line_type: type, contract_line_name: 'Managed Services line',
+      billing_frequency: 'monthly', display_order: 0,
+    }]);
+    const configuration = { ...existingServiceConfiguration.configuration, configuration_type: type, custom_rate: null };
+    const reload = (base_rate: number | null) => {
+      const typeConfig = { base_rate };
+      actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+        { ...existingServiceConfiguration, configuration, typeConfig },
+      ]);
+      actionMocks.getConfigurationWithDetails.mockResolvedValue({ baseConfig: configuration, typeConfig });
+    };
+    reload(null);
+    actionMocks.saveContractLineEdit.mockImplementation(async (_id, draft) => {
+      if (draft.members[0].base_rate !== undefined) reload(draft.members[0].base_rate);
+      return { status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false };
+    });
+    const edit = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      await waitFor(() => expect(document.getElementById('rate-existing-config')).toBeTruthy());
+      return document.getElementById('rate-existing-config') as HTMLInputElement;
+    };
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+    renderContractLines(null, undefined, currency);
+    const input = await edit();
+    expect(input.value).toBe('');
+    expect(input.step).toBe(currency === 'JPY' ? '1' : '0.01');
+    expect(input.dataset.currencySymbol).toBe(currency === 'JPY' ? '¥' : '$');
+    fireEvent.change(input, { target: { value: entered } });
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+    const [member] = actionMocks.saveContractLineEdit.mock.calls[0][1].members;
+    expect(member.base_rate).toBe(stored);
+    expect((await edit()).value).toBe(entered);
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(2));
+    expect(actionMocks.saveContractLineEdit.mock.calls[1][1].members[0].base_rate).toBe(stored);
+
+    fireEvent.change(await edit(), { target: { value: '0' } });
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(3));
+    expect(actionMocks.saveContractLineEdit.mock.calls[2][1].members[0].base_rate).toBe(0);
+
+    fireEvent.change(await edit(), { target: { value: '' } });
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(4));
+    expect(actionMocks.saveContractLineEdit.mock.calls[3][1].members[0].base_rate).toBeUndefined();
   });
 
   it('ordinary seat edits remain available after billing and submit a prospective boundary without changing line settings', async () => {

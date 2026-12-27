@@ -38,6 +38,7 @@ type ContractLineConfigJoinRow = {
   config_id: string;
   configuration_type: IContractLineServiceConfiguration['configuration_type'];
   usage_pool_only: boolean;
+  bucket_membership_only: boolean;
   custom_rate: DbNumeric | null;
   quantity: DbNumeric | null;
   created_at: Date;
@@ -147,6 +148,7 @@ export class ClientContractServiceConfigurationService {
         'clsc.config_id as config_id',
         'clsc.configuration_type as configuration_type',
         'clsc.usage_pool_only',
+        'clsc.bucket_membership_only',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -164,6 +166,7 @@ export class ClientContractServiceConfigurationService {
         service_id: row.service_id,
         configuration_type: row.configuration_type,
         usage_pool_only: row.usage_pool_only,
+        bucket_membership_only: row.bucket_membership_only,
         custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
         quantity: row.quantity != null ? Number(row.quantity) : undefined,
         instance_name: undefined,
@@ -208,6 +211,7 @@ export class ClientContractServiceConfigurationService {
         'clsc.config_id as config_id',
         'clsc.configuration_type as configuration_type',
         'clsc.usage_pool_only',
+        'clsc.bucket_membership_only',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -227,6 +231,7 @@ export class ClientContractServiceConfigurationService {
       service_id: row.service_id,
       configuration_type: row.configuration_type,
       usage_pool_only: row.usage_pool_only,
+      bucket_membership_only: row.bucket_membership_only,
       custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
       quantity: row.quantity != null ? Number(row.quantity) : undefined,
       instance_name: undefined,
@@ -364,6 +369,7 @@ export class ClientContractServiceConfigurationService {
         break;
       }
       case 'Bucket': {
+        if (baseConfig.bucket_membership_only) break;
         // Weighted-burn model: the bucket config for a (line, service) lives on
         // the pool the service belongs to (membership, else line catch-all).
         const member = await this.table<{ bucket_id: string; contract_line_id: string; service_id: string; tenant: string }>('contract_line_bucket_services')

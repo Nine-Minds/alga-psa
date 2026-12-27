@@ -12,6 +12,7 @@ const migration = createRequire(import.meta.url)('../20261226000000_repair_contr
   repairTenant: (knex: Knex, tenant: string) => Promise<unknown>;
 };
 const forward = createRequire(import.meta.url)('../20261227000000_persist_usage_pool_only_configurations.cjs') as typeof migration;
+const bucketRepair = createRequire(import.meta.url)('../20261227110000_repair_legacy_bucket_memberships.cjs') as Pick<typeof migration, 'up'>;
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const database = `line_roster_test_${randomUUID().replaceAll('-', '')}`;
 const tenant = randomUUID();
@@ -42,6 +43,7 @@ beforeAll(async () => {
   db = knex({ client: 'pg', connection: { ...connection, database } });
   await db.raw(`
     CREATE TABLE tenants (tenant uuid PRIMARY KEY);
+    CREATE TABLE billing_semantics_locks (tenant uuid PRIMARY KEY);
     CREATE TABLE contracts (tenant uuid, contract_id uuid, currency_code text NOT NULL,
       is_system_managed_default boolean DEFAULT false, PRIMARY KEY (tenant, contract_id));
     CREATE TABLE contract_lines (tenant uuid, contract_line_id uuid, contract_id uuid,
@@ -57,7 +59,12 @@ beforeAll(async () => {
     CREATE TABLE contract_line_service_hourly_configs (tenant uuid, config_id uuid, hourly_rate numeric NOT NULL,
       hourly_rate_explicit_zero boolean NOT NULL DEFAULT false,
       minimum_billable_time integer NOT NULL, round_up_to_nearest integer NOT NULL, PRIMARY KEY (tenant, config_id));
-    CREATE TABLE contract_template_line_service_configuration (tenant uuid, config_id uuid, PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_template_lines (tenant uuid, template_line_id uuid, line_type text, PRIMARY KEY (tenant, template_line_id));
+    CREATE TABLE contract_template_line_services (tenant uuid, template_line_id uuid, service_id uuid,
+      PRIMARY KEY (tenant, template_line_id, service_id));
+    CREATE TABLE contract_template_line_service_configuration (tenant uuid, config_id uuid DEFAULT gen_random_uuid(),
+      template_line_id uuid, service_id uuid, configuration_type text, custom_rate numeric, quantity integer,
+      PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_template_line_service_hourly_config (tenant uuid, config_id uuid, hourly_rate numeric, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_line_service_fixed_config (tenant uuid, config_id uuid, pricing_basis text,
       base_rate numeric, PRIMARY KEY (tenant, config_id));
@@ -76,7 +83,7 @@ beforeAll(async () => {
     await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
     await db.raw("SET citus.shard_count = 4");
     for (const table of [
-      'tenants', 'contracts', 'contract_lines', 'service_catalog', 'service_types',
+      'tenants', 'billing_semantics_locks', 'contracts', 'contract_lines', 'service_catalog', 'service_types',
       'contract_line_services', 'contract_line_service_configuration', 'contract_line_service_hourly_configs',
       'contract_line_buckets', 'contract_line_bucket_services',
       'contract_line_service_fixed_config', 'contract_line_service_usage_config', 'catalog_price_books', 'service_prices',
@@ -136,6 +143,96 @@ afterAll(async () => {
 const roster = () => loadContractLineServiceRoster(db, tenant, lineId, 'Hourly', 'CAD', '2026-12-26');
 
 describe('contract line service membership repair', () => {
+  it('completes newly attached legacy Bucket members without creating pools', async () => {
+    await bucketRepair.up(db);
+    const id = randomUUID();
+    const identity = { tenant, contract_line_id: id, service_id: orphan };
+    await db('contract_lines').insert({ tenant, contract_line_id: id, contract_id: contractId, contract_line_type: 'Bucket' });
+    try {
+      await db.transaction(async (trx) => {
+        await trx('contract_line_services').insert({ ...identity, quantity: 3 });
+        await ensureContractLineServiceConfiguration(trx, tenant, id, orphan);
+        await ensureContractLineServiceConfiguration(trx, tenant, id, orphan);
+      });
+      expect(await db('contract_line_service_configuration').where(identity)).toEqual([
+        expect.objectContaining({ configuration_type: 'Bucket', bucket_membership_only: true, custom_rate: null }),
+      ]);
+      expect(await db('contract_line_buckets').where({ tenant, contract_line_id: id })).toEqual([]);
+    } finally {
+      await db('contract_line_service_configuration').where(identity).delete();
+      await db('contract_line_services').where(identity).delete();
+      await db('contract_lines').where({ tenant, contract_line_id: id }).delete();
+    }
+  });
+
+  it('repairs legacy live and template Bucket members by tenant and is a no-op on rerun', async () => {
+    await bucketRepair.up(db);
+    const id = randomUUID();
+    const missingCatalog = randomUUID();
+    const authored = { tenant, config_id: randomUUID(), configuration_type: 'Usage', custom_rate: 812, quantity: 3 };
+    for (const idTenant of [tenant, neighbor]) {
+      await db('contract_lines').insert({ tenant: idTenant, contract_line_id: id, contract_id: contractId, contract_line_type: 'Bucket' });
+      await db('contract_template_lines').insert({ tenant: idTenant, template_line_id: id, line_type: 'Bucket' });
+    }
+    for (const [lineIdColumn, membershipTable, configTable] of [
+      ['contract_line_id', 'contract_line_services', 'contract_line_service_configuration'],
+      ['template_line_id', 'contract_template_line_services', 'contract_template_line_service_configuration'],
+    ]) {
+      await db(membershipTable).insert([
+        { tenant, [lineIdColumn]: id, service_id: orphan },
+        { tenant, [lineIdColumn]: id, service_id: configured },
+        { tenant, [lineIdColumn]: id, service_id: missingCatalog },
+        { tenant: neighbor, [lineIdColumn]: id, service_id: orphan },
+      ]);
+      await db(configTable).insert([
+        { ...authored, [lineIdColumn]: id, service_id: configured },
+        { ...authored, tenant: neighbor, [lineIdColumn]: id, service_id: orphan },
+      ]);
+    }
+
+    // A rejected batch must leave the orphan available for a clean retry.
+    await db.raw('ALTER TABLE contract_line_service_configuration ADD CONSTRAINT refuse_bucket_repair CHECK (NOT bucket_membership_only) NOT VALID');
+    try {
+      await expect(bucketRepair.up(db)).rejects.toThrow(/refuse_bucket_repair/);
+      expect(await db('contract_line_service_configuration').where({ tenant, contract_line_id: id, service_id: orphan })).toEqual([]);
+    } finally {
+      await db.raw('ALTER TABLE contract_line_service_configuration DROP CONSTRAINT refuse_bucket_repair');
+    }
+
+    const log = vi.spyOn(console, 'log');
+    const read = () => Promise.all([
+      db('contract_line_service_configuration').where({ contract_line_id: id }).orderBy(['tenant', 'config_id']),
+      db('contract_template_line_service_configuration').where({ template_line_id: id }).orderBy(['tenant', 'config_id']),
+    ]);
+    try {
+      await bucketRepair.up(db);
+      expect(log).toHaveBeenNthCalledWith(1, expect.stringContaining('1 repaired, 2 skipped (already configured), 1 unresolved'));
+      expect(log).toHaveBeenNthCalledWith(2, expect.stringContaining('1 repaired, 2 skipped (already configured), 1 unresolved'));
+      const rows = await read();
+      for (const configs of rows) {
+        expect(configs).toHaveLength(3);
+        expect(configs).toContainEqual(expect.objectContaining({
+          tenant, service_id: orphan, configuration_type: 'Bucket', bucket_membership_only: true, custom_rate: null,
+        }));
+        expect(configs).toContainEqual(expect.objectContaining({
+          tenant: neighbor, service_id: orphan, configuration_type: 'Usage', bucket_membership_only: false, custom_rate: '812',
+        }));
+      }
+      await bucketRepair.up(db);
+      expect(log).toHaveBeenNthCalledWith(3, expect.stringContaining('0 repaired, 3 skipped (already configured), 1 unresolved'));
+      expect(log).toHaveBeenNthCalledWith(4, expect.stringContaining('0 repaired, 3 skipped (already configured), 1 unresolved'));
+      expect(await read()).toEqual(rows);
+    } finally {
+      log.mockRestore();
+      await db('contract_line_service_configuration').where({ contract_line_id: id }).delete();
+      await db('contract_template_line_service_configuration').where({ template_line_id: id }).delete();
+      await db('contract_line_services').where({ contract_line_id: id }).delete();
+      await db('contract_template_line_services').where({ template_line_id: id }).delete();
+      await db('contract_lines').where({ contract_line_id: id }).delete();
+      await db('contract_template_lines').where({ template_line_id: id }).delete();
+    }
+  });
+
   it('preserves the roster, repairs within each tenant and rolls back a failed typed insert', async () => {
     const before = await roster();
     expect(before.map((row) => row.service.service_id).sort()).toEqual([orphan, configured, unresolved].sort());

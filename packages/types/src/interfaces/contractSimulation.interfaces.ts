@@ -69,6 +69,13 @@ export interface ScenarioFixedConfig {
    * fixed-charge path; absent/'bundle' keeps allocation semantics.
    */
   pricing_basis?: FixedPricingBasis | null;
+  /** Saved Fixed unit pricing, keyed to the service-period start. */
+  unit_pricing?: {
+    revisions: Array<{ effective_date: string; quantity: number; rate: number | null; price_policy: "catalog" | "override" }>;
+    currency_code: string;
+    catalog_prices: Array<{ effective_date: string; rate: number | null }>;
+    legacy_catalog_rate: number | null;
+  };
 }
 
 export interface ScenarioHourlyConfig extends ScenarioPoolRef {
@@ -88,6 +95,12 @@ export interface ScenarioUsageConfig extends ScenarioPoolRef {
   /** Cents per unit. */
   base_rate: number | null;
   tiers: ScenarioRateTier[];
+  /** Saved Usage pricing changes, latest service-period boundary first. */
+  pricing_revisions?: Array<{
+    effective_date: string;
+    custom_rate?: number | null;
+    terms: Partial<Pick<ScenarioUsageConfig, "unit_of_measure" | "minimum_usage" | "enable_tiered_pricing" | "base_rate" | "tiers">>;
+  }>;
 }
 
 export interface ScenarioBucketConfig extends ScenarioPoolRef {
@@ -124,6 +137,8 @@ export interface ScenarioLineService {
   usage_catalog_prices?: ScenarioLineService['hourly_catalog_prices'];
   /** A synthesized live Usage member without a typed Usage configuration. */
   usage_membership_fallback?: boolean;
+  /** Legacy Bucket member whose allowance and coverage live entirely on the line pools. */
+  bucket_membership_only?: boolean;
   service_quantity?: number | null;
   service_custom_rate?: number | null;
   configuration_quantity?: number | null;
@@ -201,7 +216,7 @@ export interface ScenarioLine {
   /** Live activity status; omitted by older snapshots and scenario-added lines. */
   is_active?: boolean;
   contract_line_name: string;
-  contract_line_type: "Fixed" | "Hourly" | "Usage";
+  contract_line_type: "Fixed" | "Hourly" | "Usage" | "Bucket";
   billing_frequency: string;
   billing_timing: "arrears" | "advance";
   cadence_owner: CadenceOwner;
@@ -226,6 +241,7 @@ export interface ScenarioLine {
   prepaid_block?: ScenarioPrepaidBlockConfig | null;
   services: ScenarioLineService[];
   /** Line-owned pools; see ScenarioPool. */
+  /** On legacy Bucket lines, a defined list is the complete pool inventory. */
   pools?: ScenarioPool[];
 }
 

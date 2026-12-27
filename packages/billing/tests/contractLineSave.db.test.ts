@@ -326,6 +326,30 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     await assertRoster(0);
   });
 
+  it('adds and removes a legacy Bucket membership through the transactional Lines save', async () => {
+    const { lineId, newServiceId } = seed;
+    const identity = { tenant, contract_line_id: lineId, service_id: newServiceId };
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Bucket' });
+    const pools = () => db('contract_line_buckets').where({ tenant, contract_line_id: lineId });
+    const original = await pools();
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      added_service_ids: [newServiceId],
+      members: [{ service_id: newServiceId, configuration_type: 'Bucket', quantity: 4 }],
+    }))).toMatchObject({ status: 'saved' });
+    expect(await db('contract_line_service_configuration').where(identity)).toEqual([
+      expect.objectContaining({ configuration_type: 'Bucket', bucket_membership_only: true, custom_rate: null }),
+    ]);
+    expect(await db('contract_line_services').where(identity).first()).toMatchObject({ quantity: 4 });
+    expect(await pools()).toEqual(original);
+
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      removed_service_ids: [newServiceId],
+    }))).toMatchObject({ status: 'saved' });
+    expect(await db('contract_line_service_configuration').where(identity)).toEqual([]);
+    expect(await db('contract_line_services').where(identity)).toEqual([]);
+    expect(await pools()).toEqual(original);
+  });
+
   it('reopens a pool-only Usage edit and removes its configuration with the service', async () => {
     const { lineId, newServiceId } = seed;
     const { repairTenant } = createRequire(import.meta.url)('../../../server/migrations/20261227000000_persist_usage_pool_only_configurations.cjs');

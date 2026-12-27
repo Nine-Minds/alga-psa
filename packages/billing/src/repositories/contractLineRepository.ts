@@ -641,6 +641,7 @@ export interface ClonedServiceConfigurationSpec {
   service_id: string;
   configuration_type: string;
   usage_pool_only?: boolean;
+  bucket_membership_only?: boolean;
   /** Configuration-row rate (Usage convention); Fixed/Hourly keep it null. */
   custom_rate: number | null;
   quantity: number | null;
@@ -697,6 +698,7 @@ async function writeClonedServiceConfiguration(
     service_id: spec.service_id,
     configuration_type: spec.configuration_type,
     ...(spec.usage_pool_only ? { usage_pool_only: true } : {}),
+    ...(spec.bucket_membership_only ? { bucket_membership_only: true } : {}),
     custom_rate: spec.custom_rate,
     quantity: spec.quantity,
     created_at: spec.created_at ?? now,
@@ -1146,7 +1148,7 @@ export async function cloneTemplateLineToContract(
     }
 
     const coveredByCatalog =
-      poolOnlyUsage || ((lineType === 'Fixed' || lineType === 'Hourly') && (currencyRates?.pricedServiceIds.has(service.service_id) ?? false));
+      lineType === 'Bucket' || poolOnlyUsage || ((lineType === 'Fixed' || lineType === 'Hourly') && (currencyRates?.pricedServiceIds.has(service.service_id) ?? false));
     if (currencyRates && memberRate === null) {
       const coveredByLineRate = lineType === 'Fixed' && !isUnitMember && effectiveLineRate !== null;
       if (!coveredByLineRate && !coveredByCatalog) {
@@ -1248,6 +1250,7 @@ export async function cloneTemplateLineToContract(
         service_id: service.service_id,
         configuration_type: configurationType,
         usage_pool_only: templateConfiguration.usage_pool_only,
+        bucket_membership_only: templateConfiguration.bucket_membership_only,
         custom_rate: configurationType === 'Usage' ? memberRate : null,
         quantity,
         created_at: templateConfiguration.created_at ?? now,
@@ -1257,7 +1260,7 @@ export async function cloneTemplateLineToContract(
       }, now);
 
       const bucketConfig =
-        !hasTemplatePools
+        !hasTemplatePools && !templateConfiguration.bucket_membership_only
           ? await tenantScopedTable(trx, tenant, 'contract_template_line_service_bucket_config')
               .where('config_id', templateConfiguration.config_id)
               .first()
@@ -1542,6 +1545,7 @@ async function cloneContractLineServiceRows(
       service_id: configuration.service_id,
       configuration_type: configurationType,
       usage_pool_only: configuration.usage_pool_only,
+      bucket_membership_only: configuration.bucket_membership_only,
       custom_rate: usageState ? usageState.custom_rate : configuration.custom_rate ?? null,
       quantity: configuration.quantity ?? null,
       created_at: configuration.created_at ?? now,

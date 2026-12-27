@@ -27,7 +27,7 @@ export interface ContractLineServiceSelection {
   service: IService;
   quantity: number;
   customRate?: number;
-  configurationType: 'Fixed' | 'Hourly' | 'Usage';
+  configurationType: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
   typeConfig: Partial<
     IContractLineServiceFixedConfig |
     IContractLineServiceHourlyConfig |
@@ -38,7 +38,7 @@ export interface ContractLineServiceSelection {
 interface ServiceSelectionDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  contractLineType: 'Fixed' | 'Hourly' | 'Usage';
+  contractLineType: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
   currencyCode: string;
   onServicesSelected: (services: ContractLineServiceSelection[]) => void | Promise<void>;
   existingServiceIds?: string[];
@@ -175,12 +175,12 @@ export function ServiceSelectionDialog({
                 unit_of_measure: selectedService.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
               }
             // A Fixed member's authoring default is the catalog price per unit.
-            : { base_rate: resolvedRate, base_rate_basis: 'per_unit' as const };
+            : contractLineType === 'Fixed' ? { base_rate: resolvedRate, base_rate_basis: 'per_unit' as const } : {};
 
         return {
           service: selectedService,
           quantity: 1,
-          customRate: inheritsRate ? undefined : resolvedRate,
+          customRate: inheritsRate || contractLineType === 'Bucket' ? undefined : resolvedRate,
           configurationType: contractLineType,
           typeConfig,
         };

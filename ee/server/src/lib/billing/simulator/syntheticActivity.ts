@@ -193,6 +193,10 @@ export function setUsageCustomRate(service: ScenarioLineService, rate: number | 
   const usage = expectUsageConfig(service);
   service.custom_rate = rate || null;
   usage.base_rate = null;
+  for (const revision of usage.pricing_revisions ?? []) {
+    delete revision.custom_rate;
+    delete revision.terms.base_rate;
+  }
 }
 
 export function setHourlyCustomRate(service: ScenarioLineService, rate: number | null): void {

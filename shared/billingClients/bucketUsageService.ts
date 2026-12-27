@@ -36,7 +36,7 @@
  * plus an optional after-hours schedule rule, combined max-wins (never
  * compounded) by `computeWeightedMinutes` in `./weightedBurn`.
  */
-import { isUsagePoolOnly } from './contractLineServiceConfigPolicy';
+import { preservesMembershipPoolScope } from './contractLineServiceConfigPolicy';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { commercialTimeEntrySql } from '@alga-psa/types';
@@ -175,8 +175,8 @@ async function loadLineConfiguredServiceIds(
     const db = tenantDb(trx, tenant);
     const rows = await db.table('contract_line_service_configuration')
         .where({ tenant, contract_line_id: contractLineId })
-        .select('service_id', 'configuration_type', 'usage_pool_only');
-    return new Set(rows.filter((row) => !isUsagePoolOnly(row)).map((row) => row.service_id));
+        .select('service_id', 'configuration_type', 'usage_pool_only', 'bucket_membership_only');
+    return new Set(rows.filter((row) => !preservesMembershipPoolScope(row)).map((row) => row.service_id));
 }
 
 /**

@@ -22,12 +22,13 @@ export interface ContractLineServiceRateSource {
 }
 
 export const allowedConfigTypesByLine: Record<
-  ContractLineType,
+  ContractLineServiceConfigurationType,
   ContractLineServiceConfigurationType[]
 > = {
   Fixed: ['Fixed', 'Bucket'],
   Hourly: ['Hourly', 'Bucket'],
   Usage: ['Usage', 'Bucket'],
+  Bucket: ['Bucket'],
 };
 
 export function resolveContractLineServiceConfigurationType(
@@ -37,7 +38,7 @@ export function resolveContractLineServiceConfigurationType(
   const configurationType =
     requestedConfigType ?? (lineType as ContractLineServiceConfigurationType);
   const allowedConfigTypes =
-    allowedConfigTypesByLine[lineType as ContractLineType] ?? ['Fixed'];
+    allowedConfigTypesByLine[lineType as ContractLineServiceConfigurationType] ?? ['Fixed'];
   if (!allowedConfigTypes.includes(configurationType)) {
     throw new Error(
       `Configuration type ${configurationType} is not valid for ${lineType} contract lines. Allowed: ${allowedConfigTypes.join(', ')}.`
@@ -142,11 +143,21 @@ export function resolveHourlyServiceRate(
   return nonNegativeRate(hourlyRate) ?? readStoredHourlyRate(configurationRate) ?? nonNegativeRate(currencyRate);
 }
 
-type MeteredConfiguration = { configuration_type: string; usage_pool_only?: boolean };
+type MeteredConfiguration = {
+  configuration_type: string;
+  usage_pool_only?: boolean;
+  bucket_membership_only?: boolean;
+};
 
 /** Pool-only Usage rows preserve the eligibility of the membership they represent. */
 export function isUsagePoolOnly(config: MeteredConfiguration): boolean {
   return config.configuration_type === 'Usage' && config.usage_pool_only === true;
+}
+
+/** These configurations retain the coverage eligibility of an unconfigured member. */
+export function preservesMembershipPoolScope(config: MeteredConfiguration): boolean {
+  return isUsagePoolOnly(config) ||
+    (config.configuration_type === 'Bucket' && config.bucket_membership_only === true);
 }
 
 /** Resolve legacy coexisting Usage rows in configuration ID order. An authored row takes priority. */
@@ -182,7 +193,7 @@ export function selectMeteredMemberIds(
   const eligible = new Set<string>();
   let hasPrimary = false;
   for (const { serviceId, baseConfig } of configs) {
-    if (!members.has(serviceId) || isUsagePoolOnly(baseConfig)) continue;
+    if (!members.has(serviceId) || preservesMembershipPoolScope(baseConfig)) continue;
     if (baseConfig.configuration_type === primaryType) hasPrimary = true;
     if (baseConfig.configuration_type === primaryType || baseConfig.configuration_type === 'Bucket') {
       eligible.add(serviceId);

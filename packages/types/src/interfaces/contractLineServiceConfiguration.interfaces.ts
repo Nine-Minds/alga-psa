@@ -11,6 +11,8 @@ export interface IContractLineServiceConfiguration extends TenantEntity {
   configuration_type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
   /** Usage settings that retain membership fallback and defer to an applicable pool. */
   usage_pool_only?: boolean;
+  /** Membership on a legacy Bucket line with terms owned by line pools. */
+  bucket_membership_only?: boolean;
   custom_rate?: number | null;
   quantity?: number;
   instance_name?: string;

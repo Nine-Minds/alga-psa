@@ -1,6 +1,8 @@
 // server/src/lib/actions/contractLineMappingActions.ts
 'use server'
 
+import { ensureTemplateBucketMembershipConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
+
 import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
@@ -283,6 +285,7 @@ export async function ensureTemplateLineSnapshot(
         service_id: config.service_id,
         configuration_type: config.configuration_type,
         ...(config.usage_pool_only ? { usage_pool_only: true } : {}),
+        ...(config.bucket_membership_only ? { bucket_membership_only: true } : {}),
         custom_rate: config.custom_rate ?? null,
         quantity: config.quantity ?? null,
         created_at: config.created_at ?? now,
@@ -294,10 +297,17 @@ export async function ensureTemplateLineSnapshot(
         service_id: config.service_id,
         configuration_type: config.configuration_type,
         usage_pool_only: config.usage_pool_only ?? false,
+        bucket_membership_only: config.bucket_membership_only ?? false,
         custom_rate: config.custom_rate ?? null,
         quantity: config.quantity ?? null,
         updated_at: now,
       });
+  }
+
+  if (contractLine.contract_line_type === 'Bucket') {
+    for (const service of services) {
+      await ensureTemplateBucketMembershipConfiguration(knex, tenant, contractLineId, service.service_id);
+    }
   }
 
   // Weighted-burn pools: snapshot the line's FULL pool configuration (scope

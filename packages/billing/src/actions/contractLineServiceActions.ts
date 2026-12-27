@@ -44,7 +44,7 @@ export interface ContractLineServiceMembershipAddition {
   serviceId: string;
   quantity?: number;
   customRate?: number | null;
-  configurationType: 'Fixed' | 'Hourly' | 'Usage';
+  configurationType: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
   rateTiers?: IContractLineServiceRateTier[];
   typeConfig?: Partial<
     IContractLineServiceFixedConfig |
@@ -572,7 +572,11 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
 
       result.push({
         service,
-        configuration: configDetails ? { ...configuration!, ...configDetails.baseConfig } : {
+        configuration: configDetails ? {
+          ...configuration!,
+          ...configDetails.baseConfig,
+          ...(configuration?.bucket_membership_only ? { quantity: member.quantity ?? undefined } : {}),
+        } : {
           // A display-only projection. There is no configuration ID to update.
           config_id: '',
           tenant,

@@ -123,6 +123,7 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
   afterAll(async () => {
     if (!db) return;
     for (const table of [
+      'contract_line_bucket_services', 'contract_line_buckets', 'contract_template_line_bucket_services', 'contract_template_line_buckets',
       'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_preset_prepaid_blocks',
       'contract_line_presets', 'contract_template_line_prepaid_blocks',
       'contract_line_service_hourly_configs', 'contract_line_service_configuration', 'contract_line_services',
@@ -160,6 +161,69 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
     const rates = await db('contract_line_service_hourly_configs').where({ tenant })
       .whereIn('config_id', configs.map((config) => config.config_id)).pluck('hourly_rate');
     expect(rates).toEqual([null, null]);
+  });
+
+  it('carries legacy Bucket membership through all clone paths, a snapshot, and a renewal', async () => {
+    const { templateId, templateLineId } = await seedTemplateLine(false, false);
+    await db('contract_template_lines').where({ tenant, template_line_id: templateLineId }).update({ line_type: 'Bucket' });
+    await db('contract_template_line_services').where({ tenant, template_line_id: templateLineId, service_id: svcA })
+      .update({ quantity: 3 });
+    const poolId = uuidv4();
+    await db('contract_template_line_buckets').insert({
+      tenant, template_line_id: templateLineId, bucket_id: poolId, total_minutes: 120,
+      billing_period: 'monthly', overage_rate: 900, allow_rollover: true, covers_all_services: true,
+    });
+    await db('contract_template_line_bucket_services').insert({
+      tenant, template_line_id: templateLineId, bucket_id: poolId, service_id: svcA, burn_multiplier: 2,
+    });
+    const verify = async (contractLineId: string) => {
+      const identity = { tenant, contract_line_id: contractLineId };
+      const configs = await db('contract_line_service_configuration').where(identity);
+      expect(configs.map((row) => row.service_id).sort()).toEqual([svcA, svcB].sort());
+      expect(configs).toEqual(Array.from({ length: 2 }, () =>
+        expect.objectContaining({ configuration_type: 'Bucket', bucket_membership_only: true, custom_rate: null })));
+      const pools = await db('contract_line_buckets').where(identity);
+      expect(pools).toEqual([expect.objectContaining({ covers_all_services: true, allow_rollover: true })]);
+      expect(Number(pools[0].total_minutes)).toBe(120);
+      expect(Number(pools[0].overage_rate)).toBe(900);
+      const members = await db('contract_line_bucket_services').where(identity);
+      expect(members).toEqual([expect.objectContaining({ service_id: svcA, bucket_id: pools[0].bucket_id })]);
+      expect(Number(members[0].burn_multiplier)).toBe(2);
+      const member = await db('contract_line_services').where({ ...identity, service_id: svcA }).first();
+      expect(Number(member.quantity)).toBe(3);
+    };
+
+    const originalContractId = await newContract();
+    const { contract_line_id: original } = await db.transaction((trx) =>
+      repo.cloneTemplateLineToContract(trx, tenant, originalContractId, templateLineId, { currencyCode: 'EUR' }));
+    await verify(original);
+    for (const clone of [legacyShared.cloneTemplateContractLine, legacyBilling.cloneTemplateContractLine]) {
+      const contractId = await newContract();
+      const contractLineId = uuidv4();
+      await db('contract_lines').insert({
+        tenant, contract_line_id: contractLineId, contract_id: contractId, contract_line_name: 'Legacy Bucket', contract_line_type: 'Bucket',
+      });
+      await db.transaction(async (trx) => {
+        const amounts = await templateAmounts.resolveTemplateAmountsForContract(trx, tenant, templateId, contractId);
+        await clone(trx, { tenant, templateContractLineId: templateLineId, contractLineId, templateContractId: templateId, amounts });
+      });
+      await verify(contractLineId);
+    }
+
+    const snapshotId = await newTemplate();
+    await db.transaction((trx) => mappingActions.ensureTemplateLineSnapshot(trx, tenant, snapshotId, original));
+    const snapshotConfigs = await db('contract_template_line_service_configuration').where({ tenant, template_line_id: original });
+    expect(snapshotConfigs).toEqual(Array.from({ length: 2 }, () => expect.objectContaining({ bucket_membership_only: true })));
+    const copyContract = await newContract();
+    const restored = await db.transaction((trx) =>
+      repo.cloneTemplateLineToContract(trx, tenant, copyContract, original, { currencyCode: 'EUR' }));
+    await verify(restored.contract_line_id);
+    const renewal = await newContract();
+    const renewed = await db.transaction((trx) =>
+      repo.cloneContractLineToContract(trx, tenant, original, renewal, {
+        unitPricingEffectiveDate: '2027-01-01',
+      }));
+    await verify(renewed.contract_line_id);
   });
 
   it('inherits catalog pricing for a legacy template zero and copies an explicit zero override', async () => {

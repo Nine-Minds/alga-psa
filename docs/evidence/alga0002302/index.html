@@ -94,7 +94,15 @@
   </section>
 
   <section>
+    <h2>Legacy Bucket membership and currency rates</h2>
+    <p>Open a legacy Bucket contract line with both explicit and catch-all pool coverage. Compare its service roster in Overview and Lines, including a direct link to the line. The pool controls own the allowance and overage rate. Clone the line through a template and confirm the roster, coverage, and burn multipliers carry over.</p>
+    <p>On JPY and USD contracts, edit a non-product Usage rate and a Fixed service rate in Lines. Save 125 in JPY and 12.50 in USD. Reopen each editor, save again without changes, and compare the engine and simulator at the same service-period boundary. The stored values are 125 and 1,250 minor units, respectively.</p>
+    <p>The PostgreSQL and Citus commands below run the membership migration regressions. The additional fixture commands and results for the Bucket and currency repair are in <code>.git/contract-line-repair-evidence/legacy-bucket-currency/</code>.</p>
+  </section>
+
+  <section>
     <h2>Repeat the automated checks</h2>
+    <p>For live review, provision the QA account with <code>node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa</code>. Keep its output out of captures.</p>
     <p>Run from the checkout containing this guide. Ports 5472 and 5473 are for disposable PostgreSQL and Citus containers. The commands generate disposable passwords and use the environment secret provider. CI mode keeps <code>wireLocalTestDbEnv</code> from substituting checkout credentials. The checks run independently of the application server.</p>
     <pre><code>set -euo pipefail
 export DB_HOST=127.0.0.1 DB_PORT=5472 DB_USER_ADMIN=postgres DB_USER_SERVER=app_user
