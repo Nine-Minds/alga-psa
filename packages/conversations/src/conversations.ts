@@ -91,17 +91,20 @@ export async function assertConversationPostable(db: Db, actor: ConversationActo
  * Idempotent on `creationOperationId`: the same id and request returns the first row, a different
  * request is a conflict. Concurrent calls are settled by the unique key.
  *
+ * The owner adapter can require additional creation eligibility inside the write transaction.
  * Pass a connection, or a transaction opened by `withTransaction`: the "this tenant is now served"
  * invalidation runs after that transaction commits and is dropped on rollback.
  */
 export async function createConversation(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
-  input: CreateConversationInput): Promise<Conversation> {
+  input: CreateConversationInput, requireEligibility?: (trx: Knex.Transaction, access: Allowed) => Promise<void>,
+): Promise<Conversation> {
   if (!isConversationUuid(owner?.tenant)) throw new ConversationError('CONVERSATION_NOT_FOUND');
   await requireTicketConversations(owner.tenant, 'start');
 
   const name = typeof input?.name === 'string' ? input.name.trim() : '';
-  if (!name || [...name].length > NAME_MAX_CHARACTERS || !isConversationUuid(input.creationOperationId) ||
-      !CONVERSATION_AUDIENCES.includes(input.audience)) {
+  // PostgreSQL text cannot store NUL, and UTF-8 encoding would replace lone surrogates before replay.
+  if (!name || name.includes('\0') || /\p{Surrogate}/u.test(name) || [...name].length > NAME_MAX_CHARACTERS ||
+      !isConversationUuid(input.creationOperationId) || !CONVERSATION_AUDIENCES.includes(input.audience)) {
     throw new ConversationError('INVALID_CONVERSATION');
   }
   if (!requireConversationKind(input.kind).audiences.includes(input.audience)) {
@@ -112,6 +115,7 @@ export async function createConversation(db: Db, actor: ConversationActor, owner
     const access = await requireAccess(trx, actor, owner);
     if (!access.canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
     if (!access.audiences.includes(input.audience)) throw new ConversationError('CONVERSATION_AUDIENCE_NOT_ALLOWED');
+    await requireEligibility?.(trx, access);
 
     const table = () => tenantDb(trx, owner.tenant).table<any>(TABLE);
     const now = new Date();
