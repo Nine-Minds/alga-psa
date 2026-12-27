@@ -37,7 +37,12 @@ vi.mock('@alga-psa/auth', () => ({
   localizeActionError: async (error: unknown) => error,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
-vi.mock('@alga-psa/authorization/subject', () => ({ resolveAuthorizationSubject: async () => ({}) }));
+vi.mock('@alga-psa/authorization/bundles/service', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>(),
+  loadAuthorizationEvaluationSnapshot: async () => ({
+    roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [],
+  }),
+}));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   RequestLocalAuthorizationCache: class {}, BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {},
   createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),

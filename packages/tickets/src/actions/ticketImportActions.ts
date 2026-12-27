@@ -4,6 +4,7 @@ import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isActiveInternalMspPrincipal } from '../lib/ticketRecordAuthorization';
 import { unparseCSV } from '@alga-psa/core';
 import type { MappableTicketField, ITicketImportReferenceData } from '@alga-psa/types';
 
@@ -111,7 +112,7 @@ export const getTicketImportReferenceData = withAuth(async (
   // This returns the tenant's internal user directory (names and email addresses)
   // alongside every board, client and contact, so it needs the same read gate as
   // the tickets it feeds — being authenticated is not enough.
-  if (!await hasPermission(user, 'ticket', 'read')) {
+  if (!isActiveInternalMspPrincipal(user) || !await hasPermission(user, 'ticket', 'read')) {
     throw new Error('Permission denied: Cannot read ticket import reference data');
   }
 

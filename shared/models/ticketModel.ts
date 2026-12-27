@@ -203,9 +203,11 @@ export const createCommentSchema = z.object({
 // INTERFACES
 // =============================================================================
 
-/** A submission to link after ticket insertion, in the ticket creation transaction. */
 export interface CreateTicketOptions {
+  /** A submission to link after ticket insertion, in the ticket creation transaction. */
   serviceRequestSubmissionId?: string;
+  /** Reevaluate a server-resolved assignee under the caller's candidate policy. */
+  authorizeAssignee?: (assigneeId: string, teamId?: string) => Promise<void>;
 }
 
 export interface CreateTicketInput {
@@ -1140,6 +1142,14 @@ export class TicketModel {
       ...(inputValidation.data || input)
     };
 
+    if (cleanedInput.contact_id) {
+      const contact = await tenantDb(trx, tenant).table('contacts')
+        .where({ contact_name_id: cleanedInput.contact_id }).forShare().first('client_id');
+      if (!contact || contact.client_id !== cleanedInput.client_id) {
+        throw new Error('Validation failed: Contact does not belong to the ticket client');
+      }
+    }
+
     if (!cleanedInput.status_id && cleanedInput.board_id) {
       cleanedInput.status_id = await this.getDefaultStatusId(tenant, trx, cleanedInput.board_id);
     }
@@ -1235,6 +1245,7 @@ export class TicketModel {
       (await applyBoardDefaultWatchers(trx, tenant, cleanedInput.board_id, baseAttributes)) ?? {};
     const boardDefaults = await resolveBoardDefaultRouting(trx, tenant, cleanedInput);
     if (boardDefaults.assignedTo !== undefined) {
+      await options?.authorizeAssignee?.(boardDefaults.assignedTo);
       cleanedInput.assigned_to = boardDefaults.assignedTo;
     }
 
@@ -1293,10 +1304,14 @@ export class TicketModel {
     // This stays in the creation transaction and precedes TICKET_CREATED so
     // subscribers observe the final routing. Stale defaults are soft failures.
     if (cleanedInput.assigned_team_id) {
-      cleanedInput.assigned_to = await assignTeamToTicketCore(trx, tenant, userId ?? null, ticketId, cleanedInput.assigned_team_id);
+      const teamId = cleanedInput.assigned_team_id;
+      cleanedInput.assigned_to = await assignTeamToTicketCore(trx, tenant, userId ?? null, ticketId, teamId, {
+        authorizeAssignee: async (assigneeId) => options?.authorizeAssignee?.(assigneeId, teamId),
+      });
     } else if (boardDefaults.defaultTeamId) {
       await applyBoardDefaultTeam(
         trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
+        async (assigneeId) => options?.authorizeAssignee?.(assigneeId, boardDefaults.defaultTeamId),
       );
     }
 

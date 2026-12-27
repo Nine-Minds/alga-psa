@@ -34,8 +34,8 @@ import { resolveClientVisibility, toTicketAuthorizationRecord } from './ticketRe
  * predicate, so the query is unchanged and nothing extra is executed.
  */
 
-// LEVERAGE: pattern ticket-authorization-context — third copy of the subject + rules + kernel assembly
-// (optimizedTicketActions.ts, ticketRecordAuthorization.ts); one shared builder would absorb all three.
+// LEVERAGE: pattern ticket-authorization-context — this read-scope fast path assembles its own kernel; share the
+// ticket record context when the tenant probe can safely avoid loading a full snapshot.
 export interface TicketReadScope {
   tenant: string;
   /**

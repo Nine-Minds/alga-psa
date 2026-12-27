@@ -2069,12 +2069,11 @@ export class ApiTicketController extends ApiBaseController {
           const ticketId = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context!.tenant);
           let gate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
-          const updated = await this.ticketService.update(
+          const updated = await this.ticketService.updateStatus(
             ticketId,
             validatedData,
             apiRequest.context!,
             {
-              honorSuppliedClosure: true,
               authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }),
             }
           );

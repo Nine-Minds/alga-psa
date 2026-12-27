@@ -44,6 +44,8 @@ export interface AttachDocumentInput {
    * requires. Without it a client-visible request is refused (fail closed).
    */
   permissionContext?: { tenant: string; user?: unknown; viaPrincipalUserId?: string | null };
+  /** Reauthorize after storage and before inserting the association. */
+  authorizeTarget?: (trx: Knex.Transaction) => Promise<void>;
   /** Read-model loader for the returned document (a service may return its own enriched shape). */
   loadDocument?: (documentId: string) => Promise<IDocument | null>;
 }
@@ -247,6 +249,7 @@ async function attachDocumentOwningStream(input: AttachDocumentInput): Promise<I
     };
 
     await withTransaction(knex, async (trx) => {
+      await input.authorizeTarget?.(trx);
       await tenantDb(trx, tenant).table('documents').insert(document);
       await tenantDb(trx, tenant).table('document_associations').insert({
         association_id: associationId,

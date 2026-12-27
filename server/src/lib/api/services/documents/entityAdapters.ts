@@ -16,10 +16,11 @@ import {
 import { lockProductForDocuments } from '@alga-psa/shared/lib/productDocuments';
 import type { IDocument } from 'server/src/interfaces/document.interface';
 import { ATTACHABLE_ENTITY_TYPES } from '../../schemas/documentAttach';
-import { hasPermission } from '../../../auth/rbac';
 import { hasApiContextPermission } from '../../middleware/apiContextPermission';
 import { projectApiResourceRead, type AuthorizedProjection } from '../../controllers/authorizationKernel';
-import { assertAssetRecordAccess } from '../../controllers/assetReadGuard';
+import { createProjectActionDecider } from '@alga-psa/authorization/projectRecordAuthorization';
+import { createAssetReadContext, isAssetMutationAllowed } from '@alga-psa/authorization/assetReadAuthorization';
+import { authorizeTicketRecordMutation, TicketRecordReadDeniedError } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { AssetService } from '../AssetService';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { subjectFromServiceContext } from '../serviceContextSubject';
@@ -28,6 +29,7 @@ import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
 import {
   ForbiddenError,
   NotFoundError,
+  type ApiContext,
   type AuthenticatedApiRequest,
 } from '../../middleware/apiMiddleware';
 
@@ -75,7 +77,7 @@ export interface EntityAdapter {
    */
   portalVisible?: boolean;
   /** Throws NotFoundError / ForbiddenError. */
-  assertCanAttach(apiRequest: AuthenticatedApiRequest, entityId: string, knex: Knex): Promise<void>;
+  assertCanAttach(context: ApiContext, entityId: string, knex: Knex): Promise<void>;
   /** Folder the document is filed in, or undefined for none. */
   resolveFolder(knex: Knex, tenant: string, entityId: string): Promise<string | undefined>;
   /** Extra columns for the `documents` row (e.g. client visibility for comment-attachment drafts). */
@@ -99,11 +101,11 @@ export async function assertEntityAvailableForProduct(
 }
 
 async function assertRbacUpdate(
-  apiRequest: AuthenticatedApiRequest,
+  context: ApiContext,
   resource: string,
   knex: Knex,
 ): Promise<void> {
-  const allowed = await hasApiContextPermission(apiRequest.context, resource, 'update', knex);
+  const allowed = await hasApiContextPermission(context, resource, 'update', knex);
   if (!allowed) {
     throw new ForbiddenError(`Permission denied: Cannot update ${resource}`);
   }
@@ -161,12 +163,12 @@ function simpleAdapter(
     productApiPath,
     portalVisible,
     ...(portalVisible ? { documentOverrides: visibilityOverrides } : {}),
-    async assertCanAttach(apiRequest, entityId, knex) {
-      await assertRbacUpdate(apiRequest, rbacResource, knex);
-      await assertRowExists(knex, apiRequest.context.tenant, table, idColumn, entityId, label);
+    async assertCanAttach(context, entityId, knex) {
+      await assertRbacUpdate(context, rbacResource, knex);
+      await assertRowExists(knex, context.tenant, table, idColumn, entityId, label);
       if (scopeResource) {
         // Same predicate as ClientService/ContactService; an out-of-scope target is indistinguishable from a missing one.
-        const scope = await createClientScopeContext(knex, apiRequest.context.tenant, subjectFromServiceContext(apiRequest.context as any));
+        const scope = await createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context as any));
         if (!(await scope.permits(scopeResource, entityId))) {
           throw new NotFoundError(`${label} not found`);
         }
@@ -181,27 +183,28 @@ const ticketAdapter: EntityAdapter = {
   rbacResource: 'ticket',
   productApiPath: '/api/v1/tickets',
   portalVisible: true,
-  async assertCanAttach(apiRequest, ticketId, knex) {
-    await assertRbacUpdate(apiRequest, 'ticket', knex);
-    const ticket = await tenantDb(knex, apiRequest.context.tenant)
-      .table('tickets')
-      .where({ ticket_id: ticketId })
-      .first();
-    if (!ticket) {
-      throw new NotFoundError('Ticket not found');
-    }
-    // Gate only (nothing from the ticket is serialized). Denied or suppressed => 404, not 403, so the id is not confirmed.
-    const projection = await projectApiResourceRead({
-      knex,
-      tenant: apiRequest.context.tenant,
-      user: apiRequest.context.user,
-      apiKeyId: apiRequest.context.apiKeyId,
-      kind: 'ticket',
-      record: ticket as Record<string, any>,
-    });
-    if (projection === null) {
-      throw new NotFoundError('Ticket not found');
-    }
+  async assertCanAttach(context, ticketId, knex) {
+    await assertRbacUpdate(context, 'ticket', knex);
+    const authorize = async (trx: Knex.Transaction) => {
+      try {
+        await authorizeTicketRecordMutation({
+          trx, tenant: context.tenant, ticketId, action: 'update',
+          principal: { user: subjectFromServiceContext(context) },
+          viaPrincipalUserId: context.viaPrincipalUserId,
+          requireUpdatePermission: true,
+        });
+      } catch (error) {
+        if (error instanceof TicketRecordReadDeniedError || (error instanceof Error && error.message === 'Ticket not found')) {
+          throw new NotFoundError('Ticket not found');
+        }
+        if (error instanceof Error && error.message.startsWith('Permission denied')) {
+          throw new ForbiddenError(error.message);
+        }
+        throw error;
+      }
+    };
+    if (knex.isTransaction) await authorize(knex as Knex.Transaction);
+    else await knex.transaction(authorize);
   },
   async resolveFolder(knex, tenant, ticketId) {
     const folder = await tenantDb(knex, tenant)
@@ -247,30 +250,40 @@ const ticketAdapter: EntityAdapter = {
  * Denied or suppressed => 404 for the task. Returns the project decision so the task's documents
  * can be projected under it.
  */
+async function loadTaskProject(context: ApiContext, taskId: string, knex: Knex) {
+  const db = tenantDb(knex, context.tenant);
+  const query = db.table('project_tasks as pt').where({ 'pt.task_id': taskId });
+  db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+  db.tenantJoin(query, 'projects as p', 'pp.project_id', 'p.project_id');
+  if (knex.isTransaction) query.forShare();
+  const project = await query.first<Record<string, any>>('p.*');
+  if (!project) throw new NotFoundError('Task not found');
+  return project;
+}
+
+async function projectTaskReadDecision(context: ApiContext, knex: Knex, project: Record<string, any>) {
+  const projection = await projectApiResourceRead({
+    knex, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId,
+    kind: 'project', record: project,
+  });
+  if (!projection) throw new NotFoundError('Task not found');
+  return projection;
+}
+
 export async function authorizeProjectTaskRead(
-  apiRequest: AuthenticatedApiRequest,
+  { context }: AuthenticatedApiRequest,
   taskId: string,
   knex: Knex,
 ): Promise<AuthorizedProjection<Record<string, any>>> {
-  const db = tenantDb(knex, apiRequest.context.tenant);
-  const taskQuery = db.table('project_tasks as pt').where({ 'pt.task_id': taskId });
-  db.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
-  db.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
-  const row = await taskQuery.first<Record<string, any>>('p.*');
-  const projection = row
-    ? await projectApiResourceRead({
-        knex,
-        tenant: apiRequest.context.tenant,
-        user: apiRequest.context.user,
-        apiKeyId: apiRequest.context.apiKeyId,
-        kind: 'project',
-        record: row,
-      })
-    : null;
-  if (!projection) {
-    throw new NotFoundError('Task not found');
-  }
-  return projection;
+  return projectTaskReadDecision(context, knex, await loadTaskProject(context, taskId, knex));
+}
+
+export async function authorizeProjectTaskMutation(context: ApiContext, taskId: string, knex: Knex) {
+  const project = await loadTaskProject(context, taskId, knex);
+  const read = await projectTaskReadDecision(context, knex, project);
+  const decide = await createProjectActionDecider(knex, context.tenant, subjectFromServiceContext(context), 'update');
+  if (!(await decide(project)).allowed) throw new ForbiddenError('Permission denied: Cannot update project');
+  return read;
 }
 
 const projectTaskAdapter: EntityAdapter = {
@@ -279,9 +292,9 @@ const projectTaskAdapter: EntityAdapter = {
   productApiPath: '/api/v1/projects',
   portalVisible: true,
   documentOverrides: visibilityOverrides,
-  async assertCanAttach(apiRequest, taskId, knex) {
-    await assertRbacUpdate(apiRequest, 'project', knex);
-    await authorizeProjectTaskRead(apiRequest, taskId, knex);
+  async assertCanAttach(context, taskId, knex) {
+    await assertRbacUpdate(context, 'project', knex);
+    await authorizeProjectTaskMutation(context, taskId, knex);
   },
   resolveFolder: (knex, tenant, taskId) => firstEntityFolder(knex, tenant, 'project_task', taskId),
 };
@@ -290,12 +303,24 @@ const assetAdapter: EntityAdapter = {
   entityType: 'asset',
   rbacResource: 'asset',
   productApiPath: '/api/v1/assets',
-  async assertCanAttach(apiRequest, assetId, knex) {
-    // Coarse write gate first (403 before any load), then the same record-level
-    // read authorization the asset routes use. A missing and a denied asset both
-    // answer 404 "Asset not found". TODO: move to isAssetActionAllowed once it lands.
-    await assertRbacUpdate(apiRequest, 'asset', knex);
-    await assertAssetRecordAccess(apiRequest.context, assetId, new AssetService());
+  async assertCanAttach(context, assetId, knex) {
+    await assertRbacUpdate(context, 'asset', knex);
+    if (!await hasApiContextPermission(context, 'asset', 'read', knex)) {
+      throw new ForbiddenError('Permission denied: Cannot read asset');
+    }
+    if (knex.isTransaction) {
+      await tenantDb(knex, context.tenant).table('assets').where({ asset_id: assetId }).forShare().first('asset_id');
+    }
+    const record = await new AssetService().getAuthorizationRecord(assetId, { ...context, db: knex });
+    const projection = record && await projectApiResourceRead({
+      knex, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId,
+      kind: 'asset', record, recordContext: record,
+    });
+    if (!projection || !record) throw new NotFoundError('Asset not found');
+    const subject = await createAssetReadContext(knex, context.tenant, subjectFromServiceContext(context));
+    if (!await isAssetMutationAllowed(knex, context.tenant, subject, {
+      asset_id: assetId, client_id: record.clientId,
+    }, 'update')) throw new ForbiddenError('Permission denied: Cannot update asset');
   },
   resolveFolder: (knex, tenant, assetId) => firstEntityFolder(knex, tenant, 'asset', assetId),
 };
@@ -305,9 +330,9 @@ const productAdapter: EntityAdapter = {
   entityType: 'product',
   rbacResource: 'service',
   productApiPath: '/api/v1/products',
-  async assertCanAttach(apiRequest, productId, knex) {
-    await assertRbacUpdate(apiRequest, 'service', knex);
-    const product = await tenantDb(knex, apiRequest.context.tenant).table('service_catalog')
+  async assertCanAttach(context, productId, knex) {
+    await assertRbacUpdate(context, 'service', knex);
+    const product = await tenantDb(knex, context.tenant).table('service_catalog')
       .where({ service_id: productId, item_kind: 'product' })
       .first('service_id');
     if (!product) throw new NotFoundError('Product not found');

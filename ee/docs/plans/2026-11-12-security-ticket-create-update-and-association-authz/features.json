@@ -1,0 +1,310 @@
+[
+  {
+    "id": "F001",
+    "description": "REST ticket create must run candidate-aware authorization (effective user and acting principal) in the service transaction before insert, so an out-of-scope client_id is rejected.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > REST create"
+    ],
+    "fingerprint": "server/src/lib/api/services/TicketService.ts#TicketService.create",
+    "sourceCardId": "85ad702a-cb58-5c06-8ff0-fb68e6bd9f40",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TicketService.ts:1997-1997 (TicketService.create)",
+    "suggestedFix": "Run candidate-aware create authorization inside the service transaction before insertion. The authorization input must include the effective API user and any acting service principal so both identities' client scopes constrain the candidate. | Implementation direction on current main: Add authorizeTicketRecordCandidate (F017) and call it inside the createTicket transaction in TicketService before TicketModel.createTicketWithRetry, evaluating the candidate client_id, board_id, contact_name_id and assigned_to against the effective user and, when context.viaPrincipalUserId is set, the acting service principal as a joint subject. Out-of-scope candidates return 403 with nothing written.",
+    "verifyFirst": false,
+    "mainStatus": "REST ticket create authorizes only coarse ticket:create; no candidate-record decision before insert."
+  },
+  {
+    "id": "F002",
+    "description": "Ticket attachment write predicate (canWriteTicket / canAccessTicket) must require record-level read and update through the canonical ticket authorizer, not authorizeResource(update) alone.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Attachment and association writes"
+    ],
+    "fingerprint": "packages/authorization/src/portal/ticketAccess.server.ts#canAccessTicket",
+    "sourceCardId": "9d9109e2-b87a-5917-8999-38a836ebc957",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/portal/ticketAccess.server.ts:64-64 (canAccessTicket)",
+    "suggestedFix": "Replace the update branch with authorizeMutation, or delegate both predicates to the canonical authorizeTicketRecordAccess implementation so ticket record construction, portal visibility, bundle rules, and mutation prerequisites cannot drift. | Implementation direction on current main: Delegate canReadTicket/canWriteTicket to the canonical record authorizer (F016) so write requires both read and update at record scope; keep fail-closed behavior and the client-principal visibility branch. canWriteTicket is consumed through shared/lib/ticketCommentAttachments.ts canWriteAttachmentTicket (comment-attachment upload, attach and reconcile).",
+    "verifyFirst": true,
+    "mainStatus": "canAccessTicket still sends read and update to kernel.authorizeResource. Note: in the kernel engine authorizeMutation does not itself evaluate a read prerequisite (the update-requires-read rule is applied by the REST layer via alsoRequireRead), so confirm what invariant the source means before choosing the fix."
+  },
+  {
+    "id": "F003",
+    "description": "Team assign/remove on a ticket must authorize against the ticket row locked FOR UPDATE and reuse that row in the mutation core, so authorization and write are serialized.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area approach > Locked mutations"
+    ],
+    "fingerprint": "packages/tickets/src/actions/teamAssignmentActions.ts#authorizeTeamAssignment",
+    "sourceCardId": "5120452c-5758-5112-8fa7-6853f9cc74e3",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/tickets/src/actions/teamAssignmentActions.ts:32-32 (authorizeTeamAssignment)",
+    "suggestedFix": "Create a mutation authorization primitive that selects the ticket FOR UPDATE, evaluates record authorization against that locked row, and returns it for the mutation core to reuse. Use that primitive for assignment, removal, and equivalent REST mutation paths so authorization and state change have a serializable order. | Implementation direction on current main: Use the locked mutation primitive (F016) in assignTeamToTicket and removeTeamFromTicket, pass the locked row into assignTeamToTicketCore/removeTeamFromTicketCore (add an optional pre-loaded ticket parameter), and route TicketService team assign/remove (TicketService.ts assignTeamToTicketCore/removeTeamFromTicketCore call sites) through the same primitive.",
+    "verifyFirst": false,
+    "mainStatus": "authorizeTeamAssignment still calls authorizeTicketRecordAccessConcealed (unlocked first()) and assignTeamToTicketCore re-reads the ticket separately; no serialization."
+  },
+  {
+    "id": "F004",
+    "description": "Telephony linkable-ticket picker must apply kernel ticket read scope (bundle, relationship and contact-visibility constraints) to its query and authorize the call record, so hidden tickets are not enumerable.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Telephony"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/telephonyActions.ts#listTelephonyLinkableTickets",
+    "sourceCardId": "e1cac80a-11a6-55f6-9479-ba5fe76e689f",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/integrations/src/actions/integrations/telephonyActions.ts:1173-1173 (listTelephonyLinkableTickets)",
+    "suggestedFix": "Apply the authorization kernel's ticket read scope directly to the list query, including bundle and contact-visibility constraints, and independently verify the caller may read the referenced call record. | Implementation direction on current main: Reject client-portal principals; verify the caller may read the call record (interaction read scope as used by the call list); build the ticket list through the authorization kernel read scope (bundle, relationship, contact-visibility) rather than a raw client_id filter.",
+    "verifyFirst": false,
+    "mainStatus": "listTelephonyLinkableTickets still checks only coarse ticket:read and lists up to 50 open tickets for the call client; no record scope on the query and no check on the call record. Neither telephony action rejects client-portal principals."
+  },
+  {
+    "id": "F005",
+    "description": "Linking a call to a ticket (and listing candidate tickets) must refuse client-portal principals, require the interaction mutation permission, authorize the call record, and perform record-level ticket update authorization inside the transaction before writes.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Telephony"
+    ],
+    "fingerprint": "packages/integrations/src/actions/integrations/telephonyActions.ts#linkTelephonyCallToTicket",
+    "sourceCardId": "e1cac80a-11a6-55f6-9479-ba5fe76e689f",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/integrations/src/actions/integrations/telephonyActions.ts:1221-1221 (linkTelephonyCallToTicket)",
+    "suggestedFix": "Require the interaction mutation permission used by canResolve, authorize the call record, and perform record-level ticket:update authorization inside the transaction before the client-consistency check and writes. | Implementation direction on current main: Require the interaction mutation permission used by canResolve (interaction create or manage), authorize the call record, and call the locked ticket mutation primitive (F016, action update, requireRead) inside the existing transaction before the client-consistency check and writes. | Also reject client-portal principals (isClientPortalUser / the F019 MSP guard) before any read or write, as the other call actions already do.",
+    "verifyFirst": false,
+    "mainStatus": "linkTelephonyCallToTicket still checks only coarse ticket:update, compares ticket.client_id to the call matched_client_id, then rewrites interactions.ticket_id and telephony_call_records.ticket_id. Neither linkTelephonyCallToTicket nor the picker rejects client-portal principals."
+  },
+  {
+    "id": "F006",
+    "description": "Ticket delete (server action and REST) must authorize against a locked ticket row and retained authorization state through commit, closing the check-then-delete race.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area approach > Locked mutations"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketActions.ts#performTicketDelete",
+    "sourceCardId": "a0c46cec-7d3d-58ae-b077-bd7b0f0a9947",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/tickets/src/actions/ticketActions.ts:2399-2399 (performTicketDelete)",
+    "suggestedFix": "Use a transactional authorization command that locks the ticket row before evaluating policy, reuses that locked row for deletion, and retains the relevant role, team, bundle assignment, bundle rule, and portal-visibility state until commit. Apply the same primitive to both server-action and REST deletion paths and add a behavioral concurrency test that changes scope between preflight and deletion. | Implementation direction on current main: Replace the in-transaction recheck in performTicketDelete and TicketService.delete with the locked mutation primitive (F016, action delete) which selects the ticket FOR UPDATE and holds role/team/bundle assignment/rule state with FOR SHARE until commit; reuse the returned row for deleteTicketChildRecords. Keep the preflight outside the transaction only as a fast-fail. Add a concurrency test that changes scope between preflight and delete.",
+    "verifyFirst": false,
+    "mainStatus": "performTicketDelete still calls authorizeTicketRecordAccessConcealed (unlocked select, unlocked bundle state) then deletes by id; TicketService.delete repeats the sequence in its own transaction callback; deleteTicket and deleteTickets also pre-check outside the transaction."
+  },
+  {
+    "id": "F007",
+    "description": "Ticket import reference-data action must require an internal/MSP principal in addition to ticket:read so client users cannot read other clients or the internal user directory.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > CSV import"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketImportActions.ts#getTicketImportReferenceData",
+    "sourceCardId": "29a8636d-428b-535b-b908-423e13f20207",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketImportActions.ts:218-218 (getTicketImportReferenceData)",
+    "suggestedFix": "Require an active internal/MSP user at the action boundary in addition to `ticket:read`. If client principals must ever use this action, route reads through record-level authorization and restrict clients, contacts, tickets, and related lookup data to the caller's derived client scope; never return the internal directory to client principals. | Implementation direction on current main: Gate with an MSP-only assertion at the top of the action (isMspPrincipalUserType via the existing helper) before any query, in addition to ticket:read.",
+    "verifyFirst": false,
+    "mainStatus": "getTicketImportReferenceData still checks only ticket:read via withAuth (any user type) and returns all boards, clients, contacts and the internal user directory."
+  },
+  {
+    "id": "F008",
+    "description": "Ticket CSV import must be MSP-only and authorize every referenced client/contact/board before resolving rows.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > CSV import"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketImportActions.ts#importTickets",
+    "sourceCardId": "29a8636d-428b-535b-b908-423e13f20207",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketImportActions.ts:398-398 (importTickets)",
+    "suggestedFix": "Make the CSV importer explicitly MSP-only by requiring an active internal user before any database work. Also authorize every referenced client/contact/board through the record-authorization layer before resolving rows, so future callers cannot bypass scope merely by possessing `ticket:create`. | Implementation direction on current main: Reject non-MSP principals before any DB work, and authorize every referenced client, contact and board (and every created or mapped entity) through the record authorization layer (candidate authorizer F017) before rows are resolved.",
+    "verifyFirst": false,
+    "mainStatus": "importTickets still checks only ticket:create; processedTickets[].client_id is accepted as resolvedClientId and the importer creates tickets silently with historical timestamps."
+  },
+  {
+    "id": "F009",
+    "description": "Generic ticket update must not persist caller-supplied closed_at/closed_by; closure inputs are honored only for MSP principals on a real open-to-closed transition with validated chronology and tenant-scoped closed_by.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Server-owned state"
+    ],
+    "fingerprint": "server/src/lib/api/services/TicketService.ts#TicketService.update",
+    "sourceCardId": "8ae86af7-f3c9-5407-9d96-547524b246e7",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TicketService.ts:2274-2274 (TicketService.update)",
+    "suggestedFix": "Remove `closed_at` and `closed_by` from `cleanedData` before constructing the generic update. Treat them as separate status-transition inputs: require an internal MSP principal with `ticket:update`, accept them only for an actual open-to-closed transition, validate `entered_at <= closed_at <= now`, and validate `closed_by` through the tenant-scoped user lookup. Reject the fields for no-op, open-to-open, and closed-to-closed updates. | Implementation direction on current main: Delete closed_at/closed_by from cleanedData before building updateData; carry them separately as status-transition inputs honored only when options.honorSuppliedClosure is set AND the principal is an MSP user AND the transition is open-to-closed; validate entered_at <= closed_at <= now and closed_by via assertClosedByIsTenantUser; return 400 for these fields on any other transition (no-op, open-to-open, closed-to-closed). Update updateTicketStatusSchema/controller accordingly.",
+    "verifyFirst": false,
+    "mainStatus": "TicketService.update still spreads cleanedData (including closed_at and closed_by from PUT /tickets/{id}/status) into updateData; closure derivation applies only on an open-to-closed crossing so a no-op status write persists the raw values. honorSuppliedClosure and options.authorize were added since the finding but the status endpoint has no internal-principal gate."
+  },
+  {
+    "id": "F010",
+    "description": "Contact/client coherence must be enforced inside the ticket insert transaction (contact row locked FOR SHARE), so batch duplicate cannot create a ticket for client A with a contact moved to client B.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Contact/client invariant"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketActions.ts#duplicateTicketBatch",
+    "sourceCardId": "552920e2-24c9-54f9-9fda-5aa842d73baf",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/tickets/src/actions/ticketActions.ts:1204-1204 (duplicateTicketBatch)",
+    "suggestedFix": "Move contact/client enforcement into TicketModel so every creation path validates the invariant inside the insertion transaction. Lock the matching contact row with FOR SHARE before inserting, or enforce the relationship with a composite database foreign key; either approach prevents a concurrent client move from invalidating the check. The batch action should no longer rely on the preflight Set as its authoritative check. | Implementation direction on current main: Add a contact-belongs-to-client check to TicketModel.validateBusinessRules (or an equivalent step in createTicket) that locks the contact row FOR SHARE inside the insert transaction and compares contacts.client_id to the ticket client_id; reduce the batch preflight Set to a UX fast-fail. Consider whether the composite-FK alternative is feasible under Citus; if a migration is chosen, follow the citus-migration-gotchas skill.",
+    "verifyFirst": false,
+    "mainStatus": "duplicateTicketBatch still validates contacts against a preflight Set built in a separate transaction; each copy transaction does not reload or lock the contact, and TicketModel.validateBusinessRules has no contact/client check."
+  },
+  {
+    "id": "F011",
+    "description": "Cached ticket update action and all bulk update wrappers must authorize record-level read plus update against a locked row before any write (verify the already-present unlocked check, then lock it).",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Locked mutations"
+    ],
+    "fingerprint": "packages/tickets/src/actions/optimizedTicketActions.ts#updateTicketWithCache",
+    "sourceCardId": "dba3324f-f939-54e0-a789-e97100f177f4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/optimizedTicketActions.ts:3275-3275 (updateTicketWithCache)",
+    "suggestedFix": "Create one transaction-scoped ticket mutation authorizer that requires both record-level read access and the requested mutation action, then invoke it inside the canonical update core before any write. Route the legacy update action and all bulk update paths through that authorized core, with an explicit separate admission mechanism for trusted system jobs. | Implementation direction on current main: Replace the authorizeTicketRecordAccess call at the top of updateTicketInTransaction with the locked mutation primitive (F016, update + requireRead), reuse its locked row as currentTicket, keep the explicit system admission (AUTO_CLOSE_TICKET_AUTHORIZATION) and the co-managed collaboration path unchanged, and add a test that bulk wrappers (moveTicketsToBoard, bulkAssignTickets, bulkUpdateTicketDueDate/Status/Priority) reject an out-of-scope ticket.",
+    "verifyFirst": true,
+    "mainStatus": "updateTicketInTransaction now calls authorizeTicketRecordAccess (action update) for non-system, non-collaboration callers, which covers updateTicketWithCache and the bulk wrappers; it is an unlocked read and does not require record-level read. The original no-authorization claim therefore appears fixed in substance; confirm, then close the remaining gap by moving to the locked primitive. Because the unlocked update check already exists, an out-of-scope denial test alone would pass before the fix; the failing-without-fix proof is the two-connection concurrency test and the read-denied/update-allowed case (T019, T020)."
+  },
+  {
+    "id": "F012",
+    "description": "Legacy updateTicket server action must run the same locked record authorization as the canonical update core, and every general update path (legacy updateTicket, updateTicketWithCache and bulk wrappers, TicketService.update) must preserve or reject attributes.watch_list so TicketWatcherService stays the only writer.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Locked mutations"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketActions.ts#updateTicket",
+    "sourceCardId": "a1db73e1-5f3a-582d-8b4a-293c87c6782f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketActions.ts:1314-1314 (updateTicket)",
+    "suggestedFix": "Route updateTicket, updateTicketWithCache, and every bulk wrapper through one transaction-scoped ticket mutation command that locks the ticket, evaluates ticket:update against the current authorization record, and only then runs the mutation. Preserve or reject attributes.watch_list in every general update path so TicketWatcherService remains its only writer. | Implementation direction on current main: Make updateTicket delegate to the same locked, authorized update core as updateTicketWithCache (or call the F016 primitive first and reuse the row), and apply preserveStoredWatchList (shared/lib/tickets/watchList) to attributes so ticket_watchers/TicketWatcherService stays the only writer of attributes.watch_list.",
+    "verifyFirst": false,
+    "mainStatus": "Legacy updateTicket (ticketActions.ts) still checks only internal user type and coarse ticket:update, loads the ticket by tenant+id, and writes validated data including attributes (no preserveStoredWatchList) with no record decision."
+  },
+  {
+    "id": "F013",
+    "description": "Ticket update schema must be an explicit allowlist of user-editable fields; server-owned audit, closure, escalation, provenance, bundle, notification-metadata and watcher fields are rejected.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area approach > Server-owned state"
+    ],
+    "fingerprint": "packages/tickets/src/schemas/ticket.schema.ts#ticketUpdateSchema",
+    "sourceCardId": "fc1c22f7-6fcf-57dc-872d-33ed04baaad3",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/schemas/ticket.schema.ts:83-83 (ticketUpdateSchema)",
+    "suggestedFix": "Replace the partial stored-record schema with an explicit allowlist of user-editable fields. Derive audit, closure, escalation, provenance, bundle, notification metadata, and watcher fields exclusively inside their domain commands. | Implementation direction on current main: Define ticketUserEditableFieldsSchema (explicit .pick of user-editable columns: title, url, description/attributes (watch_list stripped), board_id, client_id, contact_name_id, location_id, billing_profile_id, status_id, category_id, subcategory_id, assigned_to, priority_id, itil_*, due_date, response_state as currently used by TicketDetails) and make ticketUpdateSchema strict so unknown or server-owned keys are rejected rather than silently stripped. Enumerate current UI callers first (TicketDetails.tsx, QuickAddTicket.tsx, ticketDescriptionUpdate.ts, TicketDetailsContainer.tsx) so legitimate edits keep working.",
+    "verifyFirst": false,
+    "mainStatus": "ticketUpdateSchema is still ticketSchema.partial().omit(small list); master_ticket_id, closed_by, closed_at, source, ticket_origin, email_metadata, assigned_team_id, escalated/escalation_* , is_closed-adjacent and other server-owned fields remain accepted by both updateTicket and updateTicketInTransaction."
+  },
+  {
+    "id": "F014",
+    "description": "addTicket must be internal-only: reject client principals before processing FormData and authorize the candidate record for internal principals.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > MSP create actions"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketActions.ts#addTicket",
+    "sourceCardId": "26362e29-fac5-5d4f-b9dc-e89ed7938fa9",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketActions.ts:595-595 (addTicket)",
+    "suggestedFix": "Make addTicket an internal-only MSP action by rejecting user_type values other than internal before processing FormData. Client sessions must use createClientTicket, which derives client, contact, board, status, and origin from the authenticated portal visibility context. | Implementation direction on current main: Reject any non-internal principal at the top of addTicket before reading FormData (portal sessions use createClientTicket in client-portal-actions). Also run the candidate authorizer (F017) for internal principals so bundle-narrowed MSP users cannot create into out-of-scope clients/boards.",
+    "verifyFirst": false,
+    "mainStatus": "addTicket checks only hasPermission(ticket:create); the client-user rejection applies only when optional extras are present, and it copies board_id, client_id, contact_id, status_id, assigned_to from FormData."
+  },
+  {
+    "id": "F015",
+    "description": "Document attachment adapters for ticket, project task and asset must authorize record update scope (and read) before URL resolution or storage, not read scope alone.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > Attachment and association writes"
+    ],
+    "fingerprint": "server/src/lib/api/services/documents/entityAdapters.ts#ticketAdapter.assertCanAttach",
+    "sourceCardId": "6a3280af-b26c-5a31-82e1-58a5a4e35894",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/documents/entityAdapters.ts:160-160 (ticketAdapter.assertCanAttach)",
+    "suggestedFix": "Make entity attachment authorization action-aware. For tickets and projects, require both readable scope and `authorizeApiResource(..., action: 'update')`; provide an equivalent mutation-aware asset guard instead of calling the read guard. Centralize this as an adapter-level entity mutation authorization mechanism and keep it before URL resolution or storage. Add behavioral coverage using a principal whose read and update authorization-bundle scopes differ. | Implementation direction on current main: Introduce an adapter-level assertEntityMutationAllowed(entity, action) helper that requires record read plus authorizeApiResource(action: update) for ticket and project, and a mutation-aware asset guard; the document controller keeps calling adapter.assertCanAttach before resolveSource/storage. Test with a principal whose read and update bundle scopes differ.",
+    "verifyFirst": false,
+    "mainStatus": "ticketAdapter, projectTaskAdapter and assetAdapter.assertCanAttach still evaluate record scope with authorizeApiResourceRead (ticket, project) or assertAssetRecordAccess (asset, read) after only a coarse update RBAC check."
+  },
+  {
+    "id": "F016",
+    "description": "Add a transaction-scoped locked ticket mutation authorizer (authorizeTicketRecordMutation) that selects the ticket FOR UPDATE, evaluates record read plus the requested action (update or delete) against that row for a user or {subject,kernel} principal (optionally with a via-principal joint subject), holds role, team, bundle assignment, bundle rule and portal-visibility state with FOR SHARE until commit, returns the locked row, and has an explicit system-admission variant.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism"
+    ],
+    "category": "infra",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts",
+    "suggestedFix": "Refactor authorizeTicketRecordAccess into a pure record evaluator plus loaders. Add a lock option to loadAuthorizationEvaluationSnapshot / createTicketAuthorizationContext reusing the resolveBundleNarrowingRulesForEvaluation({lock:true}) precedent in packages/co-managed. Keep authorizeTicketRecordAccess(Concealed) as thin wrappers for read-only callers. Preserve concealment semantics (404 vs 403) and the extra ticket:delete RBAC check. | The delete variant must keep the extra ticket:delete RBAC check inside the primitive, and the update/delete paths (REST and server actions) must keep concealment: client principals and conceal:'all' callers see not-found, internal callers see permission-denied.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Add a candidate-record ticket authorizer (authorizeTicketRecordCandidate) that evaluates action create against the not-yet-inserted record (client_id, board_id, contact_name_id, assigned_to, entered_by) for the effective user and any acting principal, inside the caller transaction.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism"
+    ],
+    "category": "infra",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts",
+    "suggestedFix": "Build on toTicketAuthorizationRecord and createTicketAuthorizationContext; accept the same principal union as runAuthorizedTicketWatcherWrite; pass jointSubject to the kernel for acting-principal calls. Decide and document whether update also evaluates the post-image record (see open questions).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Authorization context builders must be shared: collapse the duplicated createTicketAuthorizationContext implementations (authorization package, optimizedTicketActions, ticketActions, ticketAccess.server) onto one exported builder so locked and unlocked callers cannot drift.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism"
+    ],
+    "category": "infra",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts",
+    "suggestedFix": "Do not rewrite unrelated callers; migrate only those touched by this plan and leave LEVERAGE markers (pattern ticket-authorization-context) at any remaining copies.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Add an MSP-principal guard helper reused by the import, telephony and addTicket actions so internal-only actions fail the same way (no new near-duplicate checks).",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area approach > CSV import"
+    ],
+    "category": "infra",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts",
+    "suggestedFix": "Reuse isMspPrincipalUserType/isClientPortalUser from @alga-psa/types and the existing permissionError result shape; prefer one small helper over three inline checks, but only if an equivalent does not already exist in @alga-psa/auth.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F020",
+    "description": "Document the update/delete/create authorization contract in packages/authorization docs (record decision first, then mutation; locked row reuse; system admission) so new ticket mutation paths adopt the primitive.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism"
+    ],
+    "category": "infra",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts",
+    "suggestedFix": "Short README section next to ticketRecordAuthorization.ts; no behavior change.",
+    "verifyFirst": false
+  }
+]

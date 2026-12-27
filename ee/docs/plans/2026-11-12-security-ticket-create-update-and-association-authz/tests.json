@@ -1,0 +1,225 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration: locked mutation authorizer against a migrated schema. A bundle-narrowed internal user is denied update and delete of an out-of-scope ticket; a user whose update rule matches but whose read rule denies is also denied; an in-scope user succeeds and receives the locked row. Fails without the read-plus-action evaluation.",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F011",
+      "F012",
+      "F002"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration (two connections): authorization state changes between preflight and write. Ticket moved out of scope, the user's bundle assignment, bundle rule, role or team membership changed, or the portal-visibility state that decides the ticket's visibility changed, while a delete is in flight: the delete (server action performTicketDelete and TicketService.delete) fails and the ticket survives. Fails without FOR UPDATE / retained authorization locks (role, team, bundle assignment, bundle rule and portal-visibility state), proven for each state kind.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F016"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration (two connections): assignTeamToTicket and removeTeamFromTicket (server actions) against a ticket concurrently moved out of the caller's scope between preflight and write; the mutation is denied and ticket assigned_team_id is unchanged. Fails without the FOR UPDATE locked primitive. The equivalent REST path is covered by T023.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F016"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB integration: REST POST /api/v1/tickets with an API key restricted to a client portfolio and an out-of-scope client_id returns 403 and inserts no ticket row; repeat with an acting service principal whose scope is narrower than the effective user's; an in-scope client succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F017"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB integration: PUT /api/v1/tickets/{id}/status with the ticket's current status_id plus closed_at/closed_by is rejected (400) and persists neither value; a foreign-tenant closed_by UUID is rejected on a real open-to-closed transition; a client principal's closure fields are rejected; a valid MSP backfilled close with entered_at <= closed_at <= now still works. Also rejected (400, nothing persisted): closed_at/closed_by on an open-to-open update and on a closed-to-closed update, closed_at earlier than entered_at, and closed_at in the future.",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Unit: ticketUpdateSchema/ticketUserEditableFieldsSchema rejects master_ticket_id, closed_by, closed_at, source, ticket_origin, email_metadata, assigned_team_id, escalation fields and attributes.watch_list changes, and accepts the payloads every current UI caller sends (title, description attributes, client/contact/location change, status, priority, assignee, due date).",
+    "implemented": true,
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration: legacy updateTicket server action denies an out-of-scope ticket for a bundle-narrowed internal user, leaves attributes.watch_list and ticket_watchers unchanged when attributes is supplied by an in-scope user, and rejects a client principal. Serialization with a concurrent scope change and use of the locked primitive are covered by T021; forged server-owned fields by T022.",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration: updateTicketWithCache and each bulk wrapper (moveTicketsToBoard, bulkAssignTickets, bulkUpdateTicketDueDate, bulkUpdateTicketStatus, bulkUpdateTicketPriority) deny out-of-scope tickets per ticket and report per-ticket failure without touching the row; in-scope tickets in the same batch succeed. Also asserts that attributes.watch_list and ticket_watchers are unchanged by updateTicketWithCache, the bulk wrappers and TicketService.update (watch_list preserved or rejected, TicketWatcherService the only writer). Note: per-ticket out-of-scope denial may already pass on main because updateTicketInTransaction has an unlocked check; the failing-without-fix proofs for this path are T019 and T020.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F016",
+      "F012"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Server-action test: addTicket rejects a client-portal principal holding ticket:create before parsing FormData and writes no ticket; an internal user narrowed by bundle cannot create into an out-of-scope client or board.",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F017",
+      "F019"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: getTicketImportReferenceData and importTickets reject a client principal (default client role) before any query or insert, returning no clients, contacts or internal users and creating no ticket; an internal importer referencing an out-of-scope client/contact/board is rejected before row resolution; an in-scope import still works and stays silent.",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F008",
+      "F019"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "DB integration: listTelephonyLinkableTickets for a user with bundle- or relationship-limited ticket read returns only tickets within kernel read scope (fixtures include a ticket hidden by bundle, one hidden by relationship scope and one hidden by contact-visibility), rejects an unreadable call record and a client principal; an unrestricted internal user still sees open tickets of the call's client.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F019"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB integration: linkTelephonyCallToTicket denies a user lacking the interaction mutation permission, denies a caller who cannot read the call record (call record authorization, even when the ticket is visible and update-permitted), denies a same-client ticket hidden by the user's bundle (canResolve false or true), is atomic with the interactions/telephony_call_records updates, and still links a visible ticket for an authorized user. Also rejects a client-portal principal before any read or write (no interaction or call-record change), even when that principal holds ticket:update and interaction permissions.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F019"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "DB integration (two connections): duplicateTicketBatch where a contact is moved to another client after preflight and before a later copy: that copy fails, no ticket is inserted, and no ticket-created notification targets the moved contact. Also direct TicketModel create with a contact from another client is rejected.",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Integration: document attach (POST /api/v1/documents) for ticket, project task and asset with a principal whose read bundle scope includes the target but whose update scope excludes it returns 403 before any URL fetch or storage write and creates no document or association; a principal with both scopes succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "DB integration: canWriteTicket/canWriteAttachmentTicket returns false for an internal user whose update rule matches but whose read rule denies, and comment-attachment upload for that user creates no ticket_comment_attachments draft; canReadTicket and the client-principal visibility branch are unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "REST parity: TicketService.delete and ApiTicketController update/status/assignment routes deny out-of-scope tickets with the concealed 404/403 shape already used today, and the existing ticketAuthorizationParity contract test is extended to include the new primitive for every mutation route.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F009",
+      "F016"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Regression: trusted callers still work. autoCloseTicketsHandler (system admission), co-managed shared ticket edit, and ordinary in-scope MSP update/delete/duplicate flows pass with the locked primitive and strict schema; no deadlock when two bulk updates touch overlapping tickets in opposite order.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F013",
+      "F016",
+      "F018"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Contract/doc test: the authorization-context builder is a single export used by the touched modules, the MSP-guard helper is reused by import/telephony/addTicket (no inline duplicates), and the authorization contract README section exists next to ticketRecordAuthorization.ts.",
+    "implemented": true,
+    "featureIds": [
+      "F018",
+      "F019",
+      "F020"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "DB integration (two connections): updateTicketWithCache and one bulk wrapper (bulkUpdateTicketStatus or moveTicketsToBoard) while a second connection concurrently changes the authorization state that decides the ticket's scope (ticket client/board moved out of scope, bundle assignment or rule, role or team membership) between the authorization check and the write: the update fails and the row is unchanged, per ticket for the bulk wrapper while other in-scope tickets in the batch still succeed. Must assert the ticket row is selected FOR UPDATE on every update (not only when attributes are updated or in collaboration mode). Fails on current main, which checks on an unlocked read.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F016"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "DB integration: for a user whose bundle grants ticket update on a ticket but whose read rule denies it, updateTicketWithCache and each bulk wrapper (moveTicketsToBoard, bulkAssignTickets, bulkUpdateTicketDueDate, bulkUpdateTicketStatus, bulkUpdateTicketPriority) fail with the concealed denial and leave the row untouched; the same user succeeds once read is granted. Fails on current main because the cached core checks only update. System admission (AUTO_CLOSE_TICKET_AUTHORIZATION) and co-managed collaboration edits are unaffected.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F016"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "DB integration (two connections) plus call assertion: legacy updateTicket server action runs through the locked primitive (ticket row selected FOR UPDATE, authorization evaluated against the locked row, the row reused by the write) and, when the ticket is concurrently moved out of the caller's scope between the pre-check and the write, the update fails and the row is unchanged. Fails on current main where legacy updateTicket makes no record decision at all.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F016"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "DB integration behavioral test of server-owned field rejection: send master_ticket_id, closed_by, closed_at (with status_id omitted, so no status transition), source, ticket_origin, email_metadata, assigned_team_id, escalated/escalation_* and attributes.watch_list through legacy updateTicket, updateTicketWithCache, each bulk wrapper and TicketService.update (REST PUT /api/v1/tickets/{id}); each is rejected or stripped per the chosen policy and none of these columns changes in the database (read back the row and ticket_watchers). Asserts all update paths share the same strict allowlist schema (no path parses with an unstrict or different schema). Fails on current main where closed_by/closed_at persist when status_id is omitted through both updateTicket and updateTicketInTransaction.",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F009",
+      "F012",
+      "F011"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "DB integration (two connections): REST TicketService team assign and remove (the routes using assignTeamToTicketCore/removeTeamFromTicketCore) against a ticket concurrently moved out of the caller's scope between authorization and write: the request is denied (concealed shape) and assigned_team_id is unchanged; asserts the ticket row is locked FOR UPDATE and the locked row is passed into the core rather than re-read. Fails without the locked primitive on the REST path.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F016"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "DB integration: the locked mutation primitive's delete variant preserves the ticket:delete RBAC check (a user with ticket:update and in-scope read/update but without ticket:delete is denied, and an in-scope user with ticket:delete succeeds) for performTicketDelete, deleteTicket(s) and TicketService.delete. Concealment is preserved across the server-action delete and update paths (performTicketDelete, updateTicket, updateTicketWithCache): client principals and conceal:'all' callers get not-found, internal callers get permission-denied, with identical shapes to the pre-change read wrappers; authorizeTicketRecordAccess(Concealed) read-only callers are unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F006",
+      "F012",
+      "F011"
+    ]
+  }
+]

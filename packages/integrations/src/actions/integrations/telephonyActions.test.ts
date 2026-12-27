@@ -346,6 +346,20 @@ vi.mock('@alga-psa/ee-yeastar/lib', () => ({
 
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: hoisted.authorizeTicketMock,
+  isActiveInternalMspPrincipal: (user: { user_type: string }) => user.user_type === 'internal',
+  authorizeTicketRecordMutation: async (input: { ticketId: string; tenant: string }) => {
+    const query = hoisted.knexMock('tickets').where({ ticket_id: input.ticketId, tenant: input.tenant });
+    const scope = await resolveNarrowedReadScope(hoisted.knexMock, { resourceType: 'ticket' } as any);
+    if (scope) (applyReadScope as any)(query);
+    const ticket = await query.first();
+    if (!ticket) throw new Error('Ticket not found');
+    return ticket;
+  },
+}));
+
+vi.mock('@alga-psa/authorization/ticketReadAuthorization', () => ({
+  createTicketReadScope: vi.fn(),
+  narrowTicketQueryToReadable: vi.fn(),
 }));
 
 vi.mock('../../lib/telephonyAvailability', () => ({

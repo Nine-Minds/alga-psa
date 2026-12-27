@@ -1100,22 +1100,21 @@ function normalizeRuleIdList(value: unknown): string[] | undefined {
 }
 
 /** Shared assignment targeting for both retained-lock commands and composable snapshots. */
-function assignedBundlesForSubjectQuery(
-  knex: Knex | Knex.Transaction,
+function targetAssignmentsToSubject(
+  assignments: Knex.QueryBuilder,
   subject: Pick<AuthorizationSubject, 'tenant' | 'userId' | 'apiKeyId'>,
   memberships: { roleIds: string[] | Knex.QueryBuilder; teamIds: string[] | Knex.QueryBuilder },
 ): Knex.QueryBuilder {
-  return publishedAssignmentsQuery(knex, subject.tenant)
-    .where(function () {
-      this.where({ 'a.target_type': 'user', 'a.target_id': subject.userId })
-        .orWhere(function () {
-          this.where('a.target_type', 'role').whereIn('a.target_id', memberships.roleIds);
-        })
-        .orWhere(function () {
-          this.where('a.target_type', 'team').whereIn('a.target_id', memberships.teamIds);
-        });
-      if (subject.apiKeyId) this.orWhere({ 'a.target_type': 'api_key', 'a.target_id': subject.apiKeyId });
-    });
+  return assignments.where(function () {
+    this.where({ 'a.target_type': 'user', 'a.target_id': subject.userId })
+      .orWhere(function () {
+        this.where('a.target_type', 'role').whereIn('a.target_id', memberships.roleIds);
+      })
+      .orWhere(function () {
+        this.where('a.target_type', 'team').whereIn('a.target_id', memberships.teamIds);
+      });
+    if (subject.apiKeyId) this.orWhere({ 'a.target_type': 'api_key', 'a.target_id': subject.apiKeyId });
+  });
 }
 
 /** lock retains existing memberships, assignments, bundles and rules through a command transaction. */
@@ -1165,7 +1164,7 @@ export async function resolveBundleNarrowingRulesForEvaluation(
       ]);
 
   const scopedDb = tenantDb(knex, tenant);
-  const assignedBundlesQuery = assignedBundlesForSubjectQuery(knex, input.subject, { roleIds, teamIds })
+  const assignedBundlesQuery = targetAssignmentsToSubject(publishedAssignmentsQuery(knex, tenant), input.subject, { roleIds, teamIds })
     .select<Array<{ bundle_id: string; revision_id: string }>>('a.bundle_id', 'b.published_revision_id as revision_id');
   if (options.lock) assignedBundlesQuery.forShare();
   const assignments = await assignedBundlesQuery;
@@ -1252,7 +1251,9 @@ export interface AuthorizationEvaluationSnapshot {
 export function authorizationEvaluationSnapshotQuery(
   knex: Knex | Knex.Transaction,
   subject: Pick<AuthorizationSubject, 'tenant' | 'userId' | 'apiKeyId'>,
+  options: { lock?: boolean } = {},
 ): Knex.QueryBuilder {
+  if (options.lock && !knex.isTransaction) throw new Error('Authorization locks require a transaction');
   const { tenant, userId } = subject;
   if (!tenant || !userId) throw new Error('Authorization requires tenant and user identity');
   const db = tenantDb(knex, tenant);
@@ -1261,10 +1262,30 @@ export function authorizationEvaluationSnapshotQuery(
   const managed = db.table('users').where({ reports_to: userId }).select('user_id');
   const portfolio = db.table('user_client_portfolios').where({ user_id: userId }).orderBy('client_id', 'asc').select('client_id');
 
-  const assignments = assignedBundlesForSubjectQuery(knex, subject, {
+  const memberships = {
     roleIds: knex.select('role_id').from('evaluation_roles'),
     teamIds: knex.select('team_id').from('evaluation_teams'),
-  }).select('b.published_revision_id');
+  };
+  const snapshot = knex.queryBuilder()
+    .with('evaluation_roles', roles)
+    .with('evaluation_teams', teams);
+  // Lock each assignment before joining it to a bundle. If its bundle ID or
+  // status changed while we waited, the following CTE sees the committed row.
+  // A locking join could drop the changed row when PostgreSQL rechecks the join.
+  const assignments = options.lock
+    ? knex.select('published_revision_id').from('evaluation_bundles')
+      .where('status', 'active').whereNotNull('published_revision_id')
+    : targetAssignmentsToSubject(publishedAssignmentsQuery(knex, tenant), subject, memberships)
+      .select('b.published_revision_id');
+
+  if (options.lock) {
+    snapshot.with('evaluation_assignments', targetAssignmentsToSubject(
+      db.table('authorization_bundle_assignments as a'), subject, memberships,
+    ).orderBy('a.assignment_id').forShare().select('a.bundle_id', 'a.status'));
+    snapshot.with('evaluation_bundles', db.table('authorization_bundles as b')
+      .whereIn('b.bundle_id', knex.select('bundle_id').from('evaluation_assignments').where('status', 'active'))
+      .orderBy('b.bundle_id').forShare().select('b.published_revision_id', 'b.status'));
+  }
 
   const rules = db.table('authorization_bundle_rules as r');
   db.tenantJoin(rules, 'authorization_bundle_revisions as v', 'v.revision_id', 'r.revision_id');
@@ -1274,13 +1295,18 @@ export function authorizationEvaluationSnapshotQuery(
       'r.rule_id', 'r.resource_type', 'r.action', 'r.template_key', 'r.constraint_key', 'r.config',
       'r.bundle_id', 'r.revision_id', 'v.baseline'
     );
+  if (options.lock) {
+    roles.orderBy('role_id').forShare();
+    teams.orderBy('team_id').forShare();
+    managed.orderBy('user_id').forShare();
+    portfolio.forShare();
+    rules.orderBy('r.rule_id').forShare();
+  }
+
   const aggregate = (query: Knex.QueryBuilder, value: string) =>
     knex.select(knex.raw("coalesce(jsonb_agg(??), '[]'::jsonb)", [value])).from(query.as('facts'));
 
-  return knex.queryBuilder()
-    .with('evaluation_roles', roles)
-    .with('evaluation_teams', teams)
-    .select(knex.raw(`jsonb_build_object(
+  return snapshot.select(knex.raw(`jsonb_build_object(
       'roleIds', (?), 'teamIds', (?), 'managedUserIds', (?), 'portfolioClientIds', (?), 'rules', (?)
     )`, [
       aggregate(knex.select('role_id').from('evaluation_roles'), 'role_id'),
@@ -1294,8 +1320,9 @@ export function authorizationEvaluationSnapshotQuery(
 export async function loadAuthorizationEvaluationSnapshot(
   knex: Knex | Knex.Transaction,
   subject: Pick<AuthorizationSubject, 'tenant' | 'userId' | 'apiKeyId'>,
+  options: { lock?: boolean } = {},
 ): Promise<AuthorizationEvaluationSnapshot> {
-  const row = await knex.queryBuilder().select(authorizationEvaluationSnapshotQuery(knex, subject).as('snapshot')).first();
+  const row = await knex.queryBuilder().select(authorizationEvaluationSnapshotQuery(knex, subject, options).as('snapshot')).first();
   if (!row?.snapshot) throw new Error('Authorization context unavailable');
   return row.snapshot as AuthorizationEvaluationSnapshot;
 }

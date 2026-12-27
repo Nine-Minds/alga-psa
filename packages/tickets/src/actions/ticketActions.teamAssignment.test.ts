@@ -122,7 +122,13 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   },
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, action: string) => `${resource}:${action}` !== state.deniedPermission }));
-vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn(), assertTicketUpdateAllowed: vi.fn() }));
+vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn() }));
+vi.mock('../lib/ticketRecordAuthorization', async (original) => ({
+  ...await original<typeof import('../lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordMutation: async ({ trx, ticketId }: any) =>
+    trx('tickets').where({ ticket_id: ticketId }).forUpdate().first(),
+  authorizeTicketRecordCandidate: vi.fn(),
+}));
 vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/ticketFieldReferences')>(),
   findPriorityBoardTypeProblem: async () => null, findTicketUpdatePriorityBoardTypeProblem: async () => null,
@@ -160,6 +166,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
+import { assignTeamToTicket } from './teamAssignmentActions';
 import { addTicket, updateTicket } from './ticketActions';
 import { ticketInboundActions } from './inboundActions';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
@@ -205,31 +212,23 @@ describe('ordinary team assignment with real close rules', () => {
     state.rows.board_close_rules = [{ board_id: board, is_enabled: true, required_fields: ['assigned_to'] }];
   });
 
-  it.each(['omitted', 'null', 'explicit', 'existing'])('closes with the resolved principal (%s)', async assignment => {
-    if (assignment === 'existing') state.rows.tickets[0].assigned_to = explicit;
-    const expectedPrincipal = ['explicit', 'existing'].includes(assignment) ? explicit : lead;
-    expect(await update('ordinary', {
-      status_id: closedStatus,
-      assigned_team_id: teamId,
-      ...(assignment === 'null' ? { assigned_to: null } : {}),
-      ...(assignment === 'explicit' ? { assigned_to: explicit } : {}),
-    })).toBe('success');
+  it.each([null, explicit])('closes with the existing team principal (%s)', async assigned_to => {
+    state.rows.tickets[0].assigned_to = assigned_to;
+    const expectedPrincipal = assigned_to ?? lead;
+    await expect(assignTeamToTicket(ticketId, teamId)).resolves.toBeUndefined();
+    expect(await update('ordinary', { status_id: closedStatus })).toBe('success');
     expect(state.rows.tickets[0]).toMatchObject({
       status_id: closedStatus, is_closed: true, assigned_to: expectedPrincipal, assigned_team_id: teamId,
     });
-    expect(state.rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual(
-      (expectedPrincipal === lead ? [member, otherMember] : [lead, member, otherMember]).sort(),
-    );
     expect(state.rows.ticket_resources.every(row => row.assigned_to === expectedPrincipal && row.role === 'team_member')).toBe(true);
     expect(state.events.filter(event => event.eventType === 'TICKET_CLOSED')).toHaveLength(1);
   });
 
-  it('rolls back the resolved team and resources when another close rule fails', async () => {
-    state.rows.board_close_rules[0].required_fields.push('category_id');
+  it('refuses a generic patch to the team and status before writing either', async () => {
     const before = structuredClone(state.rows.tickets);
     expect(await update('ordinary', { status_id: closedStatus, assigned_team_id: teamId, assigned_to: null }))
-      .toMatchObject({ actionError: 'Ticket cannot be closed: Required fields are missing: Category' });
-    expect(state.writes).toContain('ticket_resources');
+      .toMatchObject({ messageKey: 'common:errors.validation.invalidValue' });
+    expect(state.writes).toEqual([]);
     expect(state.rows.tickets).toEqual(before);
     expect(state.rows.ticket_resources).toEqual([]);
     expect(state.events).toEqual([]);
@@ -237,7 +236,7 @@ describe('ordinary team assignment with real close rules', () => {
   });
 
   it('refuses closing when the same write drops the principal and team', async () => {
-    await update('ordinary', { assigned_team_id: teamId });
+    await assignTeamToTicket(ticketId, teamId);
     const before = structuredClone(state.rows.tickets);
     const resourcesBefore = structuredClone(state.rows.ticket_resources);
     state.events = [];
@@ -280,7 +279,7 @@ describe('default drawer close status-event suppression', () => {
   });
 });
 
-describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
+describe.each(['inbound'])('%s team updates through the core', surface => {
   it('locks the ticket snapshot before clearing its principal and team', async () => {
     state.rows.ticket_bundle_settings = [];
     Object.assign(state.rows.tickets[0], { assigned_to: lead, assigned_team_id: teamId });
@@ -372,22 +371,17 @@ describe.each(['ordinary', 'inbound'])('%s team updates through the core', surfa
 
 describe('ordinary assignment publication after commit', () => {
   it.each([
-    { previous: null, supplied: undefined, principal: lead },
-    { previous: explicit, supplied: undefined, principal: explicit },
-    { previous: nonmember, supplied: explicit, principal: explicit },
-  ])('immediate consumers see final routing and resources ($previous -> $principal)', async ({ previous, supplied, principal }) => {
+    { previous: null, principal: lead },
+    { previous: explicit, principal: explicit },
+    { previous: nonmember, principal: nonmember },
+  ])('immediate consumers see final routing and resources ($previous -> $principal)', async ({ previous, principal }) => {
     Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_to: previous });
-    expect(await update('ordinary', {
-      assigned_team_id: teamId,
-      ...(supplied ? { assigned_to: supplied } : {}),
-    })).toBe('success');
+    await expect(assignTeamToTicket(ticketId, teamId)).resolves.toBeUndefined();
 
     expect(state.eventsBeforeCommit).toEqual([]);
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toEqual([
       expect.objectContaining({ payload: expect.objectContaining({
         ticketId, userId: principal, assignedByUserId: actor, assignedTeamId: teamId,
-        newAssigneeId: principal,
-        changes: previous === principal ? {} : { assigned_to: { old: previous, new: principal } },
       }) }),
     ]);
     expect(state.assignmentReads).toEqual([{
@@ -403,7 +397,7 @@ describe('ordinary assignment publication after commit', () => {
     state.failCommit = true;
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    await expect(update('ordinary')).rejects.toThrow('Commit failed');
+    await expect(assignTeamToTicket(ticketId, teamId)).rejects.toThrow('Commit failed');
     expect(state.beforeCommitRows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
     expect(state.beforeCommitRows.ticket_resources).toHaveLength(2);
     expect(state.rows).toEqual(before);
@@ -413,7 +407,7 @@ describe('ordinary assignment publication after commit', () => {
 
     // A later successful transaction must not flush the rolled-back event.
     state.failCommit = false;
-    expect(await update('ordinary')).toBe('success');
+    await expect(assignTeamToTicket(ticketId, teamId)).resolves.toBeUndefined();
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
     expect(state.assignmentReads).toHaveLength(1);
   });
@@ -425,7 +419,7 @@ describe('implicit bundle assignment refusal localization', () => {
     const expected = ticketMessages(locale).errors.action.bundledAssignmentLocked;
     expect(expected).toBeTruthy();
     if (locale !== 'en') expect(expected).not.toBe(ticketMessages('en').errors.action.bundledAssignmentLocked);
-    expect(await update('ordinary')).toEqual({
+    expect(await assignTeamToTicket(ticketId, teamId)).toEqual({
       messageKey: 'features/tickets:errors.action.bundledAssignmentLocked',
       actionError: expected,
     });

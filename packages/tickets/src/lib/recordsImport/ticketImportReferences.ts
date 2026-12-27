@@ -24,12 +24,14 @@ const MAX_MERGE_HOPS = 10;
  */
 async function settleClient(
   db: ReturnType<typeof tenantDb>, access: RowAccess, clientId: string,
+  authorizeClient: (clientId: string) => Promise<void>,
 ): Promise<ResolvedClient | null> {
   let client = await db.table('clients').where({ client_id: clientId })
     .first('client_id', 'client_name', 'is_inactive', 'merged_into_client_id');
   if (!client || !await access.scope.permits('client', client.client_id)) return null;
   const named = client.client_name as string;
   for (let hops = 0; client?.merged_into_client_id && hops < MAX_MERGE_HOPS; hops++) {
+    await authorizeClient(client.merged_into_client_id);
     client = await db.table('clients').where({ client_id: client.merged_into_client_id })
       .first('client_id', 'client_name', 'is_inactive', 'merged_into_client_id');
   }
@@ -47,9 +49,10 @@ async function settleClient(
 /** The row's client. A client the user cannot see and one that does not exist get the same answer. */
 export async function resolveTicketClient(
   { trx, tenant }: RecordsImportRowContext, access: RowAccess, row: TicketImportFileRow,
+  authorizeClient: (clientId: string) => Promise<void>,
 ): Promise<ResolvedClient> {
   const db = tenantDb(trx, tenant);
-  if (row.client_id) return await settleClient(db, access, row.client_id) ?? refuseRow();
+  if (row.client_id) return await settleClient(db, access, row.client_id, authorizeClient) ?? refuseRow();
 
   const name = row.new_client?.trim();
   if (!name) return failRow('clientMissing', 'Client is required');
@@ -57,13 +60,17 @@ export async function resolveTicketClient(
   const matches = await findClientsByName(db, name);
   const visible: ResolvedClient[] = [];
   for (const { client_id } of matches) {
-    const settled = await settleClient(db, access, client_id);
+    await authorizeClient(client_id);
+    const settled = await settleClient(db, access, client_id, authorizeClient);
     if (settled && !visible.some((other) => other.clientId === settled.clientId)) visible.push(settled);
   }
   if (visible.length > 1) failRow('clientAmbiguous', `Several clients are named ${name} with different capitals`, { name });
   if (visible.length === 1) return visible[0];
   if (matches.length > 0 || !await access.can('client', 'create')) refuseRow();
+  const clientId = randomUUID();
+  await authorizeClient(clientId);
   const created = await createClientWithDefaults(trx, tenant, {
+    client_id: clientId,
     client_name: name,
     client_type: row.new_client_type === 'individual' ? 'individual' : 'company',
     is_inactive: false,
@@ -79,7 +86,7 @@ export async function resolveTicketContact(
   if (row.contact_id) {
     const contact = await contacts().where({ contact_name_id: row.contact_id }).first('client_id');
     if (!contact || !await access.scope.permits('contact', row.contact_id)) refuseRow();
-    if (!contact.client_id || contact.client_id === clientId) return { contactId: row.contact_id, warnings: [] };
+    if (contact.client_id === clientId) return { contactId: row.contact_id, warnings: [] };
     return {
       contactId: undefined,
       warnings: [ticketMessage('import.contactCleared', 'The contact belongs to another client, so the ticket was imported without it.')],

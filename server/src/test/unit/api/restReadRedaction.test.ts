@@ -69,6 +69,22 @@ vi.mock('server/src/lib/authorization/kernel', () => ({
   })),
 }));
 
+vi.mock('../../../lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: async () => state.assetReadAllowed,
+}));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOriginal => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    authorizeTicketRecordMutation: async ({ ticketId }: { ticketId: string }) => {
+      const read = await authorizeResource({ record: { id: ticketId } });
+      if (!read.allowed || read.redactedFields.includes('tickets')) {
+        throw new actual.TicketRecordNotFoundError();
+      }
+    },
+  };
+});
+
 vi.mock('@/lib/db', () => ({
   runWithTenant: vi.fn(async (_tenant: string, callback: () => Promise<any>) => callback()),
   runWithApiKeyUser: vi.fn(async (_user: unknown, callback: () => Promise<any>) => callback()),
@@ -1230,7 +1246,7 @@ describe('remaining REST projection consumers', () => {
     state.tickets = [{ ticket_id: id, title: 'Visible title', description: 'Sensitive details', assigned_to: null }];
     state.decisions.set(id, { allowed: true, redactedFields: ['tickets.description'] });
     const controller = new ApiTicketController();
-    (controller as any).ticketService.update = vi.fn(async () => state.tickets[0]);
+    (controller as any).ticketService[method === 'updateStatus' ? 'updateStatus' : 'update'] = vi.fn(async () => state.tickets[0]);
     const makeRequest = () => {
       const req = request(`/api/v1/tickets/${id}/${method === 'updateStatus' ? 'status' : 'assignment'}`, { id }) as any;
       req.json = async () => method === 'updateStatus'
@@ -1334,17 +1350,15 @@ describe('assets / inventory lookup and document adapters', () => {
       state.decisions.set('p-1', decision);
       (tenantDb as any).mockReturnValueOnce(taskChain());
       await expect(
-        ENTITY_ADAPTERS.project_task.assertCanAttach({ context } as any, 't-1', {} as any)
+        ENTITY_ADAPTERS.project_task.assertCanAttach(context as any, 't-1', {} as any)
       ).rejects.toMatchObject({ statusCode: 404 });
     }
   });
 
   it('ticket attach adapter answers 404 for a suppressed ticket (gate only)', async () => {
     state.decisions.set('t-1', { allowed: true, redactedFields: ['tickets'] });
-    const { tenantDb } = await import('@alga-psa/db');
-    (tenantDb as any).mockReturnValueOnce({ table: () => ({ where: () => ({ first: async () => ({ ticket_id: 't-1' }) }) }) });
     await expect(
-      ENTITY_ADAPTERS.ticket.assertCanAttach({ context } as any, 't-1', {} as any)
+      ENTITY_ADAPTERS.ticket.assertCanAttach(context as any, 't-1', { isTransaction: true } as any)
     ).rejects.toMatchObject({ statusCode: 404 });
   });
 });

@@ -13,6 +13,14 @@ const operations = [
 ] as const;
 
 function expectTeamContract(body: any, description: string, method: string) {
+  if (method === 'put') {
+    expect(body.properties).not.toHaveProperty('assigned_team_id');
+    expect(body.properties).not.toHaveProperty('entered_at');
+    expect(description).toMatch(/team assignment endpoints/i);
+    expect(description).toMatch(/clearing assigned_to removes the team and additional agents/i);
+    return;
+  }
+
   const team = body.properties.assigned_team_id;
   expect(team).toMatchObject({ format: 'uuid' });
   expect(team.type === 'string' ? team.nullable : team.type).toEqual(
@@ -24,12 +32,6 @@ function expectTeamContract(body: any, description: string, method: string) {
     expect(text).toMatch(/preserv/i);
     expect(text).toMatch(/active.*members.*additional agents/i);
     expect(text).toMatch(/without a lead.*400/i);
-    if (method === 'put') {
-      expect(text).toMatch(/null(?: assigned_team_id)? clears the team while (?:keeping|retaining) the assignee and (?:additional agents|resources)/i);
-    }
-  }
-  if (method === 'put') {
-    expect(description).toMatch(/setting assigned_to to null without supplying a team also removes the team and all additional agents/i);
   }
 }
 

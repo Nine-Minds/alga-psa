@@ -1,3 +1,4 @@
+import { isActiveInternalMspPrincipal } from '@alga-psa/authorization/ticketRecordAuthorization';
 /**
  * Applies a staged records import: the part of `migration_apply` for jobs with a `records_import` profile.
  *
@@ -69,7 +70,7 @@ async function authorize(
   { resource, importAction = 'create' }: RecordsImportDefinition,
 ): Promise<{ user: IUserWithRoles } | { refused: RecordsImportFailureCode }> {
   const user = await getUserWithRoles(userId, tenant) as IUserWithRoles | null;
-  if (!user || user.is_inactive || user.user_type !== 'internal') return { refused: 'requester_unavailable' };
+  if (!user || !isActiveInternalMspPrincipal(user)) return { refused: 'requester_unavailable' };
   const subject = { ...user, tenant };
   for (const action of new Set([importAction, ...(profile.existing === 'update' ? ['update'] : [])])) {
     if (!await hasPermission(subject, resource, action, knex)) return { refused: 'permission_denied' };

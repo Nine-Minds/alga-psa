@@ -1,5 +1,6 @@
 'use server';
 
+import { isActiveInternalMspPrincipal } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { createMessageTranslator, withAuth } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
 import {
@@ -38,6 +39,9 @@ export const startRecordsImport = withAuth(async (
   { tenant },
   input: { recordType: string; fileId: string; fileName: string; existing: RecordsImportExisting; options?: Record<string, unknown> },
 ): Promise<{ migrationJobId: string } | Failure> => {
+  if (!isActiveInternalMspPrincipal(user)) {
+    return permissionError('Permission denied: Cannot import these records', 'common:recordsImport.errors.permission');
+  }
   const { knex } = await createTenantKnex();
   return answer(() => createRecordsImport(knex, tenant, user, input));
 });

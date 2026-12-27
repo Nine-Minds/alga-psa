@@ -1,5 +1,5 @@
 /** Capability passed only by trusted server code; it cannot be recreated from action JSON. */
-export const AUTO_CLOSE_TICKET_AUTHORIZATION: unique symbol = Symbol('auto-close-ticket-authorization');
+export { AUTO_CLOSE_TICKET_AUTHORIZATION } from '@alga-psa/authorization/ticketRecordAuthorization';
 
 /** Reject option payloads that are not on the wrapper's runtime allowlist. */
 export function assertAllowedTicketUpdateOptions(

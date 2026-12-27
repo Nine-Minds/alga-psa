@@ -1,5 +1,7 @@
 'use server';
 
+import { authorizeTicketRecordMutation, isActiveInternalMspPrincipal } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import { callClient, loadMergedClients, type MergedClients } from '@alga-psa/shared/lib/callClients';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -121,8 +123,8 @@ export interface CreateTelephonyCallIntentResult {
   intentId?: string;
 }
 
-async function canManageTelephony(user: unknown): Promise<boolean> {
-  return hasPermission(user as any, 'system_settings', 'update');
+async function canManageTelephony(user: unknown, conn?: Parameters<typeof hasPermission>[3]): Promise<boolean> {
+  return hasPermission(user as any, 'system_settings', 'update', conn);
 }
 
 function isClientPortalUser(user: any): boolean {
@@ -1492,6 +1494,9 @@ export const listTelephonyLinkableTickets = withAuth(async (
   { tenant },
   input: { callRecordId: string },
 ): Promise<{ success: boolean; error?: string; tickets: TelephonyLinkableTicket[] }> => {
+  if (!isActiveInternalMspPrincipal(user)) {
+    return { success: false, error: 'Permission denied: operation not available in client portal', tickets: [] };
+  }
   const availability = await getTelephonyAvailability({ tenantId: tenant });
   if (availability.enabled === false) {
     return { success: false, error: availability.message, tickets: [] };
@@ -1514,13 +1519,13 @@ export const listTelephonyLinkableTickets = withAuth(async (
   const party = await currentCallParty(db, record);
   if (!party) return { success: false, error: CALL_PARTY_MISMATCH, tickets: [] };
 
-  const query = db.table('tickets as t');
+  const query = db.table('tickets as t').where('t.client_id', party.clientId);
   if (typeof access.ticket === 'function') access.ticket(query, 't');
   db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
+  query.andWhere((builder) => builder.where('s.is_closed', false).orWhereNull('s.is_closed'));
+  await narrowTicketQueryToReadable(knex, await createTicketReadScope(knex, tenant, user), query);
 
   const rows = await query
-    .where('t.client_id', party.clientId)
-    .andWhere((builder: any) => builder.where('s.is_closed', false).orWhereNull('s.is_closed'))
     .select('t.ticket_id', 't.ticket_number', 't.title', 's.name as status_name')
     .orderBy('t.entered_at', 'desc')
     .limit(50);
@@ -1541,6 +1546,9 @@ export const linkTelephonyCallToTicket = withAuth(async (
   { tenant },
   input: { callRecordId: string; ticketId: string },
 ): Promise<{ success: boolean; error?: string }> => {
+  if (!isActiveInternalMspPrincipal(user)) {
+    return { success: false, error: 'Permission denied: operation not available in client portal' };
+  }
   const availability = await getTelephonyAvailability({ tenantId: tenant });
   if (availability.enabled === false) {
     return { success: false, error: availability.message };
@@ -1554,8 +1562,9 @@ export const linkTelephonyCallToTicket = withAuth(async (
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, tenant);
     const access = await callAccess(trx, tenant, user);
-    const updateTicket = await access.permission('ticket', 'update');
-    if (!access.ticket || !updateTicket) return { success: false, error: 'Permission denied: Cannot update ticket' };
+    if (!access.ticket || !(await canManageTelephony(user, trx) || await hasPermission(user, 'interaction', 'create', trx))) {
+      return { success: false, error: 'Permission denied: Cannot resolve call' };
+    }
     const record = await access.call(input.callRecordId, true);
 
     if (!record || record.ticket_id) {
@@ -1565,20 +1574,30 @@ export const linkTelephonyCallToTicket = withAuth(async (
       return { success: false, error: 'Resolve this call to a contact or client before linking it to a ticket.' };
     }
 
+    let ticket;
+    try {
+      ticket = await authorizeTicketRecordMutation({
+        trx, tenant, ticketId: input.ticketId, principal: { user }, action: 'update', requireUpdatePermission: true,
+      });
+    } catch (error) {
+      if (error instanceof Error && (error.message === 'Ticket not found' || error.message.startsWith('Permission denied'))) {
+        return { success: false, error: 'Permission denied: Cannot update ticket' };
+      }
+      throw error;
+    }
+
+    const lockedAccess = await callAccess(trx, tenant, user);
+    if (!await lockedAccess.call(input.callRecordId)) return { success: false, error: 'Call not found.' };
+    if (!(await canManageTelephony(user, trx) || await hasPermission(user, 'interaction', 'create', trx))) {
+      return { success: false, error: 'Permission denied: Cannot resolve call' };
+    }
+
+    await db.table('interactions').where({ interaction_id: record.interaction_id }).forUpdate().first('interaction_id');
     const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
     const party = await currentCallParty(db, record);
     if (!party) return { success: false, error: CALL_PARTY_MISMATCH };
     if (party.interactionTicketId) return { success: false, error: CALL_ALREADY_LINKED };
-
-    // The picker cannot offer another client's ticket, but this action is
-    // callable directly — re-check the boundary here or a crafted ticketId
-    // cross-links the call onto a ticket the caller's client never owned.
-    const target = db.table('tickets').where({ ticket_id: input.ticketId });
-    if (typeof access.ticket === 'function') access.ticket(target, 'tickets');
-    if (typeof updateTicket === 'function') updateTicket(target, 'tickets');
-    const ticket = await target.forUpdate().first('client_id');
-
-    if (!ticket || ticket.client_id !== party.clientId) {
+    if (ticket.client_id !== party.clientId) {
       return { success: false, error: 'That ticket does not belong to the client this call is attributed to.' };
     }
 

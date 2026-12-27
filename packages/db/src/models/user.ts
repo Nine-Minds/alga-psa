@@ -615,8 +615,10 @@ const User = {
 
   getUserRolesWithPermissions: async (
     knexOrTrx: Knex | Knex.Transaction,
-    user_id: string
+    user_id: string,
+    { lock = false }: { lock?: boolean } = {},
   ): Promise<IRoleWithPermissions[]> => {
+    if (lock && !knexOrTrx.isTransaction) throw new Error('RBAC locks require a transaction');
     const tenant = await requireTenantId(knexOrTrx);
     try {
       const db = tenantDb(knexOrTrx, tenant);
@@ -626,8 +628,10 @@ const User = {
       const query = db.table<IRole>('roles')
         .where('user_roles.user_id', user_id);
       db.tenantJoin(query, 'user_roles', 'roles.role_id', 'user_roles.role_id');
-      db.tenantJoin(query, 'role_permissions', 'roles.role_id', 'role_permissions.role_id', { type: 'left' });
-      db.tenantJoin(query, 'permissions', 'role_permissions.permission_id', 'permissions.permission_id', { type: 'left' });
+      db.tenantJoin(query, 'role_permissions', 'roles.role_id', 'role_permissions.role_id', { type: lock ? 'inner' : 'left' });
+      db.tenantJoin(query, 'permissions', 'role_permissions.permission_id', 'permissions.permission_id', { type: lock ? 'inner' : 'left' });
+
+      if (lock) query.orderBy(['roles.role_id', 'permissions.permission_id']).forShare();
 
       const rows: RoleWithPermissionRow[] = await query.select([
         'roles.role_id',

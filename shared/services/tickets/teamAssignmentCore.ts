@@ -1,3 +1,4 @@
+import { assertImplicitTeamAssignmentUnlocked } from '../../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
@@ -50,15 +51,21 @@ export async function assignTeamToTicketCore(
   tenant: string,
   actorUserId: string | null,
   ticketId: string,
-  teamId: string
+  teamId: string,
+  options: {
+    lockedTicket?: { ticket_id: string; assigned_to?: string | null; master_ticket_id?: string | null };
+    authorizeAssignee?: (assigneeId: string) => Promise<void>;
+  } = {},
 ): Promise<string> {
-  const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+  const ticket = options.lockedTicket ?? await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
     .first();
 
   if (!ticket) {
     throw new TeamAssignmentError('ticket_not_found');
   }
+
+  if (options.lockedTicket) await assertImplicitTeamAssignmentUnlocked(trx, tenant, options.lockedTicket, teamId);
 
   const team = await tenantScopedTable(trx, 'teams', tenant)
     .where({ team_id: teamId })
@@ -86,6 +93,8 @@ export async function assignTeamToTicketCore(
   // assigned_to is guaranteed non-null: either the ticket already has one,
   // or we fall back to team.manager_id (validated above).
   const resolvedAssignedTo: string = (ticket.assigned_to as string | null) || team.manager_id;
+
+  if (!ticket.assigned_to) await options.authorizeAssignee?.(resolvedAssignedTo);
 
   const memberIds = teamMembers
     .map((member: { user_id: string }) => member.user_id)
@@ -148,9 +157,10 @@ export async function removeTeamFromTicketCore(
   tenant: string,
   actorUserId: string | null,
   ticketId: string,
-  options: RemoveTeamFromTicketOptions
+  options: RemoveTeamFromTicketOptions,
+  lockedTicket?: { ticket_id: string; assigned_to?: string | null },
 ): Promise<void> {
-  const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+  const ticket = lockedTicket ?? await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
     .first();
 

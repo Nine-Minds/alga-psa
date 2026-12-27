@@ -6,6 +6,11 @@ import {
   VISIBILITY_GROUP_MISSING_ERROR,
 } from './visibility';
 
+function retainVisibilityLock<Query extends Knex.QueryBuilder>(query: Query, lock: boolean): Query {
+  if (lock) query.forShare();
+  return query;
+}
+
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
   table: string,
@@ -27,13 +32,14 @@ function tenantScopedTable<Row extends object = Record<string, unknown>>(
 async function resolveVisibleBoardIds(
   trx: Knex.Transaction,
   tenant: string,
-  groupBoardIds: string[] | null
+  groupBoardIds: string[] | null,
+  lock: boolean
 ): Promise<string[] | null> {
-  const boards = await tenantScopedTable<{ board_id: string; client_portal_visible: boolean | null }>(
+  const boards = await retainVisibilityLock(tenantScopedTable<{ board_id: string; client_portal_visible: boolean | null }>(
     trx,
     'boards',
     tenant
-  ).select('board_id', 'client_portal_visible');
+  ).select('board_id', 'client_portal_visible'), lock);
 
   const visible = boards.filter((board) => board.client_portal_visible !== false);
   if (visible.length === boards.length) {
@@ -60,9 +66,10 @@ async function resolveGrantedTicketProfiles(
   trx: Knex.Transaction,
   tenant: string,
   contactId: string,
-  clientId: string
+  clientId: string,
+  lock: boolean
 ): Promise<{ grantedTicketProfileIds: string[]; defaultBillingProfileId: string | null }> {
-  const profiles = await tenantScopedTable<{
+  const profiles = await retainVisibilityLock(tenantScopedTable<{
     billing_profile_id: string;
     is_default: boolean;
     client_id: string;
@@ -72,13 +79,13 @@ async function resolveGrantedTicketProfiles(
     tenant
   )
     .where({ client_id: clientId })
-    .select('billing_profile_id', 'is_default');
+    .select('billing_profile_id', 'is_default'), lock);
 
   const ownedProfileIds = new Set(profiles.map((profile) => profile.billing_profile_id));
   const defaultBillingProfileId =
     profiles.find((profile) => profile.is_default)?.billing_profile_id ?? null;
 
-  const grants = await tenantScopedTable<{
+  const grants = await retainVisibilityLock(tenantScopedTable<{
     billing_profile_id: string;
     contact_name_id: string;
     can_view_profile_tickets: boolean;
@@ -88,7 +95,7 @@ async function resolveGrantedTicketProfiles(
     tenant
   )
     .where({ contact_name_id: contactId, can_view_profile_tickets: true })
-    .select('billing_profile_id');
+    .select('billing_profile_id'), lock);
 
   return {
     grantedTicketProfileIds: grants
@@ -111,7 +118,8 @@ async function resolveGrantedTicketProfiles(
 async function resolveSharedWorkspaceTicketIds(
   trx: Knex.Transaction,
   tenant: string,
-  contactIds: string[]
+  contactIds: string[],
+  lock: boolean
 ): Promise<string[]> {
   if (contactIds.length === 0) return [];
   const db = tenantDb(trx, tenant);
@@ -120,19 +128,20 @@ async function resolveSharedWorkspaceTicketIds(
   query = db.tenantJoin(query, 'asset_groups as g', 'g.group_id', 'm.group_id');
   query = db.tenantJoin(query, 'asset_group_contacts as gc', 'gc.group_id', 'g.group_id');
 
-  const rows: Array<{ entity_id: string }> = await query
+  const rows: Array<{ entity_id: string }> = await retainVisibilityLock(query
     .where({ 'aa.entity_type': 'ticket', 'g.kind': 'shared_workspace', 'gc.role': 'user' })
     .whereIn('gc.contact_name_id', contactIds)
-    .distinct('aa.entity_id');
+    .select('aa.entity_id'), lock);
 
-  return rows.map((row) => row.entity_id);
+  return [...new Set(rows.map((row) => row.entity_id))];
 }
 
 /** FR-E7: the assets that are members of a shared workspace one of `contactIds` uses. */
 async function resolveSharedWorkspaceAssetIds(
   trx: Knex.Transaction,
   tenant: string,
-  contactIds: string[]
+  contactIds: string[],
+  lock: boolean
 ): Promise<string[]> {
   if (contactIds.length === 0) return [];
   const db = tenantDb(trx, tenant);
@@ -140,12 +149,12 @@ async function resolveSharedWorkspaceAssetIds(
   query = db.tenantJoin(query, 'asset_groups as g', 'g.group_id', 'm.group_id');
   query = db.tenantJoin(query, 'asset_group_contacts as gc', 'gc.group_id', 'g.group_id');
 
-  const rows: Array<{ asset_id: string }> = await query
+  const rows: Array<{ asset_id: string }> = await retainVisibilityLock(query
     .where({ 'g.kind': 'shared_workspace', 'gc.role': 'user' })
     .whereIn('gc.contact_name_id', contactIds)
-    .distinct('m.asset_id');
+    .select('m.asset_id'), lock);
 
-  return rows.map((row) => row.asset_id);
+  return [...new Set(rows.map((row) => row.asset_id))];
 }
 
 /**
@@ -189,16 +198,16 @@ async function resolveVisibleContactIds(
   trx: Knex.Transaction,
   tenant: string,
   contactId: string,
-  clientId: string
+  clientId: string,
+  lock: boolean
 ): Promise<string[]> {
-  const edges = await tenantScopedTable<{
+  const edges = await retainVisibilityLock(tenantScopedTable<{
     contact_name_id: string;
     manager_contact_id: string | null;
     client_id: string | null;
   }>(trx, 'contacts', tenant)
     .where({ client_id: clientId })
-    .whereNotNull('manager_contact_id')
-    .select('contact_name_id', 'manager_contact_id');
+    .select('contact_name_id', 'manager_contact_id'), lock);
 
   return [contactId, ...collectReportContactIds(edges, contactId)];
 }
@@ -206,9 +215,11 @@ async function resolveVisibleContactIds(
 export async function getClientContactVisibilityContext(
   trx: Knex.Transaction,
   tenant: string,
-  contactId: string
+  contactId: string,
+  { lock = false }: { lock?: boolean } = {},
 ): Promise<ContactVisibilityContext> {
-  const contact = await tenantScopedTable<{
+  if (lock && !trx.isTransaction) throw new Error('Visibility locks require a transaction');
+  const contact = await retainVisibilityLock(tenantScopedTable<{
     contact_name_id: string;
     client_id: string | null;
     portal_visibility_group_id: string | null;
@@ -217,7 +228,7 @@ export async function getClientContactVisibilityContext(
     .where({
       contact_name_id: contactId
     })
-    .first('contact_name_id', 'client_id', 'portal_visibility_group_id', 'is_client_admin');
+    .first('contact_name_id', 'client_id', 'portal_visibility_group_id', 'is_client_admin'), lock);
 
   if (!contact || !contact.client_id) {
     throw new Error('Contact not associated with a client');
@@ -231,7 +242,7 @@ export async function getClientContactVisibilityContext(
       contactId,
       clientId: contact.client_id,
       visibilityGroupId: null,
-      visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, null),
+      visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, null, lock),
       // Client scope already sees every ticket of the client, so a profile
       // grant could only ever be a no-op here.
       grantedTicketProfileIds: [],
@@ -243,7 +254,7 @@ export async function getClientContactVisibilityContext(
     };
   }
 
-  const group = await tenantScopedTable<{
+  const group = await retainVisibilityLock(tenantScopedTable<{
     group_id: string;
     client_id: string;
     ticket_scope: 'client' | 'contact';
@@ -253,7 +264,7 @@ export async function getClientContactVisibilityContext(
     .where({
       group_id: contact.portal_visibility_group_id
     })
-    .first('group_id', 'client_id', 'ticket_scope', 'asset_scope', 'project_scope');
+    .first('group_id', 'client_id', 'ticket_scope', 'asset_scope', 'project_scope'), lock);
 
   if (!group) {
     throw new Error(VISIBILITY_GROUP_MISSING_ERROR);
@@ -275,7 +286,7 @@ export async function getClientContactVisibilityContext(
     throw new Error('Assigned visibility group has an invalid asset or project scope');
   }
 
-  const boardIds = await tenantDb(trx, tenant)
+  const boardRows = await retainVisibilityLock(tenantDb(trx, tenant)
     .tenantJoin(
       tenantScopedTable<{ board_id: string }>(
         trx,
@@ -289,8 +300,8 @@ export async function getClientContactVisibilityContext(
     .where({
       'cvgb.group_id': contact.portal_visibility_group_id
     })
-    .select('cvgb.board_id')
-    .then((rows: Array<{ board_id: string }>) => rows.map((row) => row.board_id));
+    .select('cvgb.board_id'), lock);
+  const boardIds = boardRows.map((row: { board_id: string }) => row.board_id);
 
   const effectiveTicketScope = contact.is_client_admin ? 'client' : group.ticket_scope;
   const effectiveAssetScope = contact.is_client_admin ? 'client' : assetScope;
@@ -300,7 +311,7 @@ export async function getClientContactVisibilityContext(
   // already sees every ticket of the client.
   const contactTicketGrants = effectiveTicketScope === 'contact'
     ? {
-        ...(await resolveGrantedTicketProfiles(trx, tenant, contactId, contact.client_id)),
+        ...(await resolveGrantedTicketProfiles(trx, tenant, contactId, contact.client_id, lock)),
         watchGrant: true,
       }
     : { grantedTicketProfileIds: [], defaultBillingProfileId: null };
@@ -309,7 +320,7 @@ export async function getClientContactVisibilityContext(
   const needsSubtree =
     effectiveTicketScope === 'contact' || effectiveAssetScope === 'contact' || effectiveProjectScope === 'contact';
   const visibleContactIds = needsSubtree
-    ? await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id)
+    ? await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id, lock)
     : undefined;
   const contactGrants = visibleContactIds ? { ...contactTicketGrants, visibleContactIds } : contactTicketGrants;
   // The shared-workspace grants (FR-E7 / FR-E7b) are resolved to id lists here
@@ -318,10 +329,10 @@ export async function getClientContactVisibilityContext(
   // Projects have no membership model, so no project ids are ever resolved.
   const workspaceGrants = {
     ...(effectiveTicketScope === 'contact'
-      ? { workspaceTicketIds: await resolveSharedWorkspaceTicketIds(trx, tenant, visibleContactIds ?? []) }
+      ? { workspaceTicketIds: await resolveSharedWorkspaceTicketIds(trx, tenant, visibleContactIds ?? [], lock) }
       : {}),
     ...(effectiveAssetScope === 'contact'
-      ? { workspaceAssetIds: await resolveSharedWorkspaceAssetIds(trx, tenant, visibleContactIds ?? []) }
+      ? { workspaceAssetIds: await resolveSharedWorkspaceAssetIds(trx, tenant, visibleContactIds ?? [], lock) }
       : {}),
   };
 
@@ -332,7 +343,7 @@ export async function getClientContactVisibilityContext(
     contactId,
     clientId: contact.client_id,
     visibilityGroupId: contact.portal_visibility_group_id,
-    visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, boardIds),
+    visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, boardIds, lock),
     assetScope,
     effectiveAssetScope,
     projectScope,

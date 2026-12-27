@@ -64,9 +64,10 @@ export async function applyBoardDefaultTeam(
   ticketId: string,
   teamId: string,
   boardId: string,
+  authorizeAssignee?: (assigneeId: string) => Promise<void>,
 ): Promise<void> {
   try {
-    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, teamId);
+    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, teamId, { authorizeAssignee });
   } catch (error) {
     const isStaleDefault =
       (error instanceof TeamAssignmentError && ['team_not_found', 'team_lead_missing'].includes(error.kind)) ||

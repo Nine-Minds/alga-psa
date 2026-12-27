@@ -1,7 +1,10 @@
+import { updateTicketSchema, updateTicketStatusSchema } from '../schemas/ticket';
+import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
+import type { z } from 'zod';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
-import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
+import { assertTicketCreateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
 import { addTicketLinkInTransaction, toProjectTaskActionError } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
@@ -29,7 +32,7 @@ import { applyCommentResponseState, publishResponseStateChange, resolveCommentAu
  * Business logic for ticket-related operations
  */
 
-import { reconcileCommentAttachments, canReadCommentAttachment, filterReadableCommentAttachments, canWriteAttachmentTicket, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
+import { reconcileCommentAttachments, canReadCommentAttachment, filterReadableCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import { Knex } from 'knex';
 import {
   BaseService, ServiceContext, ListResult, withTransaction, tenantDb, registerAfterCommit, withViaPrincipal, stampViaPrincipalRow, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
@@ -48,7 +51,7 @@ import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
 import { ITicket, ITicketWithDetails } from 'server/src/interfaces/ticket.interfaces';
 import type { IUserWithRoles as TicketServiceUser } from '@alga-psa/types';
-import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, authorizeTicketRecordCandidate, authorizeTicketRecordMutation, isActiveInternalMspPrincipal, TicketRecordReadDeniedError } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import { IDocument } from 'server/src/interfaces/document.interface';
 import { ITicketMaterial } from 'server/src/interfaces/material.interfaces';
 import { TICKET_ORIGINS, type IExternalEntityLink } from '@alga-psa/types';
@@ -90,7 +93,6 @@ import {
 } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import {
   TeamAssignmentError,
-  applyTicketTeamColumnChange,
   dropTicketTeamOnUnassignment,
   assignTeamToTicketCore,
   removeTeamFromTicketCore,
@@ -281,6 +283,9 @@ function resolveTicketNotificationSuppression(input: TicketNotificationSuppressi
 
 /** The team rule's refusals, as the API reports them: a missing lead is the caller's input, not a fault. */
 function mapTicketTeamAssignmentError(error: unknown): unknown {
+  if (error instanceof TicketBundleAssignmentLockedError) {
+    return new ValidationError('Validation failed', [{ path: ['assigned_to'], message: error.message }]);
+  }
   if (!(error instanceof TeamAssignmentError)) {
     return error;
   }
@@ -311,6 +316,9 @@ export function throwTicketModelCreateApiError(error: unknown): never {
 
   // R6: the create funnel refuses a priority or category that does not fit the board, naming the
   // field it refused, so the API answers 400 against that field.
+  if (error.message === 'Validation failed: Contact does not belong to the ticket client') {
+    throw new ValidationError('Validation failed', [{ path: ['contact_name_id'], message: error.message }]);
+  }
   if (isBoardFieldRuleError(error)) {
     throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
   }
@@ -404,7 +412,6 @@ function tenantScopedTable(
  */
 export interface UpdateTicketOptions {
   authorize?: (ticket: Record<string, any>, trx: Knex.Transaction) => Promise<void>;
-  honorSuppliedClosure?: boolean;
 }
 
 /** Historical timestamps require the same MSP permission as the owning API write. */
@@ -484,7 +491,7 @@ function resolveScheduledCommentPublication(
  * against the tenant's users or any UUID (including another tenant's) would be stored.
  */
 async function assertClosedByIsTenantUser(trx: Knex.Transaction, tenant: string, closedBy: string): Promise<void> {
-  const user = await tenantScopedTable(trx, 'users', tenant).where({ user_id: closedBy }).first('user_id');
+  const user = await tenantScopedTable(trx, 'users', tenant).where({ user_id: closedBy }).forShare().first('user_id');
   if (!user) {
     throw new ValidationError('Validation failed', [
       { path: ['closed_by'], message: 'closed_by must be a user in this tenant' },
@@ -528,6 +535,31 @@ export class TicketService extends BaseService<ITicket> {
       defaultSort: 'entered_at',
       defaultOrder: 'desc'
     });
+  }
+
+  private async authorizeLockedTicket(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    ticketId: string,
+    action: 'update' | 'delete',
+    proposed?: UpdateTicketData,
+  ) {
+    try {
+      return await authorizeTicketRecordMutation({
+        trx, tenant: context.tenant, ticketId, action, proposed,
+        principal: { user: subjectFromServiceContext(context) },
+        viaPrincipalUserId: context.viaPrincipalUserId,
+        requireUpdatePermission: true,
+      });
+    } catch (error) {
+      if (error instanceof TicketRecordReadDeniedError || (error instanceof Error && error.message === 'Ticket not found')) {
+        throw new NotFoundError('Ticket not found');
+      }
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        throw new ForbiddenError(error.message);
+      }
+      throw error;
+    }
   }
 
   private ticketResourceAuthorization(context: ServiceContext, trx: Knex.Transaction) {
@@ -619,58 +651,22 @@ export class TicketService extends BaseService<ITicket> {
    * rows are cleaned up before the ticket is removed.
    */
   async delete(id: string, context: ServiceContext): Promise<void> {
-    const { knex } = await this.getKnex();
-    const user = context.user as TicketServiceUser | undefined;
-    if (!user) {
+    if (!context.user || !context.userId) {
       throw new ForbiddenError('Authenticated user context is required to delete tickets');
     }
+    const { knex } = await this.getKnex();
 
-    const authorizeDelete = async (trx: Knex | Knex.Transaction, tenant: string) => {
-      try {
-        await authorizeTicketRecordAccessConcealed({
-          trx,
-          tenant,
-          user,
+    const result = await withTransaction(knex, async (trx) => {
+      const ticket = await this.authorizeLockedTicket(trx, context, id, 'delete');
+      return deleteEntityWithValidation('ticket', id, trx, context.tenant, async () => {
+        await deleteTicketChildRecords(trx, id, context.tenant, ticket);
+        await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).delete();
+        registerAfterCommit(trx, () => this.safePublishNonCatalogEvent('TICKET_DELETED', context, {
           ticketId: id,
-          action: 'delete',
-        });
-      } catch (error) {
-        if (error instanceof Error && error.message === 'Ticket not found') {
-          throw new NotFoundError('Ticket not found');
-        }
-        if (error instanceof Error && error.message.startsWith('Permission denied')) {
-          if (isClientUserType(user.user_type)) throw new NotFoundError('Ticket not found');
-          throw new ForbiddenError('Permission denied: Cannot delete ticket');
-        }
-        throw error;
-      }
-    };
-
-    await authorizeDelete(knex, context.tenant);
-
-    const result = await deleteEntityWithValidation(
-      'ticket',
-      id,
-      knex,
-      context.tenant,
-      async (trx, tenant) => {
-        await authorizeDelete(trx, tenant);
-
-        const ticket = await tenantScopedTable(trx, 'tickets', tenant)
-          .where({ ticket_id: id })
-          .first();
-
-        if (!ticket) {
-          throw new NotFoundError('Ticket not found');
-        }
-
-        await deleteTicketChildRecords(trx, id, tenant, ticket);
-
-        await tenantScopedTable(trx, 'tickets', tenant)
-          .where({ ticket_id: id })
-          .delete();
-      }
-    );
+          userId: context.userId,
+        }), `TICKET_DELETED ticket=${id}`);
+      });
+    });
 
     if (!result.deleted) {
       throw new ConflictError(
@@ -682,14 +678,6 @@ export class TicketService extends BaseService<ITicket> {
         }
       );
     }
-
-    // Mirror the MSP server-action delete path: notify downstream consumers
-    // (e.g. the search indexer removes the ticket from the index) once the
-    // delete has committed. Publishing is best-effort and never fails the request.
-    await this.safePublishNonCatalogEvent('TICKET_DELETED', context, {
-      ticketId: id,
-      userId: context.userId,
-    });
   }
 
   /**
@@ -1474,15 +1462,32 @@ export class TicketService extends BaseService<ITicket> {
 
     const { ticket, assignedTo } = await withTransaction(knex, async (trx) => {
       let resolvedAssignedTo: string;
+      const lockedTicket = await this.authorizeLockedTicket(trx, context, ticketId, 'update');
       try {
         resolvedAssignedTo = await assignTeamToTicketCore(
           trx,
           context.tenant,
           context.userId,
           ticketId,
-          data.team_id
+          data.team_id,
+          {
+            lockedTicket,
+            authorizeAssignee: (assigned_to) => authorizeTicketRecordCandidate({
+              trx, tenant: context.tenant, user: subjectFromServiceContext(context),
+              viaPrincipalUserId: context.viaPrincipalUserId,
+              candidate: {
+                client_id: lockedTicket.client_id, board_id: lockedTicket.board_id,
+                contact_name_id: lockedTicket.contact_name_id, entered_by: lockedTicket.entered_by,
+                assigned_to, assigned_team_id: data.team_id,
+              },
+            }),
+          },
         );
       } catch (error) {
+        if (error instanceof Error && error.message.startsWith('Permission denied')) {
+          if (isClientUserType(context.user?.user_type)) throw new NotFoundError('Ticket not found');
+          throw new ForbiddenError(error.message);
+        }
         throw mapTicketTeamAssignmentError(error);
       }
 
@@ -1518,8 +1523,9 @@ export class TicketService extends BaseService<ITicket> {
     };
 
     return withTransaction(knex, async (trx) => {
+      const lockedTicket = await this.authorizeLockedTicket(trx, context, ticketId, 'update');
       try {
-        await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options);
+        await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options, lockedTicket);
       } catch (error) {
         throw mapTicketTeamAssignmentError(error);
       }
@@ -1581,22 +1587,14 @@ export class TicketService extends BaseService<ITicket> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
-    const existingTicket = await tenantScopedTable(knex, 'tickets', context.tenant)
-      .select('ticket_id')
-      .where({ ticket_id: ticketId })
-      .first();
-
-    if (!existingTicket) {
-      throw new NotFoundError('Ticket not found');
-    }
-
+    if (commentAttachmentDraft && isBareServicePrincipal(context)) throw new NotFoundError('Ticket not found');
     if (!file) {
       throw new ValidationError('File is required', [
         { path: ['file'], message: 'file is required' },
       ]);
     }
 
-    if (commentAttachmentDraft && !await canWriteAttachmentTicket(knex, context.tenant, context.userId, ticketId)) throw new NotFoundError('Ticket not found');
+    await withTransaction(knex, (trx) => this.authorizeLockedTicket(trx, context, ticketId, 'update'));
 
     // Validation, storage, the transaction, rollback cleanup, previews and events all
     // live in the shared upload core; the draft branch is a ticket-adapter option.
@@ -1615,6 +1613,7 @@ export class TicketService extends BaseService<ITicket> {
       source: 'multipart',
       options: { commentAttachmentDraft, isClientVisible },
       permissionContext: context,
+      authorizeTarget: async (trx) => { await this.authorizeLockedTicket(trx, context, ticketId, 'update'); },
       loadDocument: (documentId) => this.getDocumentById(documentId, context),
     });
   }
@@ -1979,21 +1978,7 @@ export class TicketService extends BaseService<ITicket> {
     }
   }
 
-  /**
-   * Create new ticket
-    // Override for BaseService compatibility  
-    async create(data: Partial<ITicket>, context: ServiceContext): Promise<ITicket>;
-    async create(data: CreateTicketData, context: ServiceContext): Promise<ITicket>;
-    async create(data: CreateTicketData | Partial<ITicket>, context: ServiceContext): Promise<ITicket> {
-      // Ensure we have required fields for CreateTicketData
-      if (!data.client_id || !data.title || !data.board_id || !data.status_id || !data.priority_id) {
-        throw new ValidationError('Required ticket fields missing: client_id, title, board_id, status_id, priority_id');
-      }
-      return this.createTicket(data as CreateTicketData, context);
-    }
-  
-    private async createTicket(data: CreateTicketData, context: ServiceContext): Promise<ITicket> {
-   */
+    /** Create a ticket using the service context verified at the API boundary. */
     // Override for BaseService compatibility  
     async create(data: Partial<ITicket>, context: ServiceContext): Promise<ITicket>;
     async create(data: CreateTicketData, context: ServiceContext): Promise<ITicket>;
@@ -2026,7 +2011,19 @@ export class TicketService extends BaseService<ITicket> {
 
       const { fullTicket, externalLinks } = await withTransaction(knex, async (trx) => {
         // Same create gate as the MSP ticket actions: the candidate ticket must be one the caller's scope includes.
-        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data);
+        const authorizeCandidate = (candidate: Parameters<typeof authorizeTicketRecordCandidate>[0]['candidate']) =>
+          authorizeTicketRecordCandidate({
+            trx, tenant: context.tenant, user: subjectFromServiceContext(context),
+            viaPrincipalUserId: context.viaPrincipalUserId,
+            requireCreatePermission: true,
+            candidate: { ...candidate, entered_by: context.userId },
+          }).catch((error) => {
+            if (error instanceof Error && error.message.startsWith('Permission denied')) {
+              throw new ForbiddenError(error.message);
+            }
+            throw error;
+          });
+        await authorizeCandidate(data);
 
         // Validate status belongs to the specified board before proceeding
         const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2080,7 +2077,7 @@ export class TicketService extends BaseService<ITicket> {
           severity_id: data.severity_id,
           urgency_id: data.urgency_id,
           impact_id: data.impact_id,
-          attributes: data.attributes,
+          attributes: data.attributes === undefined ? undefined : preserveStoredWatchList(null, data.attributes) ?? undefined,
           source: isHistorical ? 'api_import' : 'api',
           ticket_origin: TICKET_ORIGINS.API,
           ...(isHistorical
@@ -2111,7 +2108,12 @@ export class TicketService extends BaseService<ITicket> {
             : ticketCreatedPublishedByCaller('TicketService publishes TICKET_CREATED after the transaction commits'),
           analyticsTracker,
           context.userId,
-          3 // max retries
+          3,
+          {
+            authorizeAssignee: (assigned_to, teamId) => authorizeCandidate({
+              ...data, assigned_to, assigned_team_id: teamId ?? data.assigned_team_id,
+            }),
+          },
         ).catch(throwTicketModelCreateApiError);
 
         // Handle tags if provided (API service specific functionality)
@@ -2257,66 +2259,41 @@ export class TicketService extends BaseService<ITicket> {
     }
 
 
-  /**
-   * Update ticket
-   *
-   * `options.honorSuppliedClosure` is the status endpoint's opt-in (plan D4): only
-   * then does a caller-supplied closed_at / closed_by replace now / context.userId
-   * on an open -> closed crossing. Generic update always derives closure.
-   */
-  async update(id: string, data: UpdateTicketData, context: ServiceContext, options: UpdateTicketOptions = {}): Promise<ITicket> {
+  async update(id: string, data: UpdateTicketData | Partial<ITicket>, context: ServiceContext, options: UpdateTicketOptions = {}): Promise<ITicket> {
+    return this.updateWithAuthorization(id, data, context, options);
+  }
+
+  async updateStatus(
+    id: string,
+    data: z.infer<typeof updateTicketStatusSchema>,
+    context: ServiceContext,
+    options: UpdateTicketOptions = {},
+  ): Promise<ITicket> {
+    const validation = updateTicketStatusSchema.safeParse(data);
+    if (!validation.success) throw new ValidationError('Validation failed', validation.error.issues);
+    const { closed_at, closed_by, ...patch } = validation.data;
+    return this.updateWithAuthorization(id, patch, context, options, { closedAt: closed_at, closedBy: closed_by });
+  }
+
+  private async updateWithAuthorization(
+    id: string,
+    data: unknown,
+    context: ServiceContext,
+    options: UpdateTicketOptions,
+    closure?: { closedAt?: string; closedBy?: string },
+  ): Promise<ITicket> {
+    const validation = updateTicketSchema.safeParse(data);
+    if (!validation.success) throw new ValidationError('Validation failed', validation.error.issues);
+    const { tags, ...patch } = validation.data;
     const { knex } = await this.getKnex();
-    const enteredAt = data.entered_at === undefined ? undefined
-      : await validateHistoricalTimestampWrite('entered_at', data.entered_at, 'update', context, knex);
 
     return withTransaction(knex, async (trx) => {
-      // Get current ticket for event comparison
-      // An update that carries `attributes` re-writes the stored watch_list mirror, so it
-      // takes the same row lock as watcher writes (TicketWatcherService).
-      const currentTicketQuery = tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id });
-      // A caller-supplied authorization hook also needs the lock, so the decision is made
-      // against the exact row the write will modify.
-      if ((data as any).attributes !== undefined || options.authorize) {
-        currentTicketQuery.forUpdate();
-      }
-      const currentTicket = await currentTicketQuery.first();
+      const currentTicket = await this.authorizeLockedTicket(trx, context, id, 'update', patch);
+      await options.authorize?.(currentTicket, trx);
 
-      if (!currentTicket) {
-        throw new NotFoundError('Ticket not found');
-      }
-
-      // Authorize against the locked row, before any write (including assigned_to /
-      // ticket_resources). A throw here rolls the transaction back untouched.
-      if (options.authorize) {
-        await options.authorize(currentTicket as Record<string, any>, trx);
-      }
-      // A subject scoped to a client and boards (a co-managed seat technician) must also be allowed where this
-      // write would leave the ticket; the hook above judges the stored row only.
-      await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
-
-      if (enteredAt !== undefined) {
-        // Preserve the chronology enforced when historical comments and closes are created.
-        const firstComment = await tenantScopedTable(trx, 'comments', context.tenant)
-          .where({ ticket_id: id }).orderBy('created_at', 'asc').first('created_at');
-        const enteredTime = Date.parse(enteredAt);
-        if ((currentTicket.closed_at && enteredTime > new Date(currentTicket.closed_at).getTime())
-          || (firstComment && enteredTime > new Date(firstComment.created_at).getTime())) {
-          throw new ValidationError('Validation failed', [
-            { path: ['entered_at'], message: 'entered_at must not be after the ticket closure or its earliest comment' },
-          ]);
-        }
-      }
-
-      // Remove undefined values from data object
-      const teamWasSupplied = data.assigned_team_id !== undefined;
-      const nextTeamId = data.assigned_team_id ?? null;
-      const cleanedData = { ...data };
-      delete cleanedData.assigned_team_id;
-      Object.keys(cleanedData).forEach(key => {
-        if ((cleanedData as any)[key] === undefined) {
-          delete (cleanedData as any)[key];
-        }
-      });
+      const cleanedData: Record<string, any> = Object.fromEntries(
+        Object.entries(patch).filter(([, value]) => value !== undefined)
+      );
 
       // Close-rule override flags are request options, not ticket columns.
       const overrideCloseRules = (cleanedData as any).override_close_rules === true;
@@ -2327,9 +2304,6 @@ export class TicketService extends BaseService<ITicket> {
       delete (cleanedData as any).override_close_rules_reason;
       delete (cleanedData as any).suppressContactNotifications;
       delete (cleanedData as any).suppressInternalNotifications;
-      // Create-only field: never a `tickets` column, so it must not reach the
-      // UPDATE statement. Inline links are written by the create paths only.
-      delete (cleanedData as any).external_links;
       // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only
       // by TicketWatcherService. A generic update ignores whatever it sends for that
       // key and keeps the stored mirror (use /tickets/{id}/watchers instead).
@@ -2355,7 +2329,7 @@ export class TicketService extends BaseService<ITicket> {
           (field) => ((cleanedData as Record<string, unknown>)[field] !== undefined
             && (cleanedData as Record<string, unknown>)[field] !== (currentTicket as Record<string, unknown>)[field])
             // A successful team assignment fills a missing principal with its lead.
-            || (field === 'assigned_to' && Boolean(nextTeamId) && !currentTicket.assigned_to)
+
         );
         if (attempted.length > 0) {
           throw new ValidationError('Validation failed', attempted.map((field) => ({
@@ -2424,21 +2398,39 @@ export class TicketService extends BaseService<ITicket> {
       const statusChanged =
         !!cleanedData.status_id && cleanedData.status_id !== currentTicket.status_id;
 
-      // Resolve the old/new status rows once, up front. The statuses table is
-      // not mutated by this method, so hoisting these reads above the write is
-      // safe; it lets the denormalized close fields be folded into the same
-      // UPDATE that produces the returned row. Mirrors the "keep is_closed in
-      // sync" handling in updateTicketWithCache / ticketBundleUtils.
-      const nextStatus = statusChanged
+      const statuses = statusChanged
         ? await tenantScopedTable(trx, 'statuses', context.tenant)
-          .where({ status_id: cleanedData.status_id })
-          .first()
-        : null;
-      const previousStatus = statusChanged
-        ? await tenantScopedTable(trx, 'statuses', context.tenant)
-          .where({ status_id: currentTicket.status_id })
-          .first()
-        : null;
+          .whereIn('status_id', [currentTicket.status_id, cleanedData.status_id].filter(Boolean))
+          .orderBy('status_id').forShare().select('status_id', 'is_closed')
+        : [];
+      const nextStatus = statuses.find(status => status.status_id === cleanedData.status_id);
+      const previousStatus = statuses.find(status => status.status_id === currentTicket.status_id);
+
+      const closes = statusChanged && nextStatus?.is_closed && !previousStatus?.is_closed;
+      const { closedAt: suppliedClosedAt, closedBy: suppliedClosedBy } = closure ?? {};
+      const hasClosure = suppliedClosedAt !== undefined || suppliedClosedBy !== undefined;
+      let closedAt: Date | null = null;
+      const now = new Date();
+      if (hasClosure) {
+        const actor = await tenantScopedTable(trx, 'users', context.tenant)
+          .where({ user_id: context.userId }).first('user_type', 'is_inactive');
+        if (!closes || previousStatus?.is_closed !== false || currentTicket.is_closed || !actor || !isActiveInternalMspPrincipal(actor)) {
+          throw new ValidationError('Validation failed', [
+            { path: ['closed_at'], message: 'Closure attribution requires an MSP user closing an open ticket' },
+          ]);
+        }
+        const closingTime = suppliedClosedAt === undefined ? now.getTime() : Date.parse(suppliedClosedAt);
+        const enteredTime = new Date(currentTicket.entered_at ?? '').getTime();
+        if (!Number.isFinite(closingTime) || !Number.isFinite(enteredTime)
+          || closingTime < enteredTime || closingTime > now.getTime()) {
+          throw new ValidationError('Validation failed', [
+            { path: ['closed_at'], message: 'closed_at must be between entered_at and now' },
+          ]);
+        }
+        if (suppliedClosedBy !== undefined) {
+          await assertClosedByIsTenantUser(trx, context.tenant, suppliedClosedBy);
+        }
+      }
 
       // Sync-mode bundle masters require an explicit propagation choice before a
       // boundary-crossing status write. Nothing is written when we bail here.
@@ -2464,42 +2456,10 @@ export class TicketService extends BaseService<ITicket> {
         updated_at: knex.raw('now()')
       };
 
-      // Fold the denormalized close fields into the same write whose result is
-      // returned, so the response cannot report a stale is_closed / closed_at.
-      // Derived values are applied after the spread so they win when the status
-      // crosses the closed boundary; a caller-supplied closed_by / closed_at
-      // still applies on a status change that does not cross it.
-      // LEVERAGE: pattern close-denormalization — the same set-or-clear
-      // is_closed/closed_at/closed_by shape is duplicated in
-      // optimizedTicketActions.updateTicketWithCache and
-      // ticketBundleUtils.maybeReopenBundleMasterFromChildReply.
-      let closedAt: Date | null = null;
       if (statusChanged) {
         updateData.is_closed = !!nextStatus?.is_closed;
-        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
-          // Only with the status endpoint's opt-in does a caller-supplied closed_at /
-          // closed_by win over now / the caller, so a backfilled close keeps its real
-          // date. Otherwise closure is derived (contract T048). Events fire either way.
-          const suppliedClosedAt = options.honorSuppliedClosure
-            ? (cleanedData as { closed_at?: string }).closed_at
-            : undefined;
-          const suppliedClosedBy = options.honorSuppliedClosure
-            ? (cleanedData as { closed_by?: string }).closed_by
-            : undefined;
-          closedAt = suppliedClosedAt ? new Date(suppliedClosedAt) : new Date();
-          const effectiveEnteredAt = enteredAt ?? currentTicket.entered_at;
-          if (
-            suppliedClosedAt
-            && effectiveEnteredAt
-            && closedAt.getTime() < new Date(effectiveEnteredAt).getTime()
-          ) {
-            throw new ValidationError('Validation failed', [
-              { path: ['closed_at'], message: 'closed_at must not be before the ticket entered_at' },
-            ]);
-          }
-          if (suppliedClosedBy) {
-            await assertClosedByIsTenantUser(trx, context.tenant, suppliedClosedBy);
-          }
+        if (closes) {
+          closedAt = suppliedClosedAt === undefined ? now : new Date(suppliedClosedAt);
           updateData.closed_at = closedAt;
           updateData.closed_by = suppliedClosedBy ?? context.userId;
         } else if (!nextStatus?.is_closed && previousStatus?.is_closed) {
@@ -2537,7 +2497,7 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
       // after the write, clears and drops the seat technicians it strands (F094).
-      let finalizeResourceReassignment = isChangingAssignment
+      const finalizeResourceReassignment = isChangingAssignment
         ? await prepareTicketResourceReassignment(
           trx,
           context.tenant,
@@ -2555,9 +2515,8 @@ export class TicketService extends BaseService<ITicket> {
         .returning('*');
 
       // Retain detached resources until a temporarily null principal is resolved.
-      if (finalizeResourceReassignment && (ticket.assigned_to || !teamWasSupplied)) {
+      if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(ticket.assigned_to);
-        finalizeResourceReassignment = null;
       }
 
       if (isChangingAssignment) {
@@ -2566,7 +2525,7 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-      const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      const placementRelease = await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
       if (placementRelease.assigneeCleared) {
         ticket.assigned_to = null;
       }
@@ -2574,26 +2533,14 @@ export class TicketService extends BaseService<ITicket> {
       // Event snapshots include the resolved principal; child propagation only
       // receives an implicit principal when team enforcement actually changes it.
       const propagationData = { ...cleanedData };
-      const teamDropped = await dropTicketTeamOnUnassignment(trx, context.tenant, context.userId, id, currentTicket.assigned_to, ticket.assigned_to, teamWasSupplied);
-      if (teamWasSupplied) {
-        await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
-          currentTeamId: currentTicket.assigned_team_id ?? null,
-          nextTeamId,
-        }).catch((error) => { throw mapTicketTeamAssignmentError(error); });
-      }
-      if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      const teamDropped = await dropTicketTeamOnUnassignment(trx, context.tenant, context.userId, id, currentTicket.assigned_to, ticket.assigned_to);
+      if (teamDropped || placementRelease.assigneeCleared) {
         Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
         cleanedData.assigned_team_id = ticket.assigned_team_id;
         cleanedData.assigned_to = ticket.assigned_to;
         if (propagationData.assigned_to !== undefined || ticket.assigned_to !== currentTicket.assigned_to) {
           propagationData.assigned_to = ticket.assigned_to;
         }
-      }
-
-      if (finalizeResourceReassignment) {
-        await finalizeResourceReassignment(ticket.assigned_to);
-        // Settle placement after explicit team resolution and resource finalization.
-        await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
       }
 
       // Evaluate close rules against the final assignment after team resolution and
@@ -2642,15 +2589,15 @@ export class TicketService extends BaseService<ITicket> {
           tenant: context.tenant,
           ticketId: id,
           userId: context.userId ?? null,
-          previousState: currentTicket.response_state,
+          previousState: currentTicket.response_state ?? null,
           newState: null,
           trigger: 'close',
         });
       }
 
       // Handle tags if provided
-      if (data.tags) {
-        await this.handleTags(id, data.tags, context, trx);
+      if (tags) {
+        await this.handleTags(id, tags, context, trx);
       }
 
       // Sync-mode bundle propagation (FR5): REST shares the single propagation
@@ -2711,15 +2658,6 @@ export class TicketService extends BaseService<ITicket> {
       // Transition events (TICKET_STATUS_CHANGED etc.), published after commit.
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: context.tenant,
-        // Only a request that applies a team announces the assignment, so an
-        // ordinary reassignment publishes what it always published. TICKET_UPDATED
-        // below is still the one message the client and the staff receive.
-        ...(nextTeamId
-          ? {
-            publishAssignment: true,
-            assignmentPayloadExtras: { suppressContactNotifications: true, suppressInternalNotifications: true },
-          }
-          : {}),
         before: {
           ticketId: id,
           statusId: currentTicket.status_id,
@@ -2766,20 +2704,17 @@ export class TicketService extends BaseService<ITicket> {
         }
       }
 
-      // A date-only correction is historical bookkeeping, not a live ticket update.
-      if (enteredAt === undefined || Object.keys(cleanedData).some((field) => field !== 'entered_at')) {
-        const updatedPayload = buildTicketUpdatedPayload({
-          ticketId: ticket.ticket_id,
-          updatedByUserId: context.userId,
-          changes: structuredChanges,
-          suppressContactNotifications,
-          suppressInternalNotifications,
-        });
-        // Notification subscribers read routing/resources on another connection.
-        // They must see the committed row before assignment delivery is deduplicated.
-        registerAfterCommit(trx, () => this.safePublishEvent('TICKET_UPDATED', context, updatedPayload),
-          `TICKET_UPDATED ticket=${ticket.ticket_id}`);
-      }
+      const updatedPayload = buildTicketUpdatedPayload({
+        ticketId: ticket.ticket_id,
+        updatedByUserId: context.userId,
+        changes: structuredChanges,
+        suppressContactNotifications,
+        suppressInternalNotifications,
+      });
+      // Notification subscribers read routing/resources on another connection.
+      // They must see the committed row before assignment delivery is deduplicated.
+      registerAfterCommit(trx, () => this.safePublishEvent('TICKET_UPDATED', context, updatedPayload),
+        `TICKET_UPDATED ticket=${ticket.ticket_id}`);
 
       // Activity-timeline row for REST API updates. Uses curated diff so
       // only user-meaningful field changes produce a timeline entry; no-op

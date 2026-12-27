@@ -368,10 +368,8 @@ describe.each(Object.entries(editVia))('control: an MSP administrator through %s
   }, HOOK_TIMEOUT);
 });
 
-// A real narrowing bundle (not a seat) that keeps an MSP user off the ticket's board. Legacy `updateTicket` and the REST
-// service judged the stored row not at all (the REST controller's own hook does that), and still do; the ticket screen
-// save has always refused. The seat work adds nothing for this user on any of them: the outcomes are origin/main's.
-describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board gets the outcomes they always did', () => {
+// Native and REST updates apply the same record policy to a non-seat MSP actor.
+describe('control: a narrowing bundle excludes the MSP user from the ticket board', () => {
   let bundleId: string;
   beforeAll(async () => {
     const created = await createAuthorizationBundle(db, { tenant: tenant(), name: `S21 board narrowing ${randomUUID()}`, actorUserId: mspUser.user_id });
@@ -394,8 +392,8 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board 
   }, HOOK_TIMEOUT);
 
   it.each([
-    ['the ticket form update action', editVia['the ticket form update action'], true],
-    ['the REST service', editVia['the REST service'], true],
+    ['the ticket form update action', editVia['the ticket form update action'], false],
+    ['the REST service', editVia['the REST service'], false],
     ['the ticket screen save', editVia['the ticket screen save'], false],
   ] as const)('%s', async (_name, edit, succeeds) => {
     const ticketId = await insertTicket(db, fixture);
@@ -404,15 +402,11 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board 
   }, HOOK_TIMEOUT);
 });
 
-// Statement count for a non-seat update. The ticket screen save is held by hotPathQueryBudget's `ticket.update` step
-// (16 statements, unchanged). For legacy `updateTicket` and the REST service the seat gate stops at the cached tenant
-// probe and the subject's facts for a user no resolver governs: it never loads the policy snapshot (bundle rules) or
-// evaluates the stored row, which is what the earlier full-authorization version did.
-describe('control: the seat gate adds no authorization evaluation for a non-seat update', () => {
+describe('control: non-seat updates lock the ticket and policy snapshot', () => {
   it.each([
     ['the ticket form update action', editVia['the ticket form update action']],
     ['the REST service', editVia['the REST service']],
-  ] as const)('%s loads no policy snapshot, only the tenant probe', async (_name, edit) => {
+  ] as const)('%s reads the protected row before the policy snapshot', async (_name, edit) => {
     const ticketId = await insertTicket(db, fixture);
     const statements: string[] = [];
     const record = (query: { sql: string }) => statements.push(query.sql);
@@ -422,10 +416,10 @@ describe('control: the seat gate adds no authorization evaluation for a non-seat
     } finally {
       db.removeListener('query', record);
     }
-    // The one statement that touches bundle tables is the tenant probe (`publishedAssignments`), not a snapshot load.
-    const bundleReads = statements.filter((sql) => /authorization_bundle/.test(sql));
-    expect(bundleReads).toHaveLength(1);
-    expect(bundleReads[0]).toContain('publishedAssignments');
+    const ticketLock = statements.findIndex(sql => /from "tickets".*for update/i.test(sql));
+    const policyLock = statements.findIndex(sql => /authorization_bundle.*for share/i.test(sql));
+    expect(ticketLock).toBeGreaterThanOrEqual(0);
+    expect(policyLock).toBeGreaterThan(ticketLock);
   }, HOOK_TIMEOUT);
 });
 
