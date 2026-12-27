@@ -28,7 +28,7 @@ vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const { lookupEmailTemplate } = await import('@alga-psa/email/templateLookup');
-const { applyEmailBrandingAction, getEmailBrandingStatusAction } = await import('./emailBrandingActions');
+const { applyEmailBrandingAction, getEmailBrandingStatusAction, previewEmailBrandingApplyAction } = await import('./emailBrandingActions');
 
 const PALETTE = { primary: '#aa2200', secondary: '#112233' };
 const TARGET = resolveEmailPalette(PALETTE);
@@ -107,20 +107,23 @@ describe('a derived row stamped in stock colours under a brand palette', () => {
     expect(quote?.state).not.toBe('branded');
   });
 
-  it('is no longer skipped as "unchanged" by a plain apply, and a non-overwrite apply that includes it rewrites and re-stamps it', async () => {
+  it('previews as an update, not a skip', async () => {
     installStockStamped();
-    const plain = await applyEmailBrandingAction({ names: ['quote-email'], languages: ['en'] } as any);
-    expect(plain.skipped).toEqual([{ name: 'quote-email', language: 'en', state: 'customized', reason: 'customized' }]);
-    expect(state.tables.tenant_email_templates[0].derived_palette).toEqual(STOCK_EMAIL_PALETTE);
+    const preview = await previewEmailBrandingApplyAction({ name: 'quote-email', language: 'en' } as any);
+    expect(preview.action).toBe('update');
+  });
 
-    const result = await applyEmailBrandingAction({ names: ['quote-email'], languages: ['en'], includeCustomized: ['quote-email'] } as any);
+  it('is rewritten and re-stamped by a plain apply, with no tick and no overwrite', async () => {
+    installStockStamped();
+    const before = state.tables.tenant_email_templates[0];
+    const result = await applyEmailBrandingAction({ names: ['quote-email'], languages: ['en'] } as any);
     expect(result.failed).toEqual([]);
     expect(result.skipped).toEqual([]);
-    expect(result.written.length).toBeGreaterThan(0);
+    expect(result.written).toEqual([{ name: 'quote-email', language: 'en', action: 'updated' }]);
 
-    const row = state.tables.tenant_email_templates.find((r: any) => r.name === 'quote-email');
+    const row = state.tables.tenant_email_templates[0];
     expect(row.derived_palette).toEqual(BRAND_TARGET);
-    expect(row.derived_from_system_id).toBe(7);
+    expect(row.derived_from_system_id).toBe(before.derived_from_system_id);
     expect(row.derived_snapshot_hash).toBeTruthy();
     expect(row.html_content).toBe(decorateBrandedHtml(
       applyEmailPalette(NEW.html_content, STOCK_EMAIL_PALETTE, BRAND_TARGET), row.derived_decoration,

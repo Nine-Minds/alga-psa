@@ -120,7 +120,8 @@ function withDerivedRowsResolved<T extends { tenantTemplates: TemplateRowShape[]
     ...rows,
     tenantTemplates: rows.tenantTemplates.map((row) => {
       const systemRow = systemByKey.get(rowKey(row.name, row.language_code));
-      if (!systemRow || !isUntouchedDerivation(row)) return row;
+      // Provenance reaches the planners only on an untouched derivation; a touched row's stale stamp must not.
+      if (!systemRow || !isUntouchedDerivation(row)) return { ...row, derived_palette: null };
       return { ...row, ...deriveTemplate(systemRow, row.derived_palette!, decoratorFor(row.derived_decoration)) };
     }),
   };
@@ -212,7 +213,7 @@ export const getEmailBrandingStatusAction = withAuth(async (
         systemTemplateId: systemRow.id,
         state,
         differs,
-        isNew: state === 'system' && isNewerThan(systemRow.created_at, palette?.appliedAt),
+        isNew: state === 'system' && !tenantRow && isNewerThan(systemRow.created_at, palette?.appliedAt),
       };
     });
 

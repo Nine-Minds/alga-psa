@@ -19,6 +19,8 @@ export interface BrandableTenantRow {
   subject: string;
   html_content: string;
   text_content: string;
+  /** Present only on an untouched derivation (content already resolved in this palette). */
+  derived_palette?: EmailPaletteTokens | null;
 }
 
 export interface EmailBrandingApplyScope {
@@ -90,6 +92,7 @@ const rowKey = (name: string, language: string) => `${name}::${language}`;
  *
  * The rules that matter:
  * - `system` rows are cloned from the system template with the palette applied.
+ * - an untouched derived row in another palette also reads as `system` and is rebuilt in place.
  * - `branded` rows are re-cloned from the system template, so a re-apply also
  *   picks up an attribution or logo change instead of only swapping colors.
  * - `customized` rows are only touched when their name was ticked, and then
@@ -135,6 +138,19 @@ export function planEmailBrandingApply(input: EmailBrandingApplyPlanInput): Emai
 
     if (state === 'customized' && !forced && !ticked.has(systemRow.name)) {
       plan.skipped.push({ name: systemRow.name, language, state, reason: 'customized' });
+      continue;
+    }
+
+    // An untouched derivation stamped in another palette: the tool's own row, rebuilt in place.
+    if (state === 'system' && tenantRow) {
+      plan.updates.push({
+        id: tenantRow.id,
+        name: systemRow.name,
+        language,
+        html: decorateHtml(applyEmailPalette(systemRow.html_content, STOCK_EMAIL_PALETTE, target)),
+        subject: systemRow.subject,
+        text: systemRow.text_content,
+      });
       continue;
     }
 
@@ -206,7 +222,8 @@ export function planEmailBrandingRemoval(input: {
       ),
     });
 
-    if (state === 'branded') deletable.push(tenantRow);
+    // An untouched derivation is the tool's own row in whatever palette it was stamped.
+    if (state === 'branded' || tenantRow.derived_palette) deletable.push(tenantRow);
     else kept.push(tenantRow);
   }
 
