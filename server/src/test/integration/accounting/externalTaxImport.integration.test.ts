@@ -138,7 +138,8 @@ describe('External Tax Import', () => {
   async function createExternalMapping(
     invoiceId: string,
     externalRef: string,
-    integrationType: 'quickbooks_online' | 'xero' = 'quickbooks_online'
+    integrationType: 'quickbooks_online' | 'xero' = 'quickbooks_online',
+    realm: string | null = 'test-realm-123'
   ): Promise<void> {
     const now = new Date().toISOString();
 
@@ -149,7 +150,7 @@ describe('External Tax Import', () => {
       alga_entity_id: invoiceId,
       integration_type: integrationType,
       external_entity_id: externalRef,
-      external_realm_id: 'test-realm-123',
+      external_realm_id: realm,
       sync_status: 'synced',
       created_at: now,
       updated_at: now
@@ -170,7 +171,7 @@ describe('External Tax Import', () => {
     const mockResult: ExternalInvoiceFetchResult = {
       success: true,
       invoice: {
-        externalInvoiceId: `ext-${externalRef}`,
+        externalInvoiceId: externalRef,
         externalInvoiceRef: externalRef,
         status: 'synced',
         totalTax,
@@ -199,6 +200,69 @@ describe('External Tax Import', () => {
       vi.spyOn(singletonAdapter, 'fetchExternalInvoice').mockResolvedValue(mockResult);
     }
   }
+
+  const mappingRows = (invoiceId: string) =>
+    ctx.db('tenant_external_entity_mappings').where({ tenant: ctx.tenantId, alga_entity_id: invoiceId });
+
+  async function financialState(invoiceId: string) {
+    const key = { tenant: ctx.tenantId, invoice_id: invoiceId };
+    return {
+      invoice: await ctx.db('invoices').where(key).first(),
+      charges: await ctx.db('invoice_charges').where(key).orderBy('item_id'),
+      imports: await ctx.db('external_tax_imports').where(key).orderBy('import_id'),
+    };
+  }
+
+  it.each(['missing', 'tombstoned', 'unlinked', 'ambiguous', 'realm-less', 'wrong target'])(
+    'refuses a %s mapping before provider fetch or financial writes', async (state) => {
+      const { invoiceId } = await createInvoiceWithPendingExternalTax([10000]);
+      if (state !== 'missing') {
+        await createExternalMapping(invoiceId, 'remote-invoice', 'quickbooks_online',
+          state === 'realm-less' ? null : 'test-realm-123');
+      }
+      if (state === 'tombstoned') await mappingRows(invoiceId).update({ deleted_at: new Date() });
+      if (state === 'unlinked') await mappingRows(invoiceId).update({ sync_status: 'unlinked' });
+      if (state === 'ambiguous') await createExternalMapping(invoiceId, 'second-remote-invoice', 'xero');
+      const adapter = service.adapters.get('quickbooks_online');
+      const fetch = vi.spyOn(adapter, 'fetchExternalInvoice');
+      const before = await financialState(invoiceId);
+      const target = state === 'wrong target'
+        ? { adapterType: 'quickbooks_online', targetRealm: 'another-realm' } : undefined;
+
+      await expect(service.importTaxForInvoice(invoiceId, undefined, target)).resolves.toMatchObject({ success: false });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(await financialState(invoiceId)).toEqual(before);
+    }
+  );
+
+  it('rejects unlink during fetch and continues the batch with another live invoice', async () => {
+    const unlinked = await createInvoiceWithPendingExternalTax([10000]);
+    const live = await createInvoiceWithPendingExternalTax([10000]);
+    await createExternalMapping(unlinked.invoiceId, 'remote-unlinked');
+    await createExternalMapping(live.invoiceId, 'remote-live');
+    const before = await financialState(unlinked.invoiceId);
+    const fetch = vi.spyOn(service.adapters.get('quickbooks_online'), 'fetchExternalInvoice');
+    fetch.mockImplementation(async (externalId: string) => {
+      if (externalId === 'remote-unlinked') {
+        await mappingRows(unlinked.invoiceId).update({ deleted_at: new Date(), sync_status: 'unlinked' });
+      }
+      return { success: true, invoice: { externalInvoiceId: externalId, externalInvoiceRef: externalId,
+        totalTax: 500, totalAmount: 10500, currency: 'USD', status: 'synced', charges: [] } };
+    });
+
+    const result = await service.batchImportPendingTaxes();
+    expect(result.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ invoiceId: unlinked.invoiceId, success: false, error: 'The external mapping changed during tax import' }),
+      expect.objectContaining({ invoiceId: live.invoiceId, success: true, importedTax: 500 }),
+    ]));
+    expect(fetch).toHaveBeenCalledWith('remote-unlinked', 'test-realm-123', { invoiceId: unlinked.invoiceId, metadata: null });
+    expect(await financialState(unlinked.invoiceId)).toEqual(before);
+    const imported = await financialState(live.invoiceId);
+    expect(imported.invoice.tax_source).toBe('external');
+    expect(Number(imported.invoice.total_amount)).toBe(10500);
+    expect(Number(imported.charges[0].tax_amount)).toBe(500);
+    expect(imported.imports).toHaveLength(1);
+  });
 
   describe('importing tax from external accounting system', () => {
     it('should update invoice charges with tax amounts from QuickBooks', async () => {
@@ -371,7 +435,7 @@ describe('External Tax Import', () => {
       vi.spyOn(adapter, 'fetchExternalInvoice').mockResolvedValue({
         success: true,
         invoice: {
-          externalInvoiceId: `ext-${externalRef}`,
+          externalInvoiceId: externalRef,
           externalInvoiceRef: externalRef,
           status: 'synced',
           totalTax: 1500,
@@ -387,7 +451,7 @@ describe('External Tax Import', () => {
       vi.spyOn(singletonAdapter, 'fetchExternalInvoice').mockResolvedValue({
         success: true,
         invoice: {
-          externalInvoiceId: `ext-${externalRef}`,
+          externalInvoiceId: externalRef,
           externalInvoiceRef: externalRef,
           status: 'synced',
           totalTax: 1500,
@@ -514,7 +578,7 @@ describe('External Tax Import', () => {
       const mockResult: ExternalInvoiceFetchResult = {
         success: true,
         invoice: {
-          externalInvoiceId: `ext-${externalRef}`,
+          externalInvoiceId: externalRef,
           externalInvoiceRef: externalRef,
           status: 'synced',
           totalTax: 1700,
@@ -638,7 +702,9 @@ describe('External Tax Import', () => {
         batch: {
           batch_id: uuidv4(),
           tenant: ctx.tenantId,
-          status: 'delivered'
+          status: 'delivered',
+          adapter_type: 'quickbooks_online',
+          target_realm: 'test-realm-123',
         },
         lines: [
           { document_id: invoiceId, line_id: `line-${invoiceId}-0` }
@@ -721,7 +787,7 @@ describe('External Tax Import', () => {
 
       // Assert
       expect(result.success).toBe(false);
-      expect(result.error).toContain('No external mapping found');
+      expect(result.error).toContain('No unique live external mapping');
     });
 
     it('should fail if external system returns error', async () => {

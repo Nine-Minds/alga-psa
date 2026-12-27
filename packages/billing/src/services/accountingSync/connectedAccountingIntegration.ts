@@ -296,3 +296,13 @@ export async function resolveAccountingConnections(
     issue: resolved ? null : realms.length > 0 ? 'ambiguous' : 'none_connected'
   };
 }
+
+
+/** Connection presence is independent of whether a default target can be selected. */
+export async function hasConnectedAccountingIntegration(knex: Knex, tenantId: string): Promise<boolean> {
+  const connections = await Promise.all([
+    resolveAccountingConnections(knex, tenantId, 'quickbooks_online'),
+    resolveAccountingConnections(knex, tenantId, 'xero'),
+  ]);
+  return connections.some(({ realms }) => realms.length > 0);
+}

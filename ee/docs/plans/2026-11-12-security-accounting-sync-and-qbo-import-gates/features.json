@@ -1,0 +1,229 @@
+[
+  {
+    "id": "F001",
+    "description": "Accounting export batch creation attributes the batch (and the stored artifact and workflow event derived from it) to the authenticated actor only; a caller-supplied created_by is never honored on the client-callable action or the REST route.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Export attribution"
+    ],
+    "fingerprint": "packages/billing/src/actions/accountingExportActions.ts#createAccountingExportBatch",
+    "sourceCardId": "1da178ed-6c1c-5e8a-a3c6-5694a41418d4",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/accountingExportActions.ts:173-188 (createAccountingExportBatch, `createdBy: input.created_by ?? user.user_id`); server/src/lib/api/controllers/ApiAccountingExportController.ts:125-130 (createBatch, `created_by: body.created_by ?? apiRequest.context.userId`); packages/billing/src/repositories/accountingExportRepository.ts:125-133 (CreateExportBatchInput.created_by); packages/billing/src/services/accountingExportInvoiceSelector.ts:453-462 (persists created_by); packages/billing/src/services/accountingExportService.ts:450-469 (uploaded_by_id); packages/storage/src/StorageService.ts:350-370 (FILE_UPLOADED actor)",
+    "suggestedFix": "Remove created_by from every browser/API-facing export input and always set it from the authenticated context. Keep trusted scheduled/system creation as a separate internal entry point with an explicit actor policy rather than sharing the public DTO.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "Credit application that enqueues a remote (accounting-provider) money-moving operation evaluates accounting_integrations:remote_mutate against both the effective user and the acting-through principal, so an act-as service principal lacking remote_mutate cannot borrow the human actor's permission.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Credit sync remote-mutate"
+    ],
+    "fingerprint": "packages/billing/src/actions/creditActions.ts#resolveCreditSyncEnqueueDecision",
+    "sourceCardId": "8c5b0b32-3e9e-5da6-91b7-cc9f40d08908",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/creditActions.ts:102-132 (resolveCreditSyncEnqueueDecision, `hasPermission(user, ..., remote_mutate, trx)` at :128), 1320-1367 (decision then enqueue), 842-860 (applyCreditToInvoiceInternal signature); server/src/lib/api/services/InvoiceService.ts:~1891 and server/src/lib/api/services/FinancialService.ts:~738 (REST callers pass only context.user)",
+    "suggestedFix": "Pass the complete ServiceContext or a precomputed context-aware authorization decision into the credit engine. For user-driven calls, evaluate remote_mutate with hasApiContextPermission so act-as authorization remains the intersection of both subjects.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "getCustomerMatchCandidates requires client:read in addition to accounting_integrations:catalog_read before querying or returning any client or billing-profile candidate; mappings_manage stays the independent mutation gate.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > QBO onboarding"
+    ],
+    "fingerprint": "packages/billing/src/actions/qboOnboardingActions.ts#getCustomerMatchCandidates",
+    "sourceCardId": "c94b07bc-a023-53bc-8927-e5d4466cb8b0",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/qboOnboardingActions.ts:155 (checkCatalogReadAccess), 163-167 (all active clients), 273-289 (billing profiles), 298 (return); server/migrations/utils/permissions/catalog.cjs:80,119",
+    "suggestedFix": "Require both accounting_integrations:catalog_read and client:read before querying or returning client/profile candidates. Keep mappings_manage as the independent mutation gate.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "getHistoricalInvoiceMatches requires invoice:read in addition to accounting_integrations:catalog_read before fetching either QuickBooks invoices or local invoices; if remote transaction access must be independently assignable, a dedicated accounting transaction-read capability is introduced instead of treating invoices as catalog records.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > QBO onboarding"
+    ],
+    "fingerprint": "packages/billing/src/actions/qboOnboardingActions.ts#getHistoricalInvoiceMatches",
+    "sourceCardId": "c94b07bc-a023-53bc-8927-e5d4466cb8b0",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/qboOnboardingActions.ts:578 (checkCatalogReadAccess), 583-585 (QBO invoice fetch), 599-617 (local sent/paid invoices), 639 (matchHistoricalInvoices return); packages/billing/src/services/accountingSync/onboarding/historicalInvoiceMatcher.ts:127-135; server/migrations/utils/permissions/catalog.cjs:80,194",
+    "suggestedFix": "Require invoice:read in addition to accounting_integrations:catalog_read before fetching either local or remote invoices. If remote transaction access must be independently assignable, introduce a dedicated accounting transaction-read capability rather than treating invoices as catalog records.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "previewQboItemImport requires service:read in addition to accounting_integrations:catalog_read before resolving or returning local service matches (name, SKU, description, rate, cost, status in fieldChanges.from).",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > QBO item import"
+    ],
+    "fingerprint": "packages/billing/src/actions/qboItemImportActions.ts#previewQboItemImport",
+    "sourceCardId": "f435819b-4b1d-54d2-92f3-7f6392e2383d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/qboItemImportActions.ts:61-73 (only catalog_read checked); packages/billing/src/services/accountingSync/qboItemImportService.ts:135-169,185-198; packages/billing/src/services/accountingSync/qboItemResolver.ts:176-195; server/migrations/utils/permissions/catalog.cjs:80,264-267",
+    "suggestedFix": "Require service:read in previewQboItemImport before resolving or returning local matches, in addition to accounting_integrations:catalog_read.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "executeQboItemImport requires service:update and accounting_integrations:mappings_manage in addition to the existing exports_execute and service:create checks before starting any import run.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > QBO item import"
+    ],
+    "fingerprint": "packages/billing/src/actions/qboItemImportActions.ts#executeQboItemImport",
+    "sourceCardId": "f435819b-4b1d-54d2-92f3-7f6392e2383d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/qboItemImportActions.ts:82-95 (exports_execute + service:create only); packages/billing/src/services/accountingSync/qboItemImportService.ts:276-301 (upsertLedger mapping writes), 329-343 (Service.update overwrite); server/migrations/utils/permissions/catalog.cjs:82-83,264-267",
+    "suggestedFix": "Require service:update and accounting_integrations:mappings_manage, alongside the existing exports_execute and service:create checks, before starting an import because any run may create, update and link records based on current QBO state.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "Voiding an invoice without accounting_integrations:remote_mutate is refused on any connected accounting provider (QBO or Xero), using one provider-neutral connected-accounting decision shared by the server action and the REST path, so a Xero-only tenant cannot void locally while leaving the remote invoice active with no sync operation.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Void invoice"
+    ],
+    "fingerprint": "packages/billing/src/actions/voidInvoiceActions.ts#voidInvoice",
+    "sourceCardId": "aa32297f-deb5-5731-a343-6470072bc3f5",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/voidInvoiceActions.ts:88-90,143-151 (hasConnectedQboRealm gating), 230 (allowRemoteMutate); server/src/lib/api/services/InvoiceService.ts:1548-1549,1584-1585 (copied check), 1652; packages/billing/src/services/accountingSync/accountingSyncSettings.ts:153-166 (hasConnectedQboRealm reads QBO credentials only); packages/billing/src/services/accountingSync/connectedAccountingIntegration.ts (provider-neutral resolver); packages/billing/src/services/accountingSync/syncProducers.ts:282-290 (enqueueInvoiceVoid exits when allowRemoteMutate is false)",
+    "suggestedFix": "Replace the QBO-only predicate with one provider-neutral connected-accounting decision shared by both callers, and deny actors lacking remote_mutate for any connected provider, including Xero.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "Accounting sync actions (Sync Now, queue invoice sync, drift re-export) runtime-validate the AccountingIntegrationSelection so an adapter value outside the canonical provider set is rejected, and the active-disconnect guard is evaluated against the provider of the actually resolved target immediately before returning ready, so a forged provider value cannot bypass an active disconnect while live credentials exist.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Sync target guard"
+    ],
+    "fingerprint": "packages/billing/src/services/accountingSync/syncTarget.ts#resolveIntendedProvider",
+    "sourceCardId": "69157184-4641-55c9-b7a8-484346ecbcca",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/services/accountingSync/syncTarget.ts (origin/main: resolveIntendedProvider ~85-106 returns any truthy preferredAdapterType; resolveGuardedSyncTarget ~114-140); packages/billing/src/actions/accountingSyncActions.ts (origin/main: three actions at ~135-144, 182-192, 214-224 accept `selection` unvalidated); packages/billing/src/services/accountingSync/connectedAccountingIntegration.ts:~99-159 (unknown adapter falls through to realm/default resolution); packages/integrations/src/lib/providerDisconnect/repository.ts:62-71; packages/integrations/src/lib/providerDisconnect/service.ts:199-205,376-383; packages/billing/src/services/accountingSync/accountingSyncCycleService.ts:180-184. NOTE: absent from a local checkout that is behind origin/main (introduced by the merged PR); read on origin/main.",
+    "suggestedFix": "Runtime-parse AccountingIntegrationSelection and reject adapter values outside PROVIDER_TYPES. Resolve the target once, then check the disconnect state of the resolved target's actual integration.adapterType immediately before returning `ready`; preserve the tombstoned-target lookup only for validated canonical providers.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "External-tax import resolves the remote invoice only through a live invoice mapping (deleted_at IS NULL, expected provider, realm and local invoice id) and rejects missing, tombstoned (unlinked) or ambiguous mappings, so an explicitly unlinked invoice cannot be re-fetched and its tax applied.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > External tax import"
+    ],
+    "fingerprint": "packages/billing/src/services/externalTaxImportService.ts#importTaxForInvoice",
+    "sourceCardId": "6406c852-b3d6-5eff-86dc-0b423a96664c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/services/externalTaxImportService.ts:116-123 (mapping select without deleted_at/sync_status), 178-181 (remote fetch), 208-269 (financial writes), 273-314 (return); packages/integrations/src/actions/externalMappingActions.ts:1676-1696 (unlink tombstones deleted_at + sync_status='unlinked'); packages/billing/src/repositories/invoiceMappingRepository.ts:60-87 (live-only findInvoiceMapping); packages/billing/src/actions/externalTaxImportActions.ts:22-32 (exports_execute only)",
+    "suggestedFix": "Resolve imports exclusively through a live invoice-mapping API that enforces deleted_at IS NULL, the expected provider, realm, and local invoice ID; reject missing, tombstoned, or ambiguous mappings. After the remote fetch, perform the financial writes in one transaction that locks the invoice and the selected mapping row and revalidates that the same mapping is still live, so a concurrent unlink cannot race the check. Pass the validated mapping metadata into the adapter or add the same live/local-invoice predicates to the adapter lookups instead of independently querying tombstones.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "Shared multi-permission gate for the QBO onboarding and item-import actions: one helper that evaluates a list of resource:action requirements, fails closed with the existing generic Forbidden error, and runs before any query or remote call (replaces ad-hoc single-permission check helpers).",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": null,
+    "location": "packages/billing/src/actions/qboOnboardingActions.ts:57-70 (check*Access helpers); packages/billing/src/actions/qboItemImportActions.ts:48-51 (requirePermission)",
+    "suggestedFix": "Add a requireAllPermissions(user, [[resource, action], ...]) helper (reuse or extend an existing shared RBAC helper if one exists; do not create a near-duplicate) and call it from F003-F006. Keep the generic denial message so the response never hints which permission is missing or whether the integration exists.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Trusted internal export-batch creation is a separate entry point with an explicit actor policy (system/scheduled actor or an explicit user id passed by trusted server code), distinct from the public CreateExportBatchInput used by the action and the REST route.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area fix approach > Export attribution"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": null,
+    "location": "packages/billing/src/runtime.ts:15-30 (createAccountingExportBatch with createdBy: input.created_by ?? null); packages/billing/src/services/accountingSync/accountingSyncCycleService.ts:618,634; packages/billing/src/repositories/accountingExportRepository.ts:125-133",
+    "suggestedFix": "Split the DTO: a public input type without created_by for the action and the REST controller, and an internal type (or an explicit createdBy argument) for runtime.ts and the sync cycle. The REST controller passes the authenticated apiRequest.context.userId only, never body.created_by; extra/unknown body keys are stripped or rejected consistently with other REST controllers.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Provider-neutral \"tenant has a connected accounting integration\" predicate replaces hasConnectedQboRealm for permission decisions, built on the existing provider-neutral connected-integration resolver (QBO or Xero), and used by voidInvoiceActions and InvoiceService.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Per-area fix approach > Void invoice"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": null,
+    "location": "packages/billing/src/services/accountingSync/accountingSyncSettings.ts:153-166 (hasConnectedQboRealm); packages/billing/src/services/accountingSync/connectedAccountingIntegration.ts (resolveConnectedAccountingIntegration)",
+    "suggestedFix": "Add (or reuse) a hasConnectedAccountingIntegration(tenantId/knex) built on resolveConnectedAccountingIntegration; it must stay tenant-level (not per-invoice) so denial never depends on a specific invoice mapping. Keep or deprecate hasConnectedQboRealm only for QBO-specific callers, and grep all other callers (QBO-only predicate used for permission decisions elsewhere) for the same defect.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "External-tax import financial writes (charge tax, invoice tax_source, header totals, import record) run in a single transaction that locks the invoice row and the selected live mapping row and revalidates the mapping is still live (same id, deleted_at IS NULL) before writing, so a concurrent unlink cannot race the earlier check.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > External tax import"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": null,
+    "location": "packages/billing/src/services/externalTaxImportService.ts:200-314 (writes use plain knex/db with no transaction); packages/db/src/lib/invoiceExternalSyncLock.ts (existing invoice external-sync lock; respect documented lock order)",
+    "suggestedFix": "Do the remote fetch outside the transaction, then open one transaction, take the existing invoice external-sync lock and lock the mapping row FOR UPDATE, revalidate liveness and that the mapping id/realm/external id match what was fetched, apply all writes, commit. Roll back and return a typed failure if revalidation fails. Follow the lock-order contract documented with applyCreditToInvoiceInternal/voidInvoiceActions.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Provider adapters' fetchExternalInvoice charge-line metadata lookups include the live-mapping and local-invoice predicates (deleted_at IS NULL and alga_entity_id = the local invoice), or consume the validated mapping metadata handed in by the service, rather than independently querying tombstoned rows.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > External tax import"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": null,
+    "location": "packages/billing/src/adapters/accounting/quickBooksOnlineAdapter.ts:~1527 (mappingRow lookup without deleted_at); packages/billing/src/adapters/accounting/xeroAdapter.ts:~1078 (same)",
+    "suggestedFix": "Add whereNull('deleted_at') and the local invoice id predicate to both lookups, or pass the already-validated mapping row (id, external id, realm, metadata.chargeLineMappings) from importTaxForInvoice through the adapter call so only one mapping resolution path exists.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "REST credit-application paths (InvoiceService and FinancialService) pass the full API context or the precomputed context-aware remote_mutate decision (via hasApiContextPermission, evaluated inside the same transaction as the credit write) into applyCreditToInvoiceInternal; the system-policy (finalize auto-apply) path is unchanged.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Credit sync remote-mutate"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": "authz",
+    "severity": null,
+    "location": "server/src/lib/api/services/InvoiceService.ts:~1891; server/src/lib/api/services/FinancialService.ts:~738; packages/billing/src/actions/creditActions.ts:842-860,1320-1330; server/src/lib/api/middleware/apiContextPermission.ts:17-35",
+    "suggestedFix": "Add an optional authorization-decision callback/precomputed predicate parameter (or pass the ServiceContext) to applyCreditToInvoiceInternal; resolveCreditSyncEnqueueDecision uses it when present and falls back to hasPermission(user, ...) for the browser server-action path. The decision must still be evaluated inside the transaction so refusal rolls back the credit write. Do not widen the existing systemPolicy bypass.",
+    "verifyFirst": false
+  }
+]

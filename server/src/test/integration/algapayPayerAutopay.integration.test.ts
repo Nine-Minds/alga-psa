@@ -125,7 +125,7 @@ import {
 } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { getOrCreateInvoicePaymentLink } from '@alga-psa/billing/actions/paymentActions';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import {
   approveClientPortalAlgaPayInvoiceAction,
   getClientPortalAlgaPayInvoiceContextsAction,

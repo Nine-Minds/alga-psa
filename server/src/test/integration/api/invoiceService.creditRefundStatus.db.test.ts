@@ -22,6 +22,7 @@ vi.mock('@alga-psa/db', async (original) => ({
   },
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('../../../lib/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: async () => {}, publishWorkflowEvent: async () => {}, publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 vi.mock('../../../lib/eventBus/publishers', () => ({ publishEvent: async () => {}, publishWorkflowEvent: async () => {}, publishUnregisteredEventType: async () => {} }));
 vi.mock('@alga-psa/billing/services/accountingSync/syncProducers', () => ({
@@ -32,7 +33,7 @@ vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers
 
 import { runWithTenant } from '@alga-psa/db';
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 
 beforeAll(() => { connection = createWorkspaceTestDbConnection(); });
 afterAll(async () => { await connection?.destroy(); });

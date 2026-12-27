@@ -27,6 +27,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('../services/accountingExportInvoiceSelector', () => ({
   AccountingExportInvoiceSelector: {
+    createForTenant: vi.fn(async () => ({ createBatchFromFilters: createBatchFromFiltersMock })),
     create: vi.fn(async () => ({
       createBatchFromFilters: createBatchFromFiltersMock,
       previewInvoiceLines: previewInvoiceLinesMock
@@ -43,6 +44,7 @@ vi.mock('../services/accountingExportService', () => ({
   }
 }));
 
+import { createAccountingExportBatchInternal } from '../runtime';
 import { AppError } from '@alga-psa/core';
 import {
   createAccountingExportBatch,
@@ -53,6 +55,16 @@ import {
 describe('accounting export action error boundaries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('binds the public actor from authentication and keeps explicit internal attribution', async () => {
+    createBatchFromFiltersMock.mockImplementation(async ({ createdBy }) => ({ batch: { created_by: createdBy } }));
+    const input = { adapter_type: 'xero', export_type: 'invoice', created_by: 'another-user' };
+    await expect(createAccountingExportBatch(input)).resolves.toEqual({ created_by: 'user-1' });
+    await expect(createAccountingExportBatchInternal(input, 'tenant-1', null)).resolves.toEqual({ created_by: null });
+    await expect(createAccountingExportBatchInternal(input, 'tenant-1', 'worker-actor')).resolves.toEqual({
+      created_by: 'worker-actor',
+    });
   });
 
   it('returns a structured duplicate-filter error instead of throwing across the server-action boundary', async () => {

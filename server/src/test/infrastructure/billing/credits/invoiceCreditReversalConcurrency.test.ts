@@ -76,7 +76,7 @@ import { createTestDbConnection } from '../../../../../test-utils/dbConfig';
 import { createClient } from '../../../../../test-utils/testDataFactory';
 import { currentUserRef } from '../../../../../test-utils/authModuleMock';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import { unfinalizeInvoice } from '@alga-psa/billing/actions/invoiceModification';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

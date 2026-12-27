@@ -3861,7 +3861,7 @@ describe('accounting adjustment export matrix', () => {
       expect(parentMappings.map((line: any) => line.chargeId).sort()).toEqual([...allocationDetailIds].sort());
       expect(parentMappings.map((line: any) => line.allocationDetailId).sort()).toEqual([...allocationDetailIds].sort());
       if (adapterType === 'quickbooks_online') {
-        const fetched = await adapter.fetchExternalInvoice(externalRef, realm);
+        const fetched = await adapter.fetchExternalInvoice(externalRef, realm, { invoiceId: fixture.invoiceId, metadata: mapping.metadata });
         expect(fetched.success).toBe(true);
         const fetchedParentLines = fetched.invoice!.charges.filter((line: any) => line.parentChargeId === fixture.generatedChargeId);
         expect(fetchedParentLines.map((line: any) => line.lineId).sort()).toEqual([...allocationDetailIds].sort());
@@ -3912,7 +3912,13 @@ describe('accounting adjustment export matrix', () => {
       }) });
     }
 
-    const fetchedForImport = await adapter.fetchExternalInvoice(externalRef, realm);
+    const fetchedMapping = await db('tenant_external_entity_mappings')
+      .where({ tenant, integration_type: adapterType, alga_entity_type: 'invoice', alga_entity_id: fixture.invoiceId })
+      .first();
+    const fetchedForImport = await adapter.fetchExternalInvoice(externalRef, realm, {
+      invoiceId: fixture.invoiceId,
+      metadata: fetchedMapping.metadata,
+    });
     expect(fetchedForImport.success).toBe(true);
     const allocationTaxes = fetchedForImport.invoice!.charges.filter(line => allocationDetailIds.includes(line.lineId));
     expect(allocationTaxes).toHaveLength(2);

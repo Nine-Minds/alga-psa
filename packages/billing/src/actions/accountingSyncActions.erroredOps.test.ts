@@ -33,7 +33,7 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
   resolveTenantQboEnvironment: vi.fn()
 }));
 vi.mock('@alga-psa/integrations/lib/xero/xeroClientService', () => ({ getStoredXeroConnections: vi.fn(async () => ({})) }));
-vi.mock('@alga-psa/integrations/lib/providerDisconnect', () => ({ PROVIDER_XERO: 'xero', PROVIDER_QBO: 'qbo' }));
+vi.mock('@alga-psa/integrations/lib/providerDisconnect', () => ({ PROVIDER_XERO: 'xero', PROVIDER_QBO: 'quickbooks_online', PROVIDER_TYPES: ['quickbooks_online', 'xero'] }));
 
 import { getErroredSyncOperations, getInvoiceSyncOutcome, queueInvoiceSync } from './accountingSyncActions';
 

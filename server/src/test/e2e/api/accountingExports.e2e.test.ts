@@ -209,7 +209,6 @@ describe('Accounting Exports API E2E', () => {
           endDate: '2025-01-31',
           invoiceStatuses: ['sent']
         },
-        created_by: env.userId,
         notes: 'E2E batch creation test'
       }
     );
@@ -253,7 +252,6 @@ describe('Accounting Exports API E2E', () => {
           endDate: now.split('T')[0],
           invoiceIds: [initial.invoiceId]
         },
-        created_by: env.userId,
         notes: 'Validation test batch'
       }
     );
@@ -307,7 +305,6 @@ describe('Accounting Exports API E2E', () => {
         adapter_type: 'quickbooks_online',
         export_type: 'invoice',
         filters,
-        created_by: env.userId,
         notes: 'Duplicate guard batch'
       }
     );
@@ -321,7 +318,6 @@ describe('Accounting Exports API E2E', () => {
         adapter_type: 'quickbooks_online',
         export_type: 'invoice',
         filters,
-        created_by: env.userId,
         notes: 'Duplicate guard batch'
       }
     );

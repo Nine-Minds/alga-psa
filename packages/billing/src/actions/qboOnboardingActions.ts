@@ -3,10 +3,9 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- onboarding actions consult QBO customers and connection state */
 import { withAuth } from '@alga-psa/auth';
 import { fromMinorUnits } from '@alga-psa/core';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { requireAccountingPermissions } from '../lib/requireAccountingPermissions';
 import { auditLog, createTenantKnex, lockInvoiceForExternalSync, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import type { IUserWithRoles } from '@alga-psa/types';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { getQboCustomers } from '@alga-psa/integrations/actions/qboActions';
@@ -52,21 +51,6 @@ function assertEnterpriseEdition(): void {
   if (!isEnterpriseEdition()) {
     throw new Error('QuickBooks Online onboarding is only available in Enterprise Edition.');
   }
-}
-
-async function checkCatalogReadAccess(user: IUserWithRoles): Promise<void> {
-  const allowed = await hasPermission(user, 'accounting_integrations', 'catalog_read');
-  if (!allowed) throw new Error('Forbidden');
-}
-
-async function checkMappingsManageAccess(user: IUserWithRoles): Promise<void> {
-  const allowed = await hasPermission(user, 'accounting_integrations', 'mappings_manage');
-  if (!allowed) throw new Error('Forbidden');
-}
-
-async function checkExportsExecuteAccess(user: IUserWithRoles): Promise<void> {
-  const allowed = await hasPermission(user, 'accounting_integrations', 'exports_execute');
-  if (!allowed) throw new Error('Forbidden');
 }
 
 /**
@@ -149,7 +133,11 @@ export const getCustomerMatchCandidates = withAuth(async (
   error?: string;
 }> => {
   assertEnterpriseEdition();
-  await checkCatalogReadAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'client', action: 'read' },
+  );
 
   const { knex } = await createTenantKnex();
   const realm = await requireDefaultRealm(tenant);
@@ -303,7 +291,7 @@ export const linkClientToQboCustomer = withAuth(async (
   input: { clientId: string; externalId: string; externalName: string; billingProfileId?: string }
 ): Promise<{ linked: boolean; error?: string }> => {
   assertEnterpriseEdition();
-  await checkMappingsManageAccess(user);
+  await requireAccountingPermissions(user, { resource: 'accounting_integrations', action: 'mappings_manage' });
 
   const { knex } = await createTenantKnex();
   const realm = await requireDefaultRealm(tenant);
@@ -394,7 +382,12 @@ export const bulkLinkExactCustomerMatches = withAuth(async (
   _ctx
 ): Promise<{ linked: number }> => {
   assertEnterpriseEdition();
-  await checkMappingsManageAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'mappings_manage' },
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'client', action: 'read' },
+  );
 
   const { rows } = await getCustomerMatchCandidates();
   const exactRows = rows.filter((r) => r.suggestion?.exact && !r.mappedExternalId);
@@ -421,7 +414,12 @@ export const createQboCustomerForClient = withAuth(async (
   clientId: string
 ): Promise<{ created: boolean; externalId?: string; error?: string }> => {
   assertEnterpriseEdition();
-  await checkExportsExecuteAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'exports_execute' },
+    { resource: 'client', action: 'read' },
+    { resource: 'accounting_integrations', action: 'mappings_manage' },
+  );
 
   try {
     const { knex } = await createTenantKnex();
@@ -475,7 +473,12 @@ export const createQboSubCustomerForProfile = withAuth(async (
   input: { clientId: string; billingProfileId: string }
 ): Promise<{ created: boolean; externalId?: string; error?: string }> => {
   assertEnterpriseEdition();
-  await checkExportsExecuteAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'exports_execute' },
+    { resource: 'client', action: 'read' },
+    { resource: 'accounting_integrations', action: 'mappings_manage' },
+  );
 
   try {
     const { knex } = await createTenantKnex();
@@ -572,7 +575,11 @@ export const getHistoricalInvoiceMatches = withAuth(async (
   input?: { windowStart?: string }
 ): Promise<{ confident: HistMatch[]; review: Array<HistMatch & { reason: string }> }> => {
   assertEnterpriseEdition();
-  await checkCatalogReadAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'invoice', action: 'read' },
+  );
 
   const { knex } = await createTenantKnex();
   const realm = await requireDefaultRealm(tenant);
@@ -650,7 +657,12 @@ export const bulkLinkHistoricalInvoices = withAuth(async (
   }>
 ): Promise<{ linked: number; skipped: number }> => {
   assertEnterpriseEdition();
-  await checkMappingsManageAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'mappings_manage' },
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'invoice', action: 'read' },
+  );
 
   const { knex } = await createTenantKnex();
   const realm = await requireDefaultRealm(tenant);
@@ -763,7 +775,13 @@ export const backfillPaymentsForLinkedInvoices = withAuth(async (
   invoiceIds: string[]
 ): Promise<{ processed: number; paymentsApplied: number; skippedPaid: number; errors: number }> => {
   assertEnterpriseEdition();
-  await checkExportsExecuteAccess(user);
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'exports_execute' },
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'invoice', action: 'read' },
+    { resource: 'invoice', action: 'payment' },
+  );
 
   const { knex } = await createTenantKnex();
   const realm = await requireDefaultRealm(tenant);
@@ -935,7 +953,7 @@ export const getOnboardingWizardState = withAuth(async (
   { tenant }
 ): Promise<{ completedAt: string | null; lastRunAt: string | null; connected: boolean }> => {
   assertEnterpriseEdition();
-  await checkCatalogReadAccess(user);
+  await requireAccountingPermissions(user, { resource: 'accounting_integrations', action: 'catalog_read' });
 
   const { knex } = await createTenantKnex();
   const realm = await getDefaultQboRealmId(tenant);
@@ -961,7 +979,7 @@ export const completeOnboardingWizard = withAuth(async (
   input: { autoSyncStartDate: string; enableAutoSync: boolean }
 ): Promise<{ done: boolean }> => {
   assertEnterpriseEdition();
-  await checkExportsExecuteAccess(user);
+  await requireAccountingPermissions(user, { resource: 'accounting_integrations', action: 'exports_execute' });
 
   const { knex } = await createTenantKnex();
   const realm = await requireDefaultRealm(tenant);

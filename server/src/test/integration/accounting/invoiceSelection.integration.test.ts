@@ -1,5 +1,7 @@
 import { beforeAll, afterAll, beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
+import { NextRequest } from 'next/server';
+import { ApiAccountingExportController } from '../../../lib/api/controllers/ApiAccountingExportController';
 
 import { tenantDb } from '@alga-psa/db';
 import { TestContext } from '../../../../test-utils/testContext';
@@ -966,6 +968,34 @@ describe('Accounting export invoice selection integration', () => {
         billing_timing: 'advance'
       }
     ]);
+  }, HOOK_TIMEOUT);
+
+  it('persists the verified REST actor despite an actor in the request body', async () => {
+    const { manual } = await seedInvoices();
+    const submittedActor = uuidv4();
+    await ctx.db('users').insert({
+      tenant: ctx.tenantId, user_id: submittedActor, user_type: 'internal',
+      username: submittedActor, email: `${submittedActor}@example.invalid`, hashed_password: 'fixture',
+    });
+
+    const controller = new ApiAccountingExportController();
+    vi.spyOn(controller as any, 'authenticate').mockImplementation(async (req: any) => {
+      req.context = { tenant: ctx.tenantId, userId: ctx.user.user_id, user: ctx.user };
+      return req;
+    });
+    vi.spyOn(controller as any, 'authorize').mockResolvedValue(undefined);
+    const response = await controller.createBatch(new NextRequest('http://localhost/api/accounting/exports', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        adapter_type: 'quickbooks_desktop', export_type: 'invoice',
+        filters: { invoice_ids: [manual.invoiceId] }, created_by: submittedActor,
+      }),
+    }));
+
+    expect(response.status).toBe(201);
+    const result = await response.json();
+    expect(await repository.getBatch(result.batch_id)).toMatchObject({ created_by: ctx.user.user_id });
   }, HOOK_TIMEOUT);
 
   it('T275: createBatchFromFilters preserves canonical recurring detail periods through export preview persistence', async () => {

@@ -13,6 +13,7 @@ import { formatLocationAddress } from '@alga-psa/core';
 import { DEFAULT_UNIT_CODE, resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { createTenantKnex } from '../../db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { hasPermission } from '../../auth/rbac';
 import { describeStatusChangeBlock } from '../../invoices/invoiceStatusPolicy';
 import { auditLog } from '../../logging/auditLog';
@@ -43,7 +44,7 @@ import {
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
 import { BillingEngine } from '@alga-psa/billing/services';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/services/creditApplicationService';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
@@ -53,7 +54,7 @@ import {
   isAlgaPayDelegationGuardBlocked,
 } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { computeBalanceDue, deriveInvoiceStatus } from '@alga-psa/billing/lib/balanceDue';
-import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
+import { hasConnectedAccountingIntegration } from '@alga-psa/billing/services/accountingSync/connectedAccountingIntegration';
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { signalAutopayInvoiceSettled } from '@alga-psa/billing/services/autopayBridge';
 import type { InvoiceViewModel, TaxSource } from '@alga-psa/types';
@@ -1537,7 +1538,7 @@ export class InvoiceService extends BaseService<IInvoice> {
    * invoice_cancelled transaction are NOT re-implemented here.
    *
    * InvoiceService.validatePermissions is a userId-only stub, so this method
-   * checks real RBAC itself: invoice:update, plus
+   * checks real RBAC itself: invoice:void, plus
    * accounting_integrations:remote_mutate when an accounting integration is
    * connected (identical denial text to the action).
    */
@@ -1551,12 +1552,12 @@ export class InvoiceService extends BaseService<IInvoice> {
       throw new ForbiddenError('Permission denied: Authentication required');
     }
     // Voiding reverses credits and pushes voids to accounting integrations —
-    // internal MSP users with invoice update permission only.
+    // internal MSP users with invoice void permission only.
     if (user.user_type === 'client') {
       throw new ForbiddenError('Permission denied: operation not available in client portal');
     }
-    if (!await hasPermission(user, 'invoice', 'update')) {
-      throw new ForbiddenError('Permission denied: invoice update required');
+    if (!await hasApiContextPermission(context, 'invoice', 'void')) {
+      throw new ForbiddenError('Permission denied: invoice void required');
     }
 
     const reason = options.reason?.trim() || 'Voided via API';
@@ -1581,8 +1582,8 @@ export class InvoiceService extends BaseService<IInvoice> {
     // never on whether this invoice is mapped, so a refusal cannot be used to
     // learn whether a remote entity exists. Fast-fail here; re-checked under
     // the lock below.
-    const actorCanRemoteMutate = await hasPermission(user, 'accounting_integrations', 'remote_mutate', knex);
-    if (!actorCanRemoteMutate && await hasConnectedQboRealm(tenant)) {
+    const actorCanRemoteMutate = await hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', knex);
+    if (!actorCanRemoteMutate && await hasConnectedAccountingIntegration(knex, tenant)) {
       throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
     }
 
@@ -1599,7 +1600,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     let actorCanRemoteMutateUnderLock = actorCanRemoteMutate;
 
     await withTransaction(knex, async (trx) => {
-      // Lock-order contract with applyCreditToInvoiceInternal (creditActions.ts):
+      // Lock-order contract with applyCreditToInvoiceInternal (creditApplicationService.ts):
       // invoice row FIRST, credit_tracking rows only after. Identical to
       // voidInvoiceActions: lock, re-read status / credit_applied, and pass the
       // re-read row as `lockedInvoice` so the core never trusts the stale snapshot.
@@ -1618,9 +1619,12 @@ export class InvoiceService extends BaseService<IInvoice> {
         throw new ConflictError('An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.');
       }
 
+      if (!await hasApiContextPermission(context, 'invoice', 'void', trx)) {
+        throw new ForbiddenError('Permission denied: invoice void required');
+      }
       // Authoritative remote-mutate re-check, atomic with the local state change.
-      actorCanRemoteMutateUnderLock = await hasPermission(user, 'accounting_integrations', 'remote_mutate', trx);
-      if (!actorCanRemoteMutateUnderLock && await hasConnectedQboRealm(tenant)) {
+      actorCanRemoteMutateUnderLock = await hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', trx);
+      if (!actorCanRemoteMutateUnderLock && await hasConnectedAccountingIntegration(trx, tenant)) {
         throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
       }
 
@@ -1915,7 +1919,7 @@ export class InvoiceService extends BaseService<IInvoice> {
    * Apply credit to an invoice.
    *
    * Delegates to the canonical apply-credit engine
-   * (creditActions.applyCreditToInvoiceInternal), which draws down
+   * (creditApplicationService.applyCreditToInvoiceInternal), which draws down
    * credit_tracking, writes the credit_application transaction and
    * credit_allocations row, and moves the derived credit balance — identical
    * ledger state to the financial REST path and the UI server action.
@@ -1924,6 +1928,9 @@ export class InvoiceService extends BaseService<IInvoice> {
    */
   async applyCredit(data: ApplyCredit, context: ServiceContext): Promise<IInvoice> {
     await this.validatePermissions(context, 'invoice', 'credit');
+    if (!await hasApiContextPermission(context, 'credit', 'update')) {
+      throw new ForbiddenError('Permission denied: Cannot apply credits to invoices');
+    }
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
@@ -1954,7 +1961,11 @@ export class InvoiceService extends BaseService<IInvoice> {
         context.user,
         invoice.client_id,
         data.invoice_id,
-        data.credit_amount
+        data.credit_amount,
+        {
+          authorizeRemoteMutate: (trx) =>
+            hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', trx),
+        }
       ));
     } catch (error) {
       if (isAlgaPayDelegationBlockedError(error)) {

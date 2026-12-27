@@ -2,7 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- import actions resolve the connected QuickBooks realm */
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { requireAccountingPermissions } from '../lib/requireAccountingPermissions';
 import { featureFlags } from '@alga-psa/core/server';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
@@ -45,11 +45,6 @@ async function assertFeatureEnabled(user: IUserWithRoles, tenant: string): Promi
   }
 }
 
-async function requirePermission(user: IUserWithRoles, resource: string, action: string): Promise<void> {
-  const allowed = await hasPermission(user, resource, action);
-  if (!allowed) throw new Error('Forbidden');
-}
-
 async function requireDefaultRealm(tenantId: string): Promise<string> {
   const realm = await getDefaultQboRealmId(tenantId);
   if (!realm) throw new Error('No QuickBooks company is connected.');
@@ -64,9 +59,13 @@ export const previewQboItemImport = withAuth(async (
   options: QboItemImportOptions
 ): Promise<QboItemImportPreview> => {
   assertEnterpriseEdition();
-  await assertFeatureEnabled(user, tenant);
-  await requirePermission(user, 'accounting_integrations', 'catalog_read');
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'catalog_read' },
+    { resource: 'service', action: 'read' },
+  );
 
+  await assertFeatureEnabled(user, tenant);
   const realm = await requireDefaultRealm(tenant);
 
   try {
@@ -85,10 +84,15 @@ export const executeQboItemImport = withAuth(async (
   options: QboItemImportOptions
 ): Promise<QboItemImportResult> => {
   assertEnterpriseEdition();
-  await assertFeatureEnabled(user, tenant);
-  await requirePermission(user, 'accounting_integrations', 'exports_execute');
-  await requirePermission(user, 'service', 'create');
+  await requireAccountingPermissions(
+    user,
+    { resource: 'accounting_integrations', action: 'exports_execute' },
+    { resource: 'service', action: 'create' },
+    { resource: 'service', action: 'update' },
+    { resource: 'accounting_integrations', action: 'mappings_manage' },
+  );
 
+  await assertFeatureEnabled(user, tenant);
   const realm = await requireDefaultRealm(tenant);
 
   try {

@@ -78,10 +78,15 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { createDisconnectRecord } from '@alga-psa/integrations/lib/providerDisconnect/repository';
+import { resolveGuardedSyncTarget } from './syncTarget';
 import * as dbModule from '@alga-psa/db';
 import { AccountingExportInvoiceSelector } from '../accountingExportInvoiceSelector';
 import { AccountingExportRepository } from '../../repositories/accountingExportRepository';
 import { AccountingExportService } from '../accountingExportService';
+import { ExternalTaxImportService } from '../externalTaxImportService';
+import { QuickBooksOnlineAdapter } from '../../adapters/accounting/quickBooksOnlineAdapter';
 import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingRepository';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { assertInvoiceNotExported } from '../accountingSync/invoiceExportGuards';
@@ -207,6 +212,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db('accounting_export_artifacts').where({ tenant: tenantA }).del();
+  await db('external_files').where({ tenant: tenantA }).del();
   await db('accounting_export_errors').where({ tenant: tenantA }).del();
   await db('accounting_export_lines').where({ tenant: tenantA }).del();
   await db('accounting_export_batches').where({ tenant: tenantA }).del();
@@ -216,6 +222,7 @@ afterAll(async () => {
   await db('service_catalog').where({ tenant: tenantA }).del();
   await db('clients').where({ tenant: tenantA }).del();
   await db('tenant_settings').where({ tenant: tenantA }).del();
+  await db('users').where({ tenant: tenantA }).del();
   await db('tenants').where({ tenant: tenantA }).del();
   await db.destroy().catch(() => undefined);
   vi.restoreAllMocks();
@@ -223,6 +230,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await db('accounting_export_artifacts').where({ tenant: tenantA }).del();
+  await db('external_files').where({ tenant: tenantA }).del();
   await db('accounting_export_errors').where({ tenant: tenantA }).del();
   await db('accounting_export_lines').where({ tenant: tenantA }).del();
   await db('accounting_export_batches').where({ tenant: tenantA }).del();
@@ -247,6 +255,63 @@ beforeEach(async () => {
 });
 
 describe('manual export selected-target delivery (DB-backed)', () => {
+  it('checks active disconnect state for the resolved live or tombstoned target', async () => {
+    await createDisconnectRecord(db, {
+      tenantId: tenantA, provider: 'xero', targets: [{ targetId: 'conn-b' }],
+    });
+    try {
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredTargetRealm: 'conn-b' }))
+        .resolves.toEqual({ status: 'blocked', provider: 'xero' });
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredTargetRealm: 'qbo-realm-a' }))
+        .resolves.toMatchObject({ status: 'ready', target: { integration: { adapterType: 'quickbooks_online' } } });
+      delete connectionsState.xero['conn-b'];
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredAdapterType: 'xero', preferredTargetRealm: 'conn-b' }))
+        .resolves.toEqual({ status: 'blocked', provider: 'xero' });
+      await expect(resolveGuardedSyncTarget(db, tenantA, { preferredTargetRealm: 'conn-b' }))
+        .resolves.toEqual({ status: 'blocked', provider: 'xero' });
+    } finally {
+      await db('provider_disconnect_records').where({ tenant: tenantA }).del();
+    }
+  });
+
+  it('does not commit tax when a separate unlink transaction wins during the fetch', async () => {
+    const { invoiceId, chargeId } = await seedInvoice();
+    const invoiceKey = { tenant: tenantA, invoice_id: invoiceId };
+    await db('invoices').where(invoiceKey).update({ tax_source: 'pending_external' });
+    const mappingId = randomUUID();
+    await db('tenant_external_entity_mappings').insert({
+      id: mappingId, tenant: tenantA, integration_type: 'quickbooks_online',
+      alga_entity_type: 'invoice', alga_entity_id: invoiceId, external_entity_id: 'remote-tax-invoice',
+      external_realm_id: 'qbo-realm-a', sync_status: 'synced',
+    });
+    const beforeInvoice = await db('invoices').where(invoiceKey).first();
+    const beforeCharge = await db('invoice_charges').where({ ...invoiceKey, item_id: chargeId }).first();
+    const fetch = vi.spyOn(QuickBooksOnlineAdapter.prototype, 'fetchExternalInvoice')
+      .mockImplementationOnce(async (externalId) => {
+        await db.transaction(async (trx) => {
+          await trx('tenant_external_entity_mappings').where({ tenant: tenantA, id: mappingId })
+            .update({ sync_status: 'unlinked', deleted_at: trx.fn.now() });
+        });
+        return {
+          success: true,
+          invoice: { externalInvoiceId: externalId, externalInvoiceRef: externalId, currency: 'USD',
+            totalTax: 300, totalAmount: 5300, status: 'synced', charges: [] },
+        };
+      });
+
+    try {
+      await expect(new ExternalTaxImportService().importTaxForInvoice(invoiceId)).resolves.toMatchObject({
+        success: false, error: 'The external mapping changed during tax import',
+      });
+      expect(fetch).toHaveBeenCalledWith('remote-tax-invoice', 'qbo-realm-a', { invoiceId, metadata: null });
+      expect(await db('invoices').where(invoiceKey).first()).toEqual(beforeInvoice);
+      expect(await db('invoice_charges').where({ ...invoiceKey, item_id: chargeId }).first()).toEqual(beforeCharge);
+      expect(await db('external_tax_imports').where(invoiceKey)).toHaveLength(0);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it('fences an expired owner and never recovers a live execution transaction', async () => {
     const { invoiceId } = await seedInvoice();
     const repo = await AccountingExportRepository.createForTenant(tenantA);
@@ -372,9 +437,20 @@ describe('manual export selected-target delivery (DB-backed)', () => {
         sync_status: 'manual_link', created_at: db.fn.now(), updated_at: db.fn.now(),
       });
     }
-    const selected = await new AccountingExportInvoiceSelector(db, tenantA).createBatchFromFilters({
-      adapterType: 'quickbooks_desktop', filters: { invoiceIds: [invoiceId] }, createdBy: randomUUID(),
-    });
+    const [actorId, submittedActorId] = [randomUUID(), randomUUID()];
+    await db('users').insert([actorId, submittedActorId].map(id => ({
+      tenant: tenantA, user_id: id, user_type: 'internal',
+      username: id, email: `${id}@example.invalid`, hashed_password: 'fixture',
+    })));
+    const { createAccountingExportBatch } = await import('../../actions/accountingExportActions');
+    const batch = await dbModule.runWithTenant(tenantA, () => (createAccountingExportBatch as any)(
+      { user_id: actorId, tenant: tenantA, user_type: 'internal' }, { tenant: tenantA }, {
+        adapter_type: 'quickbooks_desktop', export_type: 'invoice',
+        filters: { invoiceIds: [invoiceId] }, created_by: submittedActorId,
+      },
+    ));
+    expect(batch).toMatchObject({ created_by: actorId });
+    const selected = { batch };
     const service = await AccountingExportService.createForTenant(tenantA);
     const adapter = (service as any).adapterRegistry.get('quickbooks_desktop');
     const originalTransform = adapter.transform.bind(adapter);
@@ -397,9 +473,12 @@ describe('manual export selected-target delivery (DB-backed)', () => {
       };
     };
     const { StorageService } = await import('@alga-psa/storage/StorageService');
-    const upload = vi.spyOn(StorageService, 'uploadFile').mockImplementation(async (_tenant, bytes, filename) => {
+    const upload = vi.spyOn(StorageService, 'uploadFile').mockImplementation(async (tenant, bytes, filename, options) => {
       if (filename === 'supplemental.csv') throw new Error('object store unavailable for second artifact');
-      return { file_id: randomUUID(), filename, size: Buffer.isBuffer(bytes) ? bytes.length : 0 } as any;
+      return dbModule.runWithTenant(tenant, () => StorageService.recordCommittedUpload(tenant, {
+        storagePath: `${tenant}/${randomUUID()}/${filename}`, originalName: filename,
+        mime: options.mime_type ?? 'application/octet-stream', size: Buffer.isBuffer(bytes) ? bytes.length : 0,
+      }, options));
     });
     const deleteFile = vi.spyOn(StorageService, 'deleteFile').mockResolvedValue({} as any);
     let transformStarted!: () => void;
@@ -448,6 +527,13 @@ describe('manual export selected-target delivery (DB-backed)', () => {
     expect(artifacts.find((row: any) => row.filename === 'supplemental.csv')).toMatchObject({ file_id: null, storage_fallback: true });
     expect(artifacts.find((row: any) => row.filename === 'supplemental.csv').content.toString()).toBe('second exact file\r\n');
     expect(reloaded.artifacts.map((file) => file.filename)).toEqual(expect.arrayContaining(['supplemental.csv', updatedIif.filename]));
+    expect(await db('external_files').where({ tenant: tenantA, file_id: updatedIif.file_id }).first('uploaded_by_id'))
+      .toEqual({ uploaded_by_id: actorId });
+    expect(publishWorkflowEvent).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'FILE_UPLOADED',
+      ctx: expect.objectContaining({ actor: { actorType: 'USER', actorUserId: actorId } }),
+      payload: expect.objectContaining({ fileId: updatedIif.file_id, uploadedByUserId: actorId }),
+    }));
     expect(upload).toHaveBeenCalledTimes(3);
     expect(deleteFile).toHaveBeenCalledTimes(1);
     const { downloadAccountingExportArtifact } = await import('../../actions/accountingExportActions');

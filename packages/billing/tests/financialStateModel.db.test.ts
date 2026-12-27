@@ -33,7 +33,8 @@ vi.mock('../src/services/accountingSync/invoiceTerminalStatusHandlers', () => ({
 
 import { runWithTenant } from '@alga-psa/db';
 import { finalizeInvoiceWithKnex } from '../src/actions/invoiceModification';
-import { grantCredit, applyCreditToInvoice, applyCreditToInvoiceInternal } from '../src/actions/creditActions';
+import { grantCredit, applyCreditToInvoice } from '../src/actions/creditActions';
+import { applyCreditToInvoiceInternal } from '../src/services/creditApplicationService';
 import { voidInvoice } from '../src/actions/voidInvoiceActions';
 import { applyExternalPaymentChange } from '../src/services/accountingSync/paymentApplier';
 import { recordExternalPayment } from '../src/services/accountingSync/recordExternalPayment';

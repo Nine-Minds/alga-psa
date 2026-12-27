@@ -12,7 +12,7 @@ import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { findLocalVoidBlocker, voidInvoiceLocally, type LocalVoidBlocker } from '../lib/invoiceVoidCore';
 import { enqueueInvoiceVoid } from '../services/accountingSync/syncProducers';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
-import { hasConnectedQboRealm } from '../services/accountingSync/accountingSyncSettings';
+import { hasConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
 import { findInvoiceExportInProgress } from '../services/accountingSync/invoiceExportGuards';
 import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger';
 import { SyncOperationsRepository } from '../services/accountingSync/syncOperationsRepository';
@@ -96,7 +96,7 @@ export const voidInvoice = withAuth(async (
   // mapped and unmapped invoices, so a denial can never be used to learn
   // whether a remote entity exists for this invoice. Connection existence is
   // tenant-level configuration already visible to settings/catalog readers. On
-  // an unconnected tenant invoice:update alone suffices.
+  // an unconnected tenant invoice:void alone suffices.
   //
   // This read is a fast-fail only. The authoritative re-check runs inside the
   // transaction below (the capability can be revoked, or the connection added,
@@ -104,7 +104,7 @@ export const voidInvoice = withAuth(async (
   // remote side effect is additionally gated on the actor's remote-mutate
   // capability.
   const actorCanRemoteMutate = await hasPermission(user, 'accounting_integrations', 'remote_mutate', knex);
-  if (!actorCanRemoteMutate && await hasConnectedQboRealm(tenant)) {
+  if (!actorCanRemoteMutate && await hasConnectedAccountingIntegration(knex, tenant)) {
     return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
   }
 
@@ -122,7 +122,7 @@ export const voidInvoice = withAuth(async (
   let actorCanRemoteMutateUnderLock = actorCanRemoteMutate;
 
   const outcome = await withTransaction(knex, async (trx: Knex.Transaction): Promise<VoidInvoiceResult> => {
-    // Lock-order contract with applyCreditToInvoiceInternal (creditActions.ts):
+    // Lock-order contract with applyCreditToInvoiceInternal (creditApplicationService.ts):
     // invoice row FIRST, credit_tracking rows only after. Credit application
     // locks the invoice row FOR UPDATE and then the client's credit_tracking
     // rows; before this lock the void path wrote credit_tracking first and the
@@ -151,6 +151,10 @@ export const voidInvoice = withAuth(async (
       return { success: false, error: 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.' };
     }
 
+    if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice, trx)) {
+      return { success: false, error: 'Permission denied: invoice void required' };
+    }
+
     // Authoritative re-check of the remote-mutate capability under the
     // transaction. The pre-transaction read above is only a fast-fail on a
     // snapshot: the capability can be revoked between that read and here, and
@@ -165,7 +169,7 @@ export const voidInvoice = withAuth(async (
     // fast-fail it is independent of the per-invoice mapping read below:
     // mapped and unmapped invoices are refused identically for an actor
     // without remote_mutate on a connected tenant.
-    if (!actorCanRemoteMutateUnderLock && await hasConnectedQboRealm(tenant)) {
+    if (!actorCanRemoteMutateUnderLock && await hasConnectedAccountingIntegration(trx, tenant)) {
       return { success: false, error: VOID_REMOTE_MUTATE_DENIAL };
     }
 

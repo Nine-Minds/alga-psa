@@ -92,8 +92,8 @@ vi.mock('@alga-psa/billing/services/accountingSync/invoiceExportGuards', () => (
   assertInvoiceNotExported: vi.fn(),
   findInvoiceExportInProgress: vi.fn(async () => state.exportInProgress),
 }));
-vi.mock('@alga-psa/billing/services/accountingSync/accountingSyncSettings', () => ({
-  hasConnectedQboRealm: vi.fn(async () => state.connected),
+vi.mock('@alga-psa/billing/services/accountingSync/connectedAccountingIntegration', () => ({
+  hasConnectedAccountingIntegration: vi.fn(async () => state.connected),
 }));
 vi.mock('@alga-psa/billing/services/accountingSync/syncProducers', () => ({
   enqueueInvoiceVoid: (...args: any[]) => mocks.enqueue(...args),
@@ -119,7 +119,7 @@ describe('InvoiceService.voidInvoice', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    state.granted = new Set(['invoice:update', 'accounting_integrations:remote_mutate']);
+    state.granted = new Set(['invoice:void', 'accounting_integrations:remote_mutate']);
     state.invoice = {
       invoice_id: 'inv-1',
       client_id: 'client-1',
@@ -173,7 +173,7 @@ describe('InvoiceService.voidInvoice', () => {
     });
 
     mocks.enqueue.mockClear();
-    state.granted = new Set(['invoice:update']);
+    state.granted = new Set(['invoice:void']);
     await service.voidInvoice('inv-1', context());
     expect(mocks.enqueue).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'inv-1', {
       actorUserId: 'user-1',
@@ -193,7 +193,7 @@ describe('InvoiceService.voidInvoice', () => {
   });
 
   describe('guards', () => {
-    it('requires invoice:update', async () => {
+    it('requires invoice:void', async () => {
       state.granted = new Set();
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({ statusCode: 403 });
       expect(mocks.voidCore).not.toHaveBeenCalled();
@@ -271,7 +271,7 @@ describe('InvoiceService.voidInvoice', () => {
     });
 
     it('denies without accounting_integrations:remote_mutate when an integration is connected (fast-fail, identical text to the action)', async () => {
-      state.granted = new Set(['invoice:update']);
+      state.granted = new Set(['invoice:void']);
       state.connected = true;
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({
         statusCode: 403,
@@ -284,9 +284,9 @@ describe('InvoiceService.voidInvoice', () => {
       state.connected = false;
       // The actor holds remote_mutate at the fast-fail, so the fast-fail never consults the connection
       // (short-circuit). Under the lock the capability is revoked AND a connection has appeared: the
-      // first hasConnectedQboRealm call is the in-transaction one.
-      const settings = await import('@alga-psa/billing/services/accountingSync/accountingSyncSettings');
-      vi.mocked(settings.hasConnectedQboRealm).mockResolvedValueOnce(true);
+      // first hasConnectedAccountingIntegration call is the in-transaction one.
+      const settings = await import('@alga-psa/billing/services/accountingSync/connectedAccountingIntegration');
+      vi.mocked(settings.hasConnectedAccountingIntegration).mockResolvedValueOnce(true);
       state.revokeRemoteMutateInTransaction = true;
 
       await expect(service.voidInvoice('inv-1', context())).rejects.toMatchObject({
@@ -297,8 +297,8 @@ describe('InvoiceService.voidInvoice', () => {
       expect(mocks.voidCore).not.toHaveBeenCalled();
     });
 
-    it('allows invoice:update alone on an unconnected tenant', async () => {
-      state.granted = new Set(['invoice:update']);
+    it('allows invoice:void alone on an unconnected tenant', async () => {
+      state.granted = new Set(['invoice:void']);
       await expect(service.voidInvoice('inv-1', context())).resolves.toBeDefined();
     });
   });

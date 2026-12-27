@@ -204,7 +204,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'invoice', action: 'read', msp: true, client: false, description: 'Download single invoice PDFs and view invoice history. Invoice lists need Billing > Read.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance', 'msp:Project Manager'] } },
   { resource: 'invoice', action: 'send', msp: true, client: false, description: 'REST API only. In the app, emailing invoices needs Billing > Create.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
   { resource: 'invoice', action: 'update', msp: true, client: false, description: 'Edit draft invoices, and finalize or unfinalize invoices', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
-  { resource: 'invoice', action: 'void', msp: true, client: false, description: 'Void invoices. With QuickBooks Online connected, also needs Accounting Integrations > Remote Mutate.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
+  { resource: 'invoice', action: 'void', msp: true, client: false, description: 'Void invoices. With an accounting provider connected, also needs Accounting Integrations > Remote Mutate.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
 
   { resource: 'job', action: 'delete', msp: true, client: false, description: 'Clear job monitoring history', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 

@@ -555,7 +555,7 @@ export const billingContracts = {
     status: 'covered',
     cases: [
       {
-        site: `${BILLING}/creditActions.ts#applyCreditToInvoiceInternal`,
+        site: `packages/billing/src/services/creditApplicationService.ts#applyCreditToInvoiceInternal`,
         ctx: { ...user, occurredAt: NOW },
         build: () =>
           buildCreditNoteAppliedPayload({
