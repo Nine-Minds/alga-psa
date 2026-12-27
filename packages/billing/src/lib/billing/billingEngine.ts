@@ -1,4 +1,4 @@
-import { billsOrdinaryUsage, isUsagePoolOnly, selectHourlyMemberIds, selectMeteredMemberIds } from '../contractLineServiceConfigPolicy';
+import { billsOrdinaryUsage, isUsagePoolOnly, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from '../contractLineServiceConfigPolicy';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -6769,16 +6769,9 @@ export class BillingEngine {
       }
     >();
 
-    for (const configDetails of clientServiceConfigs) {
-      if (configDetails.baseConfig.configuration_type !== "Usage") {
-        continue;
-      }
-      const usageDetails = configDetails.typeConfig as
-        | (IContractLineServiceUsageConfig & { base_rate?: number | null })
-        | null;
-      if (!usageDetails) {
-        continue;
-      }
+    const selectedUsage = selectUsageConfigurations(clientServiceConfigs);
+    for (const configDetails of selectedUsage.values()) {
+      const usageDetails = configDetails.typeConfig as IContractLineServiceUsageConfig;
       const rateTiers = configDetails.rateTiers ?? [];
       const normalizedConfig = {
         config_id: configDetails.baseConfig.config_id,
@@ -6816,18 +6809,15 @@ export class BillingEngine {
 
     const memberIds = await this.getServiceIdsForContractLine(clientContractLine.contract_line_id);
     const eligibleIds = clientContractLine.contract_line_type === "Usage"
-      ? selectMeteredMemberIds("Usage", memberIds, clientServiceConfigs.filter(
-          ({ serviceId, baseConfig }) =>
-            baseConfig.configuration_type !== "Usage" || serviceConfigMap.has(serviceId),
+      ? selectMeteredMemberIds("Usage", memberIds, clientServiceConfigs.filter((config) =>
+          config.baseConfig.configuration_type !== "Usage" || selectedUsage.get(config.serviceId) === config,
         ))
       : memberIds.filter((id) => serviceConfigMap.has(id));
     const pooled = new Set(pooledServiceIds);
-    const poolOnlyIds = new Set(clientServiceConfigs
-      .filter(({ baseConfig }) => isUsagePoolOnly(baseConfig))
-      .map(({ serviceId }) => serviceId));
-    const usageBilledServiceIds = eligibleIds.filter((id) =>
-      billsOrdinaryUsage(serviceConfigMap.has(id) && !poolOnlyIds.has(id), pooled.has(id)),
-    );
+    const usageBilledServiceIds = eligibleIds.filter((id) => {
+      const config = selectedUsage.get(id);
+      return billsOrdinaryUsage(Boolean(config && !isUsagePoolOnly(config.baseConfig)), pooled.has(id));
+    });
     if (usageBilledServiceIds.length === 0) return;
 
     const uniquelyAssignableServiceIds =

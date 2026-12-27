@@ -135,6 +135,14 @@ export default class ContractLineServiceConfiguration {
     return result > 0;
   }
 
+  /** Called by explicit Usage creation after writing the authored pricing in the same transaction. */
+  async promotePoolOnlyUsage(configId: string): Promise<void> {
+    await this.initKnex();
+    await this.table('contract_line_service_configuration')
+      .where({ config_id: configId, configuration_type: 'Usage', usage_pool_only: true })
+      .update({ usage_pool_only: false, updated_at: new Date() });
+  }
+
   /** Dedicated identity mutation for the authorized rebind service operation. */
   async rebindIdentity(configId: string, contractLineId: string, serviceId: string): Promise<boolean> {
     await this.initKnex();

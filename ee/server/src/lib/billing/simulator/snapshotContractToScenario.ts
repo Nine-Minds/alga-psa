@@ -1,6 +1,6 @@
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
 import { loadPublishedCatalogRates, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
-import { isUsagePoolOnly, readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
+import { isUsagePoolOnly, readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds, selectUsageConfigurations } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 /**
  * Loads a live contract's full billing configuration into an in-memory
  * ContractScenario the simulator workspace can mutate freely. Strictly
@@ -712,19 +712,17 @@ async function buildScenarioLine(
   const hourlyIds = new Set(contractLineType === "Hourly"
     ? selectHourlyMemberIds([...memberIds], configs)
     : []);
-  const usageConfigs = configs.filter(({ baseConfig, typeConfig }) =>
-    baseConfig.configuration_type !== "Usage" || typeConfig,
+  const selectedUsage = selectUsageConfigurations(configs);
+  const usageConfigs = configs.filter((config) =>
+    config.baseConfig.configuration_type !== "Usage" || selectedUsage.get(config.serviceId) === config,
   );
   const usageIds = contractLineType === "Usage" && !contract.is_system_managed_default
     ? selectMeteredMemberIds("Usage", [...memberIds], usageConfigs)
     : [];
   const configuredHourlyIds = new Set<string>();
-  const configuredUsageIds = new Set<string>();
   const effectiveConfigs = usageConfigs.filter(({ serviceId, baseConfig }) => {
     if (baseConfig.configuration_type === "Usage") {
-      if (contract.is_system_managed_default || !memberIds.has(serviceId)
-          || configuredUsageIds.has(serviceId)) return false;
-      configuredUsageIds.add(serviceId);
+      return !contract.is_system_managed_default && memberIds.has(serviceId);
     }
     if (baseConfig.configuration_type === "Hourly") {
       if (configuredHourlyIds.has(serviceId)) return false;
@@ -807,7 +805,7 @@ async function buildScenarioLine(
       .filter((id) => memberIds.has(id) && !configuredIds.has(id))
     : [];
   const fallbackServiceIds = contractLineType === "Usage"
-    ? [...new Set([...usageIds, ...poolUsageIds])].filter((id) => !configuredUsageIds.has(id))
+    ? [...new Set([...usageIds, ...poolUsageIds])].filter((id) => !selectedUsage.has(id))
     : [...hourlyIds].filter((id) => !configuredHourlyIds.has(id));
   for (const serviceId of fallbackServiceIds) {
     const catalog = catalogByServiceId.get(serviceId);

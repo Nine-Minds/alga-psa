@@ -149,6 +149,24 @@ export function isUsagePoolOnly(config: MeteredConfiguration): boolean {
   return config.configuration_type === 'Usage' && config.usage_pool_only === true;
 }
 
+/** Resolve legacy coexisting Usage rows in configuration ID order. An authored row takes priority. */
+export function selectUsageConfigurations<T extends {
+  serviceId: string;
+  baseConfig: MeteredConfiguration;
+  typeConfig: unknown;
+}>(configs: readonly T[]): Map<string, T> {
+  const selected = new Map<string, T>();
+  for (const config of configs) {
+    if (config.baseConfig.configuration_type !== 'Usage' || !config.typeConfig) continue;
+    const current = selected.get(config.serviceId);
+    // Keep production's last-row precedence among rows with the same coverage semantics.
+    if (!current || isUsagePoolOnly(current.baseConfig) || !isUsagePoolOnly(config.baseConfig)) {
+      selected.set(config.serviceId, config);
+    }
+  }
+  return selected;
+}
+
 /** Authored Usage remains additive. Membership fallback yields to an applicable pool. */
 export function billsOrdinaryUsage(hasAuthoredUsage: boolean, hasPoolCoverage: boolean): boolean {
   return hasAuthoredUsage || !hasPoolCoverage;

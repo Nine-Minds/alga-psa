@@ -1,6 +1,7 @@
 'use server';
 
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { removeUnconfiguredLiveServiceMembership } from '../lib/billing/removeUnconfiguredLiveServiceMembership';
 import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../lib/billing/contractLineClientScope';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -265,9 +266,7 @@ export const deleteConfiguration = withAuth(async (
         .where({ config_id: configId }).first('contract_line_id', 'service_id');
       const service = new ContractLineServiceConfigurationService(trx, tenant);
       const deleted = await service.deleteConfiguration(configId);
-      if (deleted && identity && !await db.table('contract_line_service_configuration').where(identity).first('config_id')) {
-        await db.table('contract_line_services').where(identity).delete();
-      }
+      if (deleted && identity) await removeUnconfiguredLiveServiceMembership(trx, tenant, identity);
       return deleted;
     });
   } catch (error) {
@@ -491,7 +490,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
             measurement_mode: payload.measurement_mode,
           },
         });
-        if (!transition.ok) {
+        if (transition.ok === false) {
           // Refused transition on a fresh configuration: throw so the
           // creation rolls back with it rather than leaving a config in the
           // wrong mode (a return would commit the transaction).

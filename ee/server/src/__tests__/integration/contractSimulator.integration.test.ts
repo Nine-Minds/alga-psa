@@ -2,6 +2,7 @@ import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runWithTenant } from "@alga-psa/db";
 import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
+import { deleteConfiguration } from "@alga-psa/billing/actions/contractLineServiceConfigurationActions";
 import { ensureTemplateLineSnapshot } from "@alga-psa/billing/actions/contractLineMappingActions";
 import { cloneContractLineToContract, cloneTemplateLineToContract } from "@alga-psa/billing/repositories/contractLineRepository";
 import { BillingEngine } from "@alga-psa/billing/lib/billing/billingEngine";
@@ -23,6 +24,7 @@ import type {
   IBucketCharge,
 } from "@alga-psa/types";
 import { adjustQuantityDraw } from "@alga-psa/shared/billingClients/drawAdjustments";
+import { resolveBucketForLine } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { ensureClientBillingSettingsRow } from "@alga-psa/shared/billingClients/billingSettings";
 import { TestContext } from "@main-test-utils/testContext";
 import {
@@ -52,6 +54,16 @@ const { repairTenant: repairMemberships } = createRequire(import.meta.url)(
 
 let authenticatedTenant = "";
 let authenticatedUser = "";
+let actionDatabase: Knex | undefined;
+vi.mock("@alga-psa/db", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@alga-psa/db")>();
+  return {
+    ...original,
+    createTenantKnex: (tenant?: string | null) => actionDatabase
+      ? Promise.resolve({ knex: actionDatabase, tenant: authenticatedTenant })
+      : original.createTenantKnex(tenant),
+  };
+});
 vi.mock("@alga-psa/auth", async (importOriginal) => {
   const original = (await importOriginal()) as typeof import("@alga-psa/auth");
   return {
@@ -1070,16 +1082,128 @@ describe("Contract simulator – migrated-schema integration", () => {
     // A deliberate Usage configuration on the same member retains additive
     // pricing, whether or not the pool is part of the calculation.
     const configurationService = new ContractLineServiceConfigurationService(db, tenant);
-    await runWithTenant(tenant, () => configurationService.deleteConfiguration(repaired.configs[0].config_id));
-    const configId = await runWithTenant(tenant, () => configurationService.createConfiguration({
-      ...identity, configuration_type: "Usage", custom_rate: 450,
-    }, { unit_of_measure: "GB", base_rate: 450 }));
+    const authored = { ...identity, configuration_type: "Usage" as const, custom_rate: 450 };
+    // A failed typed write must roll back the attempted promotion.
+    await expect(runWithTenant(tenant, () => configurationService.createConfiguration(
+      authored, { unit_of_measure: "GB", base_rate: 450 }, [{ tenant, min_quantity: 1, rate: null! }],
+    ))).rejects.toMatchObject({ code: "23502" });
+    expect(await readCoverage("after failed additive write", true)).toEqual(repaired);
+    const configId = await runWithTenant(tenant, () => configurationService.createConfiguration(
+      authored, { unit_of_measure: "GB", base_rate: 450 },
+    ));
+    expect(configId).toBe(repaired.configs[0].config_id);
     expect(await db("contract_line_services").where(identity)).toHaveLength(1);
+    expect(await db("contract_line_bucket_services").where(identity)).toHaveLength(1);
     expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0, repairedPoolUsage: 0, existingUsageWithPool: 1 });
     expect(await db("contract_line_service_configuration").where(identity))
-      .toEqual([expect.objectContaining({ config_id: configId, configuration_type: "Usage" })]);
+      .toEqual([expect.objectContaining({ config_id: configId, configuration_type: "Usage", usage_pool_only: false })]);
+    await expect(runWithTenant(tenant, () => configurationService.createConfiguration(
+      authored, { unit_of_measure: "GB", base_rate: 450 },
+    ))).rejects.toMatchObject({ code: "23505" });
     await compare("authored additive pricing", { explicitRate: 450 });
     await compare("authored additive pricing without pools", { explicitRate: 450, pool: false });
+
+    // Previously coexisting rows may have either UUID order. The authored
+    // configuration supplies the ordinary rate in both pricing paths.
+    for (const markerId of [
+      "00000000-0000-4000-8000-000000000000",
+      "ffffffff-ffff-4fff-bfff-ffffffffffff",
+    ]) {
+      await db("contract_line_service_configuration").insert({
+        ...identity, config_id: markerId, configuration_type: "Usage", usage_pool_only: true,
+      });
+      await db("contract_line_service_usage_config").insert({ tenant, config_id: markerId });
+      await compare(`authored additive pricing with existing marker ${markerId}`, { explicitRate: 450 });
+      await db("contract_line_service_usage_config").where({ tenant, config_id: markerId }).delete();
+      await db("contract_line_service_configuration").where({ tenant, config_id: markerId }).delete();
+    }
+  });
+
+  it("cleans up Usage pool membership when deleting or rebinding a configuration", async () => {
+    const { db, tenantId: tenant, clientId, userId } = context;
+    const serviceId = await createPricedService(context, "Pool membership lifecycle", "usage", 400, undefined, "GB");
+    const { contractLineId } = await createFixedPlanAssignment(context, serviceId, {
+      planName: "Usage membership lifecycle", startDate: "2025-01-15", cadenceOwner: "contract",
+    });
+    const source = { tenant, contract_line_id: contractLineId, service_id: serviceId };
+    await db("contract_lines").where({ tenant, contract_line_id: contractLineId }).update({ contract_line_type: "Usage" });
+    const configId = await convertLineConfiguration(context, contractLineId, serviceId, "Usage");
+    await db("contract_line_service_configuration").where({ tenant, config_id: configId }).update({ usage_pool_only: true });
+    await db("contract_line_service_usage_config").insert({ tenant, config_id: configId });
+    const poolId = uuidv4();
+    await db("contract_line_buckets").insert({
+      tenant, bucket_id: poolId, contract_line_id: contractLineId, bucket_name: "Historical usage",
+      total_minutes: 2, overage_rate: 100, billing_period: "monthly", covers_all_services: false,
+    });
+    await db("contract_line_bucket_services").insert({ ...source, bucket_id: poolId, burn_multiplier: 1 });
+    await db.transaction(async (trx) => {
+      await adjustQuantityDraw(trx, tenant, clientId, {
+        ...source, usage_date: "2025-01-20", quantity: 5,
+      }, 1);
+    });
+    const history = () => db("bucket_usage").where({ tenant, bucket_id: poolId });
+    const historicalUsage = await history();
+    expect(historicalUsage).toHaveLength(1);
+
+    const service = new ContractLineServiceConfigurationService(db, tenant);
+    const targetService = await createPricedService(context, "Rebind target", "usage", 800, undefined, "GB");
+    const target = { ...source, service_id: targetService };
+    const rebind = () => runWithTenant(tenant, () => service.rebindConfiguration(
+      { tenant, user_id: userId, user_type: "internal" } as never, configId,
+      { targetContractLineId: contractLineId, targetServiceId: targetService },
+    ));
+    const requireDetached = async (identity: typeof source) => {
+      expect(await db("contract_line_services").where(identity)).toEqual([]);
+      expect(await db("contract_line_service_configuration").where(identity)).toEqual([]);
+      expect(await db("contract_line_bucket_services").where(identity)).toEqual([]);
+      expect(await history()).toEqual(historicalUsage);
+    };
+
+    // A catch-all pool uses the authored roster. Attaching a pool-only row
+    // alone would leave the new service uncovered.
+    await db("contract_line_buckets").where({ tenant, bucket_id: poolId }).update({ covers_all_services: true });
+    await expect(rebind()).rejects.toThrow("requires explicit Usage pool coverage");
+    expect(await db("contract_line_services").where(source)).toHaveLength(1);
+    expect(await db("contract_line_bucket_services").where(source)).toHaveLength(1);
+    expect(await db("contract_line_services").where(target)).toEqual([]);
+    expect(await history()).toEqual(historicalUsage);
+
+    await db("contract_line_buckets").where({ tenant, bucket_id: poolId }).update({ covers_all_services: false });
+    await db("contract_line_bucket_services").insert({ ...target, bucket_id: poolId, burn_multiplier: 1 });
+    expect(await rebind()).toBe(configId);
+    await requireDetached(source);
+    expect(await db("contract_line_services").where(target)).toHaveLength(1);
+    expect(await db("contract_line_service_configuration").where(target).first())
+      .toMatchObject({ config_id: configId, usage_pool_only: true });
+    expect(await resolveBucketForLine(db, tenant, contractLineId, targetService))
+      .toMatchObject({ bucket: { bucket_id: poolId } });
+
+    const bucketConfig = await runWithTenant(tenant, () => service.createConfiguration(
+      { ...target, configuration_type: "Bucket" }, { billing_period: "monthly" },
+    ));
+    const removeConfiguration = (id: string) => runWithTenant(tenant, () => deleteConfiguration(id));
+    actionDatabase = db;
+    try {
+      expect(await removeConfiguration(bucketConfig)).toBe(true);
+      expect(await db("contract_line_services").where(target)).toHaveLength(1);
+      expect(await db("contract_line_bucket_services").where(target)).toHaveLength(1);
+      expect(await removeConfiguration(configId)).toBe(true);
+    } finally {
+      actionDatabase = undefined;
+    }
+    await requireDetached(target);
+    expect(await db("contract_line_service_usage_config").where({ tenant, config_id: configId })).toEqual([]);
+
+    for (const identity of [source, target]) {
+      const id = await runWithTenant(tenant, () => service.createConfiguration(
+        { ...identity, configuration_type: "Usage" }, { base_rate: 450, unit_of_measure: "GB" },
+      ));
+      expect(await db("contract_line_services").where(identity)).toHaveLength(1);
+      expect(await db("contract_line_service_configuration").where(identity))
+        .toEqual([expect.objectContaining({ config_id: id, usage_pool_only: false })]);
+      expect(await resolveBucketForLine(db, tenant, contractLineId, identity.service_id)).toBeNull();
+    }
+    expect(await history()).toEqual(historicalUsage);
   });
 
   describe("with a configured contract", () => {
