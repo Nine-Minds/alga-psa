@@ -185,6 +185,38 @@ describe('entity deletion external mapping cleanup', () => {
     expect(await mapping(mapped)).toBeDefined();
   });
 
+  it.each([
+    [1, '1 time entry'],
+    [2, '2 time entries'],
+  ])('T002 reports exact product blockers with %i time entries and preserves all fixtures', async (count, description) => {
+    const id = await seedItem('product');
+    const live = await seedMapping(id);
+    const tombstone = await seedMapping(id, { integration: 'xero', tombstone: true });
+    const timeEntryIds = Array.from({ length: count }, () => randomUUID());
+    const now = new Date();
+    await state.trx('time_entries').insert(timeEntryIds.map((entryId, index) => ({
+      tenant: state.tenant, entry_id: entryId, service_id: id, user_id: state.user.user_id,
+      start_time: new Date(now.getTime() - (index + 1) * 60_000),
+      end_time: new Date(now.getTime() - index * 60_000),
+      work_date: now.toISOString().slice(0, 10), work_timezone: 'UTC', work_item_type: 'ad_hoc',
+    })));
+
+    expect.soft(await checkProductCanBeDeleted(id)).toEqual({
+      canDelete: false,
+      associations: [{ type: 'time_entry', count, description }],
+    });
+    expect.soft(await deleteProductPermanently(id)).toEqual({
+      actionError: `Cannot delete product: ${description}`,
+      messageKey: 'msp/service-catalog:errors.product.cannotDelete',
+      messageParams: { reasons: description },
+    });
+    expect(await item(id)).toBeDefined();
+    const remainingTimeEntryIds = await table('time_entries').where({ service_id: id }).pluck('entry_id');
+    expect(remainingTimeEntryIds.sort()).toEqual(timeEntryIds.sort());
+    expect(await mapping(live)).toMatchObject({ alga_entity_id: id, deleted_at: null });
+    expect(await mapping(tombstone)).toMatchObject({ alga_entity_id: id, deleted_at: expect.any(Date) });
+  });
+
   it('T003 rolls back the catalog delete and nullable references if mapping removal fails', async () => {
     // Use the owner connection for this case. Seed again inside the owner transaction
     // so the trigger and every affected row disappear when the fixture rolls back.

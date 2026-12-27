@@ -997,7 +997,7 @@ export const checkProductCanBeDeleted = withAuth(async (_user, { tenant }, servi
                 .map(({ type, count, label, description }) => ({
                     type,
                     count,
-                    description: description ?? `${count} ${label}${count === 1 ? '' : 's'}`,
+                    description: description ?? `${count} ${label}`,
                 })),
         };
     } catch (error) {
@@ -1032,7 +1032,7 @@ export const deleteProductPermanently = withAuth(async (
         if (!result.deleted) {
             const reasons = result.dependencies
                 .filter((dependency) => dependency.blocking !== false)
-                .map(({ count, label, description }) => description ?? `${count} ${label}${count === 1 ? '' : 's'}`)
+                .map(({ count, label, description }) => description ?? `${count} ${label}`)
                 .join(', ');
             return actionError(`Cannot delete product: ${reasons}`, 'msp/service-catalog:errors.product.cannotDelete', { reasons });
         }
