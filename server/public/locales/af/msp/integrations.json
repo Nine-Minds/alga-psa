@@ -2520,7 +2520,6 @@
           "capabilitiesHelp": "Slegs gemerkte dienste mag hierdie Microsoft-toepassing gebruik."
         },
         "empty": {
-          "createButton": "Skep Microsoft-toepassing",
           "descriptionCe": "Skep ’n Microsoft-toepassingsregistrasie vir Outlook-e-pos.",
           "descriptionEe": "Skep ’n Microsoft-toepassingsregistrasie en kies dan watter dienste dit mag gebruik.",
           "title": "Nog geen Microsoft-toepassings nie"
@@ -2576,7 +2575,7 @@
           "setDefault": "Stel as verstek in",
           "storedSecret": "Gestoorde geheim",
           "teamsAppIdUri": "Toepassings-ID-URI vir Teams",
-          "tenantIdLabel": "Microsoft-huurder-ID:",
+          "tenantIdLabel": "Microsoft-huurder-ID",
           "updating": "Werk tans by…",
           "enabledCapabilities": "Dienste wat hierdie toepassing ondersteun",
           "noEnabledCapabilities": "Geen dienste geaktiveer nie"
@@ -5289,7 +5288,7 @@
       }
     },
     "stripe": {
-      "title": "Stripe Payments",
+      "title": "Stripe payments",
       "description": "Aanvaar kredietkaartbetalings vir u fakture",
       "connected": {
         "title": "Stripe gekoppel",

@@ -7,8 +7,6 @@
         "description": "Conecte su calendario personal de Google o Microsoft para sincronizar las entradas de horario que tiene asignadas. Los eventos que cree en Alga aparecerán en su calendario externo cuando se le asignen."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Calendario de Outlook",
         "addGoogleCalendar": "Añadir Google Calendar",
         "addOutlookCalendar": "Añadir calendario de Outlook"
       },

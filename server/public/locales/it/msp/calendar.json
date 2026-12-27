@@ -7,8 +7,6 @@
         "description": "Collega il tuo calendario personale Google o Microsoft per sincronizzare le voci di pianificazione assegnate. Gli eventi che crei in Alga appariranno nel tuo calendario esterno quando ti vengono assegnati."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Calendario Outlook",
         "addGoogleCalendar": "Aggiungi Google Calendar",
         "addOutlookCalendar": "Aggiungi calendario Outlook"
       },

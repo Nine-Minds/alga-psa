@@ -2520,7 +2520,6 @@
           "capabilitiesHelp": "Only checked services can use this Microsoft app."
         },
         "empty": {
-          "createButton": "Create Microsoft app",
           "descriptionCe": "Create a Microsoft app registration for Outlook email.",
           "descriptionEe": "Create a Microsoft app registration, then choose which services can use it.",
           "title": "No Microsoft apps yet"
@@ -2576,7 +2575,7 @@
           "setDefault": "Set default",
           "storedSecret": "Stored secret",
           "teamsAppIdUri": "Teams application ID URI",
-          "tenantIdLabel": "Microsoft tenant ID:",
+          "tenantIdLabel": "Microsoft tenant ID",
           "updating": "Updating…",
           "enabledCapabilities": "Services this app can handle",
           "noEnabledCapabilities": "No services turned on"
@@ -5289,7 +5288,7 @@
       }
     },
     "stripe": {
-      "title": "Stripe Payments",
+      "title": "Stripe payments",
       "description": "Accept credit card payments for your invoices",
       "connected": {
         "title": "Stripe connected",

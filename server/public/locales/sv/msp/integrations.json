@@ -2520,7 +2520,6 @@
           "capabilitiesHelp": "Endast markerade tjänster kan använda den här Microsoft-appen."
         },
         "empty": {
-          "createButton": "Skapa Microsoft-app",
           "descriptionCe": "Skapa en Microsoft-appregistrering för Outlook-e-post.",
           "descriptionEe": "Skapa en Microsoft-appregistrering och välj sedan vilka tjänster som kan använda den.",
           "title": "Inga Microsoft-appar ännu"
@@ -2576,7 +2575,7 @@
           "setDefault": "Ange som standard",
           "storedSecret": "Lagrad hemlighet",
           "teamsAppIdUri": "URI för Teams-program-ID",
-          "tenantIdLabel": "Microsoft-klientorganisations-ID:",
+          "tenantIdLabel": "Microsoft-klientorganisations-ID",
           "updating": "Uppdaterar…",
           "enabledCapabilities": "Tjänster som den här appen kan hantera",
           "noEnabledCapabilities": "Inga tjänster är aktiverade"

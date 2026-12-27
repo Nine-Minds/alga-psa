@@ -2515,7 +2515,6 @@
           "capabilitiesHelp": "Only enabled capabilities can bind to this Microsoft app."
         },
         "empty": {
-          "createButton": "Crear perfil de Microsoft",
           "descriptionCe": "Cree un registro de aplicación de Microsoft para el correo de Outlook.",
           "descriptionEe": "Cree primero un perfil con nombre y luego enlácelo explícitamente a MSP SSO, correo de Outlook, sincronización de calendario y Teams.",
           "title": "Aún no hay perfiles de Microsoft"
@@ -2571,7 +2570,7 @@
           "setDefault": "Establecer como predeterminado",
           "storedSecret": "Secret almacenado",
           "teamsAppIdUri": "Application ID URI de Teams",
-          "tenantIdLabel": "Tenant ID de Microsoft:",
+          "tenantIdLabel": "Tenant ID de Microsoft",
           "updating": "Actualizando…",
           "enabledCapabilities": "Enabled capabilities",
           "noEnabledCapabilities": "No enabled capabilities"

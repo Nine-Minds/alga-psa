@@ -7,13 +7,13 @@ import type { SalesbuildrEntity } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -55,15 +55,13 @@ export function SalesbuildrMappingManager({ counts, ...props }: Props): React.JS
     content: id === entity ? <RecordsTable key={id} entity={id} counts={counts?.[id] ?? null} {...props} /> : null,
   }));
   return (
-    <Card id="salesbuildr-mapping-card">
-      <CardHeader>
-        <CardTitle>{t('integrations.salesbuildr.records.title')}</CardTitle>
-        <CardDescription>{t('integrations.salesbuildr.records.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      id="salesbuildr-mapping-card"
+      title={t('integrations.salesbuildr.records.title')}
+      description={t('integrations.salesbuildr.records.description')}
+    >
+      <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
+    </SettingsSection>
   );
 }
 
@@ -154,7 +152,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
-      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', minWidth: '170px', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">{row.name}</div>
@@ -163,7 +161,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', minWidth: '200px', sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -191,7 +189,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', minWidth: '170px', sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -203,7 +201,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', minWidth: '210px', sortable: false,
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.status === 'error' && (
@@ -246,7 +244,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <SettingsRow>
         <SearchInput
           id={`salesbuildr-search-${entity}`}
           value={search}
@@ -265,7 +263,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
             {t('integrations.salesbuildr.records.confirmAll')}
           </Button>
         )}
-      </div>
+      </SettingsRow>
       {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
       {data && data.rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>

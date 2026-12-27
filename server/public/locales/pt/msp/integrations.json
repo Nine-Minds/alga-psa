@@ -2520,7 +2520,6 @@
           "capabilitiesHelp": "Somente os serviços marcados podem usar este aplicativo da Microsoft."
         },
         "empty": {
-          "createButton": "Criar perfil da Microsoft",
           "descriptionCe": "Crie um registro de aplicativo Microsoft para o e-mail do Outlook.",
           "descriptionEe": "Crie primeiro um perfil nomeado e, em seguida, vincule-o explicitamente ao SSO do MSP, ao email do Outlook, à sincronização de calendário e ao Teams.",
           "title": "Ainda não há perfis da Microsoft"
@@ -2576,7 +2575,7 @@
           "setDefault": "Definir padrão",
           "storedSecret": "Segredo armazenado",
           "teamsAppIdUri": "URI do ID do aplicativo Teams",
-          "tenantIdLabel": "ID do tenant da Microsoft:",
+          "tenantIdLabel": "ID do tenant da Microsoft",
           "updating": "Atualizando…",
           "enabledCapabilities": "Serviços compatíveis com este aplicativo",
           "noEnabledCapabilities": "Nenhum serviço ativado"
