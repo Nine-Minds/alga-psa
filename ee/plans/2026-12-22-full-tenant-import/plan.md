@@ -99,6 +99,9 @@ No provider can be connected yet (`registry.ts` has none), so this could not be 
 - **Switching them on.** `held_by_import.status_at_source` says whether the rule was active. Switch it on only after the
   product's own checks for overlaps and billing holds, and remove the note. Until this exists, the admin sets the
   offer or subscription again by hand, and the held row stays inactive.
+- **Rules that name no offer.** `waits_for.offer.implied` marks a rule that calculates from the offer its product is
+  linked to. Link the provider's offer to the product and switch the rule on, but set no offer on the rule: at the source
+  it followed the product.
 - **Links with `procured` or `assigned` quantity.** `marketplace_contract_bindings_subject_required_check` takes none
   without a subject mapping, whatever its status. To hold them like the others, the check has to allow a row that is not
   active. Then `marketplace_quantity_applications` and the issues of such links can travel too.
@@ -117,7 +120,13 @@ No provider can be connected yet (`registry.ts` has none), so this could not be 
 - The version stamps of draft invoice evidence are hashes of ids of the source, so finalizing would fail with them.
 - Every other missing table stops an import. `AMP_OPTIONAL_DOMAIN_TABLES` is the exception, and a part that adds an
   Enterprise table has to put it there, or no Community installation can import a package of that minor.
-- One product can have one active rule. A matched product keeps the source's, like its prices.
+- One product can have one active rule, and a rule that names no offer needs a product with exactly one linked offer
+  (`resolveSelectedOfferForEvaluation`). So a matched product takes the source's rules, offers and costs whole. Its own are
+  switched off, unlinked or superseded (`replaceMarketplacePricing`), or the charge would be held back.
+- A rule can depend on a provider without naming it. The export follows the evaluation order of the product at every
+  moment something changes (`providerOffers`) and names the offer as `implied`, so such a rule arrives switched off too.
+- `content_fingerprint` of a cost is text with the ids of its offer and author, not a hash, and the key of a typed-in offer
+  holds its vendor. They are mapped (`COMPOSED_TEXTS`). A test fixture with invented fingerprints hid that.
 - `workspaceJsonWriters.test.ts` reads the code that writes the documents and finds keys that hold an identity. Four keys of
   marketplace documents were found only that way.
 - The Citus suites build the Community tables only, so the new suite is not among them.

@@ -915,8 +915,16 @@ left in the package. Ordinary partial imports report them as carried, not applie
 | `marketplace_renewal_rules` | `marketplace_renewal_window_rules` | `scope`, `offer_package_record_id`, `service_package_record_id`, `lead_days`, `timezone`, `trigger_time`, `state`, `name`, `description`, `metadata` |
 
 Prices, costs, rates and quantities with decimals travel as decimal text, exactly as they were. Fields that
-end in `_minor` are in minor units of the currency the row or its parent names. Fingerprints and version
-tokens are hashes the source made. A consumer keeps them as text and does not compute them again.
+end in `_minor` are in minor units of the currency the row or its parent names. Version tokens and the
+fingerprints of calculations, published prices and issues are hashes the source made. A consumer keeps them as text and
+does not compute them again.
+
+The fingerprint of a cost is no hash. It is plain text the product composes from the offer, the currency, the
+price, the dates and, for a typed-in cost, who entered it. The product recognizes a cost by it when the same price
+list is applied again. Such texts are the `key` of an offer, `evidence_ref` and `content_fingerprint` of a cost, and
+`cost_evidence_ref` and `cost_content_fingerprint` of a calculation. An id in them that belongs to an offer, a
+supplier or a person travels as its package id (`marketplace_supplier_offers:<id>`). A consumer puts its own id
+there, and keeps the bare id when the record did not come across.
 
 What a connected provider reported is not in the package: its offers, their costs, its subscriptions and the
 quantities it counted. It comes back when the provider is connected again. `marketplace_supplier_offers`
@@ -925,9 +933,12 @@ and `marketplace_offer_costs` hold only what was typed in or came from a file.
 `offer_link` and `subscription_link` name an object of a provider that a rule needs. Each is a JSON object
 with `provider_key`, `account_scope`, `namespace`, `family`, `external_id` and `display_name`, and for an
 offer also `vendor_sku`. These are the names the provider uses. The object holds no identity of the source
-workspace, no setting of the connection and nothing about its credentials. An `offer_link` stands in place
-of `offer_package_record_id`, never beside it. A consumer must not switch on a rule with such a link before
-it has found the object: a quantity link without its costs holds charges back from invoices.
+workspace, no setting of the connection and nothing about its credentials. A consumer must not switch on a rule with
+such a link before it has found the object: a quantity link without its costs holds charges back from invoices.
+
+`"implied": true` in an `offer_link` says that the rule itself names no such offer. It calculates from the one its product
+is linked to, and needs no offer set on it once the product is linked again. An `offer_link` stands in place of
+`offer_package_record_id`. It stands beside it only when the offer is in the package but its costs are the provider's.
 
 History that only mentions such an offer, subscription or cost, such as a closed issue or a line of invoice
 evidence, travels with that field empty. What the record says about it in words and numbers stays, for

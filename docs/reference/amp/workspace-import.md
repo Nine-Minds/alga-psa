@@ -493,8 +493,8 @@ command keeps its stricter rule, below.
 | Asset prefix of a client | Left off when a client here uses it already. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
 | Marketplace pricing policies | Kept beside the ones that are here. When a policy here has the same key, the restored one gets a numbered key (`standard-2`). The review lists both cases as possible duplicates. |
-| Marketplace pricing rule of a product | The source's wins. An active rule that the matched product had here is switched off. |
-| Wholesale offers and costs entered by hand or from a file | An offer is matched by its key and takes the packaged values. A cost is matched by its offer, source and content, so the same price list is not added twice. |
+| Marketplace pricing of a matched product | Taken from the source whole, like its prices, when the package has marketplace pricing at all. An active rule the product had here is switched off, also when the source has none for it. A wholesale offer it was linked to here is unlinked, because with two offers a rule that names none cannot tell which cost to use, and the charge is held back. Nothing is deleted. The result names the product. |
+| Wholesale offers and costs entered by hand or from a file | An offer is matched by its key and takes the packaged values. A cost is matched by its offer, source and content, so the same price list is not added twice, before or after the import. Other active costs that a matched offer had here become `superseded`, and the result names the offer. |
 | Vendors, stock locations | Matched by name, with the admin's consent (below). The row takes the packaged values, because restored orders and stock hang on it. |
 | Products | Matched by SKU or barcode, of which a tenant has one each, with the admin's consent (below). Of two products here that share a code with the packaged one, the one of the same name is matched, then the one with the SKU. The row takes the packaged values, also the empty ones. Its prices, default rates, vendor prices, stock settings, kit components and empty stock levels are replaced by the source's: a price typed during setup is dated that day and would otherwise be the one that is billed. The other product here keeps everything but the code it shares. |
 | Default stock location, default invoice and quote layout | The source's wins. The one that was here stays as an ordinary one. |
@@ -621,11 +621,12 @@ names it (`contract_template_prices`), unless its service or bucket was deleted:
 price calculations, published prices, closed issues and the costs and margins kept with finalized invoices are
 restored. So are wholesale offers and costs that were typed in or came from a file. The import publishes no price and changes no quantity.
 
-Connections to a provider are not restored, so a rule or quantity link that names an offer or subscription of a
-provider cannot work yet. It arrives switched off, and its `metadata.held_by_import` keeps the state it had and the
-name of what it waits for. Nothing links it again by itself. After connecting the provider, the admin sets the offer
-or subscription again on the product or contract item. Until then no charge is held back because of it. Renewal rules
-arrive switched off too, because an active one sends reminders.
+Connections to a provider are not restored, so a rule or quantity link that needs an offer or subscription of a
+provider cannot work yet. That includes one that names no offer and takes its cost from the provider's offer its product
+is linked to. A fixed price needs no cost and stays on. The others arrive switched off, and `metadata.held_by_import`
+keeps the state they had and the name of what they wait for. Nothing links them again by itself. After connecting the
+provider, the admin sets the offer or subscription again on the product or contract item. Until then no charge is held
+back because of them. Renewal rules arrive switched off too, because an active one sends reminders.
 
 These stay behind, and the review and the result name them with their number:
 
@@ -639,11 +640,12 @@ These stay behind, and the review and the result name them with their number:
 - renewal rules for one connection, subscription or provider offer
 
 The result counts what was restored under **Marketplace pricing** and names the offers and subscriptions that rules
-wait for. Records that contradicted each other at the source are copied as they are and counted (`disagreements`): a
-published price that names another calculation than its own, or an invoice with another number of cost lines than it says.
+wait for. A rule that was off or ended at the source is not counted as waiting. Records that contradicted each other at
+the source are copied as they are and counted (`disagreements`): a published price that names another calculation than
+its own, or an invoice with another number of cost lines than it says.
 
 An installation without the marketplace record types, such as Community, imports everything else and names these records
-as not carried.
+as not carried, with their number.
 
 Packages before 2.9 do not say which purchase brought the prepaid hours of a contract, and the database takes no such
 block without one. The import keeps the balance and adds a finished purchase with the block's own numbers.
