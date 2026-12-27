@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { contactGroupMembershipQuery } from './contactGroupMembers.server';
 import type { ContactVisibilityContext, PortalVisibilityScope, ServiceRequestVisibilityScopeType } from './visibility';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -227,13 +228,7 @@ async function loadContactGroups(
   contactId: string,
   clientId: string
 ): Promise<ContactGroupGrant[]> {
-  const rows: ContactGroupGrant[] = await tenantDb(trx, tenant)
-    .tenantJoin(
-      tenantScopedTable(trx, 'client_portal_visibility_group_contacts as cvgc', tenant) as Knex.QueryBuilder,
-      'client_portal_visibility_groups as cvg',
-      'cvg.group_id',
-      'cvgc.group_id'
-    )
+  const rows: ContactGroupGrant[] = await contactGroupMembershipQuery(trx, tenant)
     .where({ 'cvgc.contact_name_id': contactId, 'cvg.client_id': clientId })
     .select('cvg.group_id', 'cvg.ticket_scope', 'cvg.asset_scope', 'cvg.project_scope', 'cvg.service_request_scope', 'cvg.limits_portal_visibility')
     .orderBy('cvg.group_id');
