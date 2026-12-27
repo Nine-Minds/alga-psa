@@ -36,11 +36,11 @@ import {
 import {
   getTenantSettings,
   generateICSLink,
-  getRequestNewAppointmentLink,
   getClientUserIdFromContact,
   formatDate,
   formatTime
 } from './appointmentHelpers';
+import { getRequestNewAppointmentLink } from '../lib/appointmentRequestEmailLinks';
 import { generateICSBuffer, generateICSFilename, ICSEventData } from '../utils/icsGenerator';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import {
@@ -1356,6 +1356,7 @@ export const declineAppointmentRequest = withAuth(async (
     const canUpdate = await hasPermission(user, 'user_schedule', 'update', db);
 
     const tenantSettings = await getTenantSettings(tenant);
+    const requestNewAppointmentLink = await getRequestNewAppointmentLink(tenant, db);
     const meetingsToCleanUp = await withTransaction(db, async (trx: Knex.Transaction) => {
       const trxTenantDb = tenantDb(trx, tenant);
       // Get the appointment request
@@ -1509,9 +1510,6 @@ export const declineAppointmentRequest = withAuth(async (
         }
 
         if (recipientEmail && tenant) {
-          // Get tenant settings
-          const requestNewAppointmentLink = await getRequestNewAppointmentLink();
-
           // requested_date/requested_time are the requester's wall-clock; label their timezone.
           const declineTz = (request as any).requester_timezone || 'UTC';
           const declineDateStr = normalizeDateValue(request.requested_date) || '';

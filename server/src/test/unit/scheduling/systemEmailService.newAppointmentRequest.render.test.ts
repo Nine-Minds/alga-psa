@@ -86,7 +86,9 @@ describe('new-appointment-request rendering through SystemEmailService', () => {
     const root = path.resolve(__dirname, '../../../../..');
     const portal = readFileSync(path.join(root, 'packages/client-portal/src/actions/client-portal-actions/appointmentRequestActions.ts'), 'utf8');
     const route = readFileSync(path.join(root, 'server/src/app/api/public/appointment-request/route.ts'), 'utf8');
-    expect(portal).toMatch(/sendNewAppointmentRequest\([\s\S]*?approvalLink: buildAppointmentRequestReviewUrl\(appointmentRequest\.appointment_request_id\)/);
-    expect(route).toMatch(/sendNewAppointmentRequest\([\s\S]*?approvalLink: buildAppointmentRequestReviewUrl\(appointmentRequestId\)/);
+    expect(portal).toContain('buildAppointmentRequestReviewUrl(appointmentRequest.appointment_request_id, approvalBase)');
+    expect(route).toContain('buildAppointmentRequestReviewUrl(appointmentRequestId, approvalBase)');
+    expect(portal).toMatch(/sendNewAppointmentRequest\([\s\S]*?approvalLink,/);
+    expect(route).toMatch(/sendNewAppointmentRequest\([\s\S]*?approvalLink,/);
   });
 });

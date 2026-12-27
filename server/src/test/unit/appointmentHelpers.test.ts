@@ -3,7 +3,6 @@ import {
   formatDate,
   formatTime,
   generateICSLink,
-  getRequestNewAppointmentLink,
   getScheduleApprovers,
   getTenantSettings,
   getClientUserIdFromContact,
@@ -11,6 +10,7 @@ import {
   type TenantSettings,
   type ScheduleApprover
 } from '@alga-psa/scheduling/actions/appointmentHelpers';
+import { getRequestNewAppointmentLink } from '@alga-psa/scheduling/lib/appointmentRequestEmailLinks';
 import * as sharedDb from '@alga-psa/db';
 import type { Knex } from 'knex';
 import {
@@ -393,44 +393,44 @@ describe('Appointment Helper Functions', () => {
 
   describe('getRequestNewAppointmentLink', () => {
     it('should generate appointment request link with default localhost URL', async () => {
-      const result = await getRequestNewAppointmentLink();
+      const result = await getRequestNewAppointmentLink('tenant-1');
       expect(result).toBe('http://localhost:3000/client-portal/appointments');
     });
 
     it('should generate appointment request link with custom base URL from environment', async () => {
       process.env.NEXT_PUBLIC_APP_URL = 'https://example.com';
-      const result = await getRequestNewAppointmentLink();
+      const result = await getRequestNewAppointmentLink('tenant-1');
       expect(result).toBe('https://example.com/client-portal/appointments');
     });
 
     it('should generate link with production URL', async () => {
       process.env.NEXT_PUBLIC_APP_URL = 'https://app.algapsa.com';
-      const result = await getRequestNewAppointmentLink();
+      const result = await getRequestNewAppointmentLink('tenant-1');
       expect(result).toBe('https://app.algapsa.com/client-portal/appointments');
     });
 
     it('should handle base URL with trailing slash', async () => {
       process.env.NEXT_PUBLIC_APP_URL = 'https://example.com/';
-      const result = await getRequestNewAppointmentLink();
+      const result = await getRequestNewAppointmentLink('tenant-1');
       expect(result).toBe('https://example.com//client-portal/appointments');
     });
 
     it('should handle base URL with port number', async () => {
       process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:8080';
-      const result = await getRequestNewAppointmentLink();
+      const result = await getRequestNewAppointmentLink('tenant-1');
       expect(result).toBe('http://localhost:8080/client-portal/appointments');
     });
 
     it('should handle base URL with subdirectory', async () => {
       process.env.NEXT_PUBLIC_APP_URL = 'https://example.com/app';
-      const result = await getRequestNewAppointmentLink();
+      const result = await getRequestNewAppointmentLink('tenant-1');
       expect(result).toBe('https://example.com/app/client-portal/appointments');
     });
 
     it('should be consistent across multiple calls', async () => {
       process.env.NEXT_PUBLIC_APP_URL = 'https://test.example.com';
-      const result1 = await getRequestNewAppointmentLink();
-      const result2 = await getRequestNewAppointmentLink();
+      const result1 = await getRequestNewAppointmentLink('tenant-1');
+      const result2 = await getRequestNewAppointmentLink('tenant-1');
       expect(result1).toBe(result2);
       expect(result1).toBe('https://test.example.com/client-portal/appointments');
     });
