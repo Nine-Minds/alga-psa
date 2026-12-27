@@ -1,7 +1,7 @@
 /**
  * T007 (ticket conversations): tenant and ticket lifecycle of the conversation tables, against a
  * really migrated Postgres (FAILS when the database is unreachable). The fixtures seed
- * container and publication rows directly. Conversation files (F021) are outside this suite.
+ * container, publication and conversation file rows directly.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
@@ -16,6 +16,10 @@ import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChil
 import { exportTenantData } from '../../../../ee/server/src/lib/tenant-management/tenant-export';
 
 const exportHarness = vi.hoisted(() => ({ admin: undefined as unknown, uploads: [] as string[] }));
+const removedObjects = vi.hoisted(() => [] as string[]);
+vi.mock('@alga-psa/conversations/files/storage', () => ({
+  createConversationFileStorage: () => ({ delete: async (path: string) => { removedObjects.push(path); } }),
+}));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => exportHarness.admin }));
 vi.mock('@ee/lib/storage/s3-client', () => ({
   getBucket: () => 'test-bucket',
@@ -23,7 +27,7 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
 }));
 
 /** One row of each conversation table, owned by the given conversation's tenant. */
-const CONVERSATION_TABLES = ['conversations', 'conversation_message_publications'] as const;
+const CONVERSATION_TABLES = ['conversations', 'conversation_message_publications', 'conversation_file_publications', 'conversation_files'] as const;
 
 const MIGRATIONS = [
   '20261224200000_create_conversations',
@@ -96,6 +100,27 @@ async function seedConversation(row: Conversation): Promise<Conversation> {
   return row;
 }
 
+/** A published file and its receipt, as `publishConversationFilePublication` leaves them. */
+async function seedFile(tenant: string, ownerId: string, operationId: string, ownerType = 'conversation') {
+  const fileId = randomUUID();
+  const actorId = randomUUID();
+  const now = new Date();
+  await db('conversation_file_publications').insert({
+    tenant, operation_id: operationId, owner_type: ownerType, owner_id: ownerId, actor_user_id: actorId,
+    request_hash: 'b'.repeat(64), status: 'published', prepared_at: now, published_at: now, last_activity_at: now,
+    manifest: JSON.stringify([{ fileId }]),
+  });
+  await db('conversation_files').insert({
+    tenant, file_id: fileId, owner_type: ownerType, owner_id: ownerId, actor_user_id: actorId, file_name: 'case.txt',
+    mime_type: 'text/plain', file_size: 1, content_hash: 'c'.repeat(64), request_hash: 'd'.repeat(64),
+    storage_path: `conversations/${tenant}/${fileId}`, status: 'ready', ready_at: now, publication_operation_id: operationId,
+  });
+  return { fileId, path: `conversations/${tenant}/${fileId}` };
+}
+
+const fileIds = async (tenant: string) => (await db('conversation_files').where({ tenant }).pluck('file_id')).sort();
+const receiptIds = async (tenant: string) => (await db('conversation_file_publications').where({ tenant }).pluck('operation_id')).sort();
+
 /** A ticket with a main-stream thread and a named conversation holding one thread. */
 async function seedTicket(tenant: string, clientId: string) {
   const ticketId = await createTicket(tenant, clientId);
@@ -109,7 +134,8 @@ async function seedTicket(tenant: string, clientId: string) {
     author_id: named.created_by, comment_id: root_comment_id, thread_id: namedThread, request_hash: 'a'.repeat(64),
     created_at: new Date(),
   });
-  return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId };
+  const file = await seedFile(tenant, named.conversation_id, operationId);
+  return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId, file };
 }
 
 const conversationIds = async (tenant: string) =>
@@ -165,15 +191,29 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     const otherOwnerType = await seedConversation(conversation(mine.tenant, doomed.ticketId, { owner_type: 'opportunity' }));
     // Same ticket id in another tenant.
     const sameIdElsewhere = await seedConversation(conversation(other.tenant, doomed.ticketId));
+    // Same owner id as the doomed conversation's files, different kind of owner.
+    const otherOwnerFileOperation = randomUUID();
+    const otherOwnerFile = await seedFile(mine.tenant, doomed.conversationId, otherOwnerFileOperation, 'widget');
+    removedObjects.length = 0;
+    let removeStoredFiles!: () => Promise<void>;
 
     // Both real callers run inside a tenant context; tag cleanup resolves it from there.
     await runWithTenant(mine.tenant, () => db.transaction(async (trx) => {
-      await deleteTicketChildRecords(trx, doomed.ticketId, mine.tenant, { ticket_number: 'T007' });
+      removeStoredFiles = await deleteTicketChildRecords(trx, doomed.ticketId, mine.tenant, { ticket_number: 'T007' });
       // Named threads are gone before the ticket row; the main stream is left to the ticket's cascade.
       expect(await trx('comment_threads').where({ tenant: mine.tenant, ticket_id: doomed.ticketId }).pluck('thread_id'))
         .toEqual([doomed.mainThread]);
       await trx('tickets').where({ tenant: mine.tenant, ticket_id: doomed.ticketId }).delete();
     }));
+    // Stored bytes go only when the caller says the delete committed.
+    expect(removedObjects).toEqual([]);
+    await removeStoredFiles();
+    expect(removedObjects).toEqual([doomed.file.path]);
+
+    expect(await fileIds(mine.tenant)).toEqual([survivor.file.fileId, otherOwnerFile.fileId].sort());
+    expect(await receiptIds(mine.tenant)).toEqual([survivor.operationId, otherOwnerFileOperation].sort());
+    expect(await fileIds(other.tenant)).toEqual([neighbour.file.fileId]);
+    expect(await receiptIds(other.tenant)).toEqual([neighbour.operationId]);
 
     expect(await db('conversation_message_publications').where({ tenant: mine.tenant }).pluck('operation_id')).toEqual([survivor.operationId]);
     expect(await db('conversation_message_publications').where({ tenant: other.tenant }).pluck('operation_id')).toEqual([neighbour.operationId]);
@@ -200,6 +240,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     }
     expect(exported.tables.conversations[0].conversation_id).toBe(seeded.conversationId);
     expect(exported.tables.conversation_message_publications[0].operation_id).toBe(seeded.operationId);
+    expect(exported.tables.conversation_file_publications[0].operation_id).toBe(seeded.operationId);
+    expect(exported.tables.conversation_files[0].file_id).toBe(seeded.file.fileId);
   });
 
   it('tenant deletion in manifest order removes them and leaves a neighbour intact', async () => {
@@ -223,6 +265,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     const conversations = literal.indexOf("'conversations',");
     expect(receipts).toBeGreaterThan(literal.indexOf("'comment_threads',"));
     expect(receipts).toBeLessThan(conversations);
+    expect(literal.indexOf("'conversation_files',")).toBeGreaterThan(-1);
+    expect(literal.indexOf("'conversation_files',")).toBeLessThan(literal.indexOf("'conversation_file_publications',"));
   });
 });
 

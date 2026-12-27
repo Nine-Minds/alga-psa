@@ -4,10 +4,10 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 57 unique names', () => {
+  it('is the declared export ranks, 59 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(57);
-    expect(new Set(order).size).toBe(57);
+    expect(order).toHaveLength(59);
+    expect(new Set(order).size).toBe(59);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
   });
@@ -19,6 +19,13 @@ describe('tenant export order', () => {
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
     expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
+  });
+
+  it('exports conversation file receipts before their files, both after conversations', () => {
+    const order = tenantExportOrder();
+    expect(order.indexOf('conversations')).toBeGreaterThan(-1);
+    expect(order.indexOf('conversation_file_publications')).toBeGreaterThan(order.indexOf('conversations'));
+    expect(order.indexOf('conversation_files')).toBeGreaterThan(order.indexOf('conversation_file_publications'));
   });
 
   it('exports fixed-fee service entries alongside ticket materials', () => {

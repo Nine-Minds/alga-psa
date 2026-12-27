@@ -668,6 +668,7 @@ export class TicketService extends BaseService<ITicket> {
 
     await authorizeDelete(knex, context.tenant);
 
+    let removeStoredFiles: (() => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation(
       'ticket',
       id,
@@ -684,7 +685,7 @@ export class TicketService extends BaseService<ITicket> {
           throw new NotFoundError('Ticket not found');
         }
 
-        await deleteTicketChildRecords(trx, id, tenant, ticket);
+        removeStoredFiles = await deleteTicketChildRecords(trx, id, tenant, ticket);
 
         await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
@@ -702,6 +703,8 @@ export class TicketService extends BaseService<ITicket> {
         }
       );
     }
+
+    await removeStoredFiles?.();
 
     // Mirror the MSP server-action delete path: notify downstream consumers
     // (e.g. the search indexer removes the ticket from the index) once the

@@ -2854,6 +2854,7 @@
         "ticket_followers": "Observadores, vínculos e agrupamentos de tickets",
         "comment_time": "Vínculos entre comentários de tickets e lançamentos de horas",
         "ticket_conversations": "Conversas nomeadas de tickets",
+        "ticket_conversation_files": "Arquivos em conversas nomeadas de tickets",
         "board_rules": "Regras de encerramento, notificação e escalonamento de tickets",
         "canned_responses": "Respostas prontas",
         "surveys": "Pesquisas e respostas",

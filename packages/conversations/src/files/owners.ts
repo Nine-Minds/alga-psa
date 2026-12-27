@@ -10,6 +10,9 @@ export interface ConversationFileOwnerAdapter {
   onOwnerDeleted?(trx: Knex.Transaction, tenant: string, ownerId: string): Promise<void>;
 }
 
+/** Files of a named conversation: `ownerId` is the conversation id, so the owner check is that conversation's audience. */
+export const CONVERSATION_FILE_OWNER_TYPE = 'conversation';
+
 export const OWNER_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const REGISTRY = Symbol.for('alga-psa.conversations.fileOwners');
 type Registry = Map<string, ConversationFileOwnerAdapter>;

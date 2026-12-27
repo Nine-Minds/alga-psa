@@ -2493,7 +2493,7 @@ async function performTicketDelete(
   ticketId: string,
   tenant: string,
   user: IUserWithRoles
-): Promise<void> {
+): Promise<() => Promise<void>> {
   await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
 
   const ticket = await tenantScopedTable(trx, 'tickets', tenant)
@@ -2508,7 +2508,7 @@ async function performTicketDelete(
 
   // Clean up every child row that references the ticket (shared with the REST
   // API delete path in TicketService) before deleting the ticket itself.
-  await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
+  const removeStoredFiles = await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
 
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -2529,6 +2529,8 @@ async function performTicketDelete(
     age_in_days: ticket.entered_at ?
       Math.round((Date.now() - new Date(ticket.entered_at).getTime()) / 1000 / 60 / 60 / 24) : 0,
   }, user.user_id);
+
+  return removeStoredFiles;
 }
 
 export const deleteTicket = withAuth(async (
@@ -2539,11 +2541,13 @@ export const deleteTicket = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     await authorizeTicketRecordAccessConcealed({ trx: knex, tenant, user, ticketId, action: 'delete' });
+    let removeStoredFiles: (() => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation('ticket', ticketId, knex, tenant, async (trx, tenantId) => {
-      await performTicketDelete(trx, ticketId, tenantId, user);
+      removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
     });
 
     if (result.deleted) {
+      await removeStoredFiles?.();
       try {
         const cancelSla = getSlaCancellationHook();
         if (cancelSla) {
@@ -2597,11 +2601,13 @@ export const deleteTickets = withAuth(async (user, { tenant }, ticketIds: string
         ticketId,
         action: 'delete',
       });
+      let removeStoredFiles: (() => Promise<void>) | undefined;
       const result = await deleteEntityWithValidation('ticket', ticketId, ticketKnex, tenant, async (trx, tenantId) => {
-        await performTicketDelete(trx, ticketId, tenantId, user);
+        removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
       });
 
       if (result.deleted) {
+        await removeStoredFiles?.();
         try {
           const cancelSla = getSlaCancellationHook();
           if (cancelSla) {

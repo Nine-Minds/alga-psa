@@ -2860,6 +2860,7 @@
         "ticket_followers": "Obserwatorzy, powiązania i grupy zgłoszeń",
         "comment_time": "Powiązania komentarzy do zgłoszeń z wpisami czasu",
         "ticket_conversations": "Nazwane konwersacje w zgłoszeniach",
+        "ticket_conversation_files": "Pliki w nazwanych konwersacjach w zgłoszeniach",
         "board_rules": "Reguły zamykania, powiadamiania i eskalacji zgłoszeń",
         "canned_responses": "Gotowe odpowiedzi",
         "surveys": "Ankiety i odpowiedzi",

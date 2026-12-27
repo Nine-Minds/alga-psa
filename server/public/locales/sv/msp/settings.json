@@ -2854,6 +2854,7 @@
         "ticket_followers": "Bevakare, länkar och buntar för ärenden",
         "comment_time": "Länkar mellan ärendekommentarer och tidposter",
         "ticket_conversations": "Namngivna ärendekonversationer",
+        "ticket_conversation_files": "Filer i namngivna ärendekonversationer",
         "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
         "canned_responses": "Standardsvar",
         "surveys": "Enkäter och svar",

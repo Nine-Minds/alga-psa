@@ -7,9 +7,16 @@ import { pipeline } from 'node:stream/promises';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_LIMITS, type AmpPackageRows } from '@alga-psa/migration-spec';
-import { conversationFileExportSource } from '@alga-psa/shared/lib/conversationFileExport';
+import {
+  CONVERSATION_FILE_STORES,
+  conversationFileExportSource,
+  type ConversationFileExportSource,
+  type ConversationFileStore,
+  type ExportableConversationFile,
+} from '@alga-psa/shared/lib/conversationFileExport';
 import { createAmpTemporaryDirectory, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
-import { UNREADABLE_FILE_DETAIL, unreadableFileDetail } from './transferBlockers';
+import { notCarriedId, UNREADABLE_FILE_DETAIL, unreadableFileDetail } from './transferBlockers';
+import { ACCEPTABLE_AREAS } from './uncarriedRecords';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
 import {
@@ -102,43 +109,57 @@ export async function exportWorkspaceFiles(
       }
     }
     rows.files = (rows.files ?? []).filter(row => successful.has(row.package_record_id));
-    // Co-managed conversation uploads use their own native locator and admission rules. Reuse
-    // the existing attachment reader/redaction policy rather than treating its keys as file-store paths.
-    if (await trx.schema.hasTable('co_management_conversation_attachments') &&
-      await own.table('co_management_conversation_attachments').first('attachment_id')) {
-      const source = conversationFileExportSource();
+    // Conversation uploads use their store's own native locator and admission rules. Each store's
+    // reader is reused rather than treating its keys as file-store paths.
+    const documents: Array<{ document: ExportableConversationFile; source: ConversationFileExportSource }> = [];
+    for (const [store, table] of Object.entries(CONVERSATION_FILE_STORES) as Array<[ConversationFileStore, string]>) {
+      if (!await trx.schema.hasTable(table) || !await own.table(table).first('tenant')) continue;
+      const source = conversationFileExportSource(store);
       if (!source) throw new Error('This workspace stores conversation files, but no reader for them is registered in this process');
-      const owners = {
-        ticket_comments: new Map((rows.ticket_comments ?? []).map(row => [row.source_record_id, row])),
-        work_messages: new Map((rows.work_messages ?? []).map(row => [row.source_record_id, row])),
-      };
-      const documents = await source.list(trx, tenant);
-      for (const [index, document] of documents.entries()) {
-        await signals?.assertNotCancelled?.();
-        await signals?.onProgress?.({ entity: 'conversation_files', files: staged });
-        if (profile.redactPrivateConversationFiles && document.organizationPrivate) {
-          appendRow(rows, 'exclusions', { package_record_id: `private-conversation-file:${index}`, reason: 'msp_private', detail: 'An MSP-private conversation file was excluded.' });
-          continue;
-        }
-        const messageEntity = document.projectTask ? 'work_messages' : 'ticket_comments';
-        const owner = owners[messageEntity].get(document.commentId);
-        if (!owner) {
-          appendRow(rows, 'exclusions', { package_record_id: `unlinked-conversation-file:${index}`, reason: 'deferred', detail: 'Conversation file has no included message owner.' });
-          continue;
-        }
-        const path = join(directory, `conversation-${document.attachmentId}`);
-        try {
-          if (!document.storagePath || !Number.isSafeInteger(document.size) || document.size < 0 || document.size > AMP_LIMITS.attachmentBytes) throw new Error('Attachment unavailable or exceeds limit');
-          const content = await capture(await source.open(document), path, document.size, document.contentHash);
-          staged += 1;
-          appendRow(rows, 'attachments', { package_record_id: `conversation-file:${document.attachmentId}`, entity_type: messageEntity,
-            entity_package_record_id: owner.package_record_id, file_name: document.fileName, media_type: document.mimeType, ...content });
-        } catch (error) {
-          await rm(path, { force: true });
-          if (error instanceof WorkspaceExportLimitError || signals?.abortSignal?.aborted) throw error;
-          appendRow(rows, 'exclusions', { package_record_id: `unreadable-conversation-file:${index}`, reason: 'attachment_unreadable', detail: 'A conversation attachment was unreadable, changed or exceeded package limits.' });
-        }
+      for (const document of await source.list(trx, tenant)) documents.push({ document, source });
+    }
+    const owners = {
+      ticket_comments: new Map((rows.ticket_comments ?? []).map(row => [row.source_record_id, row])),
+      work_messages: new Map((rows.work_messages ?? []).map(row => [row.source_record_id, row])),
+    };
+    let namedConversationFiles = false;
+    // One index over every store: exclusion ids must stay unique within the package.
+    for (const [index, { document, source }] of documents.entries()) {
+      // No package carries a named conversation, and an attachment without its message would
+      // import as a tenant file anyone holding its id could open.
+      if (document.namedConversation) { namedConversationFiles = true; continue; }
+      await signals?.assertNotCancelled?.();
+      await signals?.onProgress?.({ entity: 'conversation_files', files: staged });
+      if (profile.redactPrivateConversationFiles && document.organizationPrivate) {
+        appendRow(rows, 'exclusions', { package_record_id: `private-conversation-file:${index}`, reason: 'msp_private', detail: 'An MSP-private conversation file was excluded.' });
+        continue;
       }
+      const messageEntity = document.projectTask ? 'work_messages' : 'ticket_comments';
+      const owner = owners[messageEntity].get(document.commentId);
+      if (!owner) {
+        appendRow(rows, 'exclusions', { package_record_id: `unlinked-conversation-file:${index}`, reason: 'deferred', detail: 'Conversation file has no included message owner.' });
+        continue;
+      }
+      const path = join(directory, `conversation-${document.attachmentId}`);
+      try {
+        if (!document.storagePath || !Number.isSafeInteger(document.size) || document.size < 0 || document.size > AMP_LIMITS.attachmentBytes) throw new Error('Attachment unavailable or exceeds limit');
+        const content = await capture(await source.open(document), path, document.size, document.contentHash);
+        staged += 1;
+        appendRow(rows, 'attachments', { package_record_id: `conversation-file:${document.attachmentId}`, entity_type: messageEntity,
+          entity_package_record_id: owner.package_record_id, file_name: document.fileName, media_type: document.mimeType, ...content });
+      } catch (error) {
+        await rm(path, { force: true });
+        if (error instanceof WorkspaceExportLimitError || signals?.abortSignal?.aborted) throw error;
+        appendRow(rows, 'exclusions', { package_record_id: `unreadable-conversation-file:${index}`, reason: 'attachment_unreadable', detail: 'A conversation attachment was unreadable, changed or exceeded package limits.' });
+      }
+    }
+    // The tenant's own export says what it left behind. The co-managed download says nothing: an
+    // entry would tell the customer that a private conversation exists.
+    if (namedConversationFiles && profile.name === 'tenant_owner') {
+      const statement = { packageRecordId: notCarriedId('records', 'ticket_conversation_files'), reason: 'deferred' as const,
+        detail: `${ACCEPTABLE_AREAS.ticket_conversation_files.label}: these records are not part of this export.` };
+      appendRow(rows, 'exclusions', { package_record_id: statement.packageRecordId, reason: statement.reason, detail: statement.detail });
+      signals?.onExclusion?.({ ...statement, code: 'RECORDS_NOT_CARRIED', entity: 'ticket_conversation_files' });
     }
     return { attachments, dispose: () => rm(directory, { recursive: true, force: true }) };
   } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }

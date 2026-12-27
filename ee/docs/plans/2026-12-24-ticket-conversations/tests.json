@@ -55,7 +55,7 @@
   {
     "id": "T007",
     "description": "Migrated database: deleting a ticket and exporting or deleting a tenant handle every conversation table and file",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F012",
       "F021"
