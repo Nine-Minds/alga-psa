@@ -451,7 +451,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
           fitContent
           triggerVariant="outline"
           triggerSize="sm"
-          className="min-w-[220px]"
+          className="w-full"
         />
       ),
     },
@@ -470,7 +470,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
           disabled={!m.client_id}
           buttonWidth="fit"
           placeholder={t('integrations.rmm.tactical.contact.select', { defaultValue: 'Select contact' })}
-          className="min-w-[220px]"
+          className="w-full"
           onAddNew={m.client_id ? () => setQuickAddContactFor({ mappingId: m.mapping_id, clientId: m.client_id! }) : undefined}
         />
       ),
@@ -487,7 +487,6 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
           value={m.contact_assignment_mode ?? 'suggest'}
           onValueChange={(mode) => handleUpdateMapping(m.mapping_id, { contactAssignmentMode: mode })}
           options={peopleModeOptions}
-          className="min-w-[160px]"
         />
       ),
     },

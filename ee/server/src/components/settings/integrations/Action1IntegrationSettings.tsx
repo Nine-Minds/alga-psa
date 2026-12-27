@@ -138,7 +138,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
       title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id', minWidth: '250px', sortable: false,
       render: (_value, mapping) => <ClientPicker id={`action1-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
-        selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="min-w-[220px]"
+        selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.action1.selectClient', { defaultValue: 'Select client' })}
         onAddNew={!mapping.client_id ? () => setCreateClientFor(mapping) : undefined}
         onSelect={clientId => {

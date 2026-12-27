@@ -5288,7 +5288,7 @@
       }
     },
     "stripe": {
-      "title": "Stripe payments",
+      "title": "Stripe-betalings",
       "description": "Aanvaar kredietkaartbetalings vir u fakture",
       "connected": {
         "title": "Stripe gekoppel",
@@ -5386,7 +5386,7 @@
           "missingScopes": "Verleen die vereiste Zoom Phone-toegangsbestekke.",
           "requestFailed": "Die versoek het misluk. Probeer weer.",
           "permission": "U het toestemming nodig om stelselinstellings te bestuur.",
-          "connectionDescription": "Die Bediener-na-bediener-OAuth-toepassing wat AlgaPSA met u Zoom-rekening verbind, en of gepaste oproepe en stemboodskappe ondersteuningskaartjies skep."
+          "connectionDescription": "Die bediener-na-bediener-OAuth-toepassing wat AlgaPSA met u Zoom-rekening verbind, en of gepaste oproepe en stemboodskappe ondersteuningskaartjies skep."
         },
         "threecx": {
           "label": "3CX",

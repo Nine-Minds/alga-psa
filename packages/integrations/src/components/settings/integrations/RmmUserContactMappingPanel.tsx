@@ -153,7 +153,7 @@ export function RmmUserContactMappingPanel({
           disabled={!clientId}
           buttonWidth="fit"
           placeholder={t('integrations.rmm.signedInUsers.selectContact', { defaultValue: 'Select contact' })}
-          className="min-w-[220px]"
+          className="w-full"
         />
       ),
     },

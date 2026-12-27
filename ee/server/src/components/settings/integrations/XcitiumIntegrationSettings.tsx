@@ -91,7 +91,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
       title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id', minWidth: '250px', sortable: false,
       render: (_value, mapping) => <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
-        selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="min-w-[220px]"
+        selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.xcitium.selectClient', { defaultValue: 'Select client' })}
         onAddNew={!mapping.client_id ? () => setCreateClientFor(mapping) : undefined}
         onSelect={clientId => {

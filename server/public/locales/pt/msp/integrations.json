@@ -5288,7 +5288,7 @@
       }
     },
     "stripe": {
-      "title": "Pagamentos de faixa",
+      "title": "Pagamentos via Stripe",
       "description": "Aceite pagamentos com cartão de crédito para suas faturas",
       "connected": {
         "title": "Faixa conectada",
