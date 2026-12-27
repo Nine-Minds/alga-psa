@@ -2,7 +2,7 @@
  {
   "id": "F001",
   "description": "Multipart write-session sink copies each large chunk once per part: replace the pending-array/concat algorithm with an offset-based bounded part accumulator (each byte copied at most once; at most one part plus a bounded remainder retained)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism",
    "Per-area fix approach > Storage ingest"
@@ -18,7 +18,7 @@
  {
   "id": "F002",
   "description": "MIME sniffer retains and forwards only the bounded prefix: sniffHead splits the first chunk at SNIFF_HEAD_BYTES, runs detection on the prefix and emits the prefix and untouched remainder separately",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism",
    "Per-area fix approach > Storage ingest"
@@ -34,7 +34,7 @@
  {
   "id": "F003",
   "description": "Local storage provider gives each write session a UUID-validated session directory under a reserved staging root, removes only that directory on complete/abort, never enumerates the shared per-tenant parent directory, validates the assembled file (size within the configured maximum and, where an allowlist applies, the type check) BEFORE renaming it atomically into the final path on one filesystem (a failed validation leaves no final object and removes only the session directory), keeps listFiles/delete from exposing the staging root, and stays resumable from the handle plus basePath on a fresh provider instance (non-UUID or path-traversal session ids are rejected)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Local storage provider"
   ],
@@ -49,7 +49,7 @@
  {
   "id": "F004",
   "description": "User uploads cannot bypass a restrictive MIME allowlist by spoofing the declared multipart type: content classification lives at the storage boundary, claimed binary types (image/*) must match the sniffed content, supported text formats (csv, txt, json, svg) are classified through a trusted fallback, unclassifiable binary claims are rejected, and the resolved type is validated against the allowlist and persisted. Closure plan (2026-11-12): the main non-image upload path is already fixed on origin/main (ingestAndRecord -> sniffHead + resolveUploadMime); re-confirm it with file:line evidence in SCRATCHPAD and keep T004's main-path cases as guards only. The residual that is NOT fixed on origin/main is the entity-image branch of uploadFile (StorageService.ts:~383-430): the isSvg shortcut (extension .svg or declared image/svg+xml) stores the buffer as-is as image/svg+xml with no content check, so HTML or executable bytes named x.svg are persisted as an SVG. Fix: verify SVG content (UTF-8 text whose root element is svg, optionally after an XML prolog/doctype/comments) in the entity-image branch, and reject otherwise; also apply the same check to the cropRect+SVG path",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Upload content-type classification"
   ],
@@ -64,7 +64,7 @@
  {
   "id": "F005",
   "description": "Enforced API rate limiting consumes tokens with a single atomic Redis operation (no GET-then-SET), accepting the validated per-context bucket config override and sharing one resolved config with response-header generation",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Rate limiter"
   ],
@@ -79,7 +79,7 @@
  {
   "id": "F006",
   "description": "License verification rejects oversized tokens before any parsing and replaces the unbounded module-global Map with a size-bounded LRU/TTL cache that only retains valid signed tokens (malformed, unknown-kid and bad-signature results are never cached)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > License verification cache"
   ],
@@ -94,7 +94,7 @@
  {
   "id": "F007",
   "description": "Unauthenticated CIMD client-metadata fetch is bounded: fetched through the shared pinned safe-fetch with a total timeout covering body consumption, 64 KiB cap enforced on decoded bytes while streaming, response cancelled at the limit",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism",
    "Per-area fix approach > MCP OAuth client metadata"
@@ -110,7 +110,7 @@
  {
   "id": "F008",
   "description": "CIMD client resolution cannot create unbounded durable rows: no fetch or persist before an authenticated session exists, metadata store is a capacity-bounded expiring cache with durable eviction, and client resolution is rate limited",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > MCP OAuth client metadata"
   ],
@@ -125,7 +125,7 @@
  {
   "id": "F009",
   "description": "Stored legacy alert regexes run on a non-backtracking engine (RE2 or equivalent) and unsupported constructs are rejected at save and load boundaries; the bounded engine is used for every stored user regex (audit on 2026-11-12 found the only sites are messagePattern in contracts.ts and the two constructions in ruleEvaluator.ts, see F019)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism",
    "Per-area fix approach > RMM alert rules"
@@ -141,7 +141,7 @@
  {
   "id": "F010",
   "description": "Extension gateway keeps the abort timer active through complete runner-response body consumption and enforces a streaming response-byte limit before JSON parsing and base64 decode",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism",
    "Per-area fix approach > Extension gateway"
@@ -157,7 +157,7 @@
  {
   "id": "F011",
   "description": "Shared bounded response reader (streaming byte limit on decoded bytes, deadline spanning headers and body, cancel on limit) used by the gateway, scheduled invocation and CIMD fetch instead of per-site resp.text()",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism"
   ],
@@ -172,7 +172,7 @@
  {
   "id": "F012",
   "description": "Scheduled extension invocation reads the runner response with the shared bounded reader (today readResponseTextWithLimit calls resp.text() first and measures afterwards)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Extension gateway"
   ],
@@ -187,7 +187,7 @@
  {
   "id": "F013",
   "description": "Runner boundary caps the guest-controlled body_b64 in the runner response before it is returned to the gateway (ee/runner/src/http/server.rs execute handler)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Extension gateway"
   ],
@@ -202,7 +202,7 @@
  {
   "id": "F014",
   "description": "Other runner-response consumers that call response.json() or text() on the runner reply (ee/server runner backend, product-ext-proxy runner backend and handler) use the shared bounded reader",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Extension gateway"
   ],
@@ -217,7 +217,7 @@
  {
   "id": "F015",
   "description": "Audit the remaining enforced consumers of non-atomic tryConsume (webhook delivery, inbound webhooks, SCIM, Microsoft email webhook, tenant email) and move any that enforce an abuse limit onto the atomic path, with a per-caller concurrency test for each caller that stays enforced; document the ones that intentionally stay best-effort in SCRATCHPAD as audit evidence (caller, reason, decision)",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Rate limiter"
   ],
@@ -232,7 +232,7 @@
  {
   "id": "F016",
   "description": "mcp_oauth_clients gains an expiry/last-seen index and a capacity bound with durable eviction (migration), plus a prune path that never removes a client referenced by an active grant",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > MCP OAuth client metadata"
   ],
@@ -247,7 +247,7 @@
  {
   "id": "F017",
   "description": "Client resolution (authorize endpoint) is rate limited per source address using the atomic limiter, separately from the capacity bound",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > MCP OAuth client metadata"
   ],
@@ -262,7 +262,7 @@
  {
   "id": "F018",
   "description": "uploadStream and any other storage entry point that trusts a caller-declared MIME are routed through the shared sniff/resolve rule or restricted to code-chosen system artifacts; a header-derived MIME for system-artifact origin is a compile-time (type) error, guarded by a type-level test",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Upload content-type classification"
   ],
@@ -277,7 +277,7 @@
  {
   "id": "F019",
   "description": "Enumerate every site that compiles a stored or provider-supplied user regex (audit 2026-11-12: only shared/rmm/alerts/contracts.ts messagePattern validation/superRefine, isValidRegex, and the two new RegExp calls in ruleEvaluator.ts; packages/predicates has no regex operator) and migrate each to the shared linear-time regex helper; a guard test fails if a new new RegExp(<stored value>) appears in shared/rmm",
-  "implemented": false,
+  "implemented": true,
   "prdRefs": [
    "Shared mechanism",
    "Per-area fix approach > RMM alert rules"
