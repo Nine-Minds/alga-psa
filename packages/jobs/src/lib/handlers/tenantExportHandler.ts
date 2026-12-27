@@ -10,7 +10,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { tenantExportArtifactMetadata } from '@alga-psa/storage/productArtifacts';
-import { AmpExportService } from '../migrations/AmpExportService';
+import { AmpExportService, snapshotRowCounts } from '../migrations/AmpExportService';
 import { UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
 import { isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import { writeCsvBundle } from '../migrations/csvBundle';
@@ -325,9 +325,7 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
 
   return service.withTenantOwnerSnapshot({ includeFiles: record.includeFiles, signals }, async snapshot => {
     await signals.assertNotCancelled();
-    const rowCounts = Object.fromEntries(
-      Object.entries(snapshot.rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
-    );
+    const rowCounts = snapshotRowCounts(snapshot);
     const unfinished = snapshot.rows.tickets?.filter(ticket => hasUnfinishedClock({ ...ticket })).length;
     if (unfinished) rowCounts[UNFINISHED_CLOCKS] = unfinished;
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
@@ -361,6 +359,7 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
       const bundle = await writeCsvBundle({
         rows: snapshot.rows,
         attachments: snapshot.attachments,
+        streamed: snapshot.streamed,
         includeFiles: record.includeFiles,
         signal,
         manifest: {

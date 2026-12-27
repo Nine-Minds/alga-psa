@@ -15,6 +15,7 @@ import {
   type AmpPackageRows,
 } from '@alga-psa/migration-spec';
 import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
+import { streamedBatches, type AmpStreamedEntity } from './auditEntries';
 import { createAmpTemporaryDirectory, ZipFileWriter, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
 
 /** Above this, an entry is stored rather than deflated: deflate needs the whole entry in memory. */
@@ -34,6 +35,8 @@ export interface CsvBundleInput {
   rows: AmpPackageRows;
   /** Staged attachment bytes from the same snapshot, keyed by digest. */
   attachments: readonly AmpAttachmentInput[];
+  /** Record types on disk rather than in `rows`. */
+  streamed?: readonly AmpStreamedEntity[];
   includeFiles: boolean;
   signal?: AbortSignal;
   manifest: {
@@ -142,6 +145,10 @@ function referenceTargets(entity: AmpEntityType): Record<string, AmpEntityType> 
   return Object.fromEntries(AMP_ENTITY_REFERENCES[entity].map(edge => [edge.column, edge.targetTable]));
 }
 
+async function* spooledRows(entity: AmpStreamedEntity): AsyncGenerator<Record<string, unknown>> {
+  for await (const batch of streamedBatches(entity)) yield* batch;
+}
+
 /** Streams one CSV to disk; a row is handed to the OS as soon as it is formatted. */
 class CsvWriter {
   private readonly stream;
@@ -207,6 +214,14 @@ const README = `This ZIP is a CSV rendering of one Alga export snapshot.
                 exported text as a formula.
 manifest.json   The package id this bundle shares with its .amp sibling, the
                 snapshot window, the producer, and the record count per entity.
+audit_entries.csv
+                The log of recorded changes: when, who, what was done and to
+                which record. An entry stays when its record or its author is
+                gone; actor_source_id and record_source_id then hold their
+                original ids and the exported ids beside them are empty. The
+                entries are not in order of time: sort them by occurred_at.
+                Entries about credentials, passwords and sign-in are never
+                here; exclusions.csv says how many were left out, and of what.
 exclusions.csv  Everything the export deliberately left out, with the reason.
 custom_field_values.csv
                 Present when the export carries user-defined field values (an
@@ -273,8 +288,9 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
     }
 
     for (const entity of AMP_ENTITY_TABLES) {
-      const records = rows[entity] ?? [];
-      if (records.length === 0) continue;
+      const spooled = input.streamed?.find(candidate => candidate.table === entity);
+      const records = spooled?.count ? spooledRows(spooled) : rows[entity] ?? [];
+      if (Array.isArray(records) && records.length === 0) continue;
       const targets = referenceTargets(entity);
       const columns: string[] = [];
       /** Only the columns this writer adds; a native `status_name` stays the record's own value. */
@@ -309,7 +325,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       const path = join(directory, `${entity}.csv`);
       const writer = new CsvWriter(path, columns);
       await writer.begin();
-      for (const record of records) {
+      for await (const record of records) {
         const bytes = byteColumns.length ? bytesByOwner.get(String(record.package_record_id)) : undefined;
         await writer.writeRow(
           columns.map(column => {

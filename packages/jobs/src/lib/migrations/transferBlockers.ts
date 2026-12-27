@@ -21,6 +21,9 @@ const FIXED_CODES: Readonly<Record<string, string>> = {
   'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
   'cross-tenant-stores-excluded': 'CROSS_TENANT_STORES',
   'files-not-requested': 'FILES_NOT_REQUESTED',
+  'audit-entries-withheld:security': 'AUDIT_SECURITY_WITHHELD',
+  'audit-entries-withheld:other': 'AUDIT_ENTRIES_NOT_CARRIED',
+  'audit-entries-withheld:details': 'AUDIT_DETAILS_WITHHELD',
 };
 const PREFIX_CODES: ReadonlyArray<readonly [string, string]> = [
   ['unreadable-file:', 'FILE_UNREADABLE'],
@@ -35,8 +38,12 @@ export function exclusionCode(packageRecordId: string): string | undefined {
     ?? PREFIX_CODES.find(([prefix]) => packageRecordId.startsWith(prefix))?.[1];
 }
 
+/** The id of a statement an export makes at most once, so a reader does not depend on what it counts. */
+export const fixedStatementId = (code: string): string | undefined => Object.keys(FIXED_CODES).find(id => FIXED_CODES[id] === code);
+
 /** Omissions every complete export has. Nothing of the tenant's own data is missing because of them. */
-const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES']);
+const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES',
+  'AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD']);
 const FILE_CODES: ReadonlySet<string> = new Set(['FILES_NOT_REQUESTED', 'FILE_UNREADABLE', 'CONVERSATION_FILE_PRIVATE',
   'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE']);
 const MONEY_CODES: ReadonlySet<string> = new Set(['PRODUCT_CATALOG', 'FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED',
@@ -205,6 +212,7 @@ const CHANGED_ON_ARRIVAL = {
   meetings: 'ARRIVES_ENDED',
   checklist_rules: 'ARRIVES_OFF', asset_maintenance_rules: 'ARRIVES_OFF', time_rules: 'ARRIVES_OFF', marketplace_renewal_rules: 'ARRIVES_OFF',
   workflow_tasks: 'ARRIVES_AS_HISTORY', workflow_history: 'ARRIVES_AS_HISTORY',
+  audit_entries: 'ARRIVES_AS_AUDIT_HISTORY',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 
 /** The count, beside those of the record types, of tickets whose service level clock has not finished. They arrive paused. */

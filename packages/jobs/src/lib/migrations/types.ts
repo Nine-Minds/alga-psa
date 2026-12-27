@@ -1078,6 +1078,8 @@ function orderedEntities(): AmpEntityType[] {
   while (pending.size) {
     let progressed = false;
     for (const entity of pending) {
+      // An audit entry can be about a record of any type, so every other record is there before it.
+      if (entity === 'audit_entries' && pending.size > 1) continue;
       const link = AMP_POLYMORPHIC_REFERENCES[entity];
       if (link && !link.optional && link.targetTables.some(target => pending.has(target))) continue;
       if (AMP_ENTITY_REFERENCES[entity].some(edge => !edge.deferred && edge.targetTable !== entity && pending.has(edge.targetTable))) continue;
@@ -1153,6 +1155,9 @@ export const FULL_TRANSFER_MINIMUM_MINOR = 7;
  * dialog never promises an export the runner would refuse.
  */
 export const WORKSPACE_EXPORT_ROWS_PER_ENTITY = 500_000;
+
+/** Record types an export writes to disk page by page. They answer to the limit of the format, not to the one above, and take no memory. */
+export const STREAMED_EXPORT_ENTITIES: ReadonlySet<string> = new Set<AmpEntityType>(['audit_entries']);
 
 /** Artifacts expire this long after the export completed; the retention job then deletes the bytes. */
 export const TENANT_EXPORT_RETENTION_DAYS = 7;
@@ -1327,6 +1332,8 @@ export function summarizeTenantExportLimits(input: {
    * top of its files, so the ZIP-entry budget is not the file count alone. */
   entityCount?: number;
   largestEntity?: { entity: string; count: number };
+  /** The largest of `STREAMED_EXPORT_ENTITIES`; `largestEntity` is the largest of the others. */
+  largestStreamedEntity?: { entity: string; count: number };
 }): Pick<TenantExportEstimate, 'exceeded' | 'notices' | 'fitsWithFiles' | 'fitsRecordsOnly'> {
   const exceeded: TenantExportLimitOverage[] = [];
   if (input.fileBytes > input.packageBytes) {
@@ -1344,6 +1351,14 @@ export function summarizeTenantExportLimits(input: {
       value: WORKSPACE_EXPORT_ROWS_PER_ENTITY,
       actual: input.largestEntity.count,
       entity: input.largestEntity.entity,
+    });
+  }
+  if (input.largestStreamedEntity && input.largestStreamedEntity.count > AMP_LIMITS.rowsPerEntity) {
+    exceeded.push({
+      limit: 'rowsPerEntity',
+      value: AMP_LIMITS.rowsPerEntity,
+      actual: input.largestStreamedEntity.count,
+      entity: input.largestStreamedEntity.entity,
     });
   }
   if (input.totalRows > AMP_LIMITS.rowsPerPackage) {

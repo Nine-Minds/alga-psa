@@ -125,6 +125,26 @@ describe('CSV bundle layout', () => {
    * rows and no file in the bundle made the screen name records the artifact
    * did not contain.
    */
+  it('writes a record type that waits on disk like any other, line breaks and all', async () => {
+    const path = join(scratch, 'audit_entries.ndjson');
+    // A JSON text may hold these separators, which some line readers split at.
+    const note = 'one\u2028two\u2029three\nfour';
+    const entries = Array.from({ length: 1_201 }, (_unused, index) => ({ package_record_id: `audit-${index}`, source_record_id: String(index), occurred_at: '2026-01-02T03:04:05.123456Z',
+      operation: index ? 'invoice_finalized' : '=cmd()', record_type: 'invoices', record_source_id: `gone-${index}`, actor_name: null, changes: JSON.stringify({ note }) }));
+    await writeFile(path, entries.map(entry => `${JSON.stringify(entry)}\n`).join(''));
+    const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest,
+      streamed: [{ table: 'audit_entries', path, count: entries.length }] });
+    try {
+      const [header, ...rows] = parseCsv(await entryText(bundle.path, 'audit_entries.csv'));
+      const cell = (row: string[], column: string) => row[header.indexOf(column)];
+      expect(rows.map(row => cell(row, 'package_record_id'))).toEqual(entries.map(entry => entry.package_record_id));
+      expect(cell(rows[0], 'operation')).toBe("'=cmd()");
+      expect(cell(rows[7], 'occurred_at')).toBe('2026-01-02T03:04:05.123456Z');
+      expect(JSON.parse(cell(rows[1_200], 'changes'))).toEqual({ note });
+      expect(await entryText(bundle.path, 'README.txt')).toContain('audit_entries.csv');
+    } finally { await bundle.dispose(); }
+  });
+
   it('writes a CSV for every auxiliary table that has rows', async () => {
     const rows = {
       ...baseRows(),

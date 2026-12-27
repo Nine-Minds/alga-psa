@@ -26,7 +26,7 @@ import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_2
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
-import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
+import { STREAMED_EXPORT_ENTITIES, WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { LAYOUT_CHOICES, builtInLayoutCodes } from './layoutChoices';
@@ -231,7 +231,13 @@ export type WorkspaceExclusionCode =
   /** The record itself was dropped: a required parent was not available. */
   | 'PARENT_UNAVAILABLE'
   /** The record travels; one optional reference on it was cleared. */
-  | 'REFERENCE_CLEARED';
+  | 'REFERENCE_CLEARED'
+  /** Audit entries about credentials, sign-in and the like; `fields` lists the groups with their counts. */
+  | 'AUDIT_SECURITY_WITHHELD'
+  /** Audit entries of the remaining kinds, listed the same way. */
+  | 'AUDIT_ENTRIES_NOT_CARRIED'
+  /** The entries travel, each without some of its fields. */
+  | 'AUDIT_DETAILS_WITHHELD';
 
 /** Progress reporting and cancellation, checked at entity and file boundaries. */
 export interface WorkspaceExportSignals {
@@ -284,7 +290,7 @@ export class WorkspaceExportLimitError extends Error {
 
 /** Declare an exclusion: the package prose, plus the structured note a screen translates. */
 export type WorkspaceExclude = (
-  reason: 'deferred' | 'msp_private' | 'commercial',
+  reason: 'deferred' | 'msp_private' | 'commercial' | 'secret',
   detail: string,
   note: { code: WorkspaceExclusionCode; entity?: string; count?: number; fields?: string }
 ) => void;
@@ -386,6 +392,8 @@ export async function exportWorkspaceRecords(
     // exclusion is recorded: the co-managed package's declared exclusions are
     // the boundary it has always declared, and `exclusions` is package content.
     if (!profile.includeBilling && [...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].includes(entity)) continue;
+    // `streamAuditEntries` reads these once every other record is known.
+    if (STREAMED_EXPORT_ENTITIES.has(entity)) continue;
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
       if (profile.includeBilling && (entity === 'handoff_activity' || AMP_OPTIONAL_DOMAIN_TABLES.includes(entity))) continue; // optional EE source domain
