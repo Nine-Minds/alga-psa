@@ -2103,8 +2103,8 @@
         "usingCustom": "Gebruik pasgemaakte sjabloon",
         "usingStandard": "Gebruik standaardsjabloon",
         "notCurrentlySent": "Word tans nie gestuur nie",
-        "followsStandard": "Standaardsjabloon in jou handelsmerk — volg Alga-opdaterings",
-        "missingVariables": "Die standaardsjabloon gebruik nou {{variables}}. Jou gewysigde kopie nie."
+        "followsStandard": "Standaardsjabloon in u handelsmerk — volg Alga-opdaterings",
+        "missingVariables": "Die standaardsjabloon gebruik nou {{variables}}. U gewysigde kopie nie."
       },
       "columns": {
         "name": "Naam",
@@ -2118,8 +2118,8 @@
       },
       "resetToStandard": {
         "title": "Terugstel na standaardsjabloon?",
-        "message": "Jou wysigings aan hierdie sjabloon sal vervang word deur die standaardsjabloon in jou handelsmerk. Dit kan nie ongedaan gemaak word nie.",
-        "error": "Hierdie sjabloon is nie teruggestel nie en bevat steeds jou wysigings. Probeer weer, of kies Gebruik standaard om terug te skakel na die standaardsjabloon.",
+        "message": "U wysigings aan hierdie sjabloon sal vervang word deur die standaardsjabloon in u handelsmerk. Dit kan nie ongedaan gemaak word nie.",
+        "error": "Hierdie sjabloon is nie teruggestel nie en bevat steeds u wysigings. Probeer weer, of kies Gebruik standaard om terug te skakel na die standaardsjabloon.",
         "errorNoPalette": "Hierdie sjabloon is nie teruggestel nie omdat geen handelsmerkpalet gestoor is nie. Pas eers e-pos-handelsmerk toe, of kies Gebruik standaard om terug te skakel na die standaardsjabloon."
       },
       "actions": {
@@ -2128,6 +2128,7 @@
         "edit": "Wysig",
         "useStandard": "Gebruik standaard",
         "resetToStandard": "Terugstel na standaard",
+        "cancel": "Kanselleer",
         "view": "Bekyk",
         "customize": "Pas aan",
         "sending": "Stuur tans…",
