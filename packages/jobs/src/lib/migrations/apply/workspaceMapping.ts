@@ -768,7 +768,7 @@ export const WORKSPACE_MAPPING = {
     managed: 'is_managed',
     security_relevant: 'is_security_relevant',
   } },
-  software_installations: { table: 'asset_software', key: 'asset_id', identity: ['asset_id', 'software_id'], columns: {
+  software_installations: { table: 'asset_software', key: 'install_id', identity: ['asset_id', 'software_id', 'install_id'], columns: {
     asset_package_record_id: 'asset_id',
     software_package_record_id: 'software_id',
     version: 'version',

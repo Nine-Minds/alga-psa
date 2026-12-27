@@ -1,5 +1,7 @@
 'use server';
 
+import logger from '@alga-psa/core/logger';
+import { syncAssetSoftwareList, type SoftwareInventoryItem } from '@alga-psa/shared/rmm/softwareInventory';
 import axios, { AxiosError } from 'axios';
 import { randomBytes } from 'crypto';
 import { withAuth } from '@alga-psa/auth';
@@ -35,6 +37,7 @@ import {
   extractOsFields,
   extractVitals,
   inferAssetTypeFromTacticalAgent,
+  parseTacticalSizeToBytes,
   publishRmmSyncEvent,
   runTacticalRmmDeviceSync,
   tenantScopedTable,
@@ -907,119 +910,6 @@ export const backfillTacticalRmmAlerts = withAuth(async (
   }
 });
 
-function normalizeSoftwareName(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[^\w\s.+-]/g, '');
-}
-
-async function findOrCreateSoftwareCatalogEntry(
-  knex: any,
-  tenant: string,
-  input: { name: string; publisher?: string | null }
-): Promise<string> {
-  const normalizedName = normalizeSoftwareName(input.name);
-  const publisher = input.publisher ? String(input.publisher).trim() : null;
-
-  const existing = await tenantScopedTable(knex, 'software_catalog', tenant)
-    .where({ normalized_name: normalizedName, publisher })
-    .first(['software_id']);
-  if (existing?.software_id) return existing.software_id;
-
-  const [row] = await tenantScopedTable(knex, 'software_catalog', tenant)
-    .insert({
-      tenant,
-      name: input.name.trim(),
-      normalized_name: normalizedName,
-      publisher,
-      category: 'application',
-      software_type: 'application',
-      is_managed: false,
-      is_security_relevant: false,
-    })
-    .returning(['software_id']);
-
-  return row.software_id;
-}
-
-async function syncAssetSoftwareToNormalizedTables(
-  knex: any,
-  tenant: string,
-  assetId: string,
-  softwareList: Array<{ name: string; version?: string | null; publisher?: string | null; installPath?: string | null }>,
-  syncTimestamp: Date
-): Promise<{ installed: number; uninstalled: number; catalogCreated: number }> {
-  const stats = { installed: 0, uninstalled: 0, catalogCreated: 0 };
-
-  const currentSoftware = await tenantScopedTable(knex, 'asset_software', tenant)
-    .where({ asset_id: assetId, is_current: true })
-    .select('software_id');
-  const currentSoftwareIds = new Set<string>(
-    currentSoftware.map((s: { software_id: unknown }) => String(s.software_id))
-  );
-
-  const seenSoftwareIds = new Set<string>();
-
-  for (const sw of softwareList) {
-    if (!sw?.name) continue;
-
-    const softwareId = await findOrCreateSoftwareCatalogEntry(knex, tenant, {
-      name: sw.name,
-      publisher: sw.publisher || null,
-    });
-
-    seenSoftwareIds.add(softwareId);
-
-    const existing = await tenantScopedTable(knex, 'asset_software', tenant)
-      .where({ asset_id: assetId, software_id: softwareId })
-      .first();
-
-    if (existing) {
-      const updateData: Record<string, any> = {
-        last_seen_at: syncTimestamp,
-        version: sw.version || existing.version,
-        install_path: sw.installPath || existing.install_path,
-      };
-
-      if (!existing.is_current) {
-        updateData.is_current = true;
-        updateData.uninstalled_at = null;
-        stats.installed += 1;
-      }
-
-      await tenantScopedTable(knex, 'asset_software', tenant)
-        .where({ asset_id: assetId, software_id: softwareId })
-        .update(updateData);
-    } else {
-      await tenantScopedTable(knex, 'asset_software', tenant).insert({
-        tenant,
-        asset_id: assetId,
-        software_id: softwareId,
-        version: sw.version || null,
-        install_path: sw.installPath || null,
-        first_seen_at: syncTimestamp,
-        last_seen_at: syncTimestamp,
-        is_current: true,
-      });
-      stats.installed += 1;
-      stats.catalogCreated += 1;
-    }
-  }
-
-  for (const softwareId of currentSoftwareIds) {
-    if (!seenSoftwareIds.has(softwareId)) {
-      await tenantScopedTable(knex, 'asset_software', tenant)
-        .where({ asset_id: assetId, software_id: softwareId, is_current: true })
-        .update({ is_current: false, uninstalled_at: syncTimestamp });
-      stats.uninstalled += 1;
-    }
-  }
-
-  return stats;
-}
-
 export const ingestTacticalRmmSoftwareInventory = withAuth(async (
   user,
   { tenant }
@@ -1056,13 +946,15 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
 
     // GET /software/ returns one row per agent: { id, agent: <numeric pk>, software: [...] }.
     // The pk is not the agent_id our mappings key on, so the agent list bridges the two.
+    const syncTs = new Date();
     const res = await client.request<any>({ method: 'GET', path: '/software/' });
 
-    const rows: any[] = Array.isArray(res)
-      ? res
-      : Array.isArray((res as any)?.results)
-        ? (res as any).results
-        : [];
+    if (res?.next || res?.complete === false || (!Array.isArray(res) &&
+      (!Array.isArray(res?.results) || (typeof res.count === 'number' && res.count !== res.results.length)))) {
+      throw new Error('Incomplete Tactical RMM software inventory');
+    }
+
+    const rows: any[] = Array.isArray(res) ? res : res.results;
 
     const mappings = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
       .where({ integration_type: PROVIDER, alga_entity_type: 'asset' })
@@ -1083,29 +975,46 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       }
     }
 
-    const softwareByAgent = new Map<string, Array<{ name: string; version?: string | null; publisher?: string | null; installPath?: string | null }>>();
+    const softwareByAgent = new Map<string, SoftwareInventoryItem[]>();
+    const incompleteAgents = new Set<string>();
     for (const r of rows) {
       const agentId = r?.agent_id
         ? String(r.agent_id)
         : agentIdByPk.get(String(r?.agent ?? r?.device_id ?? r?.device ?? '')) ?? '';
       if (!agentId) continue;
+      if (r.complete === false || ('software' in r && !Array.isArray(r.software))) {
+        incompleteAgents.add(agentId);
+        continue;
+      }
 
       const items: any[] = Array.isArray(r?.software) ? r.software : [r];
       const list = softwareByAgent.get(agentId) || [];
       for (const item of items) {
         const name = String(item?.name ?? item?.software_name ?? item?.product_name ?? '').trim();
-        if (!name) continue;
+        if (!name) {
+          incompleteAgents.add(agentId);
+          continue;
+        }
+        const date = String(item?.install_date ?? '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+        const bytes = parseTacticalSizeToBytes(item?.size_bytes ?? item?.size);
         list.push({
           name,
+          install_date: day && Number.isFinite(day.getTime()) && day.toISOString().startsWith(date) ? date : undefined,
+          size_bytes: bytes !== null && bytes >= 0 && Number.isSafeInteger(Math.round(bytes)) ? Math.round(bytes) : undefined,
           version: item?.version ? String(item.version) : null,
           publisher: item?.publisher ? String(item.publisher) : null,
           installPath: item?.install_path ? String(item.install_path) : (item?.location ? String(item.location) : null),
+          architecture: typeof item?.architecture === 'string' ? item.architecture : undefined,
         });
       }
-      if (list.length) softwareByAgent.set(agentId, list);
+      softwareByAgent.set(agentId, list);
     }
 
-    const syncTs = new Date();
+    for (const agentId of incompleteAgents) {
+      softwareByAgent.delete(agentId);
+      if (assetIdByAgentId.has(agentId)) errors.push(`Incomplete software inventory for agent ${agentId}.`);
+    }
     let processed = 0;
     let updatedAssets = 0;
     let installed = 0;
@@ -1115,9 +1024,17 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       const assetId = assetIdByAgentId.get(agentId);
       if (!assetId) continue;
       try {
-        const stats = await syncAssetSoftwareToNormalizedTables(knex, tenant, assetId, softwareList, syncTs);
+        const stats = await syncAssetSoftwareList(knex, tenant, assetId, softwareList, syncTs, {
+          source: 'tacticalrmm',
+          normalizePublisher: publisher => publisher ? publisher.trim() : null,
+        });
         installed += stats.installed;
-        updatedAssets += 1;
+        if (stats.applied) updatedAssets += 1;
+        if (stats.conflictingObservations) {
+          logger.warn('[TacticalRMM] Conflicting software installation metadata', {
+            assetId, count: stats.conflictingObservations,
+          });
+        }
       } catch {
         errors.push(`Failed to ingest software for agent ${agentId}.`);
       }

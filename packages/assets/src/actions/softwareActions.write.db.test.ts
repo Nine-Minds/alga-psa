@@ -73,6 +73,8 @@ vi.mock('../lib/assetReadAuthorization', async (importOriginal) => {
 
 import {
   getAssetSoftware,
+  getClientSoftwareSummary,
+  getRecentSoftwareChanges,
   markAssetSoftwareUninstalled,
   replaceAssetSoftware,
   upsertAssetSoftwareEntry,
@@ -189,14 +191,14 @@ describe('asset software writes against the database', () => {
     const second = await replaceAssetSoftware(assetId, [
       { name: 'Google Chrome', publisher: 'Google LLC', version: '126.0' },
     ], secondSync);
-    expect(second).toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+    expect(second).toEqual({ installed: 1, uninstalled: 2, total_current: 1 });
 
     // The uninstalled row is kept, not deleted: the history and the version stay.
-    expect(await installs()).toHaveLength(2);
+    expect(await installs()).toHaveLength(3);
     const uninstalledSlack = await rowFor('Slack');
     expect(uninstalledSlack).toMatchObject({ is_current: false, version: '4.1' });
     expect(uninstalledSlack!.uninstalled_at).toEqual(secondSync);
-    expect(await rowFor('Google Chrome')).toMatchObject({ version: '126.0', is_current: true });
+    expect((await installs()).filter(row => row.is_current)).toMatchObject([{ version: '126.0', is_current: true }]);
   });
 
   it('reinstalls a title without losing its original first_seen_at', async () => {
@@ -206,13 +208,13 @@ describe('asset software writes against the database', () => {
 
     const reinstall = await replaceAssetSoftware(
       assetId,
-      [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.3' }],
+      [{ name: 'Slack', publisher: 'Slack Technologies', version: '4.1' }],
       new Date('2026-11-03T08:00:00.000Z'),
     );
 
     expect(reinstall).toEqual({ installed: 1, uninstalled: 0, total_current: 1 });
     const slack = await rowFor('Slack');
-    expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.3' });
+    expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.1' });
     expect(slack!.first_seen_at).toEqual(firstSync);
     expect(await installs()).toHaveLength(1);
   });
@@ -292,6 +294,7 @@ describe('asset software writes against the database', () => {
       asset_id: assetId,
       software_id: softwareId,
       version: '14.0.1',
+      install_key: 'legacy',
       first_seen_at: firstSeen,
       last_seen_at: firstSeen,
       is_current: true,
@@ -342,6 +345,46 @@ describe('asset software writes against the database', () => {
     const slack = await rowFor('Slack');
     expect(slack).toMatchObject({ is_current: true, uninstalled_at: null, version: '4.4' });
     expect(slack!.first_seen_at).toEqual(new Date('2026-11-01T08:00:00.000Z'));
+  });
+
+  it('targets a sibling by installation ID and aggregates current installs by distinct device', async () => {
+    const items = [
+      { name: 'Compiler', version: '1.0', install_path: '/opt/example/one' },
+      { name: 'Compiler', version: '2.0', install_path: '/opt/example/two' },
+    ];
+    expect(await replaceAssetSoftware(assetId, items)).toEqual({ installed: 2, uninstalled: 0, total_current: 2 });
+    const [one, two] = (await installs()).sort((left, right) => left.version.localeCompare(right.version));
+    const { software_id, install_id } = one;
+    let summary: any = await getClientSoftwareSummary({ clientId });
+    expect(summary.rows).toMatchObject([{
+      asset_count: 1, install_count: 2, versions: ['1.0', '2.0'], assets: [{ asset_id: assetId }],
+    }]);
+    expect(await upsertAssetSoftwareEntry(assetId, { software_id, version: '1.1' }))
+      .toMatchObject({ actionError: expect.stringContaining('install_id') });
+    expect(await markAssetSoftwareUninstalled(assetId, software_id))
+      .toMatchObject({ actionError: expect.stringContaining('install_id') });
+
+    expect(await upsertAssetSoftwareEntry(assetId, { software_id, install_id, version: '1.1' }))
+      .toMatchObject({ installed: false });
+    expect(await markAssetSoftwareUninstalled(assetId, software_id, install_id)).toEqual({ uninstalled: true });
+    expect(await getRecentSoftwareChanges(assetId)).toMatchObject({ uninstalled: [{ install_id, version: '1.1' }] });
+    expect(await getAssetSoftware({ asset_id: assetId })).toMatchObject({ software: [{ install_id: two.install_id }], total: 1 });
+    const otherAsset = await seedAsset(trx, tenant, clientId);
+    await replaceAssetSoftware(otherAsset, [items[0], { ...items[0], version: '3.0' }]);
+    summary = await getClientSoftwareSummary({ clientId, page: 'all' });
+    expect(summary.rows).toMatchObject([{
+      asset_count: 2, install_count: 3, versions: ['1.0', '2.0', '3.0'],
+    }]);
+    expect(new Set(summary.rows[0].assets.map((asset: any) => asset.asset_id))).toEqual(new Set([assetId, otherAsset]));
+
+    // Full replacement still removes omitted siblings when one retained ID is explicit.
+    expect(await replaceAssetSoftware(otherAsset, [{ name: 'Compiler', version: '3.0', install_path: '/opt/example/one' }]))
+      .toEqual({ installed: 0, uninstalled: 1, total_current: 1 });
+    expect(await replaceAssetSoftware(assetId, [{ name: 'Compiler', install_id: two.install_id, install_path: null }]))
+      .toEqual({ installed: 0, uninstalled: 0, total_current: 1 });
+    expect(await getAssetSoftware({ asset_id: assetId })).toMatchObject({
+      software: [{ install_id: two.install_id, version: '2.0', install_path: null }],
+    });
   });
 
   it('shows the written list through the read action', async () => {
@@ -476,4 +519,32 @@ describe('concurrent asset software replacements', () => {
     expect(rows.every((row) => row.is_current)).toBe(true);
     expect(await db('software_catalog').where({ tenant })).toHaveLength(2);
   });
+  it('rejects an older snapshot that waited for the newer asset write to commit', async () => {
+    const olderAt = new Date('2026-11-01T08:00:00Z');
+    const newerAt = new Date('2026-11-02T08:00:00Z');
+    const newerWrite = await db.transaction();
+    await newerWrite('assets').where({ tenant, asset_id: assetId }).forUpdate().first();
+    const older = replaceAssetSoftware(assetId, [{ name: 'Older snapshot' }], olderAt);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    try {
+      holder.knex = newerWrite;
+      expect(await replaceAssetSoftware(assetId, [{ name: 'Newer snapshot' }], newerAt))
+        .toEqual({ installed: 1, uninstalled: 0, total_current: 1 });
+      await newerWrite.commit();
+    } finally {
+      holder.knex = db;
+      if (!newerWrite.isCompleted()) await newerWrite.rollback();
+    }
+    expect(await older).toEqual({ installed: 0, uninstalled: 0, total_current: 1 });
+    const catalogRows = await db('software_catalog').where({ tenant });
+    expect(catalogRows.map(row => row.name)).toEqual(['Newer snapshot']);
+  });
+
+  it.each([null, 'Example Publisher'])('resolves concurrent catalog misses for publisher %s', async publisher => {
+    const otherAsset = await seedAsset(db, tenant, clientId);
+    await Promise.all([assetId, otherAsset].map(id => replaceAssetSoftware(id, [{ name: 'Catalog Race', publisher }])));
+    expect(await db('software_catalog').where({ tenant })).toHaveLength(1);
+    expect(await db('asset_software').where({ tenant, is_current: true })).toHaveLength(2);
+  });
+
 });

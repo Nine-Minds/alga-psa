@@ -175,6 +175,7 @@ export interface NinjaOneSoftware {
   publisher?: string;
   installDate?: string;
   location?: string;
+  architecture?: string;
   size?: number;
 }
 

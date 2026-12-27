@@ -9,6 +9,13 @@ const discriminators = [
   ['version', 'path', 'architecture'], fields,
 ];
 const encode = JSON.stringify;
+// Independent ground truth from the construction of the synthetic devices.
+const scenario = new Map([
+  ['windows-server', 'side-by-side'], ['windows-desktop', 'side-by-side'],
+  ['linux-server', 'side-by-side'], ['windows-laptop', 'side-by-side'],
+  ['mac-desktop', 'side-by-side'], ['linux-desktop', 'metadata-conflict'],
+  ['windows-vm', 'normalization-collision'],
+]);
 const observation = row => encode(Object.entries(row).sort(([a], [b]) => a.localeCompare(b)));
 
 for (const provider of ['ninjaone', 'tactical']) {
@@ -17,7 +24,10 @@ for (const provider of ['ninjaone', 'tactical']) {
   const normalize = row => {
     let name = row.name.trim().toLowerCase();
     if (provider === 'tactical') name = name.replace(/\s+/g, ' ').replace(/[^\w\s.+-]/g, '');
-    return encode([name, row.publisher?.trim() || null]);
+    const publisher = provider === 'tactical'
+      ? (row.publisher ? row.publisher.trim() : null)
+      : row.publisher?.trim() || null;
+    return encode([name, publisher]);
   };
   const values = row => ({
     version: row.version ?? null,
@@ -36,12 +46,18 @@ for (const provider of ['ninjaone', 'tactical']) {
     for (const [catalog, rows] of groups) {
       if (rows.length < 2) continue;
       const distinct = new Set(rows.map(row => signature(row, keys))).size;
-      sideBySide ||= distinct > 1;
+      const classification = scenario.get(snapshot.device);
+      assert.ok(classification, `Label fixture duplicate group for ${snapshot.device}`);
+      sideBySide ||= classification === 'side-by-side';
       reports.push({
         device: snapshot.device, catalog, rawNames: [...new Set(rows.map(row => row.name))],
         size: rows.length, exactRepeats: rows.length - new Set(rows.map(observation)).size,
-        distinct, separates: discriminators.map(candidate =>
-          distinct > 1 && new Set(rows.map(row => signature(row, candidate))).size === distinct),
+        classification, distinct,
+        observationsWithField: Object.fromEntries(fields.map(field => [
+          field, rows.filter(row => values(row)[field] !== null).length,
+        ])),
+        separates: discriminators.map(candidate =>
+          classification === 'side-by-side' && new Set(rows.map(row => signature(row, candidate))).size === 2),
       });
     }
     affected += Number(sideBySide);
@@ -53,6 +69,11 @@ for (const provider of ['ninjaone', 'tactical']) {
       assert.deepEqual(signatures(snapshot.items), signatures(adjacent.items));
     }
   }
+  const changed = corpus.find(row => row.sequence === 3);
+  const prior = corpus.find(row => row.device === changed.device && row.sequence === 2);
+  const previousTuples = new Set(prior.items.map(row => signature(row, keys)));
+  const unchangedDuringUpgrade = changed.items.filter(row => previousTuples.has(signature(row, keys))).length;
+  assert.equal(unchangedDuringUpgrade, 1);
   const rows = primary.flatMap(snapshot => snapshot.items);
   const missing = Object.fromEntries(fields.map(key => [key, rows.filter(row => values(row)[key] === null).length]));
   console.log(JSON.stringify({
@@ -63,7 +84,7 @@ for (const provider of ['ninjaone', 'tactical']) {
     rawRows: rows.length, missing, unknownPublisher: rows.filter(row => !row.publisher?.trim()).length,
     blankPublisher: rows.filter(row => row.publisher === '').length,
     inferredOnlyArchitecture: rows.filter(row => !row.architecture && /\(x86\)/.test(values(row).path ?? '')).length,
-    adjacentChecked, reorderedChecked: primary.length,
+    adjacentChecked, unchangedDuringUpgrade, reorderedChecked: primary.length,
     duplicateGroups: reports.length,
     separates: Object.fromEntries(discriminators.map((candidate, i) => [
       candidate.join('+'), reports.filter(report => report.separates[i]).length,

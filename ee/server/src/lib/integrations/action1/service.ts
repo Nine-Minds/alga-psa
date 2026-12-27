@@ -463,11 +463,13 @@ async function ingestAction1Software(
   client: Action1ApiClient,
   input: { organizationId: string; endpointId: string; assetId: string; priority: 'interactive' | 'background' },
 ): Promise<void> {
+  const observedAt = new Date();
   const rows = await client.getInstalledSoftware(input.organizationId, input.endpointId, input.priority);
   const software = rows.map(row => ({ name: row.Name, version: row.Version ?? null, publisher: row.Vendor ?? null, installPath: row['Install Location'] ?? null }));
   await knex.transaction(async trx => {
     const scoped = tenantDb(trx, tenant);
-    await syncAssetSoftwareList(trx, tenant, input.assetId, software);
+    const stats = await syncAssetSoftwareList(trx, tenant, input.assetId, software, observedAt, { source: 'action1' });
+    if (!stats.applied) return;
     const mapping = await scoped.table('tenant_external_entity_mappings').where({
       integration_type: ACTION1_PROVIDER, alga_entity_type: 'asset',
       alga_entity_id: input.assetId, external_entity_id: input.endpointId,

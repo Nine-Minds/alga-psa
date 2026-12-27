@@ -107,6 +107,7 @@ export async function syncXcitiumDeviceBatch(
   });
   // Fetch and validate complete inventories before opening the write transaction.
   // Bounded workers avoid flooding the API when importing a large selection.
+  const observedAt = new Date();
   const software = new Map<number, Awaited<ReturnType<XcitiumApiClient['getSoftwareInventory']>>>();
   const health = new Map<number, XcitiumDeviceHealth>();
   let softwareFailed = 0;
@@ -180,7 +181,7 @@ export async function syncXcitiumDeviceBatch(
       if (result.action === 'failed') throw new XcitiumError('A device could not be imported. The company sync was rolled back.');
       const inventory = software.get(device.id);
       if (result.assetId && inventory !== undefined && (result.action === 'created' || result.action === 'updated')) {
-        await syncAssetSoftwareList(trx, tenant, result.assetId, inventory);
+        await syncAssetSoftwareList(trx, tenant, result.assetId, inventory, observedAt, { source: 'xcitium' });
       }
       if (result.action === 'created' || result.action === 'updated') imported++;
       if (trackAssignment && result.assetId && (result.action === 'created' || result.action === 'updated')) {

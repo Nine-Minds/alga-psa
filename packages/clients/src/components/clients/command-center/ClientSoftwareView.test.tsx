@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClientSoftwareView, { assetSoftwareHref } from './ClientSoftwareView';
 import { FocusViewNavigationContext } from './FocusViewNavigation';
 
@@ -15,10 +15,20 @@ const chrome = {
   software_id: 's1',
   title: 'Google Chrome',
   versions: ['124', '125'],
-  asset_count: 2,
-  assets: [{ asset_id: 'a1', name: 'PC-1' }, { asset_id: 'a2', name: 'PC-2' }],
+  asset_count: 1,
+  install_count: 2,
+  assets: [{ asset_id: 'a1', name: 'PC-1' }],
   last_seen: '2026-01-02T00:00:00.000Z',
 };
+
+const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1200 });
+});
+afterAll(() => {
+  if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+});
 
 describe('ClientSoftwareView', () => {
   const getSummary = vi.fn();
@@ -31,9 +41,13 @@ describe('ClientSoftwareView', () => {
     render(<ClientSoftwareView id="sw" clientId="c1" getSummary={getSummary} t={t} />);
     expect(await screen.findByText('Google Chrome')).toBeInTheDocument();
     expect(screen.getByText('124, 125')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^Installs(?: |$)/ })).toBeInTheDocument();
+    const cells = screen.getByText('Google Chrome').closest('tr')!.querySelectorAll('td');
+    expect([...cells].map(cell => cell.textContent)).toEqual(expect.arrayContaining(['124, 125', '1', '2']));
 
     fireEvent.click(screen.getByText('Google Chrome'));
     const link = await screen.findByText('PC-1');
+    expect(screen.getAllByText('PC-1')).toHaveLength(1);
     expect(link.closest('a')).toHaveAttribute('href', assetSoftwareHref('a1', 'Google Chrome'));
     expect(assetSoftwareHref('a1', 'Google Chrome')).toBe('/msp/assets/a1?tab=software&software=Google%20Chrome');
   });
@@ -89,7 +103,8 @@ describe('ClientSoftwareView', () => {
   });
 
   it('exports with page "all" through the same action', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:x');
+    const createUrl = vi.fn(() => 'blob:x');
+    URL.createObjectURL = createUrl;
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     render(<ClientSoftwareView id="sw" clientId="c1" getSummary={getSummary} t={t} />);
@@ -97,6 +112,14 @@ describe('ClientSoftwareView', () => {
     fireEvent.click(document.getElementById('sw-export-csv')!);
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(getSummary).toHaveBeenCalledWith(expect.objectContaining({ page: 'all' }));
+    const blob = (createUrl.mock.calls as unknown[][])[0][0] as Blob;
+    const csv = await new Promise<string>(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(csv).toContain('title,versions,assets,installs,last_seen');
+    expect(csv).toContain('Google Chrome,124; 125,1,2,');
     click.mockRestore();
   });
 });

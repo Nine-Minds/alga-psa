@@ -26,7 +26,8 @@
       {
         "name": "Example Runtime",
         "version": "2.0",
-        "publisher": " Example Org "
+        "publisher": " Example Org ",
+        "size": 4096
       },
       {
         "name": "Example Runtime",
@@ -65,7 +66,8 @@
         "name": "Example Runtime",
         "version": "1.0",
         "publisher": " Example Org ",
-        "location": "C:\\Program Files (x86)\\Example"
+        "location": "C:\\Program Files (x86)\\Example",
+        "size": 4096
       },
       {
         "name": "Example Runtime",
@@ -108,7 +110,8 @@
         "version": "1.0",
         "publisher": " Example Org ",
         "location": "/opt/example",
-        "architecture": "amd64"
+        "architecture": "amd64",
+        "size": 4096
       },
       {
         "name": "Example Runtime",
@@ -226,7 +229,8 @@
         "name": "Example Runtime",
         "version": "2.0",
         "publisher": " Example Org ",
-        "location": "/Applications/Example"
+        "location": "/Applications/Example",
+        "size": 4096
       },
       {
         "name": "Example Runtime",
@@ -282,7 +286,8 @@
       {
         "name": "Example Runtime",
         "version": "2.0",
-        "publisher": " Example Org "
+        "publisher": " Example Org ",
+        "size_bytes": 4096
       },
       {
         "name": "Example Runtime",
@@ -321,7 +326,8 @@
         "name": "Example Runtime",
         "version": "1.0",
         "publisher": " Example Org ",
-        "install_path": "C:\\Program Files (x86)\\Example"
+        "install_path": "C:\\Program Files (x86)\\Example",
+        "size_bytes": 4096
       },
       {
         "name": "Example Runtime",
@@ -364,7 +370,8 @@
         "version": "1.0",
         "publisher": " Example Org ",
         "install_path": "/opt/example",
-        "architecture": "amd64"
+        "architecture": "amd64",
+        "size_bytes": 4096
       },
       {
         "name": "Example Runtime",
@@ -482,7 +489,8 @@
         "name": "Example Runtime",
         "version": "2.0",
         "publisher": " Example Org ",
-        "install_path": "/Applications/Example"
+        "install_path": "/Applications/Example",
+        "size_bytes": 4096
       },
       {
         "name": "Example Runtime",
@@ -510,5 +518,47 @@
     "device": "failed",
     "status": "failed",
     "sequence": 1
+  },
+  {
+    "provider": "ninjaone",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 3,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "3.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example",
+        "size": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "location": "/Applications/Example"
+      }
+    ]
+  },
+  {
+    "provider": "tactical",
+    "device": "mac-desktop",
+    "status": "complete",
+    "sequence": 3,
+    "items": [
+      {
+        "name": "Example Runtime",
+        "version": "3.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example",
+        "size_bytes": 4096
+      },
+      {
+        "name": "Example Runtime",
+        "version": "1.0",
+        "publisher": " Example Org ",
+        "install_path": "/Applications/Example"
+      }
+    ]
   }
 ]

@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   assets: [] as any[],
   secret: vi.fn(), createClient: vi.fn(), transaction: vi.fn(),
   listOrganizations: vi.fn(), listEndpoints: vi.fn(), getEndpoint: vi.fn(), getInstalledSoftware: vi.fn(),
-  ingest: vi.fn(), syncSoftware: vi.fn(),
+  ingest: vi.fn(), syncSoftware: vi.fn(async (..._args: unknown[]) => ({ applied: true })),
 }));
 
 vi.mock('@alga-psa/db', () => {
@@ -446,7 +446,7 @@ describe('Action1 software rotation', () => {
     h.identities = [identity('endpoint-1', 'org-1', { syncHash: 'stale' })];
     await runAction1DeviceSync('tenant-a');
     expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-endpoint-1',
-      [{ name: 'Synthetic App', version: '1.2', publisher: 'Test', installPath: 'C:\\Apps' }]);
+      [{ name: 'Synthetic App', version: '1.2', publisher: 'Test', installPath: 'C:\\Apps' }], expect.any(Date), { source: 'action1' });
     const stamp = h.queries.filter(query => query.table === 'tenant_external_entity_mappings' && query.patch).pop()?.patch;
     expect(stamp.metadata).toMatchObject({ syncHash: 'stale' });
     expect(typeof stamp.metadata.softwareSyncedAt).toBe('string');
@@ -480,7 +480,7 @@ describe('Action1 single endpoint refresh', () => {
     expect(h.getEndpoint).toHaveBeenCalledWith('org-1', 'endpoint-1', { includePatchCounts: true });
     expect(h.getInstalledSoftware).toHaveBeenCalledTimes(1);
     expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-endpoint-1',
-      [{ name: 'Synthetic App', version: null, publisher: null, installPath: null }]);
+      [{ name: 'Synthetic App', version: null, publisher: null, installPath: null }], expect.any(Date), { source: 'action1' });
   });
   it('reads the local state of this endpoint only, not the whole tenant', async () => {
     await refreshAction1Endpoint('tenant-a', input);

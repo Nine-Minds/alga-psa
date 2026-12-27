@@ -577,6 +577,9 @@ export class DattoRmmClient {
 
     for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum += 1) {
       const items = page?.[itemsKey];
+      if (itemsKey === 'software' && !Array.isArray(items)) {
+        throw new Error('Incomplete Datto RMM software inventory');
+      }
       yield Array.isArray(items) ? (items as T[]) : [];
 
       const next = page?.pageDetails?.nextPageUrl;

@@ -10,6 +10,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Package, Search, ChevronDown, ChevronUp } from 'lucide-react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
 import { getAssetSoftware } from '@alga-psa/assets/actions/softwareActions';
@@ -90,8 +91,11 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
   return (
     <div className={`bg-white rounded-lg border border-gray-200 ${className}`}>
       {/* Header */}
-      <button
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50"
+      <Button
+        id={`asset-software-inventory-${asset.asset_id}`}
+        variant="ghost"
+        aria-expanded={isExpanded}
+        className="w-full h-auto flex items-center justify-between p-4 text-left"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-2">
@@ -106,7 +110,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         ) : (
           <ChevronDown className="h-4 w-4 text-gray-400" />
         )}
-      </button>
+      </Button>
 
       {/* Content */}
       {isExpanded && (
@@ -134,7 +138,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
             ) : (
               <div className="divide-y divide-gray-100">
                 {displaySoftware.map((sw) => (
-                  <div key={sw.software_id} className="p-3 hover:bg-gray-50">
+                  <div key={sw.install_id} className="p-3 hover:bg-gray-50">
                     <div className="flex items-start justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-gray-900 truncate">
@@ -148,6 +152,11 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
                             <span className="text-xs text-gray-400">{t('assetSoftwareInventory.by', { publisher: sw.publisher })}</span>
                           )}
                         </div>
+                        {(sw.architecture || sw.install_path) && (
+                          <p className="text-xs break-all text-[rgb(var(--color-text-500))]">
+                            {[sw.architecture, sw.install_path].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -173,10 +182,12 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
           <div className="flex flex-wrap gap-1">
             {allSoftware.slice(0, 3).map((sw) => (
               <span
-                key={`preview-${sw.software_id}`}
+                key={`preview-${sw.install_id}`}
+                title={sw.install_path ?? undefined}
                 className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-700"
               >
-                {sw.name.length > 20 ? `${sw.name.substring(0, 20)}...` : sw.name}
+                {[sw.name.length > 20 ? `${sw.name.substring(0, 20)}...` : sw.name, sw.version, sw.architecture]
+                  .filter(Boolean).join(' · ')}
               </span>
             ))}
             {inventory.total > 3 && (

@@ -92,7 +92,7 @@ import { SoftwareInventoryTab } from './SoftwareInventoryTab';
 import { softwareInstallDateValue } from './EditAssetSoftwareDialog';
 
 const chrome = {
-  software_id: 's1', name: 'Google Chrome', publisher: 'Google', category: 'Browser', software_type: 'application',
+  software_id: 's1', install_id: 'i1', name: 'Google Chrome', publisher: 'Google', category: 'Browser', software_type: 'application',
   version: '125.0', install_date: null, size_bytes: null, first_seen_at: '2026-01-01T00:00:00.000Z',
   is_current: true, is_managed: false, is_security_relevant: false,
 };
@@ -302,7 +302,7 @@ describe('SoftwareInventoryTab write controls', () => {
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
-      software_id: 's1', version: null, install_date: null,
+      software_id: 's1', install_id: 'i1', version: null, install_date: null,
     });
     expect(swrMutate).toHaveBeenCalledWith(['asset', 'a1', 'software-summary']);
   });
@@ -387,7 +387,7 @@ describe('SoftwareInventoryTab write controls', () => {
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
-      software_id: 'ninja-sw-1', version: '14.40.3', install_date: null,
+      software_id: 'ninja-sw-1', install_id: 'i1', version: '14.40.3', install_date: null,
     });
     // A category the catalog already holds stays as it is, so nothing tenant-wide changes.
     expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
@@ -413,6 +413,18 @@ describe('SoftwareInventoryTab write controls', () => {
     expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
   });
 
+  it('renders matching versions separately and removes only the chosen installation', async () => {
+    const sibling = { ...chrome, install_id: 'i2', install_path: '/opt/example/second' };
+    getAssetSoftware.mockResolvedValue(list([{ ...chrome, install_path: '/opt/example/first' }, sibling]));
+    render(<SoftwareInventoryTab asset={asset} />);
+    expect(await screen.findByText('/opt/example/first')).toBeInTheDocument();
+    expect(screen.getByText('/opt/example/second')).toBeInTheDocument();
+    fireEvent.click(document.getElementById('asset-software-remove-i2')!);
+    const confirm = screen.getAllByRole('button', { name: 'Remove' }).at(-1)!;
+    await act(async () => { fireEvent.click(confirm); });
+    expect(markAssetSoftwareUninstalled).toHaveBeenCalledWith('a1', 's1', 'i2');
+  });
+
   it('marks a title uninstalled only after the confirmation, and refreshes the summary', async () => {
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
@@ -423,7 +435,7 @@ describe('SoftwareInventoryTab write controls', () => {
     const confirm = screen.getAllByRole('button', { name: 'Remove' }).at(-1)!;
     await act(async () => { fireEvent.click(confirm); });
 
-    expect(markAssetSoftwareUninstalled).toHaveBeenCalledWith('a1', 's1');
+    expect(markAssetSoftwareUninstalled).toHaveBeenCalledWith('a1', 's1', 'i1');
     expect(swrMutate).toHaveBeenCalledWith(['asset', 'a1', 'software-summary']);
   });
 
@@ -465,7 +477,7 @@ describe('SoftwareInventoryTab write controls', () => {
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
     expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
-      software_id: 's1', version: '125.0', install_date: null,
+      software_id: 's1', install_id: 'i1', version: '125.0', install_date: null,
     });
     expect(updateSoftwareCatalogEntry).toHaveBeenCalledWith('s1', { category: 'Security' });
   });

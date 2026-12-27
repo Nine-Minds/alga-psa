@@ -48,6 +48,9 @@ export interface AssetSoftwareInstall {
   tenant: string;
   asset_id: string;
   software_id: string;
+  install_id: string;
+  architecture: string | null;
+  last_installed_at: string | null;
   version: string | null;
   install_date: string | null;
   install_path: string | null;
@@ -71,6 +74,10 @@ export interface AssetSoftwareDisplayItem {
   publisher: string | null;
   category: SoftwareCategory;
   software_type: SoftwareType;
+  install_id: string;
+  install_path: string | null;
+  architecture: string | null;
+  last_installed_at: string;
   version: string | null;
   install_date: string | null;
   size_bytes: number | null;
@@ -174,6 +181,7 @@ export interface SoftwareChangeEvent {
   asset_name: string;
   software_id: string;
   software_name: string;
+  install_id: string;
   change_type: 'installed' | 'uninstalled' | 'version_changed';
   old_version?: string | null;
   new_version?: string | null;

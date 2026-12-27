@@ -249,6 +249,11 @@ class WorkspaceApplier implements EntityApplier {
       }
       native.user_id ??= context.actorUserId;
     }
+    if (this.entityType === 'software_installations') {
+      // Portable installation rows can represent several indistinguishable
+      // observations and carry no live provider binding. Keep each history row.
+      native.install_key = `legacy:${id}`;
+    }
     if (this.entityType === 'appointments') native.status = 'cancelled';
     if (this.entityType === 'meetings') { native.status = 'ended'; native.provider_meeting_id = null; }
     if (this.entityType === 'workflow_definitions') { native.is_paused = true; native.payload_schema_ref ??= 'payload.Empty.v1'; native.draft_definition ??= {}; }

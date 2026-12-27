@@ -4,10 +4,10 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 56 unique names', () => {
+  it('is the declared export ranks, 57 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(56);
-    expect(new Set(order).size).toBe(56);
+    expect(order).toHaveLength(57);
+    expect(new Set(order).size).toBe(57);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
   });
@@ -16,6 +16,11 @@ describe('tenant export order', () => {
     const order = tenantExportOrder();
     expect(order.indexOf('ticket_materials')).toBeGreaterThan(-1);
     expect(order[order.indexOf('ticket_materials') + 1]).toBe('ticket_fixed_fee_services');
+  });
+
+  it('exports the catalog before the installations that refer to it', () => {
+    const order = tenantExportOrder();
+    expect(order[order.indexOf('asset_software') - 1]).toBe('software_catalog');
   });
 
   it('is what tenant-export.ts reads, and the literal list is gone', () => {

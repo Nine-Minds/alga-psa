@@ -120,7 +120,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
   const total = data?.total ?? 0;
   const unknownValue = t('softwareInventoryTab.values.unknown', { defaultValue: 'Unknown' });
   const rows = useMemo<Row[]>(
-    () => (data?.software ?? []).map((item) => ({ ...item, id: item.software_id })),
+    () => (data?.software ?? []).map((item) => ({ ...item, id: item.install_id })),
     [data],
   );
 
@@ -146,7 +146,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         // identity from the title on screen would miss rows another writer
         // normalized differently (the NinjaOne sync only lowercases) and
         // install a duplicate beside the one being edited.
-        ? { software_id: target.software_id, version: values.version, install_date: values.install_date }
+        ? { software_id: target.software_id, install_id: target.install_id, version: values.version, install_date: values.install_date }
         : {
           name: values.name,
           publisher: values.publisher,
@@ -174,7 +174,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     if (!removing) return;
     setIsRemoving(true);
     try {
-      unwrapAssetActionResult(await markAssetSoftwareUninstalled(asset.asset_id, removing.software_id));
+      unwrapAssetActionResult(await markAssetSoftwareUninstalled(asset.asset_id, removing.software_id, removing.install_id));
       toast.success(t('softwareInventoryTab.success.removed', { defaultValue: 'Software marked uninstalled' }));
       setRemoving(null);
       await afterMutation({ rowsOnPageBefore: rows.length });
@@ -199,7 +199,14 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         title: t('softwareInventoryTab.table.version', { defaultValue: 'Version' }),
         dataIndex: 'version',
         sortable: false,
-        render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
+        render: (value: string | null, record: Row) => (
+          <div className="text-gray-500">
+            {value || unknownValue}
+            {(record.architecture || record.install_path) && (
+              <div className="text-xs break-all">{[record.architecture, record.install_path].filter(Boolean).join(' · ')}</div>
+            )}
+          </div>
+        ),
       },
       {
         title: t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' }),
@@ -223,12 +230,12 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     if (!canUpdate) return base;
     return [...base, {
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
-      dataIndex: 'software_id',
+      dataIndex: 'install_id',
       sortable: false,
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-2">
           <Button
-            id={`asset-software-edit-${record.software_id}`}
+            id={`asset-software-edit-${record.install_id}`}
             variant="outline"
             size="xs"
             onClick={() => { setEditing(record); setDialogMode('edit'); }}
@@ -236,7 +243,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
             {t('softwareInventoryTab.actions.edit', { defaultValue: 'Edit' })}
           </Button>
           <Button
-            id={`asset-software-remove-${record.software_id}`}
+            id={`asset-software-remove-${record.install_id}`}
             variant="outline"
             size="xs"
             onClick={() => setRemoving(record)}

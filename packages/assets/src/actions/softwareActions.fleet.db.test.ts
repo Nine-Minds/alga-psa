@@ -126,6 +126,7 @@ async function addSoftware(name: string, category: string): Promise<string> {
 
 async function install(assetId: string, softwareId: string): Promise<void> {
   await trx('asset_software').insert({
+    install_key: 'legacy',
     tenant,
     asset_id: assetId,
     software_id: softwareId,

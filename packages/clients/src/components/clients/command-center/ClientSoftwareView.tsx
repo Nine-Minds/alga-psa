@@ -109,9 +109,10 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
         title: row.title,
         versions: row.versions.join('; '),
         assets: row.asset_count,
+        installs: row.install_count,
         last_seen: row.last_seen ?? '',
       }));
-      const csv = unparseCSV(rows, ['title', 'versions', 'assets', 'last_seen']);
+      const csv = unparseCSV(rows, ['title', 'versions', 'assets', 'installs', 'last_seen']);
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -149,6 +150,13 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
       title: t('clientSoftware.columns.assets', { defaultValue: 'Assets' }),
       dataIndex: 'asset_count',
       id: 'asset_count',
+      render: (count: number) => <span className="tabular-nums">{count}</span>,
+    },
+    {
+      title: t('clientSoftware.columns.installs', { defaultValue: 'Installs' }),
+      dataIndex: 'install_count',
+      id: 'install_count',
+      sortable: false,
       render: (count: number) => <span className="tabular-nums">{count}</span>,
     },
     {

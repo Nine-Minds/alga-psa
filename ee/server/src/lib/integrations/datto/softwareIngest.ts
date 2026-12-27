@@ -143,29 +143,32 @@ export async function runDattoRmmSoftwareIngest(args: {
       handled += 1;
       try {
         const software = await client.listDeviceSoftware(deviceUid);
-        const softwareList = software
-          .map((s) => ({
-            name: String(s?.name ?? '').trim(),
-            version: s?.version ? String(s.version) : null,
-          }))
-          .filter((s) => s.name);
+        const softwareList = software.map(item => {
+          if (typeof item?.name !== 'string' || !item.name.trim()) {
+            throw new Error('Incomplete Datto software inventory');
+          }
+          return { name: item.name, version: item.version ? String(item.version) : null };
+        });
 
-        const stats = await syncAssetSoftwareList(knex, tenant, String(mapping.alga_entity_id), softwareList, syncTs);
+        const stats = await knex.transaction(async trx => {
+          const result = await syncAssetSoftwareList(trx, tenant, String(mapping.alga_entity_id), softwareList, syncTs, {
+            source: 'datto',
+          });
+          const stamp = auditStamp(((mapping.metadata as any) ?? {}).lastAuditDate);
+          if (result.applied && stamp) {
+            await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant)
+              .where({ id: mapping.id })
+              .update({
+                metadata: trx.raw(`COALESCE(metadata, '{}'::jsonb) || ?::jsonb`, [
+                  JSON.stringify({ softwareIngestedAuditDate: stamp }),
+                ]),
+              });
+          }
+          return result;
+        });
         processed += softwareList.length;
         installed += stats.installed;
-        updatedAssets += 1;
-
-        // Merge instead of overwriting so a concurrent device sync's metadata keys survive.
-        const stamp = auditStamp(((mapping.metadata as any) ?? {}).lastAuditDate);
-        if (stamp) {
-          await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
-            .where({ id: mapping.id })
-            .update({
-              metadata: knex.raw(`COALESCE(metadata, '{}'::jsonb) || ?::jsonb`, [
-                JSON.stringify({ softwareIngestedAuditDate: stamp }),
-              ]),
-            });
-        }
+        if (stats.applied) updatedAssets += 1;
       } catch (err) {
         // A device deleted in Datto since the last device sync is not a failure.
         if (isNotFound(err)) return;

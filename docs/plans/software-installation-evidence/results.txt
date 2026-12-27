@@ -17,6 +17,7 @@
   "blankPublisher": 1,
   "inferredOnlyArchitecture": 1,
   "adjacentChecked": 4,
+  "unchangedDuringUpgrade": 1,
   "reorderedChecked": 9,
   "duplicateGroups": 7,
   "separates": {
@@ -39,7 +40,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "windows-desktop",
@@ -49,7 +57,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "linux-server",
@@ -59,7 +74,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 2,
+        "vendorId": 0
+      }
     },
     {
       "device": "windows-laptop",
@@ -69,7 +91,14 @@
       ],
       "size": 3,
       "exactRepeats": 1,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 3,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "linux-desktop",
@@ -79,7 +108,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 1
+      "classification": "metadata-conflict",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 0,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "windows-vm",
@@ -90,7 +126,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 1
+      "classification": "normalization-collision",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "mac-desktop",
@@ -100,7 +143,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
     }
   ]
 }
@@ -123,6 +173,7 @@
   "blankPublisher": 1,
   "inferredOnlyArchitecture": 1,
   "adjacentChecked": 4,
+  "unchangedDuringUpgrade": 1,
   "reorderedChecked": 9,
   "duplicateGroups": 7,
   "separates": {
@@ -145,7 +196,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "windows-desktop",
@@ -155,7 +213,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "linux-server",
@@ -165,7 +230,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 2,
+        "vendorId": 0
+      }
     },
     {
       "device": "windows-laptop",
@@ -175,7 +247,14 @@
       ],
       "size": 3,
       "exactRepeats": 1,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 3,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "linux-desktop",
@@ -185,7 +264,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 1
+      "classification": "metadata-conflict",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 0,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "windows-vm",
@@ -196,7 +282,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 1
+      "classification": "normalization-collision",
+      "distinct": 1,
+      "observationsWithField": {
+        "version": 2,
+        "path": 0,
+        "architecture": 0,
+        "vendorId": 0
+      }
     },
     {
       "device": "mac-desktop",
@@ -206,7 +299,14 @@
       ],
       "size": 2,
       "exactRepeats": 0,
-      "distinct": 2
+      "classification": "side-by-side",
+      "distinct": 2,
+      "observationsWithField": {
+        "version": 2,
+        "path": 2,
+        "architecture": 0,
+        "vendorId": 0
+      }
     }
   ]
 }

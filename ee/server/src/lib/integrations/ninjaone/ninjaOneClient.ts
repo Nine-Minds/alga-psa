@@ -941,6 +941,7 @@ export class NinjaOneClient {
     const response = await this.axiosInstance.get<unknown[]>(
       `/device/${deviceId}/software`
     );
+    if (response.status === 206) throw new Error('Incomplete NinjaOne software inventory');
     return response.data;
   }
 

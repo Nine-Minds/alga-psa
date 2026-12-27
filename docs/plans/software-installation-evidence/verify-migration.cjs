@@ -1,0 +1,222 @@
+'use strict';
+
+// Run only on a disposable PostgreSQL cluster. Usage is documented in cutover.md.
+const assert = require('node:assert/strict');
+const { performance } = require('node:perf_hooks');
+const knex = require('knex');
+
+const original = '20251130120002_create_software_inventory_tables.cjs';
+const distribute = '20261112130000_distribute_software_inventory.cjs';
+const candidate = '20261227052416_preserve_software_installations.cjs';
+const citus = process.argv.includes('--citus');
+const fresh = process.argv.includes('--fresh');
+const port = Number(process.env.SOFTWARE_TEST_PORT);
+const name = `software_migration_test_${process.pid}`;
+assert.ok(port >= 1024 && port !== 5432, 'Use a dedicated disposable cluster on a non-default port');
+const connection = { host: '127.0.0.1', port, user: 'postgres' };
+const admin = knex({ client: 'pg', connection: { ...connection, database: 'postgres' } });
+const db = knex({ client: 'pg', connection: { ...connection, database: name } });
+const originalColumns = 'tenant, asset_id, software_id, version, install_date, install_path, size_bytes, first_seen_at, last_seen_at, is_current, uninstalled_at';
+const migrate = names => db.migrate.latest({
+  migrationSource: {
+    getMigrations: () => names,
+    getMigrationName: migration => migration,
+    getMigration: migration => require(`../../../server/migrations/${migration}`),
+  },
+});
+const installed = async () => (await db.raw('SELECT count(*)::int AS count FROM asset_software')).rows[0].count;
+const constraints = async () => (await db.raw(`
+  SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint
+  WHERE conrelid = 'asset_software'::regclass ORDER BY conname
+`)).rows;
+const indexes = async () => (await db.raw(`
+  SELECT indexname, indexdef FROM pg_indexes
+  WHERE tablename = 'asset_software' AND indexname LIKE 'idx_asset_software%' ORDER BY indexname
+`)).rows;
+const shardIndexes = async () => (await db.raw(`
+  SELECT s.shardid, i.indexrelid::regclass::text AS indexname, pg_get_indexdef(i.indexrelid) AS indexdef
+  FROM pg_index i JOIN pg_dist_shard s ON i.indrelid = to_regclass('asset_software_' || s.shardid)
+  WHERE s.logicalrelid = 'asset_software'::regclass AND NOT i.indisunique
+  ORDER BY s.shardid, indexname
+`)).rows;
+const columns = async () => (await db.raw(`
+  SELECT attname FROM pg_attribute
+  WHERE attrelid = 'v_asset_software_details'::regclass AND attnum > 0 AND NOT attisdropped
+  ORDER BY attnum
+`)).rows.map(row => row.attname);
+const summary = async () => (await db.raw(`
+  SELECT tenant, is_current, count(*)::int FROM asset_software GROUP BY 1, 2 ORDER BY 1, 2
+`)).rows;
+
+async function run() {
+  await admin.raw('CREATE DATABASE ??', [name]);
+  try {
+    if (citus) {
+      await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
+      await db.raw("SELECT citus_set_coordinator_host('localhost', 5432)");
+      await db.raw("SELECT citus_set_node_property('localhost', 5432, 'shouldhaveshards', true)");
+    }
+    await db.raw(`
+      CREATE TABLE tenants (tenant uuid PRIMARY KEY);
+      CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, PRIMARY KEY (tenant, client_id));
+      CREATE TABLE assets (tenant uuid, asset_id uuid, client_id uuid, name text, asset_type text,
+        PRIMARY KEY (tenant, asset_id));
+      CREATE FUNCTION on_update_timestamp() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN NEW.updated_at = now(); RETURN NEW; END
+      $$;
+    `);
+
+    if (citus) {
+      await db.raw("SELECT create_distributed_table('tenants', 'tenant', shard_count := 16)");
+      await db.raw("SELECT create_distributed_table('clients', 'tenant', colocate_with => 'tenants')");
+      await db.raw("SELECT create_distributed_table('assets', 'tenant', colocate_with => 'clients')");
+    }
+    await migrate([original]);
+    await db.raw('CREATE ROLE software_fixture_reader').catch(error => {
+      if (error.code !== '42710') throw error;
+    });
+    if (!fresh) {
+      await db.raw(`
+        INSERT INTO tenants SELECT md5(n::text)::uuid FROM generate_series(1, 12) n;
+        INSERT INTO clients SELECT tenant, md5('client')::uuid, 'Example client' FROM tenants;
+        INSERT INTO assets
+          SELECT tenant, md5('device' || d)::uuid, md5('client')::uuid, 'Workstation ' || d, 'workstation'
+          FROM tenants CROSS JOIN generate_series(1, 40) d;
+        INSERT INTO software_catalog (tenant, software_id, name, normalized_name, publisher)
+          SELECT tenant, md5('software' || s)::uuid, 'Example ' || s, 'example ' || s,
+            CASE WHEN s % 3 = 0 THEN NULL ELSE 'Example Org' END
+          FROM tenants CROSS JOIN generate_series(1, 250) s;
+        INSERT INTO asset_software
+          SELECT md5(n::text)::uuid, md5('device' || d)::uuid, md5('software' || s)::uuid,
+            CASE WHEN s % 3 = 0 THEN NULL ELSE '1.3' END,
+            DATE '2026-09-03', CASE WHEN s % 3 = 0 THEN NULL ELSE '/opt/example' END, 123456,
+            '2026-09-03 04:00:00+00', '2026-10-06 22:00:00+00', s % 3 <> 0,
+            CASE WHEN s % 3 = 0 THEN '2026-10-08 22:00:00+00'::timestamptz END
+          FROM generate_series(1, 12) n CROSS JOIN generate_series(1, 40) d CROSS JOIN generate_series(1, 250) s;
+      `);
+    }
+
+    await migrate([original, distribute]);
+
+    if (citus && !fresh) {
+      // Recreate the stale parent heap left by older distributions that did
+      // not clean up after copying rows to shards.
+      const foreignKeys = (await constraints()).filter(row => row.definition.startsWith('FOREIGN KEY'));
+      for (const key of foreignKeys) await db.raw('ALTER TABLE asset_software DROP CONSTRAINT ??', [key.conname]);
+      await db.raw("SELECT undistribute_table('asset_software')");
+      await db.raw("SELECT create_distributed_table('asset_software', 'tenant', colocate_with => 'assets')");
+      for (const key of foreignKeys) await db.raw(`ALTER TABLE asset_software ADD CONSTRAINT ?? ${key.definition}`, [key.conname]);
+      const { rows: [{ bytes }] } = await db.raw("SELECT pg_relation_size('asset_software') AS bytes");
+      assert.ok(Number(bytes) > 0);
+    }
+
+    await db.raw('GRANT SELECT ON v_asset_software_details TO software_fixture_reader');
+    await db.raw('CREATE VIEW software_fixture_dependent AS SELECT tenant, version FROM v_asset_software_details');
+    await db.raw(`CREATE TABLE software_fixture_before AS SELECT ${originalColumns} FROM asset_software`);
+    const originalRows = `SELECT ${originalColumns} FROM asset_software`;
+    const assertOriginalRows = async () => {
+      const copy = 'SELECT * FROM software_fixture_before';
+      for (const [left, right] of [[originalRows, copy], [copy, originalRows]]) {
+        const { rows } = await db.raw(`SELECT count(*)::int AS changed FROM (${left} EXCEPT ALL ${right}) delta`);
+        assert.equal(rows[0].changed, 0);
+      }
+    };
+    const beforeCount = await installed();
+    const beforeCatalog = await db('software_catalog').count('* as total').first();
+    const beforeSummary = await summary();
+    const beforeConstraints = await constraints();
+    const beforeIndexes = await indexes();
+    const beforeShardIndexes = citus ? await shardIndexes() : [];
+    const beforeColumns = await columns();
+
+    if (!fresh) {
+      // Force failure at the last DDL, after changing constraints and backfilling.
+      await db.raw('ALTER VIEW v_asset_software_details RENAME TO software_fixture_original_view');
+      // A conflicting table makes CREATE OR REPLACE VIEW fail.
+      await db.raw('CREATE TABLE v_asset_software_details (tenant uuid)');
+      await assert.rejects(migrate([original, distribute, candidate]), /is not a view/);
+      assert.deepEqual(await constraints(), beforeConstraints);
+      assert.equal(await installed(), beforeCount);
+      await assertOriginalRows();
+      assert.equal(await db.schema.hasColumn('asset_software', 'install_id'), false);
+      assert.equal(await db.schema.hasColumn('assets', 'software_inventory_observed_at'), false);
+      await db.raw('DROP TABLE v_asset_software_details');
+      await db.raw('ALTER VIEW software_fixture_original_view RENAME TO v_asset_software_details');
+
+      if (!citus) {
+        const blocker = await db.transaction();
+        try {
+          await blocker.raw('SELECT 1 FROM asset_software LIMIT 1');
+          const blockedAt = performance.now();
+          await assert.rejects(migrate([original, distribute, candidate]), /lock timeout/);
+          console.log(`Lock contention failed safely after ${Math.round(performance.now() - blockedAt)} ms`);
+        } finally {
+          await blocker.rollback();
+        }
+      }
+    }
+
+    const start = performance.now();
+    await migrate([original, distribute, candidate]);
+    console.log(`${citus ? 'Citus' : 'PostgreSQL'} ${fresh ? 'fresh' : 'upgrade'}: ${beforeCount} rows, ${Math.round(performance.now() - start)} ms including migration runner and DDL`);
+    const afterConstraints = await constraints();
+    assert.deepEqual(afterConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')),
+      beforeConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')));
+    assert.ok(afterConstraints.some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id, install_id)'));
+    assert.ok(afterConstraints.some(row => row.definition === 'UNIQUE (tenant, asset_id, software_id, install_key)'));
+    assert.deepEqual(await indexes(), beforeIndexes);
+    assert.deepEqual(await columns(), [...beforeColumns, 'install_id', 'architecture', 'last_installed_at']);
+    assert.deepEqual(await summary(), beforeSummary);
+    assert.deepEqual(await db('software_catalog').count('* as total').first(), beforeCatalog);
+    assert.equal(await installed(), beforeCount);
+    assert.equal((await db('asset_software').where({ install_key: 'legacy' }).whereNotNull('install_id')
+      .count('* as total').first()).total, String(beforeCount));
+    await assertOriginalRows();
+    assert.equal((await db.raw("SELECT has_table_privilege('software_fixture_reader', 'v_asset_software_details', 'SELECT') AS allowed")).rows[0].allowed, true);
+    await db.raw('SELECT * FROM software_fixture_dependent LIMIT 1');
+
+    if (citus) {
+      const { rows } = await db.raw(`
+        SELECT regexp_replace(con.conname, '_[0-9]+$', '') AS name, count(*)::int AS shards
+        FROM pg_constraint con
+        JOIN pg_dist_shard s ON con.conrelid = to_regclass('asset_software_' || s.shardid)
+        WHERE s.logicalrelid = 'asset_software'::regclass
+        GROUP BY 1
+      `);
+      for (const constraint of afterConstraints) {
+        if (!constraint.definition.startsWith('NOT NULL')) assert.equal(rows.find(row => row.name === constraint.conname)?.shards, 16);
+      }
+      assert.equal(beforeShardIndexes.length, 16 * 5);
+      assert.deepEqual(await shardIndexes(), beforeShardIndexes);
+    }
+
+    if (!fresh) {
+      const { tenant, asset_id, software_id } = await db('asset_software').first();
+      const values = { tenant, asset_id, software_id };
+      await assert.rejects(db('asset_software').insert({ ...values, install_key: 'legacy' }), { code: '23505' });
+      await db('asset_software').insert({ ...values, install_key: 'test-only-sibling' });
+      const { tenant: otherTenant } = await db('tenants').whereNot({ tenant }).first();
+      const foreignAssetId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const foreignSoftwareId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+      await db('assets').insert({ tenant: otherTenant, asset_id: foreignAssetId });
+      await db('software_catalog').insert({
+        tenant: otherTenant, software_id: foreignSoftwareId, name: 'Foreign title', normalized_name: 'foreign title',
+      });
+      await assert.rejects(db('asset_software').insert({ ...values, asset_id: foreignAssetId, install_key: 'test' }), { code: '23503' });
+      await assert.rejects(db('asset_software').insert({ ...values, software_id: foreignSoftwareId, install_key: 'test' }), { code: '23503' });
+      await db('assets').where({ tenant, asset_id }).delete();
+      assert.equal(await db('asset_software').where({ tenant, asset_id }).first(), undefined);
+      assert.equal((await db('asset_software').where({ asset_id }).whereNot({ tenant }).count('* as total').first()).total, '2750');
+      await db('software_catalog').where({ tenant, software_id }).delete();
+      assert.equal(await db('asset_software').where({ tenant, software_id }).first(), undefined);
+      assert.equal((await db('asset_software').where({ software_id }).whereNot({ tenant }).count('* as total').first()).total, '440');
+    }
+  } finally {
+    await db.destroy();
+    await admin.raw('DROP DATABASE ??', [name]);
+  }
+}
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+}).finally(() => admin.destroy());
