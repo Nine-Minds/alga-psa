@@ -23,13 +23,14 @@ async function resolveReplyThread(trx: Knex.Transaction, destination: Conversati
     'parent.is_internal': true,
     'parent.publish_state': 'published',
   }).whereNull('parent.deleted_at');
+  // Keep the parent live until the reply commits. Named deletion locks the same comment row.
   const parent = await scoped.tenantJoin(parents, 'comment_threads as thread', 'parent.thread_id', 'thread.thread_id', {
     on: (join) => join.andOn('parent.ticket_id', '=', 'thread.ticket_id'),
   }).where({
     'thread.conversation_id': destination.conversationId,
     'thread.collaboration_audience': destination.audience,
     'thread.is_internal': true,
-  }).first('parent.thread_id');
+  }).forShare('parent').first('parent.thread_id');
   if (!parent) throw new ConversationError('CONVERSATION_PARENT_NOT_FOUND');
   return parent.thread_id;
 }
