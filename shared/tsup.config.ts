@@ -13,6 +13,7 @@ export default defineConfig({
     'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
     'lib/ticketQuery/ticketQuerySchema': 'lib/ticketQuery/ticketQuerySchema.ts',
     'lib/ticketQuery/ticketSlaSql': 'lib/ticketQuery/ticketSlaSql.ts',
+    'lib/commentAudience': 'lib/commentAudience.ts',
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',
     'lib/ticketCommentAttachmentToken': 'lib/ticketCommentAttachmentToken.ts',
     'lib/net/outboundTarget': 'lib/net/outboundTarget.ts',

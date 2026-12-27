@@ -402,7 +402,6 @@
       "description": "Advanced authorization bundle management is available on the Pro tier. Upgrade to manage reusable narrowing bundles."
     },
     "hero": {
-      "badge": "Pro workspace",
       "title": "Authorization bundles",
       "subtitle": "Manage Pro access narrowing with draft revisions, scoped assignments, and safe simulation from one control center.",
       "newBundle": "New bundle",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Library",
       "title": "Authorization bundle library",
       "description": "Browse bundle status, manage lifecycle changes, and open a focused workspace for one bundle at a time.",
       "searchPlaceholder": "Search bundles by name or description",

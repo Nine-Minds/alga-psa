@@ -1,13 +1,14 @@
 'use client';
 
+import { SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import CalendarSharingSettings from '@alga-psa/scheduling/components/schedule/sharing/CalendarSharingSettings';
 import { CalendarIntegrationsSettings } from '../../calendar/CalendarIntegrationsSettings';
 
 export default function CalendarProfileSettings() {
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       <CalendarSharingSettings />
       <CalendarIntegrationsSettings />
-    </div>
+    </SettingsSections>
   );
 }

@@ -402,7 +402,6 @@
       "description": "Geavanceerd beheer van autorisatiebundels is beschikbaar in de Pro-laag. Upgrade om herbruikbare beperkingsbundels te beheren."
     },
     "hero": {
-      "badge": "Pro-werkruimte",
       "title": "Autorisatiebundels",
       "subtitle": "Beheer Pro toegangsbeperkingen met conceptrevisies, scoped toewijzingen en veilige simulatie vanuit één bedieningscentrum.",
       "newBundle": "Nieuwe bundel",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliotheek",
       "title": "Bibliotheek met autorisatiebundels",
       "description": "Bekijk de status van bundels, beheer levenscycluswijzigingen en open een gerichte werkruimte voor één bundel tegelijk.",
       "searchPlaceholder": "Zoek bundels op naam of beschrijving",

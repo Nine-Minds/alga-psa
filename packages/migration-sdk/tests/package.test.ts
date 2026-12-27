@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import AdmZip from 'adm-zip';
-import { AMP_210_TABLES, AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_210_TABLES, AMP_211_TABLES, AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import { canonicalAttachmentsSha256 } from '../src/builder';
 import {
   AmpPackageBuilder,
@@ -57,7 +57,7 @@ describe('AMP package round trip', () => {
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     const result = validateAmpPackage(path);
     expect(result.diagnostics).toEqual([]);
-    expect(result.manifest?.format_version).toBe('2.10.0');
+    expect(result.manifest?.format_version).toBe('2.11.0');
     const reader = new AmpSqliteReader(path);
     try {
       expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
@@ -337,7 +337,7 @@ describe('AMP validator attacks', () => {
   it('reports a newer version before the unfamiliar tables it introduces', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
-      db.exec("UPDATE amp_manifest SET format_version = '2.11.0'; CREATE TABLE future_entity (name TEXT)");
+      db.exec("UPDATE amp_manifest SET format_version = '2.12.0'; CREATE TABLE future_entity (name TEXT)");
       db.close();
     });
     expect(result.valid).toBe(false);
@@ -543,7 +543,7 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
-      for (const table of [...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES]) if (table !== 'inventory_movements') db.exec(`DROP TABLE ${table}`);
+      for (const table of [...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES]) if (table !== 'inventory_movements') db.exec(`DROP TABLE ${table}`);
       if (version === '2.6.0') for (const table of AMP_27_TABLES) db.exec(`DROP TABLE ${table}`);
       db.close();
     });
@@ -556,7 +556,7 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run('2.8.0');
-      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES]) if (table !== 'bucket_usage') db.exec(`DROP TABLE ${table}`);
+      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES]) if (table !== 'bucket_usage') db.exec(`DROP TABLE ${table}`);
       db.close();
     });
     expect(result.diagnostics).toEqual([expect.objectContaining({
@@ -568,13 +568,44 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run('2.9.0');
-      for (const table of AMP_210_TABLES) if (table !== 'tags') db.exec(`DROP TABLE ${table}`);
+      for (const table of [...AMP_210_TABLES, ...AMP_211_TABLES]) if (table !== 'tags') db.exec(`DROP TABLE ${table}`);
       db.close();
     });
     expect(result.diagnostics).toEqual([expect.objectContaining({
       code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_210_REQUIRED', table: 'tags', field: 'format_version',
     })]);
   });
+
+  it('rejects an empty contract template table in a 2.10.0 package', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run('2.10.0');
+      for (const table of AMP_211_TABLES) if (table !== 'contract_templates') db.exec(`DROP TABLE ${table}`);
+      db.close();
+    });
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_211_REQUIRED', table: 'contract_templates', field: 'format_version',
+    })]);
+  });
+
+  it('writes a 2.10 package a 2.10 reader can open, and never drops a value to do so', () => {
+    const path = nextPath();
+    const row = (id: string) => ({ package_record_id: id, source_record_id: id, external_identifier_namespace: 'alga:source' });
+    const contract = { ...row('cc'), contract_package_record_id: 'c', organization_package_record_id: 'o' };
+    const rows = { organizations: [{ ...row('o'), name: 'Acme', timezone: 'Europe/Warsaw' }], billing_contracts: [{ ...row('c'), name: 'Managed' }], client_contracts: [contract] };
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.10.0' }), rows);
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [], rowCounts: { client_contracts: 1 } });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.tableNames().filter(table => (AMP_211_TABLES as readonly string[]).includes(table))).toEqual([]);
+      expect(reader.columnNames('client_contracts')).not.toContain('template_package_record_id');
+      expect(reader.columnNames('organizations')).toContain('timezone');
+    } finally { reader.close(); }
+    const write = (more: object) => () => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.10.0' }), { ...rows, ...more });
+    expect(write({ client_contracts: [{ ...contract, template_package_record_id: 't' }] })).toThrow('Column "client_contracts.template_package_record_id" requires AMP 2.11.0 or later.');
+    expect(write({ contract_templates: [{ ...row('t'), name: 'Gold', billing_frequency: 'monthly', state: 'published', currency_code: 'USD' }] }))
+      .toThrow('Table "contract_templates" requires AMP 2.11.0 or later.');
+  }, DOWNGRADE_TIMEOUT_MS);
 
   it('writes a 2.9 package a 2.9 reader can open, and never drops a value to do so', () => {
     const path = nextPath();

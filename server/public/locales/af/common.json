@@ -1791,7 +1791,8 @@
       "returnLink": "Keer terug na AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op."
+      "emailLogs": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op.",
+      "accountManagement": "Bestuur u plan, lisensies, byvoegings en betaalbesonderhede."
     }
   },
   "feedback": {

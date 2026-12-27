@@ -402,7 +402,6 @@
       "description": "La gestione avanzata dei pacchetti di autorizzazione è disponibile nel piano Pro. Esegui l'upgrade per gestire pacchetti di restrizione riutilizzabili."
     },
     "hero": {
-      "badge": "Workspace Pro",
       "title": "Pacchetti di autorizzazione",
       "subtitle": "Gestisci la restrizione degli accessi Pro con revisioni in bozza, assegnazioni con ambito e simulazione sicura da un unico centro di controllo.",
       "newBundle": "Nuovo pacchetto",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Libreria",
       "title": "Libreria dei pacchetti di autorizzazione",
       "description": "Sfoglia lo stato dei pacchetti, gestisci le modifiche del ciclo di vita e apri uno workspace dedicato per un pacchetto alla volta.",
       "searchPlaceholder": "Cerca pacchetti per nome o descrizione",

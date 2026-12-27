@@ -1320,6 +1320,7 @@
   "settings": {
     "categories": {
       "title": "Kategorier",
+      "sectionDescription": "Sortera en tavlas ärenden efter ämne. Varje kategori hör till en tavla och kan ha underkategorier.",
       "allBoards": "Alla tavlor",
       "filterByBoard": "Filtrera efter tavla",
       "addCategory": "Lägg till kategori",

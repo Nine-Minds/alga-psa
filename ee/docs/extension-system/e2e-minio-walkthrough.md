@@ -13,7 +13,7 @@ Prerequisites
 - MinIO is running and accessible.
 - The following environment variables are configured for the server:
   - STORAGE_* variables for S3/MinIO connectivity (endpoint, bucket, access key, secret, region, path-style).
-  - EXT_BUNDLES_ALLOW_INSECURE=true for local RBAC bypass during manual validation, or alternatively set header x-alga-admin: true on requests.
+- You are signed in as a staff user with the `extension:write` permission (by default, an MSP Admin). To call the API routes directly, use an API key whose user has that permission: send it as `x-api-key`, with its tenant in `x-tenant-id`.
 - RUNNER_* variables are NOT required for this walkthrough.
 
 Step 1 — Prepare a sample bundle.tar.zst and manifest.json
@@ -72,9 +72,10 @@ Step 9 — Abort Flow (Optional)
 - Verify the staging path/object (non-canonical) is cleaned up or marked aborted per implementation, and that the canonical path is not created.
 
 Troubleshooting
-- 403 Forbidden (RBAC):
-  - For local testing, set EXT_BUNDLES_ALLOW_INSECURE=true on the server.
-  - Alternatively, send header x-alga-admin: true with requests (ensure your UI or HTTP client includes it).
+- 401 Unauthorized (API routes):
+  - The API key is missing or invalid, or it belongs to a different tenant than `x-tenant-id`.
+- 403 Forbidden:
+  - The signed-in user, or the API key's user, needs the `extension:write` permission.
 - 429 Rate Limiting:
   - Retry after backoff. Confirm any rate-limit windows configured in the server.
 - 400 Invalid manifest or hash:

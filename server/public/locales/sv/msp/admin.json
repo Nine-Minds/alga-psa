@@ -402,7 +402,6 @@
       "description": "Avancerad hantering av behörighetspaket är tillgänglig på Pro-nivån. Uppgradera för att hantera återanvändbara paket som begränsar åtkomsten."
     },
     "hero": {
-      "badge": "Pro-arbetsyta",
       "title": "Behörighetspaket",
       "subtitle": "Hantera åtkomstbegränsningar i Pro med utkastversioner, avgränsade tilldelningar och säker simulering från en samlad kontrollpanel.",
       "newBundle": "Nytt paket",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliotek",
       "title": "Bibliotek med behörighetspaket",
       "description": "Se paketens status, hantera deras livscykel och öppna en arbetsyta för ett paket i taget.",
       "searchPlaceholder": "Sök paket efter namn eller beskrivning",

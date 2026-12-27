@@ -6,6 +6,7 @@ import noFeatureToFeatureImports from "./no-feature-to-feature-imports.js";
 import uiBackNav from "./ui-back-nav.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
+import uiSettingsGroup from "./ui-settings-group.js";
 
 export default {
   rules: {
@@ -17,5 +18,6 @@ export default {
     "ui-back-nav": uiBackNav,
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
+    "ui-settings-group": uiSettingsGroup,
   },
 };
