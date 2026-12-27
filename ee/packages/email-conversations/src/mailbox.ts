@@ -58,9 +58,9 @@ export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: 
     throw new EmailConversationError('EMAIL_MAILBOX_RECEIVE_ADDRESS_MISMATCH');
   }
 
-  const receivingConfig = await db.table(receiverConfigTables[receiver.provider_type])
-    .where({ email_provider_id: receiver.id }).forShare().first('email_provider_id');
-  if (!receivingConfig) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
+  const receivingConfig = () => db.table(receiverConfigTables[receiver.provider_type])
+    .where({ email_provider_id: receiver.id }).first('email_provider_id');
+  if (!await receivingConfig()) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
 
   if (transportType === 'resend') {
     const domain = await db.table('email_domains')
@@ -81,5 +81,11 @@ export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: 
     if (!(await manager.getAvailableProviders(tenant)).length) throw new Error('Provider unavailable');
   } catch {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
+  }
+
+  // Microsoft initialization can persist refreshed tokens on the admin pool.
+  // Lock the receiver configuration only after that write has completed.
+  if (!await receivingConfig().forShare()) {
+    throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
   }
 }

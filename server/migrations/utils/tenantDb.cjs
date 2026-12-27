@@ -497,6 +497,8 @@ const TENANT_TABLE_METADATA = {
   conversation_file_publications: { scope: 'tenant' },
   conversation_files: { scope: 'tenant' },
   conversations: { scope: 'tenant' },
+  email_conversation_channels: { scope: 'tenant' },
+  email_conversation_correspondents: { scope: 'tenant' },
   unifi_console_routes: { scope: 'tenant' },
   unifi_credentials: { scope: 'tenant' },
   rmm_integrations: { scope: 'tenant' },

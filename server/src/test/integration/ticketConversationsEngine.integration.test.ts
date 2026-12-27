@@ -27,6 +27,13 @@ import {
   type CreateTicketConversationInput,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
 
+vi.mock('../../../../ee/server/src/lib/conversations/registerEmailConversationKind', () => {
+  throw new Error('Community boot loaded the Enterprise email registration');
+});
+vi.mock('@alga-psa/ee-email-conversations', () => {
+  throw new Error('Community boot loaded the Enterprise email engine');
+});
+
 const harness = vi.hoisted(() => ({
   admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string } | null,
 }));
@@ -443,6 +450,19 @@ describe('who may reach a conversation', () => {
     expect(await listConversations(db, tech, owner)).toEqual([]);
     expect(await getConversation(db, tech, owner, stored.conversationId)).toBeNull();
     await expect(createConversation(db, tech, owner, input())).rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+  });
+});
+
+describe('Community conversation composition', () => {
+  it('loads the Community registration and keeps internal creation available', async () => {
+    const { registerEmailConversationKindAtBoot } = await import('../../lib/conversations/emailConversationBoot');
+    await registerEmailConversationKindAtBoot();
+
+    const { owner, tech, tenant } = await world();
+    await expect(createConversation(db, tech, owner, input({ kind: 'email' })))
+      .rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    await expect(createConversation(db, tech, owner, input())).resolves.toMatchObject({ kind: 'internal' });
+    expect(await rows(tenant)).toMatchObject([{ kind: 'internal' }]);
   });
 });
 

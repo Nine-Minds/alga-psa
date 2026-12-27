@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../server/test-utils/dbConfig';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { invalidateCapability } from '@alga-psa/core/capability';
+import { EmailProviderManager } from '@alga-psa/email';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import { createConversation, getConversation, getConversationKind, unregisterConversationKind } from '@alga-psa/conversations/server';
@@ -13,12 +14,17 @@ import {
 } from '@alga-psa/ee-email-conversations';
 import { registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
+import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
 
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
   return { admin: undefined as Knex | undefined, uploads: [] as string[] };
 });
+vi.mock('@temporalio/activity', () => ({
+  Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), error: vi.fn() } }) },
+}));
+vi.mock('@alga-psa/db/admin.js', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load() as typeof import('@alga-psa/db'),
@@ -69,6 +75,7 @@ afterEach(() => {
   removeMatcher?.();
   removeMatcher = undefined;
   unregisterConversationKind('email');
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -203,6 +210,44 @@ describe('S21 email conversation admission and storage', () => {
     expect(await db('conversations').where({ tenant: pro.tenant })).toEqual([]);
   });
 
+  it('allows Microsoft credential refresh on the admin pool during mailbox initialization', async () => {
+    const pro = await fixture();
+    await pro.transport('microsoft');
+    const { mailboxId, providerId } = await pro.mailbox('graph@example.test', 'microsoft');
+    await db('microsoft_email_provider_config').insert({
+      tenant: pro.tenant, email_provider_id: providerId, client_id: 'test-client',
+      client_secret: 'test-secret', tenant_id: 'test-directory', redirect_uri: 'https://example.test',
+      access_token: 'expired-token',
+    });
+    removeMatcher = registerEmailConversationMatcherAvailability((tenant) => tenant === pro.tenant);
+
+    // Reproduce the adapter's awaited token write on a different connection.
+    // Bound the lock wait so the regression fails promptly instead of hanging.
+    const initialize = vi.spyOn(EmailProviderManager.prototype, 'initialize').mockImplementation(async () => {
+      await db.transaction(async (adminTrx) => {
+        await adminTrx.raw("SET LOCAL lock_timeout = '750ms'");
+        await tenantDb(adminTrx, pro.tenant).table('microsoft_email_provider_config')
+          .where({ email_provider_id: providerId }).update({ access_token: 'refreshed-token' });
+      });
+    });
+    vi.spyOn(EmailProviderManager.prototype, 'getAvailableProviders')
+      .mockResolvedValue([{ providerId, providerType: 'microsoft' } as never]);
+
+    const conversation = await pro.create(pro.input(mailboxId));
+    expect(initialize).toHaveBeenCalledOnce();
+    await expect(tenantDb(db, pro.tenant).table('microsoft_email_provider_config')
+      .where({ email_provider_id: providerId }).first('access_token')).resolves.toEqual({ access_token: 'refreshed-token' });
+    await expect(tenantDb(db, pro.tenant).table(channels)
+      .where({ conversation_id: conversation.conversationId }).first('mailbox_id')).resolves.toEqual({ mailbox_id: mailboxId });
+
+    initialize.mockImplementationOnce(async () => {
+      await tenantDb(db, pro.tenant).table('microsoft_email_provider_config')
+        .where({ email_provider_id: providerId }).delete();
+    });
+    await expect(pro.create(pro.input(mailboxId))).rejects.toMatchObject({ code: 'EMAIL_MAILBOX_CANNOT_RECEIVE' });
+    expect(await tenantDb(db, pro.tenant).table(channels)).toHaveLength(1);
+  });
+
   it('replays identical requests once and rolls back a failed channel insert inside a caller transaction', async () => {
     const pro = await fixture();
     const other = await pro.mailbox('other@example.test');
@@ -291,9 +336,15 @@ describe('S21 email conversation admission and storage', () => {
 
     expect(tenantExportOrder()).toEqual(expect.arrayContaining([channels, correspondents]));
     expect((await exportTenantData({ tenantId: pro.tenant, requestedBy: 'S21' })).success).toBe(true);
-    const exported = JSON.parse(harness.uploads[0]).tables;
-    for (const name of [channels, correspondents]) {
-      expect(exported[name].map((row: { tenant: string }) => row.tenant)).toEqual([pro.tenant, pro.tenant]);
+    expect((await exportTenantDataActivity({ tenantId: pro.tenant, requestedBy: 'S21' })).success).toBe(true);
+    expect(harness.uploads).toHaveLength(2);
+    for (const payload of harness.uploads) {
+      const exported = JSON.parse(payload).tables;
+      for (const name of [channels, correspondents]) {
+        expect(exported[name].map((row: { tenant: string }) => row.tenant)).toEqual([pro.tenant, pro.tenant]);
+        expect(exported[name].map((row: { conversation_id: string }) => row.conversation_id).sort())
+          .toEqual([first.conversationId, second.conversationId].sort());
+      }
     }
 
     await runWithTenant(pro.tenant, () => db.transaction(async (trx) => {
