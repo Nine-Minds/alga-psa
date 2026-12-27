@@ -243,6 +243,7 @@
     "subtitle": "Gerencie o nível de recursos deste appliance auto-hospedado.",
     "notSelfHost": {
       "title": "Licença",
+      "sectionDescription": "A licença determina quais recursos uma instalação auto-hospedada tem.",
       "description": "O gerenciamento de licenças está disponível apenas para instalações auto-hospedadas."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Tem um código ou uma chave de licença?",
+      "description": "Ative esta instalação com um código de ativação ou com uma chave de licença quando ela não estiver conectada à internet.",
       "introPrefix": "Insira o código de ativação ou a chave offline que você recebeu do",
       "introLink": "portal de licenciamento",
       "introSuffix": "ou do suporte da Nine Minds.",

@@ -243,6 +243,7 @@
     "subtitle": "Hantera funktionsnivån för den här installationen med egen drift.",
     "notSelfHost": {
       "title": "Licens",
+      "sectionDescription": "Licensen avgör vilka funktioner en installation med egen drift har.",
       "description": "Licenshantering är bara tillgänglig för installationer med egen drift."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Har du en licenskod eller licensnyckel?",
+      "description": "Aktivera den här installationen med en aktiveringskod, eller med en licensnyckel när den inte är ansluten till internet.",
       "introPrefix": "Ange aktiveringskoden eller offlinenyckeln som du fick från",
       "introLink": "licensportalen",
       "introSuffix": "eller från Nine Minds support.",

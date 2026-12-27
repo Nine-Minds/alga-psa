@@ -42,7 +42,10 @@ export default function LicenseManagementPage() {
       {isLoading || status === 'loading' ? (
         <p className="text-sm text-muted-foreground">{tCommon('common.loading', 'Loading...')}</p>
       ) : (
-        <SettingsSection title={t('account.licenseManagement.howToPurchaseTitle')}>
+        <SettingsSection
+          title={t('account.licenseManagement.howToPurchaseTitle')}
+          description={t('account.licenseManagement.howToPurchaseDescription')}
+        >
           <ol className="list-decimal space-y-2 pl-5 text-sm">
             <li>{t('account.licenseManagement.step1')}</li>
             <li>{t('account.licenseManagement.step2')}</li>

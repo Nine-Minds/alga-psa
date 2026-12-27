@@ -243,6 +243,7 @@
     "subtitle": "Manage the feature tier for this self-hosted appliance.",
     "notSelfHost": {
       "title": "License",
+      "sectionDescription": "The license decides which features a self-hosted installation has.",
       "description": "License management is only available for self-hosted installations."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Have a license code or key?",
+      "description": "Activate this installation with a claim code, or with a license key when it is not connected to the internet.",
       "introPrefix": "Enter the activation code or offline key you received from the",
       "introLink": "licensing portal",
       "introSuffix": "or from Nine Minds support.",

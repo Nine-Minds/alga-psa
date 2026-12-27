@@ -466,6 +466,7 @@ export default function LicenseManagementPage() {
     return frame(
       <SettingsSection
         title={t("managementPage.notSelfHost.title", { defaultValue: "License" })}
+        description={t("managementPage.notSelfHost.sectionDescription")}
       >
         <p className="text-sm text-muted-foreground">
           {t("managementPage.notSelfHost.description", {
@@ -821,6 +822,7 @@ export default function LicenseManagementPage() {
         title={t("managementPage.advanced.summary", {
           defaultValue: "Have a license code or key?",
         })}
+        description={t("managementPage.advanced.description")}
         collapse={{
           id: "license-code-toggle",
           collapsed: !showCode,

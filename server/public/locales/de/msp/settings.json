@@ -4317,6 +4317,7 @@
     "upgradeDescription": "Die Richtlinienverwaltung ist eine Pro-Funktion. Führen Sie ein Upgrade durch, um auf erweiterte Richtliniensteuerungen zuzugreifen.",
     "bundleLibrary": {
       "title": "Bibliothek für Autorisierungspakete",
+      "description": "Ein Paket schränkt zusätzlich zu den Berechtigungen ein, worauf Rollen, Teams, Benutzer und API-Schlüssel zugreifen können.",
       "upgradeDescription": "Die erweiterte Verwaltung von Autorisierungspaketen ist in Pro verfügbar. Führen Sie ein Upgrade durch, um einschränkende Pakete für Rollen, Teams, Benutzer und API-Schlüssel zu konfigurieren.",
       "protectionsDescription": "Integrierte Autorisierungsschutzmaßnahmen bleiben auch dann aktiv, wenn konfigurierbare erweiterte Steuerelemente in dieser Edition oder Tarifstufe nicht verfügbar sind."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Sammelzuweisung für Single Sign-On",
+      "sectionDescription": "Verknüpfen Sie viele Benutzer auf einmal mit der Anmeldung über Google oder Microsoft.",
       "description": "Diese Funktion ist in Pro verfügbar. Führen Sie ein Upgrade durch, um SSO-Zuweisungen für Google Workspace und Microsoft 365 direkt auf der Seite mit den Sicherheitseinstellungen zu verwalten."
     }
   },

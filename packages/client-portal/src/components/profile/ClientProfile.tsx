@@ -186,7 +186,7 @@ export function ClientProfile() {
       id: 'profile',
       label: profileTabLabel,
       content: (
-        <SettingsSection title={tProfile('profile.personalInfo')}>
+        <SettingsSection title={tProfile('profile.personalInfo')} description={tProfile('profile.personalInfoDescription')}>
           {/* Contact Avatar Upload - only shown for client users with a linked contact */}
           {user.user_type === 'client' && user.contact_id && (
             <SettingsField
@@ -288,6 +288,7 @@ export function ClientProfile() {
       content: (
         <SettingsSection
           title={tProfile('profile.notifications.title')}
+          description={tProfile('profile.notifications.description')}
           actions={(
             <ViewSwitcher
               currentView={notificationView}

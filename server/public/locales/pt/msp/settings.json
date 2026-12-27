@@ -4317,6 +4317,7 @@
     "upgradeDescription": "O gerenciamento de políticas é um recurso Pro. Faça upgrade para acessar controles avançados de políticas.",
     "bundleLibrary": {
       "title": "Biblioteca de pacotes de autorização",
+      "description": "Um pacote restringe o que funções, equipes, usuários e chaves de API podem acessar, além das permissões deles.",
       "upgradeDescription": "O gerenciamento avançado de pacotes de autorização está disponível no Pro. Faça o upgrade para configurar pacotes que restringem permissões para funções, equipes, usuários e chaves de API.",
       "protectionsDescription": "As proteções de autorização integradas permanecem ativas mesmo quando os controles avançados configuráveis não estão disponíveis nesta edição ou plano."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Atribuição em massa de login único",
+      "sectionDescription": "Vincule muitos usuários de uma vez ao login com Google ou Microsoft.",
       "description": "Este recurso está disponível no Pro. Faça upgrade para gerenciar atribuições de SSO do Google Workspace e Microsoft 365 diretamente na página de configurações de Segurança."
     }
   },

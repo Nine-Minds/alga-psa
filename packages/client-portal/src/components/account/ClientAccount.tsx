@@ -157,7 +157,11 @@ export default function ClientAccount({ showPlanCard = true, showInvoicesCard = 
   return (
     <SettingsSections>
       {/* Client Details */}
-      <SettingsSection id="client-details-card" title={tProfile('clientSettings.tabs.clientDetails')}>
+      <SettingsSection
+        id="client-details-card"
+        title={tProfile('clientSettings.tabs.clientDetails')}
+        description={tProfile('clientSettings.groupDescriptions.account')}
+      >
         {client ? (
           <SettingsFacts>
             <SettingsFact label={tProfile('clientSettings.fields.clientName')}>{client.client_name}</SettingsFact>
@@ -172,7 +176,11 @@ export default function ClientAccount({ showPlanCard = true, showInvoicesCard = 
 
       {/* Contract Line */}
       {planVisible && (
-        <SettingsSection id="contract-line-card" title={tBilling('currentContractLine')}>
+        <SettingsSection
+          id="contract-line-card"
+          title={tBilling('currentContractLine')}
+          description={tProfile('clientSettings.groupDescriptions.contractLine')}
+        >
           {contractLine ? (
             <div className="space-y-1">
               <div className="font-medium">{contractLine.contract_line_name}</div>
@@ -188,7 +196,7 @@ export default function ClientAccount({ showPlanCard = true, showInvoicesCard = 
 
       {/* Invoices */}
       {invoicesVisible && (
-        <SettingsSection title={tBilling('tabs.invoices')}>
+        <SettingsSection title={tBilling('tabs.invoices')} description={tProfile('clientSettings.groupDescriptions.invoices')}>
           {!hasInvoiceAccess ? (
             <p className="text-sm text-muted-foreground">{invoiceError || tBilling('messages.noInvoices')}</p>
           ) : (

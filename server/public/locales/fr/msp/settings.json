@@ -4317,6 +4317,7 @@
     "upgradeDescription": "La gestion des stratégies est une fonctionnalité Pro. Mettez votre offre à niveau pour accéder aux contrôles avancés des stratégies.",
     "bundleLibrary": {
       "title": "Bibliothèque de paquets d’autorisation",
+      "description": "Un paquet restreint ce à quoi les rôles, équipes, utilisateurs et clés API peuvent accéder, en plus de leurs autorisations.",
       "upgradeDescription": "La gestion avancée des paquets d’autorisation est disponible dans Pro. Passez à Pro pour configurer des paquets qui restreignent les autorisations des rôles, des équipes, des utilisateurs et des clés API.",
       "protectionsDescription": "Les protections d’autorisation intégrées restent actives même lorsque les contrôles avancés configurables ne sont pas disponibles dans cette édition ou cette offre."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Affectation en masse de l’authentification unique",
+      "sectionDescription": "Associez de nombreux utilisateurs en une seule fois à la connexion avec Google ou Microsoft.",
       "description": "Cette fonctionnalité est disponible dans Pro. Passez à Pro pour gérer les affectations SSO de Google Workspace et Microsoft 365 directement depuis la page des paramètres de sécurité."
     }
   },

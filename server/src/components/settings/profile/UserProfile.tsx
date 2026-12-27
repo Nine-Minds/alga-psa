@@ -335,7 +335,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
       id: 'profile',
       label: t('profile.tabs.profile', { defaultValue: 'Profile' }),
       content: (
-        <SettingsSection title={t('profile.basicInfo.title')}>
+        <SettingsSection title={t('profile.basicInfo.title')} description={t('profile.basicInfo.description')}>
           {/* User Avatar Upload; read-only for a principal whose surface omits the control */}
           {isAvatarUploadEligible(surfaceKind) ? (
             <UserAvatarUpload
@@ -517,6 +517,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
       content: (
         <SettingsSection
           title={t('profile.notifications.title')}
+          description={t('profile.notifications.description')}
           actions={(
             <ViewSwitcher
               currentView={notificationView}
@@ -555,6 +556,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
           holderId={user.user_id}
           id="user-profile-equipment"
           variant="card"
+          description={t('profile.equipment.description')}
         />
       ),
     }] : []),

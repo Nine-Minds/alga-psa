@@ -277,6 +277,7 @@ export function ClientNotificationsList() {
           )}
         </span>
       )}
+      description={tProfile('notifications.description')}
       actions={(
         <>
           <Button

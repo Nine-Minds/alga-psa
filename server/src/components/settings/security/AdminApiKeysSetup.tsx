@@ -482,7 +482,11 @@ export default function AdminApiKeysSetup() {
   ]);
 
   return (
-    <SettingsSection wide title={t('security.apiKeys.admin.title')}>
+    <SettingsSection
+      wide
+      title={t('security.apiKeys.admin.title')}
+      description={t('security.apiKeys.admin.description')}
+    >
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>

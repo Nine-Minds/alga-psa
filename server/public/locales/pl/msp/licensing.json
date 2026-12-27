@@ -243,6 +243,7 @@
     "subtitle": "Zarządzaj poziomem funkcji tego urządzenia hostowanego samodzielnie.",
     "notSelfHost": {
       "title": "Licencja",
+      "sectionDescription": "Licencja określa, jakie funkcje ma instalacja hostowana samodzielnie.",
       "description": "Zarządzanie licencjami jest dostępne tylko w instalacjach hostowanych samodzielnie."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Masz kod lub klucz licencyjny?",
+      "description": "Aktywuj tę instalację kodem aktywacyjnym lub kluczem licencyjnym, jeśli nie ma ona połączenia z internetem.",
       "introPrefix": "Wprowadź kod aktywacyjny lub klucz offline otrzymany z",
       "introLink": "portalu licencyjnego",
       "introSuffix": "albo od pomocy technicznej Nine Minds.",

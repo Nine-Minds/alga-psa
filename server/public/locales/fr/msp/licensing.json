@@ -243,6 +243,7 @@
     "subtitle": "Gérez le niveau fonctionnel de cette appliance auto-hébergée.",
     "notSelfHost": {
       "title": "Licence",
+      "sectionDescription": "La licence détermine les fonctionnalités d'une installation auto-hébergée.",
       "description": "La gestion des licences est disponible uniquement pour les installations auto-hébergées."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Vous avez un code ou une clé de licence ?",
+      "description": "Activez cette installation avec un code d'activation, ou avec une clé de licence si elle n'est pas connectée à internet.",
       "introPrefix": "Saisissez le code d’activation ou la clé hors ligne que vous avez reçus du",
       "introLink": "portail de gestion des licences",
       "introSuffix": "ou de l’assistance Nine Minds.",

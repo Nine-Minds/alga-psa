@@ -1087,7 +1087,7 @@ export default function PolicyManagement() {
 
   if (!hasBundleLibrary) {
     return (
-      <SettingsSection title={t('policyManagement.upsell.title')}>
+      <SettingsSection title={t('policyManagement.upsell.title')} description={t('policyManagement.hero.subtitle')}>
         <p className="text-sm text-muted-foreground">{t('policyManagement.upsell.description')}</p>
       </SettingsSection>
     );

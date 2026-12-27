@@ -183,6 +183,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
       <SettingsSection
         id="appliance-ai-section"
         title={t("aiConsent.title", { defaultValue: "AI data sharing" })}
+        description={t("aiConsent.subtitle")}
       >
         <div className="h-8 w-72 max-w-full animate-pulse rounded skeleton-fill" />
         <div className="h-4 w-full animate-pulse rounded skeleton-fill" />

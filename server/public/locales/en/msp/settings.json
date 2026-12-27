@@ -4317,6 +4317,7 @@
     "upgradeDescription": "Policy management is a Pro feature. Please upgrade to access advanced policy controls.",
     "bundleLibrary": {
       "title": "Authorization bundle library",
+      "description": "A bundle narrows what roles, teams, users and API keys can access, on top of their permissions.",
       "upgradeDescription": "Advanced authorization bundle management is available on Pro. Upgrade to configure narrowing bundles for roles, teams, users, and API keys.",
       "protectionsDescription": "Built-in authorization protections remain active even when configurable advanced controls are unavailable in this edition or tier."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Single sign-on bulk assignment",
+      "sectionDescription": "Link many users to Google or Microsoft sign-in at once.",
       "description": "This feature is available in Pro. Upgrade to manage Google Workspace and Microsoft 365 SSO assignments directly from the Security settings page."
     }
   },

@@ -81,6 +81,9 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
       <SettingsSection
         id="scim-upgrade-card"
         title={t('security.scim.upgrade.title', { defaultValue: 'Directory lifecycle provisioning' })}
+        description={t('security.scim.description', {
+          defaultValue: 'Let Microsoft Entra deactivate and reactivate existing internal users. Alga remains authoritative for profiles, roles, teams, and licenses.',
+        })}
       >
         <p className="text-sm text-muted-foreground">
           {t('security.scim.upgrade.description', {
@@ -248,7 +251,11 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
             </SettingsRow>
           </SettingsSection>
 
-          <SettingsSection id="scim-health-card" title={t('security.scim.health.title', { defaultValue: 'Connection health' })}>
+          <SettingsSection
+            id="scim-health-card"
+            title={t('security.scim.health.title', { defaultValue: 'Connection health' })}
+            description={t('security.scim.health.description')}
+          >
             <SettingsFacts>
               <SettingsFact label={t('security.scim.health.lastRequest', { defaultValue: 'Last authenticated request' })}>
                 {connection.lastAuthenticatedAt ? formatDate(connection.lastAuthenticatedAt, { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
@@ -290,6 +297,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
           <SettingsSection
             id="scim-linked-users-card"
             title={`${t('security.scim.links.title', { defaultValue: 'Managed users' })} (${overview?.links.length ?? 0})`}
+            description={t('security.scim.links.description')}
           >
             {overview?.links.length ? (
               <div className="overflow-x-auto">

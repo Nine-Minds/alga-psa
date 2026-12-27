@@ -4331,6 +4331,7 @@
     "upgradeDescription": "Zarządzanie zasadami jest funkcją Pro. Uaktualnij plan, aby uzyskać dostęp do zaawansowanych ustawień zasad.",
     "bundleLibrary": {
       "title": "Biblioteka pakietów autoryzacji",
+      "description": "Pakiet dodatkowo, poza uprawnieniami, ogranicza to, do czego mają dostęp role, zespoły, użytkownicy i klucze API.",
       "upgradeDescription": "Zaawansowane zarządzanie pakietami autoryzacji jest dostępne w Pro. Przejdź na Pro, aby skonfigurować pakiety ograniczające uprawnienia ról, zespołów, użytkowników i kluczy API.",
       "protectionsDescription": "Wbudowane zabezpieczenia autoryzacji pozostają aktywne nawet wtedy, gdy konfigurowalne zaawansowane mechanizmy kontroli są niedostępne w tej edycji lub planie."
     },
@@ -4618,6 +4619,7 @@
     },
     "proFeature": {
       "title": "Zbiorcze przypisywanie pojedynczego logowania",
+      "sectionDescription": "Połącz wielu użytkowników naraz z logowaniem przez Google lub Microsoft.",
       "description": "Ta funkcja jest dostępna w Pro. Przejdź na Pro, aby zarządzać przypisaniami SSO Google Workspace i Microsoft 365 bezpośrednio na stronie ustawień bezpieczeństwa."
     }
   },

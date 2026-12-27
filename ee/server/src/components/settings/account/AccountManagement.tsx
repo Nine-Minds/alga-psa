@@ -1064,6 +1064,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {/* Plan & Tier Information */}
       <SettingsSection
         title={t('planTier.sectionTitle')}
+        description={t('planTier.sectionDescription')}
         collapse={{
           id: 'account-plan-tier-toggle',
           collapsed: !expandedSections.tierInfo,
@@ -1396,6 +1397,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {/* Collapsible License Details Section */}
       <SettingsSection
         title={t('licenseDetails.sectionTitle')}
+        description={t('licenseDetails.sectionDescription')}
         collapse={{
           id: 'account-license-details-toggle',
           collapsed: !expandedSections.licenseDetails,
@@ -1457,6 +1459,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {/* Payment Information Section */}
       <SettingsSection
         title={t('paymentInfo.sectionTitle')}
+        description={t('paymentInfo.sectionDescription')}
         collapse={{
           id: 'account-payment-info-toggle',
           collapsed: !expandedSections.paymentInfo,
@@ -1502,6 +1505,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {/* Subscription Details Section */}
       <SettingsSection
         title={t('subscriptionDetails.sectionTitle')}
+        description={t('subscriptionDetails.sectionDescription')}
         collapse={{
           id: 'account-subscription-details-toggle',
           collapsed: !expandedSections.subscriptionDetails,
@@ -1572,6 +1576,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {/* Recent Invoices Section */}
       <SettingsSection
         title={t('invoices.sectionTitle')}
+        description={t('invoices.sectionDescription')}
         collapse={{
           id: 'account-invoices-toggle',
           collapsed: !expandedSections.invoices,
@@ -1616,7 +1621,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {aiUsageBillingEnabled && <AiUsageSection />}
 
       {/* Danger Zone */}
-      <SettingsSection tone="danger" title={t('dangerZone.title')}>
+      <SettingsSection tone="danger" title={t('dangerZone.title')} description={t('dangerZone.description')}>
         {subscriptionInfo?.cancel_at ? (
           <Alert variant="warning" id="cancellation-scheduled-alert">
             <AlertDescription>

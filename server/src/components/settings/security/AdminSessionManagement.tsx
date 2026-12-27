@@ -213,7 +213,7 @@ export default function AdminSessionManagement() {
 
   if (loading) {
     return (
-      <SettingsSection title={t('security.sessions.title')}>
+      <SettingsSection title={t('security.sessions.title')} description={t('security.sessions.description')}>
         <p className="text-sm text-muted-foreground">
           {t('security.sessions.emptyState.loading')}
         </p>
@@ -226,11 +226,18 @@ export default function AdminSessionManagement() {
   return (
     <SettingsSection
       title={t('security.sessions.title')}
-      description={t('security.sessions.subtitle', {
-        count: sessions.length,
-        sessionCount: sessions.length,
-        userCount: totalUsers,
-      })}
+      description={(
+        <>
+          {t('security.sessions.description')}
+          <span className="mt-title block">
+            {t('security.sessions.subtitle', {
+              count: sessions.length,
+              sessionCount: sessions.length,
+              userCount: totalUsers,
+            })}
+          </span>
+        </>
+      )}
     >
       <SettingsRow>
         <SettingsField label={t('security.sessions.filters.search')} htmlFor="session-search">

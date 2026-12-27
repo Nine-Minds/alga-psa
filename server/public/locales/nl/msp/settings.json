@@ -4317,6 +4317,7 @@
     "upgradeDescription": "Beleidsbeheer is een Pro-functie. Voer een upgrade uit voor toegang tot geavanceerde beleidsinstellingen.",
     "bundleLibrary": {
       "title": "Bibliotheek met autorisatiebundels",
+      "description": "Een bundel beperkt waartoe rollen, teams, gebruikers en API-sleutels toegang hebben, boven op hun rechten.",
       "upgradeDescription": "Geavanceerd beheer van autorisatiebundels is beschikbaar in Pro. Upgrade om beperkende bundels voor rollen, teams, gebruikers en API-sleutels te configureren.",
       "protectionsDescription": "Ingebouwde autorisatiebeveiligingen blijven actief, ook wanneer configureerbare geavanceerde opties niet beschikbaar zijn in deze editie of dit abonnement."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Bulktoewijzing voor single sign-on",
+      "sectionDescription": "Koppel veel gebruikers in één keer aan aanmelden met Google of Microsoft.",
       "description": "Deze functie is beschikbaar in Pro. Upgrade om SSO-toewijzingen voor Google Workspace en Microsoft 365 rechtstreeks vanaf de pagina met beveiligingsinstellingen te beheren."
     }
   },

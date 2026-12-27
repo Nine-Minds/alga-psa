@@ -243,6 +243,7 @@
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {
       "title": "Lizenz",
+      "sectionDescription": "Die Lizenz bestimmt, welche Funktionen eine selbst gehostete Installation hat.",
       "description": "Die Lizenzverwaltung ist nur für selbst gehostete Installationen verfügbar."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Haben Sie einen Lizenzcode oder -schlüssel?",
+      "description": "Aktivieren Sie diese Installation mit einem Aktivierungscode oder, wenn sie nicht mit dem Internet verbunden ist, mit einem Lizenzschlüssel.",
       "introPrefix": "Geben Sie den Aktivierungscode oder Offline-Lizenzschlüssel ein, den Sie vom",
       "introLink": "Lizenzportal",
       "introSuffix": "oder vom Nine-Minds-Support erhalten haben.",

@@ -4317,6 +4317,7 @@
     "upgradeDescription": "Policyhantering är en Pro-funktion. Uppgradera för att få tillgång till avancerade policykontroller.",
     "bundleLibrary": {
       "title": "Bibliotek för behörighetspaket",
+      "description": "Ett paket begränsar vad roller, team, användare och API-nycklar kommer åt, utöver deras behörigheter.",
       "upgradeDescription": "Avancerad hantering av behörighetspaket är tillgänglig i Pro. Uppgradera för att konfigurera begränsande paket för roller, team, användare och API-nycklar.",
       "protectionsDescription": "Inbyggda behörighetsskydd förblir aktiva även när konfigurerbara avancerade kontroller inte är tillgängliga i den här utgåvan eller abonnemangsnivån."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Masstilldelning av enkel inloggning",
+      "sectionDescription": "Koppla många användare på en gång till inloggning med Google eller Microsoft.",
       "description": "Den här funktionen är tillgänglig i Pro. Uppgradera för att hantera SSO-tilldelningar för Google Workspace och Microsoft 365 direkt från sidan med säkerhetsinställningar."
     }
   },

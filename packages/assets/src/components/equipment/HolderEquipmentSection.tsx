@@ -39,6 +39,8 @@ export interface HolderEquipmentSectionProps {
   holderId: string;
   id?: string;
   title?: string;
+  /** What the list shows, under the title; only the `card` variant has room for it. */
+  description?: string;
   /** Visual container variant matching the host surface. */
   variant?: 'tile' | 'card' | 'embedded';
   /** Show the link to the printable equipment-held sheet (default true). */
@@ -60,6 +62,7 @@ export function HolderEquipmentSection({
   holderId,
   id = `holder-equipment-${holderKind}`,
   title,
+  description,
   variant = 'tile',
   showPrintAction = true,
   formatAssetStatus,
@@ -446,7 +449,7 @@ export function HolderEquipmentSection({
 
   if (variant === 'card') {
     return (
-      <SettingsSection id={`${id}-card`} title={resolvedTitle} actions={printAction}>
+      <SettingsSection id={`${id}-card`} title={resolvedTitle} description={description} actions={printAction}>
         {content}
       </SettingsSection>
     );

@@ -243,6 +243,7 @@
     "subtitle": "Beheer het functieniveau van deze zelfgehoste appliance.",
     "notSelfHost": {
       "title": "Licentie",
+      "sectionDescription": "De licentie bepaalt welke functies een zelfgehoste installatie heeft.",
       "description": "Licentiebeheer is alleen beschikbaar voor zelfgehoste installaties."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Hebt u een licentiecode of -sleutel?",
+      "description": "Activeer deze installatie met een activeringscode, of met een licentiesleutel als deze niet met internet is verbonden.",
       "introPrefix": "Voer de activeringscode of offlinesleutel in die u hebt ontvangen via het",
       "introLink": "licentieportaal",
       "introSuffix": "of van Nine Minds-support.",

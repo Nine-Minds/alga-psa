@@ -4317,6 +4317,7 @@
     "upgradeDescription": "Beleidsbestuur is ’n Pro-funksie. Gradeer op vir toegang tot gevorderde beleidskontroles.",
     "bundleLibrary": {
       "title": "Biblioteek van magtigingsbundels",
+      "description": "’n Bundel beperk verder waartoe rolle, spanne, gebruikers en API-sleutels toegang het, bo en behalwe hul toestemmings.",
       "upgradeDescription": "Gevorderde bestuur van magtigingsbundels is in Pro beskikbaar. Gradeer op om bundels op te stel wat toegang vir rolle, spanne, gebruikers en API-sleutels beperk.",
       "protectionsDescription": "Ingeboude magtigingsmaatreëls bly aktief selfs wanneer die gevorderde kontroles wat u self kan opstel, nie in hierdie uitgawe of op hierdie vlak beskikbaar is nie."
     },
@@ -4604,6 +4605,7 @@
     },
     "proFeature": {
       "title": "Groeptoewysing vir enkelaanmelding",
+      "sectionDescription": "Koppel baie gebruikers gelyktydig aan aanmelding met Google of Microsoft.",
       "description": "Hierdie funksie is in Pro beskikbaar. Gradeer op om SSO-toewysings vir Google Workspace en Microsoft 365 direk op die bladsy vir sekuriteitsinstellings te bestuur."
     }
   },

@@ -355,7 +355,11 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
 
   if (loading) {
     return (
-      <SettingsSection id="ai-usage-section" title={t('aiUsage.title', { defaultValue: 'AI usage' })}>
+      <SettingsSection
+        id="ai-usage-section"
+        title={t('aiUsage.title', { defaultValue: 'AI usage' })}
+        description={t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
+      >
         <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
       </SettingsSection>
     );

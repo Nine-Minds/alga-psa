@@ -243,6 +243,7 @@
     "subtitle": "Gestione el nivel de funciones de este dispositivo autohospedado.",
     "notSelfHost": {
       "title": "Licencia",
+      "sectionDescription": "La licencia determina qué funciones tiene una instalación autohospedada.",
       "description": "La gestión de licencias solo está disponible para instalaciones autohospedadas."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "¿Tiene un código o una clave de licencia?",
+      "description": "Active esta instalación con un código de activación, o con una clave de licencia si no está conectada a internet.",
       "introPrefix": "Introduzca el código de activación o la clave sin conexión que recibió del",
       "introLink": "portal de licencias",
       "introSuffix": "o del soporte de Nine Minds.",

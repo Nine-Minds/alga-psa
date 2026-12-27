@@ -243,6 +243,7 @@
     "subtitle": "Gestisci il livello di funzionalità di questa appliance ospitata autonomamente.",
     "notSelfHost": {
       "title": "Licenza",
+      "sectionDescription": "La licenza determina quali funzionalità ha un'installazione ospitata autonomamente.",
       "description": "La gestione delle licenze è disponibile solo per le installazioni ospitate autonomamente."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Hai un codice o una chiave di licenza?",
+      "description": "Attiva questa installazione con un codice di attivazione, oppure con una chiave di licenza se non è connessa a internet.",
       "introPrefix": "Inserisci il codice di attivazione o la chiave offline ricevuti dal",
       "introLink": "portale delle licenze",
       "introSuffix": "o dall’assistenza Nine Minds.",

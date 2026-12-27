@@ -553,7 +553,11 @@ export function UserManagementSettings() {
   }
 
   return (
-    <SettingsSection wide title={tProfile('clientSettings.tabs.userManagement')}>
+    <SettingsSection
+      wide
+      title={tProfile('clientSettings.tabs.userManagement')}
+      description={tProfile('clientSettings.groupDescriptions.userManagement')}
+    >
       <SettingsRow>
         <SearchInput
           placeholder={tProfile('clientSettings.users.searchUsers')}

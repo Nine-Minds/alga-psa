@@ -157,7 +157,10 @@ export default function SessionManagement() {
 
   if (loading) {
     return (
-      <SettingsSection title={t('sessionManagement.title', 'Active sessions')}>
+      <SettingsSection
+        title={t('sessionManagement.title', 'Active sessions')}
+        description={t('sessionManagement.description', 'Manage your active login sessions across all devices (max 5 sessions)')}
+      >
         <p className="text-sm text-muted-foreground">
           {t('sessionManagement.states.loading', 'Loading sessions...')}
         </p>

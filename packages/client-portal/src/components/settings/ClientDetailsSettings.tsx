@@ -217,7 +217,7 @@ export function ClientDetailsSettings() {
 
   return (
     <SettingsSections>
-      <SettingsSection title={tProfile('clientSettings.fields.clientLogo')}>
+      <SettingsSection title={tProfile('clientSettings.fields.clientLogo')} description={tProfile('clientSettings.groupDescriptions.logo')}>
         <EntityImageUpload
           entityType="client"
           entityId={clientDetails.client_id}
@@ -245,7 +245,7 @@ export function ClientDetailsSettings() {
         />
       </SettingsSection>
 
-      <SettingsSection title={tProfile('clientSettings.details')}>
+      <SettingsSection title={tProfile('clientSettings.details')} description={tProfile('clientSettings.groupDescriptions.details')}>
         <TextDetailItem
           label={tProfile('clientSettings.fields.clientName')}
           value={clientDetails.client_name}
@@ -289,6 +289,7 @@ export function ClientDetailsSettings() {
 
       <SettingsSection
         title={tProfile('clientSettings.fields.clientLocations')}
+        description={tProfile('clientSettings.groupDescriptions.locations')}
         actions={(
           <Button id="locations-button" variant="outline" onClick={() => setIsLocationsDialogOpen(true)}>
             {tProfile('clientSettings.fields.manageLocations')}

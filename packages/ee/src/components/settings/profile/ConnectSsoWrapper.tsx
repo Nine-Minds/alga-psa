@@ -7,7 +7,7 @@ export default function ConnectSsoWrapper() {
   const { t } = useTranslation('msp/profile');
 
   return (
-    <SettingsSection title={t('profile.tabs.sso')}>
+    <SettingsSection title={t('profile.tabs.sso')} description={t('connectSso.verify.description')}>
       <p className="text-sm text-muted-foreground">{t('connectSso.proFeature.description')}</p>
     </SettingsSection>
   );

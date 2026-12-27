@@ -7,7 +7,10 @@ export default function PolicyManagement() {
   const { t } = useTranslation('msp/settings');
 
   return (
-    <SettingsSection title={t('policyManagement.bundleLibrary.title')}>
+    <SettingsSection
+      title={t('policyManagement.bundleLibrary.title')}
+      description={t('policyManagement.bundleLibrary.description')}
+    >
       <p className="text-sm text-muted-foreground">
         {t('policyManagement.bundleLibrary.upgradeDescription')}
       </p>

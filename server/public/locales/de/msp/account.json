@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan und Stufe",
+    "sectionDescription": "Ihre aktuelle Stufe und die darin enthaltenen Funktionen.",
     "currentTier": "Aktuelle Stufe",
     "tierDescription": "Ihre Abonnementstufe bestimmt, welche Funktionen verfügbar sind",
     "soloNotice": "Ihr Solo-Plan enthält Kern-PSA-Funktionen, den Workflow-Designer und mobilen Zugriff. Upgraden Sie auf Pro für erweiterte Integrationen und Teamzusammenarbeit.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Lizenzdetails",
+    "sectionDescription": "Wie viele Lizenzen Sie haben, wie viele davon genutzt werden und was sie pro Monat kosten.",
     "currentPlan": "Aktueller Plan",
     "planLabel": "{{plan}}-Plan",
     "totalLicenses": "Gesamtlizenzen",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Zahlungsinformationen",
+    "sectionDescription": "Die Karte, mit der Ihr Abonnement bezahlt wird, und die E-Mail-Adresse für die Abrechnung.",
     "currentPaymentMethod": "Aktuelle Zahlungsmethode",
     "expires": "Läuft ab {{month}}/{{year}}",
     "billingEmail": "Rechnungs-E-Mail",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Abonnementdetails",
+    "sectionDescription": "Ihr Abrechnungszyklus, der aktuelle Zeitraum und die nächste Zahlung. Hier können Sie zwischen monatlicher und jährlicher Abrechnung wechseln.",
     "subscriptionStatus": "Abonnementstatus",
     "billingCycle": "Abrechnungszyklus",
     "annual": "Jährlich",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Aktuelle Rechnungen",
+    "sectionDescription": "Die neuesten Rechnungen für Ihr Abonnement, mit PDF, sofern vorhanden.",
     "paidOn": "Bezahlt am {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "PDF anzeigen",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Gefahrenzone",
+    "description": "Kündigen Sie das Abonnement für Ihre gesamte Organisation.",
     "body": "Durch die Kündigung Ihres Abonnements wird der Zugriff für alle Benutzer am Ende des aktuellen Abrechnungszeitraums deaktiviert.",
     "cancelSubscription": "Abonnement kündigen",
     "scheduledBody": "Ihr Abonnement endet planmäßig am {{date}}. Bis dahin können alle AlgaPSA weiter nutzen."

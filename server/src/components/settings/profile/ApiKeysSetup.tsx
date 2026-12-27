@@ -243,7 +243,10 @@ export default function ApiKeysSetup() {
 
   return (
     <SettingsSections>
-      <SettingsSection title={t('security.apiKeys.generate.title', 'Generate API key')}>
+      <SettingsSection
+        title={t('security.apiKeys.generate.title', 'Generate API key')}
+        description={t('security.apiKeys.generate.sectionDescription')}
+      >
         <SettingsField label={t('security.apiKeys.generate.description', 'Description')} htmlFor="api-key-description">
           <Input
             id="api-key-description"
@@ -273,7 +276,10 @@ export default function ApiKeysSetup() {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title={t('security.apiKeys.list.title', 'Your API keys')}>
+      <SettingsSection
+        title={t('security.apiKeys.list.title', 'Your API keys')}
+        description={t('security.apiKeys.list.description')}
+      >
         <SettingsRow>
           <SearchInput
             id="search-api-keys"

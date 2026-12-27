@@ -243,6 +243,7 @@
     "subtitle": "Bestuur die funksievlak van hierdie toestel wat u self huisves.",
     "notSelfHost": {
       "title": "Lisensie",
+      "sectionDescription": "Die lisensie bepaal watter funksies ’n installasie het wat u self huisves.",
       "description": "Lisensiebestuur is slegs beskikbaar vir installasies wat u self huisves."
     },
     "tiers": {
@@ -322,6 +323,7 @@
     },
     "advanced": {
       "summary": "Het u ’n lisensiekode of -sleutel?",
+      "description": "Aktiveer hierdie installasie met ’n opeisingskode, of met ’n lisensiesleutel wanneer dit nie aan die internet gekoppel is nie.",
       "introPrefix": "Voer die aktiveringskode of vanlyn sleutel in wat u van die",
       "introLink": "lisensieportaal",
       "introSuffix": "of van Nine Minds se ondersteuningspan ontvang het.",
