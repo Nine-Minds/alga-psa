@@ -33,6 +33,7 @@ import type {
 } from '@/lib/migrations/types';
 import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { WITHHELD_AUDIT_GROUPS, parseWithheldGroups } from '@alga-psa/jobs/lib/migrations/auditEntryPolicy';
 import type { TenantImportErrorCode } from '@/lib/migrations/tenantImportActions';
 import type { TenantImportDifference } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
 import { LEFT_OUT_RECORD_LABELS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
@@ -480,6 +481,7 @@ export const MIGRATION_ENTITY_LABELS = {
   marketplace_invoice_evidence: 'Marketplace costs and margins of invoices',
   marketplace_invoice_evidence_segments: 'Marketplace cost and margin lines of invoices',
   marketplace_renewal_rules: 'Marketplace renewal window rules',
+  audit_entries: 'Audit log entries',
 } satisfies Record<AmpEntityType, string>;
 
 /**
@@ -1659,6 +1661,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_210_REQUIRED: 'This table requires AMP 2.10.0 or later.',
   AMP_211_REQUIRED: 'This table requires AMP 2.11.0 or later.',
   AMP_212_REQUIRED: 'This table requires AMP 2.12.0 or later.',
+  AMP_213_REQUIRED: 'This table requires AMP 2.13.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1954,6 +1957,10 @@ export const EXPORT_EXCLUSION_COPY = {
   ARRIVES_OFF: '{{entity}} ({{count}}): they arrive switched off.',
   ARRIVES_PAUSED: '{{entity}} ({{count}}): their SLA clock arrives paused.',
   ARRIVES_AS_HISTORY: '{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.',
+  ARRIVES_AS_AUDIT_HISTORY: '{{entity}} ({{count}}): they are kept as history of the exported workspace, not as changes made in this one.',
+  AUDIT_SECURITY_WITHHELD: 'Audit log entries left out for security, which are never exported ({{count}}): {{fields}}.',
+  AUDIT_ENTRIES_NOT_CARRIED: 'Audit log entries that stay in the exported workspace ({{count}}): {{fields}}.',
+  AUDIT_DETAILS_WITHHELD: 'Audit log entries that travel without some of their details ({{count}}): technical references, replaced invoice lines and fields named like a secret stay behind.',
   FOLDER_OWNER_UNAVAILABLE: '{{count}} document folder(s) of records that are deleted or not in this export were left out.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
@@ -1965,8 +1972,9 @@ export const EXPORT_EXCLUSION_COPY = {
   REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY'];
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', ...ARRIVAL_CODES]);
+const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY', 'ARRIVES_AS_AUDIT_HISTORY'];
+const AUDIT_GROUP_CODES: ReadonlySet<string> = new Set(['AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED']);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
 const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** The statements that name a business area. An older export names some by a word that is a record type today. */
@@ -2080,6 +2088,11 @@ function detailNames(fields: string, translate: MigrationTranslate): string {
     : field).join(', ');
 }
 
+/** The kinds of audit entries an export held back, each with its number. */
+const withheldAuditGroupNames = (fields: string | undefined, translate: MigrationTranslate): string => parseWithheldGroups(fields)
+  .map(({ group, count }) => `${translate(`importExport.export.withheldAuditGroups.${group}`, { defaultValue: WITHHELD_AUDIT_GROUPS[group].label })} (${count})`)
+  .join('; ');
+
 /** What a cleared link pointed at; the column itself means nothing to a reader. */
 function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | undefined {
   const entity = exclusion.entity as AmpEntityType;
@@ -2101,11 +2114,13 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
   const code = exclusionCopyCode(exclusion);
   const known = code != null && Object.hasOwn(EXPORT_EXCLUSION_COPY, code);
   const target = code === 'REFERENCE_CLEARED' ? clearedLinkTarget(exclusion) : undefined;
+  const auditGroups = AUDIT_GROUP_CODES.has(code ?? '') ? withheldAuditGroupNames(exclusion.fields, translate) : undefined;
   const complete =
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
     (code !== 'REFERENCE_CLEARED' || target != null) &&
+    auditGroups !== '' &&
     (code !== 'DETAILS_NOT_CARRIED' || Boolean(exclusion.fields));
   // An unknown or incomplete code would otherwise render the package's own
   // English prose to a reader in another language. Say what is known instead,
@@ -2120,7 +2135,7 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
     count: exclusion.count,
     entity: exclusion.entity ? exclusionSubject(exclusion.entity, translate, code) : undefined,
-    fields: code === 'DETAILS_NOT_CARRIED' || code === 'PART_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
+    fields: code === 'DETAILS_NOT_CARRIED' || code === 'PART_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : auditGroups,
     target: target ? migrationEntityLabel(target, translate) : undefined,
   });
   const stays = code === 'RECORDS_NOT_CARRIED' && Object.hasOwn(STAY_BEHIND_REASONS, exclusion.entity!) ? exclusion.entity as keyof typeof STAY_BEHIND_REASONS : undefined;

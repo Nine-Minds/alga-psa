@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "Ny export",
-        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar, avtal, fakturor, offerter och fakturerbar tid. Inloggningsuppgifter, sessioner, anslutningar till andra system, loggar och personliga visningsinställningar tas aldrig med. Alla andra affärsposter eller uppgifter som utelämnats listas i den färdiga exporten.",
+        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar, avtal, fakturor, offerter, fakturerbar tid och granskningsloggen med registrerade ändringar. Inloggningsuppgifter, sessioner, anslutningar till andra system, tekniska loggar och personliga visningsinställningar tas aldrig med, och inte heller granskningsposter om inloggningsuppgifter, lösenord och inloggning. Alla andra affärsposter eller uppgifter som utelämnats listas i den färdiga exporten.",
         "estimateTotals": "{{records}} poster · {{files}} filer · {{bytes}}",
         "estimateMore": "och {{types}} fler posttyper",
         "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}): kommer in avstängda.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): deras SLA-klocka kommer in pausad.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): sparas bara i granskningsloggen och visas inte som uppgifter.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): sparas som historik från den exporterade arbetsytan, inte som ändringar gjorda i den här.",
+        "AUDIT_SECURITY_WITHHELD": "Poster i granskningsloggen som utelämnats av säkerhetsskäl och aldrig exporteras ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Poster i granskningsloggen som finns kvar i den exporterade arbetsytan ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Poster i granskningsloggen som följer med utan vissa uppgifter ({{count}}): tekniska referenser, ersatta fakturarader och fält vars namn tyder på en hemlighet utelämnas.",
         "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med, men inte alla deras faktureringsuppgifter. De uppgifterna finns kvar i den exporterade arbetsytan.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentmapp(ar) för poster som har raderats eller inte finns i den här exporten utelämnades."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "åtkomst till och ändringar i kassaskåpet för inloggningsuppgifter",
+        "sign_in": "lösenord, inloggning och mobila enheter",
+        "connection_secrets": "nycklar, brevlådor och anslutningar till andra system",
+        "agent_subscriptions": "AI-agenters händelseprenumerationer",
+        "payment_accounts": "betalningsmetoder och konton hos betalleverantörer",
+        "source_downloads": "nedladdningar av importfiler",
+        "workflow_log": "konfiguration och körningslogg för arbetsflöden, utom ändringar av kunder och omvandlade offerter",
+        "service_requests": "hantering av tjänstebegäranden",
+        "board_notifications": "aviseringsregler för tavlor",
+        "portal_invitations": "rensning av utgångna portalinbjudningar",
+        "accounting_reads": "uppslag i bokföringssystemet",
+        "shared_work": "arbete som delas med en annan organisation",
+        "other": "övriga åtgärder"
       },
       "uncarriedAreas": {
         "contract_pricing": "Avtalspotter, blockscheman och styckpriser",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "Historik för faktureringsärenden för marketplace",
         "marketplace_invoice_evidence": "Kostnader och marginaler för marketplace på fakturor",
         "marketplace_invoice_evidence_segments": "Kostnads- och marginalrader för marketplace på fakturor",
-        "marketplace_renewal_rules": "Regler för förnyelsefrister i marketplace"
+        "marketplace_renewal_rules": "Regler för förnyelsefrister i marketplace",
+        "audit_entries": "Poster i granskningsloggen"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "Den här tabellen kräver AMP 2.10.0 eller senare.",
         "AMP_211_REQUIRED": "Den här tabellen kräver AMP 2.11.0 eller senare.",
         "AMP_212_REQUIRED": "Den här tabellen kräver AMP 2.12.0 eller senare.",
+        "AMP_213_REQUIRED": "Den här tabellen kräver AMP 2.13.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",

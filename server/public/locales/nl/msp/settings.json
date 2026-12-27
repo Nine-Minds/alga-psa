@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "Nieuwe export",
-        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes en factureerbare tijd. Inloggegevens, sessies, verbindingen met andere systemen, logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
+        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes, factureerbare tijd en het auditlogboek met vastgelegde wijzigingen. Inloggegevens, sessies, verbindingen met andere systemen, technische logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen, en auditvermeldingen over inloggegevens, wachtwoorden en aanmelden ook niet. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
         "estimateTotals": "{{records}} records · {{files}} bestanden · {{bytes}}",
         "estimateMore": "en {{types}} andere recordtypen",
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}): komen uitgeschakeld aan.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): hun SLA-klok komt gepauzeerd aan.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): worden alleen in het auditlogboek bewaard en verschijnen niet als taken.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): worden bewaard als geschiedenis van de geëxporteerde werkruimte, niet als wijzigingen in deze werkruimte.",
+        "AUDIT_SECURITY_WITHHELD": "Vermeldingen in het auditlogboek die om veiligheidsredenen zijn weggelaten en nooit worden geëxporteerd ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Vermeldingen in het auditlogboek die in de geëxporteerde werkruimte blijven ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Vermeldingen in het auditlogboek die zonder een deel van hun details meegaan ({{count}}): technische verwijzingen, vervangen factuurregels en velden met een naam die op een geheim wijst, blijven achter.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} documentmap(pen) van records die zijn verwijderd of niet in deze export zitten, zijn weggelaten."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "toegang tot en wijzigingen in de kluis met inloggegevens",
+        "sign_in": "wachtwoorden, aanmelden en mobiele apparaten",
+        "connection_secrets": "sleutels, mailboxen en verbindingen met andere systemen",
+        "agent_subscriptions": "gebeurtenisabonnementen van AI-agents",
+        "payment_accounts": "betaalmethoden en accounts bij betaalproviders",
+        "source_downloads": "downloads van importbestanden",
+        "workflow_log": "inrichting en uitvoeringslogboek van workflows, behalve wijzigingen in klanten en omgezette offertes",
+        "service_requests": "verwerking van serviceaanvragen",
+        "board_notifications": "meldingsregels van borden",
+        "portal_invitations": "opschonen van verlopen portaaluitnodigingen",
+        "accounting_reads": "opzoekingen in het boekhoudsysteem",
+        "shared_work": "werk dat met een andere organisatie is gedeeld",
+        "other": "andere bewerkingen"
       },
       "uncarriedAreas": {
         "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "Geschiedenis van problemen met marketplace-facturering",
         "marketplace_invoice_evidence": "Marketplace-kosten en -marges van facturen",
         "marketplace_invoice_evidence_segments": "Marketplace-kosten- en margeregels van facturen",
-        "marketplace_renewal_rules": "Regels voor marketplace-verlengingstermijnen"
+        "marketplace_renewal_rules": "Regels voor marketplace-verlengingstermijnen",
+        "audit_entries": "Vermeldingen in het auditlogboek"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "Voor deze tabel is AMP 2.10.0 of hoger vereist.",
         "AMP_211_REQUIRED": "Voor deze tabel is AMP 2.11.0 of hoger vereist.",
         "AMP_212_REQUIRED": "Voor deze tabel is AMP 2.12.0 of hoger vereist.",
+        "AMP_213_REQUIRED": "Voor deze tabel is AMP 2.13.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",

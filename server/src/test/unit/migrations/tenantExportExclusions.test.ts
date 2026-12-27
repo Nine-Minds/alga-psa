@@ -88,7 +88,7 @@ describe('the sentence an admin reads', () => {
   it('translates every code the exporter can emit', () => {
     for (const code of Object.keys(EXPORT_EXCLUSION_COPY)) {
       const message = exportExclusionDetailMessage(
-        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: ['DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'FINANCIAL_HISTORY_UNSUPPORTED'].includes(code) ? 'due_date' : 'service_package_record_id' },
+        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: ['AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED'].includes(code) ? 'sign_in:3,workflow_log:1' : ['DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'FINANCIAL_HISTORY_UNSUPPORTED'].includes(code) ? 'due_date' : 'service_package_record_id' },
         translate
       );
       expect(message, code).not.toContain('server prose');

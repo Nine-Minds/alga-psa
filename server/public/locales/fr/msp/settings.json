@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "Nouvelle exportation",
-        "scope": "Cette exportation couvre tout le portefeuille de ce locataire : clients, contacts, tickets et leurs commentaires, actifs, projets, documents, articles de connaissance, contrats, factures, devis et temps facturable. Les identifiants, les sessions, les connexions à d’autres systèmes, les journaux et les préférences d’affichage personnelles ne sont jamais inclus. Tout autre enregistrement ou renseignement métier omis est indiqué dans l’export terminé.",
+        "scope": "Cette exportation couvre tout le portefeuille de ce locataire : clients, contacts, tickets et leurs commentaires, actifs, projets, documents, articles de connaissance, contrats, factures, devis, temps facturable et journal d’audit des modifications enregistrées. Les identifiants, les sessions, les connexions à d’autres systèmes, les journaux techniques et les préférences d’affichage personnelles ne sont jamais inclus, pas plus que les entrées d’audit concernant les identifiants, les mots de passe et la connexion. Tout autre enregistrement ou renseignement métier omis est indiqué dans l’export terminé.",
         "estimateTotals": "{{records}} enregistrements · {{files}} fichiers · {{bytes}}",
         "estimateMore": "et {{types}} autres types d’enregistrement",
         "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}) : désactivation à l’arrivée.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}) : horloge SLA en pause à l’arrivée.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}) : conservation dans le journal d’audit uniquement, sans apparaître parmi les tâches.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}) : conservation comme historique de l’espace de travail exporté, et non comme modifications faites dans celui-ci.",
+        "AUDIT_SECURITY_WITHHELD": "Entrées du journal d’audit omises pour des raisons de sécurité et jamais exportées ({{count}}) : {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Entrées du journal d’audit qui restent dans l’espace de travail exporté ({{count}}) : {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Entrées du journal d’audit incluses sans certains de leurs détails ({{count}}) : les références techniques, les lignes de facture remplacées et les champs dont le nom évoque un secret sont omis.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés, mais pas certaines de leurs informations de facturation. Ces informations restent dans l’espace de travail exporté.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dossier(s) de documents d’enregistrements supprimés ou absents de cet export ont été omis."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "accès au coffre d’identifiants et modifications",
+        "sign_in": "mots de passe, connexion et appareils mobiles",
+        "connection_secrets": "clés, boîtes aux lettres et connexions à d’autres systèmes",
+        "agent_subscriptions": "abonnements aux événements des agents IA",
+        "payment_accounts": "moyens de paiement et comptes de prestataires de paiement",
+        "source_downloads": "téléchargements de fichiers d’importation",
+        "workflow_log": "configuration et journal d’exécution des workflows, sauf les modifications de clients et les devis convertis",
+        "service_requests": "traitement des demandes de service",
+        "board_notifications": "règles de notification des tableaux",
+        "portal_invitations": "nettoyage des invitations expirées au portail",
+        "accounting_reads": "consultations dans le système comptable",
+        "shared_work": "travail partagé avec une autre organisation",
+        "other": "autres opérations"
       },
       "uncarriedAreas": {
         "contract_pricing": "Forfaits de contrat, échéanciers de blocs et tarifs unitaires",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "Historique des anomalies de facturation du marketplace",
         "marketplace_invoice_evidence": "Coûts et marges du marketplace des factures",
         "marketplace_invoice_evidence_segments": "Lignes de coûts et marges du marketplace des factures",
-        "marketplace_renewal_rules": "Règles de délai de renouvellement du marketplace"
+        "marketplace_renewal_rules": "Règles de délai de renouvellement du marketplace",
+        "audit_entries": "Entrées du journal d’audit"
       },
       "states": {
         "uploaded": "Téléversée",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "Cette table nécessite AMP 2.10.0 ou une version ultérieure.",
         "AMP_211_REQUIRED": "Cette table nécessite AMP 2.11.0 ou une version ultérieure.",
         "AMP_212_REQUIRED": "Cette table nécessite AMP 2.12.0 ou une version ultérieure.",
+        "AMP_213_REQUIRED": "Cette table nécessite AMP 2.13.0 ou une version ultérieure.",
         "CONTRACT_DATE_INVALID": "Utilisez des dates de contrat valides au format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Le contrat se termine avant sa date de début.",
         "TIME_ENTRY_DURATION_INVALID": "La durée de l’entrée de temps doit être un nombre entier de minutes compris entre 0 et 2147483647.",

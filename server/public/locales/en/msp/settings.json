@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "New export",
-        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions, connections to other systems, logs and personal display preferences are never included. Any other business records or details left out are listed on the finished export.",
+        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes, billable time and the audit log of recorded changes. Credentials, sessions, connections to other systems, technical logs and personal display preferences are never included, and neither are audit entries about credentials, passwords and sign-in. Any other business records or details left out are listed on the finished export.",
         "estimateTotals": "{{records}} records · {{files}} files · {{bytes}}",
         "estimateMore": "and {{types}} more record types",
         "recordsOnlyOffer": "Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}): they arrive switched off.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): their SLA clock arrives paused.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): they are kept as history of the exported workspace, not as changes made in this one.",
+        "AUDIT_SECURITY_WITHHELD": "Audit log entries left out for security, which are never exported ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Audit log entries that stay in the exported workspace ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Audit log entries that travel without some of their details ({{count}}): technical references, replaced invoice lines and fields named like a secret stay behind.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} document folder(s) of records that are deleted or not in this export were left out."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "credential vault access and changes",
+        "sign_in": "passwords, sign-in and mobile devices",
+        "connection_secrets": "keys, mailboxes and connections to other systems",
+        "agent_subscriptions": "event subscriptions of AI agents",
+        "payment_accounts": "payment methods and payment provider accounts",
+        "source_downloads": "downloads of import files",
+        "workflow_log": "workflow setup and run log, except changes to clients and converted quotes",
+        "service_requests": "service request processing",
+        "board_notifications": "board notification rules",
+        "portal_invitations": "clean-up of expired portal invitations",
+        "accounting_reads": "lookups in the accounting system",
+        "shared_work": "work shared with another organization",
+        "other": "other operations"
       },
       "uncarriedAreas": {
         "contract_pricing": "Contract buckets, block schedules and unit pricing",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "History of marketplace billing issues",
         "marketplace_invoice_evidence": "Marketplace costs and margins of invoices",
         "marketplace_invoice_evidence_segments": "Marketplace cost and margin lines of invoices",
-        "marketplace_renewal_rules": "Marketplace renewal window rules"
+        "marketplace_renewal_rules": "Marketplace renewal window rules",
+        "audit_entries": "Audit log entries"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "This table requires AMP 2.10.0 or later.",
         "AMP_211_REQUIRED": "This table requires AMP 2.11.0 or later.",
         "AMP_212_REQUIRED": "This table requires AMP 2.12.0 or later.",
+        "AMP_213_REQUIRED": "This table requires AMP 2.13.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",

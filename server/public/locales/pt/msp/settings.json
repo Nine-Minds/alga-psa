@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "Nova exportação",
-        "scope": "Esta exportação abrange toda a carteira de negócios deste inquilino: clientes, contatos, tickets com seus comentários, ativos, projetos, documentos, artigos de conhecimento, contratos, faturas, orçamentos e tempo faturável. Credenciais, sessões, conexões com outros sistemas, logs e preferências pessoais de exibição nunca são incluídos. Qualquer outro registro ou dado comercial deixado de fora é listado na exportação concluída.",
+        "scope": "Esta exportação abrange toda a carteira de negócios deste inquilino: clientes, contatos, tickets com seus comentários, ativos, projetos, documentos, artigos de conhecimento, contratos, faturas, orçamentos, tempo faturável e o log de auditoria das alterações registradas. Credenciais, sessões, conexões com outros sistemas, logs técnicos e preferências pessoais de exibição nunca são incluídos, nem as entradas de auditoria sobre credenciais, senhas e login. Qualquer outro registro ou dado comercial deixado de fora é listado na exportação concluída.",
         "estimateTotals": "{{records}} registros · {{files}} arquivos · {{bytes}}",
         "estimateMore": "e mais {{types}} tipos de registro",
         "recordsOnlyOffer": "Exporte apenas registros e a exportação caberá. Os arquivos são listados como exclusão para que nada se perca em silêncio.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}): chegam desativadas.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): o relógio de SLA chega em pausa.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): ficam apenas no log de auditoria e não aparecem como tarefas.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): são mantidas como histórico do espaço de trabalho exportado, não como alterações feitas neste.",
+        "AUDIT_SECURITY_WITHHELD": "Entradas do log de auditoria deixadas de fora por segurança, que nunca são exportadas ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Entradas do log de auditoria que permanecem no espaço de trabalho exportado ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Entradas do log de auditoria incluídas sem alguns dos seus detalhes ({{count}}): referências técnicas, linhas de fatura substituídas e campos com nome de segredo ficam de fora.",
         "unknown": "Este pacote informa uma exclusão que esta versão não descreve: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: os registros seguem, mas alguns de seus dados de faturamento não. Esses dados permanecem no espaço de trabalho exportado.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} pastas de documentos de registros excluídos ou que não estão nesta exportação foram omitidas."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "acessos e alterações no cofre de credenciais",
+        "sign_in": "senhas, login e dispositivos móveis",
+        "connection_secrets": "chaves, caixas de correio e conexões com outros sistemas",
+        "agent_subscriptions": "assinaturas de eventos de agentes de IA",
+        "payment_accounts": "formas de pagamento e contas em provedores de pagamento",
+        "source_downloads": "downloads de arquivos de importação",
+        "workflow_log": "configuração e log de execução de fluxos de trabalho, exceto alterações em clientes e orçamentos convertidos",
+        "service_requests": "processamento de solicitações de serviço",
+        "board_notifications": "regras de notificação de quadros",
+        "portal_invitations": "limpeza de convites expirados do portal",
+        "accounting_reads": "consultas no sistema de contabilidade",
+        "shared_work": "trabalho compartilhado com outra organização",
+        "other": "outras operações"
       },
       "uncarriedAreas": {
         "contract_pricing": "Pacotes de contrato, cronogramas de blocos e preços por unidade",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "Histórico de ocorrências de faturamento do marketplace",
         "marketplace_invoice_evidence": "Custos e margens do marketplace em faturas",
         "marketplace_invoice_evidence_segments": "Linhas de custos e margens do marketplace em faturas",
-        "marketplace_renewal_rules": "Regras de prazo de renovação do marketplace"
+        "marketplace_renewal_rules": "Regras de prazo de renovação do marketplace",
+        "audit_entries": "Entradas do log de auditoria"
       },
       "states": {
         "uploaded": "Enviado",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "Esta tabela requer AMP 2.10.0 ou posterior.",
         "AMP_211_REQUIRED": "Esta tabela requer AMP 2.11.0 ou posterior.",
         "AMP_212_REQUIRED": "Esta tabela requer AMP 2.12.0 ou posterior.",
+        "AMP_213_REQUIRED": "Esta tabela requer AMP 2.13.0 ou posterior.",
         "CONTRACT_DATE_INVALID": "Use datas de contrato válidas no formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "O contrato termina antes da data de início.",
         "TIME_ENTRY_DURATION_INVALID": "A duração do lançamento de horas deve ser um número inteiro de minutos entre 0 e 2147483647.",

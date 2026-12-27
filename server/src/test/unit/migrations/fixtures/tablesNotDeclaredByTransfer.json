@@ -302,7 +302,6 @@
     "asset_tag_audit",
     "asset_tag_claims",
     "asset_tag_legacy_bindings",
-    "audit_logs",
     "client_merges",
     "comment_attachment_drafts",
     "content_reports",

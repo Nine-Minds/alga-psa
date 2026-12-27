@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "Neuer Export",
-        "scope": "Dieser Export umfasst das gesamte Geschäftsbuch dieses Mandanten: Kunden, Kontakte, Tickets mit ihren Kommentaren, Assets, Projekte, Dokumente, Wissensartikel, Verträge, Rechnungen, Angebote und abrechenbare Zeit. Zugangsdaten, Sitzungen, Verbindungen zu anderen Systemen, Protokolle und persönliche Anzeigeeinstellungen sind niemals enthalten. Alle anderen ausgelassenen Geschäftsdatensätze oder Angaben werden beim fertigen Export aufgelistet.",
+        "scope": "Dieser Export umfasst das gesamte Geschäftsbuch dieses Mandanten: Kunden, Kontakte, Tickets mit ihren Kommentaren, Assets, Projekte, Dokumente, Wissensartikel, Verträge, Rechnungen, Angebote, abrechenbare Zeit und das Prüfprotokoll der aufgezeichneten Änderungen. Zugangsdaten, Sitzungen, Verbindungen zu anderen Systemen, technische Protokolle und persönliche Anzeigeeinstellungen sind niemals enthalten, ebenso wenig Prüfeinträge zu Zugangsdaten, Passwörtern und Anmeldung. Alle anderen ausgelassenen Geschäftsdatensätze oder Angaben werden beim fertigen Export aufgelistet.",
         "estimateTotals": "{{records}} Datensätze · {{files}} Dateien · {{bytes}}",
         "estimateMore": "und {{types}} weitere Datensatzarten",
         "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}): kommen ausgeschaltet an.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): Die SLA-Uhr kommt pausiert an.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): werden nur im Prüfprotokoll aufbewahrt und erscheinen nicht als Aufgaben.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): werden als Verlauf des exportierten Arbeitsbereichs aufbewahrt, nicht als Änderungen in diesem.",
+        "AUDIT_SECURITY_WITHHELD": "Aus Sicherheitsgründen ausgelassene Einträge im Prüfprotokoll, die nie exportiert werden ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Einträge im Prüfprotokoll, die im exportierten Arbeitsbereich bleiben ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Einträge im Prüfprotokoll, denen im Export einige Angaben fehlen ({{count}}): Technische Verweise, ersetzte Rechnungspositionen und Felder, deren Name auf ein Geheimnis hinweist, bleiben zurück.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} Dokumentordner von Datensätzen, die gelöscht wurden oder nicht in diesem Export enthalten sind, wurden ausgelassen."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "Zugriffe auf den Zugangsdaten-Speicher und Änderungen daran",
+        "sign_in": "Passwörter, Anmeldung und Mobilgeräte",
+        "connection_secrets": "Schlüssel, Postfächer und Verbindungen zu anderen Systemen",
+        "agent_subscriptions": "Ereignisabonnements von KI-Agenten",
+        "payment_accounts": "Zahlungsmethoden und Konten bei Zahlungsanbietern",
+        "source_downloads": "Downloads von Importdateien",
+        "workflow_log": "Einrichtung und Ausführungsprotokoll von Workflows, außer Änderungen an Kunden und umgewandelten Angeboten",
+        "service_requests": "Verarbeitung von Serviceanfragen",
+        "board_notifications": "Benachrichtigungsregeln von Boards",
+        "portal_invitations": "Bereinigung abgelaufener Portaleinladungen",
+        "accounting_reads": "Abfragen im Buchhaltungssystem",
+        "shared_work": "mit einer anderen Organisation geteilte Arbeit",
+        "other": "sonstige Vorgänge"
       },
       "uncarriedAreas": {
         "contract_pricing": "Vertragskontingente, Blockpläne und Stückpreise",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "Verlauf der Probleme bei der Marketplace-Abrechnung",
         "marketplace_invoice_evidence": "Marketplace-Kosten und -Margen von Rechnungen",
         "marketplace_invoice_evidence_segments": "Marketplace-Kosten- und Margenzeilen von Rechnungen",
-        "marketplace_renewal_rules": "Regeln für Marketplace-Verlängerungsfristen"
+        "marketplace_renewal_rules": "Regeln für Marketplace-Verlängerungsfristen",
+        "audit_entries": "Einträge im Prüfprotokoll"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "Diese Tabelle erfordert AMP 2.10.0 oder höher.",
         "AMP_211_REQUIRED": "Diese Tabelle erfordert AMP 2.11.0 oder höher.",
         "AMP_212_REQUIRED": "Diese Tabelle erfordert AMP 2.12.0 oder höher.",
+        "AMP_213_REQUIRED": "Diese Tabelle erfordert AMP 2.13.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",

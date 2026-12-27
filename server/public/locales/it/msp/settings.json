@@ -2759,7 +2759,7 @@
       },
       "dialog": {
         "title": "Nuova esportazione",
-        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base, contratti, fatture, preventivi e tempo fatturabile. Credenziali, sessioni, connessioni ad altri sistemi, registri e preferenze personali di visualizzazione non vengono mai inclusi. Qualsiasi altro record o dato aziendale escluso è elencato nell’esportazione completata.",
+        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base, contratti, fatture, preventivi, tempo fatturabile e il registro di audit delle modifiche registrate. Credenziali, sessioni, connessioni ad altri sistemi, registri tecnici e preferenze personali di visualizzazione non vengono mai inclusi, e nemmeno le voci di audit su credenziali, password e accesso. Qualsiasi altro record o dato aziendale escluso è elencato nell’esportazione completata.",
         "estimateTotals": "{{records}} record · {{files}} file · {{bytes}}",
         "estimateMore": "e altri {{types}} tipi di record",
         "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",
@@ -2829,9 +2829,28 @@
         "ARRIVES_OFF": "{{entity}} ({{count}}): arrivano disattivate.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): il loro orologio SLA arriva in pausa.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): restano solo nel registro di audit e non compaiono tra le attività.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): sono conservate come cronologia dello spazio di lavoro esportato, non come modifiche fatte in questo.",
+        "AUDIT_SECURITY_WITHHELD": "Voci del registro di audit escluse per sicurezza e mai esportate ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Voci del registro di audit che restano nello spazio di lavoro esportato ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Voci del registro di audit incluse senza alcuni dettagli ({{count}}): restano esclusi i riferimenti tecnici, le righe di fattura sostituite e i campi il cui nome indica un segreto.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano, ma alcuni dei loro dati di fatturazione no. Questi dati restano nello spazio di lavoro esportato.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} cartelle di documenti di record eliminati o non presenti in questa esportazione sono state escluse."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "accessi e modifiche alla cassaforte delle credenziali",
+        "sign_in": "password, accesso e dispositivi mobili",
+        "connection_secrets": "chiavi, caselle di posta e connessioni ad altri sistemi",
+        "agent_subscriptions": "sottoscrizioni agli eventi degli agenti IA",
+        "payment_accounts": "metodi di pagamento e account dei fornitori di pagamento",
+        "source_downloads": "download dei file di importazione",
+        "workflow_log": "configurazione e registro di esecuzione dei workflow, tranne le modifiche ai clienti e i preventivi convertiti",
+        "service_requests": "elaborazione delle richieste di servizio",
+        "board_notifications": "regole di notifica delle bacheche",
+        "portal_invitations": "pulizia degli inviti scaduti al portale",
+        "accounting_reads": "consultazioni nel sistema contabile",
+        "shared_work": "lavoro condiviso con un’altra organizzazione",
+        "other": "altre operazioni"
       },
       "uncarriedAreas": {
         "contract_pricing": "Pacchetti di contratto, pianificazioni dei blocchi e prezzi unitari",
@@ -3935,7 +3954,8 @@
         "marketplace_reconciliation_issue_events": "Cronologia delle anomalie di fatturazione del marketplace",
         "marketplace_invoice_evidence": "Costi e margini del marketplace delle fatture",
         "marketplace_invoice_evidence_segments": "Righe di costi e margini del marketplace delle fatture",
-        "marketplace_renewal_rules": "Regole sui termini di rinnovo del marketplace"
+        "marketplace_renewal_rules": "Regole sui termini di rinnovo del marketplace",
+        "audit_entries": "Voci del registro di audit"
       },
       "states": {
         "uploaded": "Caricato",
@@ -4001,6 +4021,7 @@
         "AMP_210_REQUIRED": "Questa tabella richiede AMP 2.10.0 o una versione successiva.",
         "AMP_211_REQUIRED": "Questa tabella richiede AMP 2.11.0 o una versione successiva.",
         "AMP_212_REQUIRED": "Questa tabella richiede AMP 2.12.0 o una versione successiva.",
+        "AMP_213_REQUIRED": "Questa tabella richiede AMP 2.13.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
