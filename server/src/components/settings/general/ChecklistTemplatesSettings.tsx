@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical } from "lucide-react";
 import { IBoard, IPriority, ITicketCategory, ColumnDefinition } from '@alga-psa/types';
@@ -45,6 +46,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -528,15 +530,26 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const boardNameById = new Map(boards.map((board) => [board.board_id, board.board_name || '-']));
   const boardRank = new Map(boardOptions.map((option, rank) => [option.value, rank]));
 
+  // R9/D10. A rule with no board matches a standard category on every ITIL board
+  // (`sameCategoryOrStandardCopy` in shared/lib/ticketQuery/ticketQuerySchema.ts), and every ITIL
+  // board owns its own copy of the standard set (D9) — so the cross-board list offers each standard
+  // category once, and without a board label, because it is not one board's.
+  const { categories: crossBoardCategories, aliases: categoryAliases } = standardCategoryFilterOptions(categories);
+  const displayRuleWhere = (node: PredicateNode): PredicateNode => {
+    if ('clauses' in node) return { ...node, clauses: node.clauses.map(displayRuleWhere) };
+    if (node.path !== 'category_id' && node.path !== 'subcategory_id') return node;
+    const translate = (value: unknown) => typeof value === 'string' ? categoryAliases[value] ?? value : value;
+    return { ...node, value: Array.isArray(node.value) ? node.value.map(translate) : translate(node.value) } as PredicateNode;
+  };
+
   // Category ids are board-scoped, so a rule's category must come from the rule's board.
-  // With no board selected, every board's categories are offered, grouped and labelled by board.
+  // With no board selected, every board's categories are offered, labelled by board.
   const categoryOptionsFor = (boardId: string | null): SelectOption[] => {
-    const topLevel = categories.filter((category) => !category.parent_category);
     if (boardId) {
       return [
         anyOption,
-        ...topLevel
-          .filter((category) => category.board_id === boardId)
+        ...categories
+          .filter((category) => !category.parent_category && category.board_id === boardId)
           .map((category): SelectOption => ({
             value: category.category_id,
             label: category.category_name,
@@ -545,14 +558,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
     }
     return [
       anyOption,
-      ...topLevel
-        .slice()
+      ...crossBoardCategories
+        .filter((category) => !category.parent_category)
         .sort((a, b) =>
           (boardRank.get(a.board_id || '') ?? Number.MAX_SAFE_INTEGER) -
           (boardRank.get(b.board_id || '') ?? Number.MAX_SAFE_INTEGER)
         )
         .map((category): SelectOption => {
-          const boardName = category.board_id ? boardNameById.get(category.board_id) : undefined;
+          const boardName =
+            category.board_id && !category.standard_category_id
+              ? boardNameById.get(category.board_id)
+              : undefined;
           return {
             value: category.category_id,
             label: boardName ? `${category.category_name} (${boardName})` : category.category_name,
@@ -587,6 +603,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       title: t('ticketing.checklistTemplates.table.name'),
       dataIndex: 'name',
       width: '20%',
+      minWidth: '150px',
       render: (value: string) => (
         <span className="text-gray-700 font-medium">{value}</span>
       ),
@@ -595,6 +612,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
       width: '25%',
+      minWidth: '170px',
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
       ),
@@ -603,6 +621,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
       width: '12%',
+      minWidth: '110px',
       render: (_value: string | null, record: IChecklistTemplate) => (
         <span className="text-gray-600">
           {record.client_id
@@ -615,6 +634,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
       width: '12%',
+      minWidth: '90px',
       render: (value: IChecklistTemplateItem[] | undefined) => (
         <span className="text-gray-600">{value?.length || 0}</span>
       ),
@@ -623,6 +643,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
       width: '15%',
+      minWidth: '140px',
       render: (value: boolean, record: IChecklistTemplate) => (
         <div className="flex items-center space-x-2">
           <span className="text-sm text-gray-600">
@@ -651,6 +672,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
       width: '8%',
+      minWidth: '90px',
       render: (value: string, record: IChecklistTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -682,35 +704,32 @@ const ChecklistTemplatesSettings: React.FC = () => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold mb-4 text-gray-800">{t('ticketing.checklistTemplates.title')}</h3>
-        <Alert variant="info" className="mb-4">
-          <AlertDescription>
-            {t('ticketing.checklistTemplates.alert')}
-          </AlertDescription>
-        </Alert>
+    <>
+      <SettingsSection
+        title={t('ticketing.checklistTemplates.title')}
+        description={t('ticketing.checklistTemplates.alert')}
+      >
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-4 flex items-center gap-2">
-          <Label htmlFor="checklist-template-client-filter">{t('ticketing.checklistTemplates.filter.client')}</Label>
-          <ClientPicker
-            id="checklist-template-client-filter"
-            searchClients={searchClientsForPicker}
-            selectedClientId={clientFilterId}
-            onSelect={(clientId) => { setClientFilterId(clientId); setCurrentPage(1); }}
-            placeholder={t('ticketing.checklistTemplates.filter.allClients')}
-            fitContent={true}
-          />
+        <SettingsRow>
+          <SettingsField label={t('ticketing.checklistTemplates.filter.client')} htmlFor="checklist-template-client-filter">
+            <ClientPicker
+              id="checklist-template-client-filter"
+              searchClients={searchClientsForPicker}
+              selectedClientId={clientFilterId}
+              onSelect={(clientId) => { setClientFilterId(clientId); setCurrentPage(1); }}
+              placeholder={t('ticketing.checklistTemplates.filter.allClients')}
+            />
+          </SettingsField>
           {clientFilterId && (
             <Button id="clear-checklist-template-client-filter" variant="ghost" onClick={() => { setClientFilterId(null); setCurrentPage(1); }}>
               {t('ticketing.checklistTemplates.filter.clear')}
             </Button>
           )}
-        </div>
+        </SettingsRow>
         <DataTable
           id="checklist-templates-table"
           data={clientFilterId ? templates.filter((template) => template.client_id === clientFilterId) : templates}
@@ -721,16 +740,15 @@ const ChecklistTemplatesSettings: React.FC = () => {
           pageSize={pageSize}
           onItemsPerPageChange={handlePageSizeChange}
         />
-        <div className="mt-4">
+        <SettingsRow>
           <Button
             id="add-checklist-template-button"
             onClick={startAdding}
-            className="bg-primary-500 text-white hover:bg-primary-600"
           >
             <Plus className="h-4 w-4 mr-2" /> {t('ticketing.checklistTemplates.actions.addTemplate')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       <ConfirmationDialog
         id="delete-checklist-template-dialog"
@@ -988,10 +1006,10 @@ const ChecklistTemplatesSettings: React.FC = () => {
                     {t('ticketing.checklistTemplates.predicate.tagsFailed')}
                     <Button id={`retry-rule-tags-${index}`} variant="ghost" onClick={() => void loadTagOptions()}>{t('ticketing.checklistTemplates.predicate.retry')}</Button>
                   </AlertDescription></Alert>}
-                  <ChecklistRuleMatchers rule={rule} index={index} clientNames={clientNames}
+                  <ChecklistRuleMatchers rule={{ ...rule, where: displayRuleWhere(rule.where) as PredicateGroup }} index={index} clientNames={clientNames}
                     tags={tagOptions} locations={locationOptions} ownerClientName={ownerClientName}
                     options={{ boards: boardOptions, categories: categoryOptionsFor(null),
-                      subcategories: categories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
+                      subcategories: crossBoardCategories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
                       priorities: priorityOptions,
                       origins: ['internal', 'client_portal', 'inbound_email', 'api', 'recurring'].map((value) => ({ value, label: t(`ticketing.checklistTemplates.fields.rules.originLabels.${value}`, { defaultValue: value }) })),
                       definitions: serviceRequestDefinitions.map((definition) => ({ value: definition.definition_id, label: definition.name })) }}
@@ -1015,7 +1033,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

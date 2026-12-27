@@ -23,6 +23,7 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { CustomTabs, type TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   disconnectEntraIntegration,
@@ -87,6 +88,7 @@ import {
 } from './entraConsoleModel';
 
 interface EntraConsoleProps {
+  back?: React.ReactNode;
   status: EntraStatusResponse | null;
   /** CIPP is offered only when both the tier and the soft-launch flag allow it. */
   cippAvailable: boolean;
@@ -202,6 +204,7 @@ function KeyValue({
  * else lives behind a tab with a deep link.
  */
 export function EntraConsole({
+  back,
   status,
   cippAvailable,
   onStatusChanged,
@@ -250,7 +253,7 @@ export function EntraConsole({
   const [reconnectDirectProfile, setReconnectDirectProfile] = React.useState<{
     id: string;
     name: string;
-  } | null>(null);
+  } | null>();
   const [mappingSummary, setMappingSummary] = React.useState<EntraMappingSummary>({
     mapped: 0,
     skipped: 0,
@@ -304,9 +307,12 @@ export function EntraConsole({
       if ('error' in queueResult) {
         failures.push(queueResult.error);
       } else {
-        const queued = (queueResult.data?.items || []).length;
-        setReviewQueueCount(queued);
-        setReviewQueueAtLimit(queued >= REVIEW_QUEUE_PAGE_SIZE);
+        const queuedItems = (queueResult.data?.items || []).length;
+        const incompleteItems = (queueResult.data?.incompleteReconciliations || []).length;
+        setReviewQueueCount(queuedItems + incompleteItems);
+        setReviewQueueAtLimit(
+          queuedItems >= REVIEW_QUEUE_PAGE_SIZE || incompleteItems >= REVIEW_QUEUE_PAGE_SIZE
+        );
       }
 
       if ('error' in runsResult) {
@@ -1192,7 +1198,7 @@ export function EntraConsole({
                 onChange={setReconnectMethod}
                 onContinue={handleReconnect}
                 busy={reconnectBusy || rotateBusy}
-                directProfileBound={Boolean(reconnectDirectProfile)}
+                directProfileBound={reconnectDirectProfile === undefined ? undefined : Boolean(reconnectDirectProfile)}
                 directProfilePicker={<MicrosoftAppRegistrationPicker onBound={setReconnectDirectProfile} />}
               />
             </div>
@@ -1417,68 +1423,66 @@ export function EntraConsole({
 
   return (
     <div className="space-y-5" id="entra-console" data-entra-console-tab={tab}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">
-              {t('integrations.entra.summary.title')}
-            </h1>
-            <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground" id="entra-console-lead">
+      <PageHeader
+        back={back}
+        title={t('integrations.entra.summary.title')}
+        badges={<Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>}
+        subtitle={
+          <span id="entra-console-lead">
             {t('integrations.entra.console.lead', {
               clients: mappings.length,
               method: connectionMethodLabel,
             })}
-          </p>
-        </div>
-
-        <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
-          <Badge id="entra-console-health" variant={headline.variant}>
-            {headline.label}
-          </Badge>
-          {/* A disabled control that will not say why is a dead end. The span
-              carries the tooltip because a disabled button swallows the pointer
-              events Radix listens for. */}
-          <Tooltip content={syncBlockedReason || ''} open={syncBlockedReason ? undefined : false}>
-            <span data-sync-blocked={syncBlockedReason || undefined}>
-              <Button
-                id="entra-console-sync-now"
-                type="button"
-                size="sm"
-                onClick={() => void handleSyncAll()}
-                disabled={syncAllBusy || Boolean(syncBlockedReason)}
-              >
-                {syncAllBusy
-                  ? t('integrations.entra.console.actions.syncingNow')
-                  : t('integrations.entra.console.actions.syncNow')}
-              </Button>
-            </span>
-          </Tooltip>
-          <Button
-            id="entra-console-pause"
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void handleTogglePause()}
-            disabled={pauseBusy || !schedule}
-          >
-            {schedule?.syncEnabled
-              ? t('integrations.entra.console.actions.pause')
-              : t('integrations.entra.console.actions.resume')}
-          </Button>
-          <Button
-            id="entra-console-refresh"
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void loadConsole()}
-            disabled={loading}
-          >
-            {t('integrations.entra.settings.actions.refresh')}
-          </Button>
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            <Badge id="entra-console-health" variant={headline.variant}>
+              {headline.label}
+            </Badge>
+            <Button
+              id="entra-console-refresh"
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void loadConsole()}
+              disabled={loading}
+            >
+              {t('integrations.entra.settings.actions.refresh')}
+            </Button>
+            <Button
+              id="entra-console-pause"
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleTogglePause()}
+              disabled={pauseBusy || !schedule}
+            >
+              {schedule?.syncEnabled
+                ? t('integrations.entra.console.actions.pause')
+                : t('integrations.entra.console.actions.resume')}
+            </Button>
+            {/* A disabled control that will not say why is a dead end. The span
+                carries the tooltip because a disabled button swallows the pointer
+                events Radix listens for. */}
+            <Tooltip content={syncBlockedReason || ''} open={syncBlockedReason ? undefined : false}>
+              <span data-sync-blocked={syncBlockedReason || undefined}>
+                <Button
+                  id="entra-console-sync-now"
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleSyncAll()}
+                  disabled={syncAllBusy || Boolean(syncBlockedReason)}
+                >
+                  {syncAllBusy
+                    ? t('integrations.entra.console.actions.syncingNow')
+                    : t('integrations.entra.console.actions.syncNow')}
+                </Button>
+              </span>
+            </Tooltip>
+          </>
+        }
+      />
 
       {actionMessage ? (
         <p className="text-sm text-muted-foreground" id="entra-console-message">{actionMessage}</p>

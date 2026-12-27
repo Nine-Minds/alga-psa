@@ -15,21 +15,24 @@ export function PortalTicketExternalLinks({ links }: { links: PortalTicketExtern
         {t('externalLinks.visibility.help', 'Customers with access to this ticket can see this link. Sharing the link does not grant access to the external system.')}
       </p>
       <ul className="space-y-3">
-        {links.map((link, index) => (
-          <li key={`${link.url}-${index}`} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm break-all">{link.label}</span>
-            <a
-              id={`portal-external-record-${index}`}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${t('externalLinks.actions.openRecord', 'Open external record')}: ${link.label}`}
-              className="text-sm text-primary-600 hover:underline dark:text-primary-400"
-            >
-              {t('externalLinks.actions.openRecord', 'Open external record')}
-            </a>
-          </li>
-        ))}
+        {links.map((link, index) => {
+          const label = link.labelKey && link.externalId ? `${t(link.labelKey)} · ${link.externalId}` : link.label;
+          return (
+            <li key={`${link.url}-${index}`} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm break-all">{label}</span>
+              {link.url && <a
+                id={`portal-external-record-${index}`}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${t('externalLinks.actions.openRecord', 'Open external record')}: ${label}`}
+                className="text-sm text-primary-600 hover:underline dark:text-primary-400"
+              >
+                {t('externalLinks.actions.openRecord', 'Open external record')}
+              </a>}
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );

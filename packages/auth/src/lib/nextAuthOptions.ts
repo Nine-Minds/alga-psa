@@ -33,6 +33,7 @@ import type {
 } from "./sso/types";
 import { isOAuthMappingFailure, OAuthAccountLinkConflictError } from "./sso/types";
 import { SSO_LINK_STATE_COOKIE, SSO_PROFILE_TAB_URL } from "./sso/linkStateCookie";
+import { resolveEffectiveMicrosoftProviderAccountId } from "./sso/microsoftOAuthLinkIdentity";
 import {
     buildMicrosoftSsoEmulatorProvider,
     isMicrosoftSsoEmulatorEnabled,
@@ -66,7 +67,8 @@ import { getClientIp } from "./ipAddress";
 import { generateDeviceFingerprint, getDeviceInfo } from "./deviceFingerprint";
 import { getLocationFromIp } from "./geolocation";
 import { getConnection, tenantDb } from "@alga-psa/db";
-import { getPortalDomain, getPortalDomainByHostname } from "./PortalDomainModel";
+import { getPortalDomain } from "./PortalDomainModel";
+import { resolveActivePortalDomain } from "./portalDomainTenant";
 import { portalDomainServes } from "@alga-psa/shared/core/portalDomainSurface";
 import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfileResolution";
 
@@ -101,7 +103,7 @@ function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, proto
     url.port = portCandidate;
 }
 
-async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
+export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
     let target: URL;
     let base: URL;
     try {
@@ -119,25 +121,8 @@ async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string):
         return true;
     }
 
-    try {
-        const { getAdminConnection } = await import('@alga-psa/db/admin');
-        const knex = await getAdminConnection();
-        const candidates = [target.hostname];
-        if (target.port && target.port.length > 0 && target.port !== '80' && target.port !== '443') {
-            candidates.unshift(`${target.hostname}:${target.port}`);
-        }
-
-        for (const candidate of candidates) {
-            const portalDomain = await getPortalDomainByHostname(knex, candidate);
-            if (portalDomain?.status === 'active') {
-                return true;
-            }
-        }
-    } catch (error) {
-        console.warn('[auth-redirect] failed to validate client portal handoff host', { error });
-    }
-
-    return false;
+    // `URL.host` already omits a default port.
+    return (await resolveActivePortalDomain(target.host)) !== null;
 }
 
 const SESSION_MAX_AGE = getSessionMaxAge();
@@ -593,31 +578,17 @@ async function computeVanityRedirect({
             return portalDomain;
         };
 
-        const fetchPortalDomainForHost = async (hostname: string, port?: string) => {
-            const candidates = [hostname];
-            if (port && port.length > 0 && port !== '80' && port !== '443') {
-                candidates.unshift(`${hostname}:${port}`);
-            }
-
-            for (const candidate of candidates) {
-                const portalDomain = await getPortalDomainByHostname(knex, candidate);
-                if (!portalDomain || !isClientPortalHandoffDomain(portalDomain)) {
-                    continue;
-                }
-                if (portalDomain.tenant !== tenantId) {
-                    continue;
-                }
-                return portalDomain;
-            }
-
-            return null;
-        };
+        const fetchPortalDomainForHost = (host: string) =>
+            resolveActivePortalDomain(
+                host,
+                (portalDomain) => isClientPortalHandoffDomain(portalDomain) && portalDomain.tenant === tenantId
+            );
 
         const returnPath = `${target.pathname}${target.search ?? ''}`;
         const protocol = isSameOrigin ? base.protocol : target.protocol;
         const portalDomain = isSameOrigin
             ? await fetchPortalDomainForTenant()
-            : await fetchPortalDomainForHost(target.hostname, target.port);
+            : await fetchPortalDomainForHost(target.host);
 
         if (!portalDomain) {
             console.log('[computeVanityRedirect] portal domain not found', {
@@ -1251,7 +1222,7 @@ async function resolveOAuthFailureRedirect(
         linkMode: Boolean(linkState),
     });
 
-    if (linkState) {
+    if (linkState && !isClientUserType(userType)) {
         const linkParams = new URLSearchParams({ linkError: code });
         if (providerEmail) {
             linkParams.set('providerEmail', providerEmail);
@@ -1324,6 +1295,168 @@ function extractProviderAccountId(
     return undefined;
 }
 
+function parseOAuthAccountMetadataRecord(raw: unknown): Record<string, unknown> {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        return { ...(raw as Record<string, unknown>) };
+    }
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                return { ...(parsed as Record<string, unknown>) };
+            }
+        } catch {
+            return {};
+        }
+    }
+    return {};
+}
+
+async function checkUnmappedMicrosoftClientPortalContinuity(
+    registry: ReturnType<typeof getSSORegistry>,
+    tenant: string,
+    userId: string,
+    providerId: string,
+    contextLabel: string,
+): Promise<boolean> {
+    if (typeof registry.canUseUnmappedMicrosoftClientPortalContinuity !== 'function') {
+        return false;
+    }
+
+    try {
+        return (
+            (await registry.canUseUnmappedMicrosoftClientPortalContinuity({
+                tenant,
+                userId,
+            })) === true
+        );
+    } catch (error) {
+        console.warn(`[oauth] Unmapped Microsoft client portal continuity check failed (${contextLabel}); failing closed`, {
+            providerId,
+            userId,
+            tenant,
+            error,
+        });
+        return false;
+    }
+}
+
+async function handleMissingMicrosoftClientPortalOid(params: {
+    user: ExtendedUser;
+    tenant: string;
+    metadata: OAuthAccountMetadata;
+    providerId: string;
+}): Promise<boolean> {
+    const { user, tenant, metadata, providerId } = params;
+    const cookieState =
+        !metadata.linkNonce || !metadata.linkNonceSignature
+            ? await consumeLinkStateCookie(user.id)
+            : undefined;
+
+    if (cookieState) {
+        metadata.linkMode = metadata.linkMode ?? 'link';
+        metadata.linkNonce = metadata.linkNonce ?? cookieState.nonce;
+        metadata.linkNonceIssuedAt = metadata.linkNonceIssuedAt ?? cookieState.issuedAt;
+        metadata.linkNonceSignature = metadata.linkNonceSignature ?? cookieState.signature;
+    }
+
+    const linkNonce = toOptionalString(metadata.linkNonce);
+    const linkMode = toOptionalString(metadata.linkMode);
+    const linkUserId = cookieState?.userId ?? user.id;
+    const linkingAuthorized = validateLinkSignature(
+        linkUserId,
+        linkNonce,
+        metadata.linkNonceIssuedAt,
+        toOptionalString(metadata.linkNonceSignature),
+    );
+
+    if (linkingAuthorized || linkMode === 'link' || Boolean(cookieState) || Boolean(linkNonce)) {
+        console.warn('[oauth] Missing Microsoft oid for client portal explicit link flow; failing closed', {
+            providerId,
+            userId: linkUserId,
+            tenant,
+        });
+        return false;
+    }
+
+    const registry = getSSORegistry();
+    try {
+        const autoLinkEnabled = await registry.isAutoLinkEnabledForTenant(tenant, 'client');
+        if (autoLinkEnabled) {
+            console.warn('[oauth] Missing Microsoft oid for client portal auto-link flow; failing closed', {
+                providerId,
+                userId: user.id,
+                tenant,
+            });
+            return false;
+        }
+    } catch (error) {
+        console.warn('[oauth] Failed to evaluate client auto-link setting when Microsoft oid is missing; failing closed', {
+            providerId,
+            userId: user.id,
+            tenant,
+            error,
+        });
+        return false;
+    }
+
+    if (typeof registry.listOAuthAccountLinksForUser === 'function') {
+        try {
+            const existingUserLinks = await registry.listOAuthAccountLinksForUser(
+                tenant,
+                linkUserId,
+            );
+            if (
+                existingUserLinks.some(
+                    (link) =>
+                        link.provider === 'microsoft' &&
+                        Boolean(
+                            resolveEffectiveMicrosoftProviderAccountId(
+                                link.provider_account_id,
+                                link.user_id ?? linkUserId,
+                            ),
+                        ),
+                )
+            ) {
+                console.warn('[oauth] Missing Microsoft oid for already-linked client portal user; failing closed', {
+                    providerId,
+                    userId: linkUserId,
+                    tenant,
+                });
+                return false;
+            }
+        } catch (error) {
+            console.warn('[oauth] Failed to inspect existing Microsoft links when oid is missing; failing closed', {
+                providerId,
+                userId: linkUserId,
+                tenant,
+                error,
+            });
+            return false;
+        }
+    }
+
+    const allowUnmappedClientContinuity = await checkUnmappedMicrosoftClientPortalContinuity(
+        registry,
+        tenant,
+        user.id,
+        providerId,
+        'missing_oid',
+    );
+    if (allowUnmappedClientContinuity) {
+        // Option B: allow read-only email-match continuity for definitively unmapped,
+        // unlinked client-portal users without writing `user_auth_accounts`.
+        return true;
+    }
+
+    console.warn('[oauth] Missing Microsoft oid for client portal sign-in; failing closed', {
+        providerId,
+        userId: user.id,
+        tenant,
+    });
+    return false;
+}
+
 async function ensureOAuthAccountLink(
     user: ExtendedUser | undefined,
     account: Record<string, unknown> | null | undefined,
@@ -1343,6 +1476,19 @@ async function ensureOAuthAccountLink(
     }
 
     const metadata = extractOAuthAccountMetadata(account);
+    const isMicrosoftClientPortal =
+        normalizedProvider === 'microsoft' && user.user_type === 'client';
+    const microsoftOid = toOptionalString(metadata.idTokenClaims?.oid);
+
+    if (isMicrosoftClientPortal && !microsoftOid) {
+        return handleMissingMicrosoftClientPortalOid({
+            user,
+            tenant: user.tenant,
+            metadata,
+            providerId,
+        });
+    }
+
     const providerAccountId = extractProviderAccountId(account, metadata);
     if (!providerAccountId) {
         console.warn('[oauth] Missing provider account identifier', {
@@ -1378,16 +1524,33 @@ async function ensureOAuthAccountLink(
         toOptionalString(metadata.linkNonceSignature),
     );
 
-    const existingLink = await getSSORegistry().findOAuthAccountLink(
+    const registry = getSSORegistry();
+    const existingLink = await registry.findOAuthAccountLink(
         normalizedProvider,
         providerAccountId,
         user.tenant,
     );
-    const existingLinkMatchesUser = existingLink?.user_id === user.id;
+    const existingLinkOwnedByUser = existingLink?.user_id === user.id;
+    const existingLinkMatchesUser =
+        normalizedProvider === 'microsoft'
+            ? existingLinkOwnedByUser &&
+              Boolean(
+                  resolveEffectiveMicrosoftProviderAccountId(
+                      existingLink?.provider_account_id,
+                      existingLink?.user_id ?? user.id,
+                  ),
+              ) &&
+              Boolean(
+                  resolveEffectiveMicrosoftProviderAccountId(
+                      providerAccountId,
+                      linkUserId,
+                  ),
+              )
+            : existingLinkOwnedByUser;
     const existingLinkConflictsWithUser =
         Boolean(existingLink?.user_id) &&
         existingLink?.tenant === user.tenant &&
-        !existingLinkMatchesUser;
+        !existingLinkOwnedByUser;
     if (existingLinkConflictsWithUser) {
         console.warn('[oauth] account already linked to another user', {
             providerId,
@@ -1396,28 +1559,121 @@ async function ensureOAuthAccountLink(
         });
         return false;
     }
+
+    // Guard the forward direction strictly for Microsoft: never allow sign-in or
+    // auto-linking to silently overwrite a user's existing Microsoft link to a
+    // different Entra object ID. Non-Microsoft providers keep existing behavior.
+    if (
+        normalizedProvider === 'microsoft' &&
+        typeof registry.listOAuthAccountLinksForUser === 'function'
+    ) {
+        const existingUserLinks = await registry.listOAuthAccountLinksForUser(
+            user.tenant,
+            linkUserId,
+        );
+        const conflictingUserLink = existingUserLinks.find((link) => {
+            if (link.provider !== 'microsoft') {
+                return false;
+            }
+            const storedId = resolveEffectiveMicrosoftProviderAccountId(
+                link.provider_account_id,
+                link.user_id ?? linkUserId,
+            );
+            if (!storedId) {
+                return false;
+            }
+            return storedId.toLowerCase() !== providerAccountId.toLowerCase();
+        });
+        if (conflictingUserLink) {
+            console.warn('[oauth] user already linked to a different provider account', {
+                providerId,
+                providerAccountId,
+                userId: linkUserId,
+            });
+            return false;
+        }
+    }
+
     let autoLinkAuthorized = false;
     if (!linkingAuthorized && !existingLinkMatchesUser) {
-        autoLinkAuthorized = await getSSORegistry().isAutoLinkEnabledForTenant(
+        autoLinkAuthorized = await registry.isAutoLinkEnabledForTenant(
             typeof user.tenant === "string" ? user.tenant : undefined,
             (user.user_type as "internal" | "client") || "internal",
         );
     }
     if (!linkingAuthorized && !existingLinkMatchesUser && !autoLinkAuthorized) {
+        if (normalizedProvider === 'microsoft' && user.user_type === 'client') {
+            let hasVerifiedCanonicalContactLink = false;
+            if (typeof registry.hasVerifiedCanonicalEntraContactLink === 'function') {
+                try {
+                    hasVerifiedCanonicalContactLink =
+                        (await registry.hasVerifiedCanonicalEntraContactLink({
+                            tenant: user.tenant,
+                            userId: user.id,
+                            microsoftObjectId: providerAccountId,
+                            microsoftTenantId: toOptionalString(metadata.idTokenClaims?.tid),
+                        })) === true;
+                } catch (error) {
+                    console.warn('[oauth] canonical Entra contact link verification failed; failing closed', {
+                        providerId,
+                        providerAccountId,
+                        userId: user.id,
+                        tenant: user.tenant,
+                        error,
+                    });
+                    return false;
+                }
+            }
+            if (hasVerifiedCanonicalContactLink) {
+                return true;
+            }
+
+            const allowUnmappedClientContinuity =
+                await checkUnmappedMicrosoftClientPortalContinuity(
+                    registry,
+                    user.tenant,
+                    user.id,
+                    providerId,
+                    'auto_link_disabled',
+                );
+            if (allowUnmappedClientContinuity) {
+                // Option B: preserve origin/main email-match continuity for definitively
+                // unmapped, unlinked clients without writing `user_auth_accounts`.
+                return true;
+            }
+
+            console.warn('[oauth] denying unbound Microsoft client portal sign-in because client auto-linking is disabled', {
+                providerId,
+                providerAccountId,
+                userId: user.id,
+                tenant: user.tenant,
+            });
+            return false;
+        }
         // Skip linking when not authorized and auto-linking is disabled.
         return true;
     }
 
     const { linkNonceIssuedAt, linkNonceSignature, ...metadataForStorage } = metadata;
 
-    const finalMetadata = {
-        ...metadataForStorage,
+    const existingOwnershipMetadata = existingLinkMatchesUser
+        ? parseOAuthAccountMetadataRecord(existingLink?.metadata)
+        : {};
+    const mergedMetadata: Record<string, unknown> = { ...existingOwnershipMetadata };
+    for (const [key, value] of Object.entries(metadataForStorage)) {
+        if (value !== undefined) {
+            mergedMetadata[key] = value;
+        }
+    }
+
+    const finalMetadata: Record<string, unknown> = {
+        ...mergedMetadata,
         linkMode: linkingAuthorized
             ? linkMode ?? 'link'
             : autoLinkAuthorized
             ? 'auto-link'
             : linkMode ?? 'login',
-        linkNonce: linkingAuthorized ? linkNonce : undefined,
+        ...(linkingAuthorized && linkNonce !== undefined ? { linkNonce } : {}),
     };
 
     try {
@@ -1445,6 +1701,15 @@ async function ensureOAuthAccountLink(
             userId: user.id,
             error,
         });
+
+        if (
+            normalizedProvider === 'microsoft' &&
+            user.user_type === 'client' &&
+            !existingLinkMatchesUser &&
+            (autoLinkAuthorized || linkingAuthorized)
+        ) {
+            return false;
+        }
     }
 
     return true;

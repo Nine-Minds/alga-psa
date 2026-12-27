@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -178,51 +178,51 @@ export default function AllowedDownloadHostsCard() {
   ];
 
   return (
-    <Card id="mcp-allowed-download-hosts">
-      <CardHeader>
-        <CardTitle>{t('mcpServer.downloadHosts.title', { defaultValue: 'Allowed download hosts' })}</CardTitle>
-        <CardDescription>
-          {t('mcpServer.downloadHosts.intro', {
-            defaultValue:
-              'When a document is attached by URL, AlgaPSA downloads it only from the hosts listed here. This applies to every caller that attaches documents, including AI agents, API clients and the REST API. Prefer bucket-specific hosts such as acme-uploads.s3.us-east-1.amazonaws.com over broad ones.',
+    // Above the tables: at the right, the five columns of the custom hosts lose "Remove" in most languages.
+    <SettingsSection
+      wide
+      id="mcp-allowed-download-hosts"
+      title={t('mcpServer.downloadHosts.title', { defaultValue: 'Allowed download hosts' })}
+      description={t('mcpServer.downloadHosts.intro', {
+        defaultValue:
+          'When a document is attached by URL, AlgaPSA downloads it only from the hosts listed here. This applies to every caller that attaches documents, including AI agents, API clients and the REST API. Prefer bucket-specific hosts such as acme-uploads.s3.us-east-1.amazonaws.com over broad ones.',
+      })}
+    >
+      {error && (
+        <div id="download-hosts-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]">
+          {error}
+        </div>
+      )}
+      {!canManage && settings && (
+        <p className="text-sm text-[rgb(var(--color-text-500))]">
+          {t('mcpServer.downloadHosts.readOnly', {
+            defaultValue: 'You can view this list. Changing it needs the "Manage download hosts" permission.',
           })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error && (
-          <div id="download-hosts-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]">
-            {error}
-          </div>
-        )}
-        {!canManage && settings && (
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('mcpServer.downloadHosts.readOnly', {
-              defaultValue: 'You can view this list. Changing it needs the "Manage download hosts" permission.',
-            })}
-          </p>
-        )}
-        {loading && !settings ? (
-          <p className="text-sm text-[rgb(var(--color-text-500))]">{t('mcpServer.loading', { defaultValue: 'Loading…' })}</p>
-        ) : (
-          settings && (
-            <>
-              <DataTable id="download-hosts-builtin-table" data={settings.builtin} columns={builtinColumns} pagination={false} />
-              {settings.custom.length > 0 ? (
-                <DataTable id="download-hosts-custom-table" data={settings.custom} columns={customColumns} pagination={false} />
-              ) : (
-                <p className="text-sm text-[rgb(var(--color-text-500))]">
-                  {t('mcpServer.downloadHosts.empty', { defaultValue: 'No custom hosts yet.' })}
-                </p>
-              )}
-            </>
-          )
-        )}
-        {canManage && (
+        </p>
+      )}
+      {loading && !settings ? (
+        <p className="text-sm text-[rgb(var(--color-text-500))]">{t('mcpServer.loading', { defaultValue: 'Loading…' })}</p>
+      ) : (
+        settings && (
+          <>
+            <DataTable id="download-hosts-builtin-table" data={settings.builtin} columns={builtinColumns} pagination={false} />
+            {settings.custom.length > 0 ? (
+              <DataTable id="download-hosts-custom-table" data={settings.custom} columns={customColumns} pagination={false} />
+            ) : (
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('mcpServer.downloadHosts.empty', { defaultValue: 'No custom hosts yet.' })}
+              </p>
+            )}
+          </>
+        )
+      )}
+      {canManage && (
+        <SettingsRow>
           <Button id="download-hosts-add" variant="outline" onClick={() => setAddOpen(true)} disabled={busy}>
             {t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
           </Button>
-        )}
-      </CardContent>
+        </SettingsRow>
+      )}
 
       <Dialog
         id="download-hosts-add-dialog"
@@ -283,6 +283,6 @@ export default function AllowedDownloadHostsCard() {
         })}
         confirmLabel={t('mcpServer.downloadHosts.remove', { defaultValue: 'Remove' })}
       />
-    </Card>
+    </SettingsSection>
   );
 }

@@ -332,6 +332,8 @@ describe("Contract simulator – migrated-schema integration", () => {
         effective_date: "2025-07-01T00:00:00Z",
         end_date: null,
         custom_rate: 12_500,
+        // A stored whole-contract schedule keeps that scope in the scenario.
+        contract_line_key: null,
       },
     ]);
     expect(scenario.available_services).toEqual(
@@ -587,10 +589,22 @@ describe("Contract simulator – migrated-schema integration", () => {
     const productLine = scenario.lines.find(
       (line) => line.key === fixture.lines.product,
     );
-    if (!emptyLine || !productLine)
+    const clientCadenceLine = scenario.lines.find(
+      (line) => line.key === fixture.lines.fixed,
+    );
+    if (!emptyLine || !productLine || !clientCadenceLine)
       throw new Error("Fixture lines are missing");
+    // Only a line on the contract's own schedule is scheduled BY its frequency,
+    // so that is where an unschedulable frequency has to be reported instead of
+    // being billed monthly behind the user's back.
+    emptyLine.cadence_owner = "contract";
     emptyLine.billing_frequency = "fortnightly";
     emptyLine.services = [];
+    // A line that invoices on the CLIENT's billing schedule is simulated on the
+    // client's cycle, exactly as the engine bills it, so its stored frequency is
+    // not a cadence the projection has to model and earns no diagnostic.
+    clientCadenceLine.cadence_owner = "client";
+    clientCadenceLine.billing_frequency = "quarterly";
     for (const service of productLine.services) {
       service.custom_rate = null;
       service.default_rate = null;
@@ -610,6 +624,13 @@ describe("Contract simulator – migrated-schema integration", () => {
         expect.stringContaining("has no USD product price"),
       ]),
     );
+    // The quarterly client-cadence line is not among them: it bills once per
+    // client billing period, which the projection models exactly.
+    expect(
+      result.diagnostics.filter((diagnostic) =>
+        diagnostic.message.includes("projection cannot model"),
+      ),
+    ).toEqual([expect.objectContaining({ line_key: emptyLine.key })]);
   });
 
   it("leaves billing, contract, tax, numbering, and event-related tables byte-for-byte unchanged", async () => {

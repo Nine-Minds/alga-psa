@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
-import '@blocknote/core/fonts/inter.css';
 import './blocknote-styles.css';
 import {
   BlockNoteSchema,

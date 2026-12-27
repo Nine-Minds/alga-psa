@@ -54,6 +54,12 @@ export const TICKET_ACTIVITY_EVENT = {
   DUPLICATED_TO: 'TICKET_DUPLICATED_TO',
   /** Written on the new ticket created from a ticket template. */
   CREATED_FROM_TEMPLATE: 'TICKET_CREATED_FROM_TEMPLATE',
+  /**
+   * An automated create whose configured board-owned field did not fit the board (R6/D7): the
+   * ticket was saved with the board's value instead of being refused, and this row says what was
+   * configured and what was used.
+   */
+  BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
 } as const;
 
 export type TicketActivityEvent =

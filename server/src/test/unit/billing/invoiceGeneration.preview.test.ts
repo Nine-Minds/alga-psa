@@ -193,6 +193,8 @@ function createQueryBuilder(rows: Row[], raw: (sql: string) => string, tableName
     // The ticket→project resolver is joined as raw SQL (alga-2026-0002622).
     joinRaw: vi.fn(() => builder),
     orderBy: vi.fn(() => builder),
+    // fetchTenantParty orders tenant locations billing-address-first.
+    orderByRaw: vi.fn(() => builder),
     insert: vi.fn((row: Record<string, any>) => {
       insertedRows.push({ table: tableName, row });
       return { returning: async () => [{ ...row, invoice_id: 'created-invoice-1' }] };
@@ -478,6 +480,9 @@ vi.mock('../../../../../packages/billing/src/services/pdfGenerationService', () 
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
   shouldUseTaxDelegation: vi.fn(async () => false),
+}));
+vi.mock('../../../../../packages/billing/src/lib/billing/resolveEffectiveTaxSource', () => ({
+  resolveEffectiveTaxSourceForClientInternal: vi.fn(async () => ({ taxSource: 'internal', isOverride: false })),
 }));
 
 const {

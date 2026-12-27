@@ -15,8 +15,10 @@ import {
   removeClientFromRecurringTicketDefinition,
   setRecurringTicketClientActive,
 } from '../../actions/recurringTicketActions';
+import type { RecurringAssetRule } from '../../lib/recurring/definitionInput';
 import type { RecurringDefinitionClientRecord } from '../../lib/recurring/types';
 import { AddRecurringClientsDialog } from './AddRecurringClientsDialog';
+import { AssetRuleMatchesPreview } from './AssetRuleMatchesPreview';
 import { RecurringClientOverridesDialog } from './RecurringClientOverridesDialog';
 import { useRecurringTicketsCrossFeature } from './RecurringTicketsFeatureContext';
 import { formatInstant, overriddenGroups, recurringErrorMessage } from './recurringUi';
@@ -26,6 +28,8 @@ export interface RecurringClientsSectionProps {
   clients: RecurringDefinitionClientRecord[];
   nextDueAt: string | null;
   timeZone: string;
+  /** The saved schedule's asset rule, previewed per client; null when it links only fixed lists. */
+  assetRule: RecurringAssetRule | null;
   /** Archived definitions are read-only. */
   readOnly: boolean;
   onChanged: () => void;
@@ -33,7 +37,7 @@ export interface RecurringClientsSectionProps {
 
 /** The clients of a recurring ticket: per-client overrides, active toggle, add and remove. */
 export function RecurringClientsSection({
-  definitionId, clients, nextDueAt, timeZone, readOnly, onChanged,
+  definitionId, clients, nextDueAt, timeZone, assetRule, readOnly, onChanged,
 }: RecurringClientsSectionProps) {
   const { t, i18n } = useTranslation('features/tickets');
   // Without an asset picker (AlgaDesk has no assets) the Assets column would be a meaningless 0.
@@ -161,6 +165,25 @@ export function RecurringClientsSection({
         </p>
       ) : (
         <DataTable id="recurring-clients-table" data={clients} columns={columns} pagination={false} />
+      )}
+
+      {showAssets && assetRule !== null && clients.length > 0 && (
+        <div id="recurring-clients-asset-rule" className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          <p className="text-sm font-medium">{t('recurring.assetRule.preview.heading', 'Devices the asset rule matches now')}</p>
+          <p className="text-xs text-[rgb(var(--color-text-500))]">
+            {t('recurring.assetRule.preview.note', 'Worked out again for each client when its ticket is created, so what is linked then can differ. You only see devices you may read.')}
+          </p>
+          {clients.map((client) => (
+            <div key={client.definition_client_id} className="text-sm">
+              <span className="font-medium">{client.client_name}</span>
+              <AssetRuleMatchesPreview
+                id={`recurring-asset-rule-preview-${client.definition_client_id}`}
+                clientId={client.client_id}
+                rule={assetRule}
+              />
+            </div>
+          ))}
+        </div>
       )}
 
       <AddRecurringClientsDialog

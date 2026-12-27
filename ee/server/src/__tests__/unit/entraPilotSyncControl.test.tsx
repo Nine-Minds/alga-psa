@@ -220,4 +220,76 @@ describe('PilotSyncControl', () => {
     fireEvent.click(document.getElementById('entra-pilot-create-and-sync') as HTMLButtonElement);
     await waitFor(() => expect(startEntraSyncMock).toHaveBeenCalledWith({ scope: 'all-tenants' }));
   });
+
+  it('supports multiple sibling client mappings sharing one managed directory without select collisions', async () => {
+    getEntraConfirmedMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: [
+          mapping({
+            mappingId: 'map-alpha',
+            managedTenantId: 'managed-shared',
+            entraTenantId: '11111111-1111-4111-8111-111111111111',
+            clientId: 'client-alpha',
+            clientName: 'Alpha Co',
+            displayName: 'Shared Holding Corp',
+            primaryDomain: 'holding.test',
+          }),
+          mapping({
+            mappingId: 'map-beta',
+            managedTenantId: 'managed-shared',
+            entraTenantId: '11111111-1111-4111-8111-111111111111',
+            clientId: 'client-beta',
+            clientName: 'Beta LLC',
+            displayName: 'Shared Holding Corp',
+            primaryDomain: 'holding.test',
+          }),
+        ],
+      },
+    });
+    runEntraPreflightMock.mockResolvedValue({
+      success: true,
+      data: {
+        runId: 'preflight-shared',
+        managedTenantId: 'managed-shared',
+        clientId: 'client-beta',
+        checkedAt: '2026-12-24T00:00:00.000Z',
+        totalIdentities: 1,
+        excludedByReason: {},
+        unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
+        warnings: [],
+        counters: { created: 1, linked: 0, updated: 0, ambiguous: 0, inactivated: 0 },
+        buckets: [{ bucket: 'create', count: 1, samples: [] }],
+      },
+    });
+
+    const { container } = render(<PilotSyncControl />);
+    await screen.findByText('Alpha Co');
+    await screen.findByText('Beta LLC');
+
+    const select = document.getElementById('entra-pilot-client') as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((option) => option.value);
+    expect(new Set(optionValues).size).toBe(2);
+
+    // Select the second sibling sharing the same managedTenantId
+    fireEvent.change(select, { target: { value: 'map-beta' } });
+    expect(document.getElementById('entra-pilot-selected-context')?.textContent).toContain('holding.test');
+    expect(container.textContent).not.toContain('11111111-1111-4111-8111-111111111111');
+
+    fireEvent.click(document.getElementById('entra-pilot-preflight') as HTMLButtonElement);
+    await waitFor(() => expect(runEntraPreflightMock).toHaveBeenCalledTimes(1));
+    expect(runEntraPreflightMock).toHaveBeenCalledWith({
+      managedTenantId: 'managed-shared',
+      clientId: 'client-beta',
+    });
+
+    fireEvent.click(document.getElementById('entra-pilot-sync') as HTMLButtonElement);
+    await waitFor(() => expect(startEntraSyncMock).toHaveBeenCalledTimes(1));
+    expect(startEntraSyncMock).toHaveBeenCalledWith({
+      scope: 'single-client',
+      clientId: 'client-beta',
+      managedTenantId: 'managed-shared',
+      mappingId: 'map-beta',
+    });
+  });
 });

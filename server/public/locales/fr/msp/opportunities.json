@@ -3,9 +3,7 @@
     "back": "Retour",
     "cancel": "Annuler",
     "delete": "Supprimer",
-    "edit": "Modifier",
-    "save": "Enregistrer",
-    "saveChanges": "Enregistrer les modifications"
+    "edit": "Modifier"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Joindre un document",
-      "backToList": "Retour aux opportunités",
       "confidence": "Votre confiance",
       "confidenceNote": "La confiance appartient au responsable. La phase découle des preuves. Les deux sont affichées côte à côte, jamais fusionnées.",
       "createQuote": "Créer un devis",
@@ -421,7 +418,7 @@
       "assetAging": "{{clientName}} actualisation de l'élément",
       "inboundLead": "{{clientName}} opportunité entrante",
       "renewal": "Renouvellement de {{contractName}}",
-      "tmConversion": "{{clientName}} Conversion de l'accord T&M",
+      "tmConversion": "{{clientName}} conversion de l'accord T&M",
       "whitespace": "{{clientName}} : opportunité {{serviceName}}"
     },
     "suggestions": {
@@ -471,7 +468,8 @@
       "whitespaceSuggestionCreated": "Suggestion prête à être examinée",
       "whitespaceSuggestionDismissed": "Cette suggestion a été précédemment rejetée",
       "whitespaceSuggestionKnown": "Cette suggestion est déjà connue",
-      "won": "Gagné"
+      "won": "Gagné",
+      "evidenceSaved": "Preuves enregistrées"
     },
     "type": {
       "expansion": "Extension",
@@ -569,14 +567,40 @@
     },
     "declare": {
       "title": "Passer à {{stage}}",
-      "sourceLabel": "Source justificative",
-      "noSource": "Aucune source",
-      "sourceHelp": "Facultatif. Citez une interaction ou un document de cette opportunité. Joignez d'abord le document à l'opportunité s'il n'apparaît pas.",
+      "sourceHelp": "Facultatif. Citez des interactions ou des documents de cette affaire. Rattachez d'abord un document à l'affaire s'il n'apparaît pas.",
       "submit": "Déclarer",
       "source": "Source",
       "sourceRemoved": "Source supprimée",
       "interactionFallback": "Interaction",
-      "documentFallback": "Document"
+      "documentFallback": "Document",
+      "editTitle": "Preuves pour {{stage}}",
+      "noteLabel": "Note",
+      "notePlaceholder": "Qu'est-ce qui montre que l'affaire en est à cette étape ?",
+      "sourcesLabel": "Sources justificatives",
+      "groupInteractions": "Interactions",
+      "groupDocuments": "Documents",
+      "removeSource": "Retirer la source",
+      "sourcesLoading": "Chargement des sources…",
+      "addSource": "Ajouter une source",
+      "noSourcesAvailable": "Aucune autre interaction ni aucun autre document sur cette affaire",
+      "editEvidence": "Modifier les preuves",
+      "addEvidence": "Ajouter une preuve"
+    }
+  },
+  "reports": {
+    "title": "Pipeline commercial",
+    "csv": {
+      "currency": "Devise",
+      "stage": "Étape",
+      "byStage": "Par étape",
+      "openCount": "Affaires ouvertes",
+      "openMrr": "MRR ouvert",
+      "openOneTime": "Montant ponctuel ouvert",
+      "weightedMrr": "MRR pondéré",
+      "weightedOneTime": "Montant ponctuel pondéré",
+      "closing30dCount": "Clôtures sous 30 jours",
+      "wonQuarterCount": "Gagnées ce trimestre",
+      "wonQuarterMrr": "MRR gagné ce trimestre"
     }
   }
 }

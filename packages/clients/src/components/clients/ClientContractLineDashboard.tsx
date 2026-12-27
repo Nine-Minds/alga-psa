@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Text } from '@radix-ui/themes';
 import { SectionLoadError } from './SectionLoadError';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { DataTable } from '@alga-psa/ui/components/DataTable'; // Import DataTable
@@ -20,7 +19,7 @@ import {
 } from '@alga-psa/reporting/actions'; // Import actions and types
 import ChartSkeleton from '@alga-psa/ui/components/skeletons/ChartSkeleton';
 import { BucketUsageChart } from '@alga-psa/ui/components';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -59,6 +58,8 @@ const PolarAngleAxis = dynamic<PolarAngleAxisProps>(
 );
 // Removed Progress import
 
+const HOURS_FORMAT: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 interface ClientContractLineDashboardProps {
   clientId: string;
 }
@@ -71,14 +72,25 @@ interface CustomBucketTooltipProps {
 
 // Custom Tooltip Component for Bucket Chart
 const CustomBucketTooltip = ({ active, payload, label }: CustomBucketTooltipProps) => {
+  const { t } = useTranslation('msp/clients');
+  const { formatNumber } = useFormatters();
   if (active && payload && payload.length) {
     const data = payload[0].payload; // Access the full data point for the hovered bar
     return (
-      <div className="bg-white p-2 border border-gray-300 rounded shadow-md text-sm">
+      <div className="bg-[rgb(var(--color-card))] p-2 border border-[rgb(var(--color-border-300))] rounded shadow-md text-sm">
         <p className="font-medium">{label}</p> {/* display_label */}
-        <p className="text-primary-600">{`Used: ${(data.minutes_used / 60).toFixed(2)} hours`}</p>
-        <p className="text-gray-600">{`Remaining: ${(data.remaining_minutes / 60).toFixed(2)} hours`}</p>
-        <p className="text-gray-600">{`Total: ${(data.total_minutes / 60).toFixed(2)} hours`}</p>
+        <p className="text-primary-600">{t('clientContractLineDashboard.bucketTooltip.used', {
+          hours: formatNumber(data.minutes_used / 60, HOURS_FORMAT),
+          defaultValue: 'Used: {{hours}} hours',
+        })}</p>
+        <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.remaining', {
+          hours: formatNumber(data.remaining_minutes / 60, HOURS_FORMAT),
+          defaultValue: 'Remaining: {{hours}} hours',
+        })}</p>
+        <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.total', {
+          hours: formatNumber(data.total_minutes / 60, HOURS_FORMAT),
+          defaultValue: 'Total: {{hours}} hours',
+        })}</p>
       </div>
     );
   }
@@ -91,6 +103,8 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
   const { renderClientBillingProfileSpend, renderClientUnresolvedChargeReview } = useClientCrossFeature();
  const { money } = useCurrencyFormat();
  const { t } = useTranslation('msp/clients');
+ const { formatNumber } = useFormatters();
+ const { t: billingT } = useTranslation('features/billing');
  const notAvailable = t('common.states.na', { defaultValue: 'N/A' });
 
  // Order is admission priority at narrow widths (computeColumnFit): Status —
@@ -135,7 +149,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    dataIndex: 'balance_due',
    width: '130px',
    render: (value: number | null, record: RecentInvoice) => (
-     <div className={`text-right ${value ? 'font-semibold text-gray-900' : 'text-gray-400'}`}>
+     <div className={`text-right ${value ? 'font-semibold text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}>
        {value == null ? '—' : money(value, record.currency_code || undefined)}
      </div>
    ),
@@ -152,7 +166,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    title: t('clientContractLineDashboard.totalDurationHours', { defaultValue: 'Hours' }),
    dataIndex: 'total_duration',
    render: (value: number) => {
-     const hours = (value / 60).toFixed(2);
+     const hours = formatNumber(value / 60, HOURS_FORMAT);
      return <div className="text-right">{hours}</div>;
    },
 },
@@ -394,7 +408,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
               onItemsPerPageChange={handleInvoicesPageSizeChange}
             />
           ) : (
-            <Text>{t('clientContractLineDashboard.noInvoices', { defaultValue: 'No recent invoices found.' })}</Text>
+            <span>{t('clientContractLineDashboard.noInvoices', { defaultValue: 'No recent invoices found.' })}</span>
           )}
         </CardContent>
       </Card>
@@ -424,7 +438,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
              onItemsPerPageChange={handleHoursPageSizeChange}
            />
          ) : (
-           <Text>{t('clientContractLineDashboard.noHours', { defaultValue: 'No hours logged in the last 30 days.' })}</Text>
+           <span>{t('clientContractLineDashboard.noHours', { defaultValue: 'No hours logged in the last 30 days.' })}</span>
          )}
         </CardContent>
       </Card>
@@ -448,9 +462,13 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {bucketData.map((bucket) => (
               <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-4 border rounded-lg">
-                <span className="text-sm font-medium text-gray-700 mb-2 h-10 flex items-center justify-center">{bucket.display_label}</span>
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2 h-10 flex items-center justify-center">
+                  {bucket.display_label || [bucket.contract_line_name, bucket.covers_all_services
+                    ? billingT('bucket.allServices', { defaultValue: 'All services' })
+                    : billingT('bucket.pool', { defaultValue: 'Bucket pool' })].filter(Boolean).join(' - ')}
+                </span>
                 <div className="w-24 h-24 mb-2"> {/* Container for the chart */}
-                   <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage Chart' })} showLegend={false} />}>
+                   <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage chart' })} showLegend={false} />}>
                      <ResponsiveContainer width="100%" height="100%">
                        <RadialBarChart
                          cx="50%"
@@ -484,18 +502,18 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                      </ResponsiveContainer>
                    </Suspense>
                  </div>
-                 <span className="text-xs text-gray-500">
+                 <span className="text-xs text-[rgb(var(--color-text-500))]">
                    {t('clientContractLineDashboard.hoursUsedSummary', {
                      defaultValue: '{{used}} / {{total}} hours used',
-                     used: (bucket.minutes_used / 60).toFixed(2),
-                     total: ((bucket.total_minutes + bucket.rolled_over_minutes) / 60).toFixed(2)
+                     used: formatNumber(bucket.minutes_used / 60, HOURS_FORMAT),
+                     total: formatNumber((bucket.total_minutes + bucket.rolled_over_minutes) / 60, HOURS_FORMAT)
                    })}
                  </span>
                </div>
              ))}
            </div>
          ) : (
-           <Text>{t('clientContractLineDashboard.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</Text>
+           <span>{t('clientContractLineDashboard.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</span>
          )}
         </CardContent>
       </Card>
@@ -525,7 +543,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
              onItemsPerPageChange={handleUsagePageSizeChange}
            />
          ) : (
-           <Text>{t('clientContractLineDashboard.noUsage', { defaultValue: 'No usage data in the last 30 days.' })}</Text>
+           <span>{t('clientContractLineDashboard.noUsage', { defaultValue: 'No usage data in the last 30 days.' })}</span>
          )}
        </CardContent>
       </Card>

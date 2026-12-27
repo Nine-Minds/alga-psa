@@ -266,7 +266,7 @@ export function SequenceDialog({
             onClick={() => void submit()}
             disabled={!valid || saving}
           >
-            {sequence ? t('marketing.dialogs.save', 'Save') : t('marketing.dialogs.create', 'Create')}
+            {sequence ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
         </div>
       </div>

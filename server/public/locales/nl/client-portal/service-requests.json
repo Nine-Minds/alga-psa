@@ -28,7 +28,15 @@
       "minDate": "Kies {{minDate}} of later.",
       "maxDate": "Kies {{maxDate}} of eerder.",
       "minSelected": "Kies er ten minste {{minSelected}}.",
-      "maxSelected": "Kies er hoogstens {{maxSelected}}."
+      "maxSelected": "Kies er hoogstens {{maxSelected}}.",
+      "equipment": "Dit item kan niet meer worden aangevraagd."
+    },
+    "unsupportedField": "Deze vraag is niet beschikbaar.",
+    "equipment": {
+      "none": "Er is niets beschikbaar om aan te vragen.",
+      "available": "Beschikbaar",
+      "unavailable": "Niet beschikbaar",
+      "availableCount": "{{quantity}} beschikbaar"
     }
   },
   "myRequests": {
@@ -47,12 +55,12 @@
     "statuses": {
       "pending": "In behandeling",
       "succeeded": "Geslaagd",
-      "failed": "Mislukt"
+      "failed": "Mislukt",
+      "cancelled": "Geannuleerd"
     },
     "noTicket": "Geen ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Terug naar Mijn aanvragen",
     "statusSection": "Status",
     "submittedAt": "Ingediend: {{date}}",
     "submittedAnswersTitle": "Ingediende antwoorden",
@@ -66,9 +74,11 @@
     "historyOperations": {
       "service_request_submission_created": "Verzoek ingediend",
       "service_request_submission_execution_succeeded": "Verwerking voltooid",
-      "service_request_submission_execution_failed": "Verwerking mislukt"
+      "service_request_submission_execution_failed": "Verwerking mislukt",
+      "service_request_submission_cancelled": "Verzoek geannuleerd"
     },
-    "unnamedAttachment": "Bijlage"
+    "unnamedAttachment": "Bijlage",
+    "lookupUnavailable": "(niet meer beschikbaar)"
   },
   "recent": {
     "title": "Uw recente verzoeken",

@@ -328,6 +328,9 @@ describe('auto-close engine', () => {
     expect(closedEvents.length).toBe(1);
     expect(closedEvents[0][0].ctx.actor.actorType).toBe('SYSTEM');
     expect(closedEvents[0][0].payload.closedByUserId).toBeUndefined();
+    // The close email is the only message that note gets, so the event names it: its files and
+    // images travel with this close, and no earlier resolution's do.
+    expect(closedEvents[0][0].payload.closingCommentIds).toEqual([comment.comment_id]);
 
     const bypassAudit = await scopedDbFor(fixture.tenantId).table('ticket_audit_logs')
       .where({ ticket_id: ticketId, event_type: 'TICKET_CLOSE_RULES_BYPASSED' })

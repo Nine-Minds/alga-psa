@@ -68,6 +68,16 @@ export function normalizeBillingCycle(
   }
 }
 
+/** Client cadence also supports week-based periods; contract cadence does not. */
+export function normalizeClientBillingCycle(
+  frequency: string | null | undefined,
+): SimulatorBillingCycle | 'weekly' | 'bi-weekly' {
+  const normalized = (frequency ?? '').trim().toLowerCase();
+  return normalized === 'weekly' || normalized === 'bi-weekly'
+    ? normalized
+    : normalizeBillingCycle(normalized);
+}
+
 export function isSupportedBillingFrequency(
   frequency: string | null | undefined,
 ): boolean {
@@ -260,7 +270,7 @@ export function generateLineServicePeriods(
   // A client-owned stream follows the CLIENT's cycle (as the production
   // regeneration does), not the line's frequency.
   const streamCycle =
-    cadenceOwner === 'client' ? normalizeBillingCycle(invoiceSchedule.billing_cycle) : lineCycle;
+    cadenceOwner === 'client' ? normalizeClientBillingCycle(invoiceSchedule.billing_cycle) : lineCycle;
   const asOf = toUtcMidnight(horizon.start_date);
   const anchorDate = toUtcMidnight(contractStartDate ?? horizon.start_date);
 
@@ -272,8 +282,10 @@ export function generateLineServicePeriods(
     toPlainDate(finalInvoiceEnd),
     { largestUnit: 'days' },
   ).days;
-  const targetHorizonDays =
-    invoiceHorizonDays + monthsPerCycle(streamCycle) * 31 + 60;
+  const extraPeriodDays = streamCycle === 'weekly' ? 7
+    : streamCycle === 'bi-weekly' ? 14
+    : monthsPerCycle(streamCycle) * 31;
+  const targetHorizonDays = invoiceHorizonDays + extraPeriodDays + 60;
 
   return contractLineRecurringStreams(line, line.prepaid_block).map(
     ({ stream, family, duePosition }) => {

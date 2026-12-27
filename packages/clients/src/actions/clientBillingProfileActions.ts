@@ -1,7 +1,8 @@
 'use server'
 
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import {
   ensureClientDefaultBillingProfile,
@@ -11,14 +12,13 @@ import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
 } from '@alga-psa/shared/billingClients/billingProfileSettings';
-import { resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { removeInvoiceCopyRecipientsForProfile } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { listPaymentMethods } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import {
-  isPaymentTerms,
   isPreferredPaymentMethod,
-  normalizePaymentTerms,
   normalizePreferredPaymentMethod,
-  type PaymentTerms,
   type PreferredPaymentMethod,
 } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
@@ -163,6 +163,14 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: input.clientId, billing_profile_id: input.billingProfileId }).first();
   if (!profile) throw new Error('Billing profile not found');
   if (!input.enabled) return await disableBillingProfileAutopay(tenant, input.billingProfileId, 'msp_request', user.user_id);
+  // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
+  const activeAlgaPay = await algapayTables(knex, tenant)
+    .billingProfileAuthorizations()
+    .where({ billing_profile_id: input.billingProfileId, consent_status: 'active' })
+    .first('billing_profile_id');
+  if (activeAlgaPay) {
+    throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
+  }
   if (!input.paymentMethodId) throw new Error('Select a chargeable card');
   if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
   const requestHeaders = await headers();
@@ -398,6 +406,7 @@ export const deleteClientBillingProfile = withAuth(async (
         );
       }
 
+      await removeInvoiceCopyRecipientsForProfile(trx, tenant, input.billingProfileId);
       await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId })
@@ -584,6 +593,8 @@ export interface ClientBillingProfileSettingsInput {
   payment_terms?: string | null;
   /** One of PREFERRED_PAYMENT_METHODS; null inherits the client's method. */
   preferred_payment_method?: string | null;
+  /** True: invoices on this profile carry no copies, not even the client's list. */
+  no_invoice_copies?: boolean;
 }
 
 const SETTINGS_FIELDS: Array<keyof ClientBillingProfileSettingsInput> = [
@@ -602,14 +613,16 @@ const SETTINGS_FIELDS: Array<keyof ClientBillingProfileSettingsInput> = [
   'billing_cycle',
   'payment_terms',
   'preferred_payment_method',
+  'no_invoice_copies',
 ];
 
 /** The client-level values a profile falls back to for its select fields. */
 export interface ClientBillingProfileInheritedValues {
-  paymentTerms: PaymentTerms | null;
+  paymentTerms: string | null;
   preferredPaymentMethod: PreferredPaymentMethod | null;
   /** What an unset client resolves to: the tenant default, else Net 30. */
-  tenantDefaultPaymentTerms: PaymentTerms;
+  tenantDefaultPaymentTerms: string;
+  terms?: PaymentTerm[];
 }
 
 /**
@@ -621,7 +634,7 @@ export interface ClientBillingProfileInheritedValues {
 export const getTenantDefaultPaymentTerms = withAuth(async (
   user,
   { tenant },
-): Promise<PaymentTerms | ClientBillingProfileActionError> => {
+): Promise<string | ClientBillingProfileActionError> => {
   try {
     await assertCanRead(user);
     const { knex } = await createTenantKnex();
@@ -632,6 +645,12 @@ export const getTenantDefaultPaymentTerms = withAuth(async (
     if (expected) return expected;
     throw error;
   }
+});
+
+export const getClientPaymentTerms = withAuth(async (user, { tenant }) => {
+  await assertCanRead(user);
+  const { knex } = await createTenantKnex();
+  return listPaymentTerms(knex, tenant, true);
 });
 
 /** The profile's stored settings alongside the values actually in force. */
@@ -675,7 +694,8 @@ export const getClientBillingProfileSettings = withAuth(async (
         // What "inherit" would resolve to, even while the profile overrides it,
         // so the inherit option can name the value it falls back to.
         clientValues: {
-          paymentTerms: normalizePaymentTerms(client?.payment_terms),
+          terms: await listPaymentTerms(trx, tenant, true),
+          paymentTerms: (await findPaymentTerm(trx, tenant, client?.payment_terms))?.id ?? null,
           preferredPaymentMethod: normalizePreferredPaymentMethod(client?.preferred_payment_method),
           tenantDefaultPaymentTerms: await resolveTenantDefaultPaymentTerms(trx, tenant),
         },
@@ -705,7 +725,7 @@ export const updateClientBillingProfileSettings = withAuth(async (
       const profile = await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId, client_id: input.clientId })
-        .first('billing_profile_id');
+        .first('billing_profile_id', 'payment_terms');
       if (!profile) {
         return actionError('That billing profile does not belong to this client.', 'msp/clients:errors.billingProfile.notThisClient');
       }
@@ -725,7 +745,11 @@ export const updateClientBillingProfileSettings = withAuth(async (
       // Both drive billing behaviour (due date, whether an invoice offers
       // online payment), so only known keys are accepted. Null still clears
       // the field back to inheriting.
-      if (update.payment_terms != null && !isPaymentTerms(update.payment_terms)) {
+      try {
+        await assertPaymentTermAssignment(trx, tenant, update.payment_terms, profile.payment_terms);
+        if (update.payment_terms === '') update.payment_terms = null;
+      } catch (error) {
+        if (!(error instanceof InvalidPaymentTermError)) throw error;
         return actionError(
           'Choose one of the listed payment terms.',
           'msp/clients:errors.billingProfile.invalidPaymentTerms',
@@ -744,6 +768,9 @@ export const updateClientBillingProfileSettings = withAuth(async (
       // bills_separately is the phase-2 gate and is never nullable.
       if ('bills_separately' in update) {
         update.bills_separately = Boolean(update.bills_separately);
+      }
+      if ('no_invoice_copies' in update) {
+        update.no_invoice_copies = Boolean(update.no_invoice_copies);
       }
 
       update.updated_by = user.user_id;

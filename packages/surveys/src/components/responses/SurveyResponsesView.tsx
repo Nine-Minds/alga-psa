@@ -12,6 +12,11 @@ import type { SurveyFilterOptions } from '@alga-psa/surveys/actions/survey-actio
 import type { SurveyResponsePage, SurveyDashboardFilters } from '@alga-psa/types';
 import { getSurveyResponsesPage } from '@alga-psa/surveys/actions/survey-actions/surveyAnalyticsActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 
 type SurveyResponsesViewProps = {
   filterOptions: SurveyFilterOptions;
@@ -72,6 +77,11 @@ export default function SurveyResponsesView({ filterOptions, initialPage }: Surv
           pageSize,
         })
           .then((result) => {
+            // The report catalog answers a refusal as a payload; it carries its own localised sentence.
+            if (isActionMessageError(result) || isActionPermissionError(result)) {
+              setErrorMessage(getErrorMessage(result));
+              return;
+            }
             setData(result);
             setErrorMessage(null);
           })
@@ -120,7 +130,7 @@ export default function SurveyResponsesView({ filterOptions, initialPage }: Surv
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold">
-            {t('responses.page.filterTitle', { defaultValue: 'Filter Responses' })}
+            {t('responses.page.filterTitle', { defaultValue: 'Filter responses' })}
           </CardTitle>
         </CardHeader>
         <CardContent>

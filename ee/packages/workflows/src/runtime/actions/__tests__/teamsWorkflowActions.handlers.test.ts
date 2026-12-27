@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../teamsWorkflowRuntimeSupport', async (importOriginal) => {
   const original = await importOriginal<typeof import('../teamsWorkflowRuntimeSupport')>();
@@ -29,6 +29,17 @@ type KnexFixture = {
   microsoftAccountId?: string | null;
   personalReference?: { conversation_id: string; service_url: string } | null;
   anyServiceUrl?: string | null;
+};
+
+// The context requireTeamsIntegration builds from the buildKnex fixture rows.
+const TEAMS_INTEGRATION_CONTEXT = {
+  appId: 'app-guid',
+  baseUrl: 'https://psa.example.com',
+  profile: {
+    clientId: 'client-1',
+    tenantAuthority: 'authority-1',
+    clientSecretRef: 'teams_profile_secret'
+  }
 };
 
 const buildKnex = (fixture: KnexFixture = {}): any => {
@@ -101,7 +112,6 @@ const buildKnex = (fixture: KnexFixture = {}): any => {
 };
 
 const loadActionById = async (actionId: string) => {
-  vi.resetModules();
   const { registerTeamsWorkflowActionsV2 } = await import('../registerTeamsWorkflowActions');
   const { getActionRegistryV2 } = await import(
     '../../../../../../../shared/workflow/runtime/registries/actionRegistry'
@@ -121,6 +131,15 @@ const getSupportMocks = async () => {
     createChannelConversation: vi.mocked(supportModule.createChannelConversation)
   };
 };
+
+// Cold transforms of the workflow/DB/secret dependencies can exceed the
+// handler's 10s budget on busy CI workers. Load them as bounded setup while
+// preserving fresh module state per test and the existing handler timeout.
+beforeEach(async () => {
+  vi.resetModules();
+  await import('../registerTeamsWorkflowActions');
+  await import('../teamsWorkflowRuntimeSupport');
+}, 30_000);
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -172,7 +191,11 @@ describe('Teams workflow action handlers (T011)', () => {
       { user_id: USER_ID, message: 'Ticket #42 escalated' },
       { ...baseCtx, tenantId: 'tenant-1', knex: buildKnex() } as any
     );
+    // The send carries the tenant and the resolved integration context so bot
+    // credentials can come from the tenant's Microsoft profile.
     expect(mocks.sendConversationMessage).toHaveBeenCalledWith({
+      tenantId: 'tenant-1',
+      context: TEAMS_INTEGRATION_CONTEXT,
       serviceUrl: 'https://smba.trafficmanager.net/amer/',
       conversationId: 'conv-1',
       text: 'Ticket #42 escalated'
@@ -204,6 +227,8 @@ describe('Teams workflow action handlers (T011)', () => {
       { ...baseCtx, tenantId: 'tenant-1', knex: buildKnex() } as any
     );
     expect(mocks.createChannelConversation).toHaveBeenCalledWith({
+      tenantId: 'tenant-1',
+      context: TEAMS_INTEGRATION_CONTEXT,
       serviceUrl: 'https://smba.trafficmanager.net/amer/',
       channelId: '19:abc@thread.tacv2',
       text: 'New critical alert'
@@ -281,7 +306,6 @@ describe('Teams service URL trust checks', () => {
 
 describe('Teams availability resolver (T012)', () => {
   const loadResolver = async () => {
-    vi.resetModules();
     const { teamsIntegrationAvailability } = await import('../registerTeamsWorkflowActions');
     return teamsIntegrationAvailability;
   };

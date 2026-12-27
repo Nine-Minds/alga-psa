@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { DocumentFilters as DocumentFilterType } from '@alga-psa/types';
 import Documents from './Documents';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -8,7 +8,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { UnsavedChangesProvider } from '@alga-psa/ui/context';
 import { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { getDistinctEntityTypes } from '../actions/documentActions';
+import { getDistinctEntityTypes, getDocumentAssociationEntityTypes } from '../actions/documentActions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
 import type { IUser } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
@@ -19,6 +19,7 @@ import { DocumentTemplatesSettings } from './settings';
 import { ChevronRight, Settings2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { documentEntityTypeLabel } from '../lib/entityTypeLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -26,7 +27,7 @@ import HuduDocumentsTab from './HuduDocumentsTab';
 import { useHuduDocumentsTab } from './useHuduDocumentsTab';
 
 const FILTERS_PANE_COLLAPSED_SETTING = 'documents_filters_pane_collapsed';
-const DOCUMENT_FILTER_ENTITY_TYPES = ['client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order'];
+const DOCUMENT_FILTER_ENTITY_TYPES = ['client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product'];
 
 export default function DocumentsPage() {
   const { t } = useTranslation('common');
@@ -52,7 +53,12 @@ export default function DocumentsPage() {
   const [initialized, setInitialized] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
   const [allUsersData, setAllUsersData] = useState<IUser[]>([]);
-  const [entityTypeOptions, setEntityTypeOptions] = useState<SelectOption[]>([]);
+  const [entityTypes, setEntityTypes] = useState<string[] | null>(null);
+  // Empty until the types are known: the picker then offers its own standard types.
+  const entityTypeOptions = useMemo<SelectOption[]>(() => entityTypes === null ? [] : [
+    { value: 'all_entities', label: t('documents.filters.entityOptions.allTypes', { defaultValue: 'All entity types' }) },
+    ...entityTypes.map((value) => ({ value, label: documentEntityTypeLabel(value, t) })),
+  ], [entityTypes, t]);
   const [error, setError] = useState<string | null>(null);
 
   // Use a ref to track if this is the first render to avoid unnecessary filter updates
@@ -74,13 +80,6 @@ export default function DocumentsPage() {
 
   // Documents.tsx handles its own fetching in folder mode - no need for useDocuments here
   // This avoids duplicate fetching since Documents.tsx calls getDocumentsByFolder internally
-
-  const formatEntityTypeLabel = (entityType: string) => {
-    return entityType
-      .split('_')
-      .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-      .join(' ');
-  };
 
   const handleFiltersChange = (newFilters: DocumentFilterType) => {
     setFilterInputs(newFilters);
@@ -172,10 +171,11 @@ export default function DocumentsPage() {
       try {
         setError(null);
 
-        const [user, allUsersResponse, dbEntityTypes] = await Promise.all([
+        const [user, allUsersResponse, dbEntityTypes, permittedEntityTypes] = await Promise.all([
           getCurrentUser(),
           getAllUsersBasic(),
-          getDistinctEntityTypes()
+          getDistinctEntityTypes(),
+          getDocumentAssociationEntityTypes('read').catch(() => [] as string[]),
         ]);
 
         if (!mounted) return;
@@ -183,8 +183,9 @@ export default function DocumentsPage() {
         if (user) {
           setCurrentUserId(user.user_id);
         } else {
-          setError('No current user found');
-          toast.error('No current user found');
+          const noUserMessage = t('documents.page.noCurrentUser', { defaultValue: 'No current user found' });
+          setError(noUserMessage);
+          toast.error(noUserMessage);
         }
 
         if (allUsersResponse && Array.isArray(allUsersResponse)) {
@@ -195,28 +196,27 @@ export default function DocumentsPage() {
         }
 
         if (dbEntityTypes && Array.isArray(dbEntityTypes)) {
-          const availableEntityTypes = Array.from(new Set([
-            ...DOCUMENT_FILTER_ENTITY_TYPES,
+          // The standard types are offered only where the viewer holds the permission to search them.
+          const permitted = new Set(permittedEntityTypes);
+          setEntityTypes(Array.from(new Set([
+            ...DOCUMENT_FILTER_ENTITY_TYPES.filter((entityType) => permitted.has(entityType)),
             ...dbEntityTypes
-          ]));
-          const options = availableEntityTypes.map(et => ({
-            value: et,
-            label: formatEntityTypeLabel(et)
-          }));
-          setEntityTypeOptions([
-            { value: 'all_entities', label: 'All Entity Types' },
-            ...options
-          ]);
+          ])));
         } else {
           console.error('Failed to fetch entity types or response was not an array:', dbEntityTypes);
-          setEntityTypeOptions([{ value: 'all_entities', label: 'All Entity Types' }]);
+          setEntityTypes([]);
         }
-
-        setInitialized(true);
       } catch (error) {
         if (mounted) {
-          setError('Failed to initialize');
-          handleError(error, 'Failed to initialize');
+          const initializeFailedMessage = t('documents.page.initializeFailed', {
+            defaultValue: 'Failed to initialize',
+          });
+          setError(initializeFailedMessage);
+          handleError(error, initializeFailedMessage);
+        }
+      } finally {
+        if (mounted) {
+          setInitialized(true);
         }
       }
     };
@@ -248,8 +248,8 @@ export default function DocumentsPage() {
           <CollapseToggleButton
             id="documents-show-filters-button"
             isCollapsed={true}
-            collapsedLabel="Show filters"
-            expandedLabel="Collapse filters"
+            collapsedLabel={t('documents.filters.show', { defaultValue: 'Show filters' })}
+            expandedLabel={t('documents.filters.collapse', { defaultValue: 'Collapse filters' })}
             expandDirection="right"
             onClick={() => setIsFiltersPaneCollapsed(false)}
           />
@@ -263,8 +263,8 @@ export default function DocumentsPage() {
             <CollapseToggleButton
               id="documents-collapse-filters-button"
               isCollapsed={false}
-              collapsedLabel="Show filters"
-              expandedLabel="Collapse filters"
+              collapsedLabel={t('documents.filters.show', { defaultValue: 'Show filters' })}
+              expandedLabel={t('documents.filters.collapse', { defaultValue: 'Collapse filters' })}
               expandDirection="right"
               onClick={() => setIsFiltersPaneCollapsed(true)}
             />
@@ -313,12 +313,14 @@ export default function DocumentsPage() {
               onClick={() => { handleFolderNavigate(null); setShowDefaultFolders(false); }}
               className="flex items-center gap-2 hover:text-blue-600 transition-colors"
             >
-              <span>Documents</span>
+              <span>{t('documents.title', { defaultValue: 'Documents' })}</span>
             </button>
             {showDefaultFolders && (
               <>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
-                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">Default Folders</span>
+                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">{t('documents.page.defaultFolders', {
+                  defaultValue: 'Default folders',
+                })}</span>
               </>
             )}
             {!showDefaultFolders && currentFolder && (
@@ -345,7 +347,7 @@ export default function DocumentsPage() {
             variant={showDefaultFolders ? 'soft' : 'outline'}
             size="sm"
             onClick={() => setShowDefaultFolders(prev => !prev)}
-            title="Configure default folders"
+            title={t('documents.page.configureDefaultFolders', { defaultValue: 'Configure default folders' })}
           >
             <Settings2 className="w-5 h-5" />
           </Button>

@@ -20,6 +20,11 @@ const checkCurrentUserPermissionsMock = vi.fn(async (checks: Array<{ resource: s
 );
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
   getBoardListStats: () => Promise.resolve({}),
@@ -80,7 +85,15 @@ vi.mock('../../actions/close-rules/closeRuleActions', () => ({
 
 vi.mock('../../actions/board-actions/boardNotificationActions', () => ({
   getBoardNotificationSettings: vi.fn().mockResolvedValue({ rules: [], default_watcher_user_ids: [] }),
+  listAvailableChatNotificationChannelsAction: vi.fn().mockResolvedValue([]),
   saveBoardNotificationSettings: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../../actions/ticketCategoryActions', () => ({
+  getTicketCategoriesByBoard: vi.fn().mockResolvedValue({
+    categories: [],
+    boardConfig: { category_type: 'custom', priority_type: 'custom' },
+  }),
 }));
 
 vi.mock('@alga-psa/reference-data/actions', () => ({
@@ -771,7 +784,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     fireEvent.click(screen.getByTestId('board-ticket-email-sender-save'));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The SMTP sender needs confirmation.'));
-    expect(toast.success).not.toHaveBeenCalledWith('Ticket sender saved');
+    expect(toast.success).not.toHaveBeenCalledWith('ticketing.boards.emailSender.saved');
   });
 
   it('keeps the editor open after saving changes to an existing board', async () => {

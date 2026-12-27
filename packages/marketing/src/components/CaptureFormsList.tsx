@@ -8,6 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingCaptureForm } from '@alga-psa/types';
@@ -125,22 +126,23 @@ export function CaptureFormsList({
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.forms.title', 'Capture forms')}
-        </h1>
-        <Button
-          id="marketing-forms-new"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setDialogFor(null);
-            setDialogOpen(true);
-          }}
-        >
-          {t('marketing.forms.new', 'New form')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.forms.title', 'Capture forms')}
+        actions={
+          <Button
+            id="marketing-forms-new"
+            type="button"
+            size="sm"
+            onClick={() => {
+              setDialogFor(null);
+              setDialogOpen(true);
+            }}
+          >
+            {t('marketing.forms.new', 'New form')}
+          </Button>
+        }
+      />
 
       {items.length === 0 ? (
         <EmptyState

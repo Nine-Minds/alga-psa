@@ -24,12 +24,32 @@ import {
   EntraOperatorError,
   isTimeoutError,
 } from '../../entraOperatorError';
+import {
+  classifyDirectoryGroup,
+  collectRequestedGroupIds,
+  createSnapshotId,
+  createSnapshotRevision,
+  dedupeReasons,
+  extractAssignedLicenseSkuIds,
+  isUsablePriorSnapshot,
+  normalizeSnapshotId,
+  summarizeSnapshotCompleteness,
+} from '../../snapshot/helpers';
 import type {
+  EntraCollectDirectorySnapshotInput,
+  EntraDirectoryGroupCatalogFact,
+  EntraDirectoryGroupMetadata,
+  EntraDirectorySharedMailboxFact,
+  EntraDirectorySnapshot,
+  EntraDirectorySnapshotGroupMembership,
+  EntraDirectorySnapshotUser,
+  EntraDirectorySnapshotUsers,
   EntraListManagedTenantsInput,
   EntraListUsersForTenantInput,
   EntraManagedTenantRecord,
   EntraManagedUserRecord,
   EntraProviderAdapter,
+  EntraSnapshotIncompleteReason,
 } from '../types';
 
 function toObject(value: unknown): Record<string, unknown> {
@@ -98,6 +118,70 @@ function extractCollection(payload: unknown): unknown[] {
   if (Array.isArray(obj.value)) return obj.value;
   if (Array.isArray(obj.items)) return obj.items;
   return [];
+}
+
+function extractRecognizableCollection(payload: unknown): unknown[] | null {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  const obj = toObject(payload);
+  if (Array.isArray(obj.data)) return obj.data;
+  if (Array.isArray(obj.value)) return obj.value;
+  if (Array.isArray(obj.items)) return obj.items;
+  if (Array.isArray(obj.users)) return obj.users;
+  if (Array.isArray(obj.groups)) return obj.groups;
+  return null;
+}
+
+function sanitizeCippSnapshotError(error: unknown): {
+  readonly reason: EntraSnapshotIncompleteReason;
+  readonly detail: string;
+} {
+  if (error instanceof EntraOperatorError) {
+    if (error.code === 'timeout') {
+      return { reason: 'timeout', detail: error.message };
+    }
+    if (
+      error.code === 'credential-rejected' ||
+      error.code === 'token-mint-failed' ||
+      error.code === 'token-scope-rejected'
+    ) {
+      return { reason: 'credential_error', detail: error.message };
+    }
+    return { reason: 'unavailable', detail: error.message };
+  }
+
+  if (axios.isAxiosError(error)) {
+    if (isTimeoutError(error)) {
+      return {
+        reason: 'timeout',
+        detail: `CIPP did not answer within ${Math.round(CIPP_REQUEST_TIMEOUT_MS / 1000)} seconds.`,
+      };
+    }
+    const status = error.response?.status;
+    if (status === 401 || status === 403) {
+      return {
+        reason: 'credential_error',
+        detail: `CIPP rejected authentication (HTTP ${status}).`,
+      };
+    }
+    if (status === 404) {
+      return {
+        reason: 'unavailable',
+        detail: 'CIPP endpoint returned HTTP 404.',
+      };
+    }
+    return {
+      reason: 'page_fetch_failed',
+      detail: `CIPP request failed${status ? ` (HTTP ${status})` : error.code ? ` (${error.code})` : ''}.`,
+    };
+  }
+
+  return {
+    reason: 'unavailable',
+    detail: error instanceof Error ? error.message : String(error),
+  };
 }
 
 function extractPrimaryDomain(raw: Record<string, unknown>): string | null {
@@ -655,6 +739,55 @@ export class CippProviderAdapter implements EntraProviderAdapter {
     return groups;
   }
 
+  public async listDirectoryGroupsForTenant(
+    input: EntraListUsersForTenantInput
+  ): Promise<EntraDirectoryGroupMetadata[]> {
+    const credentials = await getEntraCippCredentials(input.tenant);
+    if (!credentials) {
+      throw new Error('CIPP credentials are not configured.');
+    }
+
+    const tenantId = encodeURIComponent(input.managedTenantId);
+    const payload = await this.requestFromCandidates(input.tenant, credentials, [
+      `/api/listgroups?tenantFilter=${tenantId}`,
+    ]);
+    const rows = extractCollection(payload);
+    const groups: EntraDirectoryGroupMetadata[] = [];
+    const seen = new Set<string>();
+
+    for (const row of rows) {
+      const raw = toObject(row);
+      const id =
+        toStringOrNull(raw.id) ||
+        toStringOrNull(raw.groupId) ||
+        toStringOrNull(raw.objectId) ||
+        toStringOrNull(raw.Id);
+      const normalizedId = normalizeSnapshotId(id);
+      if (!id || !normalizedId || seen.has(normalizedId)) continue;
+
+      const groupTypes = toStringArray(raw.groupTypes ?? raw.GroupTypes);
+      const isUnified = groupTypes.some((type) => type.toLowerCase() === 'unified');
+      const rawSec = raw.securityEnabled ?? raw.SecurityEnabled ?? raw.SecurityGroup;
+      const securityEnabled = rawSec === undefined ? !isUnified : toBoolean(rawSec, false);
+      const kind = classifyDirectoryGroup(securityEnabled, groupTypes);
+      if (!kind) continue;
+
+      seen.add(normalizedId);
+      groups.push({
+        id,
+        displayName:
+          toStringOrNull(raw.displayName) ||
+          toStringOrNull(raw.name) ||
+          toStringOrNull(raw.DisplayName),
+        securityEnabled,
+        groupTypes,
+        kind,
+      });
+    }
+
+    return groups;
+  }
+
   public async isUserInSecurityGroup(input: {
     tenant: string;
     managedTenantId: string;
@@ -697,6 +830,581 @@ export class CippProviderAdapter implements EntraProviderAdapter {
       }) }))));
     }
     return new Set(matching.filter((entry) => entry.member).map((entry) => entry.id));
+  }
+
+  private mapCippSnapshotUserRow(
+    raw: Record<string, unknown>,
+    defaultEntraTenantId: string
+  ): EntraDirectorySnapshotUser | null {
+    const entraObjectId =
+      toStringOrNull(raw.id) ||
+      toStringOrNull(raw.objectId) ||
+      toStringOrNull(raw.userId) ||
+      toStringOrNull(raw.Id);
+    if (!entraObjectId) {
+      return null;
+    }
+
+    const userPrincipalName =
+      toStringOrNull(raw.userPrincipalName) ||
+      toStringOrNull(raw.upn) ||
+      toStringOrNull(raw.UserPrincipalName);
+    const email =
+      toStringOrNull(raw.mail) ||
+      toStringOrNull(raw.email) ||
+      toStringOrNull(raw.Mail);
+    const rawAssignedLicenses = raw.assignedLicenses ?? raw.AssignedLicenses;
+    const assignedLicenseSkuIds = extractAssignedLicenseSkuIds(rawAssignedLicenses);
+    const assignedLicenseCount = Array.isArray(rawAssignedLicenses)
+      ? rawAssignedLicenses.length
+      : null;
+    const rawUserType = raw.userType ?? raw.UserType;
+    const userType =
+      rawUserType === 'Member' || rawUserType === 'Guest' ? rawUserType : null;
+
+    const base = normalizeEntraSyncUser({
+      entraTenantId:
+        toStringOrNull(raw.tenantId) ||
+        toStringOrNull(raw.customerTenantId) ||
+        defaultEntraTenantId,
+      entraObjectId,
+      userPrincipalName,
+      email,
+      displayName:
+        toStringOrNull(raw.displayName) ||
+        toStringOrNull(raw.name) ||
+        toStringOrNull(raw.DisplayName),
+      givenName: toStringOrNull(raw.givenName) || toStringOrNull(raw.GivenName),
+      surname: toStringOrNull(raw.surname) || toStringOrNull(raw.Surname),
+      accountEnabled:
+        toBoolean(raw.accountEnabled, true) &&
+        toBoolean(raw.enabled, true) &&
+        toBoolean(raw.isEnabled, true),
+      userType,
+      assignedLicenseCount,
+      jobTitle:
+        toStringOrNull(raw.jobTitle) ||
+        toStringOrNull(raw.title) ||
+        toStringOrNull(raw.JobTitle),
+      mobilePhone:
+        toStringOrNull(raw.mobilePhone) ||
+        toStringOrNull(raw.phoneNumber) ||
+        toStringOrNull(raw.MobilePhone),
+      businessPhones:
+        toStringArray(raw.businessPhones).length > 0
+          ? toStringArray(raw.businessPhones)
+          : toStringArray(raw.phones),
+      raw,
+    });
+
+    return {
+      ...base,
+      department: toStringOrNull(raw.department) || toStringOrNull(raw.Department),
+      companyName: toStringOrNull(raw.companyName) || toStringOrNull(raw.CompanyName),
+      assignedLicenseSkuIds,
+      directoryStatus: 'active',
+      completeness: { status: 'complete' },
+    };
+  }
+
+  private buildCippDeltaFallbackSnapshot(
+    input: EntraCollectDirectorySnapshotInput,
+    entraTenantId: string,
+    requestedGroupIds: readonly string[],
+    membershipMode: 'direct' | 'transitive'
+  ): EntraDirectorySnapshot {
+    const prior = input.priorSnapshot;
+    const priorMatchesTenant =
+      Boolean(prior) &&
+      normalizeSnapshotId(prior?.entraTenantId) === normalizeSnapshotId(entraTenantId);
+    const priorMatchesMembershipMode = prior?.membershipMode === membershipMode;
+    const hasUsablePriorUsers = isUsablePriorSnapshot(prior, entraTenantId);
+
+    const groupMemberships: Record<string, EntraDirectorySnapshotGroupMembership> = {};
+    let hasMissingPriorGroups = false;
+
+    for (const groupId of requestedGroupIds) {
+      const priorFact =
+        priorMatchesTenant && priorMatchesMembershipMode
+          ? prior?.groupMemberships[groupId]
+          : undefined;
+      if (priorFact?.status === 'known') {
+        groupMemberships[groupId] = priorFact;
+      } else {
+        hasMissingPriorGroups = true;
+        groupMemberships[groupId] = {
+          status: 'unknown',
+          groupId,
+          reason: 'missing_prior_facts',
+          detail:
+            priorMatchesTenant && !priorMatchesMembershipMode
+              ? `CIPP prior snapshot group membership mode (${prior?.membershipMode ?? 'unknown'}) does not match requested mode (${membershipMode}).`
+              : 'CIPP does not expose a Graph user delta feed and prior membership facts for this group are unavailable.',
+        };
+      }
+    }
+
+    const deltaReasons: readonly EntraSnapshotIncompleteReason[] = dedupeReasons([
+      'delta_not_supported',
+      'incomplete_delta',
+      ...(!hasUsablePriorUsers || hasMissingPriorGroups ? (['missing_prior_facts'] as const) : []),
+    ]);
+
+    const items: EntraDirectorySnapshotUser[] =
+      priorMatchesTenant && prior
+        ? prior.users.items.map((user) =>
+            user.directoryStatus === 'deleted'
+              ? user
+              : {
+                  ...user,
+                  completeness: {
+                    status: 'incomplete',
+                    reasons: deltaReasons,
+                    freshReadRequired: true,
+                    detail:
+                      'CIPP does not provide an incremental Graph delta feed; a fresh full snapshot read is required.',
+                  },
+                }
+          )
+        : [];
+
+    const users: EntraDirectorySnapshotUsers = {
+      status: 'incomplete',
+      pages: 0,
+      items,
+      reasons: deltaReasons,
+      detail:
+        'CIPP does not expose a Graph user delta feed; perform a full directory snapshot read.',
+    };
+
+    const groups: EntraDirectoryGroupCatalogFact =
+      priorMatchesTenant && prior
+        ? prior.groups
+        : {
+            status: input.includeGroupCatalog === false ? 'not_requested' : 'unknown',
+            groups: [],
+            pages: 0,
+            ...(input.includeGroupCatalog === false
+              ? {}
+              : {
+                  reasons: ['delta_not_supported'] as const,
+                  detail: 'CIPP does not expose a delta feed for directory groups.',
+                }),
+          } as EntraDirectoryGroupCatalogFact;
+
+    const sharedMailboxes: EntraDirectorySharedMailboxFact =
+      priorMatchesTenant && prior
+        ? prior.sharedMailboxes
+        : {
+            status: 'unknown',
+            reason: 'unavailable',
+            detail: 'CIPP delta read did not query shared mailboxes.',
+          };
+
+    const summary = summarizeSnapshotCompleteness({
+      users,
+      requestedGroupIds,
+      groupMemberships,
+    });
+
+    const snapshotId = createSnapshotId();
+    const collectedAt = new Date().toISOString();
+    const revision = createSnapshotRevision({
+      snapshotId,
+      entraTenantId,
+      connectionType: this.connectionType,
+      readMode: 'delta',
+      collectedAt,
+      complete: summary.complete,
+      deltaLink: null,
+      userCount: users.items.length,
+      requestedGroupIds,
+    });
+
+    return {
+      snapshotId,
+      revision,
+      collectedAt,
+      entraTenantId,
+      managedTenantId: input.managedTenantId,
+      connectionType: this.connectionType,
+      readMode: 'delta',
+      membershipMode,
+      deltaLink: null,
+      priorSnapshotRevision: priorMatchesTenant && prior ? prior.revision : null,
+      requestedGroupIds,
+      users,
+      groups,
+      groupMemberships,
+      sharedMailboxes,
+      complete: summary.complete,
+      incompleteReasons: summary.incompleteReasons,
+      freshReadIdentityIds: summary.freshReadIdentityIds,
+    };
+  }
+
+  public async collectDirectorySnapshot(
+    input: EntraCollectDirectorySnapshotInput
+  ): Promise<EntraDirectorySnapshot> {
+    const readMode = input.readMode ?? 'full';
+    const membershipMode = input.membershipMode ?? 'transitive';
+    const entraTenantId =
+      toStringOrNull(input.entraTenantId) ||
+      toStringOrNull(input.managedTenantId) ||
+      input.managedTenantId;
+    const { normalizedIds: requestedGroupIds } = collectRequestedGroupIds(input);
+
+    if (readMode === 'delta') {
+      return this.buildCippDeltaFallbackSnapshot(
+        input,
+        entraTenantId,
+        requestedGroupIds,
+        membershipMode
+      );
+    }
+
+    const credentials = await getEntraCippCredentials(input.tenant);
+    if (!credentials) {
+      throw new Error('CIPP credentials are not configured.');
+    }
+
+    const tenantFilter = encodeURIComponent(entraTenantId);
+
+    // 1. Collect directory users
+    let usersList: EntraDirectorySnapshotUser[] = [];
+    let usersStatus: 'complete' | 'incomplete' = 'complete';
+    let usersPages = 0;
+    const usersReasons: EntraSnapshotIncompleteReason[] = [];
+    let usersDetail: string | undefined;
+
+    try {
+      const payload = await this.requestFromCandidates(
+        input.tenant,
+        credentials,
+        [`/api/listusers?tenantFilter=${tenantFilter}`],
+        input.signal
+      );
+      usersPages = 1;
+      const rows = extractRecognizableCollection(payload);
+      if (rows === null) {
+        usersStatus = 'incomplete';
+        usersReasons.push('invalid_payload');
+        usersDetail = 'CIPP returned an unrecognized payload from /api/listusers.';
+      } else {
+        const seenObjectIds = new Set<string>();
+        for (const row of rows) {
+          const mapped = this.mapCippSnapshotUserRow(toObject(row), entraTenantId);
+          if (!mapped) continue;
+          const key = normalizeSnapshotId(mapped.entraObjectId);
+          if (!key || seenObjectIds.has(key)) continue;
+          seenObjectIds.add(key);
+          usersList.push(mapped);
+        }
+      }
+    } catch (error) {
+      const sanitized = sanitizeCippSnapshotError(error);
+      usersStatus = 'incomplete';
+      usersReasons.push(sanitized.reason);
+      usersDetail = sanitized.detail;
+    }
+
+    // 2. Collect shared mailboxes (explicitly distinguishing known empty from unavailable)
+    let sharedMailboxes: EntraDirectorySharedMailboxFact;
+    if (input.includeSharedMailboxes === false) {
+      sharedMailboxes = {
+        status: 'unknown',
+        reason: 'unavailable',
+        detail: 'Shared-mailbox classification was not requested.',
+      };
+    } else {
+      try {
+        const mailboxIds = await this.listSharedMailboxIds({
+          tenant: input.tenant,
+          managedTenantId: entraTenantId,
+        });
+        if (mailboxIds === null) {
+          sharedMailboxes = {
+            status: 'unknown',
+            reason: 'unavailable',
+            detail: 'CIPP shared-mailbox classification is unavailable.',
+          };
+        } else {
+          const sortedIds = [...mailboxIds].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+          sharedMailboxes = {
+            status: 'known',
+            mailboxObjectIds: sortedIds,
+          };
+          const normalizedSharedIds = new Set(
+            sortedIds
+              .map((id) => normalizeSnapshotId(id))
+              .filter((id): id is string => id !== null)
+          );
+          if (normalizedSharedIds.size > 0) {
+            usersList = usersList.map((user) => {
+              const key = normalizeSnapshotId(user.entraObjectId);
+              return key && normalizedSharedIds.has(key)
+                ? { ...user, mailboxKind: 'shared' as const }
+                : user;
+            });
+          }
+        }
+      } catch (error) {
+        const sanitized = sanitizeCippSnapshotError(error);
+        sharedMailboxes = {
+          status: 'unknown',
+          reason: sanitized.reason,
+          detail: sanitized.detail,
+        };
+      }
+    }
+
+    // 3. Collect group catalog (both security groups and Microsoft 365 Unified groups)
+    let groups: EntraDirectoryGroupCatalogFact;
+    if (input.includeGroupCatalog === false) {
+      groups = {
+        status: 'not_requested',
+        groups: [],
+        pages: 0,
+      };
+    } else {
+      try {
+        const payload = await this.requestFromCandidates(
+          input.tenant,
+          credentials,
+          [`/api/listgroups?tenantFilter=${tenantFilter}`],
+          input.signal
+        );
+        const rows = extractRecognizableCollection(payload);
+        if (rows === null) {
+          groups = {
+            status: 'unknown',
+            groups: [],
+            pages: 1,
+            reasons: ['invalid_payload'],
+            detail: 'CIPP returned an unrecognized payload from /api/listgroups.',
+          };
+        } else {
+          const catalog: EntraDirectoryGroupMetadata[] = [];
+          const seenGroups = new Set<string>();
+          for (const row of rows) {
+            const raw = toObject(row);
+            const id =
+              toStringOrNull(raw.id) ||
+              toStringOrNull(raw.groupId) ||
+              toStringOrNull(raw.objectId) ||
+              toStringOrNull(raw.Id);
+            const normalizedId = normalizeSnapshotId(id);
+            if (!id || !normalizedId || seenGroups.has(normalizedId)) continue;
+
+            const groupTypes = toStringArray(raw.groupTypes ?? raw.GroupTypes);
+            const isUnified = groupTypes.some((type) => type.toLowerCase() === 'unified');
+            const rawSec =
+              raw.securityEnabled ?? raw.SecurityEnabled ?? raw.SecurityGroup;
+            const securityEnabled =
+              rawSec === undefined ? !isUnified : toBoolean(rawSec, false);
+            const kind = classifyDirectoryGroup(securityEnabled, groupTypes);
+            if (!kind) continue;
+
+            seenGroups.add(normalizedId);
+            catalog.push({
+              id,
+              displayName:
+                toStringOrNull(raw.displayName) ||
+                toStringOrNull(raw.name) ||
+                toStringOrNull(raw.DisplayName),
+              securityEnabled,
+              groupTypes,
+              kind,
+            });
+          }
+
+          groups = {
+            status: 'known',
+            groups: catalog,
+            pages: 1,
+          };
+        }
+      } catch (error) {
+        const sanitized = sanitizeCippSnapshotError(error);
+        groups = {
+          status: 'unknown',
+          groups: [],
+          pages: 0,
+          reasons: [sanitized.reason],
+          detail: sanitized.detail,
+        };
+      }
+    }
+
+    // 4. Collect requested group memberships in a single pass per user (batched, no O(users * groups))
+    const groupMemberships: Record<string, EntraDirectorySnapshotGroupMembership> = {};
+    if (requestedGroupIds.length > 0) {
+      if (usersStatus !== 'complete') {
+        for (const groupId of requestedGroupIds) {
+          groupMemberships[groupId] = {
+            status: 'unknown',
+            groupId,
+            reason: 'unavailable',
+            detail:
+              'CIPP group memberships cannot be proven complete when the directory user list is incomplete.',
+          };
+        }
+      } else {
+        const requestedGroupSet = new Set(requestedGroupIds);
+        const membersByGroupId = new Map<string, Map<string, string>>();
+        for (const groupId of requestedGroupIds) {
+          membersByGroupId.set(groupId, new Map());
+        }
+
+        const failedUserReasons = new Map<
+          string,
+          { reason: EntraSnapshotIncompleteReason; detail: string }
+        >();
+
+        for (let offset = 0; offset < usersList.length; offset += 8) {
+          const batch = usersList.slice(offset, offset + 8);
+          await Promise.all(
+            batch.map(async (user) => {
+              const encodedUserId = encodeURIComponent(user.entraObjectId);
+              const userKey = normalizeSnapshotId(user.entraObjectId);
+              if (!userKey) return;
+
+              try {
+                const payload = await this.requestFromCandidates(
+                  input.tenant,
+                  credentials,
+                  [`/api/listusergroups?tenantFilter=${tenantFilter}&userId=${encodedUserId}`],
+                  input.signal
+                );
+                const rows = extractRecognizableCollection(payload);
+                if (rows === null) {
+                  failedUserReasons.set(userKey, {
+                    reason: 'invalid_payload',
+                    detail:
+                      'CIPP returned an unrecognized payload from /api/listusergroups.',
+                  });
+                  return;
+                }
+
+                for (const row of rows) {
+                  const raw = toObject(row);
+                  const rawGroupId =
+                    toStringOrNull(raw.id) ||
+                    toStringOrNull(raw.groupId) ||
+                    toStringOrNull(raw.objectId) ||
+                    toStringOrNull(raw.Id) ||
+                    toStringOrNull(raw.GroupId);
+                  const normalizedGroupId = normalizeSnapshotId(rawGroupId);
+                  if (!normalizedGroupId || !requestedGroupSet.has(normalizedGroupId)) {
+                    continue;
+                  }
+                  const members = membersByGroupId.get(normalizedGroupId);
+                  if (members && !members.has(userKey)) {
+                    members.set(userKey, user.entraObjectId);
+                  }
+                }
+              } catch (error) {
+                const sanitized = sanitizeCippSnapshotError(error);
+                failedUserReasons.set(userKey, sanitized);
+              }
+            })
+          );
+        }
+
+        if (failedUserReasons.size === 0) {
+          for (const groupId of requestedGroupIds) {
+            const members = membersByGroupId.get(groupId);
+            const memberObjectIds = members
+              ? [...members.values()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+              : [];
+            groupMemberships[groupId] = {
+              status: 'known',
+              groupId,
+              memberObjectIds,
+              pages: usersList.length,
+            };
+          }
+        } else {
+          // Mark affected users incomplete so downstream resolvers defer them cleanly,
+          // and mark requested group membership sets unknown because any failed user
+          // might belong to them.
+          const firstFailure = [...failedUserReasons.values()][0];
+          usersList = usersList.map((user) => {
+            const userKey = normalizeSnapshotId(user.entraObjectId);
+            const failure = userKey ? failedUserReasons.get(userKey) : undefined;
+            if (!failure) return user;
+            return {
+              ...user,
+              completeness: {
+                status: 'incomplete',
+                reasons: dedupeReasons(['user_groups_read_failed', failure.reason]),
+                freshReadRequired: true,
+                detail: failure.detail,
+              },
+            };
+          });
+
+          for (const groupId of requestedGroupIds) {
+            groupMemberships[groupId] = {
+              status: 'unknown',
+              groupId,
+              reason: 'user_groups_read_failed',
+              detail: `Failed to read group memberships for ${failedUserReasons.size} user(s): ${firstFailure.detail}`,
+              pages: usersList.length,
+            };
+          }
+        }
+      }
+    }
+
+    const users: EntraDirectorySnapshotUsers = {
+      status: usersStatus,
+      pages: usersPages,
+      items: usersList,
+      reasons: dedupeReasons(usersReasons),
+      ...(usersDetail ? { detail: usersDetail } : {}),
+    };
+
+    const summary = summarizeSnapshotCompleteness({
+      users,
+      requestedGroupIds,
+      groupMemberships,
+    });
+
+    const snapshotId = createSnapshotId();
+    const collectedAt = new Date().toISOString();
+    const revision = createSnapshotRevision({
+      snapshotId,
+      entraTenantId,
+      connectionType: this.connectionType,
+      readMode: 'full',
+      collectedAt,
+      complete: summary.complete,
+      deltaLink: null,
+      userCount: users.items.length,
+      requestedGroupIds,
+    });
+
+    return {
+      snapshotId,
+      revision,
+      collectedAt,
+      entraTenantId,
+      managedTenantId: input.managedTenantId,
+      connectionType: this.connectionType,
+      readMode: 'full',
+      membershipMode,
+      deltaLink: null,
+      priorSnapshotRevision: null,
+      requestedGroupIds,
+      users,
+      groups,
+      groupMemberships,
+      sharedMailboxes,
+      complete: summary.complete,
+      incompleteReasons: summary.incompleteReasons,
+      freshReadIdentityIds: summary.freshReadIdentityIds,
+    };
   }
 }
 

@@ -34,11 +34,15 @@ const fetchedDetails = {
 async function run(
   inputOverrides: Partial<TenantCreationInput>,
   fetchImpl: (input: AnyInput) => Promise<any> = async () => fetchedDetails,
+  stampImpl: (input: AnyInput) => Promise<any> = async () => ({ outcome: 'stamped' }),
 ) {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
   const taskQueue = `test-stripe-merge-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const fetchCalls: AnyInput[] = [];
   const createTenantCalls: AnyInput[] = [];
+  const stampCalls: AnyInput[] = [];
+  const alertCalls: AnyInput[] = [];
+  const rollbackCalls: string[] = [];
 
   const activities = {
     fetchStripeDetailsFromCheckout: async (input: AnyInput) => {
@@ -58,7 +62,17 @@ async function run(
     tagCustomerClientActivity: async () => ({ tagId: 'tag-1' }),
     getManagementTenantId: async () => ({ tenantId: 'nineminds-tenant' }),
     createPortalUser: async () => ({ userId: 'portal-1', roleId: 'portal-role-1', status: 'created' }),
-    rollbackTenant: async () => {},
+    stampStripeCustomerTenant: async (input: AnyInput) => {
+      stampCalls.push(input);
+      return stampImpl(input);
+    },
+    recordStripeCustomerStampAlert: async (input: AnyInput) => {
+      alertCalls.push(input);
+      return { success: true, emailed: true };
+    },
+    rollbackTenant: async (tenantId: string) => {
+      rollbackCalls.push(tenantId);
+    },
     rollbackUser: async () => {},
     rollbackPortalUser: async () => {},
     deleteCustomerClientActivity: async () => {},
@@ -73,14 +87,17 @@ async function run(
   });
 
   try {
-    const result = await worker.runUntil(
-      env.client.workflow.execute(tenantCreationWorkflow, {
+    const workflowId = `wf-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const { result, state } = await worker.runUntil(async () => {
+      const handle = await env.client.workflow.start(tenantCreationWorkflow, {
         args: [{ ...baseInput, ...inputOverrides }],
         taskQueue,
-        workflowId: `wf-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      }),
-    );
-    return { result, fetchCalls, createTenantCalls };
+        workflowId,
+      });
+      const workflowResult = await handle.result();
+      return { result: workflowResult, state: await handle.query('getState') };
+    });
+    return { result, state: state as AnyInput, fetchCalls, createTenantCalls, stampCalls, alertCalls, rollbackCalls };
   } finally {
     await env.teardown();
   }
@@ -167,5 +184,55 @@ describe('tenant creation: Stripe checkout detail merge', () => {
     expect(createTenantCalls).toHaveLength(1);
     expect(createTenantCalls[0].stripeCustomerId).toBe('cus_supplied');
     expect(createTenantCalls[0].billingAddress).toBeUndefined();
+  });
+});
+
+describe('tenant creation: Stripe customer tenant stamp', () => {
+  it('stamps the bound Stripe customer with the created tenant id', async () => {
+    const { result, state, stampCalls, alertCalls } = await run({ stripeCustomerId: 'cus_supplied', billingAddress: suppliedAddress });
+
+    expect(result.success).toBe(true);
+    expect(stampCalls).toEqual([{ tenantId: 'generated-tenant-id', stripeCustomerId: 'cus_supplied' }]);
+    expect(alertCalls).toHaveLength(0);
+    expect(state.stripeCustomerStamp).toEqual({ status: 'stamped' });
+  });
+
+  it('does not stamp when there is no Stripe customer', async () => {
+    const { stampCalls } = await run({});
+    expect(stampCalls).toHaveLength(0);
+  });
+
+  it('a customer naming another tenant is refused: signup completes, no rollback, ops alerted', async () => {
+    const { result, state, alertCalls, rollbackCalls } = await run(
+      { stripeCustomerId: 'cus_supplied', billingAddress: suppliedAddress },
+      undefined,
+      async () => ({ outcome: 'refused', reason: 'customer_names_other_tenant' }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(rollbackCalls).toHaveLength(0);
+    expect(state.stripeCustomerStamp).toEqual({ status: 'refused', reason: 'customer_names_other_tenant' });
+    expect(alertCalls).toEqual([expect.objectContaining({
+      tenantId: 'generated-tenant-id',
+      stripeCustomerId: 'cus_supplied',
+      reason: 'customer_names_other_tenant',
+      source: 'tenant_creation',
+    })]);
+  });
+
+  it('exhausted stamp retries: signup completes, no rollback, ops alerted', async () => {
+    const { result, state, stampCalls, alertCalls, rollbackCalls } = await run(
+      { stripeCustomerId: 'cus_supplied', billingAddress: suppliedAddress },
+      undefined,
+      async () => {
+        throw new Error('Stripe unavailable');
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(stampCalls).toHaveLength(8);
+    expect(rollbackCalls).toHaveLength(0);
+    expect(state.stripeCustomerStamp).toMatchObject({ status: 'failed', reason: 'stamp_retries_exhausted' });
+    expect(alertCalls).toEqual([expect.objectContaining({ reason: 'stamp_retries_exhausted', source: 'tenant_creation' })]);
   });
 });

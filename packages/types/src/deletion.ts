@@ -43,6 +43,8 @@ export type EntityDependencyConfig = {
   foreignKey?: string;
   countQuery?: (trx: Knex | Knex.Transaction, options: { tenant: string; entityId: string }) => Promise<number>;
   viewUrlTemplate?: string;
+  /** Names the blocking records; shown under the count in the delete dialog. */
+  describe?: (trx: Knex | Knex.Transaction, options: { tenant: string; entityId: string }) => Promise<string | undefined>;
   /**
    * Defaults to true. Set false for links the deletion path clears on its own
    * — they are worth showing, but refusing the delete over them would mean the
@@ -57,4 +59,12 @@ export type EntityDeletionConfig = {
   supportsInactive?: boolean;
   supportsArchive?: boolean;
   tagEntityType?: string;
+  /**
+   * Runs in the delete transaction after validation passes and before the entity is deleted.
+   * Returns a refusal to stop the deletion.
+   */
+  beforeDelete?: (
+    trx: Knex.Transaction,
+    options: { tenant: string; entityId: string }
+  ) => Promise<{ code: DeletionBlockCode; message: string } | undefined | void>;
 };

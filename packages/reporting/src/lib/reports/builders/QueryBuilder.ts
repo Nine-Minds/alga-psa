@@ -2,6 +2,7 @@
 
 import { Knex } from 'knex';
 import { getTenantTableScope, parseTableExpression, tenantDb } from '@alga-psa/db';
+import { canonicalCadenceSql } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { 
   QueryDefinition, 
   ReportParameters, 
@@ -49,7 +50,8 @@ export class QueryBuilder {
           // Handle aggregation with specific field(s)
           const aggregationField = this.buildAggregationField(
             queryDef.aggregation,
-            queryDef.fields[0]
+            queryDef.fields[0],
+            queryDef.monthlyRecurringFrequency,
           );
           query = query.select(trx.raw(aggregationField));
         } else {
@@ -271,11 +273,39 @@ export class QueryBuilder {
   /**
    * Build aggregation field expression
    */
-  private static buildAggregationField(aggregationType: string, field?: string): string {
-    const targetField = field || '*';
+  private static buildAggregationField(aggregationType: string, field?: string, frequency?: QueryDefinition['monthlyRecurringFrequency']): string {
+    let targetField = field || '*';
 
     if (targetField !== '*') {
       this.assertSafeSqlExpression(targetField, 'aggregation field');
+    }
+
+    if (frequency) {
+      // Only identifiers enter the generated CASE; arbitrary conditional SQL
+      // remains forbidden in configured fields. Keep this a structured query
+      // so client-scope narrowing still applies before aggregation.
+      for (const identifier of [frequency.cadenceOwnerField, frequency.billingFrequencyField, frequency.clientBillingCycleField]) {
+        if (!/^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/.test(identifier)) {
+          throw new ReportExecutionError('Monthly frequency fields must be qualified column names');
+        }
+      }
+      const effectiveFrequency = `CASE
+        WHEN COALESCE(${frequency.cadenceOwnerField}, 'client') = 'client'
+          THEN COALESCE(${frequency.clientBillingCycleField}, ${frequency.billingFrequencyField})
+        ELSE ${frequency.billingFrequencyField} END`;
+      // Same factors and per-line minor-unit rounding as normalizeToMonthlyCents,
+      // over the same spelling fold as canonicalCadenceName. Folding by hand
+      // here (an '_' to '-' replace) missed `annual` and `semiannually`, which
+      // the contract-cadence materializer does admit to its sweep: those lines
+      // invoice once a year / half-year, contractMonthlyValue divides them by
+      // 12 / 6, and this report counted the full rate as one month's revenue.
+      targetField = `ROUND((${targetField}) * CASE ${canonicalCadenceSql(effectiveFrequency)}
+        WHEN 'weekly' THEN 4.33
+        WHEN 'bi-weekly' THEN 26.0 / 12
+        WHEN 'quarterly' THEN 1.0 / 3
+        WHEN 'semi-annually' THEN 1.0 / 6
+        WHEN 'annually' THEN 1.0 / 12
+        ELSE 1 END)`;
     }
 
     switch (aggregationType) {

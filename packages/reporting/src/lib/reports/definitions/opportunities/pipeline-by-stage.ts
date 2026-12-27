@@ -2,7 +2,7 @@ import type { ReportDefinition } from '../../core/types';
 
 export const opportunityPipelineByStageReport: ReportDefinition = {
   id: 'opportunities.pipeline_by_stage',
-  name: 'Opportunity Pipeline by Stage',
+  name: 'Opportunity pipeline by stage',
   description: 'Open opportunity count and value by evidence-derived stage, owner, type, and currency',
   category: 'analytics',
   version: '1.0.0',
@@ -12,7 +12,7 @@ export const opportunityPipelineByStageReport: ReportDefinition = {
   },
   metrics: [{
     id: 'pipeline_by_stage',
-    name: 'Pipeline by Stage',
+    name: 'Pipeline by stage',
     type: 'count',
     query: {
       table: 'opportunities',

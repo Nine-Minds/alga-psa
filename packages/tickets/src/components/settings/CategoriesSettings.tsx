@@ -22,12 +22,14 @@ import {
   isActionPermissionError,
   type ActionMessageError,
   type ActionPermissionError,
+  type ActionResultMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -53,7 +55,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     categoryId: '',
     categoryName: ''
   });
-  const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
+  const [deleteValidation, setDeleteValidation] = useState<(DeletionValidationResult & ActionResultMessageKey) | null>(null);
   const [isDeleteValidating, setIsDeleteValidating] = useState(false);
   const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
   
@@ -137,7 +139,7 @@ const CategoriesSettings = (): React.JSX.Element => {
   const fetchBoards = async () => {
     try {
       const allBoards = await getAllBoards();
-      setBoards(allBoards.filter(ch => !ch.is_inactive));
+      setBoards(allBoards);
     } catch (error) {
       console.error('Error fetching boards:', error);
     }
@@ -315,15 +317,20 @@ const CategoriesSettings = (): React.JSX.Element => {
 
       const importOptions = { board_id: importTargetBoard };
       
-      if (importConflicts.length > 0) {
-        await importReferenceData('categories', selectedImportCategories, importOptions, conflictResolutions);
-      } else {
+      if (importConflicts.length === 0) {
         const conflicts = await checkImportConflicts('categories', selectedImportCategories, importOptions);
         if (conflicts.length > 0) {
           setImportConflicts(conflicts);
           return;
         }
-        await importReferenceData('categories', selectedImportCategories, importOptions);
+      }
+
+      const result = importConflicts.length > 0
+        ? await importReferenceData('categories', selectedImportCategories, importOptions, conflictResolutions)
+        : await importReferenceData('categories', selectedImportCategories, importOptions);
+      if (isReturnedActionError(result)) {
+        handleError(result, t('settings.categories.importFailed', 'Failed to import categories'));
+        return;
       }
       
       toast.success(t('settings.categories.importSuccess', 'Categories imported successfully'));
@@ -364,10 +371,23 @@ const CategoriesSettings = (): React.JSX.Element => {
   
   const filteredCategories = getFilteredCategories();
 
+  const activeBoards = boards.filter(board => !board.is_inactive);
+  // Standard identity survives a type switch. Only an ITIL board locks its standard rows,
+  // including inactive boards whose categories still appear in the All filter.
+  const itilBoardIds = new Set(
+    boards.filter(board => board.category_type === 'itil').map(board => board.board_id)
+  );
+  const isStandardRow = (category: ITicketCategory) =>
+    Boolean(category.standard_category_id);
+  const isLockedStandardRow = (category: ITicketCategory) =>
+    isStandardRow(category) && itilBoardIds.has(category.board_id);
+  const selectedBoardIsItil = boardFilter !== 'all' && itilBoardIds.has(boardFilter);
+
   const columns: ColumnDefinition<ITicketCategory>[] = [
     {
       title: t('settings.categories.name', 'Name'),
       dataIndex: 'category_name',
+      minWidth: '220px',
       render: (value: string, record: ITicketCategory) => (
         <div className="flex items-center">
           {record.parent_category && (
@@ -376,9 +396,9 @@ const CategoriesSettings = (): React.JSX.Element => {
           <span className={`text-gray-700 font-medium ${record.parent_category ? '' : 'font-semibold'}`}>
             {value}
           </span>
-          {record.is_from_itil_standard && (
+          {isStandardRow(record) && (
             <span className="ml-2 px-1.5 py-0.5 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded">
-              {t('categories.itilBadge')}
+              {t('settings.categories.standardBadge', 'Standard')}
             </span>
           )}
         </div>
@@ -387,6 +407,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('fields.board', 'Board'),
       dataIndex: 'board_id',
+      minWidth: '150px',
       render: (value: string) => {
         const board = boards.find(ch => ch.board_id === value);
         return <span className="text-gray-600">{board?.board_name || '-'}</span>;
@@ -395,6 +416,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.orderColumn', 'Order'),
       dataIndex: 'display_order',
+      minWidth: '110px',
       render: (value: number, record: ITicketCategory) => {
         if (!record.parent_category) {
           // For parent categories, show their main order
@@ -422,6 +444,7 @@ const CategoriesSettings = (): React.JSX.Element => {
       title: t('settings.display.columns.actions', 'Actions'),
       dataIndex: 'category_id',
       width: '10%',
+      minWidth: '90px',
       render: (value: string, record: ITicketCategory) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -432,11 +455,13 @@ const CategoriesSettings = (): React.JSX.Element => {
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               id={`edit-category-${value}-button`}
+              disabled={isLockedStandardRow(record)}
               onClick={() => startEditing(record)}>
               {t('actions.edit', 'Edit')}
             </DropdownMenuItem>
             <DropdownMenuItem
               id={`delete-category-${value}-button`}
+              disabled={isLockedStandardRow(record)}
               onClick={() => openDeleteDialog(record)}
               className="text-red-600"
             >
@@ -449,26 +474,27 @@ const CategoriesSettings = (): React.JSX.Element => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div>
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-semibold text-gray-800">{t('settings.categories.title', 'Categories')}</h3>
+    <>
+      <SettingsSection
+        title={t('settings.categories.title', 'Categories')}
+        description={t('settings.categories.sectionDescription', 'Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.')}
+      >
+        <SettingsRow>
           <CustomSelect
             value={boardFilter}
             onValueChange={setBoardFilter}
             options={[
-              { value: 'all', label: t('settings.categories.allBoards', 'All Boards') },
-              ...boards.map(ch => ({
+              { value: 'all', label: t('settings.categories.allBoards', 'All boards') },
+              ...activeBoards.map(ch => ({
                 value: ch.board_id || '',
                 label: ch.board_name || ''
               }))
             ]}
             placeholder={t('settings.categories.filterByBoard', 'Filter by board')}
-            className="w-64"
           />
-        </div>
+        </SettingsRow>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -482,19 +508,29 @@ const CategoriesSettings = (): React.JSX.Element => {
           pageSize={pageSize}
           onItemsPerPageChange={handlePageSizeChange}
         />
-        <div className="mt-4 flex gap-2">
-          <Button 
+        {selectedBoardIsItil && (
+          <Alert>
+            <AlertDescription id="itil-board-categories-notice">
+              {t(
+                'settings.categories.itilBoardNotice',
+                'This board uses the standard ITIL categories. They cannot be renamed, moved or deleted, and no other category can be added to this board.'
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+        <SettingsRow>
+          <Button
             id="add-category-button"
+            disabled={selectedBoardIsItil}
             onClick={() => {
               setEditingCategory(null);
               // Start with empty form - order will be calculated based on parent selection
               setFormData({ category_name: '', display_order: 0, board_id: '', parent_category: '' });
               setShowAddEditDialog(true);
               setError(null);
-            }} 
-            className="bg-primary-500 text-white hover:bg-primary-600"
+            }}
           >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add Category')}
+            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add category')}
           </Button>
           <Button 
             id="import-categories-button"
@@ -510,13 +546,13 @@ const CategoriesSettings = (): React.JSX.Element => {
               }
             }}
           >
-            {t('settings.categories.importStandardCategories', 'Import from Standard Categories')}
+            {t('settings.categories.importStandardCategories', 'Import from standard categories')}
           </Button>
           <Button id="copy-categories-button" variant="outline" onClick={() => { resetCopyDialog(); setShowCopyDialog(true); }}>
             {t('settings.categories.copyToBoard', 'Copy categories to another board')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       <DeleteEntityDialog
         id="delete-category-dialog"
@@ -525,7 +561,12 @@ const CategoriesSettings = (): React.JSX.Element => {
         onConfirmDelete={() => handleDeleteCategory(false)}
         onAlternativeAction={handleDeleteAlternativeAction}
         entityName={deleteDialog.categoryName || t('fields.category', 'Category')}
-        validationResult={deleteValidation}
+        validationResult={deleteValidation && {
+          ...deleteValidation,
+          message: deleteValidation.messageKey
+            ? t(deleteValidation.messageKey, { defaultValue: deleteValidation.message, ...deleteValidation.messageParams })
+            : deleteValidation.message,
+        }}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
       />
@@ -540,11 +581,12 @@ const CategoriesSettings = (): React.JSX.Element => {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="copy-source-board">{t('settings.categories.copySourceLabel', 'Source board')}</Label>
-              <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={boards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
+              <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="copy-target-board">{t('settings.categories.copyTargetLabel', 'Target board')}</Label>
-              <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={boards.filter(board => board.board_id !== copySourceBoard).map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
+              {/* R2: an ITIL board holds exactly its own copy of the standard set, so it is never a copy target. */}
+              <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={activeBoards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
             </div>
             {copySourceBoard && (() => {
               const sourceCategories = categories.filter(category => category.board_id === copySourceBoard);
@@ -615,7 +657,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             setFormData({ category_name: '', display_order: 0, board_id: '', parent_category: '' });
             setError(null);
           }}
-          title={t('settings.categories.editTitle', 'Edit Category')}
+          title={t('settings.categories.editTitle', 'Edit category')}
           footer={editFooter}
         >
           <DialogContent>
@@ -626,7 +668,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </Alert>
               )}
               <div>
-                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category Name *')}</Label>
+                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category name *')}</Label>
                 <Input
                   id="category_name"
                   value={formData.category_name}
@@ -642,7 +684,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                       value={formData.board_id}
                       onValueChange={(value) => setFormData({ ...formData, board_id: value })}
                       options={boards
-                        .filter(ch => ch.category_type !== 'itil')
+                        .filter(ch => ch.board_id === editingCategory.board_id || (!ch.is_inactive && ch.category_type !== 'itil'))
                         .map(ch => ({
                           value: ch.board_id || '',
                           label: ch.board_name || ''
@@ -661,7 +703,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </>
               )}
               <div>
-                <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display Order')}</Label>
+                <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display order')}</Label>
                 <Input
                   id="display_order"
                   type="number"
@@ -699,7 +741,7 @@ const CategoriesSettings = (): React.JSX.Element => {
               onClick={handleImport}
               disabled={selectedImportCategories.length === 0 || !importTargetBoard}
             >
-              {t('settings.categories.importSelected', 'Import Selected')}
+              {t('settings.categories.importSelected', 'Import selected')}
             </Button>
           </div>
         );
@@ -711,7 +753,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           setSelectedImportCategories([]);
           setImportTargetBoard('');
         }}
-        title={t('settings.categories.importTitle', 'Import Standard Categories')}
+        title={t('settings.categories.importTitle', 'Import standard categories')}
         className="max-w-3xl"
         footer={importFooter}
       >
@@ -726,11 +768,11 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </p>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target Board *')}</label>
+                  <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target board *')}</label>
                   <CustomSelect
                     value={importTargetBoard}
                     onValueChange={setImportTargetBoard}
-                    options={boards
+                    options={activeBoards
                       .filter(ch => ch.category_type !== 'itil')
                       .map(ch => ({
                         value: ch.board_id || '',
@@ -890,7 +932,7 @@ const CategoriesSettings = (): React.JSX.Element => {
               {t('actions.cancel', 'Cancel')}
             </Button>
             <Button id="import-categories-with-resolutions" onClick={handleImport}>
-              {t('settings.categories.importWithResolutions', 'Import With Resolutions')}
+              {t('settings.categories.importWithResolutions', 'Import with resolutions')}
             </Button>
           </div>
         );
@@ -901,7 +943,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           setImportConflicts([]);
           setConflictResolutions({});
         }}
-        title={t('settings.categories.conflictsTitle', 'Resolve Import Conflicts')}
+        title={t('settings.categories.conflictsTitle', 'Resolve import conflicts')}
         footer={conflictFooter}
       >
         <DialogContent>
@@ -998,7 +1040,7 @@ const CategoriesSettings = (): React.JSX.Element => {
       </Dialog>
         );
       })()}
-    </div>
+    </>
   );
 };
 

@@ -1,3 +1,4 @@
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { Knex } from 'knex';
 
 /**
@@ -44,12 +45,7 @@ interface Registration {
   onError: 'isolate' | 'rollback';
 }
 
-const KEY = '__algaTicketLifecycleHandlers';
-
-function registrations(): Registration[] {
-  const g = globalThis as Record<string, unknown>;
-  return (g[KEY] ??= []) as Registration[];
-}
+const registrations = globalSlot<Registration[]>('alga.tickets.lifecycleHandlers', () => []);
 
 export function registerTicketLifecycleHandler<K extends TicketLifecycleKind>(
   kind: K,

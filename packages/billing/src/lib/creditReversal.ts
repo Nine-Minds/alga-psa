@@ -1,6 +1,7 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
 
 /**
  * Canonical reversal of the credits applied to an invoice — the single
@@ -163,12 +164,9 @@ export async function reverseCreditApplicationsForInvoice(
   ).sort();
 
   if (creditIds.length > 0) {
-    const lockedRows = await db
-      .table('credit_tracking')
-      .whereIn('credit_id', creditIds)
-      .orderBy('credit_id', 'asc')
-      .forUpdate()
-      .select('credit_id');
+    const lockedRows = await lockCreditRowsInCanonicalOrder(
+      db.table('credit_tracking').whereIn('credit_id', creditIds)
+    ).select('credit_id');
     if (lockedRows.length !== creditIds.length) {
       const found = new Set(lockedRows.map((row: any) => String(row.credit_id)));
       const missing = creditIds.filter((id) => !found.has(id));

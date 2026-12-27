@@ -10,7 +10,15 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { ITicketListItem, ITicketListFilters, ITicketListViewSummary, ITag, ITeam } from '@alga-psa/types';
+import {
+  ITicketListItem,
+  ITicketListFilters,
+  ITicketListViewSummary,
+  ITag,
+  ITeam,
+  type ListViewCollection,
+  type ListViewSummary,
+} from '@alga-psa/types';
 import { IUser } from '@alga-psa/types';
 import { IBoard } from '@alga-psa/types';
 import type { TicketingDisplaySettings } from '../actions/ticketDisplaySettings';
@@ -27,6 +35,7 @@ import {
   shouldApplyBoardDefaultView,
   type BoardArrivalTrigger,
   TICKETS_LAST_ACTIVE_BOARD_SETTING,
+  boardScopeWasCleared,
 } from '../lib/boardTabs';
 import { shouldWriteTicketListUrl, TICKET_LIST_PATHNAME } from '../lib/ticketListUrlSync';
 import { foldLegacyClientId, normalizeAssignedToIds } from '../lib/ticketFilterUtils';
@@ -44,13 +53,18 @@ import {
   type TicketViewSettings,
 } from '../lib/ticketViewSettings';
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
-import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views';
+import { LIST_VIEW_URL_PARAM, type TicketListViewFilters } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
   createTicketListViewAdapter,
+  ticketListViewPresentation,
   type TicketListLiveState,
 } from '../lib/ticketListViewAdapter';
+import type { BoardIdentity, BoardListStats } from '../actions/board-actions/boardActions';
+import type { WhereLocationOption } from './WhereLocationFilter';
+import type { TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
+import type { TagPermissions } from '@alga-psa/tags/context';
 
 const TICKETS_PAGE_SIZE_SETTING = 'tickets_list_page_size';
 
@@ -62,6 +76,12 @@ const ALLOWED_RESPONSE_STATES = new Set(['all', 'awaiting_client', 'awaiting_int
 const ALLOWED_SLA_STATUS_FILTERS = new Set(['all', 'has_sla', 'no_sla', 'on_track', 'breached', 'paused']);
 const ALLOWED_BOARD_FILTER_STATES = new Set(['active', 'inactive', 'all']);
 const ALLOWED_BUNDLE_VIEWS = new Set(['bundled', 'individual']);
+
+/** Selected boards, honouring the legacy single `boardId` field when no array is set. */
+function boardScopeOf(filters: Partial<ITicketListFilters>): string[] {
+  if (filters.boardIds && filters.boardIds.length > 0) return filters.boardIds;
+  return filters.boardId ? [filters.boardId] : [];
+}
 
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -208,6 +228,32 @@ interface TicketingDashboardContainerProps {
   smartSearchAvailable?: boolean;
   /** App-owned slot rendered between the board tabs and the list. */
   listCallout?: React.ReactNode;
+  /**
+   * The list's named views, loaded by the page's server component, so the picker
+   * does not load them again on mount.
+   */
+  initialListViewCollection?: ListViewCollection<TicketListViewFilters> | null;
+  /**
+   * The view the server already applied (null = it resolved none). The rows,
+   * filters and page size below arrive through it, so the picker marks it active
+   * without re-applying — which is what used to cost a second list fetch.
+   * Undefined leaves resolution to the picker, as before.
+   */
+  initialAppliedListView?: ListViewSummary<TicketListViewFilters> | null;
+  /** The viewer's stored page size, already read on the server (null = none stored). */
+  initialPageSizePreference?: number | null;
+  /** The viewer's remembered board tab, already read on the server (null = none stored). */
+  initialLastActiveBoardPreference?: string | null;
+  /** Server-loaded toolbar/header lookups; each one skips a mount-time server action. */
+  initialFilterLocations?: WhereLocationOption[];
+  /** The client the server loaded those locations for (null = tenant-wide). */
+  initialFilterLocationsClientId?: string | null;
+  initialBoardStats?: Record<string, BoardListStats> | null;
+  initialBoardIdentities?: BoardIdentity[] | null;
+  initialCanManageViewDefaults?: boolean;
+  initialTemplatePermissions?: TicketTemplatePermissions | null;
+  initialAllTags?: ITag[] | null;
+  initialTagPermissions?: TagPermissions | null;
 }
 
 export default function TicketingDashboardContainer({
@@ -227,6 +273,18 @@ export default function TicketingDashboardContainer({
   useAlgaDeskQuickAddForm = false,
   smartSearchAvailable = false,
   listCallout,
+  initialListViewCollection,
+  initialAppliedListView,
+  initialPageSizePreference,
+  initialLastActiveBoardPreference,
+  initialFilterLocations,
+  initialFilterLocationsClientId = null,
+  initialBoardStats,
+  initialBoardIdentities,
+  initialCanManageViewDefaults,
+  initialTemplatePermissions,
+  initialAllTags,
+  initialTagPermissions,
 }: TicketingDashboardContainerProps) {
   const { t } = useTranslation('features/tickets');
   const initialStatusId = initialFilters?.statusId ?? TICKET_STATUS_FILTER_OPEN;
@@ -235,6 +293,8 @@ export default function TicketingDashboardContainer({
   const lastAppliedSearchRef = useRef<string>('');
   // The initial-load `where` check runs once per mount; StrictMode re-runs effects.
   const initialWhereCheckedRef = useRef(false);
+  // Likewise for naming the server-applied view in the address bar.
+  const appliedViewUrlWrittenRef = useRef(false);
   // `t` may change identity per render; the mount effect must not re-run for it.
   const tRef = useRef(t);
   tRef.current = t;
@@ -305,6 +365,10 @@ export default function TicketingDashboardContainer({
     setIsLoading(false);
   }, [consolidatedData.tickets, consolidatedData.totalCount, consolidatedData.metadata, consolidatedData.views, consolidatedData.seatResponsibilityOffered, consolidatedData.seatHandoffDirection]);
 
+  // Both preferences are read by the page's server component, which needs them
+  // to decide the first fetch anyway. Handing the value in (with the user id, so
+  // getCurrentUser is never needed either) is what keeps each of these hooks
+  // from spending two server actions on mount re-learning it.
   const {
     value: storedPageSize,
     setValue: setStoredPageSize,
@@ -314,7 +378,11 @@ export default function TicketingDashboardContainer({
     {
       defaultValue: initialPageSize,
       localStorageKey: TICKETS_PAGE_SIZE_SETTING,
-      debounceMs: 300
+      debounceMs: 300,
+      userId: currentUser?.user_id,
+      ...(initialPageSizePreference !== undefined
+        ? { initialValue: initialPageSizePreference ?? initialPageSize }
+        : {}),
     }
   );
 
@@ -322,6 +390,13 @@ export default function TicketingDashboardContainer({
   // first paint (server/src/app/msp/tickets/page.tsx), so this screen never has
   // to re-write the URL a beat after rendering. This hook only records where the
   // user went next.
+  //
+  // Not `skipServerFetch`, even though nothing here reads the value: that option
+  // also silences savePreference, which is the one thing this hook is here for.
+  // The server's value stands in for the mount read instead — and when the URL
+  // names a board the server deliberately does not read the preference at all
+  // (the URL wins outright, so the read would be wasted), which leaves this hook
+  // one getUserPreference on those arrivals and none on the rest.
   const { setValue: setStoredActiveBoard } = useUserPreference<string>(
     TICKETS_LAST_ACTIVE_BOARD_SETTING,
     {
@@ -329,7 +404,14 @@ export default function TicketingDashboardContainer({
       // "unset", so returning to All is remembered like any other tab.
       defaultValue: '',
       localStorageKey: TICKETS_LAST_ACTIVE_BOARD_SETTING,
-      debounceMs: 500,
+      // Written on discrete clicks, so there is nothing to coalesce. The hook's
+      // unmount cleanup cancels a pending debounce timer, so a 500ms delay would
+      // drop the write when the user clears the board and leaves immediately.
+      debounceMs: 0,
+      userId: currentUser?.user_id,
+      ...(initialLastActiveBoardPreference !== undefined
+        ? { initialValue: initialLastActiveBoardPreference ?? '' }
+        : {}),
     }
   );
 
@@ -639,7 +721,13 @@ export default function TicketingDashboardContainer({
   const knownFilterIds = useMemo(() => ({
     statusIds: effectiveOptions.statusOptions.map(option => option.value),
     priorityIds: effectiveOptions.priorityOptions.map(option => option.value),
-    categoryIds: effectiveOptions.categories.map((category: { category_id: string }) => category.category_id),
+    categoryIds: [
+      ...effectiveOptions.categories.map((category: { category_id: string }) => category.category_id),
+      ...((effectiveOptions as { retainedCategoryIds?: string[] }).retainedCategoryIds ?? []),
+    ],
+    // R9: another ITIL board's copy of a standard category is translated, not dropped. An older
+    // cached options payload has no aliases, which means "nothing to translate".
+    categoryAliases: (effectiveOptions as { categoryAliases?: Record<string, string> }).categoryAliases,
     // No clientIds universe: the client filter is a server-searched picker, so a saved client id
     // cannot be validated without loading every client. An absent universe means "cannot validate".
     userIds: effectiveOptions.users.map((user: { user_id: string }) => user.user_id),
@@ -650,6 +738,8 @@ export default function TicketingDashboardContainer({
     effectiveOptions.statusOptions,
     effectiveOptions.priorityOptions,
     effectiveOptions.categories,
+    (effectiveOptions as { retainedCategoryIds?: string[] }).retainedCategoryIds,
+    (effectiveOptions as { categoryAliases?: Record<string, string> }).categoryAliases,
     effectiveOptions.users,
     effectiveOptions.contactTagDefinitions,
     effectiveOptions.clientTagDefinitions,
@@ -667,11 +757,17 @@ export default function TicketingDashboardContainer({
   // state and not a query input, so it lives here rather than in activeFilters,
   // and it applies on arrival even when the URL carries filter params — a link
   // expresses which tickets to show, never which columns to show them in.
-  const [viewPresentation, setViewPresentation] = useState<ResolvedTicketViewSettings>(
-    () => resolveViewForBoard(
+  const [viewPresentation, setViewPresentation] = useState<ResolvedTicketViewSettings>(() => {
+    const baseline = resolveViewForBoard(
       initialFilters?.boardIds?.length === 1 ? initialFilters.boardIds[0] : initialFilters?.boardId ?? null
-    )
-  );
+    );
+    // The server applied a named view: its columns and density are part of that
+    // view, and layering them in here (pure, no fetch) is what makes the first
+    // paint the view the rows already came from.
+    return initialAppliedListView
+      ? ticketListViewPresentation(initialAppliedListView.settings, baseline)
+      : baseline;
+  });
 
   const applyBoardViewPresentation = useCallback((boardId: string | null) => {
     setViewPresentation(resolveViewForBoard(boardId));
@@ -823,6 +919,24 @@ export default function TicketingDashboardContainer({
       }
     }
 
+    // The opening named view was resolved and applied on the server, so the
+    // apply that used to write the address bar never runs. The URL still has to
+    // say what is on screen: a back step inside the list rebuilds its state
+    // straight out of it (syncFromUrl above), and a copied link has to open the
+    // same list for the next person. One replaceState — the same single write
+    // the apply made, filters and `view=` together — so no fetch and no extra
+    // history entry.
+    if (initialAppliedListView && !appliedViewUrlWrittenRef.current) {
+      appliedViewUrlWrittenRef.current = true;
+      updateURLWithFilters(
+        activeFiltersRef.current,
+        initialPage,
+        initialPageSize,
+        'replace',
+        initialAppliedListView.view_id,
+      );
+    }
+
     const handlePopState = () => {
       void syncFromUrl(window.location.search);
     };
@@ -845,6 +959,14 @@ export default function TicketingDashboardContainer({
     };
   }, [syncFromUrl]);
 
+  // The page size a server-applied named view states, which outranks the
+  // remembered preference exactly as `?pageSize=` does — an apply in the picker
+  // sets it the same way. Only while the list is still showing it: once the user
+  // changes the page size, the preference is back in charge.
+  const appliedViewPageSizeRef = useRef(
+    initialAppliedListView?.settings.pageSize ?? null
+  );
+
   useEffect(() => {
     if (!hasLoadedPageSizePreference) {
       return;
@@ -855,6 +977,10 @@ export default function TicketingDashboardContainer({
       if (hasExplicitPageSizeInUrl) {
         return;
       }
+    }
+
+    if (appliedViewPageSizeRef.current === pageSize) {
+      return;
     }
 
     const normalizedPageSize = storedPageSize ?? initialPageSize;
@@ -894,6 +1020,9 @@ export default function TicketingDashboardContainer({
     updateURLWithFilters(activeFilters, 1, newPageSize);
     await fetchTickets(activeFilters, 1, newPageSize);
   }, [fetchTickets, activeFilters, updateURLWithFilters, setStoredPageSize]);
+
+  // Id of the named saved view on screen, or null for Default view.
+  const activeNamedViewIdRef = useRef<string | null>(initialAppliedListView?.view_id ?? null);
 
   const handleFilterChange = useCallback((
     update: Partial<ITicketListFilters>,
@@ -949,6 +1078,9 @@ export default function TicketingDashboardContainer({
       }
     }
 
+    // Captured before the ref is overwritten below.
+    const previousBoardScope = boardScopeOf(activeFiltersRef.current);
+
     setActiveFilters(mergedFilters);
     // Update ref immediately so rapid back-to-back calls merge with fresh state
     activeFiltersRef.current = mergedFilters;
@@ -959,6 +1091,22 @@ export default function TicketingDashboardContainer({
     // truthiness: null is the "All tickets" tab, not an absent value.
     if (options && 'activeBoardTab' in options) {
       setStoredActiveBoard(options.activeBoardTab ?? '');
+    } else if (
+      ('boardIds' in update || 'boardId' in update) &&
+      boardScopeWasCleared(previousBoardScope, boardScopeOf(mergedFilters)) &&
+      !activeNamedViewIdRef.current
+    ) {
+      // Removing the board chip, Reset, or widening to several boards on the
+      // Default view leaves the remembered board behind, and the server page
+      // would put it straight back on the next visit. These edits are not tab
+      // arrivals (no `activeBoardTab`), so they must not run arrival presentation;
+      // forgetting the board is all that is needed. A named view owns its own
+      // board scope (the server skips the preference when one applies), so its
+      // edits leave the preference alone. The active view is tracked in a ref
+      // seeded from the server-applied view (including a personal default) and
+      // updated on every apply — not read from the address bar, which the
+      // arrival logic treats as the app's own echo.
+      setStoredActiveBoard('');
     }
 
     // Debounce the fetch: cancel any pending debounced fetch and schedule a new one.
@@ -1055,7 +1203,11 @@ export default function TicketingDashboardContainer({
   // generic hook owns loading, resolution (?view= → my default → baseline),
   // dirty state and persistence; this screen only says what its live state is
   // and how to put a new one on screen.
-  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(undefined);
+  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(
+    () => (initialAppliedListView?.settings.columns?.sizing
+      ? { ...initialAppliedListView.settings.columns.sizing }
+      : undefined)
+  );
 
   const listViewLive = useMemo<TicketListLiveState>(() => ({
     filters: { ...activeFilters, sortBy, sortDirection },
@@ -1069,6 +1221,7 @@ export default function TicketingDashboardContainer({
     statusIds: new Set<string>(knownFilterIds.statusIds as string[]),
     priorityIds: new Set<string>(knownFilterIds.priorityIds as string[]),
     categoryIds: new Set<string>(knownFilterIds.categoryIds as string[]),
+    categoryAliases: knownFilterIds.categoryAliases,
     userIds: new Set<string>(knownFilterIds.userIds as string[]),
     teamIds: initialTeams ? new Set(initialTeams.map(team => team.team_id)) : undefined,
     whereTagIds: knownFilterIds.whereTagIds,
@@ -1133,6 +1286,7 @@ export default function TicketingDashboardContainer({
     // into the address bar together. The hook's own `?view=` write is disabled
     // (ownsUrl below) so there is never a second, competing history write for
     // the server action to race.
+    activeNamedViewIdRef.current = meta.viewId;
     updateURLWithFilters(next.filters, 1, next.pageSize, 'replace', meta.viewId);
     void fetchTicketsRef.current(next.filters, 1, next.pageSize, {
       sortBy: nextSortBy,
@@ -1149,6 +1303,11 @@ export default function TicketingDashboardContainer({
     // Tickets mirror their filters into the URL; they write filters + view as a
     // single history entry rather than letting the hook append a second one.
     ownsUrl: true,
+    // Loaded and resolved by the page's server component (see page.tsx): the
+    // picker opens on the applied view without re-applying it, so arriving at
+    // the list costs neither a views load nor a second row fetch.
+    initialCollection: initialListViewCollection,
+    initialAppliedView: initialAppliedListView,
   });
 
   const mappedAndFilteredBoards = effectiveOptions.boardOptions.map(board => ({
@@ -1172,6 +1331,7 @@ export default function TicketingDashboardContainer({
       initialStatuses={effectiveOptions.statusOptions}
       initialPriorities={effectiveOptions.priorityOptions}
       initialCategories={effectiveOptions.categories}
+      categoryAliases={(effectiveOptions as { categoryAliases?: Record<string, string> }).categoryAliases}
       initialTags={effectiveOptions.tags || []}
       contactTagDefinitions={effectiveOptions.contactTagDefinitions}
       clientTagDefinitions={effectiveOptions.clientTagDefinitions}
@@ -1209,10 +1369,23 @@ export default function TicketingDashboardContainer({
         savedViewSettings={savedViewForActiveTab}
         hasStoredDefaultView={hasStoredDefaultForActiveTab}
         onSavedViewChanged={handleSavedViewChanged}
-        listViewPicker={<ListViewPicker id="tickets-view-picker" controller={listViews} />}
+        renderListViewPicker={(searchText) => (
+          <ListViewPicker
+            id="tickets-view-picker"
+            controller={{ ...listViews, currentSearch: searchText.trim() }}
+          />
+        )}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
         listCallout={listCallout}
+        initialFilterLocations={initialFilterLocations}
+        initialFilterLocationsClientId={initialFilterLocationsClientId}
+        initialBoardStats={initialBoardStats}
+        initialBoardIdentities={initialBoardIdentities}
+        initialCanManageViewDefaults={initialCanManageViewDefaults}
+        initialTemplatePermissions={initialTemplatePermissions}
+        initialAllTags={initialAllTags}
+        initialTagPermissions={initialTagPermissions}
       />
   );
 }

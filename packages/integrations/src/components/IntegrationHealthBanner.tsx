@@ -66,7 +66,9 @@ function dismissStorageKey(alertId: string): string {
  * them. Dismissals live in sessionStorage, so a still-broken integration comes
  * back in the next session.
  */
-export function IntegrationHealthBanner() {
+export function IntegrationHealthBanner({ initialAlerts }: {
+  initialAlerts?: PromiseLike<Awaited<ReturnType<typeof getIntegrationHealthAlerts>>>;
+} = {}) {
   const { t } = useTranslation('msp/core');
   const [alerts, setAlerts] = useState<IntegrationHealthAlert[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
@@ -74,8 +76,8 @@ export function IntegrationHealthBanner() {
   useEffect(() => {
     let cancelled = false;
 
-    const load = () => {
-      getIntegrationHealthAlerts()
+    const load = (initial?: typeof initialAlerts) => {
+      void Promise.resolve(initial ?? getIntegrationHealthAlerts())
         .then((data) => {
           if (!cancelled && Array.isArray(data)) {
             setAlerts(data);
@@ -84,14 +86,14 @@ export function IntegrationHealthBanner() {
         .catch(() => {});
     };
 
-    load();
-    const timer = setInterval(load, REFRESH_INTERVAL_MS);
+    load(initialAlerts);
+    const timer = setInterval(() => load(), REFRESH_INTERVAL_MS);
 
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, []);
+  }, [initialAlerts]);
 
   const handleDismiss = useCallback((alertId: string) => {
     setDismissedIds((prev) => (prev.includes(alertId) ? prev : [...prev, alertId]));

@@ -254,6 +254,10 @@ Temporary surfaces must be precise and interrupt only when needed.
 - **Menus:** 6px radius, compact padding, full border, overlay shadow, and focusable rows.
 - **Dialogs:** Use for blocking decisions, destructive confirmation, and focused edit flows. Prefer inline progressive disclosure when interruption is not required.
 
+### Page Chrome
+
+Back controls, page headers, save actions and breadcrumbs look and read the same on every screen. The rules, the shared control for each, and the lint and label ratchets that enforce them are in [Page chrome](docs/ui/design_guidelines.md#page-chrome) in the UI design guidelines.
+
 ## 6. Do's and Don'ts
 
 ### Do:

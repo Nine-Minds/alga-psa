@@ -47,6 +47,8 @@ vi.mock('@alga-psa/workflows/actions', () => {
         fireDate: date,
         offsetDays: { type: 'integer' },
         endDate: date,
+        // A nullable number, as zod `.nullable()` emits it (payload.LicenseExpiration.v1 reminderLeadDays).
+        reminderLeadDays: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }] },
       },
     },
   }),
@@ -119,6 +121,36 @@ describe('Run dialog for a date-triggered workflow', () => {
         offsetDays: -30,
         fireDate: '2026-11-08',
       }),
+    }));
+  });
+
+  it('submits a nullable number field as a number, and an emptied one as null', async () => {
+    startWorkflowRunAction.mockResolvedValue({ runId: 'run-1', status: 'RUNNING' });
+    await openDialog();
+    const lead = document.getElementById('run-form-reminderLeadDays') as HTMLInputElement;
+    expect(lead.type).toBe('number');
+
+    await act(async () => {
+      fireEvent.click(document.getElementById('run-form-contractId-pick')!);
+    });
+    await act(async () => {
+      fireEvent.change(lead, { target: { value: '3' } });
+    });
+    await act(async () => {
+      fireEvent.click(document.getElementById('run-dialog-start-run')!);
+    });
+    expect(startWorkflowRunAction).toHaveBeenLastCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ reminderLeadDays: 3 }),
+    }));
+
+    await act(async () => {
+      fireEvent.change(document.getElementById('run-form-reminderLeadDays')!, { target: { value: '' } });
+    });
+    await act(async () => {
+      fireEvent.click(document.getElementById('run-dialog-start-run')!);
+    });
+    expect(startWorkflowRunAction).toHaveBeenLastCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ reminderLeadDays: null }),
     }));
   });
 

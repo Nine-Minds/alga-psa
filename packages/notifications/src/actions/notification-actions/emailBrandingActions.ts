@@ -18,6 +18,7 @@ import {
   previewEmailBrandingApply,
   resolveEmailPalette,
   suggestEmailPalette,
+  supersededSystemRowsFor,
   type EmailBrandingApplyScope,
   type EmailBrandingPalette,
   type EmailPaletteTokens,
@@ -204,6 +205,7 @@ export const getEmailBrandingStatusAction = withAuth(async (
         copiedFromSystemRow: copiedFromSystemRowFor(
           systemTemplates, TICKET_EMAIL_TEMPLATES_COPIED_FROM, systemRow.name, systemRow.language_code,
         ),
+        supersededSystemRows: supersededSystemRowsFor(systemRow.name, systemRow.language_code),
       });
 
       return {
@@ -299,6 +301,7 @@ export const previewEmailBrandingApplyAction = withAuth(async (
     overwrite,
     decorate: decoratorFor(resolveBrandDecoration(context.palette, context.settings.branding, isEnterprise, target)),
     copiedFrom: TICKET_EMAIL_TEMPLATES_COPIED_FROM,
+    supersededSystemRowsFor,
   });
 
   if (!preview) throw new Error(`No ${language} email template named ${name}`);
@@ -342,6 +345,7 @@ export const applyEmailBrandingAction = withAuth(async (
     scope,
     decorate,
     copiedFrom: TICKET_EMAIL_TEMPLATES_COPIED_FROM,
+    supersededSystemRowsFor,
   });
 
   const systemByKey = new Map(context.systemTemplates.map((row) => [rowKey(row.name, row.language_code), row]));
@@ -463,6 +467,7 @@ export const removeEmailBrandingAction = withAuth(async (
     tenantRows: context.tenantTemplates,
     appliedPalette: context.palette?.appliedPalette ?? null,
     copiedFrom: TICKET_EMAIL_TEMPLATES_COPIED_FROM,
+    supersededSystemRowsFor,
   });
 
   for (const batch of chunked(deletable, INSERT_BATCH_SIZE)) {

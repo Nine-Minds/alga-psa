@@ -87,7 +87,7 @@ function assetScopePermissionError(action: 'read' | 'update'): ActionPermissionE
  * membership of a group is not the same before and after, and a write that
  * moves five machines has to announce all five.
  */
-type AssetSnapshot = Record<string, { contact_name_id: string | null; location_id: string | null; group_id: string | null }>;
+type AssetSnapshot = Record<string, { client_id: string | null; contact_name_id: string | null; location_id: string | null; group_id: string | null }>;
 
 async function snapshotAssets(
   conn: Knex,
@@ -100,7 +100,7 @@ async function snapshotAssets(
   const db = tenantDb(conn, tenant);
   const assets = await (db.table('assets') as Knex.QueryBuilder<any, any>)
     .whereIn('asset_id', assetIds as string[])
-    .select('asset_id', 'contact_name_id', 'location_id');
+    .select('asset_id', 'client_id', 'contact_name_id', 'location_id');
   const memberships = await (db.table('asset_group_members') as Knex.QueryBuilder<any, any>)
     .whereIn('asset_id', assetIds as string[])
     .select('asset_id', 'group_id');
@@ -110,6 +110,7 @@ async function snapshotAssets(
 
   for (const row of assets as Array<Record<string, any>>) {
     snapshot[String(row.asset_id)] = {
+      client_id: row.client_id ?? null,
       contact_name_id: row.contact_name_id ?? null,
       location_id: row.location_id ?? null,
       group_id: groupByAsset.get(String(row.asset_id)) ?? null,
@@ -148,6 +149,7 @@ async function withMemberEvents<T>(
       before: before[assetId] ?? {},
       after: after[assetId] ?? {},
       updatedPaths: GROUP_CHANGE_PATHS,
+      clientId: after[assetId]?.client_id ?? before[assetId]?.client_id ?? null,
       actorUserId,
     });
   }
@@ -262,6 +264,7 @@ export const createAssetGroup = withAuth(async (
         before: before[assetId] ?? {},
         after: after[assetId] ?? {},
         updatedPaths: GROUP_CHANGE_PATHS,
+        clientId: after[assetId]?.client_id ?? before[assetId]?.client_id ?? input.clientId,
         actorUserId: user.user_id,
       });
     }

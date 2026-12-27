@@ -5,6 +5,7 @@ import Priority from '../models/priority';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
+import { listPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { preCheckDeletion } from '@alga-psa/auth';
 import {
@@ -115,16 +116,30 @@ export const findPriorityById = withAuth(async (_user, { tenant }, id: string) =
   });
 });
 
+/**
+ * The fields a caller owns. A priority's family (`is_from_itil_standard`) and its
+ * `itil_priority_level` decide which boards offer it and which SLA targets apply, and are written
+ * by ITIL seeding alone, so they are dropped here rather than refused: the rest of the edit saves.
+ */
+function ownedPriorityFields<T extends Partial<IPriority>>(priorityData: T): Partial<IPriority> {
+  const owned: Partial<IPriority> = {};
+  if (priorityData.priority_name !== undefined) owned.priority_name = priorityData.priority_name;
+  if (priorityData.order_number !== undefined) owned.order_number = priorityData.order_number;
+  if (priorityData.color !== undefined) owned.color = priorityData.color;
+  if (priorityData.item_type !== undefined) owned.item_type = priorityData.item_type;
+  return owned;
+}
+
 export const createPriority = withAuth(async (user, { tenant }, priorityData: Omit<IPriority, 'priority_id' | 'tenant' | 'created_by' | 'created_at'>): Promise<IPriority | PriorityActionError> => {
   const { knex: db } = await createTenantKnex();
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
       const newPriority = await Priority.insert(trx, tenant, {
-        ...priorityData,
+        ...ownedPriorityFields(priorityData),
         created_by: user.user_id,
         created_at: new Date()
-      });
+      } as Omit<IPriority, 'priority_id' | 'tenant'>);
       return newPriority;
     } catch (error) {
       console.error(`Error creating priority for tenant ${tenant}:`, error);
@@ -236,7 +251,7 @@ export const updatePriority = withAuth(async (_user, { tenant }, priorityId: str
         throw new Error('ITIL standard priorities cannot be edited');
       }
 
-      const updatedPriority = await Priority.update(trx, tenant, priorityId, priorityData);
+      const updatedPriority = await Priority.update(trx, tenant, priorityId, ownedPriorityFields(priorityData));
       if (!updatedPriority) {
         throw new Error(`Priority ${priorityId} not found for tenant ${tenant}`);
       }
@@ -253,43 +268,15 @@ export const updatePriority = withAuth(async (_user, { tenant }, priorityId: str
 });
 
 /**
- * Get priorities filtered by board's priority type
- * Returns ITIL priorities if board uses ITIL, custom priorities otherwise
+ * The priorities a board offers (R3): the ITIL family on an ITIL board, the tenant's own
+ * everywhere else. The rule lives in `@alga-psa/shared/lib/tickets/boardFieldRules`, so this
+ * action and every write path agree on what a board offers.
  */
 export const getPrioritiesByBoardType = withAuth(async (_user, { tenant }, boardId: string, itemType?: 'ticket' | 'project_task'): Promise<IPriority[]> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
-      // Get the board's priority type
-      const board = await tenantScopedTable(trx, 'boards', tenant)
-        .select('priority_type')
-        .where({ board_id: boardId })
-        .first() as { priority_type?: string | null } | undefined;
-
-      if (!board) {
-        return [];
-      }
-
-      // Get priorities based on board's priority type
-      let query = tenantScopedTable(trx, 'priorities', tenant)
-        .select('*') as Knex.QueryBuilder;
-
-      if (itemType) {
-        query = query.where({ item_type: itemType });
-      }
-
-      if (board.priority_type === 'itil') {
-        // For ITIL boards, return only ITIL priorities
-        query = query.where({ is_from_itil_standard: true });
-      } else {
-        // For custom boards, return only custom priorities
-        query = query.where(function() {
-          this.where({ is_from_itil_standard: false })
-            .orWhereNull('is_from_itil_standard');
-        });
-      }
-
-      return await query.orderBy('order_number', 'asc') as IPriority[];
+      return (await listPrioritiesForBoard(trx, tenant, boardId, itemType ?? 'ticket')) as unknown as IPriority[];
     } catch (error) {
       console.error(`Error fetching priorities for board ${boardId}:`, error);
       throw error;

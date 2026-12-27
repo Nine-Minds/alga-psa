@@ -44,6 +44,12 @@ vi.mock('@/lib/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasPermission: vi.fn(grants.check),
 }));
+// The delegation core imports hasPermission from the rbac subpath, which the
+// package root only re-exports; both specifiers need the same stub.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(grants.check),
+}));
 
 let db: Knex;
 const tenantsToCleanup = new Set<string>();
@@ -142,7 +148,7 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const created = await service.create({ period_id: f.periodId }, ctx);
 
     const updatedNotes = await service.update(created.id, { notes: 'updated notes' }, ctx);
-    grants.byUser.set(f.actor, new Set(['time_sheet:update']));
+    grants.byUser.set(f.actor, new Set(['time_sheet:submit']));
     await tenantTable(f.tenantId, 'time_entries').insert({
       tenant: f.tenantId, entry_id: uuidv4(), user_id: f.actor, time_sheet_id: created.id,
       work_item_id: uuidv4(), work_item_type: 'ad_hoc', approval_status: 'DRAFT',

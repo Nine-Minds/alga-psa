@@ -275,7 +275,7 @@ describe('EmailProviderConfiguration', () => {
 
     await user.click(screen.getAllByText('Edit')[0]);
 
-    expect(screen.getByText('Edit Email Provider')).toBeInTheDocument();
+    expect(screen.getByText('Edit email provider')).toBeInTheDocument();
     expect(screen.getByTestId('microsoft-form')).toBeInTheDocument();
     expect(screen.queryByText(/only available in Pro/i)).not.toBeInTheDocument();
   });
@@ -301,12 +301,12 @@ describe('EmailProviderConfiguration', () => {
     render(<EmailProviderConfiguration />);
 
     await waitFor(() => {
-      expect(screen.getByText('Add Email Provider')).toBeInTheDocument();
+      expect(screen.getByText('Add email provider')).toBeInTheDocument();
     });
 
     expect(screen.queryByTestId('setup-wizard')).not.toBeInTheDocument();
 
-    await user.click(screen.getByText('Add Email Provider'));
+    await user.click(screen.getByText('Add email provider'));
 
     expect(screen.getByTestId('setup-wizard')).toBeInTheDocument();
   });
@@ -318,10 +318,10 @@ describe('EmailProviderConfiguration', () => {
     render(<EmailProviderConfiguration />);
 
     await waitFor(() => {
-      expect(screen.getByText('Add Email Provider')).toBeInTheDocument();
+      expect(screen.getByText('Add email provider')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText('Add Email Provider'));
+    await user.click(screen.getByText('Add email provider'));
     expect(screen.getByTestId('setup-wizard')).toBeInTheDocument();
 
     await user.click(screen.getByText('Close Wizard'));
@@ -337,10 +337,10 @@ describe('EmailProviderConfiguration', () => {
     render(<EmailProviderConfiguration onProviderAdded={onProviderAdded} />);
 
     await waitFor(() => {
-      expect(screen.getByText('Add Email Provider')).toBeInTheDocument();
+      expect(screen.getByText('Add email provider')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText('Add Email Provider'));
+    await user.click(screen.getByText('Add email provider'));
     await user.click(screen.getByText('Complete Wizard'));
 
     expect(onProviderAdded).toHaveBeenCalledWith(
@@ -420,7 +420,7 @@ describe('EmailProviderConfiguration', () => {
     const editButtons = screen.getAllByText('Edit');
     await user.click(editButtons[0]);
 
-    expect(screen.getByText('Edit Email Provider')).toBeInTheDocument();
+    expect(screen.getByText('Edit email provider')).toBeInTheDocument();
     expect(screen.getByTestId('microsoft-form')).toBeInTheDocument();
   });
 

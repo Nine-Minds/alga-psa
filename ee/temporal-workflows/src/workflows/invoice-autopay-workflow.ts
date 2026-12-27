@@ -4,7 +4,7 @@ export interface InvoiceAutopayInput { tenantId: string; invoiceId: string }
 export interface InvoiceAutopayAttempt { attemptId: string; scheduledFor: string; processingStartedAt?: string }
 export type AutopayOutcome =
   | { status: 'succeeded' | 'requires_action' }
-  | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' }
+  | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner' }
   | { status: 'processing'; processingStartedAt?: string }
   | { status: 'failed'; retryAt: string | null; hard: boolean };
 export type EnrollmentEvaluation = { status: 'enabled'; paymentMethodId: string } | { status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string };

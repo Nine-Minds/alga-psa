@@ -1,0 +1,25 @@
+name: Citus SQL Guard
+
+# Production runs on Citus; most tests run on plain PostgreSQL. This guard reads
+# the source for statement shapes PostgreSQL accepts and Citus refuses on a
+# distributed table, so they fail here instead of in production.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  citus-sql-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies for the TypeScript scanner
+        run: npm ci --ignore-scripts
+      - name: Check for SQL that Citus refuses on distributed tables
+        run: npm run guard:citus-sql

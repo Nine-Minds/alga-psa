@@ -24,6 +24,12 @@ vi.mock('@alga-psa/auth', () => ({
     fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
 }));
 
+// These tests assert line identity, not client scope: the gate in front of the
+// client-calendar read permits every client so the copy under test runs.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({ permits: vi.fn(async () => true) })),
+}));
+
 // Grant the MSP permission gate so the domain logic under test actually runs.
 vi.mock('../../../../../packages/clients/src/lib/authHelpers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -82,6 +88,8 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
     returning: vi.fn(async () => [createdLine]),
   };
 
+  // `client_contracts` answers two different reads: the provenance lookup
+  // (`.first`) and the client-scope gate's assignment list (`.select`).
   const clientContractsBuilder: any = {
     where: vi.fn(() => clientContractsBuilder),
     first: vi.fn(async () => ({
@@ -89,6 +97,22 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
       template_contract_id:
         options && 'templateContractId' in options ? options.templateContractId : 'template-contract-1',
     })),
+    select: vi.fn(async () => [{ client_id: 'client-1' }]),
+  };
+
+  // The scope gate in front of the client-calendar read authorizes the owning
+  // and assigned clients first, so it reads the contract's owner.
+  const contractsBuilder: any = {
+    where: vi.fn(() => contractsBuilder),
+    first: vi.fn(async () => ({ owner_client_id: 'client-1' })),
+  };
+
+  const ownerClientBuilder: any = {
+    join: vi.fn(() => ownerClientBuilder),
+    leftJoin: vi.fn(() => ownerClientBuilder),
+    where: vi.fn(() => ownerClientBuilder),
+    andWhere: vi.fn(() => ownerClientBuilder),
+    first: vi.fn(async () => ({ billing_cycle: 'monthly' })),
   };
 
   const trx: any = vi.fn((table: string) => {
@@ -98,6 +122,17 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
 
     if (table === 'contract_lines') {
       return contractLinesBuilder;
+    }
+
+    if (table === 'contracts') {
+      return contractsBuilder;
+    }
+
+    // The copy rule reads the owning client's billing cycle (contracts joined
+    // to clients): this template line is monthly and so is the client, so the
+    // copy needs no explicit answer.
+    if (table === 'contracts as ct') {
+      return ownerClientBuilder;
     }
 
     throw new Error(`Unexpected table ${table}`);

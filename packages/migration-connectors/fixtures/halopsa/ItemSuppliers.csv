@@ -1,0 +1,3 @@
+id,item_id,supplier_name,supplier_sku,cost,currency_name,is_default
+61,51,Example Distribution,ED-CR1,118.75,USD,true
+62,51,Second Source Example,S-99,121,,false

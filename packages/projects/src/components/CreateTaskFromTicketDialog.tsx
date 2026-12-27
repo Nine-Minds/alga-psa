@@ -13,6 +13,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { mapTicketToTaskFields, TaskPrefillFields } from '../lib/taskTicketMapping';
 import { useDrawer } from '@alga-psa/ui';
 import TaskQuickAdd from './TaskQuickAdd';
+import { ProjectDataSourceProvider, useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { IUserWithRoles } from '@alga-psa/types';
 import { useTicketIntegration, TicketIntegrationProvider } from '../context/TicketIntegrationContext';
 import {
@@ -57,6 +58,7 @@ export default function CreateTaskFromTicketDialog({
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
   const { openDrawer, closeDrawer } = useDrawer();
   const ticketIntegration = useTicketIntegration();
+  const projectSource = useProjectDataSource();
 
   useEffect(() => {
     if (!open) return;
@@ -164,43 +166,45 @@ export default function CreateTaskFromTicketDialog({
 
     openDrawer(
       <TicketIntegrationProvider value={ticketIntegration}>
-        <TaskQuickAdd
-          inDrawer
-          phase={selectedPhase}
-          onClose={closeDrawer}
-          onTaskAdded={(resultTask) => {
-            closeDrawer();
-            if (resultTask) {
-              toast.success(
-                t('dialogs.createTaskFromTicket.createdSuccess', 'Task created successfully')
-              );
-            }
-          }}
-          onTaskUpdated={async () => undefined}
-          projectStatuses={statuses}
-          defaultStatus={defaultStatus}
-          onCancel={() => undefined}
-          users={users}
-          projectTreeData={undefined}
-          prefillData={{
-            ...prefillData,
-            pendingTicketLink: shouldLink
-              ? {
-                  link_id: `temp-${Date.now()}`,
-                  task_id: 'temp',
-                  ticket_id: ticket.ticket_id,
-                  ticket_number: ticket.ticket_number,
-                  title: ticket.title,
-                  created_at: new Date(),
-                  project_id: selectedProjectId,
-                  phase_id: selectedPhaseId,
-                  bill_under_project: true,
-                  status_name: defaultStatus?.custom_name || defaultStatus?.name || 'New',
-                  is_closed: false
-                }
-              : undefined
-          }}
-        />
+        <ProjectDataSourceProvider dataSource={projectSource}>
+          <TaskQuickAdd
+            inDrawer
+            phase={selectedPhase}
+            onClose={closeDrawer}
+            onTaskAdded={(resultTask) => {
+              closeDrawer();
+              if (resultTask) {
+                toast.success(
+                  t('dialogs.createTaskFromTicket.createdSuccess', 'Task created successfully')
+                );
+              }
+            }}
+            onTaskUpdated={async () => undefined}
+            projectStatuses={statuses}
+            defaultStatus={defaultStatus}
+            onCancel={() => undefined}
+            users={users}
+            projectTreeData={undefined}
+            prefillData={{
+              ...prefillData,
+              pendingTicketLink: shouldLink
+                ? {
+                    link_id: `temp-${Date.now()}`,
+                    task_id: 'temp',
+                    ticket_id: ticket.ticket_id,
+                    ticket_number: ticket.ticket_number,
+                    title: ticket.title,
+                    created_at: new Date(),
+                    project_id: selectedProjectId,
+                    phase_id: selectedPhaseId,
+                    bill_under_project: true,
+                    status_name: defaultStatus?.custom_name || defaultStatus?.name || t('taskTicketLinks.defaultNewStatus', 'New'),
+                    is_closed: false
+                  }
+                : undefined
+            }}
+          />
+        </ProjectDataSourceProvider>
       </TicketIntegrationProvider>
     );
     setOpen(false);
@@ -212,13 +216,13 @@ export default function CreateTaskFromTicketDialog({
         id="create-task-from-ticket-button"
         onClick={() => setOpen(true)}
         icon={<ListTodo />}
-        label={t('dialogs.createTaskFromTicket.button', 'Create Task')}
+        label={t('dialogs.createTaskFromTicket.button', 'Create task')}
       />
 
       <Dialog
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={t('dialogs.createTaskFromTicket.title', 'Create Task from Ticket')}
+        title={t('dialogs.createTaskFromTicket.title', 'Create task from ticket')}
         className="max-w-lg"
         footer={
           <div className="flex justify-end gap-2">

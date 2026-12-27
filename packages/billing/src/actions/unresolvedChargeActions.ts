@@ -3,6 +3,7 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import type { ContractLineSelectionReason } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
 import {
@@ -273,6 +274,8 @@ export const assignContractLineToUnresolvedItem = withAuth(async (
     const spec = RECORD_SPECS[input.kind];
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // Distributed usage_tracking has no billing trigger to serialize this write.
+      await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const record = await db
         .table(spec.table)
@@ -287,7 +290,7 @@ export const assignContractLineToUnresolvedItem = withAuth(async (
 
       const line = await db
         .table('contract_lines')
-        .where({ contract_line_id: input.contractLineId })
+        .where({ contract_line_id: input.contractLineId, is_active: true })
         .first('contract_line_id');
       if (!line) {
         return actionError('That contract line no longer exists.', 'msp/billing:errors.unresolvedCharge.contractLineNotFound');
@@ -336,6 +339,7 @@ export const acknowledgeCatalogPricing = withAuth(async (
     const spec = RECORD_SPECS[input.kind];
 
     await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       await tenantDb(trx, tenant)
         .table(spec.table)
         .where({ [spec.idColumn]: input.recordId })

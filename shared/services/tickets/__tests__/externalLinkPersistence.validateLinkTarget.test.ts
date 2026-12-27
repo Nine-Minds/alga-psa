@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExternalLinkValidationError, validateLinkTarget } from '../externalLinkPersistence';
+import { assertLinkDestination, ExternalLinkValidationError, validateLinkTarget } from '../externalLinkPersistence';
 
 describe('validateLinkTarget', () => {
   it('accepts the built-in hudu system with an explicit http(s) url', () => {
@@ -16,4 +16,12 @@ describe('validateLinkTarget', () => {
     expect(() => validateLinkTarget([], { system: 'custom:nope', external_id: '1', url: 'https://a.example.com' })).toThrowError(/Unknown external system/);
     expect(() => validateLinkTarget([], { system: 'hudu', external_id: '1', url: 'javascript:alert(1)' })).toThrowError(/URL/);
   });
+});
+
+ it('accepts retained source identities for create and edit, but rejects an unsafe explicit URL', () => {
+  const result = validateLinkTarget([], { system: 'psa_import', external_id: '10421', realm: 'mspmanager' });
+  expect(result).toMatchObject({ system: 'psa_import', external_id: '10421', url: null });
+  expect(() => assertLinkDestination(result.definition, { external_id: '10421', realm: 'mspmanager', url: null })).not.toThrow();
+  expect(() => validateLinkTarget([], { system: 'psa_import', external_id: '10421', url: 'javascript:alert(1)' })).toThrow(ExternalLinkValidationError);
+  expect(() => assertLinkDestination(result.definition, { external_id: '10421', url: 'javascript:alert(1)' })).toThrow(ExternalLinkValidationError);
 });

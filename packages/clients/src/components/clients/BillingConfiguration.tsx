@@ -12,6 +12,12 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import {
   getClientTaxRates,
+  getClientBillingSetupBundle,
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+  type InvoiceCopyRecipientsState,
+  type ClientBillingSetupBundle,
+  type BillingSetupBundlePart,
   addClientTaxRate,
   updateDefaultClientTaxRate,
   type ClientTaxRateDetails,
@@ -21,6 +27,7 @@ import {
   setClientTemplateAsync,
 } from '../../lib/billingHelpers';
 import BillingConfigForm from './BillingConfigForm';
+import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
 import ClientTaxRates from './ClientTaxRates';
 import ClientZeroDollarInvoiceSettings from './ClientZeroDollarInvoiceSettings';
 import ClientDefaultTimeEntryServiceSettings from './ClientDefaultTimeEntryServiceSettings';
@@ -40,7 +47,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 
 interface BillingConfigurationProps {
     client: IClient;
@@ -57,7 +64,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
     const [billingConfig, setBillingConfig] = useState({
         // '' = unset: follows the tenant default. Legacy free text is treated as unset,
         // matching due-date calculation, and is replaced with '' on save.
-        payment_terms: normalizePaymentTerms(client.payment_terms) ?? '',
+        payment_terms: paymentTermIdSchema.safeParse(client.payment_terms).data ?? '',
         credit_limit: client.credit_limit || 0,
         preferred_payment_method: client.preferred_payment_method || '',
         auto_invoice: client.auto_invoice || false,
@@ -74,13 +81,62 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
     const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
     const [clientTaxRates, setClientTaxRates] = useState<ClientTaxRateDetails[]>([]);
 
+    // One server round trip for everything the Billing setup view reads on mount
+    // (server actions run serially per browser). A part that failed in the bundle
+    // is handed down as undefined, so its section fetches (and reports) on its own.
+    const [bundleState, setBundleState] = useState<'loading' | 'ready' | 'failed'>('loading');
+    const [bundle, setBundle] = useState<ClientBillingSetupBundle | null>(null);
+
     React.useEffect(() => {
+        let cancelled = false;
+        setBundleState('loading');
+        setBundle(null);
+        const load = async () => {
+            try {
+                const result = await getClientBillingSetupBundle(client.client_id);
+                if (cancelled) return;
+                if (!result || isReturnedActionError(result) || typeof result !== 'object') {
+                    setBundleState('failed');
+                    return;
+                }
+                setBundle(result);
+                setBundleState('ready');
+            } catch (error) {
+                if (cancelled) return;
+                console.error('Failed to load billing setup bundle, falling back to per-section loads:', error);
+                setBundleState('failed');
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+    }, [client.client_id]);
+
+    const part = <T,>(p: BillingSetupBundlePart<T> | undefined): T | undefined =>
+        p && p.ok ? p.data : undefined;
+
+    React.useEffect(() => {
+        if (bundleState === 'loading') return;
+        if (bundle) {
+            const bundledTaxRates = part(bundle.taxRates);
+            const bundledClientTaxRates = part(bundle.clientTaxRates);
+            if (bundledTaxRates && bundledClientTaxRates) {
+                setTaxRates(bundledTaxRates);
+                setClientTaxRates(bundledClientTaxRates);
+                setErrorMessage(null);
+                return;
+            }
+        }
         const fetchData = async () => {
             try {
-                const fetchedTaxRates = await getTaxRatesAsync();
+                // Independent reads: issue together rather than one after the other.
+                const [fetchedTaxRates, fetchedClientTaxRates] = await Promise.all([
+                    getTaxRatesAsync(),
+                    getClientTaxRates(client.client_id),
+                ]);
                 setTaxRates(fetchedTaxRates);
 
-                const fetchedClientTaxRates = await getClientTaxRates(client.client_id);
                 if (isReturnedActionError(fetchedClientTaxRates)) {
                     const message = getErrorMessage(fetchedClientTaxRates);
                     setErrorMessage(message);
@@ -98,7 +154,37 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             }
         };
         fetchData();
-    }, [client.client_id, t]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [client.client_id, bundleState, bundle]);
+
+    const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
+    const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+
+    React.useEffect(() => {
+        if (bundleState === 'loading') return;
+        let cancelled = false;
+        const load = async () => {
+            try {
+                const loaded = part(bundle?.invoiceCopyRecipients)
+                    ?? await getInvoiceCopyRecipients({ clientId: client.client_id });
+                if (cancelled) return;
+                if (isReturnedActionError(loaded)) {
+                    // Without billing:read the list is left out, like the client's other billing fields.
+                    if (!isActionPermissionError(loaded)) handleError(loaded);
+                    return;
+                }
+                setCopyRecipients(loaded);
+                setCopyRecipientsChanged(false);
+            } catch (error) {
+                if (!cancelled) console.error('Failed to load invoice copy recipients:', error);
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [client.client_id, bundleState, bundle]);
 
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
@@ -122,6 +208,20 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 region_code,
                 default_currency_code,
             } = billingConfig;
+
+            // First, because the server can refuse it: nothing else is saved when it does.
+            if (copyRecipients && copyRecipientsChanged) {
+                const saved = await saveInvoiceCopyRecipients({
+                    clientId: client.client_id,
+                    recipients: toCopyRecipientInputs(copyRecipients.recipients),
+                });
+                if (isReturnedActionError(saved)) {
+                    setErrorMessage(getErrorMessage(saved));
+                    return;
+                }
+                setCopyRecipients({ ...copyRecipients, recipients: saved });
+                setCopyRecipientsChanged(false);
+            }
 
             await onSave({
                 payment_terms,
@@ -169,7 +269,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             setErrorMessage(null);
             toast.success(t('billingConfiguration.defaultTaxAssignedSuccess', { defaultValue: 'Default tax rate assigned successfully' }));
         } catch (error) {
-            const fallbackMessage = t('billingConfiguration.defaultTaxAssignError', { defaultValue: 'Failed to assign default tax rate. Please try again.' });
+            const fallbackMessage = t('billingConfiguration.defaultTaxAssignError', { defaultValue: 'Failed to assign default tax rate' });
             const errorMessage = getErrorMessage(error);
             const message = errorMessage === 'An unexpected error occurred' ? fallbackMessage : errorMessage;
             setErrorMessage(message);
@@ -195,7 +295,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             setErrorMessage(null);
             toast.success(t('billingConfiguration.defaultTaxChangedSuccess', { defaultValue: 'Default tax rate changed successfully' }));
         } catch (error) {
-            const fallbackMessage = t('billingConfiguration.defaultTaxChangeError', { defaultValue: 'Failed to change default tax rate. Please try again.' });
+            const fallbackMessage = t('billingConfiguration.defaultTaxChangeError', { defaultValue: 'Failed to change default tax rate' });
             const errorMessage = getErrorMessage(error);
             const message = errorMessage === 'An unexpected error occurred' ? fallbackMessage : errorMessage;
             setErrorMessage(message);
@@ -254,41 +354,72 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         ClientContractAssignment, whose edit dialog has its own <form>; it must
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
+                    {bundleState === 'loading' ? (
+                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                            {t('common.states.loading', { defaultValue: 'Loading...' })}
+                        </div>
+                    ) : (
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
                             billingConfig={billingConfig}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}
                             clientId={client.client_id}
+                            initialTenantDefaultTerms={part(bundle?.tenantDefaultPaymentTerms)}
+                            initialTemplates={part(bundle?.invoiceTemplates)}
+                            initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
+                            initialTaxRegions={part(bundle?.taxRegions)}
+                            copyRecipients={copyRecipients}
+                            onCopyRecipientsChange={(recipients) => {
+                                setCopyRecipients((current) => current && { ...current, recipients });
+                                setCopyRecipientsChanged(true);
+                            }}
                         />
 
-                        <ClientBillingSchedule clientId={client.client_id} />
+                        <ClientBillingSchedule
+                            clientId={client.client_id}
+                            initialConfig={part(bundle?.billingCycleAnchor)}
+                        />
 
-                        <ClientBillingProfiles clientId={client.client_id} />
+                        <ClientBillingProfiles
+                            clientId={client.client_id}
+                            initialProfiles={part(bundle?.billingProfiles)}
+                            initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
+                        />
 
                         <ClientZeroDollarInvoiceSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
                         />
 
                         <ClientDefaultTimeEntryServiceSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
+                            initialServices={part(bundle?.hourlyServices)}
                         />
 
                         <ClientCreditExpirationSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
                         />
 
                         <ClientPrepaidBalanceAlertSettings
                             clientId={client.client_id}
                             defaultCurrencyCode={client.default_currency_code}
+                            initialSettings={part(bundle?.prepaidAlertSettings)}
+                            initialContractOverrides={part(bundle?.prepaidContractOverrides)}
                         />
 
                         <ClientCreditDrawdownSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
+                            initialServiceTypes={part(bundle?.serviceTypes)}
+                            initialResolvedPolicy={part(bundle?.resolvedCreditDrawdownPolicy)}
                         />
 
                         <ClientExternalCreditSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
                         />
 
                         <DrawerFooter>
@@ -299,11 +430,12 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                                 disabled={isSavingBillingConfig}
                             >
                                 {isSavingBillingConfig
-                                    ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                                    : t('billingConfiguration.save', { defaultValue: 'Save Billing Configuration' })}
+                                    ? t('common:actions.saving')
+                                    : t('billingConfiguration.save', { defaultValue: 'Save billing configuration' })}
                             </Button>
                         </DrawerFooter>
                     </form>
+                    )}
                 </TabsContent>
 
                 <TabsContent value="contracts" className="space-y-6">

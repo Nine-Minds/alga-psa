@@ -164,6 +164,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/getTeamsRuntimeAvailability', ()
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData', () => ({
+  loadChatTicketCardContext: vi.fn(),
   searchTeamsTickets: searchTeamsTicketsMock,
   searchTeamsClientsByName: searchTeamsClientsByNameMock,
   listTeamsActiveClients: listTeamsActiveClientsMock,
@@ -405,6 +406,23 @@ describe('teams bot guest intake for client-tenant senders', () => {
 
     expect(response.metadata?.commandId).not.toBe('guest_ticket_intake');
     expect(createTicketWithRetryMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves the guest personal conversationUpdate welcome greeting', async () => {
+    const response = await handleTeamsBotActivity(
+      {
+        ...buildCustomerMessage(''),
+        type: 'conversationUpdate',
+      },
+      { verifiedIdentity: verifiedCustomerIdentity }
+    );
+
+    expect(response.text).toBe(
+      'Hi! Describe your issue in a message and I will submit a support ticket for Contoso Ltd.'
+    );
+    expect(response.attachments?.[0]?.content.title).toBe('Welcome to AlgaPSA support');
+    expect(response.metadata?.commandId).toBe('guest_ticket_intake');
+    expect(response.metadata?.suppressOutboundReply).toBeUndefined();
   });
 });
 

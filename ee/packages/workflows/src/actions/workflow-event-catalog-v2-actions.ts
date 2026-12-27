@@ -18,6 +18,12 @@ import { submitWorkflowEventAction, createWorkflowDefinitionAction, publishWorkf
 import { getDateTriggerSourceByCatalogEvent } from '@alga-psa/event-schemas';
 import { buildDateTriggerForSource } from '../../../../../shared/workflow/runtime/dateTriggerBuilder';
 import { createEventCatalogEntry } from '@alga-psa/workflows/actions';
+import {
+  filterVisibleWorkflowEvents,
+  filterVisibleWorkflowSchemaRefs,
+  getHiddenWorkflowEventTypes,
+  isWorkflowEventVisibleForTenant,
+} from '../lib/featureGatedEvents';
 
 type PermissionLevel = 'read' | 'manage' | 'publish' | 'admin';
 
@@ -54,6 +60,7 @@ const requireWorkflowPermission = async (
 const audit = async (
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
   user: AuthUser,
+  tenant: string,
   params: {
     operation: string;
     tableName: string;
@@ -64,6 +71,7 @@ const audit = async (
   }
 ) => {
   await auditLog(knex, {
+    tenant,
     userId: user.user_id,
     operation: params.operation,
     tableName: params.tableName,
@@ -155,16 +163,26 @@ export const listEventCatalogCategoriesV2Action = withAuth(async (user, { tenant
   await requireWorkflowPermission(user, 'read', knex);
   if (!tenant) return { categories: [] as string[] };
 
-  const tenantRows = await workflowTenantTable(knex, tenant, 'event_catalog')
+  const hiddenEventTypes = Array.from(
+    await getHiddenWorkflowEventTypes({ tenantId: tenant, userId: user.user_id })
+  );
+
+  const tenantQuery = workflowTenantTable(knex, tenant, 'event_catalog')
     .distinct('category')
-    .whereNotNull('category')
-    .orderBy('category', 'asc');
+    .whereNotNull('category');
+  if (hiddenEventTypes.length > 0 && typeof (tenantQuery as any).whereNotIn === 'function') {
+    (tenantQuery as any).whereNotIn('event_type', hiddenEventTypes);
+  }
+  const tenantRows = await tenantQuery.orderBy('category', 'asc');
 
   // system_event_catalog is a global workflow event catalog; tenant event categories are loaded above.
-  const systemRows = await tenantDb(knex, tenant).table('system_event_catalog')
+  const systemQuery = tenantDb(knex, tenant).table('system_event_catalog')
     .distinct('category')
-    .whereNotNull('category')
-    .orderBy('category', 'asc');
+    .whereNotNull('category');
+  if (hiddenEventTypes.length > 0 && typeof (systemQuery as any).whereNotIn === 'function') {
+    (systemQuery as any).whereNotIn('event_type', hiddenEventTypes);
+  }
+  const systemRows = await systemQuery.orderBy('category', 'asc');
 
   const set = new Set<string>();
   tenantRows.forEach((r: any) => {
@@ -191,11 +209,15 @@ export const listEventCatalogOptionsV2Action = withAuth(async (user, { tenant },
   if (!tenant) return { events: [] as WorkflowEventCatalogOptionV2[] };
 
   const all = await EventCatalogModel.getAll(knex, tenant, { limit: parsed.limit, offset: 0 });
+  const visibleAll = await filterVisibleWorkflowEvents(all as any[], {
+    tenantId: tenant,
+    userId: user.user_id,
+  });
   const schemaRegistry = getSchemaRegistry();
 
   const searchLower = parsed.search?.trim().toLowerCase() ?? '';
 
-  let events = all.map((entry: any) => {
+  let events = visibleAll.map((entry: any) => {
     const isSystem = !entry.tenant;
     const schemaRef = typeof entry.payload_schema_ref === 'string' ? entry.payload_schema_ref : null;
     const payload_schema_ref_status: WorkflowEventCatalogOptionV2['payload_schema_ref_status'] =
@@ -259,12 +281,16 @@ export const listEventCatalogWithMetricsAction = withAuth(async (user, { tenant 
 
   // Load catalog entries (system + tenant) in one shot via model (handles system fallback).
   const all = await EventCatalogModel.getAll(knex, tenant, { limit: 2000, offset: 0 });
+  const visibleAll = await filterVisibleWorkflowEvents(all as any[], {
+    tenantId: tenant,
+    userId: user.user_id,
+  });
   const schemaRegistry = getSchemaRegistry();
 
   const searchLower = parsed.search?.trim().toLowerCase() ?? '';
   const category = normalizeCategory(parsed.category);
 
-  let filtered = all.map((entry: any) => {
+  let filtered = visibleAll.map((entry: any) => {
     const isSystem = !entry.tenant;
     return {
       ...entry,
@@ -416,7 +442,11 @@ export const listSchemaRegistryRefsAction = withAuth(async (user, { tenant }) =>
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
-  return { refs: registry.listRefs() };
+  const refs = await filterVisibleWorkflowSchemaRefs(registry.listRefs(), {
+    tenantId: tenant ?? undefined,
+    userId: user.user_id,
+  });
+  return { refs };
 });
 
 export const getEventCatalogPermissionsAction = withAuth(async (user, { tenant }) => {
@@ -510,7 +540,7 @@ export const simulateWorkflowEventAction = withAuth(async (user, { tenant }, inp
     payloadSchemaRef: parsed.payloadSchemaRef
   });
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_simulate',
     tableName: 'workflow_runtime_events',
     recordId: uuidv4(),
@@ -561,6 +591,14 @@ export const buildTriggerForCatalogEvent = withAuth(async (user, { tenant }, inp
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
 
+  const visible = await isWorkflowEventVisibleForTenant(parsed.eventName, {
+    tenantId: tenant ?? undefined,
+    userId: user.user_id,
+  });
+  if (!visible) {
+    throw new Error(`Unknown workflow event: ${parsed.eventName}`);
+  }
+
   const entry = await EventCatalogModel.getByEventType(knex, parsed.eventName, tenant);
   if (!entry) {
     throw new Error(`Unknown workflow event: ${parsed.eventName}`);
@@ -586,6 +624,14 @@ export const createWorkflowFromEventAction = withAuth(async (user, { tenant }, i
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'manage', knex);
 
+  const visible = await isWorkflowEventVisibleForTenant(parsed.eventType, {
+    tenantId: tenant ?? undefined,
+    userId: user.user_id,
+  });
+  if (!visible) {
+    throw new Error(`Unknown workflow event: ${parsed.eventType}`);
+  }
+
   const workflowName = parsed.name ?? `New workflow for ${parsed.eventType}`;
   const { payloadSchemaRef, trigger, dateSource } = constructCatalogEventTrigger({
     eventName: parsed.eventType,
@@ -604,7 +650,7 @@ export const createWorkflowFromEventAction = withAuth(async (user, { tenant }, i
 
   const created = await createWorkflowDefinitionAction({ definition });
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_attach_new_workflow',
     tableName: 'workflow_definitions',
     recordId: created.workflowId,
@@ -651,7 +697,7 @@ export const detachWorkflowTriggerFromEventAction = withAuth(async (user, { tena
     definition: nextDefinition
   });
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_detach',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -706,7 +752,7 @@ export const createCustomEventAction = withAuth(async (user, { tenant }, input: 
     tenant
   } as any);
 
-  await audit(knex, user, {
+  await audit(knex, user, tenant, {
     operation: 'workflow_event_custom_create',
     tableName: 'event_catalog',
     recordId: (entry as any)?.event_id ?? uuidv4(),

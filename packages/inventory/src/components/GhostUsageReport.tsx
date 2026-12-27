@@ -1,6 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { buildGhostUsageCsv, ghostVerdictLabel } from '../lib/GhostUsageReportCsv';
+export { buildGhostUsageCsv } from '../lib/GhostUsageReportCsv';
+
+import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -12,6 +15,7 @@ import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHe
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -32,7 +36,11 @@ import {
   type GhostRunResult,
   type GhostDisposition,
 } from '../actions';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 
 /**
  * Ghost-usage report (PRD §16/§17): the tickets a hardware shop closed with no part
@@ -66,43 +74,77 @@ const AI_UNAVAILABLE: GhostUsageAiStatus = {
   can_run: false,
 };
 
+
 export function GhostUsageReport({
   getAiStatus,
   setAiEnabled,
   runAiClassification,
+  hostedRange,
+  initialFilters,
+  onFiltersChange,
 }: {
-  getAiStatus: () => Promise<GhostUsageAiStatus | GhostUsageActionError>;
-  setAiEnabled: (enabled: boolean) => Promise<GhostUsageAiStatus | GhostUsageActionError>;
-  runAiClassification: (filters?: GhostUsageFilters, opts?: { limit?: number }) => Promise<GhostRunResult | GhostUsageActionError>;
-}) {
+  initialFilters?: Pick<GhostUsageFilters, 'boardIds' | 'categoryIds'>;
+  onFiltersChange?: (filters: { boardIds: string[]; categoryIds: string[] }) => void;
+  /**
+   * The EE/AI triage lane's server actions, which live in server/src because they read edition,
+   * add-on and tenant opt-in. Optional: the reports hub is a package and cannot reach them, so there
+   * the AI lane is simply absent and the CE funnel — the report itself — stands on its own, exactly as
+   * it does when the status probe fails. "Open on its own screen" leads to the lane.
+   */
+  getAiStatus?: () => Promise<GhostUsageAiStatus | GhostUsageActionError>;
+  setAiEnabled?: (enabled: boolean) => Promise<GhostUsageAiStatus | GhostUsageActionError>;
+  runAiClassification?: (filters?: GhostUsageFilters, opts?: { limit?: number }) => Promise<GhostRunResult | GhostUsageActionError>;
+} & HostedReportProps) {
   const { t } = useTranslation('features/inventory');
   const shortDate = (iso: string | null): string =>
     iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : t('common.emptyValue', '—');
   const [report, setReport] = useState<GhostUsageReportResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<GhostUsageAiStatus | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
-  const [boardId, setBoardId] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [from, setFrom] = useState<string>(() => isoDaysAgo(DEFAULT_WINDOW_DAYS));
-  const [to, setTo] = useState('');
+  const [boardId, setBoardId] = useState((initialFilters?.boardIds ?? []).join(','));
+  const [categoryId, setCategoryId] = useState((initialFilters?.categoryIds ?? []).join(','));
+  const [ownFrom, setOwnFrom] = useState<string>(() => isoDaysAgo(DEFAULT_WINDOW_DAYS));
+  const [ownTo, setOwnTo] = useState('');
+  // Hosted in the reports hub: the hub owns the window, the heading and the export buttons; the board
+  // and category filters stay, because they are this report's own filters and not a window.
+  const hosted = hostedRange !== undefined;
+  const from = hostedRange ? hostedRange.from : ownFrom;
+  const to = hostedRange ? hostedRange.to : ownTo;
   const [busyRows, setBusyRows] = useState<Set<string>>(() => new Set());
 
   const currentFilters = (): GhostUsageFilters => ({
-    boardIds: boardId ? [boardId] : [],
-    categoryIds: categoryId ? [categoryId] : [],
+    boardIds: boardId ? boardId.split(',') : [],
+    categoryIds: categoryId ? categoryId.split(',') : [],
     closedFrom: from || null,
+    timeZone: hostedRange?.timeZone,
     closedTo: to || null,
   });
+
+  useEffect(() => {
+    onFiltersChange?.({ boardIds: boardId ? boardId.split(',') : [], categoryIds: categoryId ? categoryId.split(',') : [] });
+    // Notify only when the selected filters change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardId, categoryId]);
 
   const runReport = async (filters: GhostUsageFilters) => {
     setLoading(true);
     try {
       const result = await getGhostUsageReport(filters);
+      // A refusal from the report catalog stands in place of the report, with its own sentence, rather
+      // than as a red toast over an empty screen. An ordinary failure stays a toast, over the filters
+      // that are still on screen to change.
+      if (isReportAccessRefusal(result)) {
+        setReport(null);
+        setNoAccess(getErrorMessage(result));
+        return;
+      }
       if (isGhostUsageActionError(result)) {
         toast.error(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setReport(result);
     } catch (e: any) {
       toast.error(e?.message || t('ghostUsage.runFailed', "Couldn't run the ghost-usage report."));
@@ -112,6 +154,10 @@ export function GhostUsageReport({
   };
 
   const loadAiStatus = async () => {
+    if (!getAiStatus) {
+      setAiStatus(AI_UNAVAILABLE);
+      return;
+    }
     try {
       const status = await getAiStatus();
       setAiStatus(isGhostUsageActionError(status) ? AI_UNAVAILABLE : status);
@@ -123,8 +169,18 @@ export function GhostUsageReport({
   useEffect(() => {
     void runReport(currentFilters());
     void loadAiStatus();
+    // The hub changing the window re-runs the report; standalone the deps never change and this is the
+    // same mount-once effect it always was.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
+
+  useRegisterReportCsv(
+    useMemo(
+      () => (report ? () => buildGhostUsageCsv(report, { from, to }, t, shortDate) : null),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [report, from, to, t],
+    ),
+  );
 
   const run = () => void runReport(currentFilters());
   const refresh = () => {
@@ -133,6 +189,7 @@ export function GhostUsageReport({
   };
 
   const handleToggle = async (next: boolean) => {
+    if (!setAiEnabled) return;
     setAiBusy(true);
     try {
       const status = await setAiEnabled(next);
@@ -150,6 +207,7 @@ export function GhostUsageReport({
   };
 
   const runClassification = async () => {
+    if (!runAiClassification) return;
     setAiBusy(true);
     try {
       const r = await runAiClassification(currentFilters(), { limit: CLASSIFY_BATCH });
@@ -216,6 +274,14 @@ export function GhostUsageReport({
       label: `${c.parent_category ? '— ' : ''}${c.category_name}`,
     })),
   ];
+  // Schedules can select several boards/categories. Preserve that selection in
+  // the existing single picker until the reader chooses a replacement.
+  for (const [selected, options] of [[boardId, boardOptions], [categoryId, categoryOptions]] as const) {
+    if (selected.includes(',')) options.push({
+      value: selected,
+      label: selected.split(',').map((id) => options.find((option) => option.value === id)?.label ?? id).join(', '),
+    });
+  }
 
   const verdictCell = (rec: GhostUsageCandidateRow) => {
     if (!rec.ai_classification) return <span className="text-gray-400">{t('common.emptyValue', '—')}</span>;
@@ -354,18 +420,6 @@ export function GhostUsageReport({
   ];
 
   // Print drops the links/badges/action buttons and keeps the evidence columns.
-  const verdictLabel = (rec: GhostUsageCandidateRow): string => {
-    if (!rec.ai_classification) return t('common.emptyValue', '—');
-    const pct = rec.ai_confidence != null ? ` ${Math.round(rec.ai_confidence * 100)}%` : '';
-    const verdict =
-      rec.ai_classification === 'hardware_missing'
-        ? t('ghostUsage.verdict.hardwareMissing', 'Hardware missing')
-        : rec.ai_classification === 'no_hardware'
-          ? t('ghostUsage.verdict.noHardware', 'No hardware')
-          : t('ghostUsage.verdict.unclear', 'Unclear');
-    return `${verdict}${pct}`;
-  };
-
   const printBaseColumns: PrintableTableColumn<GhostUsageCandidateRow>[] = [
     { key: 'ticketNumber', header: t('ghostUsage.columns.ticketNumber', 'Ticket #'), render: (row) => row.ticket_number },
     { key: 'title', header: t('ghostUsage.columns.title', 'Title'), render: (row) => row.title || t('common.emptyValue', '—') },
@@ -379,7 +433,7 @@ export function GhostUsageReport({
 
   const printCandidateColumns: PrintableTableColumn<GhostUsageCandidateRow>[] = [
     ...printBaseColumns,
-    { key: 'aiVerdict', header: t('ghostUsage.columns.aiVerdict', 'AI verdict'), render: (row) => verdictLabel(row) },
+    { key: 'aiVerdict', header: t('ghostUsage.columns.aiVerdict', 'AI verdict'), render: (row) => ghostVerdictLabel(row, t) },
   ];
 
   const funnel = report?.funnel;
@@ -393,22 +447,30 @@ export function GhostUsageReport({
       ]
     : [];
 
-  return (
-    <div className="p-6 space-y-5" id="ghost-usage-page">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('ghostUsage.title', 'Ghost Usage')}</h1>
-          <p className="text-sm text-gray-500">
-            {t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PrintButton id="ghost-usage-print" variant="outline" disabled={!report || loading} />
-          <Button id="ghost-usage-refresh" variant="outline" onClick={refresh} disabled={loading}>
-            {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-          </Button>
-        </div>
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="ghost-usage-page">
+        <InventoryReportNoAccess id="ghost-usage-no-access" message={noAccess} />
       </div>
+    );
+  }
+
+  return (
+    <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="ghost-usage-page">
+      {hosted ? null : (
+      <PageHeader
+        title={t('ghostUsage.title', 'Ghost usage')}
+        subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
+        actions={
+          <>
+            <PrintButton id="ghost-usage-print" variant="outline" disabled={!report || loading} />
+            <Button id="ghost-usage-refresh" variant="outline" onClick={refresh} disabled={loading}>
+              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
+            </Button>
+          </>
+        }
+      />
+      )}
 
       <div className="flex items-end gap-3 flex-wrap">
         <div className="w-52">
@@ -429,14 +491,18 @@ export function GhostUsageReport({
             onValueChange={(v) => setCategoryId(v)}
           />
         </div>
-        <div>
-          <Label className="block mb-1" htmlFor="ghost-usage-from">{t('common.from', 'From')}</Label>
-          <DatePicker id="ghost-usage-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(from)} onChange={(date) => setFrom(dateToString(date))} />
-        </div>
-        <div>
-          <Label className="block mb-1" htmlFor="ghost-usage-to">{t('common.to', 'To')}</Label>
-          <DatePicker id="ghost-usage-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(to)} onChange={(date) => setTo(dateToString(date))} />
-        </div>
+        {hosted ? null : (
+          <>
+            <div>
+              <Label className="block mb-1" htmlFor="ghost-usage-from">{t('common.from', 'From')}</Label>
+              <DatePicker id="ghost-usage-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+            </div>
+            <div>
+              <Label className="block mb-1" htmlFor="ghost-usage-to">{t('common.to', 'To')}</Label>
+              <DatePicker id="ghost-usage-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+            </div>
+          </>
+        )}
         <Button id="ghost-usage-run" onClick={run} disabled={loading}>
           {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
         </Button>
@@ -470,6 +536,7 @@ export function GhostUsageReport({
             ))}
           </div>
 
+          {getAiStatus ? (
           <div className="rounded border p-4 space-y-2" id="ghost-usage-ai-card">
             {aiStatus === null ? (
               <p className="text-sm text-gray-400">{t('ghostUsage.ai.checking', 'Checking AI availability…')}</p>
@@ -499,6 +566,7 @@ export function GhostUsageReport({
               </>
             )}
           </div>
+          ) : null}
 
           <div className="space-y-1">
             <div className="text-sm text-gray-600" id="ghost-usage-candidate-count">
@@ -525,7 +593,7 @@ export function GhostUsageReport({
 
           <div className="app-print-root app-print-only" id="ghost-usage-print-region">
             <PrintableDetailHeader
-              title={t('ghostUsage.title', 'Ghost Usage')}
+              title={t('ghostUsage.title', 'Ghost usage')}
               subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
               fields={[
                 { label: t('common.from', 'From'), value: from || t('common.allTime', 'All time') },

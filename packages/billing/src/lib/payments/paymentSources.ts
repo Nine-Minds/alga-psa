@@ -19,7 +19,7 @@ import { isManualPaymentMethod } from './manualPaymentMethods';
  * a payment.
  */
 
-export type PaymentSourceKind = 'manual' | 'quickbooks' | 'xero' | 'gateway';
+export type PaymentSourceKind = 'manual' | 'quickbooks' | 'xero' | 'gateway' | 'algapay';
 
 export const PAYMENT_MAPPING_ENTITY_TYPE = 'invoice_payment';
 
@@ -77,11 +77,28 @@ export function providerLabelForSource(source: PaymentSourceKind): string {
       return 'QuickBooks';
     case 'xero':
       return 'Xero';
+    case 'algapay':
+      return 'AlgaPay';
     case 'gateway':
       return 'the payment provider';
     default:
       return 'AlgaPSA';
   }
+}
+
+export function isAlgaPayPaymentRow(
+  row: Pick<InvoicePaymentRow, 'payment_method' | 'metadata'>,
+): boolean {
+  if (typeof row.payment_method === 'string' && row.payment_method.trim().toLowerCase() === 'algapay') {
+    return true;
+  }
+  const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : null;
+  if (!meta) return false;
+  if (meta.origin === 'algapay') return true;
+  if (typeof meta.algapay_transaction_id === 'string' && meta.algapay_transaction_id.length > 0) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -149,6 +166,7 @@ export async function loadInvoicePaymentMappings(
  */
 function sourceForMethod(method: string | null | undefined): PaymentSourceKind {
   if (!method) return 'manual';
+  if (method.trim().toLowerCase() === 'algapay') return 'algapay';
   return isManualPaymentMethod(method) || ACCOUNTING_PAYMENT_METHODS.has(method) ? 'manual' : 'gateway';
 }
 
@@ -156,6 +174,27 @@ export function describePaymentSource(
   row: InvoicePaymentRow,
   mapping: PaymentMappingRef | undefined
 ): PaymentSourceDescriptor {
+  // AlgaPay-origin payments remain 'algapay'-owned even after being pushed to
+  // QuickBooks/Xero (which writes a live `invoice_payment` mapping row with
+  // `metadata.pushed === true`). Check AlgaPay provenance BEFORE mapping source.
+  if (isAlgaPayPaymentRow(row)) {
+    const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : null;
+    const algaPayRef =
+      (typeof meta?.algapay_payment_id === 'string' && meta.algapay_payment_id) ||
+      (typeof meta?.algapay_transaction_id === 'string' && meta.algapay_transaction_id) ||
+      row.reference_number ||
+      mapping?.externalEntityId ||
+      undefined;
+    return {
+      paymentId: row.payment_id,
+      method: row.payment_method ?? null,
+      amountCents: Number(row.amount ?? 0),
+      source: 'algapay',
+      externalReference: algaPayRef,
+      ...(mapping ? { mapping } : {}),
+    };
+  }
+
   const integrationSource = mapping ? paymentSourceForIntegration(mapping.integrationType) : null;
   const source: PaymentSourceKind = integrationSource ?? sourceForMethod(row.payment_method);
 

@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import type { TFunction } from 'i18next';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   applyServiceRequestAnswerMappingAction,
@@ -96,9 +96,12 @@ export function SubmissionMappingPanel({
   t,
   formatDate,
   onApplied,
+  mappingRefreshKey = 0,
 }: {
   definitionId: string;
   submissionId: string;
+  /** Bumped by the parent when the mapping is published, to re-read its state. */
+  mappingRefreshKey?: number;
   questionLabel: (key: string | null) => string;
   t: TFunction;
   formatDate: (date: Date, options?: Intl.DateTimeFormatOptions) => string;
@@ -109,7 +112,8 @@ export function SubmissionMappingPanel({
   const [preview, setPreview] = useState<PreviewRun | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [noMapping, setNoMapping] = useState(false);
+  // null until the mapping state has loaded; false disables preview/apply.
+  const [hasPublishedMapping, setHasPublishedMapping] = useState<boolean | null>(null);
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
 
   useEffect(() => {
@@ -117,14 +121,19 @@ export function SubmissionMappingPanel({
     getServiceRequestAnswerMappingEditorDataAction(definitionId)
       .then((result) => {
         if (!cancelled) {
-          setCatalog((result as unknown as { targetFieldCatalog: CatalogEntry[] }).targetFieldCatalog ?? []);
+          const mapping = result as unknown as {
+            currentVersionId: string | null;
+            targetFieldCatalog: CatalogEntry[];
+          };
+          setCatalog(mapping.targetFieldCatalog ?? []);
+          setHasPublishedMapping(Boolean(mapping.currentVersionId));
         }
       })
       .catch((error) => console.error('Failed to load answer mapping catalog', error));
     return () => {
       cancelled = true;
     };
-  }, [definitionId]);
+  }, [definitionId, mappingRefreshKey]);
 
   const destinationLabel = (kind: string) =>
     catalog.find((entry) => entry.kind === kind)?.kindDisplayName ?? kind;
@@ -146,25 +155,20 @@ export function SubmissionMappingPanel({
 
   useEffect(() => {
     setPreview(null);
-    setNoMapping(false);
     loadRuns().catch((error) => console.error('Failed to load mapping applications', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [submissionId]);
-
-  const isNoPublishedMapping = (error: unknown) =>
-    error instanceof Error && /No published answer mapping/i.test(error.message);
 
   const runPreview = async () => {
     setPreviewing(true);
     try {
       const result = await previewServiceRequestAnswerMappingAction(submissionId);
-      setPreview(result as unknown as PreviewRun);
-      setNoMapping(false);
-    } catch (error) {
-      if (isNoPublishedMapping(error)) {
-        setNoMapping(true);
+      if (!result.success) {
+        setHasPublishedMapping(false);
         return;
       }
+      setPreview(result.data as unknown as PreviewRun);
+    } catch (error) {
       console.error('Failed to preview answer mapping', error);
       toast.error(t('editor.answerMapping.messages.previewFailed'));
     } finally {
@@ -175,20 +179,18 @@ export function SubmissionMappingPanel({
   const runApply = async () => {
     setApplying(true);
     try {
-      const result = (await applyServiceRequestAnswerMappingAction(submissionId)) as unknown as
-        ApplicationRun & { replayed: boolean };
+      const result = await applyServiceRequestAnswerMappingAction(submissionId);
+      if (!result.success) {
+        setHasPublishedMapping(false);
+        return;
+      }
       setPreview(null);
-      setNoMapping(false);
       await loadRuns();
       await onApplied();
       toast.success(
-        result.replayed ? t('editor.submissions.mapping.replayed') : t('editor.answerMapping.messages.applied')
+        result.data.replayed ? t('editor.submissions.mapping.replayed') : t('editor.answerMapping.messages.applied')
       );
     } catch (error) {
-      if (isNoPublishedMapping(error)) {
-        setNoMapping(true);
-        return;
-      }
       console.error('Failed to apply answer mapping', error);
       toast.error(t('editor.answerMapping.messages.applyFailed'));
     } finally {
@@ -238,34 +240,46 @@ export function SubmissionMappingPanel({
     },
   ];
 
+  const noMapping = hasPublishedMapping === false;
+  const actionsDisabled = previewing || applying || hasPublishedMapping !== true;
+  // A disabled button emits no pointer events, so the tooltip hangs off a focusable wrapper.
+  const withNoMappingTooltip = (button: React.ReactElement) =>
+    noMapping ? (
+      <Tooltip content={t('editor.submissions.mapping.noPublishedMapping')}>
+        <span tabIndex={0} className="inline-flex">
+          {button}
+        </span>
+      </Tooltip>
+    ) : (
+      button
+    );
+
   return (
     <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-3 pt-2">
       <div className="text-sm font-semibold">{t('editor.submissions.mapping.title')}</div>
       <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.description')}</p>
       <div className="flex gap-2">
-        <Button
-          id={`service-request-submission-mapping-preview-${submissionId}`}
-          variant="outline"
-          disabled={previewing || applying}
-          onClick={runPreview}
-        >
-          {previewing ? t('editor.submissions.mapping.previewing') : t('editor.submissions.mapping.preview')}
-        </Button>
-        <Button
-          id={`service-request-submission-mapping-apply-${submissionId}`}
-          variant="default"
-          disabled={previewing || applying}
-          onClick={runApply}
-        >
-          {applying ? t('editor.submissions.mapping.applying') : t('editor.submissions.mapping.apply')}
-        </Button>
+        {withNoMappingTooltip(
+          <Button
+            id={`service-request-submission-mapping-preview-${submissionId}`}
+            variant="outline"
+            disabled={actionsDisabled}
+            onClick={runPreview}
+          >
+            {previewing ? t('editor.submissions.mapping.previewing') : t('editor.submissions.mapping.preview')}
+          </Button>
+        )}
+        {withNoMappingTooltip(
+          <Button
+            id={`service-request-submission-mapping-apply-${submissionId}`}
+            variant="default"
+            disabled={actionsDisabled}
+            onClick={runApply}
+          >
+            {applying ? t('editor.submissions.mapping.applying') : t('editor.submissions.mapping.apply')}
+          </Button>
+        )}
       </div>
-
-      {noMapping && (
-        <Alert variant="warning">
-          <AlertDescription>{t('editor.submissions.mapping.noPublishedMapping')}</AlertDescription>
-        </Alert>
-      )}
 
       {preview && (
         <div className="space-y-2">

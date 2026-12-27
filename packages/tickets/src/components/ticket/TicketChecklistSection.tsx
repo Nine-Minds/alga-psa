@@ -74,6 +74,11 @@ interface TicketChecklistSectionProps {
   initialItems?: ITicketChecklistItem[];
   onItemsChanged?: (items: ITicketChecklistItem[]) => void;
   disabled?: boolean;
+  /**
+   * Whether the viewer may apply a checklist template (`ticket_settings:update`, which the apply action requires).
+   * When false the "Apply template" picker is absent; adding items one by one is unaffected.
+   */
+  canApplyTemplates?: boolean;
 }
 
 const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
@@ -82,6 +87,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
   initialItems,
   onItemsChanged,
   disabled: disabledProp = false,
+  canApplyTemplates = true,
 }) => {
   const { t } = useTranslation('features/tickets');
   // A read-only ticket screen (for example an ended workspace) shows the section without edits.
@@ -419,6 +425,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                 })
               : null}
           </span>
+          {canApplyTemplates ? (
           <DropdownMenu
             onOpenChange={(open) => {
               if (open) void loadTemplates();
@@ -470,6 +477,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : null}
         </div>
 
         {summary.total > 0 ? (

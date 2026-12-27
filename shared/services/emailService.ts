@@ -179,19 +179,6 @@ export interface GetClientByIdForEmailOutput {
   address?: string;
 }
 
-export interface CreateBoardFromEmailInput {
-  board_name: string;
-  description: string;
-  is_default: boolean;
-}
-
-export interface CreateBoardFromEmailOutput {
-  board_id: string;
-  board_name: string;
-  description: string;
-  is_default: boolean;
-}
-
 export interface FindBoardByNameOutput {
   id: string;
   board_name: string;
@@ -516,36 +503,6 @@ export class EmailService {
       };
     } catch (error: any) {
       logger.error('Error getting client by ID:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Create board from email
-   */
-  async createBoardFromEmail(input: CreateBoardFromEmailInput): Promise<CreateBoardFromEmailOutput> {
-    try {
-      const boardId = uuidv4();
-      const now = new Date();
-
-      await this.db().table('boards').insert({
-        board_id: boardId,
-        tenant: this.tenant,
-        board_name: input.board_name,
-        description: input.description,
-        is_default: input.is_default,
-        created_at: now,
-        updated_at: now
-      });
-
-      return {
-        board_id: boardId,
-        board_name: input.board_name,
-        description: input.description,
-        is_default: input.is_default
-      };
-    } catch (error: any) {
-      logger.error('Error creating board from email:', error);
       throw error;
     }
   }

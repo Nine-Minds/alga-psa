@@ -10,20 +10,19 @@
  *                                     runs agree with each other (never on
  *                                     UNSTABLE)
  *
- * Neutrality fence (F034 / T021). The same scenario is also run under named
- * tenant postures that `co-managed-seat` does not serve:
+ * Neutrality fence (F034 / T021). The same scenario is also run under a named
+ * tenant posture that `co-managed-seat` does not serve:
  *
- *   seat-flag-off            release flag off
- *   seat-flag-on-unentitled  release flag on, no seat entitlement or arrangement
+ *   seat-unentitled          no seat entitlement or arrangement
  *
  * For the four paths a seat-aware slice would touch (ticket.list, ticket.open,
- * comment.add, timeEntry.create) each posture must run EXACTLY the statement and
+ * comment.add, timeEntry.create) the posture must run EXACTLY the statement and
  * lock count of the posture-less psa-canonical baseline (computed in-process and
  * compared against the committed main snapshot, never two independently recorded
  * numbers), touch the same tables, and touch no denylisted `co_managed_*` table.
- * The posture is set through the real gate inputs: the release-flag checker (the
- * PostHog edge) and the real seat resolvers registered by
- * `@alga-psa/co-managed/capability`. The capability decision itself is not stubbed
+ * The posture is set through the real gate inputs: the real seat resolvers
+ * registered by `@alga-psa/co-managed/capability`, with no release flag left to
+ * stub out. The capability decision itself is not stubbed
  * and the decision cache is disabled so a seat-aware lookup cannot hide behind it.
  * Later seat-aware slices (D/E/F) must keep these unserved counts unchanged: if a
  * path needs extra statements, they belong behind the served branch only. The
@@ -39,7 +38,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Temporal } from '@js-temporal/polyfill';
+import { evaluateCalendarMonthEndEarlyCloseEligibility } from '@alga-psa/shared/billingClients/calendarMonthEndClosePolicy';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { snapshotCapabilityRegistry } from '@alga-psa/core/capability/testing';
 import {
   NEUTRALITY_FENCED_STEPS,
   NEW_TABLE_DENYLIST,
@@ -50,6 +52,7 @@ import {
   describeStatement,
   matchesDenylist,
   runHotPathScenarioOnce,
+  scenarioClockFor,
   type ScenarioResult,
   type TenantPosture,
 } from './hotPathScenario';
@@ -202,12 +205,10 @@ async function measureStable(connection: Knex, options?: Parameters<typeof runHo
  * The probe runs before measurement starts, so its statements are not counted.
  */
 async function applyPosture(posture: TenantPosture, tenant: string): Promise<void> {
-  const { registerFeatureFlagChecker } = await import('@alga-psa/core');
   // The real seat resolvers (eligibility + participation SQL), exactly as production registers them.
   const { registerCoManagedSeatCapability } = await import('@alga-psa/co-managed/seatCapability');
   registerCoManagedSeatCapability();
   const { evaluateCapability, invalidateCapability } = await import('@alga-psa/core/capability');
-  registerFeatureFlagChecker(async (flagKey) => flagKey === 'release-v2-0-feature' && posture.releaseFlag);
   invalidateCapability('co-managed-seat');
   const decision = await evaluateCapability('co-managed-seat', tenant);
   expect(decision.forced, 'FORCE_CAPABILITIES must not be set for the neutrality fence').toBeNull();
@@ -224,29 +225,51 @@ describe('hot-path query budget', () => {
     // Production config: server/src/instrumentation.ts always installs the co-managed resolver.
     const { installCoManagedWriteAdmission } = await import('@alga-psa/licensing/co-managed-write-admission');
     installCoManagedWriteAdmission();
-    // Chapter 0: control only the rollout input; eligibility remains false.
-    // No PostHog request or capability SQL is included in the measured native writes.
+    // Chapter 0: eligibility remains false, so nothing co-managed is served.
+    // No capability SQL is included in the measured native writes.
     // Every seat-capability decision must reach its resolvers (no 30s cache) so a hot-path
     // lookup is counted in every run. The seat resolvers are registered per posture in
     // applyPosture, not here: the committed psa-canonical baseline is measured with the
     // co-managed gate unregistered (registering it adds statements to unrelated steps).
     process.env.CAPABILITY_CACHE_TTL_MS = '0';
     delete process.env.FORCE_CAPABILITIES;
-    const rollout = process.env.CM_L0C_REVIEW_ROLLOUT;
-    if (rollout) {
-      const { registerFeatureFlagChecker } = await import('@alga-psa/core');
+    if (process.env.CM_L0C_REVIEW_ROLLOUT) {
       const { registerCapabilityEligibility, evaluateCapability } = await import('@alga-psa/core/capability');
-      registerFeatureFlagChecker(async (flagKey) => flagKey === 'release-v2-0-feature' && rollout === 'on');
       registerCapabilityEligibility('co-managed', async () => false);
       const decision = await evaluateCapability('co-managed', 'budget-plain-psa');
       expect(decision.admitted).toBe(false);
-      expect(decision.reasons.admitted).toBe(rollout === 'on' ? 'not-eligible' : 'flag-off');
+      expect(decision.reasons.admitted).toBe('not-eligible');
     }
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
     await connection?.destroy();
+    vi.useRealTimers();
   });
+
+  it(
+    'measures the committed budget when the job runs on the last day of a month',
+    async () => {
+      // On the final calendar day the recurring due-work listing offers the open
+      // window for month-end early close and re-validates it (extra statements on
+      // invoice.generate). The scenario runs on its own clock, so a run that starts
+      // on a month end must measure exactly what the committed budget says.
+      const wall = new Date();
+      const monthEnd = new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0, 15, 0, 0));
+      vi.useFakeTimers({ toFake: ['Date'], now: monthEnd, shouldAdvanceTime: true });
+      try {
+        const runs = await measureStable(connection);
+        const snapshot = readSnapshot();
+        expect(runs[0].steps.map(({ name, statements, locks }) => ({ name, statements, locks }))).toEqual(
+          snapshot.steps.map(({ name, statements, locks }) => ({ name, statements, locks })),
+        );
+        expect(new Date().getUTCDate(), 'the caller keeps its own month-end clock afterwards').toBe(monthEnd.getUTCDate());
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+    HOOK_TIMEOUT,
+  );
 
   it(
     'matches the committed per-step statement and lock budget',
@@ -275,7 +298,16 @@ describe('hot-path query budget', () => {
       };
       const leaks: string[] = [];
       for (const posture of UNSERVED_POSTURES) {
-        const postureRuns = await measureStable(connection, { afterFixture: (tenant) => applyPosture(posture, tenant) });
+        // The posture is scoped to its own measurement. The suite runs in shuffled
+        // order, so gate inputs left behind here would change what a later test
+        // measures as the psa-canonical baseline.
+        const restoreGateInputs = snapshotCapabilityRegistry();
+        let postureRuns: ScenarioResult[];
+        try {
+          postureRuns = await measureStable(connection, { afterFixture: (tenant) => applyPosture(posture, tenant) });
+        } finally {
+          restoreGateInputs();
+        }
         const entries = NEUTRALITY_FENCED_STEPS.map((name) => {
           const base = baselineByName.get(name)!;
           const got = postureRuns[0].steps.find((s) => s.name === name)!;
@@ -293,6 +325,14 @@ describe('hot-path query budget', () => {
         });
         neutrality.postures[posture.name] = { description: posture.description, steps: entries };
       }
+      // Once the postures are done the baseline must measure what it did before them,
+      // whatever test the shuffled sequence runs next.
+      const after = await measureStable(connection);
+      expect(
+        after[0].steps.map(({ name, statements, locks }) => ({ name, statements, locks })),
+        'the neutrality pass left gate inputs behind that change the psa-canonical baseline',
+      ).toEqual(measured.steps.map(({ name, statements, locks }) => ({ name, statements, locks })));
+
       expect(
         leaks,
         'NEUTRALITY BROKEN: a tenant not served by co-managed-seat must run exactly the baseline statements on ' +
@@ -384,6 +424,13 @@ describe('hot-path query budget', () => {
     HOOK_TIMEOUT,
   );
 
+  it('runs the scenario on noon UTC of the 15th, whatever the wall-clock day', () => {
+    for (const wall of ['2026-11-30T23:59:59Z', '2026-12-01T00:00:00Z', '2028-02-29T15:00:00Z', '2027-01-31T03:00:00Z']) {
+      const clock = scenarioClockFor(new Date(wall));
+      expect(clock.toISOString()).toBe(`${wall.slice(0, 7)}-15T12:00:00.000Z`);
+    }
+  });
+
   it('normalises statements: parameterised text only, verb, first table, lock', () => {
     const s = describeStatement('select  *\n from "tickets" t join users u on u.a = $1 where t.tenant = $2 for update');
     expect(s).toMatchObject({ verb: 'select', table: 'tickets', lock: true });
@@ -392,6 +439,52 @@ describe('hot-path query budget', () => {
     expect(describeStatement('insert into public.comments (a) values ($1)')).toMatchObject({ verb: 'insert', table: 'comments', lock: false });
     for (const ignored of ['BEGIN;', 'commit', 'ROLLBACK', 'SAVEPOINT trx2;', 'RELEASE SAVEPOINT trx2;']) {
       expect(describeStatement(ignored)).toBeNull();
+    }
+  });
+});
+
+describe('hot-path scenario clock', () => {
+  // The extreme offsets (UTC-12, UTC+14) plus common billing timezones.
+  const TIME_ZONES = ['Etc/GMT+12', 'America/Los_Angeles', 'UTC', 'Asia/Kolkata', 'Pacific/Kiritimati'];
+
+  it('never lands on the first or last calendar day of a month, in any timezone', () => {
+    const offending: string[] = [];
+    for (let day = Date.UTC(2024, 0, 1); day < Date.UTC(2029, 0, 1); day += 24 * 60 * 60 * 1000) {
+      for (const msOfDay of [0, 12 * 60 * 60 * 1000, 24 * 60 * 60 * 1000 - 1]) {
+        const pinned = scenarioClockFor(new Date(day + msOfDay));
+        for (const timeZone of TIME_ZONES) {
+          const local = Temporal.Instant.from(pinned.toISOString()).toZonedDateTimeISO(timeZone).toPlainDate();
+          if (local.day === 1 || local.day === local.daysInMonth) offending.push(`${pinned.toISOString()} ${timeZone} -> ${local}`);
+        }
+      }
+    }
+    expect(offending).toEqual([]);
+  });
+
+  it('keeps the month-end early close (+4 invoice.generate statements) out of the scenario on a real month end', () => {
+    // The open November window of the fixture's open-ended monthly arrears contract line.
+    const novemberWindow = {
+      duePosition: 'arrears' as const,
+      cadenceSource: 'client_schedule' as const,
+      servicePeriodStart: '2026-11-01',
+      servicePeriodEnd: '2026-12-01',
+      invoiceWindowStart: '2026-12-01',
+    };
+    const realMonthEnd = new Date('2026-11-30T06:14:00Z');
+    const eligibleOn = (asOf: Date, timeZone: string) =>
+      evaluateCalendarMonthEndEarlyCloseEligibility({ ...novemberWindow, asOf, timeZone }).eligible;
+    try {
+      vi.useFakeTimers({ toFake: ['Date'], now: realMonthEnd });
+      expect(eligibleOn(new Date(), 'UTC')).toBe(true);
+
+      vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockFor(realMonthEnd) });
+      for (const timeZone of TIME_ZONES) {
+        // Temporal.Now is what getAvailableRecurringDueWork resolves "today" from.
+        const today = new Date(Temporal.Now.instant().epochMilliseconds);
+        expect(eligibleOn(today, timeZone), timeZone).toBe(false);
+      }
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

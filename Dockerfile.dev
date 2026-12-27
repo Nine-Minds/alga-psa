@@ -37,6 +37,9 @@ COPY ee/server/package.json ./ee/server/
 COPY ee/packages/workflows/package.json ./ee/packages/workflows/
 COPY packages ./packages
 COPY sdk ./sdk
+COPY patches ./patches
+COPY scripts/postinstall-patches.cjs ./scripts/
+COPY scripts/lib/patch-next-flight-debug.cjs ./scripts/lib/
 
 RUN npm config set legacy-peer-deps true && npm install
 

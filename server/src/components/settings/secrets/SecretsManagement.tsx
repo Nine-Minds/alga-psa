@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -19,10 +18,13 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Edit, Key, AlertTriangle, Search } from 'lucide-react';
+import { Plus, Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
 import SecretDialog from './SecretDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const isReturnedActionError = (value: unknown) =>
@@ -203,45 +205,41 @@ export default function SecretsManagement() {
   ], [t, storagePosture.writable, permissionDenied]);
 
   return (
-    <div className="space-y-6">
-      <Card className="p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-2xl font-semibold">{t('secrets.list.title')}</h2>
-            <p className="text-sm text-gray-500 mt-1">
-              {t('secrets.list.description')}
-            </p>
-          </div>
-          <Button
-            id="create-secret-button"
-            onClick={handleCreate}
-            disabled={!storagePosture.writable || permissionDenied}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('secrets.list.createSecret')}
-          </Button>
-        </div>
-
-        {permissionDenied && <p role="alert" className="mb-4 text-sm text-[rgb(var(--color-text-700))]">{t('secrets.messages.permissionDenied')}</p>}
+    <SettingsPageFrame
+      // The menu names this page.
+      crumb={false}
+      title={t('secrets.list.title')}
+      subtitle={t('secrets.list.description')}
+      actions={(
+        <Button
+          id="create-secret-button"
+          onClick={handleCreate}
+          disabled={!storagePosture.writable || permissionDenied}
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          {t('secrets.list.createSecret')}
+        </Button>
+      )}
+    >
+      <div className="space-y-head">
+        {permissionDenied && <p role="alert" className="text-sm text-[rgb(var(--color-text-700))]">{t('secrets.messages.permissionDenied')}</p>}
         {!permissionDenied && !storagePosture.writable && (
-          <p role="alert" className="mb-4 text-sm text-[rgb(var(--color-text-700))]">
+          <p role="alert" className="text-sm text-[rgb(var(--color-text-700))]">
             {storagePosture.reason === 'NO_DURABLE_PATH' ? t('errors.secrets.noDurablePath') : t('errors.secrets.readOnly')}
           </p>
         )}
 
-        {/* Search/Filter */}
-        <div className="mb-4">
-          <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              id="secrets-search"
-              placeholder={t('secrets.list.search')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-        </div>
+        <SettingsRow>
+          <SearchInput
+            id="secrets-search"
+            placeholder={t('secrets.list.search')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery('')}
+            containerClassName="w-64"
+            className="w-full"
+          />
+        </SettingsRow>
 
         <DataTable
           id="secrets-table"
@@ -253,7 +251,7 @@ export default function SecretsManagement() {
           pageSize={pageSize}
           onItemsPerPageChange={handlePageSizeChange}
         />
-      </Card>
+      </div>
 
       <SecretDialog
         open={dialogOpen}
@@ -333,6 +331,6 @@ export default function SecretsManagement() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsPageFrame>
   );
 }

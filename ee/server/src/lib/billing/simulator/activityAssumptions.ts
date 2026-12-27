@@ -20,6 +20,7 @@ import {
 import { validateScenarioTenantScope } from "./validateScenarioTenantScope";
 import { loadSimulatorInvoiceParties } from "./invoicePreviewContext";
 import { enrichWithGroupedItems } from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import { roundInvoiceQuantity } from "@alga-psa/billing/lib/invoiceQuantity";
 import { simulationRefusal } from "./simulationRefusal";
 
 export interface AssumptionPeriodWindow {
@@ -114,6 +115,8 @@ function activityLine(
   kind: "time" | "usage",
 ): ScenarioLine | null {
   const candidates = scenario.lines.filter((line) => {
+    // Work on a removed line is not billed, so it assumes nothing.
+    if (line.is_active === false) return false;
     if (
       contractLineId &&
       line.key !== contractLineId &&
@@ -601,7 +604,7 @@ async function loadReplayInvoices(
         items: lines.map((line, index) => ({
           id: `actual-${invoice.invoice_id}-${index}`,
           description: line.service_name,
-          quantity: Number(charges[index]?.quantity ?? 1),
+          quantity: roundInvoiceQuantity(Number(charges[index]?.quantity ?? 1)),
           unitPrice: Number(charges[index]?.unit_price ?? line.net_amount),
           total: line.net_amount,
           taxAmount: line.tax_amount,

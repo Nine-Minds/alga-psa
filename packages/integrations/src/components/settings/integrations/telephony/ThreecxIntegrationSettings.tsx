@@ -25,6 +25,7 @@ import {
   runThreecxPhonebookPush,
   saveThreecxPbxCredentials,
   setTelephonyAutoCreateTickets,
+  setTelephonyAutoTicketDirections,
   setTelephonyProviderEnabled,
   setThreecxCallHistoryImport,
   setThreecxExtensionUser,
@@ -37,6 +38,7 @@ import type {
   ThreecxContactQueueItem,
 } from '../../../../actions/integrations/telephonyActions';
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
+import { AutoTicketCallKinds } from './AutoTicketCallKinds';
 
 type TFn = ReturnType<typeof useTranslation>['t'];
 type RunBusy = (fn: () => Promise<void>) => Promise<void>;
@@ -844,6 +846,12 @@ export function ThreecxIntegrationSettings() {
       await load();
     });
 
+  const saveAutoTicketKinds = (directions: string[]) =>
+    runBusy(async () => {
+      resultError(await setTelephonyAutoTicketDirections({ provider: '3cx', directions }), setError);
+      await load();
+    });
+
   const rotate = () =>
     runBusy(async () => {
       const result = await rotateThreecxApiKey();
@@ -977,6 +985,15 @@ export function ThreecxIntegrationSettings() {
               onCheckedChange={(checked) => void toggleAutoTicket(checked)}
             />
           </div>
+
+          {Boolean(state?.autoCreateTickets) && (
+            <AutoTicketCallKinds
+              idPrefix="threecx"
+              directions={state?.autoTicketDirections ?? null}
+              disabled={!canManage || busy || !isActive}
+              onChange={(directions) => void saveAutoTicketKinds(directions)}
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <Button

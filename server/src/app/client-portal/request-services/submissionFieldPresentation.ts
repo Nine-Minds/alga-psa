@@ -1,6 +1,7 @@
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
 import {
   describeFormAnswer,
+  readEquipmentNames,
   isFormAnswerMissing,
   type FormAnswerDisplayFormat,
 } from '../../../lib/service-requests/formSchema';
@@ -90,5 +91,5 @@ export function getSubmissionFieldDisplay(
     return { kind: 'missing' };
   }
 
-  return { kind: 'text', text: describeFormAnswer(field, value, format) };
+  return { kind: 'text', text: describeFormAnswer(field, value, { ...format, itemNames: readEquipmentNames(payload) }) };
 }

@@ -38,8 +38,28 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
   Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
 }));
 
+// Select-backed so a test can drive the "status after posting" picker.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: () => null,
+  default: ({ id, value, options, onValueChange, disabled }: {
+    id?: string;
+    value?: string | null;
+    options: Array<{ value: string; label: string }>;
+    onValueChange: (value: string) => void;
+    disabled?: boolean;
+  }) => (
+    <select
+      id={id}
+      disabled={disabled}
+      value={value ?? ''}
+      onChange={(event) => onValueChange(event.target.value)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
@@ -157,6 +177,10 @@ const defaultProps: TicketConversationProps = {
   onClose: vi.fn(),
   onDelete: vi.fn(),
   onContentChange: vi.fn(),
+  statusAfterPostingOptions: [
+    { value: 'status-waiting', label: 'Waiting on Customer', is_closed: false },
+    { value: 'status-closed', label: 'Closed', is_closed: true },
+  ],
 };
 
 function renderConversation(overrides: Partial<TicketConversationProps> = {}) {
@@ -256,6 +280,50 @@ describe('TicketConversation comment submission', () => {
     expect(container.querySelector<HTMLInputElement>('#ticket-conversation-internal-toggle')!.checked).toBe(true);
   });
 
+  // Submit-argument contract for the "status after posting" picker: the status
+  // travels as the third argument (where the close-status used to), and the
+  // suppression options ride along for every selected status.
+  it('submits a public comment with the picked status and suppression choices', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container } = renderConversation({ onAddNewComment });
+
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    fireEvent.change(container.querySelector<HTMLSelectElement>('#ticket-conversation-status-after-posting-select')!, {
+      target: { value: 'status-waiting' },
+    });
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0].slice(0, 6)).toEqual([
+      false,
+      false,
+      'status-waiting',
+      { suppressContactNotifications: false, suppressInternalNotifications: false },
+      null,
+      undefined,
+    ]);
+  });
+
+  it('submits an internal note with the picked status and the suppression checkbox value', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container } = renderConversation({ onAddNewComment });
+
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    fireEvent.click(container.querySelector<HTMLInputElement>('#ticket-conversation-internal-toggle')!);
+    fireEvent.change(container.querySelector<HTMLSelectElement>('#ticket-conversation-status-after-posting-select')!, {
+      target: { value: 'status-waiting' },
+    });
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][0]).toBe(true);
+    expect(onAddNewComment.mock.calls[0][2]).toBe('status-waiting');
+    expect(onAddNewComment.mock.calls[0][3]).toEqual({
+      suppressContactNotifications: false,
+      suppressInternalNotifications: false,
+    });
+  });
+
   it('re-enables the composer for a retry after a failed save', async () => {
     const onAddNewComment = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const { container } = renderConversation({ hideInternalTab: true, onAddNewComment });
@@ -269,5 +337,54 @@ describe('TicketConversation comment submission', () => {
 
     await waitFor(() => expect(submit()).toBeNull());
     expect(onAddNewComment).toHaveBeenCalledTimes(2);
+  });
+  describe('resolution marking is MSP-only', () => {
+    const open = (container: HTMLElement) =>
+      fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    const submit = (container: HTMLElement) =>
+      fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+
+    it('renders no resolution switch in the portal', () => {
+      const { container } = renderConversation({ hideInternalTab: true });
+      open(container);
+      expect(container.querySelector('#ticket-conversation-resolution-toggle')).toBeNull();
+    });
+
+    it('still renders the resolution switch for MSP users', () => {
+      const { container } = renderConversation();
+      open(container);
+      expect(container.querySelector('#ticket-conversation-resolution-toggle')).not.toBeNull();
+    });
+
+    it('opening the composer from the Resolution tab in the portal submits (false, false)', async () => {
+      const onAddNewComment = vi.fn().mockResolvedValue(true);
+      const { container } = renderConversation({ hideInternalTab: true, activeTab: 'resolution', onAddNewComment });
+      open(container);
+      submit(container);
+      await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+      expect(onAddNewComment).toHaveBeenCalledWith(false, false);
+    });
+
+    it('switching to the Resolution tab with the portal composer open submits (false, false)', async () => {
+      const onAddNewComment = vi.fn().mockResolvedValue(true);
+      const { container, rerender } = renderConversation({ hideInternalTab: true, onAddNewComment });
+      open(container);
+      rerender(
+        <TicketConversation {...defaultProps} hideInternalTab activeTab="resolution" onAddNewComment={onAddNewComment} />
+      );
+      submit(container);
+      await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+      expect(onAddNewComment).toHaveBeenCalledWith(false, false);
+    });
+
+    it('MSP: opening the composer from the Resolution tab still marks it as a resolution', async () => {
+      const onAddNewComment = vi.fn().mockResolvedValue(true);
+      const { container } = renderConversation({ activeTab: 'resolution', onAddNewComment });
+      open(container);
+      expect(container.querySelector<HTMLInputElement>('#ticket-conversation-resolution-toggle')!.checked).toBe(true);
+      submit(container);
+      await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+      expect(onAddNewComment.mock.calls[0][1]).toBe(true);
+    });
   });
 });

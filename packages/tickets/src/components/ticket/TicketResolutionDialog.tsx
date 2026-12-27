@@ -16,8 +16,10 @@ import { useTicketDataSource } from "./TicketDataSourceContext";
 import {
   CommentAudienceSelect,
   audienceIsInternal,
+  defaultAudienceAmong,
   nativeComposerAudiences,
   useComposerAudiences,
+  usePreferredComposerAudience,
   type NativeComposerAudience,
 } from "./CommentAudienceControl";
 import { createTicketRichTextParagraph } from "../../lib/ticketRichText";
@@ -110,11 +112,14 @@ export default function TicketResolutionDialog({
   const [editorKey, setEditorKey] = useState(0);
   const [isInternalToggle, setIsInternal] = useState(false);
   // A resolution is written through the native path, so `shared_it` is never offered. With an audience
-  // config the author must choose (no default) and the Internal switch is not shown.
+  // config the Internal switch is not shown; the audience starts on the data source's default when it is
+  // offered here, else the narrowest one offered.
   const configuredAudiences = useComposerAudiences();
   const audiences = configuredAudiences ? nativeComposerAudiences(configuredAudiences) : [];
   const useAudiences = audiences.length > 0;
-  const [audience, setAudience] = useState<NativeComposerAudience | null>(null);
+  const defaultAudience = defaultAudienceAmong(audiences, usePreferredComposerAudience());
+  const [chosen, setAudience] = useState<NativeComposerAudience | null>(null);
+  const audience = chosen != null && audiences.includes(chosen) ? chosen : defaultAudience;
   const isInternal = useAudiences ? audienceIsInternal(audience) : isInternalToggle;
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] =
@@ -274,7 +279,7 @@ export default function TicketResolutionDialog({
                       disabled={isSubmitting}
                     />
                     <Label htmlFor={`${id}-internal-toggle`}>
-                      {t("info.markResolutionInternal", "Mark as Internal")}
+                      {t("info.markResolutionInternal", "Mark as internal")}
                     </Label>
                   </div>
                   <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
@@ -304,7 +309,7 @@ export default function TicketResolutionDialog({
                 fallback={
                   <RichTextEditorSkeleton
                     height="200px"
-                    title={t("conversation.commentEditor", "Comment Editor")}
+                    title={t("conversation.commentEditor", "Comment editor")}
                   />
                 }
               >
@@ -349,15 +354,15 @@ export default function TicketResolutionDialog({
         onCancel={uploadSession.keepDraftClipboardImages}
         title={t(
           "conversation.clipboardDraftCancelTitle",
-          "Pasted Images Detected",
+          "Pasted images detected",
         )}
         message={t(
           "conversation.clipboardDraftCancelMessage",
           "This draft includes pasted images that were already uploaded as ticket documents. Keep them, or delete them permanently?",
         )}
-        confirmLabel={t("conversation.deleteUploadedImages", "Delete Images")}
-        thirdButtonLabel={t("conversation.keepUploadedImages", "Keep Images")}
-        cancelLabel={t("common.continueEditing", "Continue Editing")}
+        confirmLabel={t("conversation.deleteUploadedImages", "Delete images")}
+        thirdButtonLabel={t("conversation.keepUploadedImages", "Keep images")}
+        cancelLabel={t("common.continueEditing", "Continue editing")}
         isConfirming={uploadSession.isDeletingDraftImages}
       />
     </>

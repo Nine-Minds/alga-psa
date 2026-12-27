@@ -63,7 +63,7 @@ describe('ContactPicker', () => {
         contacts={contacts}
         value=""
         onValueChange={vi.fn()}
-        placeholder="Select Contact"
+        placeholder="Select contact"
         {...props}
       />,
     );
@@ -101,7 +101,7 @@ describe('ContactPicker', () => {
     expect(addButton.className).toContain('flex');
     expect(addButton.className).toContain('items-center');
     expect(addButton.className).toContain('gap-2');
-    expect(addButton.className).toContain('px-3');
+    expect(addButton.className).toContain('px-control-x-sm');
     expect(addButton.querySelector('svg')?.getAttribute('class')).toContain('lucide-plus');
   });
 
@@ -145,7 +145,7 @@ describe('ContactPicker', () => {
             contacts={contacts}
             value=""
             onValueChange={vi.fn()}
-            placeholder="Select Contact"
+            placeholder="Select contact"
           />
         </DialogContent>
       </Dialog>,

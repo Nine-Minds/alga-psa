@@ -263,7 +263,7 @@ describe('ContactPortalTab visibility groups', () => {
     // knows about the new assignment.
     getClientPortalVisibilityGroupAssignmentForContactMock.mockResolvedValue({ group_id: 'group-2' });
 
-    fireEvent.click(screen.getByRole('button', { name: /Send Portal Invitation/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Send portal invitation/ }));
 
     await waitFor(() => {
       expect(sendPortalInvitationMock).toHaveBeenCalledWith('contact-1');

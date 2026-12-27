@@ -6,6 +6,7 @@ import { hasPermission, withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import type { IDocument, IDocumentAssociationInput } from '@alga-psa/types';
+import { assertEntityAssociationAllowed, type AssociationEntityType } from '@alga-psa/documents/lib/entityAssociationPolicy';
 import { getAuthorizedDocumentById } from '@shared/lib/documentAccess';
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { canAuthorizeDocumentAssociation, isDocumentFieldRedacted } from '@shared/lib/documentAuthorization';
@@ -19,11 +20,11 @@ interface BlockContentInput {
 
 export interface CreateBlockDocumentInput extends BlockContentInput {
   document_name: string;
-  /** Retained for caller compatibility; authorship always comes from withAuth. */
-  user_id: string;
+  /** @deprecated Compatibility only; must match the authenticated principal. */
+  user_id?: string;
   type_id?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract';
+  entityType?: AssociationEntityType;
   folder_path?: string | null;
 }
 
@@ -45,6 +46,9 @@ export const createBlockDocument = withAuth(async (
 ): Promise<{ document_id: string; content_id: string } | ActionPermissionError> => {
   if (!await hasPermission(user, 'document', 'create')) {
     return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
+  }
+  if (input.user_id !== undefined && input.user_id !== user.user_id) {
+    return permissionError('Permission denied: Cannot create documents for another user', 'documents:errors.permissions.create');
   }
   if (Boolean(input.entityId) !== Boolean(input.entityType)) {
     return permissionError('Permission denied: Cannot authorize document association', 'documents:errors.permissions.create');
@@ -69,6 +73,7 @@ export const createBlockDocument = withAuth(async (
         !await canAuthorizeDocumentAssociation(trx, tenant, user, input.entityId, input.entityType)) {
         return permissionError('Permission denied: Cannot associate documents with this record', 'documents:errors.permissions.create');
       }
+      await assertEntityAssociationAllowed(trx, tenant, user, input.entityType, input.entityId);
     }
     const documentId = uuidv4();
 
@@ -220,7 +225,7 @@ export const updateBlockContent = withAuth(async (
   return result;
 });
 
-const ASSOCIATION_TARGETS: Record<NonNullable<CreateBlockDocumentInput['entityType']>, { table: string; idColumn: string; permission: string }> = {
+const ASSOCIATION_TARGETS: Partial<Record<NonNullable<CreateBlockDocumentInput['entityType']>, { table: string; idColumn: string; permission: string }>> = {
   ticket: { table: 'tickets', idColumn: 'ticket_id', permission: 'ticket' },
   client: { table: 'clients', idColumn: 'client_id', permission: 'client' },
   contact: { table: 'contacts', idColumn: 'contact_name_id', permission: 'contact' },

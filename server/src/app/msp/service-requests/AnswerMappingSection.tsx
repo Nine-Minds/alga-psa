@@ -19,6 +19,7 @@ import {
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import {
   addServiceRequestAnswerMappingRuleAction,
   getServiceRequestAnswerMappingEditorDataAction,
@@ -35,6 +36,8 @@ import type { ServiceRequestAnswerMappingRuleInput } from '../../../lib/service-
  * is the option set, so an out-of-allowlist target is unrepresentable here.
  * Every table cell and select shows a display label — never a raw id.
  */
+
+const EQUIPMENT_CHECKOUT_KIND = 'equipment_checkout';
 
 export interface AnswerMappingQuestion {
   key: string;
@@ -147,11 +150,13 @@ export function AnswerMappingSection({
   questions,
   t,
   formatDate,
+  onPublished,
 }: {
   definitionId: string;
   questions: AnswerMappingQuestion[];
   t: TFunction;
   formatDate: (date: Date, options?: Intl.DateTimeFormatOptions) => string;
+  onPublished?: () => void;
 }) {
   const [data, setData] = useState<MappingEditorData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -233,9 +238,16 @@ export function AnswerMappingSection({
     [questions]
   );
 
+  // S41 / F066: "Check out to requester" is offered only while `asset-checkout` is on. A rule that
+  // already uses it keeps its label in the table (kindLabel reads the whole catalog).
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const kindOptions: SelectOption[] = useMemo(
-    () => (data?.targetFieldCatalog ?? []).map((entry) => ({ value: entry.kind, label: entry.kindDisplayName })),
-    [data]
+    () =>
+      (data?.targetFieldCatalog ?? [])
+        .filter((entry) => assetCheckoutEnabled || entry.kind !== EQUIPMENT_CHECKOUT_KIND)
+        .map((entry) => ({ value: entry.kind, label: entry.kindDisplayName })),
+    [data, assetCheckoutEnabled]
   );
 
   const kindLabel = (kind: string) =>
@@ -374,6 +386,7 @@ export function AnswerMappingSection({
     try {
       const refreshed = await publishServiceRequestAnswerMappingAction(definitionId);
       setData(refreshed as unknown as MappingEditorData);
+      onPublished?.();
       toast.success(t('editor.answerMapping.messages.published'));
     } catch (error) {
       console.error('Failed to publish answer mapping', error);

@@ -279,7 +279,7 @@ export default function UniFiIntegrationSettings() {
 
   const columns: ColumnDefinition<MappingRow>[] = [
     {
-      title: t('integrations.rmm.unifi.mappings.site', { defaultValue: 'UniFi Site' }),
+      title: t('integrations.rmm.unifi.mappings.site', { defaultValue: 'UniFi site' }),
       dataIndex: 'external_organization_id',
       render: (_v, mapping) => (
         <>
@@ -301,7 +301,7 @@ export default function UniFiIntegrationSettings() {
       },
     },
     {
-      title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped Client' }),
+      title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
       sortable: false,
       render: (_v, mapping) => (
@@ -319,7 +319,7 @@ export default function UniFiIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
       sortable: false,
       render: (_v, mapping) => (
@@ -336,7 +336,7 @@ export default function UniFiIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto Sync' }),
+      title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
       sortable: false,
       render: (_v, mapping) => (
@@ -371,7 +371,7 @@ export default function UniFiIntegrationSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.unifi.connection.title', { defaultValue: 'UniFi Connection' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.unifi.connection.title', { defaultValue: 'UniFi connection' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.unifi.connection.description', {
               defaultValue: 'Connect with one or more UniFi API keys. A Site Manager key created under Independent reaches your independent consoles; a key created under a fabric reaches only that fabric, so add one key per fabric. Local controller keys work for a controller you can reach directly. Adopted gateways, switches and access points are synced.',
@@ -425,7 +425,7 @@ export default function UniFiIntegrationSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.unifi.sync.title', { defaultValue: 'Sync & Site Mappings' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.unifi.sync.title', { defaultValue: 'Sync & site mappings' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.unifi.sync.description', {
               defaultValue: 'Discover UniFi sites and map each to a client. Devices in unmapped sites are skipped.',
@@ -435,7 +435,7 @@ export default function UniFiIntegrationSettings() {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Button id="unifi-sync-sites" onClick={handleSiteSync} disabled={isSiteSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.unifi.actions.discoverSites', { defaultValue: 'Discover Sites' })}
+              {t('integrations.rmm.unifi.actions.discoverSites', { defaultValue: 'Discover sites' })}
             </Button>
             <Button
               id="unifi-sync-devices"
@@ -443,7 +443,7 @@ export default function UniFiIntegrationSettings() {
               onClick={handleDeviceSync}
               disabled={isDeviceSyncing || isSiteSyncing || isLoading || !isActive}
             >
-              {t('integrations.rmm.unifi.actions.runDeviceSync', { defaultValue: 'Run Device Sync' })}
+              {t('integrations.rmm.unifi.actions.runDeviceSync', { defaultValue: 'Run device sync' })}
             </Button>
           </div>
 
@@ -467,7 +467,7 @@ export default function UniFiIntegrationSettings() {
       {isActive && (
         <Card>
           <CardHeader>
-            <CardTitle>{t('integrations.rmm.unifi.alerting.title', { defaultValue: 'Offline Alerting' })}</CardTitle>
+            <CardTitle>{t('integrations.rmm.unifi.alerting.title', { defaultValue: 'Offline alerting' })}</CardTitle>
             <CardDescription>
               {t('integrations.rmm.unifi.alerting.description', {
                 defaultValue:
@@ -502,10 +502,10 @@ export default function UniFiIntegrationSettings() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Button id="unifi-save-alerting" onClick={handleSaveAlerting} disabled={isSavingAlerting || isLoading}>
-                {t('integrations.rmm.unifi.actions.saveAlerting', { defaultValue: 'Save Alerting Settings' })}
+                {t('integrations.rmm.unifi.actions.saveAlerting', { defaultValue: 'Save alerting settings' })}
               </Button>
               <Button id="unifi-check-offline-now" variant="outline" onClick={handleCheckAlerts} disabled={isCheckingAlerts || isLoading}>
-                {t('integrations.rmm.unifi.actions.checkOfflineNow', { defaultValue: 'Check Offline Devices Now' })}
+                {t('integrations.rmm.unifi.actions.checkOfflineNow', { defaultValue: 'Check offline devices now' })}
               </Button>
             </div>
           </CardContent>

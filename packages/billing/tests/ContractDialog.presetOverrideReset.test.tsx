@@ -12,19 +12,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
   getClientByIdForBilling: vi.fn(),
-  createClientContractForBilling: vi.fn(),
   getContractLinePresets: vi.fn(),
   getContractLinePresetServiceCounts: vi.fn(),
   getContractLinePresetServices: vi.fn(),
   getContractLinePresetFixedConfig: vi.fn(),
-  copyPresetToContractLine: vi.fn(),
-  createContract: vi.fn(),
+  saveQuickAddContract: vi.fn(),
   getServices: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
   getClientByIdForBilling: actionMocks.getClientByIdForBilling,
-  createClientContractForBilling: actionMocks.createClientContractForBilling,
 }));
 
 vi.mock('@alga-psa/billing/actions/contractLinePresetActions', () => ({
@@ -32,12 +29,10 @@ vi.mock('@alga-psa/billing/actions/contractLinePresetActions', () => ({
   getContractLinePresetServiceCounts: actionMocks.getContractLinePresetServiceCounts,
   getContractLinePresetServices: actionMocks.getContractLinePresetServices,
   getContractLinePresetFixedConfig: actionMocks.getContractLinePresetFixedConfig,
-  copyPresetToContractLine: actionMocks.copyPresetToContractLine,
 }));
 
-vi.mock('@alga-psa/billing/actions/contractActions', () => ({
-  createContract: actionMocks.createContract,
-  updateContract: vi.fn(),
+vi.mock('@alga-psa/billing/actions/contractWizardActions', () => ({
+  saveQuickAddContract: actionMocks.saveQuickAddContract,
 }));
 
 vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
@@ -93,14 +88,20 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   ClientPicker: ({ onSelect }: { onSelect: (id: string | null) => void }) => (
-    <button type="button" data-testid="client-picker" onClick={() => onSelect('client-1')}>
-      pick client
-    </button>
+    <>
+      <button type="button" data-testid="client-picker" onClick={() => onSelect('client-1')}>pick client</button>
+      <button type="button" data-testid="other-client-picker" onClick={() => onSelect('client-2')}>pick another client</button>
+    </>
   ),
 }));
 
 vi.mock('@alga-psa/ui/components/BillingProfilePicker', () => ({
   BillingProfilePicker: () => <div data-testid="billing-profile-picker" />,
+}));
+
+vi.mock('@alga-psa/ui/components/RadioGroup', () => ({
+  RadioGroup: ({ options, disabled, onChange }: any) => <div>{options.map((option: any) =>
+    <button type="button" key={option.value} disabled={disabled} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
@@ -168,7 +169,7 @@ describe('ContractDialog preset override reset', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     actionMocks.getClientByIdForBilling.mockResolvedValue(
-      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD' },
+      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' },
     );
     actionMocks.getContractLinePresets.mockResolvedValue([hourlyPreset]);
     actionMocks.getContractLinePresetServiceCounts.mockResolvedValue({ 'preset-hourly': 1 });
@@ -177,9 +178,7 @@ describe('ContractDialog preset override reset', () => {
     actionMocks.getServices.mockResolvedValue({
       services: [{ service_id: 'svc-eng', service_name: 'Senior Engineer', default_rate: 8500 }],
     });
-    actionMocks.createContract.mockResolvedValue({ contract_id: 'contract-1' });
-    actionMocks.createClientContractForBilling.mockResolvedValue({ client_contract_id: 'assignment-1' });
-    actionMocks.copyPresetToContractLine.mockResolvedValue('line-1');
+    actionMocks.saveQuickAddContract.mockResolvedValue({ contract_id: 'contract-1', contract_line_ids: ['line-1'] });
   });
 
   const renderDialog = () =>
@@ -210,6 +209,46 @@ describe('ContractDialog preset override reset', () => {
     fireEvent.click(document.getElementById('cancel-contract-btn')!);
   };
 
+  it('requires a new frequency choice after changing the selected client', async () => {
+    actionMocks.getContractLinePresets.mockResolvedValue([{ ...hourlyPreset, billing_frequency: 'quarterly', cadence_owner: 'client' }]);
+    actionMocks.getClientByIdForBilling.mockImplementation(async (id) => ({
+      client_id: id, client_name: id, default_currency_code: 'USD',
+      billing_cycle: id === 'client-1' ? 'monthly' : 'annually',
+    }));
+    renderDialog();
+    await openDialog();
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Changed client' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+    fireEvent.click(document.getElementById('preset-preset-hourly')!);
+    const firstChoice = await screen.findByText('Bill every monthly (client schedule)');
+    await waitFor(() => expect((firstChoice as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(firstChoice);
+    fireEvent.click(screen.getByTestId('other-client-picker'));
+    const newChoice = await screen.findByText('Bill every annually (client schedule)');
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
+    fireEvent.click(newChoice);
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
+    expect(actionMocks.saveQuickAddContract.mock.calls[0][0]).toMatchObject({
+      client_id: 'client-2', preset_lines: [{ preset_id: 'preset-hourly', overrides: { divergent_frequency_resolution: 'client-period' } }],
+    });
+  });
+
+  it('cannot write a header when the client lookup fails', async () => {
+    actionMocks.getClientByIdForBilling.mockRejectedValue(new Error('Lookup failed'));
+    renderDialog();
+    await openDialog();
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Cannot save' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+    await waitFor(() => expect(actionMocks.getClientByIdForBilling).toHaveBeenCalled());
+    expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
+  });
+
   it('applies no overrides from an earlier contract when the preset is reselected', async () => {
     renderDialog();
     await editOverridesThenCancel();
@@ -221,16 +260,15 @@ describe('ContractDialog preset override reset', () => {
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.click(screen.getAllByTestId('date-picker')[0]);
 
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.submit(document.getElementById('contract-dialog-form')!);
 
     await waitFor(() => {
-      expect(actionMocks.copyPresetToContractLine).toHaveBeenCalledTimes(1);
+      expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1);
     });
 
-    const [contractId, presetId, overrides] = actionMocks.copyPresetToContractLine.mock.calls[0];
-    expect(contractId).toBe('contract-1');
-    expect(presetId).toBe('preset-hourly');
-    expect(overrides).toBeUndefined();
+    const [submission] = actionMocks.saveQuickAddContract.mock.calls[0];
+    expect(submission.preset_lines).toEqual([{ preset_id: 'preset-hourly', overrides: undefined }]);
   });
 
   it('re-initializes the preset inputs from preset defaults on the next expand', async () => {
@@ -242,5 +280,32 @@ describe('ContractDialog preset override reset', () => {
 
     expect(rateInput().value).toBe('85.00');
     expect(minimumInput().value).toBe('15');
+  });
+
+  it.each([
+    { field: 'minimum_billable_time', inputId: 'min-billable-preset-hourly', value: 0 },
+    { field: 'minimum_billable_time', inputId: 'min-billable-preset-hourly', value: 60 },
+    { field: 'round_up_to_nearest', inputId: 'round-up-preset-hourly', value: 0 },
+    { field: 'round_up_to_nearest', inputId: 'round-up-preset-hourly', value: 30 },
+  ])('copies only the edited hourly field $field=$value', async ({ field, inputId, value }) => {
+    renderDialog();
+    await openDialog();
+    await expandPreset(1);
+
+    const input = document.getElementById(inputId)!;
+    fireEvent.change(input, { target: { value: String(value) } });
+    fireEvent.blur(input);
+    fireEvent.click(document.getElementById('preset-preset-hourly')!);
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Edited Contract' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+
+    await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
+    expect(actionMocks.saveQuickAddContract.mock.calls[0][0].preset_lines).toEqual([
+      { preset_id: 'preset-hourly', overrides: { [field]: value } },
+    ]);
   });
 });

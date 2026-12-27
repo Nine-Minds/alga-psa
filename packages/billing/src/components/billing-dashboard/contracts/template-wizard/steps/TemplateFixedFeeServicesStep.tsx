@@ -144,7 +144,7 @@ export function TemplateFixedFeeServicesStep({
           id: `service-${service.service_id}`,
           name:
             service.service_name ||
-            t('templateFixed.preview.unknownService', { defaultValue: 'Unknown Service' }),
+            t('templateFixed.preview.unknownService', { defaultValue: 'Unknown service' }),
           quantity: service.quantity ?? 1,
           recurringUnits: isUnitFixedService(service),
           serviceId: service.service_id,
@@ -179,9 +179,18 @@ export function TemplateFixedFeeServicesStep({
   return (
     <ReflectionContainer id="template-fixed-fee-services-step">
       <div className="space-y-6">
+        <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
+          {t('templateBasics.help.billingFrequencyContractCadence', {
+            defaultValue: "Applies when lines bill on the contract's own cadence.",
+          })}
+          {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+          }) : null}
+        </p>
+
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">
-            {t('templateFixed.heading', { defaultValue: 'Fixed Fee Services' })}
+            {t('templateFixed.heading', { defaultValue: 'Fixed fee services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('templateFixed.description', {
@@ -221,7 +230,7 @@ export function TemplateFixedFeeServicesStep({
         <div className="p-4 bg-accent-50 border border-accent-200 rounded-md">
           <p className="text-sm text-accent-900">
             <strong>
-              {t('templateFixed.info.title', { defaultValue: 'What are Fixed Fee Services?' })}
+              {t('templateFixed.info.title', { defaultValue: 'What are fixed fee services?' })}
             </strong>{' '}
             {t('templateFixed.info.description', {
               defaultValue:
@@ -233,7 +242,7 @@ export function TemplateFixedFeeServicesStep({
         <div className="space-y-3">
           <div>
             <Label className="text-sm font-medium">
-              {t('templateFixed.cadenceOwner.label', { defaultValue: 'Cadence Owner' })}
+              {t('templateFixed.cadenceOwner.label', { defaultValue: 'Cadence owner' })}
             </Label>
             <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">
               {t('templateFixed.cadenceOwner.help', {
@@ -281,7 +290,7 @@ export function TemplateFixedFeeServicesStep({
             <div className="flex items-center justify-between">
               <Label htmlFor="template-fixed-enable-proration" className="text-sm font-medium">
                 {t('templateFixed.fields.adjustPartialPeriods', {
-                  defaultValue: 'Adjust for Partial Periods',
+                  defaultValue: 'Adjust for partial periods',
                 })}
               </Label>
               <Switch
@@ -301,12 +310,12 @@ export function TemplateFixedFeeServicesStep({
 
         <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-border-50))] space-y-2 text-sm">
           <p>
-            <strong>{t('templateFixed.preview.cadenceOwnerLabel', { defaultValue: 'Cadence Owner:' })}</strong>{' '}
+            <strong>{t('templateFixed.preview.cadenceOwnerLabel', { defaultValue: 'Cadence owner:' })}</strong>{' '}
             {recurringPreview.cadenceOwnerLabel}
           </p>
           <p>{recurringPreview.cadenceOwnerSummary}</p>
           <p>
-            <strong>{t('templateFixed.preview.billingTimingLabel', { defaultValue: 'Billing Timing:' })}</strong>{' '}
+            <strong>{t('templateFixed.preview.billingTimingLabel', { defaultValue: 'Billing timing:' })}</strong>{' '}
             {recurringPreview.billingTimingLabel}
           </p>
           <p>{recurringPreview.billingTimingSummary}</p>
@@ -378,7 +387,7 @@ export function TemplateFixedFeeServicesStep({
                           defaultValue: 'Recurring quantity',
                         })
                       : t('templateFixed.fields.quantityOptional', {
-                          defaultValue: 'Quantity (Optional)',
+                          defaultValue: 'Quantity (optional)',
                         })}
                   </Label>
                   <QuantityInput
@@ -422,7 +431,7 @@ export function TemplateFixedFeeServicesStep({
                   <p className="text-xs text-[rgb(var(--color-text-400))]" id={`template-fixed-unit-rate-help-${index}`}>
                     {t('templateFixed.help.unitRateOptional', {
                       defaultValue:
-                        "Optional. The unit rate is in the template's base currency. Leave it empty to use this service's catalog price in that currency.",
+                        "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a contract is created.",
                     })}
                   </p>
                 )}
@@ -449,7 +458,7 @@ export function TemplateFixedFeeServicesStep({
             className="inline-flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            {t('templateFixed.actions.addService', { defaultValue: 'Add Service' })}
+            {t('templateFixed.actions.addService', { defaultValue: 'Add service' })}
           </Button>
         </div>
       </div>

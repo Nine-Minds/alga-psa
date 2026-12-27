@@ -100,9 +100,8 @@ async function newTestClient(name: string): Promise<string> {
   });
 }
 
-async function seedCredit(clientId: string, amount: number): Promise<SeededCredit> {
+async function seedCredit(clientId: string, amount: number, creditId: string = uuidv4()): Promise<SeededCredit> {
   const transactionId = uuidv4();
-  const creditId = uuidv4();
   const now = new Date().toISOString();
   await db('transactions').insert({
     transaction_id: transactionId,
@@ -222,6 +221,28 @@ async function seedFinalizedInvoice(options: {
   }
 
   return { invoiceId, applicationTransactionIds };
+}
+
+/** A uuid whose first group pins where it sorts against other credit ids. */
+function uuidWithPrefix(prefix: string): string {
+  return `${prefix}${uuidv4().slice(prefix.length)}`;
+}
+
+/** Wait until some other backend is queued on a row lock in credit_tracking. */
+async function waitForCreditRowLockWaiter(timeoutMs = 10000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const waiters = await db('pg_stat_activity')
+      .where({ wait_event_type: 'Lock' })
+      .whereNot('pid', db.raw('pg_backend_pid()'))
+      .where('query', 'ilike', '%credit_tracking%for update%')
+      .select('pid');
+    if (waiters.length > 0) {
+      return;
+    }
+    await sleep(25);
+  }
+  throw new Error('No transaction queued on a credit_tracking row lock in time');
 }
 
 async function remainingAmount(creditId: string): Promise<number> {
@@ -380,6 +401,49 @@ describe('invoice credit reversal — real concurrency', () => {
     // Conservation across the pool: 20000 issued, 6000 applied to B, rest in the pool.
     const total = (await remainingAmount(credit1.creditId)) + (await remainingAmount(credit2.creditId));
     expect(total).toBe(14000);
+  });
+
+  it('apply locks the credit pool in credit_id order, so a reversal holding the lowest id first cannot deadlock it', async () => {
+    // Draw-down order (oldest first) is the reverse of credit_id order here:
+    // the older credit sorts last by id. Apply used to lock in draw-down order,
+    // taking the older row and then queueing on the newer one that a reversal
+    // (which locks by credit_id) already held, while the reversal queued on
+    // the older one. That cycle is a deadlock.
+    const clientId = await newTestClient(`Lock Order Client ${uuidv4()}`);
+    const olderCredit = await seedCredit(clientId, 10000, uuidWithPrefix('ffffffff'));
+    await sleep(5);
+    const newerCredit = await seedCredit(clientId, 10000, uuidWithPrefix('00000000'));
+    const invoiceA = await seedFinalizedInvoice({
+      clientId,
+      total: 8000,
+      applications: [[
+        { credit: olderCredit, amount: 3000 },
+        { credit: newerCredit, amount: 3000 },
+      ]],
+    });
+    const invoiceB = await seedFinalizedInvoice({ clientId, total: 8000 });
+
+    let applyPromise: Promise<{ appliedAmount: number }> | undefined;
+    await actorA.transaction(async (trx) => {
+      await trx('invoices').where({ invoice_id: invoiceA.invoiceId, tenant }).forUpdate().first();
+      // The reversal's first credit-row lock in canonical order.
+      await trx('credit_tracking').where({ credit_id: newerCredit.creditId, tenant }).forUpdate().first();
+
+      applyPromise = applyCreditToInvoiceInternal(tenant, currentUserRef.user, clientId, invoiceB.invoiceId, 6000);
+      await waitForCreditRowLockWaiter();
+
+      // The reversal now takes the rest of its rows in credit_id order. If
+      // apply had locked the older row out of order, this would deadlock.
+      await reverseCreditApplicationsForInvoice(trx, tenant, invoiceA.invoiceId, mockedUserId, 'invoice_unfinalized');
+    });
+
+    const applyResult = await applyPromise!;
+    expect(applyResult.appliedAmount).toBe(6000);
+    expect(await invoiceCreditApplied(invoiceA.invoiceId)).toBe(0);
+    expect(await invoiceCreditApplied(invoiceB.invoiceId)).toBe(6000);
+    // Apply ran after the restore and drew oldest first.
+    expect(await remainingAmount(olderCredit.creditId)).toBe(4000);
+    expect(await remainingAmount(newerCredit.creditId)).toBe(10000);
   });
 
   it('a failed reversal rolls back atomically: lifecycle state and balances unchanged', async () => {

@@ -88,7 +88,7 @@ describe('MspSsoLoginDomainsSettings', () => {
   it('T012: renders MSP SSO login-domain management section', async () => {
     render(<MspSsoLoginDomainsSettings />);
 
-    expect(screen.getByText('MSP SSO Login Domains')).toBeInTheDocument();
+    expect(screen.getByText('MSP SSO login domains')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByDisplayValue('acme.com')).toBeInTheDocument();
     });
@@ -109,7 +109,7 @@ describe('MspSsoLoginDomainsSettings', () => {
 
     await user.type(screen.getByDisplayValue(''), 'beta.com');
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    await user.click(screen.getByRole('button', { name: 'Save Domains' }));
+    await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(saveMspSsoLoginDomainsMock).toHaveBeenCalledWith({
       domains: ['acme.com', 'beta.com'],
@@ -138,7 +138,7 @@ describe('MspSsoLoginDomainsSettings', () => {
     });
 
     await user.click(screen.getByLabelText('Remove domain 1'));
-    await user.click(screen.getByRole('button', { name: 'Save Domains' }));
+    await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(saveMspSsoLoginDomainsMock).toHaveBeenCalledWith({
       domains: ['beta.com'],
@@ -160,7 +160,7 @@ describe('MspSsoLoginDomainsSettings', () => {
       expect(screen.getByDisplayValue('acme.com')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: 'Save Domains' }));
+    await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(await screen.findByText(/invalid domain "bad_domain"/i)).toBeInTheDocument();
     expect(screen.queryByText(/SQL|stack|trace/i)).not.toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('MspSsoLoginDomainsSettings', () => {
       expect(screen.getByDisplayValue('acme.com')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: 'Save Domains' }));
+    await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(await screen.findByText(/one or more domains are already in use\./i)).toBeInTheDocument();
     expect(await screen.findByText(/conflicts: acme\.com\./i)).toBeInTheDocument();
@@ -216,7 +216,7 @@ describe('MspSsoLoginDomainsSettings', () => {
     await user.click(screen.getByLabelText('Remove domain 2'));
     await user.type(screen.getByDisplayValue(''), 'beta.com');
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    await user.click(screen.getByRole('button', { name: 'Save Domains' }));
+    await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(saveMspSsoLoginDomainsMock).toHaveBeenCalledWith({
       domains: ['acme.com', 'beta.com'],

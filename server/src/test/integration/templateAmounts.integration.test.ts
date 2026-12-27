@@ -105,7 +105,7 @@ async function seed() {
     id: serviceTypeId,
     tenant: tenantId,
     name: `Amounts Type ${serviceTypeId.slice(0, 6)}`,
-    order_number: Math.floor(Math.random() * 1_000_000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: db.fn.now(),
     updated_at: db.fn.now(),
   });

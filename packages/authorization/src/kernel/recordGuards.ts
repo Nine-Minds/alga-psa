@@ -27,6 +27,11 @@ export const RECORD_GUARD_KEYS = [
   'attached_tickets_in_scope',
   /** The record is marked client-visible, or it is attached to a ticket the rule's client and boards admit. */
   'client_visible_or_in_scope_ticket',
+  /**
+   * The record's OWN client restriction admits the rule's clients: a knowledge base article is either
+   * unrestricted or names one of them. A restricted record whose client list is unknown is refused.
+   */
+  'client_scope_in_scope',
 ] as const;
 
 export type RecordGuardKey = (typeof RECORD_GUARD_KEYS)[number];
@@ -102,6 +107,17 @@ function applyAttachedTickets(
   ctx.adapter.applyAttachedTickets(builder, scopeOf(rule), quantifier);
 }
 
+/**
+ * A record's own client restriction, as the kernel's record carries it:
+ * `clientScope` plus the clients a `restricted` record names.
+ */
+function restrictedClientIds(record: AuthorizationRecord): string[] | null {
+  if (record.clientScope !== 'restricted') return null;
+  const value = record.restrictedClientIds;
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
 const RECORD_GUARDS: Record<RecordGuardKey, RecordGuardDef> = {
   external_audience_only: {
     matches: (_rule, record) =>
@@ -122,6 +138,21 @@ const RECORD_GUARDS: Record<RecordGuardKey, RecordGuardDef> = {
       return tickets.every((ticket) => ticketInScope(ticket, scope));
     },
     compileSql: (builder, rule, ctx) => applyAttachedTickets(builder, rule, ctx, 'every'),
+  },
+  client_scope_in_scope: {
+    matches: (rule, record) => {
+      const allowed = restrictedClientIds(record);
+      // Not restricted: nothing to check. Restricted with no readable client: refused.
+      if (allowed === null) return true;
+      return (rule.selectedClientIds ?? []).some((clientId) => allowed.includes(clientId));
+    },
+    compileSql: (builder, rule, ctx) => {
+      if (!ctx.adapter.applyClientScopeRestriction) {
+        deny(builder);
+        return;
+      }
+      ctx.adapter.applyClientScopeRestriction(builder, rule.selectedClientIds ?? []);
+    },
   },
   client_visible_or_in_scope_ticket: {
     matches: (rule, record) => {

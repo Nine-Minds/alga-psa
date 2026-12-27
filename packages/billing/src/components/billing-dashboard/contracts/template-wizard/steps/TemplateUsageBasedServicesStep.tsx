@@ -104,7 +104,7 @@ export function TemplateUsageBasedServicesStep({
           id: `service-${service.service_id}`,
           name:
             service.service_name ||
-            t('templateUsage.preview.unknownService', { defaultValue: 'Unknown Service' }),
+            t('templateUsage.preview.unknownService', { defaultValue: 'Unknown service' }),
           serviceId: service.service_id,
         });
       }
@@ -127,9 +127,18 @@ export function TemplateUsageBasedServicesStep({
   return (
     <ReflectionContainer id="template-usage-services-step">
       <div className="space-y-6">
+        <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
+          {t('templateBasics.help.billingFrequencyContractCadence', {
+            defaultValue: "Applies when lines bill on the contract's own cadence.",
+          })}
+          {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+          }) : null}
+        </p>
+
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">
-            {t('templateUsage.heading', { defaultValue: 'Usage-Based Services' })}
+            {t('templateUsage.heading', { defaultValue: 'Usage-based services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('templateUsage.description', {
@@ -142,7 +151,7 @@ export function TemplateUsageBasedServicesStep({
         <div className="p-4 bg-accent-50 border border-accent-200 rounded-md mb-6">
           <p className="text-sm text-accent-900">
             <strong>
-              {t('templateUsage.info.title', { defaultValue: 'What are Usage-Based Services?' })}
+              {t('templateUsage.info.title', { defaultValue: 'What are usage-based services?' })}
             </strong>{' '}
             {t('templateUsage.info.description', {
               defaultValue:
@@ -191,7 +200,7 @@ export function TemplateUsageBasedServicesStep({
                 <div className="space-y-2">
                   <Label htmlFor={`template-unit-${index}`} className="text-sm">
                     {t('templateUsage.fields.unitOfMeasureOptional', {
-                      defaultValue: 'Unit of Measure (Optional)',
+                      defaultValue: 'Unit of measure (optional)',
                     })}
                   </Label>
                   <UnitOfMeasureInput
@@ -252,7 +261,7 @@ export function TemplateUsageBasedServicesStep({
             className="inline-flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            {t('templateUsage.actions.addService', { defaultValue: 'Add Service' })}
+            {t('templateUsage.actions.addService', { defaultValue: 'Add service' })}
           </Button>
         </div>
       </div>

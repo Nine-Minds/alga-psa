@@ -28,7 +28,15 @@
       "minDate": "Scegli {{minDate}} o una data successiva.",
       "maxDate": "Scegli {{maxDate}} o una data precedente.",
       "minSelected": "Scegline almeno {{minSelected}}.",
-      "maxSelected": "Scegline al massimo {{maxSelected}}."
+      "maxSelected": "Scegline al massimo {{maxSelected}}.",
+      "equipment": "Questo articolo non è più disponibile per la richiesta."
+    },
+    "unsupportedField": "Questa domanda non è disponibile.",
+    "equipment": {
+      "none": "Non c'è nulla di disponibile da richiedere.",
+      "available": "Disponibile",
+      "unavailable": "Non disponibile",
+      "availableCount": "{{quantity}} disponibili"
     }
   },
   "myRequests": {
@@ -47,12 +55,12 @@
     "statuses": {
       "pending": "In attesa",
       "succeeded": "Completata",
-      "failed": "Fallita"
+      "failed": "Fallita",
+      "cancelled": "Annullata"
     },
     "noTicket": "Nessun ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Torna a Le mie richieste",
     "statusSection": "Stato",
     "submittedAt": "Inviata: {{date}}",
     "submittedAnswersTitle": "Risposte inviate",
@@ -66,9 +74,11 @@
     "historyOperations": {
       "service_request_submission_created": "Richiesta inviata",
       "service_request_submission_execution_succeeded": "Elaborazione completata",
-      "service_request_submission_execution_failed": "Elaborazione non riuscita"
+      "service_request_submission_execution_failed": "Elaborazione non riuscita",
+      "service_request_submission_cancelled": "Richiesta annullata"
     },
-    "unnamedAttachment": "Allegato"
+    "unnamedAttachment": "Allegato",
+    "lookupUnavailable": "(non più disponibile)"
   },
   "recent": {
     "title": "Le tue richieste recenti",

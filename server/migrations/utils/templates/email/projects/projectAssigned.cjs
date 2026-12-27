@@ -118,6 +118,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Você foi atribuído ao projeto: {{project.name}}';
+SUBJECTS.af = 'U is aan hierdie projek toegewys: {{project.name}}';
 SUBJECTS.sv = 'Du har tilldelats projektet: {{project.name}}';
 COPY.pt = {
   headerLabel: 'Projeto atribuído',
@@ -131,6 +132,19 @@ COPY.pt = {
   textHeader: 'Projeto atribuído',
   textIntro: 'Você foi atribuído a um projeto:',
   textView: 'Ver projeto em',
+};
+COPY.af = {
+  headerLabel: 'Projek toegewys',
+  intro: 'U is aan die volgende projek toegewys:',
+  projectName: 'Projeknaam',
+  description: 'Beskrywing',
+  startDate: 'Begindatum',
+  assignedBy: 'Toegewys deur',
+  viewButton: 'Bekyk projek',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Projek toegewys',
+  textIntro: 'U is aan die volgende projek toegewys:',
+  textView: 'Bekyk die projek hier',
 };
 COPY.sv = {
   headerLabel: 'Projekt tilldelat',

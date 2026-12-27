@@ -6,9 +6,9 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@alga-psa/ui/components/Table';
-import { Search, Plus, Check } from 'lucide-react';
+import { Plus, Check } from 'lucide-react';
 import {
   IContractLineServiceFixedConfig,
   IContractLineServiceHourlyConfig,
@@ -212,7 +212,7 @@ export function ServiceSelectionDialog({
       isOpen={isOpen}
       onClose={onClose}
       id="service-selection-dialog"
-      title={t('serviceSelection.title', { defaultValue: 'Add Services & Products to Contract Line' })}
+      title={t('serviceSelection.title', { defaultValue: 'Add services & products to contract line' })}
       className="max-w-4xl"
       footer={(
         <div className="flex justify-between w-full">
@@ -247,7 +247,7 @@ export function ServiceSelectionDialog({
               {adding
                 ? t('serviceSelection.actions.adding', { defaultValue: 'Adding...' })
                 : t('serviceSelection.actions.addSelected', {
-                    defaultValue: 'Add Selected Services',
+                    defaultValue: 'Add selected services',
                   })}
             </Button>
           </div>
@@ -258,20 +258,18 @@ export function ServiceSelectionDialog({
 
         <div className="flex flex-col space-y-4 h-full">
           {/* Search and filters */}
-          <div className="flex flex-col md:flex-row gap-4 shrink-0">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="service-search-input"
-                placeholder={t('serviceSelection.searchPlaceholder', {
-                  defaultValue: 'Search services/products...',
-                })}
-                className="pl-10"
-                value={searchQuery}
-                onChange={handleSearchChange}
-              />
-            </div>
-            
+          <div className="flex flex-col gap-3 shrink-0">
+            <SearchInput
+              id="service-search-input"
+              placeholder={t('serviceSelection.searchPlaceholder', {
+                defaultValue: 'Search services/products...',
+              })}
+              className="w-full"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              onClear={() => setSearchQuery('')}
+            />
+
             <div className="flex flex-wrap gap-2">
               {serviceTypes.map((type, index) => (
                 <Button
@@ -311,7 +309,7 @@ export function ServiceSelectionDialog({
                   <TableRow>
                     <TableHead className="w-[40px]"></TableHead>
                     <TableHead>
-                      {t('serviceSelection.table.itemName', { defaultValue: 'Item Name' })}
+                      {t('serviceSelection.table.itemName', { defaultValue: 'Item name' })}
                     </TableHead>
                     <TableHead>
                       {t('serviceSelection.table.type', { defaultValue: 'Type' })}
@@ -371,7 +369,7 @@ export function ServiceSelectionDialog({
           {/* Quick add section */}
           <div className="flex flex-wrap gap-2 p-3 bg-muted rounded-md">
             <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-2">
-              {t('serviceSelection.quickAdd.label', { defaultValue: 'Quick Add:' })}
+              {t('serviceSelection.quickAdd.label', { defaultValue: 'Quick add:' })}
             </span>
             {serviceTypes.map((type, index) => (
               <Button

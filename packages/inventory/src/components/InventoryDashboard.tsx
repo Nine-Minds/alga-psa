@@ -3,6 +3,7 @@
 import React from 'react';
 import { PackagePlus, Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InventoryDashboardData } from '../actions/inventoryDashboardActions';
 import { AttentionStream } from './dashboard/AttentionStream';
@@ -14,6 +15,7 @@ import { CurrencyFormatProvider, useCurrencyFormat } from './dashboard/shared';
 interface InventoryDashboardProps {
   data: InventoryDashboardData;
   loadError?: boolean;
+  canOpenValueReport?: boolean;
 }
 
 const EMPTY: InventoryDashboardData = {
@@ -68,17 +70,17 @@ function pluralUnit(count: number, singular: string, plural: string): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }
 
-export function InventoryDashboard({ data, loadError }: InventoryDashboardProps) {
+export function InventoryDashboard({ data, loadError, canOpenValueReport }: InventoryDashboardProps) {
   const { i18n } = useTranslation('features/inventory');
   const d = data ?? EMPTY;
   return (
     <CurrencyFormatProvider currencyCode={d.currency_code ?? 'USD'} locale={i18n.language || 'en'}>
-      <InventoryDashboardBody data={d} loadError={loadError} />
+      <InventoryDashboardBody data={d} loadError={loadError} canOpenValueReport={canOpenValueReport} />
     </CurrencyFormatProvider>
   );
 }
 
-function InventoryDashboardBody({ data: d, loadError }: InventoryDashboardProps) {
+function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: InventoryDashboardProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const header = d.header ?? EMPTY.header;
@@ -97,39 +99,37 @@ function InventoryDashboardBody({ data: d, loadError }: InventoryDashboardProps)
 
   return (
     <div id="inventory-dashboard-page" className="space-y-4 p-4 md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[rgb(var(--color-text-900))]">
-            {t('dashboard.title', 'Inventory')}
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 md:flex-shrink-0">
-          <Button
-            id="inventory-dashboard-receive-stock"
-            label={t('dashboard.actions.receiveStock', 'Receive stock')}
-            variant="outline"
-            size="sm"
-            asChild
-          >
-            <a href="/msp/inventory/stock">
-              <PackagePlus className="h-4 w-4" />
-              {t('dashboard.actions.receiveStock', 'Receive stock')}
-            </a>
-          </Button>
-          <Button
-            id="inventory-dashboard-new-purchase-order"
-            label={t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
-            size="sm"
-            asChild
-          >
-            <a href="/msp/inventory/purchase-orders">
-              <Plus className="h-4 w-4" />
-              {t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
-            </a>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('dashboard.title', 'Inventory')}
+        subtitle={subtitle}
+        actions={
+          <>
+            <Button
+              id="inventory-dashboard-receive-stock"
+              label={t('dashboard.actions.receiveStock', 'Receive stock')}
+              variant="outline"
+              size="sm"
+              asChild
+            >
+              <a href="/msp/inventory/stock">
+                <PackagePlus className="h-4 w-4" />
+                {t('dashboard.actions.receiveStock', 'Receive stock')}
+              </a>
+            </Button>
+            <Button
+              id="inventory-dashboard-new-purchase-order"
+              label={t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
+              size="sm"
+              asChild
+            >
+              <a href="/msp/inventory/purchase-orders">
+                <Plus className="h-4 w-4" />
+                {t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
+              </a>
+            </Button>
+          </>
+        }
+      />
 
       {loadError ? (
         <div
@@ -156,7 +156,7 @@ function InventoryDashboardBody({ data: d, loadError }: InventoryDashboardProps)
         </div>
       </div>
 
-      <FooterStrip footer={d.footer} />
+      <FooterStrip footer={d.footer} canOpenValueReport={canOpenValueReport} />
     </div>
   );
 }

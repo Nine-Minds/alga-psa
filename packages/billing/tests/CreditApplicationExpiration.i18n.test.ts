@@ -25,16 +25,16 @@ describe('Credit application and expiration i18n contract', () => {
     const source = read('../src/components/billing-dashboard/CreditApplicationUI.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/credits');");
-    expect(source).toContain("t('application.title', { defaultValue: 'Apply Credit' })");
-    expect(source).toContain("t('columns.amountAvailable', { defaultValue: 'Amount Available' })");
+    expect(source).toContain("t('application.title', { defaultValue: 'Apply credit' })");
+    expect(source).toContain("t('columns.amountAvailable', { defaultValue: 'Amount available' })");
     expect(source).toContain("t('columns.expiration', { defaultValue: 'Expiration' })");
-    expect(source).toContain("t('application.totalAvailableCredit', { defaultValue: 'Total Available Credit:' })");
-    expect(source).toContain("t('application.invoiceAmount', { defaultValue: 'Invoice Amount:' })");
-    expect(source).toContain("t('application.selectCreditToApply', { defaultValue: 'Select Credit to Apply' })");
-    expect(source).toContain("t('application.amountToApply', { defaultValue: 'Amount to Apply' })");
+    expect(source).toContain("t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })");
+    expect(source).toContain("t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })");
+    expect(source).toContain("t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })");
+    expect(source).toContain("t('application.amountToApply', { defaultValue: 'Amount to apply' })");
     expect(source).toContain("t('actions.select', { defaultValue: 'Select' })");
     expect(source).toContain("t('actions.selected', { defaultValue: 'Selected' })");
-    expect(source).toContain("t('actions.applyCredit', { defaultValue: 'Apply Credit' })");
+    expect(source).toContain("t('actions.applyCredit', { defaultValue: 'Apply credit' })");
   });
 
   it('T022: CreditApplicationUI translates empty/error/help states and is backed by xx pseudo-locale keys', () => {
@@ -60,8 +60,8 @@ describe('Credit application and expiration i18n contract', () => {
     const source = read('../src/components/billing-dashboard/CreditExpirationInfo.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/credits');");
-    expect(source).toContain("t('expiration.appliedCredits', { defaultValue: 'Applied Credits' })");
-    expect(source).toContain("t('expiration.creditAmount', { defaultValue: 'Credit Amount:' })");
+    expect(source).toContain("t('expiration.appliedCredits', { defaultValue: 'Applied credits' })");
+    expect(source).toContain("t('expiration.creditAmount', { defaultValue: 'Credit amount:' })");
     expect(source).toContain("t('expiration.created', { defaultValue: 'Created:' })");
     expect(source).toContain("t('expiration.expiration', { defaultValue: 'Expiration:' })");
     expect(source).toContain("t('expiration.creditOrderNote', {");

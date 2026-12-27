@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
-import { currencyFractionDigits } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useCurrencyFormat } from '../lib/currency/useCurrencyFormat';
 
 interface CurrencyInputProps {

@@ -9,6 +9,7 @@ import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -140,7 +141,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 id="google-cloud-docs-link"
                 type="button"
                 variant="outline"
-                onClick={() => window.open('https://nineminds.com/documentation?doc=1014-google-cloud-connector-settings', '_blank')}
+                onClick={() => window.open('https://www.nineminds.com/documentation/google-cloud-connector-settings', '_blank')}
               >
                 <ExternalLink className="mr-2 h-4 w-4" />
                 {t('integrations.google.settings.setupGuide', { defaultValue: 'Setup guide' })}
@@ -213,7 +214,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="google-gmail-client-id">{t('integrations.google.settings.oauth.gmailClientId', { defaultValue: 'Google OAuth Client ID for staff sign-in and Gmail' })}</Label>
+                    <Label htmlFor="google-gmail-client-id">{t('integrations.google.settings.oauth.gmailClientId', { defaultValue: 'Google OAuth client ID for staff sign-in and Gmail' })}</Label>
                     <Input
                       id="google-gmail-client-id"
                       name="google-oauth-client-id"
@@ -230,7 +231,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="google-gmail-client-secret">{t('integrations.google.settings.oauth.gmailClientSecret', { defaultValue: 'Google OAuth Client Secret for staff sign-in and Gmail' })}</Label>
+                    <Label htmlFor="google-gmail-client-secret">{t('integrations.google.settings.oauth.gmailClientSecret', { defaultValue: 'Google OAuth client secret for staff sign-in and Gmail' })}</Label>
                     <Input
                       id="google-gmail-client-secret"
                       name="google-oauth-client-secret"
@@ -247,7 +248,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                   {!useSameForCalendar && (
                     <>
                       <div className="space-y-2">
-                        <Label htmlFor="google-calendar-client-id">{t('integrations.google.settings.oauth.calendarClientId', { defaultValue: 'Calendar OAuth Client ID' })}</Label>
+                        <Label htmlFor="google-calendar-client-id">{t('integrations.google.settings.oauth.calendarClientId', { defaultValue: 'Calendar OAuth client ID' })}</Label>
                         <Input
                           id="google-calendar-client-id"
                           name="google-calendar-oauth-client-id"
@@ -261,7 +262,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="google-calendar-client-secret">{t('integrations.google.settings.oauth.calendarClientSecret', { defaultValue: 'Calendar OAuth Client Secret' })}</Label>
+                        <Label htmlFor="google-calendar-client-secret">{t('integrations.google.settings.oauth.calendarClientSecret', { defaultValue: 'Calendar OAuth client secret' })}</Label>
                         <Input
                           id="google-calendar-client-secret"
                           name="google-calendar-oauth-client-secret"
@@ -304,18 +305,19 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                   <RefreshCw className="h-4 w-4 mr-2" />
                   {t('integrations.google.settings.actions.refresh', { defaultValue: 'Refresh' })}
                 </Button>
-                <div className="flex items-center gap-2">
+                <FormActions
+                  id="google-settings"
+                  mode="edit"
+                  isSaving={saving}
+                  saveDisabled={!canSave}
+                  onSave={handleSave}
+                >
                   <Button id="google-settings-reset-providers" type="button" variant="destructive" onClick={() => setResetDialogOpen(true)} disabled={resetting}>
                     {resetting
                       ? t('integrations.google.settings.actions.resetting', { defaultValue: 'Resetting…' })
                       : t('integrations.google.settings.actions.disconnectProviders', { defaultValue: 'Disconnect Google providers' })}
                   </Button>
-                  <Button id="google-settings-save" type="button" onClick={handleSave} disabled={!canSave || saving}>
-                    {saving
-                      ? t('integrations.google.settings.actions.saving', { defaultValue: 'Saving…' })
-                      : t('integrations.google.settings.actions.save', { defaultValue: 'Save' })}
-                  </Button>
-                </div>
+                </FormActions>
               </div>
 
               <Alert variant="info">

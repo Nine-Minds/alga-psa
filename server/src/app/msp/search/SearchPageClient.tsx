@@ -4,8 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Clock, Search } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import type { SearchAppResult } from '@/lib/actions/searchActions';
@@ -252,21 +253,18 @@ export default function SearchPageClient({
       data-search-sort={initialSort}
       data-search-cursor={initialCursor}
     >
-      <header>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          {t('search.pageTitle')}
-        </h1>
+      <div>
+        <PageHeader title={t('search.pageTitle')} />
         <div className="relative mt-4 max-w-2xl">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-          <Input
+          <SearchInput
             id="app-search-page-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
             onKeyDown={handleSearchInputKeyDown}
             placeholder={t('search.placeholder')}
             containerClassName="mb-0"
-            className="pl-9"
-            size="lg"
+            className="w-full h-12 text-base"
           />
         </div>
         <p className="mt-3 text-sm text-gray-600">
@@ -277,7 +275,7 @@ export default function SearchPageClient({
             })
             : t('search.helperText')}
         </p>
-      </header>
+      </div>
 
       <div className="flex flex-col gap-3">
         <nav className="flex flex-wrap gap-2" aria-label={t('search.filtersLabel')}>

@@ -480,7 +480,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     await waitFor(() => {
       expect(parentCheckbox.checked).toBe(true);
     });
-    expect(screen.getByText('Generate Invoices (2)')).toBeInTheDocument();
+    expect(screen.getByText('Generate invoices (2)')).toBeInTheDocument();
   });
 
   it('keeps native checkbox state aligned when selecting and deselecting a parent range', async () => {
@@ -500,10 +500,10 @@ describe('AutomaticInvoices grouped parent rows', () => {
     fireEvent.click(parents[0]);
     fireEvent.click(parents[2], { shiftKey: true });
     expect(parents.every(input => input.checked)).toBe(true);
-    expect(screen.getByText('Generate Invoices (6)')).toBeInTheDocument();
+    expect(screen.getByText('Generate invoices (6)')).toBeInTheDocument();
     fireEvent.click(parents[0], { shiftKey: true });
     expect(parents.every(input => !input.checked)).toBe(true);
-    expect(screen.queryByText('Generate Invoices (6)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Generate invoices (6)')).not.toBeInTheDocument();
   });
 
   it('non-combinable parent stays disabled while child rows remain selectable (T010)', async () => {
@@ -631,7 +631,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       expect(checkbox).toBeChecked();
       fireEvent.change(screen.getByPlaceholderText('Filter by client'), { target: { value: 'Acme' } });
       expect(checkbox).not.toBeChecked();
-      expect(screen.queryByRole('button', { name: 'Preview Selected' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Preview selected' })).not.toBeInTheDocument();
       fireEvent.change(screen.getByPlaceholderText('Filter by client'), { target: { value: 'Other client' } });
       // The filter is applied by the server, so the debounced value is sent as clientName.
       mockGetAvailableRecurringDueWork.mockClear();
@@ -670,11 +670,38 @@ describe('AutomaticInvoices grouped parent rows', () => {
       expect(new URL(window.location.href).searchParams.get('automaticClientFilter')).toBe('Acme Co');
       expect(new URL(window.location.href).searchParams.get('tab')).toBe('invoicing');
       expect(window.location.hash).toBe('#ready');
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Preview Selected' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Preview selected' })); });
       expect(mockPreviewGroupedInvoicesForSelectionInputs).toHaveBeenCalledTimes(1);
       const groups = mockPreviewGroupedInvoicesForSelectionInputs.mock.calls[0][0];
       expect(groups).toHaveLength(1);
       expect(groups[0].selectorInputs).toEqual(mockDueWorkResponse.invoiceCandidates[0].members.map((member: any) => member.selectorInput));
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+      window.history.replaceState({}, '', originalUrl);
+    }
+  });
+
+  it('keeps a selection checked while the client-filter debounce is still pending across the debounced reload', async () => {
+    const originalUrl = window.location.href;
+    render(<AutomaticInvoices onGenerateSuccess={() => undefined} />);
+    const initialCheckbox = await waitFor(() => {
+      const element = document.getElementById('select-parent-group:client-1:2026-03-01:2026-04-01');
+      expect(element).not.toBeNull();
+      return element as HTMLInputElement;
+    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByPlaceholderText('Filter by client'), { target: { value: 'Acme' } });
+      fireEvent.click(initialCheckbox);
+      expect(initialCheckbox).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Preview selected' })).toBeEnabled();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      const reloadedCheckbox = document.getElementById('select-parent-group:client-1:2026-03-01:2026-04-01') as HTMLInputElement;
+      expect(reloadedCheckbox).not.toBeNull();
+      expect(reloadedCheckbox).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Preview selected' })).toBeEnabled();
     } finally {
       cleanup();
       vi.useRealTimers();
@@ -697,7 +724,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       expect(parentCheckbox.checked).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preview Selected' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview selected' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('preview-invoice-count-summary')).toHaveTextContent(
@@ -725,7 +752,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     ) as HTMLInputElement;
     fireEvent.click(childOne);
     fireEvent.click(childTwo);
-    fireEvent.click(screen.getByRole('button', { name: 'Preview Selected' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview selected' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('preview-invoice-count-summary')).toHaveTextContent(
@@ -744,7 +771,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       'select-child-parent-group:client-1:2026-03-01:2026-04-01-exec-1',
     ) as HTMLInputElement;
     fireEvent.click(childOne);
-    fireEvent.click(screen.getByRole('button', { name: 'Preview Selected' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview selected' }));
 
     await waitFor(() => {
       expect(mockPreviewGroupedInvoicesForSelectionInputs).toHaveBeenCalledTimes(1);
@@ -793,7 +820,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       'select-child-parent-group:client-1:2026-03-01:2026-04-01-exec-1',
     ) as HTMLInputElement;
     fireEvent.click(childOne);
-    fireEvent.click(screen.getByRole('button', { name: 'Generate Invoices (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate invoices (1)' }));
 
     await waitFor(() => {
       expect(mockGenerateGroupedInvoicesAsRecurringBillingRun).toHaveBeenCalledTimes(1);
@@ -845,8 +872,8 @@ describe('AutomaticInvoices grouped parent rows', () => {
       await new Promise((resolve) => setTimeout(resolve, 350));
     });
     expect(parentCheckbox).toBeChecked();
-    const previewButton = await screen.findByRole('button', { name: 'Preview Selected' });
-    const generateButton = await screen.findByRole('button', { name: 'Generate Invoices (1)' });
+    const previewButton = await screen.findByRole('button', { name: 'Preview selected' });
+    const generateButton = await screen.findByRole('button', { name: 'Generate invoices (1)' });
     await waitFor(() => {
       expect(previewButton).toBeEnabled();
       expect(generateButton).toBeEnabled();
@@ -859,7 +886,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     }, { timeout: 5000 });
     expect(screen.queryByTestId('grouped-preview-unavailable-copy')).not.toBeInTheDocument();
 
-    const liveGenerateButton = await screen.findByRole('button', { name: 'Generate Invoices (1)' });
+    const liveGenerateButton = await screen.findByRole('button', { name: 'Generate invoices (1)' });
     await waitFor(() => {
       expect(liveGenerateButton).toBeEnabled();
     });
@@ -1247,7 +1274,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     expect(screen.getByTestId('automatic-invoices-due-work-region')).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('status')).not.toHaveTextContent('Loading invoice candidates.');
     expect(screen.getByText('Permission denied: billing read required')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
   async function openSelectedPreview() {
     render(<AutomaticInvoices onGenerateSuccess={() => undefined} />);
@@ -1256,7 +1283,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       expect(el).not.toBeNull(); return el;
     });
     fireEvent.click(checkbox);
-    fireEvent.click(screen.getByRole('button', {name: 'Preview Selected'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Preview selected'}));
   }
   const usageStatus = {client_contract_line_id: 'line-1', service_id: 'service-1', service_name: 'Reported seats', config_id: 'config-1',
     service_period_start: '2026-02-01', service_period_end: '2026-02-28', status: 'unreported', measurement_mode: 'period_total', minimum_usage: 0};
@@ -1270,7 +1297,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     await user.clear(quantity);
     await user.type(quantity, '12');
     expect(quantity).toHaveValue(12);
-    await user.click(screen.getByRole('button', {name: 'Save'}));
+    await user.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledWith(expect.objectContaining({
       client_id: 'client-1', client_contract_line_id: 'line-1', config_id: 'config-1', quantity: 12, request_id: expect.any(String),
       period_start: '2026-02-01', period_end: '2026-02-28',
@@ -1284,7 +1311,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     await openSelectedPreview();
     expect(await screen.findByTestId('preview-calculation-diagnostics')).toHaveTextContent('Reported seats: 2026-02-01 to 2026-02-28');
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Generate Invoice'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Generate invoice'})).toBeDisabled();
   });
   it.each(['billable', 'explicit_zero', 'minimum_raised_zero'])('corrects a reported %s total with the displayed revision and re-previews', async status => {
     const user = userEvent.setup();
@@ -1325,7 +1352,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       return {...response, previews: response.previews.map(preview => ({...preview, expectedUsagePeriodTotals: expected}))};
     });
     await openSelectedPreview();
-    const generate = await screen.findByRole('button', {name: 'Generate Invoice'});
+    const generate = await screen.findByRole('button', {name: 'Generate invoice'});
     await waitFor(() => expect(generate).toBeEnabled());
     fireEvent.click(generate);
     await waitFor(() => expect(mockGenerateGroupedInvoicesAsRecurringBillingRun).toHaveBeenCalled());

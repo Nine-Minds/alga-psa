@@ -145,6 +145,7 @@ export interface QboInvoice {
   ApplyTaxAfterDiscount?: boolean;
   TxnTaxDetail?: QboTxnTaxDetail; // Maps from Alga tax details
   BillEmail?: QboEmailAddr; // Maps from Alga Client billing_email
+  BillEmailCc?: QboEmailAddr; // Invoice copy recipients, comma-separated in one Address
   BillAddr?: QboAddress; // Maps from Alga Client address
   ShipAddr?: QboAddress; // Maps from Alga Client address (if different)
   SalesTermRef?: QboRef; // Maps from Alga Client payment_terms via lookup
@@ -220,7 +221,8 @@ export interface QboTerm {
   Active?: boolean;
   Type?: 'STANDARD' | 'DATE_DRIVEN';
   DueDays?: number; // For STANDARD type
-  // Add fields for DATE_DRIVEN if needed
+  DayOfMonthDue?: number;
+  DueNextMonthDays?: number;
 }
 
 /**

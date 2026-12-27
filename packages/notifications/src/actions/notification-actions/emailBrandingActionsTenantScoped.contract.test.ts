@@ -102,6 +102,10 @@ describe('enterprise brand assets', () => {
     expect(body).toContain('if (!enterprise) return undefined;');
     expect(body).toContain("{ variant, alt: branding?.clientName ?? '' }");
     expect(body).toContain('hideAttribution: palette.hideAttribution === true');
+    // The planner passes the strip options; decoratorFor must forward them, or
+    // a ticked customized row loses the words beside its attribution.
+    const forwarder = decoratorSource.slice(decoratorSource.indexOf('export function decoratorFor'));
+    expect(forwarder.slice(0, forwarder.indexOf('\n}\n'))).toContain('decorateBrandedHtml(html, { ...decoration, ...options })');
     // The row references the logo by content-id; no URL is ever written into it.
     expect(body).not.toContain('url:');
   });

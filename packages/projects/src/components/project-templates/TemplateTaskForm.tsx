@@ -434,8 +434,8 @@ export function TemplateTaskForm({
       await onSave(
         {
           task_name: taskName.trim(),
-          description: descriptionMd ?? undefined,
-          description_rich_text: descriptionRichText ?? undefined,
+          description: descriptionMd,
+          description_rich_text: descriptionRichText,
           // Convert from hours (display) to minutes (storage)
           estimated_hours: estimatedHours ? Math.round(parseFloat(estimatedHours) * 60) : undefined,
           duration_days: durationDays ? parseInt(durationDays) : undefined,
@@ -709,10 +709,10 @@ export function TemplateTaskForm({
         onClick={() => (document.getElementById('template-task-form') as HTMLFormElement | null)?.requestSubmit()}
       >
         {isSubmitting
-          ? t('templates.taskForm.saving', 'Saving...')
+          ? t('common:actions.saving')
           : task
-            ? t('templates.taskForm.updateAction', 'Update Task')
-            : t('templates.taskForm.addAction', 'Add Task')}
+            ? t('templates.taskForm.updateAction', 'Update task')
+            : t('templates.taskForm.addAction', 'Add task')}
       </Button>
     </div>
   );
@@ -723,8 +723,8 @@ export function TemplateTaskForm({
       isOpen={open}
       onClose={handleClose}
       title={task
-        ? t('templates.taskForm.editTitle', 'Edit Task')
-        : t('templates.taskForm.addTitle', 'Add Task')}
+        ? t('templates.taskForm.editTitle', 'Edit task')
+        : t('templates.taskForm.addTitle', 'Add task')}
       className="max-w-2xl"
       id="template-task-form-dialog"
       footer={footer}
@@ -735,7 +735,7 @@ export function TemplateTaskForm({
             {/* Task Name */}
             <div>
               <Label htmlFor="task-name" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.wizard.tasks.taskName', 'Task Name *')}
+                {t('templates.wizard.tasks.taskName', 'Task name *')}
               </Label>
               <Input
                 id="task-name"
@@ -794,7 +794,7 @@ export function TemplateTaskForm({
             {/* Status Column */}
             <div>
               <Label htmlFor="task-status" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.taskForm.statusColumnLabel', 'Status Column')}
+                {t('templates.taskForm.statusColumnLabel', 'Status column')}
               </Label>
               <CustomSelect
                 value={statusMappingId}
@@ -815,7 +815,7 @@ export function TemplateTaskForm({
               {/* Estimated Hours */}
               <div>
                 <Label htmlFor="estimated-hours" className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('templates.taskForm.estimatedHoursLabel', 'Estimated Hours')}
+                  {t('templates.taskForm.estimatedHoursLabel', 'Estimated hours')}
                 </Label>
                 <Input
                   id="estimated-hours"
@@ -869,7 +869,7 @@ export function TemplateTaskForm({
               {/* Task Type */}
               <div>
                 <Label htmlFor="task-type" className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('templates.taskForm.taskTypeLabel', 'Task Type')}
+                  {t('templates.taskForm.taskTypeLabel', 'Task type')}
                 </Label>
                 <TaskTypeSelector
                   value={taskTypeKey}
@@ -903,7 +903,7 @@ export function TemplateTaskForm({
             <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="assigned-to" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.taskForm.primaryAgentLabel', 'Primary Agent')}
+                {t('templates.taskForm.primaryAgentLabel', 'Primary agent')}
               </Label>
               <UserAndTeamPicker
                 id="assigned-to"
@@ -964,7 +964,7 @@ export function TemplateTaskForm({
             {/* Additional Agents */}
             <div>
               <Label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.taskForm.additionalAgentsLabel', 'Additional Agents')}
+                {t('templates.taskForm.additionalAgentsLabel', 'Additional agents')}
               </Label>
               <MultiUserAndTeamPicker
                 values={additionalAgents}
@@ -1204,7 +1204,7 @@ export function TemplateTaskForm({
                             <span className="text-sm font-medium">{dep.relatedTaskName}</span>
                             {dep.isNew && (
                               <Badge variant="success" size="sm">
-                                New
+                                {t('templates.taskForm.newDependency', 'New')}
                               </Badge>
                             )}
                           </div>
@@ -1282,7 +1282,7 @@ export function TemplateTaskForm({
       isOpen={showCancelConfirm}
       onClose={handleCancelDismiss}
       onConfirm={handleCancelConfirm}
-      title={t('templates.taskForm.cancelEditTitle', 'Cancel Edit')}
+      title={t('templates.taskForm.cancelEditTitle', 'Cancel edit')}
       message={t('templates.taskForm.cancelEditMessage', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
       confirmLabel={t('templates.taskForm.discardChanges', 'Discard changes')}
       cancelLabel={t('templates.taskForm.continueEditing', 'Continue editing')}

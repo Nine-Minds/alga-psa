@@ -85,7 +85,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
         console.error('CategoryPicker: categories prop is not an array:', categories);
       }
       return [{
-        label: t('categoryPicker.noCategory', 'No Category'),
+        label: t('categoryPicker.noCategory', 'No category'),
         value: 'no-category',
         type: 'parent' as CategoryType,
         selected: Array.isArray(selectedCategories) ? selectedCategories.includes('no-category') : false,
@@ -110,7 +110,10 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
 
     // Transform into tree structure with selected and excluded states
     const categoryOptions = parentCategories.map((parent: ITicketCategory): TreeSelectOption<CategoryType> => ({
-      label: parent.is_from_itil_standard ? (
+      // The badge marks a copy of a standard category, which is what `standard_category_id`
+      // says (D9). `is_from_itil_standard` is the priority flag's name and is set on rows that are
+      // not standard copies at all.
+      label: parent.standard_category_id ? (
         <span className="flex items-center gap-1">
           {parent.category_name}
           <span className="px-1.5 py-0.5 text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded">
@@ -123,7 +126,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       selected: selectedCategories.includes(parent.category_id),
       excluded: excludedCategories.includes(parent.category_id),
       children: childrenMap.get(parent.category_id)?.map((child: ITicketCategory): TreeSelectOption<CategoryType> => ({
-        label: child.is_from_itil_standard ? (
+        label: child.standard_category_id ? (
           <span className="flex items-center gap-1">
             {child.category_name}
             <span className="px-1.5 py-0.5 text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded">
@@ -141,7 +144,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
     // Add "No Category" option at the beginning
     return [
       {
-        label: t('categoryPicker.noCategory', 'No Category'),
+        label: t('categoryPicker.noCategory', 'No category'),
         value: 'no-category',
         type: 'parent' as CategoryType,
         selected: selectedCategories.includes('no-category'),
@@ -225,7 +228,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       if (selectedCategories.length === 1) {
         const selectedId = selectedCategories[0];
         if (selectedId === 'no-category') {
-          parts.push(t('categoryPicker.noCategory', 'No Category'));
+          parts.push(t('categoryPicker.noCategory', 'No category'));
         } else {
           const selectedCategory = categories.find(c => c.category_id === selectedId);
           if (selectedCategory) {
@@ -254,7 +257,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       if (excludedCategories.length === 1) {
         const excludedId = excludedCategories[0];
         if (excludedId === 'no-category') {
-          parts.push(t('categoryPicker.excludingNoCategory', 'excluding No Category'));
+          parts.push(t('categoryPicker.excludingNoCategory', 'excluding No category'));
         } else {
           const excludedCategory = categories.find(c => c.category_id === excludedId);
           if (excludedCategory) {
@@ -293,7 +296,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
   const resolvedPlaceholder = placeholder || t('categoryPicker.placeholder', 'Select categories...');
 
   return (
-    <ReflectionContainer id={id} label={t('categoryPicker.title', 'Category Picker')}>
+    <ReflectionContainer id={id} label={t('categoryPicker.title', 'Category picker')}>
       <div {...containerProps}>
         <TreeSelect
           // {...selectProps}

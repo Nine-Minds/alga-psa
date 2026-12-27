@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -14,7 +14,7 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import type { CoManagedSeatArrangementPanel, CoManagedSeatTechnicianRow } from '@alga-psa/co-managed';
 import {
   changeCoManagedSeatAllocationAction, inviteCoManagedSeatTechnicianAction, resendCoManagedSeatInvitationAction,
-  revokeCoManagedSeatInvitationAction,
+  revokeCoManagedSeatInvitationAction, revokeCoManagedSeatTechnicianAction,
 } from '@/lib/actions/coManagedSeatActions';
 import CoManagedSeatAccess from './CoManagedSeatAccess';
 import CoManagedSeatContactField from './CoManagedSeatContactField';
@@ -25,21 +25,26 @@ import { coManagedSeatMessage } from './coManagedSeatMessage';
  * invitations, board scope, shared projects and handoff defaults. Editing needs `canManage`
  * (admitted and permitted); otherwise it is read-only.
  *
- * Revoking an accepted technician is not offered here: that command does not exist yet. Only a
- * pending invitation can be withdrawn.
+ * A pending invitation can be resent or withdrawn. An accepted technician's seat can be revoked: the
+ * seat goes back to the arrangement and the technician's account is deactivated and signed out.
  */
-export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChanged }: {
+export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0, idPrefix, onChanged }: {
   panel: CoManagedSeatArrangementPanel;
   canManage: boolean;
+  /** Free seats in the sponsor's pool. A full paid arrangement takes one from here when it invites. */
+  poolAvailable?: number;
   idPrefix: string;
   onChanged: () => Promise<void> | void;
 }) {
   const { t } = useTranslation('msp/licensing');
   const [seats, setSeats] = useState(panel.seats);
+  // An invitation can grow the allocation from the pool; keep the editor on the size the server holds.
+  useEffect(() => { setSeats(panel.seats); }, [panel.seats]);
   const [contactId, setContactId] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [withdrawing, setWithdrawing] = useState<CoManagedSeatTechnicianRow | null>(null);
+  const [revoking, setRevoking] = useState<CoManagedSeatTechnicianRow | null>(null);
 
   const run = async (work: () => Promise<{ rejected: true; errorCode: string } | { ok: string }>) => {
     setBusy(true); setMessage(null);
@@ -51,6 +56,10 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
     } catch { setMessage({ tone: 'error', text: coManagedSeatMessage(null, t) }); }
     finally { setBusy(false); }
   };
+
+  const arrangementFull = panel.usedSeats >= panel.seats;
+  const drawsFromPool = arrangementFull && panel.fundingSource === 'paid' && poolAvailable > 0;
+  const canInvite = !arrangementFull || drawsFromPool;
 
   const delivery = (delivered: boolean) => delivered
     ? t('coManaged.seat.technicians.sent', { defaultValue: 'Invitation sent.' })
@@ -80,7 +89,12 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
           <Button id={`${idPrefix}-withdraw-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
             onClick={() => setWithdrawing(row)}>{t('coManaged.seat.technicians.withdraw', { defaultValue: 'Withdraw' })}</Button>
         </div>
-      ) : null } satisfies ColumnDefinition<CoManagedSeatTechnicianRow>] : []),
+      ) : (
+        <div className="flex gap-2 whitespace-nowrap">
+          <Button id={`${idPrefix}-revoke-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
+            onClick={() => setRevoking(row)}>{t('coManaged.seat.technicians.revoke', { defaultValue: 'Revoke seat' })}</Button>
+        </div>
+      ) } satisfies ColumnDefinition<CoManagedSeatTechnicianRow>] : []),
   ];
 
   return (
@@ -131,9 +145,20 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
             }}>
               <CoManagedSeatContactField clientId={panel.clientId} idPrefix={idPrefix} value={contactId} onChange={setContactId}
                 disabled={busy} version={panel.technicians.length} />
-              <Button id={`${idPrefix}-invite-submit`} type="submit" disabled={busy || contactId === '' || panel.usedSeats >= panel.seats}>
+              <Button id={`${idPrefix}-invite-submit`} type="submit" disabled={busy || contactId === '' || !canInvite}>
                 {t('coManaged.seat.technicians.invite', { defaultValue: 'Invite technician' })}
               </Button>
+              {arrangementFull && (
+                <p id={`${idPrefix}-invite-capacity`} className="text-sm text-[rgb(var(--color-text-500))] sm:col-span-2">
+                  {drawsFromPool
+                    ? t('coManaged.seat.technicians.drawsFromPool', {
+                      defaultValue: 'All {{count}} of this client\'s seats are in use. Inviting adds one of the {{available}} free seats in your pool to this client.',
+                      count: panel.seats, available: poolAvailable })
+                    : panel.fundingSource === 'seat_trial'
+                      ? t('coManaged.seat.technicians.trialFull', { defaultValue: 'The seat trial covers one technician. Convert to a paid seat to invite more.' })
+                      : t('coManaged.seat.technicians.poolFull', { defaultValue: 'Every seat is in use and your pool has none free. Buy more co-managed seats to invite another technician.' })}
+                </p>
+              )}
             </form>
           )}
         </CardContent>
@@ -154,6 +179,19 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
           if (target) await run(async () => {
             const result = await revokeCoManagedSeatInvitationAction({ assignmentId: target.assignmentId });
             return 'rejected' in result ? result : { ok: t('coManaged.seat.technicians.withdrawn', { defaultValue: 'Invitation withdrawn.' }) };
+          });
+        }} />
+
+      <ConfirmationDialog id={`${idPrefix}-revoke-dialog`} isOpen={revoking !== null} onClose={() => setRevoking(null)}
+        title={t('coManaged.seat.technicians.revokeTitle', { defaultValue: 'Revoke seat' })}
+        message={t('coManaged.seat.technicians.revokeMessage', { defaultValue: 'Revoke the seat held by {{email}}? They are signed out, their account is deactivated, and the seat goes back to this arrangement.', email: revoking?.email ?? '' })}
+        confirmLabel={t('coManaged.seat.technicians.revoke', { defaultValue: 'Revoke seat' })}
+        onConfirm={async () => {
+          const target = revoking;
+          setRevoking(null);
+          if (target) await run(async () => {
+            const result = await revokeCoManagedSeatTechnicianAction({ arrangementId: panel.arrangementId, assignmentId: target.assignmentId });
+            return 'rejected' in result ? result : { ok: t('coManaged.seat.technicians.revoked', { defaultValue: 'Seat revoked.' }) };
           });
         }} />
     </div>

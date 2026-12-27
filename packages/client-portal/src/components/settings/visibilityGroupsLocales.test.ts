@@ -29,7 +29,7 @@ describe('client portal visibility group locale coverage', () => {
     const visibilityGroups = locale?.clientSettings?.visibilityGroups;
 
     expect(visibilityGroups).toMatchObject({
-      title: 'Visibility Groups',
+      title: 'Visibility groups',
       description: expect.any(String),
       loadError: expect.any(String),
       empty: expect.any(String),

@@ -12,7 +12,16 @@ const test = authenticatedTest.extend<{ billing: Awaited<ReturnType<typeof creat
 
 async function selectDuePeriod(page: Page, billing: Awaited<ReturnType<typeof createTimeBillingFixture>>) {
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-  await page.locator('#filter-clients-input').fill(billing.client.name);
+  // The client filter commits after a debounce, and committing it clears the
+  // selection and refetches. Select only after the filtered fetch returns, or
+  // a quick check lands on the unfiltered list and is silently dropped.
+  const clientNameArg = `"clientName":${JSON.stringify(billing.client.name)}`;
+  await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST'
+      && Boolean(response.request().headers()['next-action'])
+      && (response.request().postData() || '').includes(clientNameArg)),
+    page.locator('#filter-clients-input').fill(billing.client.name),
+  ]);
   const month = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${billing.period.start}T00:00:00Z`));
   const row = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')
@@ -38,10 +47,10 @@ test('ticket time requires submission and approval before invoicing and cannot b
   await signIn(page, { email: tenant.technician.email, password: credentials.password });
   await page.goto(`/msp/time-entry/timesheet/${sheet.id}`);
   await page.locator('#add-work-item-button').click();
-  const picker = page.getByRole('dialog', { name: 'Add Work Item', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Add work item', exact: true });
   await picker.getByPlaceholder('Search work items...').fill(ticket.title);
   await picker.getByRole('listitem').filter({ hasText: ticket.title }).click();
-  const editor = page.getByRole('dialog', { name: /Time Entry/ });
+  const editor = page.getByRole('dialog', { name: /time entry/i });
   await editor.getByRole('combobox').filter({ hasText: 'Select a service' }).click();
   await page.getByRole('option', { name: service.name, exact: true }).click();
   await page.locator('#time-entry-dialog-duration-hours-0').fill('2');
@@ -89,7 +98,7 @@ test('ticket time requires submission and approval before invoicing and cannot b
 
   await selectDuePeriod(finance, billing);
   await finance.locator('#preview-selected-button').click();
-  const preview = finance.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+  const preview = finance.getByRole('dialog', { name: 'Invoice preview', exact: true });
   await expect(preview).toContainText('$250.00');
   const [generationRequest] = await Promise.all([
     finance.waitForRequest(request => request.method() === 'POST' && Boolean(request.headers()['next-action'])

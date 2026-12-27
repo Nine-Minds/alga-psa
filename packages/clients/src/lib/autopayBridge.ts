@@ -15,8 +15,9 @@ function isEnterpriseBuild(): boolean {
   return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
 }
 
-// LEVERAGE: pattern ee-payments-loader — same dynamic @enterprise/lib/payments loader as
-// packages/billing/src/services/autopayBridge.ts; duplicated here to avoid a clients -> billing edge.
+// LEVERAGE: pattern ee-payments-loader — billing consolidated its loaders into
+// packages/billing/src/services/enterprisePaymentsBridge.ts; this copy stays because
+// clients must not depend on billing (package cycle).
 async function loadEnterpriseAutopay(): Promise<{ AutopayService?: any; SavedPaymentMethodService?: any } | null> {
   if (!isEnterpriseBuild()) return null;
   const mod = await import('@enterprise/lib/payments');

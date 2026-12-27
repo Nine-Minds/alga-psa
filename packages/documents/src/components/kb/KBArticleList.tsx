@@ -72,6 +72,10 @@ interface KBArticleListProps {
   total: number;
   totalPages: number;
   articleTags: Record<string, ITag[]>;
+  /** Per article: the clients a RESTRICTED article is visible to, named. Absent for an unrestricted one. */
+  articleClients?: Record<string, Array<{ client_id: string; client_name: string }>>;
+  /** Per article: the external system it was imported from, and whether that source has gone. */
+  articleSources?: Record<string, { integration: string; url: string | null; stale: boolean }>;
   currentPage: number;
   pageSize: number;
   isLoading: boolean;
@@ -79,6 +83,7 @@ interface KBArticleListProps {
   onPageSizeChange: (size: number) => void;
   onRefresh: () => void;
   onEdit?: (article: IKBArticleWithDocument) => void;
+  /** Drives the empty-state create affordance only; the page header owns the primary "New Article" button. */
   onCreateNew?: () => void;
   onSubmitForReview?: (article: IKBArticleWithDocument) => void;
   onPublish?: (article: IKBArticleWithDocument) => void;
@@ -89,6 +94,8 @@ export default function KBArticleList({
   total,
   totalPages,
   articleTags: initialArticleTags,
+  articleClients,
+  articleSources,
   currentPage,
   pageSize,
   isLoading,
@@ -110,6 +117,43 @@ export default function KBArticleList({
     selectedIds: selectedArticles,
     onSelectedIdsChange: setSelectedArticles,
   });
+
+  /**
+   * A restricted article says so in the list, with its clients named in the
+   * tooltip. A restricted article with NO client is called out: it is visible to
+   * nobody, which is easy to arrive at by accident and invisible otherwise.
+   */
+  const restrictionClients = useCallback(
+    (articleId: string) => articleClients?.[articleId] ?? [],
+    [articleClients]
+  );
+  const restrictionLabel = useCallback(
+    (articleId: string) => {
+      const clients = restrictionClients(articleId);
+      if (clients.length === 0) {
+        return t('list.clientScope.none', { defaultValue: 'No client' });
+      }
+      if (clients.length === 1) {
+        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 selected client' });
+      }
+      return t('list.clientScope.clientCount', { count: clients.length, defaultValue: '{{count}} clients' });
+    },
+    [restrictionClients, t]
+  );
+  const restrictionTooltip = useCallback(
+    (articleId: string) => {
+      const clients = restrictionClients(articleId);
+      return clients.length === 0
+        ? t('list.clientScope.noneTooltip', {
+            defaultValue: 'Limited to selected clients, but none is selected, so no client can see it.',
+          })
+        : t('list.clientScope.tooltip', {
+            defaultValue: 'Only these clients can see this article: {{clients}}',
+            clients: clients.map((client) => client.client_name).join(', '),
+          });
+    },
+    [restrictionClients, t]
+  );
 
   // Local tags ref for optimistic updates from TagManager
   const articleTagsRef = useRef<Record<string, ITag[]>>(initialArticleTags);
@@ -303,17 +347,11 @@ export default function KBArticleList({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium">{t('list.title', { defaultValue: 'Knowledge Base Articles' })}</h3>
+          <h3 className="text-lg font-medium">{t('list.title', { defaultValue: 'Knowledge base articles' })}</h3>
           <p className="text-sm text-muted-foreground">
             {t('list.countSummary', { defaultValue: '{{count}} article(s)', count: total })}
           </p>
         </div>
-        {onCreateNew && (
-          <Button id="kb-list-create" onClick={onCreateNew} size="sm">
-            <Plus className="w-4 h-4 mr-2" />
-            {t('page.actions.newArticle', { defaultValue: 'New Article' })}
-          </Button>
-        )}
       </div>
 
       {/* Table */}
@@ -325,7 +363,7 @@ export default function KBArticleList({
             {onCreateNew && (
               <Button id="kb-list-create-empty" onClick={onCreateNew} variant="outline">
                 <Plus className="w-4 h-4 mr-2" />
-                {t('list.createFirst', { defaultValue: 'Create Your First Article' })}
+                {t('list.createFirst', { defaultValue: 'Create your first article' })}
               </Button>
             )}
           </CardContent>
@@ -383,6 +421,18 @@ export default function KBArticleList({
                           <AlertCircle className="w-4 h-4 text-orange-500" />
                         </span>
                       )}
+                      {articleSources?.[article.article_id]?.stale && (
+                        <Badge
+                          variant="default-muted"
+                          title={t('list.externalSource.staleTooltip', {
+                            defaultValue:
+                              'The {{integration}} article this was imported from is archived or gone. Nothing was deleted here; the content is no longer being updated.',
+                            integration: articleSources[article.article_id].integration,
+                          })}
+                        >
+                          {t('list.externalSource.stale', { defaultValue: 'Source gone' })}
+                        </Badge>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -391,9 +441,19 @@ export default function KBArticleList({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Badge className={AUDIENCE_COLORS[article.audience]}>
-                      {getAudienceLabel(article.audience)}
-                    </Badge>
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge className={AUDIENCE_COLORS[article.audience]}>
+                        {getAudienceLabel(article.audience)}
+                      </Badge>
+                      {article.client_scope === 'restricted' && (
+                        <Badge
+                          variant="warning"
+                          title={restrictionTooltip(article.article_id)}
+                        >
+                          {restrictionLabel(article.article_id)}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge className={STATUS_COLORS[article.status]}>
@@ -444,7 +504,7 @@ export default function KBArticleList({
                         {article.status === 'draft' && onSubmitForReview && (
                           <DropdownMenuItem onClick={() => onSubmitForReview(article)}>
                             <Send className="w-4 h-4 mr-2" />
-                            {t('list.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                            {t('list.actions.submitForReview', { defaultValue: 'Submit for review' })}
                           </DropdownMenuItem>
                         )}
                         {(article.status === 'draft' || article.status === 'review') && onPublish && (
@@ -514,7 +574,7 @@ export default function KBArticleList({
               defaultValue: 'Archive {{count}} article(s)',
               count: articlesToArchive.length,
             })
-          : t('list.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+          : t('list.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={articlesToArchive.length > 1
           ? t('list.dialogs.archive.messageMultiple', {
               defaultValue: 'Are you sure you want to archive {{count}} article(s)? This will remove them from client visibility.',
@@ -543,7 +603,7 @@ export default function KBArticleList({
               defaultValue: 'Delete {{count}} article(s)',
               count: articlesToDelete.length,
             })
-          : t('list.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+          : t('list.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={`${articlesToDelete.length > 1
           ? t('list.dialogs.delete.messageMultiple', {
               defaultValue:

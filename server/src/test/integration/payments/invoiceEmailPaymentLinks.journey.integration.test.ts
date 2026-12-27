@@ -38,6 +38,11 @@ import stripeEmulator from '@alga-psa/emulator-stripe';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 import { getSecret } from '../../../lib/utils/getSecret';
 
+const DEFAULT_ACTOR_USER_ID = '00000000-0000-4000-8000-000000000001';
+const MSP_ACTOR_USER_ID = '00000000-0000-4000-8000-000000000002';
+const PORTAL_OWNER_USER_ID = '00000000-0000-4000-8000-000000000003';
+const PORTAL_FOREIGN_USER_ID = '00000000-0000-4000-8000-000000000004';
+
 let db: Knex;
 let tenantId: string;
 // The withAuth mock reads this at call time so each step runs as the right persona.
@@ -310,7 +315,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     // The suite shuffles tests; a default persona guards tests that somehow run
     // before any explicit assignment (every test overrides this anyway).
     setActiveActor({
-      user_id: 'journey-default-user',
+      user_id: DEFAULT_ACTOR_USER_ID,
       tenant: tenantId,
       roles: [{ role_name: 'Admin' }],
     });
@@ -333,7 +338,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -430,7 +435,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -518,7 +523,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -554,7 +559,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -640,7 +645,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       });
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -704,7 +709,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       });
 
       setActiveActor({
-        user_id: 'journey-portal-owner',
+        user_id: PORTAL_OWNER_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -763,7 +768,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
 
       const sessionsBefore = (await emulatorState('checkout-sessions')).length;
       setActiveActor({
-        user_id: 'journey-portal-foreign',
+        user_id: PORTAL_FOREIGN_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -796,7 +801,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -857,7 +862,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -905,7 +910,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -951,7 +956,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       const contactId = String(contact?.contact_name_id);
 
       setActiveActor({
-        user_id: 'journey-portal-owner',
+        user_id: PORTAL_OWNER_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -1017,7 +1022,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1101,7 +1106,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
 
       // Create the live Checkout session through the real email path.
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1135,7 +1140,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         .first();
       const contactId = String(contact?.contact_name_id);
       setActiveActor({
-        user_id: 'journey-portal-owner',
+        user_id: PORTAL_OWNER_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -1177,7 +1182,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1200,7 +1205,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         .first();
       const contactId = String(contact?.contact_name_id);
       setActiveActor({
-        user_id: 'journey-portal-owner',
+        user_id: PORTAL_OWNER_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -1237,7 +1242,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1301,7 +1306,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1343,7 +1348,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         .first();
       const contactId = String(contact?.contact_name_id);
       setActiveActor({
-        user_id: 'journey-portal-owner',
+        user_id: PORTAL_OWNER_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -1410,7 +1415,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1515,7 +1520,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1640,7 +1645,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1722,7 +1727,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1775,7 +1780,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -1828,7 +1833,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         .first();
       const contactId = String(contact?.contact_name_id);
       setActiveActor({
-        user_id: 'journey-portal-owner',
+        user_id: PORTAL_OWNER_USER_ID,
         tenant: tenantId,
         contact_id: contactId,
         roles: [],
@@ -1859,7 +1864,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await upsertProviderConfig(db, tenantId);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -2032,7 +2037,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await seedClientCredit(db, tenantId, clientId, 32000);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });
@@ -2090,7 +2095,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       await seedClientCredit(db, tenantId, clientId, 12000);
 
       setActiveActor({
-        user_id: 'journey-msp-user',
+        user_id: MSP_ACTOR_USER_ID,
         tenant: tenantId,
         roles: [{ role_name: 'Admin' }],
       });

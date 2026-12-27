@@ -71,7 +71,9 @@ describe('ticket workflow picker metadata', () => {
     expect(createProperties.status_id?.['x-workflow-picker-kind']).toBe('ticket-status');
     expect(createProperties.status_id?.['x-workflow-picker-dependencies']).toEqual(['board_id']);
     expect(createProperties.priority_id?.['x-workflow-picker-kind']).toBe('ticket-priority');
-    expect(createProperties.priority_id?.['x-workflow-picker-dependencies']).toBeUndefined();
+    // R3: a board's priorities are one family (ITIL or the tenant's own), so the create picker
+    // narrows by the chosen board, the same way status and category do.
+    expect(createProperties.priority_id?.['x-workflow-picker-dependencies']).toEqual(['board_id']);
     expect(createProperties.assigned_to).toBeUndefined();
     expect(createProperties.assignee).toBeUndefined();
     expect(createAssignmentProperties.additional_user_ids?.['x-workflow-picker-kind']).toBe('user');

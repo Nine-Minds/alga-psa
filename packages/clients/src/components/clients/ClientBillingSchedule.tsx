@@ -24,6 +24,7 @@ import {
   previewClientCadenceChangeAsync,
   updateClientBillingScheduleAsync
 } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
 
 type CadenceChangeImpact = Awaited<ReturnType<typeof previewClientCadenceChangeAsync>>;
 
@@ -35,7 +36,7 @@ interface BillingCyclePeriodPreview {
 import type { ISO8601String } from '@alga-psa/types';
 import type { ClientCadenceScheduleContext } from '@alga-psa/shared/billingClients';
 import type { BillingHistoryBootstrapPreview } from '@alga-psa/shared/billingClients';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const BILLING_CYCLE_OPTIONS: BillingCycleType[] = [
   'weekly',
@@ -57,6 +58,13 @@ type AnchorDraft = {
   referenceDate: string | null; // YYYY-MM-DD
 };
 
+/** English fallback for a cycle name, shared by the picker and the copy below. */
+function cycleLabelFallback(cycle: BillingCycleType): string {
+  if (cycle === 'bi-weekly') return 'Bi-weekly';
+  if (cycle === 'semi-annually') return 'Semi-annually';
+  return cycle.charAt(0).toUpperCase() + cycle.slice(1);
+}
+
 function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft {
   switch (billingCycle) {
     case 'weekly':
@@ -71,8 +79,13 @@ function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft
   }
 }
 
-export function ClientBillingSchedule(props: { clientId: string }): React.JSX.Element {
+export function ClientBillingSchedule(props: {
+  clientId: string;
+  /** Preloaded by the billing-setup bundle; absent = fetch. */
+  initialConfig?: Awaited<ReturnType<typeof getClientBillingCycleAnchorAsync>>;
+}): React.JSX.Element {
   const { clientId } = props;
+  const initialConfigRef = React.useRef(props.initialConfig);
   const { t } = useTranslation('msp/clients');
 
   const [loading, setLoading] = useState(true);
@@ -92,6 +105,13 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const bootstrapPreviewRequestIdRef = useRef(0);
   const [cadenceContext, setCadenceContext] = useState<ClientCadenceScheduleContext>(CLIENT_CADENCE_SCHEDULE_CONTEXT);
 
+  // A bare amount on purpose: this dialog has no contract in hand, so it has
+  // no currency to claim. The example only has to show that the SAME number is
+  // billed per period, whatever the period is — but it is still a number in the
+  // reader's locale, not an en-US one inside German or Swedish copy.
+  const { formatNumber } = useFormatters();
+  const formatAmount = (cents: number) =>
+    formatNumber(cents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [billingCycle, setBillingCycle] = useState<BillingCycleType>('monthly');
   const [anchorDraft, setAnchorDraft] = useState<AnchorDraft>(defaultAnchorDraftForCycle('monthly'));
 
@@ -100,16 +120,18 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
       BILLING_CYCLE_OPTIONS.map((value) => ({
         value,
         label: t(`clientBillingSchedule.cycleOptions.${value}`, {
-          defaultValue:
-            value === 'bi-weekly'
-              ? 'Bi-Weekly'
-              : value === 'semi-annually'
-                ? 'Semi-Annually'
-                : value.charAt(0).toUpperCase() + value.slice(1)
+          defaultValue: cycleLabelFallback(value)
         })
       })),
     [t]
   );
+
+  // The cycle name inside a sentence, from the same keys the picker uses:
+  // interpolating the stored token left "every monthly period" in German copy.
+  // Lowercased for mid-sentence use, like the contracts screens' cycle label.
+  const formatCycleName = (cycle: BillingCycleType) =>
+    t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycleLabelFallback(cycle) })
+      .toLowerCase();
 
   const monthOptions = useMemo(
     () =>
@@ -178,7 +200,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const loadFromServer = async (): Promise<void> => {
     setLoading(true);
     try {
-      const config = await getClientBillingCycleAnchorAsync(clientId);
+      const config = await consumeInitial(initialConfigRef, () => getClientBillingCycleAnchorAsync(clientId));
 
       setBillingCycle(config.billingCycle);
       setCadenceContext(config.cadenceContext);
@@ -446,7 +468,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
               data-automation-id="client-billing-save-schedule"
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : loadingImpact
                 ? t('clientBillingSchedule.reviewing', { defaultValue: 'Checking impact...' })
                 : cadenceImpact
@@ -495,6 +517,27 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
                     })}
                   </li>
                 ) : null}
+                {/* A client-cadence line's rate is per CLIENT billing period and
+                    does NOT scale with the cycle: changing the cycle changes what
+                    every one of them bills per month. Say so before saving. */}
+                {cadenceImpact.clientCadenceLineCount > 0 ? (
+                  <li data-automation-id="client-billing-cadence-impact-lines">
+                    {t('clientBillingSchedule.impact.perPeriodRates', {
+                      count: cadenceImpact.clientCadenceLineCount,
+                      cycle: formatCycleName(billingCycle),
+                      defaultValue:
+                        '{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.',
+                    })}
+                    {cadenceImpact.exampleLinePeriodCents != null
+                      ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
+                          amount: formatAmount(cadenceImpact.exampleLinePeriodCents),
+                          cycle: formatCycleName(billingCycle),
+                          defaultValue:
+                            'For example, a {{amount}} line will bill {{amount}} every {{cycle}} period.',
+                        })
+                      : null}
+                  </li>
+                ) : null}
               </ul>
               <div className="mt-1 text-gray-600">
                 {t('clientBillingSchedule.impact.confirmHint', {
@@ -508,7 +551,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
           </div>
 
           <div className="space-y-2">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle Type' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
               options={billingCycleOptions}
@@ -586,11 +629,11 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
           )}
 
           <div className="space-y-2 border-t pt-3">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
-              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
-              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
+              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
+              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}

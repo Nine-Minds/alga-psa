@@ -34,6 +34,7 @@ import { AccountingExportService, type AccountingExportExecutionResult } from '.
 import { drainApplyCreditOps } from './creditApplicationApplier';
 import { drainVoidInvoiceOps } from './invoiceVoidApplier';
 import { drainRecordPaymentOps } from './paymentPushApplier';
+import { enqueueEligibleTaxPendingDraftExports } from './syncProducers';
 import { ADAPTER_EXPORT_CAPABILITIES } from '../../adapters/accounting/registry';
 
 /**
@@ -242,6 +243,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
             exceptions,
             stats,
             adapterType,
+            knex,
             applyLocalVoid: (invoiceId) =>
               applyExternalVoidToInvoice({ knex, tenantId, invoiceId, adapterType, targetRealm })
           },
@@ -268,6 +270,20 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     if (!changeSet.truncated) {
       cursorAfter = changeSet.fetchedAt;
     }
+  }
+
+  // ── Scheduled reconciliation ───────────────────────────────────────────
+  // Recover delegated-tax drafts whose event-time enqueue was missed, before
+  // the outbound drain so they export in this same cycle. Respects auto-sync
+  // and the cutoff; failures are non-fatal and never block queued work.
+  try {
+    await enqueueEligibleTaxPendingDraftExports(knex, tenantId, adapterType, targetRealm);
+  } catch (error) {
+    logger.warn('[accountingSync] Delegated-tax draft reconciliation failed', {
+      tenantId,
+      targetRealm,
+      error: error instanceof Error ? error.message : error
+    });
   }
 
   // ── Outbound ───────────────────────────────────────────────────────────

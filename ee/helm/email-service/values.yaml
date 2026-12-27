@@ -106,6 +106,8 @@ vaultAgent:
   role: email-service
   secretPath: secret/data/alga-psa/email-service
   sharedSecretPath: secret/data/alga-psa/shared
+  # Read the agent's own renewed token from a file instead of a fixed VAULT_TOKEN.
+  injectToken: false
 
 livenessProbe:
   # Unconditional 200; never depends on Redis or the DB.

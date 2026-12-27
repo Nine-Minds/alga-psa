@@ -205,6 +205,68 @@ export async function cloneTemplateLinePoolsDetailed(
   return { hasPools: true, pools: cloned };
 }
 
+/**
+ * Live → live copy of a contract line's bucket POOLS, the successor of
+ * {@link cloneTemplateLinePools} for a contract-to-contract clone (renewal drafts).
+ * Copies the pool rows verbatim (scope incl. catch-all, overage, rollover, schedule,
+ * after-hours rule) with fresh pool ids, plus their member rows with burn multipliers.
+ *
+ * LEVERAGE: pattern template-pool-roundtrip — this module owns every pool copy so the
+ * template→live and live→live paths stay in lockstep.
+ */
+export async function cloneContractLinePools(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  sourceContractLineId: string,
+  targetContractLineId: string
+): Promise<boolean> {
+  const db = tenantDb(trx, tenant);
+  const pools = await db.table('contract_line_buckets')
+    .where('contract_line_id', sourceContractLineId)
+    .orderBy('bucket_id', 'asc')
+    .select('*');
+  if (!pools || pools.length === 0) {
+    return false;
+  }
+
+  const now = new Date().toISOString();
+  for (const pool of pools) {
+    const newBucketId = uuidv4();
+    await db.table('contract_line_buckets').insert({
+      tenant,
+      bucket_id: newBucketId,
+      contract_line_id: targetContractLineId,
+      bucket_name: pool.bucket_name ?? null,
+      total_minutes: pool.total_minutes,
+      overage_rate: normalizeNumeric(pool.overage_rate) ?? 0,
+      allow_rollover: pool.allow_rollover,
+      billing_period: pool.billing_period ?? 'monthly',
+      after_hours_multiplier: pool.after_hours_multiplier ?? null,
+      business_hours_schedule_id: pool.business_hours_schedule_id ?? null,
+      covers_all_services: pool.covers_all_services,
+      created_at: now,
+      updated_at: now,
+    });
+
+    const members = await db.table('contract_line_bucket_services')
+      .where('bucket_id', pool.bucket_id)
+      .select('service_id', 'burn_multiplier');
+    for (const member of members) {
+      await db.table('contract_line_bucket_services').insert({
+        tenant,
+        bucket_id: newBucketId,
+        service_id: member.service_id,
+        contract_line_id: targetContractLineId,
+        burn_multiplier: Number(member.burn_multiplier) || 1,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  return true;
+}
+
 type AmountReader = ReturnType<typeof legacyCloneAmountReader>;
 
 const PREPAID_BLOCK_CONFIG_COLUMNS = [
@@ -285,6 +347,67 @@ export async function cloneTemplateLinePrepaidBlock(
     .insert({
       tenant,
       contract_line_id: contractLineId,
+      sold_as_service_id: soldAs,
+      ...values,
+      created_at: now,
+      updated_at: now,
+    })
+    .onConflict(['tenant', 'contract_line_id'])
+    .merge({ sold_as_service_id: soldAs, ...values, updated_at: now });
+  return true;
+}
+
+/**
+ * Live → live copy of a line's Prepaid Block config (contract_line_prepaid_blocks), the
+ * counterpart of {@link cloneTemplateLinePrepaidBlock} for a contract-to-contract clone
+ * (renewal drafts). Every config column is copied verbatim, including the triggers; the
+ * sold-as service is kept when the target line covers it and otherwise falls back to the
+ * target's first covered service. Call it AFTER the target line's services exist.
+ *
+ * Does NOT sync block issuances: callers that attach the line to an active client contract
+ * run the prepaid issuance sync afterwards.
+ *
+ * LEVERAGE: pattern template-pool-roundtrip — this module owns every prepaid-block copy.
+ */
+export async function cloneContractLinePrepaidBlock(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  sourceContractLineId: string,
+  targetContractLineId: string
+): Promise<boolean> {
+  const db = tenantDb(trx, tenant);
+  const sourceConfig = await db.table('contract_line_prepaid_blocks')
+    .where('contract_line_id', sourceContractLineId)
+    .first();
+  if (!sourceConfig) {
+    return false;
+  }
+
+  const targetLine = await db.table('contract_lines')
+    .where('contract_line_id', targetContractLineId)
+    .first('contract_line_type');
+  if (!targetLine || targetLine.contract_line_type !== 'Hourly') {
+    return false;
+  }
+
+  const lineServiceIds: string[] = await db.table('contract_line_services')
+    .where('contract_line_id', targetContractLineId)
+    .pluck('service_id');
+  const soldAs =
+    sourceConfig.sold_as_service_id && lineServiceIds.includes(sourceConfig.sold_as_service_id)
+      ? sourceConfig.sold_as_service_id
+      : lineServiceIds[0] ?? null;
+
+  const values: Record<string, unknown> = {};
+  for (const column of PREPAID_BLOCK_CONFIG_COLUMNS) {
+    values[column] = sourceConfig[column] ?? null;
+  }
+  // Bound timestamp: Citus rejects non-IMMUTABLE functions in the DO UPDATE SET of distributed upserts.
+  const now = new Date().toISOString();
+  await db.table('contract_line_prepaid_blocks')
+    .insert({
+      tenant,
+      contract_line_id: targetContractLineId,
       sold_as_service_id: soldAs,
       ...values,
       created_at: now,

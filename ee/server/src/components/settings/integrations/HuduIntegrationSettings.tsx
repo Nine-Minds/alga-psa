@@ -18,6 +18,8 @@ import type { HuduActionResult, HuduConnectionStatusData } from '../../../lib/ac
 import type { HuduErrorKind } from '../../../lib/integrations/hudu/huduClient';
 import HuduCompanyMappingManager from './hudu/HuduCompanyMappingManager';
 import HuduAssetLayoutMapManager from './hudu/HuduAssetLayoutMapManager';
+import HuduContactSyncManager from './hudu/HuduContactSyncManager';
+import HuduKbSyncManager from './hudu/HuduKbSyncManager';
 import HuduSyncAutomationManager from './hudu/HuduSyncAutomationManager';
 
 type ConnectionBadgeState = 'not_connected' | 'connected' | 'error';
@@ -246,7 +248,12 @@ export default function HuduIntegrationSettings() {
       setBaseUrl(result.data.baseUrl || payload.baseUrl);
       setApiKey('');
       setSuccessMessage(
-        t('integrations.hudu.settings.success.connected', { defaultValue: 'Connected to Hudu.' })
+        result.data.instanceChanged
+          ? t('integrations.hudu.settings.success.connectedNewInstance', {
+              defaultValue:
+                'Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept.',
+            })
+          : t('integrations.hudu.settings.success.connected', { defaultValue: 'Connected to Hudu.' })
       );
     });
   };
@@ -374,7 +381,7 @@ export default function HuduIntegrationSettings() {
               <Button id="hudu-test-connection-button" variant="outline" onClick={handleTestConnection} disabled={busy}>
                 {isTesting
                   ? t('integrations.hudu.settings.buttons.testing', { defaultValue: 'Testing...' })
-                  : t('integrations.hudu.settings.buttons.test', { defaultValue: 'Test Connection' })}
+                  : t('integrations.hudu.settings.buttons.test', { defaultValue: 'Test connection' })}
               </Button>
               <Button id="hudu-connect-button" onClick={handleConnect} disabled={busy}>
                 {isConnecting
@@ -408,6 +415,20 @@ export default function HuduIntegrationSettings() {
     {isConnected && (
       <div className="mt-6">
         <HuduAssetLayoutMapManager />
+      </div>
+    )}
+
+    {/* Contacts <-> Hudu People assets (Phase 3) - shown when connected */}
+    {isConnected && (
+      <div className="mt-6">
+        <HuduContactSyncManager />
+      </div>
+    )}
+
+    {/* Knowledge base <-> Hudu articles (Phase 3) - shown when connected */}
+    {isConnected && (
+      <div className="mt-6">
+        <HuduKbSyncManager />
       </div>
     )}
 

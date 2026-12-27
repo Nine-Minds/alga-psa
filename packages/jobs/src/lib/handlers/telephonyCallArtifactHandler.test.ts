@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   downloadTeams: vi.fn(async () => ({ buffer: Buffer.from('mp4'), contentType: 'video/mp4' })),
   findRecording: vi.fn(),
   downloadRecording: vi.fn(async () => new Uint8Array([1, 2, 3])),
+  downloadYeastarRecording: vi.fn(async () => new Uint8Array([4, 5, 6])),
   uploadFile: vi.fn(async () => ({ file_id: 'file-1' })),
 }));
 
@@ -39,6 +40,17 @@ vi.mock('@alga-psa/ee-threecx/lib', async () => {
     isThreecxRecordingComplete: actual.isThreecxRecordingComplete,
     threecxRecordingMimeType: actual.threecxRecordingMimeType,
     threecxRecordingFileExtension: actual.threecxRecordingFileExtension,
+  };
+});
+
+vi.mock('@alga-psa/ee-yeastar/lib', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/ee-yeastar/lib/recordings');
+  return {
+    yeastarRecordingArtifacts: actual.yeastarRecordingArtifacts,
+    downloadYeastarRecording: mocks.downloadYeastarRecording,
+    yeastarRecordingMimeType: actual.yeastarRecordingMimeType,
+    yeastarRecordingFileExtension: actual.yeastarRecordingFileExtension,
+    yeastarRecordingStem: actual.yeastarRecordingStem,
   };
 });
 
@@ -167,5 +179,105 @@ describe('buildTelephonyCallArtifactDeps (3cx)', () => {
     expect(mocks.downloadTeams).toHaveBeenCalledWith({ tenantId: 'tenant-1', contentUrl: 'https://graph/rec' });
     expect(mocks.downloadRecording).not.toHaveBeenCalled();
     expect(mocks.uploadFile).toHaveBeenCalledWith('tenant-1', expect.anything(), 'call-graph-1-rec-1.mp4', expect.objectContaining({ mime_type: 'video/mp4' }));
+  });
+});
+
+describe('buildTelephonyCallArtifactDeps (yeastar)', () => {
+  const yeastarCall = {
+    ...call,
+    provider: 'yeastar',
+    provider_call_id: 'call-1700',
+    raw: { call_id: 'call-1700', recording: '20261205140321-1000-call.wav' },
+  } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('T007: the recording the 30012 event named becomes an artifact without asking the PBX', async () => {
+    const deps = await buildTelephonyCallArtifactDeps();
+
+    const result = await deps.providerFetchers.yeastar({ tenantId: 'tenant-1', call: yeastarCall });
+
+    expect(result).toEqual({
+      status: 'fetched',
+      artifacts: [
+        {
+          artifactType: 'recording',
+          providerArtifactId: '20261205140321-1000-call.wav',
+          contentUrl: '20261205140321-1000-call.wav',
+          createdDateTime: '2026-09-15T10:00:00Z',
+        },
+      ],
+    });
+    expect(mocks.findRecording).not.toHaveBeenCalled();
+    expect(mocks.fetchTeams).not.toHaveBeenCalled();
+  });
+
+  it('T007: a call the PBX did not record yields no artifacts', async () => {
+    const deps = await buildTelephonyCallArtifactDeps();
+
+    await expect(
+      deps.providerFetchers.yeastar({ tenantId: 'tenant-1', call: { ...yeastarCall, raw: { call_id: 'call-1700' } } }),
+    ).resolves.toEqual({ status: 'fetched', artifacts: [] });
+  });
+
+  it('T007: the blob is fetched by file name through the PBX and stored as audio', async () => {
+    const deps = await buildTelephonyCallArtifactDeps();
+
+    const fileId = await deps.downloadRecording({
+      tenantId: 'tenant-1',
+      call: yeastarCall,
+      artifact: {
+        artifactType: 'recording',
+        providerArtifactId: '20261205140321-1000-call.wav',
+        contentUrl: '20261205140321-1000-call.wav',
+        createdDateTime: null,
+      },
+      actorUserId: 'user-system',
+    });
+
+    expect(fileId).toBe('file-1');
+    expect(mocks.downloadYeastarRecording).toHaveBeenCalledWith('tenant-1', '20261205140321-1000-call.wav');
+    expect(mocks.downloadRecording).not.toHaveBeenCalled();
+    expect(mocks.downloadTeams).not.toHaveBeenCalled();
+    expect(mocks.uploadFile).toHaveBeenCalledWith(
+      'tenant-1',
+      Buffer.from([4, 5, 6]),
+      'call-call-1700-20261205140321-1000-call.wav',
+      expect.objectContaining({
+        mime_type: 'audio/wav',
+        origin: 'system-artifact',
+        metadata: expect.objectContaining({ source: 'yeastar_call_recording' }),
+      }),
+    );
+  });
+
+  it('T007: an unreachable PBX surfaces the failure so the sweep backs off, leaving the call intact', async () => {
+    mocks.downloadYeastarRecording.mockRejectedValueOnce(new Error('Could not reach the PBX: ETIMEDOUT'));
+    const deps = await buildTelephonyCallArtifactDeps();
+
+    await expect(
+      deps.downloadRecording({
+        tenantId: 'tenant-1',
+        call: yeastarCall,
+        artifact: {
+          artifactType: 'recording',
+          providerArtifactId: 'rec.wav',
+          contentUrl: 'rec.wav',
+          createdDateTime: null,
+        },
+        actorUserId: 'user-system',
+      }),
+    ).rejects.toThrow(/Could not reach the PBX/);
+    expect(mocks.uploadFile).not.toHaveBeenCalled();
+  });
+
+  it('T007: yeastar recordings are always stored, like the other PBX provider', async () => {
+    const deps = await buildTelephonyCallArtifactDeps();
+    await expect(deps.loadSettings('tenant-1', 'yeastar')).resolves.toEqual({
+      downloadRecordings: true,
+      exposeRecordingsInPortal: false,
+    });
   });
 });

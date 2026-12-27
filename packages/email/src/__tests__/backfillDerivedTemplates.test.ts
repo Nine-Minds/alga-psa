@@ -56,7 +56,7 @@ describe('prior-body catalogue', () => {
 
   it('holds the bodies from before the review link for both quote emails, in every language', () => {
     expect(Object.keys(PRIOR_SYSTEM_BODIES).sort()).toEqual(['quote-email', 'quote-reminder-email']);
-    expect(Object.keys(PRIOR_SYSTEM_BODIES['quote-email']).sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
+    expect(Object.keys(PRIOR_SYSTEM_BODIES['quote-email']).sort()).toEqual(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
     expect(PRIOR_SYSTEM_BODIES['quote-email'].en[0].html_content).toBe(OLD.html_content);
   });
 });

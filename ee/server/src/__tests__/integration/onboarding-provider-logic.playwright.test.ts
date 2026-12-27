@@ -75,7 +75,7 @@ test.describe('Onboarding Provider Logic Tests', () => {
     
     // Verify the wizard has the expected title
     const wizardTitle = page.locator('[data-testid="wizard-title"]');
-    await expect(wizardTitle).toContainText('Setup Your System');
+    await expect(wizardTitle).toContainText('Setup your system');
   });
 
   test('should not show onboarding wizard when onboarding is completed', async ({ page }) => {

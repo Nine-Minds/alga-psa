@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import knex from 'knex';
 
 // Static import keeps the (expensive) ticketActions module evaluation in the
 // collection phase instead of counting against the 5s timeout of whichever
@@ -165,21 +166,28 @@ function makeTicket(overrides: Record<string, unknown> = {}) {
 function buildTrx(params: {
   listTickets: Record<string, unknown>[];
   detailTicketsById: Record<string, Record<string, unknown>>;
+  originQuery?: any;
+  searchQueries?: any[];
 }) {
   const trx = ((table: string) => {
+    if (table === 'external_entity_links as origin') return params.originQuery;
     if (table === 'tickets as t') {
       const whereClauses: Array<Record<string, unknown>> = [];
       const queryBuilder: any = {
         select: vi.fn().mockReturnThis(),
         leftJoin: vi.fn().mockReturnThis(),
         where: vi.fn((...args: any[]) => {
-          if (args.length > 0 && args[0] && typeof args[0] === 'object') {
+          if (typeof args[0] === 'function') {
+            args[0].call(queryBuilder);
+          } else if (args.length > 0 && args[0] && typeof args[0] === 'object') {
             whereClauses.push(args[0]);
           } else if (args.length >= 2 && typeof args[0] === 'string') {
             whereClauses.push({ [args[0]]: args[1] });
           }
           return queryBuilder;
         }),
+        orWhere: vi.fn().mockReturnThis(),
+        orWhereExists: vi.fn((query: any) => { params.searchQueries?.push(query); return queryBuilder; }),
         andWhere: vi.fn().mockReturnThis(),
         whereIn: vi.fn().mockReturnThis(),
         whereNull: vi.fn().mockReturnThis(),
@@ -299,6 +307,36 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
       visibleBoardIds: ['board-allow'],
     });
   });
+
+  it('searches public source numbers through a correlated tenant-scoped origin subquery', async () => {
+    const sqlDb = knex({ client: 'pg' });
+    const searchQueries: any[] = [];
+    const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries,
+      originQuery: sqlDb('external_entity_links as origin').where('origin.tenant', 'tenant-1'),
+    });
+    withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+    try {
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toHaveLength(1);
+      const { sql, bindings } = searchQueries[0].toSQL();
+      expect(sql).toContain('origin.tenant = t.tenant');
+      expect(sql).toContain('origin.entity_id = t.ticket_id');
+      expect(sql).toContain('"origin"."portal_visible" = ?');
+      expect(sql).toContain('"origin"."external_id" ilike ?');
+      expect(bindings).toEqual(['tenant-1', 'ticket', 'origin', true, '%OLD-10421%']);
+    } finally { await sqlDb.destroy(); }
+  });
+
+  it.each(['external_links.external_id', 'external_entity_links', 'ticket_number'])(
+    'never searches origin IDs hidden by %s', async (field) => {
+      currentBundleRules = [{ resource: 'ticket', action: 'read', constraintKey: 'hide_sensitive_fields', redactedFields: [field] }];
+      const searchQueries: any[] = [];
+      const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toEqual([]);
+    },
+  );
 
   it('preserves client board narrowing semantics on list/detail ticket reads', async () => {
     currentUser = {
@@ -477,6 +515,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
     const trx: any = (table: string) => {
       if (table === 'tickets') return {
         where: () => ({
+          forUpdate() { return this; },
           first: async () => ticket,
           update: (data: any) => ({ returning: async () => [{ ...ticket, ...data }] }),
         }),

@@ -1,4 +1,6 @@
 import logger from '@alga-psa/core/logger';
+import { loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
+import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from './invoiceCollectionOwner';
 
 /**
  * Server-internal bridge from CE packages to the EE saved-card / auto-pay services.
@@ -8,21 +10,15 @@ import logger from '@alga-psa/core/logger';
  * a publicly callable server action. Callers (withAuth-wrapped actions, the
  * finalize hook) are responsible for authenticating the user and checking
  * permissions before calling in.
+ * The EE module is reached only through ./enterprisePaymentsBridge.
  */
 
-function isEnterpriseBuild(): boolean {
-  return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-}
-
-// LEVERAGE: pattern ee-payments-loader — same dynamic @enterprise/lib/payments loader as
-// actions/paymentActions.ts, webhooks/stripe/payments.ts, invoiceTerminalStatusHandlers.ts and
-// packages/clients/src/lib/autopayBridge.ts.
 async function loadEnterpriseAutopay(): Promise<{ AutopayService?: any; SavedPaymentMethodService?: any } | null> {
-  if (!isEnterpriseBuild()) return null;
-  const mod = await import('@enterprise/lib/payments');
+  const mod = await loadEnterprisePaymentsModule();
+  if (!mod) return null;
   return {
-    AutopayService: (mod as any).AutopayService,
-    SavedPaymentMethodService: (mod as any).SavedPaymentMethodService,
+    AutopayService: mod.AutopayService,
+    SavedPaymentMethodService: mod.SavedPaymentMethodService,
   };
 }
 
@@ -90,6 +86,12 @@ export async function getInvoiceAutopayContextsForTenant(tenantId: string, invoi
 /** Best-effort finalize producer. It is intentionally isolated from finalize and never throws. */
 export async function startInvoiceAutopay(_knex: unknown, tenantId: string, invoiceId: string): Promise<void> {
   try {
+    // One collector per invoice: a delegated (non-direct) invoice never gets a direct scheduler.
+    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay', knex: _knex });
+    if (!ownerPermitsDirectAutopay(owner)) {
+      logger.info('[billing/autopayBridge] Invoice is not collected directly; skipping direct auto-pay kickoff', { tenantId, invoiceId, owner });
+      return;
+    }
     const ee = await loadEnterpriseAutopay();
     if (!ee?.AutopayService) return;
     await ee.AutopayService.startInvoiceAutopay(tenantId, invoiceId);
@@ -108,6 +110,8 @@ export async function signalAutopayInvoiceSettled(tenantId: string, invoiceId: s
 }
 
 export async function chargeInvoiceWithAutopayNow(tenantId: string, invoiceId: string): Promise<boolean> {
+  const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
+  if (!ownerPermitsDirectAutopay(owner)) return false;
   const ee = await loadEnterpriseAutopay();
   if (!ee?.AutopayService) return false;
   await ee.AutopayService.chargeInvoiceNow(tenantId, invoiceId);

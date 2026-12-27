@@ -206,3 +206,131 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** The same persisted identity contract broke multiple independent suites. Identity acquisition and insertion must be atomic, and fixtures must retain IDs referenced by their scenario data.
 - **Execution:** Bounded CI repair. `server/test-utils/assetFixtures.ts` composes the production claim operation with single or batch inserts in the caller's transaction, opening a transaction when needed. Migrated the failing client and enterprise fixtures; tests that deliberately exercise invalid or legacy identities retain their direct writes.
 - **Status:** Extracted. Existing database scenarios exercise real constraints rather than bypassing them.
+
+---
+
+## page-back-nav — friction
+
+- **What:** Screens build their own back control from a button or link and an arrow: 64 controls in
+  51 files, against 14 files that use `BackNav`. The look, the label and the arrow (icon, typed
+  "←", none) differ from screen to screen.
+- **Root cause (wrong layer):** `BackNav` has no icon and no callback mode. Callers must supply the
+  arrow themselves, and `onBack` panels that go back without changing the route cannot use it.
+  `server/src/components/common/BackButton.tsx` is a second back component to fold in.
+- **Where:** the `ui-back-nav` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json` and the
+  `back` and `arrow` counts in `tools/i18n/chrome-labels-baseline.json`. These record the sites
+  instead of inline `// LEVERAGE:` markers.
+- **Gate:** friction. Frequency is saturated, the rule is settled
+  (`docs/ui/design_guidelines.md#page-chrome`), and a customer reported the drift.
+- **Axis-2 (how to land):** **staged-migration.** Revise `BackNav` (owns the arrow, takes `href` or
+  `onBack` plus a `backTo` key), then migrate package by package, billing first. The baselines stop
+  new sites meanwhile.
+- **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
+  remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages. Card 3 made
+  it an arrow-only button at the start of the title row, with the label as tooltip and accessible
+  name; no caller changed its props.
+
+---
+
+## page-header-row — pattern
+
+- **What:** Pages write their own `<h1>`, often inside a hand-built "title left, actions right" row:
+  182 headings in 172 files, with dozens of class combinations.
+- **Missing layer:** a `PageHeader` with back slot, title, subtitle and actions. `ListPageHeading` in
+  `packages/ui/src/components/ListToolbar.tsx` already has the row shape but only 2 callers.
+- **Where:** the `ui-page-heading` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`,
+  which record the sites instead of inline `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated and the shape is stable.
+- **Axis-2 (how to land):** **staged-migration.** Add `PageHeader`, make `ListPageHeading` a caller,
+  then migrate list pages followed by detail pages.
+- **Status:** landed in card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`:
+  `packages/ui/src/components/PageHeader.tsx`. 77 `<h1>` in 67 files remain, each with its reason in
+  that plan. About 50 MSP screens whose title is an `<h2>` are still open. The `back` slot is the
+  first item of the title row. Record headers that keep their own title take a `back` prop
+  (`ContractHeader`, `OpportunityDetailView`) and place it the same way.
+
+---
+
+## form-save-actions — pattern
+
+- **What:** Forms lay out their own Save and Cancel buttons and define their own labels. Outside
+  `common.json`, the English locale holds 78 "Save", 41 "Save changes", 124 "Saving…" and 203
+  "Cancel" values, in mixed case and with two spellings of the ellipsis.
+- **Missing layer:** a `FormActions` control whose `mode="create" | "edit"` picks the label from
+  `common.json`, fixes the button order and shows the pending state.
+- **Where:** the `save`, `saveChanges`, `saving` and `cancel` counts in
+  `tools/i18n/chrome-labels-baseline.json`, which record the sites instead of inline
+  `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
+- **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
+  their label keys across the 10 locales.
+- **Status:** landed in card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. 107 rows use
+  `FormActions`. Outside `common.json` 1 "Save" is left (a column title), no "Save changes" or
+  "Saving…", and 181 "Cancel".
+
+---
+
+## header-breadcrumb-trail — friction
+
+- **What:** `server/src/components/layout/Header.tsx` renders the breadcrumb trail by hand, while the
+  shared `Breadcrumbs` component is unused there. Nav-group crumbs are plain text that looks like
+  the links beside it.
+- **Root cause (wrong layer):** a nav group with no page of its own reaches the header as `href: '#'`,
+  so the header special-cases it as text instead of linking to the group's first page.
+- **Where:** one site, the trail in `Header.tsx`. No baseline counts it, and this entry is the record
+  instead of an inline `// LEVERAGE:` marker.
+- **Gate:** friction. There is one site, but it frames every MSP screen and a customer reported it.
+- **Axis-2 (how to land):** **staged-migration**, as the last step of the page-chrome series: resolve
+  group links, then render the trail through `Breadcrumbs`.
+- **Status:** landed in card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. The trail helper
+  links each group to its first page in the user's product and edition, and `Header.tsx` renders the
+  trail through `Breadcrumbs`. The open record is the last crumb. `PageHeader` hands its text title to
+  the top bar, and other record pages call `useRecordCrumb`
+  (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
+  crumb is plain text when a later crumb has the same target (operator review, 2026-12-22).
+
+---
+
+## ui-size-steps — friction
+
+- **What:** Shared controls had fixed heights and paddings (`h-10`, `h-[38px]`, `p-6`), so buttons
+  and fields differed by 2 to 4 px and screens overrode them one by one. Gaps between things were picked
+  per screen.
+- **Root cause (wrong layer):** there was no shared name for a size or a gap. A screen could only
+  write a number, and changing the density meant editing every screen.
+- **Where:** `packages/ui/src/lib/uiSizes.ts` (names), `server/src/app/globals.css` (values),
+  `packages/ui/src/components/SettingsSection.tsx` (settings layout).
+- **Gate:** friction. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#sizes-and-spacing`).
+- **Decisions:**
+  - Variables carry the `--ui-` prefix so they can't collide with the theme's `--color-*` or with
+    names a third-party stylesheet uses.
+  - One list of names feeds the Tailwind config and tailwind-merge. Without it, `cn` keeps both
+    `h-control` and a caller's `h-8`.
+  - Tailwind emits named values after numbered ones. In components that join classes as text the
+    shared size therefore wins over a caller's number. Those joins stay as they are: moving them to
+    `cn` would revive about 100 overrides that have no effect today.
+  - Card and tile padding is one shorthand (`p-card`, `p-tile`), so a caller's `pt-0` still wins.
+  - One set of values. A second, roomier set for pages not reworked yet was built and removed: it
+    needed a list of pages, a prop on `Dialog` and an attribute on every shell part, and it kept
+    two looks alive.
+- **Axis-2 (how to land):** **staged-migration.** Shared controls and shells first, for every page
+  at once, then each page's own gaps.
+- **Status:** landed in card 1 of the UI tightening series with five screens. 25 settings screens
+  and tabs followed, with `SettingsRow` as the one row for controls that stand beside each other, and
+  the `ui-settings-group` ratchet stops new hand-made groups. What is left is under "Visible
+  mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+
+---
+
+## settings-tabs-twice — pattern
+
+- **What:** The settings tabs are listed twice: `settingsNavigationSections` in
+  `server/src/config/menuConfig.ts` for the side menu, and `SETTINGS_TABS` in
+  `server/src/components/settings/settingsTabsRegistry.ts` for the page.
+- **Where:** those two files, each with an inline marker.
+- **Gate:** pattern with two sites. The lists have drifted before: a tab of the Enterprise
+  edition was on the page and not in the menu.
+- **Axis-2 (how to land):** one list with the edition, tier and product of each tab, read by both.
+- **Status:** open. The registry now also holds each tab's page title and subtitle.

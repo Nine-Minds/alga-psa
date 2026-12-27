@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   users: vi.fn(),
   addInteraction: vi.fn(),
   updateInteraction: vi.fn(),
-  t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
+  t: vi.fn((_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
@@ -127,15 +127,40 @@ const props = {
 
 const hoursField = () => screen.getAllByRole('spinbutton')[0] as HTMLInputElement;
 const minutesField = () => screen.getAllByRole('spinbutton')[1] as HTMLInputElement;
-const startField = () => screen.getByRole('textbox', { name: 'Start Time' });
-const endField = () => screen.getByRole('textbox', { name: 'End Time' });
+const startField = () => screen.getByRole('textbox', { name: 'Start time' });
+const endField = () => screen.getByRole('textbox', { name: 'End time' });
 
 async function openCreateForm() {
   render(<QuickAddInteraction {...props} />);
   await screen.findByRole('option', { name: 'Call' });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'call' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'call' } });
   fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
   fireEvent.change(startField(), { target: { value: START } });
+}
+
+// Edit mode unshifts editingInteraction.type_name into typeOptions immediately on first render,
+// before fetchData() finishes loading lists and setting typeId/statusId. Waiting on the selects'
+// populated values ensures fetchData() has settled before assertions or submit clicks run.
+type EditingInteractionInput = NonNullable<
+  React.ComponentProps<typeof QuickAddInteraction>['editingInteraction']
+>;
+
+async function openEditForm(
+  editingInteraction: Partial<EditingInteractionInput> & {
+    type_id: string;
+    status_id: string;
+  },
+) {
+  render(
+    <QuickAddInteraction
+      {...props}
+      editingInteraction={editingInteraction as EditingInteractionInput}
+    />,
+  );
+  await waitFor(() => {
+    expect(screen.getByRole('combobox', { name: 'Select interaction type' })).toHaveValue(editingInteraction.type_id);
+    expect(screen.getByRole('combobox', { name: 'Select status' })).toHaveValue(editingInteraction.status_id);
+  });
 }
 
 // Each case mounts the full QuickAddInteraction form and waits on its async option loads; on a
@@ -147,6 +172,20 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     mocks.users.mockResolvedValue([]);
     mocks.addInteraction.mockResolvedValue({ interaction_id: 'interaction' });
     mocks.updateInteraction.mockResolvedValue({ interaction_id: 'interaction-1' });
+  });
+
+  it('reports a missing type and title through translation keys', async () => {
+    render(<QuickAddInteraction {...props} />);
+    await screen.findByRole('option', { name: 'Call' });
+    mocks.t.mockClear();
+    fireEvent.submit(document.getElementById('quick-add-interaction-form')!);
+
+    expect(await screen.findByText('Please select an interaction type')).toBeInTheDocument();
+    expect(screen.getByText('Title is required')).toBeInTheDocument();
+    const keys = mocks.t.mock.calls.map(([key]) => key);
+    expect(keys).toContain('interactions.quickAdd.typeRequired');
+    expect(keys).toContain('interactions.quickAdd.titleRequired');
+    expect(mocks.addInteraction).not.toHaveBeenCalled();
   });
 
   it('refuses an end time 72 hours after the start and never submits a mismatch', async () => {
@@ -161,8 +200,8 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     expect(hoursField()).toHaveValue(null);
     expect(minutesField()).toHaveValue(null);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Interaction' })).toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save interaction' })).toBeDisabled());
     expect(mocks.addInteraction).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
   });
@@ -176,7 +215,7 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     expect(minutesField()).toHaveValue(null);
     expect(screen.queryByText(TOO_LONG)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.addInteraction).toHaveBeenCalledWith(
@@ -200,11 +239,11 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
 
     expect(await screen.findByText(TOO_LONG)).toBeInTheDocument();
     expect(hoursField()).toHaveValue(null);
-    expect(screen.getByRole('button', { name: 'Save Interaction' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save interaction' })).toBeDisabled();
   });
 
   it('forces an edit of a stored 72-hour row to reconcile before it can be saved', async () => {
-    const editingInteraction = {
+    await openEditForm({
       interaction_id: 'interaction-1',
       type_id: 'call',
       type_name: 'Call',
@@ -216,14 +255,11 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
       duration: 1440,
       start_time: new Date(START),
       end_time: new Date('2026-10-04T09:00:00.000Z'),
-    } as any;
-
-    render(<QuickAddInteraction {...props} editingInteraction={editingInteraction} />);
-    await screen.findByRole('option', { name: 'Call' });
+    });
 
     // The stored mismatch is visible and blocks the save until the range is fixed.
     expect(await screen.findByText(TOO_LONG)).toBeInTheDocument();
-    const save = screen.getByRole('button', { name: 'Update Interaction' });
+    const save = screen.getByRole('button', { name: 'Update interaction' });
     expect(save).toBeDisabled();
     fireEvent.click(save);
     expect(mocks.updateInteraction).not.toHaveBeenCalled();
@@ -232,7 +268,7 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     expect(screen.queryByText(TOO_LONG)).toBeNull();
     expect(hoursField()).toHaveValue(2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Update Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update interaction' }));
 
     await waitFor(() => expect(mocks.updateInteraction).toHaveBeenCalledOnce());
     expect(mocks.updateInteraction).toHaveBeenCalledWith('interaction-1', expect.objectContaining({
@@ -243,7 +279,7 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
   });
 
   it('shows and saves the range when a stored sub-cap duration disagrees with it', async () => {
-    render(<QuickAddInteraction {...props} editingInteraction={{
+    await openEditForm({
       interaction_id: 'interaction-1',
       type_id: 'call',
       type_name: 'Call',
@@ -256,15 +292,45 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
       duration: 90,
       start_time: new Date(START),
       end_time: new Date('2026-10-01T09:30:00.000Z'),
-    } as any} />);
-    await screen.findByRole('option', { name: 'Call' });
+    });
 
     // The range is authoritative, so the user sees what saving will store.
     expect(hoursField()).toHaveValue(null);
     expect(minutesField()).toHaveValue(30);
     expect(screen.queryByText(TOO_LONG)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Update Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update interaction' }));
+
+    await waitFor(() => expect(mocks.updateInteraction).toHaveBeenCalledOnce());
+    expect(mocks.updateInteraction).toHaveBeenCalledWith('interaction-1', expect.objectContaining({
+      duration: 30,
+      start_time: new Date(START),
+      end_time: new Date('2026-10-01T09:30:00.000Z'),
+    }));
+  });
+
+  it('waits for edit metadata loads before enabling and submitting when user lookup resolves asynchronously', async () => {
+    mocks.users.mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve([]), 30)),
+    );
+
+    await openEditForm({
+      interaction_id: 'interaction-1',
+      type_id: 'call',
+      type_name: 'Call',
+      title: 'Quick call',
+      status_id: 'open',
+      user_id: 'creator',
+      client_id: 'client',
+      contact_name_id: null,
+      duration: 90,
+      start_time: new Date(START),
+      end_time: new Date('2026-10-01T09:30:00.000Z'),
+    });
+
+    const updateButton = screen.getByRole('button', { name: 'Update interaction' });
+    expect(updateButton).toBeEnabled();
+    fireEvent.click(updateButton);
 
     await waitFor(() => expect(mocks.updateInteraction).toHaveBeenCalledOnce());
     expect(mocks.updateInteraction).toHaveBeenCalledWith('interaction-1', expect.objectContaining({
@@ -277,7 +343,7 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
   it('rejects an over-cap range submitted around the disabled save button', async () => {
     // Submitting the form itself (Enter in a field) bypasses the disabled footer button,
     // so handleSubmit carries its own guard.
-    render(<QuickAddInteraction {...props} editingInteraction={{
+    await openEditForm({
       interaction_id: 'interaction-1',
       type_id: 'call',
       type_name: 'Call',
@@ -289,8 +355,7 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
       duration: 1440,
       start_time: new Date(START),
       end_time: new Date('2026-10-04T09:00:00.000Z'),
-    } as any} />);
-    await screen.findByRole('option', { name: 'Call' });
+    });
 
     fireEvent.submit(document.getElementById('quick-add-interaction-form')!);
 

@@ -14,7 +14,7 @@ import { listTeamsDeliveries, type TeamsDeliveryLogRow } from '../../../../actio
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 const DELIVERY_STATUS_FILTERS = ['delivered', 'sent', 'failed', 'skipped'] as const;
-const DELIVERY_CATEGORY_FILTERS = ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk'] as const;
+const DELIVERY_CATEGORY_FILTERS = ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk', 'new_ticket'] as const;
 
 function formatTimestamp(value: unknown): string {
   if (typeof value !== 'string' && !(value instanceof Date)) {
@@ -113,7 +113,7 @@ export function TeamsDeliveryLogViewer() {
                 </Label>
                 <select
                   id="teams-delivery-status-filter"
-                  className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value)}
                 >
@@ -132,7 +132,7 @@ export function TeamsDeliveryLogViewer() {
                 </Label>
                 <select
                   id="teams-delivery-category-filter"
-                  className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
                 >

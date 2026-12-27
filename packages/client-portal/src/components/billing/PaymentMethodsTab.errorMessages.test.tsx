@@ -16,6 +16,9 @@ const actions = vi.hoisted(() => ({
 vi.mock('../../actions/client-portal-actions/client-billing-segments', () => ({ getPortalBillingProfiles: actions.getPortalBillingProfiles }));
 vi.mock('../../actions', () => actions);
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, options: any) => options?.defaultValue ?? _key }) }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: (props: any) => <button {...props} /> }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <section>{children}</section> }));
@@ -37,7 +40,7 @@ const renderLoaded = async (enrolled = false) => {
   ]);
   actions.getClientPortalAutopayProfile.mockResolvedValue(overview(enrolled));
   render(<PaymentMethodsTab />);
-  await screen.findByRole('button', { name: 'Add card' });
+  await screen.findByRole('button', { name: 'Add payment method' });
 };
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -66,7 +69,7 @@ describe('PaymentMethodsTab error messages', () => {
     await renderLoaded();
     actions.startClientPortalCardSetup.mockRejectedValue(new Error(SQL_ERROR_MESSAGE));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add payment method' }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Failed to add payment method'));
     expect(screen.queryByText(/select|payment_methods|uuid/)).toBeNull();
@@ -76,7 +79,7 @@ describe('PaymentMethodsTab error messages', () => {
     await renderLoaded();
     actions.startClientPortalCardSetup.mockResolvedValue({ actionError: 'Card setup is disabled for this profile' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add payment method' }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Card setup is disabled for this profile'));
   });

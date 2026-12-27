@@ -9,13 +9,20 @@ import {
 
 describe('waitForForwardedJobCompletion', () => {
   it('does not treat an unconsumed event as completed work', async () => {
-    const sleep = vi.fn(async () => undefined);
-    await expect(waitForForwardedJobCompletion(
-      async () => ({ executionId: 'run-1', status: 'queued' }),
-      'run-1',
-      { timeoutMs: 2, pollIntervalMs: 1, sleep },
-    )).rejects.toThrow('Timed out waiting for the application server');
-    expect(sleep).toHaveBeenCalled();
+    // A frozen clock that only the injected sleep advances: with real time a
+    // loaded runner could pass the 2 ms deadline before the first poll.
+    vi.useFakeTimers();
+    try {
+      const sleep = vi.fn(async (ms: number) => { vi.advanceTimersByTime(ms); });
+      await expect(waitForForwardedJobCompletion(
+        async () => ({ executionId: 'run-1', status: 'queued' }),
+        'run-1',
+        { timeoutMs: 2, pollIntervalMs: 1, sleep },
+      )).rejects.toThrow('Timed out waiting for the application server');
+      expect(sleep).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('resolves only after the application handler records completion', async () => {

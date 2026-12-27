@@ -12,7 +12,7 @@ import { fetchWorkflowTaskActivities } from '@alga-psa/user-activities/actions';
 import { ActivitiesDataTable } from './ActivitiesDataTable';
 import { ActivitiesTableFilters } from './filters/ActivitiesTableFilters';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Filter, SortAsc, SortDesc } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -155,11 +155,13 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
         {/* Search and filter controls */}
         <div className="flex items-center justify-between">
           <div className="flex-1 mr-4">
-            <Input
+            <SearchInput
               id="workflow-task-search"
               placeholder={t('sections.workflowTasks.listDrawer.searchPlaceholder', { defaultValue: 'Search tasks...' })}
               value={searchTerm}
               onChange={handleSearchChange}
+              onClear={() => setSearchTerm('')}
+              className="w-full h-9 text-sm"
             />
           </div>
           <div className="flex items-center space-x-2">
@@ -191,13 +193,13 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
             <div className="relative">
               <select
                 id="sort-field"
-                className="w-[180px] rounded-md border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm"
+                className="w-[180px] rounded-md border border-gray-300 bg-white h-control pl-3 pr-10 text-sm"
                 value={sortField}
                 onChange={(e) => handleSortFieldChange(e.target.value)}
               >
                 <option value="priority">{t('sections.workflowTasks.listDrawer.sortOptions.priority', { defaultValue: 'Priority' })}</option>
-                <option value="dueDate">{t('sections.workflowTasks.listDrawer.sortOptions.dueDate', { defaultValue: 'Due Date' })}</option>
-                <option value="createdAt">{t('sections.workflowTasks.listDrawer.sortOptions.createdAt', { defaultValue: 'Created Date' })}</option>
+                <option value="dueDate">{t('sections.workflowTasks.listDrawer.sortOptions.dueDate', { defaultValue: 'Due date' })}</option>
+                <option value="createdAt">{t('sections.workflowTasks.listDrawer.sortOptions.createdAt', { defaultValue: 'Created date' })}</option>
                 <option value="title">{t('sections.workflowTasks.listDrawer.sortOptions.title', { defaultValue: 'Title' })}</option>
               </select>
             </div>

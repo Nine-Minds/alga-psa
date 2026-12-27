@@ -125,6 +125,8 @@ function buildCreateTicketInput(
 
   if (include.assignment) {
     // additional_user_ids is only valid alongside a primary assignment.
+    // The workflow schema accepts one primary. Keep the stored person so
+    // executing the draft cannot replace an explicit assignee with the lead.
     const primary = blueprint.assigned_to
       ? { type: 'user', id: blueprint.assigned_to }
       : blueprint.assigned_team_id

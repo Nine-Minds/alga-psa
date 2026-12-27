@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use server';
 
+import { readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { isClientUserType } from '@alga-psa/types';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -254,6 +255,7 @@ async function getBasicInvoiceViewModel(invoice: IInvoice, client: any): Promise
     invoice_number: invoice.invoice_number,
     client_id: invoice.client_id,
     po_number: invoice.po_number ?? null,
+    ...readInvoiceSnapshot(invoice),
     payment_method: invoice.payment_method ?? null,
     client_contract_id: invoice.client_contract_id ?? null,
     client: {
@@ -503,6 +505,8 @@ export const fetchInvoicesPaginated = withAuth(async (
           },
           'invoices.invoice_date',
           'invoices.due_date',
+          'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
+          'invoices.payment_term_source', 'invoices.due_date_overridden',
           'invoices.status',
           'invoices.is_manual',
           'invoices.draft_adjustment_revision',
@@ -647,6 +651,8 @@ export const fetchInvoicesByClient = withAuth(async (
           'invoices.invoice_number',
           'invoices.invoice_date',
           'invoices.due_date',
+          'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
+          'invoices.payment_term_source', 'invoices.due_date_overridden',
           'invoices.status',
           'invoices.is_manual',
           'invoices.draft_adjustment_revision',
@@ -762,6 +768,8 @@ export const fetchInvoicesByContract = withAuth(async (
           'invoices.client_contract_id',
           'invoices.invoice_date',
           'invoices.due_date',
+          'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
+          'invoices.payment_term_source', 'invoices.due_date_overridden',
           'invoices.status',
           'invoices.is_manual',
           'invoices.draft_adjustment_revision',

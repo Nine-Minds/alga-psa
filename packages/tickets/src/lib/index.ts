@@ -1,4 +1,11 @@
+export { TICKET_DRAWER_WIDTH } from './ticketDrawer';
 export { createTicketColumns } from './ticket-columns';
+export {
+  ticketReadFieldHidden,
+  ticketReadMask,
+  ticketRedactionKey,
+  redactTicketReadPayload,
+} from './ticketReadRedaction';
 export {
   hashString,
   statusPillHue,
@@ -98,6 +105,7 @@ export {
 export type { TicketListIdentity, TicketListIdentitySource } from './ticketListIdentity';
 export { calculateItilPriority, ItilLabels } from './itilUtils';
 export { getCommentResponseSource, getLatestCustomerResponseSource } from './responseSource';
+export { isTicketOpenerComment, getTicketOpenerAttachmentCount } from './ticketOpenerComment';
 export { resolveCommentAuthor } from './commentAuthorResolution';
 export {
   convertProseMirrorToTicketRichTextBlocks,
@@ -164,7 +172,7 @@ export type {
   TicketRichTextProseMirrorNode,
 } from './ticketRichText';
 export type { TicketMobileEditorRuntimeOptions } from './ticketMobileEditorRuntime';
-export { getTicketOrigin, TICKET_ORIGIN_OTHER } from './ticketOrigin';
+export { getTicketOrigin, TICKET_ORIGIN_IMPORT, TICKET_ORIGIN_OTHER } from './ticketOrigin';
 export type { ResolvedTicketOrigin } from './ticketOrigin';
 export {
   isBuiltInExternalSystemKey,

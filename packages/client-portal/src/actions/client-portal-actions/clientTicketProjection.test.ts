@@ -54,3 +54,8 @@ describe('client ticket response allowlists', () => {
     });
   });
 });
+
+it('carries the public origin number through the portal allowlist without exposing raw links', () => {
+  expect(projectClientTicketList({ source_ticket_number: '10421', external_links: [{ metadata: 'private' }] })).toMatchObject({ source_ticket_number: '10421' });
+  expect(projectClientTicketList({ external_links: [{ metadata: 'private' }] })).not.toHaveProperty('external_links');
+});

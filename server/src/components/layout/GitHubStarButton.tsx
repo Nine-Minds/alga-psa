@@ -6,6 +6,14 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 const GitHubStarButton = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation('msp/core');
+  // Keyed on the rendered strings, not on `t`: i18n hands over from the server-seeded instance to the
+  // browser one on first load, which changes `t` even when both labels are identical and would otherwise
+  // tear the widget down and load the external script a second time.
+  const ariaLabel = t('githubStar.ariaLabel', {
+    repository: 'Nine-Minds/alga-psa',
+    defaultValue: 'Star {{repository}} on GitHub',
+  });
+  const label = t('githubStar.label', { defaultValue: 'Star' });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -18,14 +26,8 @@ const GitHubStarButton = () => {
     anchor.setAttribute('data-icon', 'octicon-star');
     anchor.setAttribute('data-show-count', 'false');
     anchor.setAttribute('data-size', 'small');
-    anchor.setAttribute(
-      'aria-label',
-      t('githubStar.ariaLabel', {
-        repository: 'Nine-Minds/alga-psa',
-        defaultValue: 'Star {{repository}} on GitHub',
-      }),
-    );
-    anchor.textContent = t('githubStar.label', { defaultValue: 'Star' });
+    anchor.setAttribute('aria-label', ariaLabel);
+    anchor.textContent = label;
     container.appendChild(anchor);
 
     const script = document.createElement('script');
@@ -37,7 +39,7 @@ const GitHubStarButton = () => {
       container.innerHTML = '';
       script.remove();
     };
-  }, [t]);
+  }, [ariaLabel, label]);
 
   return <div ref={containerRef} className="flex items-center mt-0.5" />;
 };

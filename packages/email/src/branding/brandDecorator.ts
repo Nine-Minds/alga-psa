@@ -1,4 +1,4 @@
-import { decorateBrandedHtml, pickBrandLogoVariant, type BrandDecorationOptions } from './brandAssets';
+import { decorateBrandedHtml, pickBrandLogoVariant, type BrandAttributionStripOptions, type BrandDecorationOptions } from './brandAssets';
 import { isDarkEmailHeader } from './color';
 import type { EmailBrandingLogoVariant, EmailBrandingPalette, EmailPaletteTokens } from './types';
 
@@ -42,8 +42,12 @@ export function resolveBrandDecoration(
 }
 
 /** The decorator for resolved options: the one place options become HTML. */
-export function decoratorFor(decoration: BrandDecorationOptions | null | undefined): ((html: string) => string) | undefined {
-  return decoration ? (html: string) => decorateBrandedHtml(html, decoration) : undefined;
+export function decoratorFor(
+  decoration: BrandDecorationOptions | null | undefined,
+): ((html: string, options?: BrandAttributionStripOptions) => string) | undefined {
+  // The planner may pass per-call strip options (`footerRow`) for a ticked customized row; they are
+  // a decision about the HTML passing through, not part of the recorded decoration.
+  return decoration ? (html: string, options?: BrandAttributionStripOptions) => decorateBrandedHtml(html, { ...decoration, ...options }) : undefined;
 }
 
 /** Decorating from the tenant's settings. Writers should prefer resolveBrandDecoration so they can record what they applied. */
@@ -52,6 +56,6 @@ export function brandDecorator(
   branding: Record<string, any> | null | undefined,
   enterprise: boolean,
   target: EmailPaletteTokens,
-): ((html: string) => string) | undefined {
+): ((html: string, options?: BrandAttributionStripOptions) => string) | undefined {
   return decoratorFor(resolveBrandDecoration(palette, branding, enterprise, target));
 }

@@ -6,13 +6,13 @@
 import { Knex } from 'knex';
 import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb, runWithTenant } from '@alga-psa/db';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
+import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { getContactLocationsForContacts } from '@alga-psa/shared/models/contactLocation';
@@ -26,7 +26,6 @@ import { IContact } from 'server/src/interfaces/contact.interfaces';
 import { publishNonCatalogWorkflowEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import {
   buildContactArchivedPayload,
-  buildContactCreatedPayload,
   buildContactUpdatedPayload,
 } from '@alga-psa/workflow-streams';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -133,6 +132,11 @@ function throwContactModelApiError(error: unknown): never {
     throw new ValidationError('Validation failed', [
       { path: ['locations'], message: error.message, code: CONTACT_LOCATION_CLIENT_MISMATCH },
     ]);
+  }
+
+  // The generic duplicate-email result maps like EMAIL_EXISTS (409), by its stable code rather than its text.
+  if (isContactEmailInUseError(error)) {
+    throw new ConflictError(error.message.replace(/^EMAIL_EXISTS:\s*/, ''));
   }
 
   const message = error.message;
@@ -331,15 +335,13 @@ export class ContactService extends BaseService<IContact> {
     const { knex } = await this.getKnex();
 
     const contact = await withTransaction(knex, async (trx) => {
-      // Same create gate as the contact actions: the candidate contact's client must be in the caller's scope.
-      await assertRecordCreateAllowed(trx, {
+      // The one contact create command: RBAC, record-create authorization on the candidate's client, the
+      // scope-projected duplicate check, the insert and the after-commit `contact.created` event. API-key
+      // contexts carry the loaded internal user, so `user_id` and `user_type` are always present.
+      const created = await createContactAs(trx, {
         tenant: context.tenant,
-        user: subjectFromServiceContext(context),
-        resourceType: 'contact',
-        record: { clientId: data.client_id ?? null },
-      }, 'contact');
-      const created = await ContactModel.createContact(
-        {
+        actor: subjectFromServiceContext(context),
+        input: {
           full_name: data.full_name ?? '',
           client_id: data.client_id ?? undefined,
           manager_contact_id: data.manager_contact_id ?? undefined,
@@ -354,9 +356,7 @@ export class ContactService extends BaseService<IContact> {
           is_inactive: data.is_inactive ?? false,
           work_arrangement: (data as { work_arrangement?: ContactWorkArrangement | null }).work_arrangement ?? undefined,
         },
-        context.tenant,
-        trx
-      );
+      });
 
       // Same transaction as the contact, so a cross-client location rolls the contact back too.
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
@@ -380,31 +380,7 @@ export class ContactService extends BaseService<IContact> {
       throw new NotFoundError('Contact not found');
     }
 
-    const clientId = contact.client_id;
-    // Client-less contacts emit too: the webhook layer carries client_id only when present.
-    const occurredAt = contact.created_at ?? new Date().toISOString();
-    const actor = maybeUserActorFromContext(context);
-    await publishWorkflowEvent({
-      eventType: 'CONTACT_CREATED',
-      payload: buildContactCreatedPayload({
-        contactId: contact.contact_name_id,
-        clientId,
-        fullName: contact.full_name,
-        email: contact.email || undefined,
-        primaryEmailCanonicalType: contact.primary_email_canonical_type ?? null,
-        primaryEmailCustomTypeId: contact.primary_email_custom_type_id ?? null,
-        primaryEmailType: contact.primary_email_type ?? null,
-        additionalEmailAddresses: contact.additional_email_addresses ?? [],
-        phoneNumbers: contact.phone_numbers,
-        defaultPhoneNumber: contact.default_phone_number || undefined,
-        defaultPhoneType: contact.default_phone_type || undefined,
-        createdByUserId: typeof context.userId === 'string' ? context.userId : undefined,
-        createdAt: occurredAt,
-      }),
-      ctx: { tenantId: context.tenant, occurredAt, actor },
-      idempotencyKey: `contact_created:${contact.contact_name_id}`,
-    });
-
+    // `contact.created` is queued by the create command and publishes after this transaction commits.
     return contact;
   }
 

@@ -69,6 +69,17 @@ describe('createHourBlockPurchaseInvoiceInternal invoice_date', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('stores resolved terms only for purchases supplied with a billing identity', async () => {
+    await createHourBlockPurchaseInvoiceInternal({ ...baseInput(), billingTerms: {
+      billingProfileId: 'profile', paymentMethod: null, dueDate: '2026-11-01', source: 'profile',
+      term: { id: 'net_14', name: 'Net 14', rule: { kind: 'days', days: 14 }, active: true },
+    } });
+    expect(state.insertedInvoices[0]).toMatchObject({ due_date: '2026-11-01', payment_term_id: 'net_14' });
+    await createHourBlockPurchaseInvoiceInternal({ ...baseInput(), dueDate: '2026-10-18', createdBy: null });
+    expect(state.insertedInvoices[1]).not.toHaveProperty('payment_term_id');
+    expect(state.insertedInvoices[1].due_date).toBe(state.insertedInvoices[1].invoice_date);
+  });
+
   it('stamps an explicit invoiceDate as given', async () => {
     state.settings = { timezone: 'Pacific/Honolulu' };
     await createHourBlockPurchaseInvoiceInternal({ ...baseInput(), invoiceDate: '2026-10-19' });

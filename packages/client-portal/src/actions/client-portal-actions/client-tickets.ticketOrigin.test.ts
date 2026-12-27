@@ -106,7 +106,7 @@ function makeChainable(result: any = []) {
   const builder: any = {};
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereIn',
-    'orWhereIn', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
   ]) {
     builder[method] = vi.fn(() => builder);
   }
@@ -130,6 +130,9 @@ function buildTrx(params: { ticket: Record<string, unknown> | undefined }) {
           }),
         };
       }
+
+      // No client was merged.
+      if (table === 'clients') return makeChainable();
 
       if (table === 'boards') {
         return { select: vi.fn().mockResolvedValue([]) };

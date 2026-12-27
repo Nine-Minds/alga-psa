@@ -1,0 +1,3009 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F001"
+    ],
+    "implemented": true,
+    "description": "After build:shared the module resolves from packages/tickets, packages/co-managed, server and shared/workflow, and imports no server action"
+  },
+  {
+    "id": "T002",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F002"
+    ],
+    "implemented": true,
+    "description": "Matrix returns the expected level for all 25 Impact x Urgency pairs and rejects values outside 1 to 5"
+  },
+  {
+    "id": "T003",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F008"
+    ],
+    "implemented": true,
+    "description": "ITIL board, priority only, ticket has Impact and Urgency: priority accepted and both cleared"
+  },
+  {
+    "id": "T004",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F003"
+    ],
+    "implemented": true,
+    "description": "listPrioritiesForBoard on an ITIL board returns exactly the five ITIL ticket priorities in level order"
+  },
+  {
+    "id": "T005",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F003"
+    ],
+    "implemented": true,
+    "description": "listPrioritiesForBoard on a non-ITIL board returns only the tenant's own ticket priorities and no project-task priorities"
+  },
+  {
+    "id": "T006",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F003"
+    ],
+    "implemented": true,
+    "description": "listPrioritiesForBoard treats a NULL priority_type as the tenant's own kind"
+  },
+  {
+    "id": "T007",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F003"
+    ],
+    "implemented": true,
+    "description": "listPrioritiesForBoard never returns another tenant's priorities"
+  },
+  {
+    "id": "T008",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F004"
+    ],
+    "implemented": true,
+    "description": "findBoardFieldProblems reports an own priority on an ITIL board and an ITIL priority on a non-ITIL board, naming both"
+  },
+  {
+    "id": "T009",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F004"
+    ],
+    "implemented": true,
+    "description": "findBoardFieldProblems reports a priority id that does not exist or is a project-task priority"
+  },
+  {
+    "id": "T010",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F004"
+    ],
+    "implemented": true,
+    "description": "The existing priorityBoardType integration tests pass unchanged against the delegating helpers"
+  },
+  {
+    "id": "T011",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F005"
+    ],
+    "implemented": true,
+    "description": "A patch without priority_id or board_id on a ticket with a non-fitting priority reports no priority problem"
+  },
+  {
+    "id": "T012",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F005"
+    ],
+    "implemented": true,
+    "description": "A patch that changes only board_id is checked against the ticket's stored priority"
+  },
+  {
+    "id": "T013",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F005"
+    ],
+    "implemented": true,
+    "description": "A patch that changes only the title on a ticket with a category from another board reports no category problem"
+  },
+  {
+    "id": "T014",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F006"
+    ],
+    "implemented": true,
+    "description": "resolveItilPriorityId finds the ITIL priority after it has been renamed"
+  },
+  {
+    "id": "T015",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F006"
+    ],
+    "implemented": true,
+    "description": "resolveItilPriorityId returns null when the tenant has no ITIL priority for the level"
+  },
+  {
+    "id": "T016",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F007"
+    ],
+    "implemented": true,
+    "description": "defaultPriorityForBoard returns the stored default when it fits the board"
+  },
+  {
+    "id": "T017",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F007"
+    ],
+    "implemented": true,
+    "description": "defaultPriorityForBoard ignores a stored default of the wrong family and returns level 3 on an ITIL board"
+  },
+  {
+    "id": "T018",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F007"
+    ],
+    "implemented": true,
+    "description": "defaultPriorityForBoard returns the lowest-order own ticket priority on a non-ITIL board with no default, and null when the tenant has none"
+  },
+  {
+    "id": "T019",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F008"
+    ],
+    "implemented": true,
+    "description": "ITIL board, Impact and Urgency supplied: priority is the matrix result and a supplied priority_id is ignored"
+  },
+  {
+    "id": "T020",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F008"
+    ],
+    "implemented": true,
+    "description": "ITIL board, priority only, no stored Impact/Urgency: priority accepted and both stay empty"
+  },
+  {
+    "id": "T021",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F008"
+    ],
+    "implemented": true,
+    "description": "ITIL board, priority only, refuse policy, own-family priority: refused with a priority_id problem"
+  },
+  {
+    "id": "T022",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F009"
+    ],
+    "implemented": true,
+    "description": "Fallback returns the configured priority when it fits"
+  },
+  {
+    "id": "T023",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F009"
+    ],
+    "implemented": true,
+    "description": "Fallback returns the board default when the configured priority does not fit"
+  },
+  {
+    "id": "T024",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F009"
+    ],
+    "implemented": true,
+    "description": "Fallback returns the configured priority unchanged when the tenant has no priority of the board's family"
+  },
+  {
+    "id": "T025",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F009"
+    ],
+    "implemented": true,
+    "description": "Fallback with only one of Impact and Urgency drops both"
+  },
+  {
+    "id": "T026",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F010"
+    ],
+    "implemented": true,
+    "description": "Non-ITIL board with Impact and Urgency supplied: both come back empty and the supplied priority is used"
+  },
+  {
+    "id": "T027",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F011"
+    ],
+    "implemented": true,
+    "description": "Seeding ITIL priorities twice leaves five rows"
+  },
+  {
+    "id": "T028",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F011"
+    ],
+    "implemented": true,
+    "description": "Seeding with a tenant priority already named like an ITIL one fails with an error naming it and does not flag it"
+  },
+  {
+    "id": "T029",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F012"
+    ],
+    "implemented": true,
+    "description": "Priority create with is_from_itil_standard and itil_priority_level in the input stores neither, through the model and the web action"
+  },
+  {
+    "id": "T030",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F012"
+    ],
+    "implemented": true,
+    "description": "Priority update cannot set or clear the ITIL flag or level"
+  },
+  {
+    "id": "T031",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F013"
+    ],
+    "implemented": true,
+    "description": "A contract test fails if a write route is added under /api/v1/priorities without the ITIL guard"
+  },
+  {
+    "id": "T032",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F014"
+    ],
+    "implemented": true,
+    "description": "Inbound defaults form on an ITIL board offers only ITIL priorities; on a non-ITIL board only the tenant's own"
+  },
+  {
+    "id": "T033",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F015"
+    ],
+    "implemented": true,
+    "description": "Changing the board to one of the other kind clears the selected priority; changing between boards of the same kind keeps it"
+  },
+  {
+    "id": "T034",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F016"
+    ],
+    "implemented": true,
+    "description": "Saving inbound defaults with a wrong-family priority fails with a priority field error and stores nothing"
+  },
+  {
+    "id": "T035",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F016"
+    ],
+    "implemented": true,
+    "description": "Saving inbound defaults with a deleted priority fails with a priority field error"
+  },
+  {
+    "id": "T036",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F016"
+    ],
+    "implemented": true,
+    "description": "Saving an existing non-fitting row with only its description changed and the priority untouched is refused with the same error"
+  },
+  {
+    "id": "T037",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F017"
+    ],
+    "implemented": true,
+    "description": "A stored row with a non-fitting priority renders the warning in the form and the badge in the list; a fitting row renders neither"
+  },
+  {
+    "id": "T038",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F018"
+    ],
+    "implemented": true,
+    "description": "Email to a board whose default row has a fitting priority creates the ticket with that priority"
+  },
+  {
+    "id": "T039",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F018"
+    ],
+    "implemented": true,
+    "description": "Email to a board whose default row has a non-fitting priority creates the ticket with the board's default priority"
+  },
+  {
+    "id": "T040",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F018"
+    ],
+    "implemented": true,
+    "description": "Email to a board with a non-fitting priority and no fitting priority in the tenant still creates the ticket, with the configured priority"
+  },
+  {
+    "id": "T041",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F018"
+    ],
+    "implemented": true,
+    "description": "Email to a board whose default row points at a deleted priority creates the ticket with the board's default priority"
+  },
+  {
+    "id": "T042",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F019"
+    ],
+    "implemented": true,
+    "description": "Every new inbound-defaults key exists in every locale and passes the glossary checks"
+  },
+  {
+    "id": "T043",
+    "commitGroup": "test-harness",
+    "featureIds": [
+      "F020"
+    ],
+    "implemented": true,
+    "description": "Fixture produces two ITIL boards, one non-ITIL board and one mixed board with the expected kinds, priorities and categories"
+  },
+  {
+    "id": "T044",
+    "commitGroup": "test-harness",
+    "featureIds": [
+      "F021"
+    ],
+    "implemented": true,
+    "description": "The suite fails when a surface listed in the PRD has no row in the table"
+  },
+  {
+    "id": "T045",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F022"
+    ],
+    "implemented": true,
+    "description": "After migration, categories has standard_category_id and the partial unique index"
+  },
+  {
+    "id": "T046",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F023"
+    ],
+    "implemented": true,
+    "description": "A flagged category with a standard name and parent is mapped to the matching standard row, on an ITIL board, on a non-ITIL board and with no board"
+  },
+  {
+    "id": "T047",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F024"
+    ],
+    "implemented": true,
+    "description": "A flagged category with a non-standard name loses the flag and gets no link"
+  },
+  {
+    "id": "T048",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F024"
+    ],
+    "implemented": true,
+    "description": "A flagged category on a non-ITIL board loses the flag and stays on that board"
+  },
+  {
+    "id": "T049",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F025"
+    ],
+    "implemented": true,
+    "description": "A tenant with one set and three ITIL boards ends with three complete sets, one per board, each child under its own board's parent"
+  },
+  {
+    "id": "T050",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F025"
+    ],
+    "implemented": true,
+    "description": "An ITIL board with a partial set gets only the missing rows"
+  },
+  {
+    "id": "T051",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F025"
+    ],
+    "implemented": true,
+    "description": "A tenant with ITIL boards and no flagged categories at all gets a full set per board"
+  },
+  {
+    "id": "T052",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F026"
+    ],
+    "implemented": true,
+    "description": "A ticket on the second ITIL board using a shared category ends up on that board's copy with the same name and parent"
+  },
+  {
+    "id": "T053",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F026"
+    ],
+    "implemented": true,
+    "description": "A ticket on the board that held the set keeps its category id"
+  },
+  {
+    "id": "T054",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F026"
+    ],
+    "implemented": true,
+    "description": "A ticket on a non-ITIL board using a formerly flagged category keeps its category id"
+  },
+  {
+    "id": "T055",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F027"
+    ],
+    "implemented": true,
+    "description": "Templates, recurring definitions, their overrides and inbound defaults on the second ITIL board point at that board's copy"
+  },
+  {
+    "id": "T056",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F028"
+    ],
+    "implemented": true,
+    "description": "A workflow tickets.create input with a fixed second ITIL board and a shared category is re-pointed; a tickets.update_fields input, which has no board, is unchanged"
+  },
+  {
+    "id": "T057",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F029"
+    ],
+    "implemented": true,
+    "description": "Inserting a second row for the same board and standard category violates the index"
+  },
+  {
+    "id": "T058",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F030"
+    ],
+    "implemented": true,
+    "description": "Running the migration twice produces the same rows"
+  },
+  {
+    "id": "T059",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F030"
+    ],
+    "implemented": true,
+    "description": "The migration runs against a Citus-distributed schema"
+  },
+  {
+    "id": "T060",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F031"
+    ],
+    "implemented": true,
+    "description": "Ticket priority_id, itil_impact and itil_urgency are identical before and after the migration for every ticket"
+  },
+  {
+    "id": "T061",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F032"
+    ],
+    "implemented": true,
+    "description": "A freshly seeded dev database has the ITIL set on the ITIL board and none on other boards"
+  },
+  {
+    "id": "T062",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F023",
+      "F025",
+      "F026"
+    ],
+    "implemented": true,
+    "description": "The set sits on a board that is no longer ITIL while two other boards are: tickets on both ITIL boards end on their own board's copy with the same name and parent"
+  },
+  {
+    "id": "T063",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F024"
+    ],
+    "implemented": true,
+    "description": "In that case the original rows stay on the non-ITIL board with their ids, without flag or link, and its tickets are untouched"
+  },
+  {
+    "id": "T064",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F023",
+      "F033"
+    ],
+    "implemented": true,
+    "description": "A tenant's own Hardware on a non-ITIL board was flagged and ITIL children hung under it: the ITIL board gets its own Hardware and the ITIL children end under it"
+  },
+  {
+    "id": "T065",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F024",
+      "F033"
+    ],
+    "implemented": true,
+    "description": "In that case the tenant's Hardware keeps its board, its own children and its tickets, and loses the flag"
+  },
+  {
+    "id": "T066",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F026",
+      "F033"
+    ],
+    "implemented": true,
+    "description": "A ticket on the ITIL board using one of those re-parented children keeps the same subcategory row and gets the board's own parent as its category"
+  },
+  {
+    "id": "T067",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F035"
+    ],
+    "implemented": true,
+    "description": "Boardless flagged categories used by a ticket on an ITIL board and a ticket on a non-ITIL board: the first is re-pointed, the second is untouched, the rows end without flag or board"
+  },
+  {
+    "id": "T068",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F034"
+    ],
+    "implemented": true,
+    "description": "boards.list_view_settings on a second ITIL board with categoryIds and excludeCategoryIds points at that board's copies after migration and the view loader drops nothing"
+  },
+  {
+    "id": "T069",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F034"
+    ],
+    "implemented": true,
+    "description": "A personal view in list_views whose filters name the second ITIL board and a categoryId is re-pointed; one that spans all boards is unchanged"
+  },
+  {
+    "id": "T070",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F034"
+    ],
+    "implemented": true,
+    "description": "A saved view on a non-ITIL board is unchanged"
+  },
+  {
+    "id": "T071",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F037"
+    ],
+    "implemented": true,
+    "description": "itil_category_remap has one row per replaced (board, old id) pair and none for a board that kept its rows"
+  },
+  {
+    "id": "T072",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F036"
+    ],
+    "implemented": true,
+    "description": "down() after up() restores the original category id on every ticket, template, schedule, inbound default and saved view, and removes every inserted copy"
+  },
+  {
+    "id": "T073",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F036"
+    ],
+    "implemented": true,
+    "description": "up, down, up yields the same rows as a single up"
+  },
+  {
+    "id": "T074",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F024"
+    ],
+    "implemented": true,
+    "description": "The migration deletes no category row"
+  },
+  {
+    "id": "T075",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F038"
+    ],
+    "implemented": true,
+    "description": "listCategoriesForBoard returns the same 35 names for two ITIL boards, with different ids"
+  },
+  {
+    "id": "T076",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F038"
+    ],
+    "implemented": true,
+    "description": "listCategoriesForBoard on a non-ITIL board returns only its own categories"
+  },
+  {
+    "id": "T077",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F038"
+    ],
+    "implemented": true,
+    "description": "listCategoriesForBoard on an ITIL board also returns a non-standard category attached to it"
+  },
+  {
+    "id": "T078",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F039"
+    ],
+    "implemented": true,
+    "description": "getTicketCategoriesByBoard, ticket-form hydration and GET /api/v1/tickets/categories return the same list for the same board"
+  },
+  {
+    "id": "T079",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F040"
+    ],
+    "implemented": true,
+    "description": "A category from another board is reported, on ITIL and non-ITIL boards"
+  },
+  {
+    "id": "T080",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F040"
+    ],
+    "implemented": true,
+    "description": "A subcategory whose parent is not the ticket's category is reported"
+  },
+  {
+    "id": "T081",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F041"
+    ],
+    "implemented": true,
+    "description": "A template and a recurring schedule on the second ITIL board save with a standard category and generate an occurrence"
+  },
+  {
+    "id": "T082",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F041"
+    ],
+    "implemented": true,
+    "description": "Co-managed edit and the maintenance-ticket workflow action accept a standard category on the second ITIL board"
+  },
+  {
+    "id": "T083",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F042"
+    ],
+    "implemented": true,
+    "description": "Creating a second ITIL board gives it 35 rows and changes no row on any other board"
+  },
+  {
+    "id": "T084",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F042"
+    ],
+    "implemented": true,
+    "description": "A non-ITIL board's category named like a standard one keeps its flag, board and children when an ITIL board is created"
+  },
+  {
+    "id": "T085",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F042",
+      "F125",
+      "F126"
+    ],
+    "implemented": true,
+    "description": "Create two ITIL boards through createBoardCore on concurrent PostgreSQL transactions with existing priorities: both commit with their own complete category/status sets, level-3 default and the same single flagged SLA policy and target/threshold set. Cover no flagged policy and an existing policy with a missing target; preserve edited targets and existing boards without SLA"
+  },
+  {
+    "id": "T086",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F043"
+    ],
+    "implemented": true,
+    "description": "Deleting one of two ITIL boards leaves the other board's set intact"
+  },
+  {
+    "id": "T087",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F043"
+    ],
+    "implemented": true,
+    "description": "The itilBoardDeletionCleanup integration tests are updated and pass"
+  },
+  {
+    "id": "T088",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F044"
+    ],
+    "implemented": true,
+    "description": "Web update, re-parent and delete of a standard row on an ITIL board are refused"
+  },
+  {
+    "id": "T089",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "REST update and delete and reference-data delete of a standard row on an ITIL board are refused"
+  },
+  {
+    "id": "T090",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F046"
+    ],
+    "implemented": true,
+    "description": "Web add and REST create of a category on an ITIL board are refused; on a non-ITIL board they succeed"
+  },
+  {
+    "id": "T091",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F047"
+    ],
+    "implemented": true,
+    "description": "Copy to an ITIL board is refused; copy from an ITIL board to a non-ITIL board creates plain categories"
+  },
+  {
+    "id": "T092",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F048"
+    ],
+    "implemented": true,
+    "description": "updateTicketCategory ignores or rejects board_id, is_from_itil_standard and standard_category_id in its input"
+  },
+  {
+    "id": "T093",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F049"
+    ],
+    "implemented": true,
+    "description": "Each category mutation is refused for a user without the ticket_settings permission"
+  },
+  {
+    "id": "T094",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F050"
+    ],
+    "implemented": true,
+    "description": "REST delete of a category used only as a ticket's subcategory is refused"
+  },
+  {
+    "id": "T095",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F051"
+    ],
+    "implemented": true,
+    "description": "Categories settings on the second ITIL board shows 35 rows with the Standard badge and no enabled edit, delete or add"
+  },
+  {
+    "id": "T096",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F051"
+    ],
+    "implemented": true,
+    "description": "The copy dialog lists no ITIL board as a target"
+  },
+  {
+    "id": "T097",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F052"
+    ],
+    "implemented": true,
+    "description": "CSV import to the second ITIL board matches a standard category by name"
+  },
+  {
+    "id": "T098",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F052"
+    ],
+    "implemented": true,
+    "description": "CSV import to an ITIL board with an unknown category reports the row and creates no category"
+  },
+  {
+    "id": "T099",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F053"
+    ],
+    "implemented": true,
+    "description": "Surface suite: each listed category picker returns the 35 standard categories for the second ITIL board"
+  },
+  {
+    "id": "T100",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F054"
+    ],
+    "implemented": true,
+    "description": "Every new category key exists in every locale and passes the glossary checks"
+  },
+  {
+    "id": "T101",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F043"
+    ],
+    "implemented": true,
+    "description": "Deleting an ITIL board whose category is still used by a ticket on another board keeps that category without a board and deletes the rest"
+  },
+  {
+    "id": "T102",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F055"
+    ],
+    "implemented": true,
+    "description": "A boardless category appears in no picker and is refused on ticket create and on a category change"
+  },
+  {
+    "id": "T103",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F055"
+    ],
+    "implemented": true,
+    "description": "A ticket holding a boardless category saves a title and status change"
+  },
+  {
+    "id": "T104",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F055"
+    ],
+    "implemented": true,
+    "description": "CSV import does not match a boardless category by name"
+  },
+  {
+    "id": "T105",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F056"
+    ],
+    "implemented": true,
+    "description": "Given the first ITIL board's Hardware and the second ITIL board, the function returns the second board's Hardware; for a subcategory it returns the matching child"
+  },
+  {
+    "id": "T106",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F056"
+    ],
+    "implemented": true,
+    "description": "Given a non-standard category of another board, or a non-ITIL target board, the function returns nothing"
+  },
+  {
+    "id": "T107",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057"
+    ],
+    "implemented": true,
+    "description": "All-boards filter in a tenant with three ITIL boards lists Hardware once"
+  },
+  {
+    "id": "T108",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057"
+    ],
+    "implemented": true,
+    "description": "Two non-ITIL boards with a same-named own category are listed exactly as before this change"
+  },
+  {
+    "id": "T109",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057"
+    ],
+    "implemented": true,
+    "description": "Client portal ticket filter lists each standard category once"
+  },
+  {
+    "id": "T110",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "Selecting Hardware in the all-boards filter returns Hardware tickets from all three ITIL boards"
+  },
+  {
+    "id": "T111",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "A link holding one board's Hardware id, opened on all boards, returns Hardware tickets from every ITIL board"
+  },
+  {
+    "id": "T112",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "Excluding a standard category excludes it on every board"
+  },
+  {
+    "id": "T113",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "On a single board's tab the filter matches only that board's tickets"
+  },
+  {
+    "id": "T114",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F059"
+    ],
+    "implemented": true,
+    "description": "A saved view holding another ITIL board's Hardware id, loaded on this board, filters by this board's Hardware and reports nothing dropped; the real getTicketFormOptions -> dashboard container -> useListViews -> named-view adapter path preserves categoryId, categoryIds and excludeCategoryIds and delivers the expected category predicate to the list"
+  },
+  {
+    "id": "T115",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F059"
+    ],
+    "implemented": true,
+    "description": "An id that is not a standard category of any board is still dropped by the loader; deleted custom and foreign-tenant retained identities are not accepted as standard aliases, and named-view sanitization reports them as dropped"
+  },
+  {
+    "id": "T116",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F060"
+    ],
+    "implemented": true,
+    "description": "REST ticket stats tickets_by_category has one Hardware entry counting tickets from every ITIL board"
+  },
+  {
+    "id": "T117",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "A checklist apply rule on Hardware with no board applies to a new ticket with Hardware on each of two ITIL boards"
+  },
+  {
+    "id": "T118",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "A checklist apply rule on a non-standard category matches only that category row"
+  },
+  {
+    "id": "T119",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F061"
+    ],
+    "implemented": true,
+    "description": "MSP create on an ITIL board with Impact and Urgency stores the matrix priority and both values"
+  },
+  {
+    "id": "T120",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F061"
+    ],
+    "implemented": true,
+    "description": "MSP create on a non-ITIL board with Impact and Urgency in the form stores neither and uses the selected priority"
+  },
+  {
+    "id": "T121",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F062"
+    ],
+    "implemented": true,
+    "description": "MSP update of Impact alone on an assessed ITIL ticket recomputes the priority from the new Impact and stored Urgency"
+  },
+  {
+    "id": "T122",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F062"
+    ],
+    "implemented": true,
+    "description": "No source file matches the P-number name pattern lookup"
+  },
+  {
+    "id": "T123",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F063"
+    ],
+    "implemented": true,
+    "description": "Direct priority change on an assessed ITIL ticket clears Impact and Urgency, and the ticket then shows Not assessed"
+  },
+  {
+    "id": "T124",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F063"
+    ],
+    "implemented": true,
+    "description": "Direct priority change on an unassessed ticket leaves Impact and Urgency empty"
+  },
+  {
+    "id": "T125",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F064"
+    ],
+    "implemented": true,
+    "description": "MSP create with Impact and no Urgency on an ITIL board is refused with a field error"
+  },
+  {
+    "id": "T126",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F065"
+    ],
+    "implemented": true,
+    "description": "A service request configured with Impact and Urgency creates a ticket with the matrix priority found by level"
+  },
+  {
+    "id": "T127",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F065"
+    ],
+    "implemented": true,
+    "description": "A template with Impact and Urgency instantiates with the matrix priority even when its stored priority differs"
+  },
+  {
+    "id": "T128",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F065"
+    ],
+    "implemented": true,
+    "description": "Batch duplicate copies priority, Impact and Urgency so they agree"
+  },
+  {
+    "id": "T129",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F066"
+    ],
+    "implemented": true,
+    "description": "A create or update that sends itil_priority_level does not store it"
+  },
+  {
+    "id": "T130",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F066"
+    ],
+    "implemented": true,
+    "description": "Ticket event payloads carry the level of the ticket's priority for an ITIL ticket and none for other tickets"
+  },
+  {
+    "id": "T131",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F067"
+    ],
+    "implemented": true,
+    "description": "Ticket detail for an ITIL ticket without Impact and Urgency shows its stored priority and Not assessed"
+  },
+  {
+    "id": "T132",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F067"
+    ],
+    "implemented": true,
+    "description": "Choosing Impact and Urgency on that ticket shows and saves the matrix priority"
+  },
+  {
+    "id": "T133",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F068"
+    ],
+    "implemented": true,
+    "description": "Every new Impact/Urgency key exists in every locale and passes the glossary checks"
+  },
+  {
+    "id": "T134",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F069"
+    ],
+    "implemented": true,
+    "description": "createTicket with policy refuse rejects a wrong-family priority and a category from another board"
+  },
+  {
+    "id": "T135",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F069"
+    ],
+    "implemented": true,
+    "description": "createTicket with policy fallback creates the ticket with the board default priority and without the foreign category"
+  },
+  {
+    "id": "T136",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F069"
+    ],
+    "implemented": true,
+    "description": "The ticketCreateFieldPersistence and ticketCreateBoardStatusValidation integration tests pass"
+  },
+  {
+    "id": "T137",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F070"
+    ],
+    "implemented": true,
+    "description": "Client portal create with a wrong-family priority id is refused"
+  },
+  {
+    "id": "T138",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F071"
+    ],
+    "implemented": true,
+    "description": "CSV import with rows for an ITIL and a non-ITIL board imports the fitting rows and reports the others"
+  },
+  {
+    "id": "T139",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F071"
+    ],
+    "implemented": true,
+    "description": "CSV import row without a priority gets its board's default priority"
+  },
+  {
+    "id": "T140",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F072"
+    ],
+    "implemented": true,
+    "description": "Teams message action on a board whose stored default is of the wrong family creates the ticket with a fitting priority"
+  },
+  {
+    "id": "T141",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F073"
+    ],
+    "implemented": true,
+    "description": "Maintenance-ticket action with a wrong-family priority fails the action with a field error"
+  },
+  {
+    "id": "T142",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F074"
+    ],
+    "implemented": true,
+    "description": "RMM alert with a mapped priority of the wrong family creates the ticket with the board default"
+  },
+  {
+    "id": "T143",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F074"
+    ],
+    "implemented": true,
+    "description": "RMM priority lookup never returns a project-task priority"
+  },
+  {
+    "id": "T144",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F075"
+    ],
+    "implemented": true,
+    "description": "Huntress incident with a severity mapped to a wrong-family priority creates the ticket with the board default"
+  },
+  {
+    "id": "T145",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F076"
+    ],
+    "implemented": true,
+    "description": "Telephony auto-ticket and renewal ticket with a non-fitting configured priority are created with the board default"
+  },
+  {
+    "id": "T146",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F077"
+    ],
+    "implemented": true,
+    "description": "Workflow tickets.create with a wrong-family priority creates the ticket with the board default"
+  },
+  {
+    "id": "T147",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F077"
+    ],
+    "implemented": true,
+    "description": "Inbound webhook create with a category from another board creates the ticket without a category"
+  },
+  {
+    "id": "T148",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F078"
+    ],
+    "implemented": true,
+    "description": "Service request without a configured priority uses the board default and never a project-task priority"
+  },
+  {
+    "id": "T149",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F079"
+    ],
+    "implemented": true,
+    "description": "Data-migration import of a ticket with a non-fitting priority imports it with the board default"
+  },
+  {
+    "id": "T150",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F080"
+    ],
+    "implemented": true,
+    "description": "REST create with a category from another board returns 400 with a category_id error"
+  },
+  {
+    "id": "T151",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F080"
+    ],
+    "implemented": true,
+    "description": "Surface suite: every create writer on the second ITIL board stores a fitting priority and a category owned by that board"
+  },
+  {
+    "id": "T152",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F081"
+    ],
+    "implemented": true,
+    "description": "REST create on the second ITIL board with the first board's Hardware id stores the second board's Hardware"
+  },
+  {
+    "id": "T153",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F081"
+    ],
+    "implemented": true,
+    "description": "Workflow tickets.create and inbound webhook create with another ITIL board's standard category store this board's copy instead of dropping it"
+  },
+  {
+    "id": "T154",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F081"
+    ],
+    "implemented": true,
+    "description": "A non-standard category of another board is still refused on refuse paths and dropped on fall-back paths"
+  },
+  {
+    "id": "T155",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F082"
+    ],
+    "implemented": true,
+    "description": "prepareTicketFieldPatch returns the patch unchanged when it touches none of board, priority, Impact, Urgency, category or subcategory"
+  },
+  {
+    "id": "T156",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F083"
+    ],
+    "implemented": true,
+    "description": "Both MSP update functions refuse a category from another board"
+  },
+  {
+    "id": "T157",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F084"
+    ],
+    "implemented": true,
+    "description": "REST update with a subcategory that is not a child of the category returns 400"
+  },
+  {
+    "id": "T158",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F084"
+    ],
+    "implemented": true,
+    "description": "REST update with a priority only on an assessed ITIL ticket clears Impact and Urgency"
+  },
+  {
+    "id": "T159",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F085"
+    ],
+    "implemented": true,
+    "description": "Workflow tickets.update_fields with a wrong-family priority fails with a field error"
+  },
+  {
+    "id": "T160",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F085"
+    ],
+    "implemented": true,
+    "description": "Inbound webhook update that changes the board without a fitting priority is refused"
+  },
+  {
+    "id": "T161",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F086"
+    ],
+    "implemented": true,
+    "description": "Activities inline priority update with a wrong-family priority is refused, for both action variants"
+  },
+  {
+    "id": "T162",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F087"
+    ],
+    "implemented": true,
+    "description": "Bundle sync leaves the priority of a child on a board of the other family and updates a child on a board of the same family"
+  },
+  {
+    "id": "T163",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F088"
+    ],
+    "implemented": true,
+    "description": "Moving a ticket from an ITIL to a non-ITIL board without a priority is refused; with a fitting priority it saves and clears Impact and Urgency"
+  },
+  {
+    "id": "T164",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F088"
+    ],
+    "implemented": true,
+    "description": "Bulk move across families reports each refused ticket and moves none of them"
+  },
+  {
+    "id": "T165",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F089"
+    ],
+    "implemented": true,
+    "description": "Moving a ticket between two ITIL boards keeps the same category and subcategory by name, with the destination board's ids"
+  },
+  {
+    "id": "T166",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F089"
+    ],
+    "implemented": true,
+    "description": "Moving a ticket between two non-ITIL boards without a category in the patch clears category and subcategory"
+  },
+  {
+    "id": "T167",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F090"
+    ],
+    "implemented": true,
+    "description": "A ticket with a wrong-family priority saves a title, status, assignee and description change through MSP, REST and workflow update"
+  },
+  {
+    "id": "T168",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F090"
+    ],
+    "implemented": true,
+    "description": "A ticket with a category from another board saves the same changes"
+  },
+  {
+    "id": "T169",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F091"
+    ],
+    "implemented": true,
+    "description": "Workflow tickets.update_fields with a fixed standard category sets the ticket's own board's copy on tickets of two different ITIL boards"
+  },
+  {
+    "id": "T170",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F091"
+    ],
+    "implemented": true,
+    "description": "REST update with another ITIL board's standard category stores this board's copy"
+  },
+  {
+    "id": "T171",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F092"
+    ],
+    "implemented": true,
+    "description": "The helper returns ITIL priorities for an ITIL board, own priorities otherwise, and treats a missing kind as own"
+  },
+  {
+    "id": "T172",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F092"
+    ],
+    "implemented": true,
+    "description": "The existing QuickAddTicket.boardScopedPriorities tests pass"
+  },
+  {
+    "id": "T173",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F093"
+    ],
+    "implemented": true,
+    "description": "Workflow designer priority picker with an ITIL board selected lists only ITIL priorities, in both copies"
+  },
+  {
+    "id": "T174",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F094"
+    ],
+    "implemented": true,
+    "description": "Huntress severity mapping lists only priorities that fit the selected board"
+  },
+  {
+    "id": "T175",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F095"
+    ],
+    "implemented": true,
+    "description": "Co-managed edit options for an ITIL ticket contain only ITIL priorities and a patch with another is rejected"
+  },
+  {
+    "id": "T176",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F096"
+    ],
+    "implemented": true,
+    "description": "Service request editor on a non-ITIL board lists no ITIL priority"
+  },
+  {
+    "id": "T177",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F097"
+    ],
+    "implemented": true,
+    "description": "Create ticket from asset lists only priorities the server accepts for the selected board"
+  },
+  {
+    "id": "T178",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F098"
+    ],
+    "implemented": true,
+    "description": "Activities inline picker for a ticket on an ITIL board lists only ITIL priorities"
+  },
+  {
+    "id": "T179",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F099"
+    ],
+    "implemented": true,
+    "description": "CSV import dialog offers ITIL priorities for rows of an ITIL board when the default board is not ITIL"
+  },
+  {
+    "id": "T180",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F100"
+    ],
+    "implemented": true,
+    "description": "Inbound webhook and RMM alert rule priority lookups return no project-task priority"
+  },
+  {
+    "id": "T181",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F101"
+    ],
+    "implemented": true,
+    "description": "GET /api/v1/tickets/priorities with board_id returns only fitting priorities, with itil_priority_level; without it, behaviour is unchanged"
+  },
+  {
+    "id": "T182",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F102"
+    ],
+    "implemented": true,
+    "description": "Mobile ticket detail for a ticket with no priority on an ITIL board lists only ITIL priorities"
+  },
+  {
+    "id": "T183",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F092"
+    ],
+    "implemented": true,
+    "description": "Surface suite: every priority picker lists the same priorities for both ITIL boards and none the server refuses"
+  },
+  {
+    "id": "T184",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F103"
+    ],
+    "implemented": true,
+    "description": "The existing board action tests (mutation guard, portal status guard, co-managed deactivation) pass against the extracted functions"
+  },
+  {
+    "id": "T185",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F104"
+    ],
+    "implemented": true,
+    "description": "POST /api/v1/boards for an ITIL board produces the same statuses, categories, default priority and SLA assignment as the web action"
+  },
+  {
+    "id": "T186",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F104"
+    ],
+    "implemented": true,
+    "description": "POST /api/v1/boards for a non-ITIL board has seeded statuses"
+  },
+  {
+    "id": "T187",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F105"
+    ],
+    "implemented": true,
+    "description": "The first ITIL board in a tenant that has own priorities gets an ITIL default priority"
+  },
+  {
+    "id": "T188",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F105"
+    ],
+    "implemented": true,
+    "description": "The first ITIL board in a tenant with no priorities at all gets the level-3 ITIL default"
+  },
+  {
+    "id": "T189",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F106"
+    ],
+    "implemented": true,
+    "description": "Create and update with a default priority of the wrong family are refused"
+  },
+  {
+    "id": "T190",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F107"
+    ],
+    "implemented": true,
+    "description": "Create with ITIL categories and own priorities, and the reverse, is refused on web and REST"
+  },
+  {
+    "id": "T191",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F108"
+    ],
+    "implemented": true,
+    "description": "Renaming an existing mixed board saves; changing one of its kinds to another mixed combination is refused"
+  },
+  {
+    "id": "T192",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F109"
+    ],
+    "implemented": true,
+    "description": "A board created with a default team has it stored"
+  },
+  {
+    "id": "T193",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F110"
+    ],
+    "implemented": true,
+    "description": "The create result and BOARD_CREATED payload carry the assigned sla_policy_id"
+  },
+  {
+    "id": "T194",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F111"
+    ],
+    "implemented": true,
+    "description": "A board created by reference-data import or onboarding has a default priority and, when ITIL, its categories"
+  },
+  {
+    "id": "T195",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112"
+    ],
+    "implemented": true,
+    "description": "DELETE /api/v1/boards on the default board, a board with tickets and a board used by inbound defaults is refused with the web's reason"
+  },
+  {
+    "id": "T196",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112"
+    ],
+    "implemented": true,
+    "description": "DELETE /api/v1/boards on an unused board removes its statuses and categories"
+  },
+  {
+    "id": "T197",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F113"
+    ],
+    "implemented": true,
+    "description": "switchBoardType is refused without the ticket_settings permission"
+  },
+  {
+    "id": "T198",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F114"
+    ],
+    "implemented": true,
+    "description": "Switching a non-ITIL board to ITIL gives it 35 standard categories, keeps its own categories and sets an ITIL default priority"
+  },
+  {
+    "id": "T199",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F114"
+    ],
+    "implemented": true,
+    "description": "Switching to ITIL in a tenant with no ITIL priorities creates the five"
+  },
+  {
+    "id": "T200",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F115"
+    ],
+    "implemented": true,
+    "description": "Switching an ITIL board to the tenant's own kind leaves its categories editable and sets an own default priority"
+  },
+  {
+    "id": "T201",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F115"
+    ],
+    "implemented": true,
+    "description": "Switching the only ITIL board to the tenant's own kind deletes no priority and no category"
+  },
+  {
+    "id": "T202",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F116"
+    ],
+    "implemented": true,
+    "description": "After a switch in either direction, every ticket, inbound default, template and schedule on the board is unchanged"
+  },
+  {
+    "id": "T203",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F116"
+    ],
+    "implemented": true,
+    "description": "After a switch to ITIL, the board's sla_policy_id is unchanged"
+  },
+  {
+    "id": "T204",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F117"
+    ],
+    "implemented": true,
+    "description": "The summary counts match the open tickets, inbound defaults, templates and schedules whose priority will not fit"
+  },
+  {
+    "id": "T205",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F118"
+    ],
+    "implemented": true,
+    "description": "Switching to the tenant's own kind in a tenant with only ITIL ticket priorities is refused with the message"
+  },
+  {
+    "id": "T206",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F119"
+    ],
+    "implemented": true,
+    "description": "The confirmation shows the summary and switches only on confirm; cancel changes nothing"
+  },
+  {
+    "id": "T207",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F119"
+    ],
+    "implemented": true,
+    "description": "A legacy mixed board shows both kinds read-only and offers the switch"
+  },
+  {
+    "id": "T208",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F120"
+    ],
+    "implemented": true,
+    "description": "PUT /api/v1/boards with a changed kind runs the switch; with an unchanged kind it does not touch categories or priorities"
+  },
+  {
+    "id": "T209",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F121"
+    ],
+    "implemented": true,
+    "description": "Every new board-type key exists in every locale and passes the glossary checks"
+  },
+  {
+    "id": "T210",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F117"
+    ],
+    "implemented": true,
+    "description": "Switching an ITIL board with the ITIL policy to the tenant's own kind: the summary says the policy has no targets for the tenant's own priorities and new tickets get no due dates"
+  },
+  {
+    "id": "T211",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F117"
+    ],
+    "implemented": true,
+    "description": "Switching a board without an SLA policy to ITIL: the summary says the board has no SLA policy"
+  },
+  {
+    "id": "T212",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F117"
+    ],
+    "implemented": true,
+    "description": "Switching a board whose policy has targets for the new kind: the summary shows no SLA warning"
+  },
+  {
+    "id": "T213",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F122"
+    ],
+    "implemented": true,
+    "description": "After initializeApp, creating an ITIL board through the server action without rendering any MSP page assigns the ITIL policy"
+  },
+  {
+    "id": "T214",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F122"
+    ],
+    "implemented": true,
+    "description": "The same holds in a production build, for the server action and for POST /api/v1/boards"
+  },
+  {
+    "id": "T215",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F123"
+    ],
+    "implemented": true,
+    "description": "ITIL setup with no hook registered throws on a PSA tenant and is skipped without error on an AlgaDesk tenant"
+  },
+  {
+    "id": "T216",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F124"
+    ],
+    "implemented": true,
+    "description": "The migration flags the policy named ITIL Standard and no other; a second flagged policy in a tenant is rejected"
+  },
+  {
+    "id": "T217",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F125"
+    ],
+    "implemented": true,
+    "description": "After the ITIL policy is renamed, creating another ITIL board reuses it and creates no second policy"
+  },
+  {
+    "id": "T218",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F125"
+    ],
+    "implemented": true,
+    "description": "A tenant's own unflagged policy named ITIL Standard is not adopted or deleted"
+  },
+  {
+    "id": "T219",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F126"
+    ],
+    "implemented": true,
+    "description": "Creating an ITIL board when the policy has no targets for the current ITIL priorities adds five; edited targets keep their values"
+  },
+  {
+    "id": "T220",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F127"
+    ],
+    "implemented": true,
+    "description": "itilSlaService and ensureSlaParity create identical targets and thresholds"
+  },
+  {
+    "id": "T221",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F128"
+    ],
+    "implemented": true,
+    "description": "Updating a board, switching its kind and running this plan's migrations leave sla_policy_id unchanged on every board"
+  },
+  {
+    "id": "T222",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F128"
+    ],
+    "implemented": true,
+    "description": "A new ITIL board created with an explicit SLA policy keeps that policy"
+  },
+  {
+    "id": "T223",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "A ticket with an SLA emits stage-entered with the ticket's resolution due time as the target"
+  },
+  {
+    "id": "T224",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "A closed ticket emits met or breached by comparing closed time with its resolution due time"
+  },
+  {
+    "id": "T225",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "An ITIL ticket without an SLA emits no SLA stage event"
+  },
+  {
+    "id": "T226",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F122"
+    ],
+    "implemented": true,
+    "description": "A hook registered through one import of the module is visible through a separately loaded instance of the same module"
+  },
+  {
+    "id": "T227",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F122"
+    ],
+    "implemented": true,
+    "description": "Closing a ticket through the server action cancels its SLA timer without any MSP page having rendered"
+  },
+  {
+    "id": "T228",
+    "commitGroup": "cleanup",
+    "featureIds": [
+      "F130"
+    ],
+    "implemented": true,
+    "description": "The repository builds and typechecks with both files deleted"
+  },
+  {
+    "id": "T229",
+    "commitGroup": "cleanup",
+    "featureIds": [
+      "F131"
+    ],
+    "implemented": true,
+    "description": "No source file imports a removed itilUtils export"
+  },
+  {
+    "id": "T230",
+    "commitGroup": "cleanup",
+    "featureIds": [
+      "F132"
+    ],
+    "implemented": true,
+    "description": "ticketFieldOptionsActions has no unused exports and no console.log"
+  },
+  {
+    "id": "T231",
+    "commitGroup": "cleanup",
+    "featureIds": [
+      "F133"
+    ],
+    "implemented": true,
+    "description": "The repository builds and the category REST tests pass with the model removed"
+  },
+  {
+    "id": "T232",
+    "commitGroup": "cleanup",
+    "featureIds": [
+      "F134"
+    ],
+    "implemented": true,
+    "description": "Board create and update on web and REST succeed without writing the two display columns, and a request that still sends them is accepted and ignored; no migration on this branch drops the columns (the drop ships in a follow-up release)"
+  },
+  {
+    "id": "T233",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard passes on the repository after this plan"
+  },
+  {
+    "id": "T234",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard fails on a fixture file that queries categories by board_id outside the allow-list, and on one that updates tickets.priority_id directly. Failing fixtures cover callable transaction updates/inserts, generic and multiline roots, object aliases, shorthand/quoted fields and array inserts. Comments, unrelated table writes and variable payloads are not misclassified."
+  },
+  {
+    "id": "T235",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F136"
+    ],
+    "implemented": true,
+    "description": "The contract test fails when a listed writer stops importing the shared rules"
+  },
+  {
+    "id": "T236",
+    "commitGroup": "docs",
+    "featureIds": [
+      "F137"
+    ],
+    "implemented": true,
+    "description": "Every table, column, function and file named in the doc exists in the repository"
+  },
+  {
+    "id": "T237",
+    "commitGroup": "docs",
+    "featureIds": [
+      "F138"
+    ],
+    "implemented": true,
+    "description": "docs/itil holds only itil-integration.md and no doc links to the old plan path"
+  },
+  {
+    "id": "T238",
+    "commitGroup": "docs",
+    "featureIds": [
+      "F139"
+    ],
+    "implemented": true,
+    "description": "The report runs read-only against a migrated database and returns no category rows for a tenant with two clean ITIL boards"
+  },
+  {
+    "id": "T239",
+    "commitGroup": "docs",
+    "featureIds": [
+      "F140"
+    ],
+    "implemented": true,
+    "description": "The generated OpenAPI matches the route schemas with no diff after regeneration"
+  },
+  {
+    "id": "T240",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F082",
+      "F085"
+    ],
+    "implemented": true,
+    "description": "A patch that names both itil_impact and itil_urgency as empty clears the assessment and keeps the priority, at the rule and through TicketModel.updateTicket"
+  },
+  {
+    "id": "T241",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard reports a read of priorities or categories in every call shape: a builder method, from(), a helper with leading arguments, the join family, an aliased leftJoin, a helper ending in Join, a callable connection and a multi-line call; a compared string is not a read and a stale allow-list entry is reported; also generic and structural type arguments, arbitrary helpers, object aliases, raw SQL and backtick literals"
+  },
+  {
+    "id": "T242",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F054"
+    ],
+    "implemented": true,
+    "description": "The category picker badges a copy of a standard category (standard_category_id) and not a board’s own row that still carries the old is_from_itil_standard flag, for a parent and for a child"
+  },
+  {
+    "id": "T243",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F119"
+    ],
+    "implemented": true,
+    "description": "After a successful switch the editor holds the board as it now is: the new kind and default priority show, and no section is marked unsaved"
+  },
+  {
+    "id": "T244",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F111"
+    ],
+    "implemented": true,
+    "description": "A co-managed workspace's provisioned board goes through the one create: standard statuses with a default, a default priority of the board's family, and the same columns as a board made the way settings makes one"
+  },
+  {
+    "id": "T245",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F037"
+    ],
+    "implemented": true,
+    "description": "down() restores exactly the flags up() changed: a flag cleared on a non-ITIL board comes back, a row that held a link without the flag does not gain one, and a never-flagged row is untouched"
+  },
+  {
+    "id": "T326",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "implemented": true,
+    "description": "A column swap whose first attempt fails with 55P03 after its journal insert is journalled exactly once by the retry that commits, and down() puts the ticket back on the old id"
+  },
+  {
+    "id": "T327",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "implemented": true,
+    "description": "A JSON site's swap whose first attempt fails with 55P03 after its journal insert is journalled exactly once by the retry that commits, and down() puts the saved view back on the old id"
+  },
+  {
+    "id": "T246",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141"
+    ],
+    "implemented": true,
+    "description": "Category reference-data import refuses ITIL and missing destinations, imports an unlinked custom row on a custom board, and onboarding lists only custom destinations"
+  },
+  {
+    "id": "T247",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Render both project ticket selectors: Hardware is one option, selecting a standard parent or child shows both ITIL boards tickets and excludes an unrelated custom category"
+  },
+  {
+    "id": "T248",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Render checklist settings: standard parents and children appear once and a saved second-board predicate resolves to the displayed representatives"
+  },
+  {
+    "id": "T249",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Category indexing uses a standard identity and deterministic representative, retains tenant scope and pagination, retires old per-board index keys and refreshes or removes a deleted representative"
+  },
+  {
+    "id": "T251",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F095",
+      "F100"
+    ],
+    "implemented": true,
+    "description": "Custom-family queries include null legacy flags without widening tenant or item scope; co-managed and inbound webhook pickers offer null-flag custom priorities"
+  },
+  {
+    "id": "T252",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Render onboarding Current Categories with two ITIL boards: standard parents and children appear once with the displayed count, same-named custom rows remain separate regardless of legacy flags, children follow their parent representative across boards, and the wizard source rows stay unchanged"
+  },
+  {
+    "id": "T253",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F144"
+    ],
+    "implemented": true,
+    "description": "The ticket-created subscriber rejects an unsuccessful SLA start with its service error or a fallback error, exits the transaction through rollback and dispatches no timer or stage event; a successful no-policy result resolves without pause or stage work"
+  },
+  {
+    "id": "T254",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "The ticket-created subscriber passes the stored board, priority and creation time to the SLA service, publishes the returned resolution deadline as a stage-entered event only after transaction completion, and then dispatches the timer"
+  },
+  {
+    "id": "T255",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F145"
+    ],
+    "implemented": true,
+    "description": "With mocked Redis, concurrent callers share a failed connection and then a fresh successful attempt; setup failure before client construction is retryable; a late rejection from a closed bus leaves its replacement connected; the consumer delivers and acknowledges TICKET_CREATED after disconnection and a failed replacement attempt without manual reinitialization"
+  },
+  {
+    "id": "T256",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F037",
+      "F056",
+      "F058"
+    ],
+    "implemented": true,
+    "description": "After migration clears original links, every mapped identity remains available without any board-scoped reference; fixed category translation and all-board/checklist predicates match both ITIL boards, tenant scope is retained and rerunning adds no journal entries"
+  },
+  {
+    "id": "T257",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F028",
+      "F036"
+    ],
+    "implemented": true,
+    "description": "The migration rewrites executable checklist category and subcategory predicates within singleton board-scoped nested branches, leaves boardless and custom-board branches unchanged, preserves where_version and restores the JSON values on down"
+  },
+  {
+    "id": "T258",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F146"
+    ],
+    "implemented": true,
+    "description": "Call Ghost Usage report and classification with grouped parent and child categories, and both KB article actions with a grouped option: both boards match, totals and pagination agree, custom selections and foreign tenants are excluded"
+  },
+  {
+    "id": "T259",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F077",
+      "F081"
+    ],
+    "implemented": true,
+    "description": "TicketModel create translates a foreign standard child before validating its retained destination parent under both policies; fallback creates with invalid category fields cleared while refuse rejects"
+  },
+  {
+    "id": "T260",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F085",
+      "F091"
+    ],
+    "implemented": true,
+    "description": "TicketModel update translates a foreign standard child under the retained parent; co-managed edit translates before ownership validation, passes the destination category to the canonical callback and retains receipt idempotency while refusing foreign custom categories"
+  },
+  {
+    "id": "T261",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F121",
+      "F118"
+    ],
+    "implemented": true,
+    "description": "The no-custom-priorities refusal carries a locale key through the real switch action and localization boundary; the dialog renders the Spanish message without changing its board"
+  },
+  {
+    "id": "T262",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F048"
+    ],
+    "implemented": true,
+    "description": "updateCategory cannot forge standard_category_id, is_from_itil_standard, tenant, category id or parent; ordinary edits still save and a protected-fields-only patch is a no-op."
+  },
+  {
+    "id": "T263",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F027",
+      "F037"
+    ],
+    "implemented": true,
+    "description": "Migration resolves template-inherited boards for definition and client category overrides, respects definition/client board overrides and tenant scope, journals replacements and restores original values on down."
+  },
+  {
+    "id": "T264",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F103",
+      "F110"
+    ],
+    "implemented": true,
+    "description": "Board create and update publish final-row events only after commit, when consumers can read the committed row; rollback publishes neither event."
+  },
+  {
+    "id": "T265",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F117"
+    ],
+    "implemented": true,
+    "description": "Switch summary counts a template-backed schedule once when its default or any client effective board/priority will not fit, honors override precedence and tenant scope, and accepts NULL-flag custom SLA targets."
+  },
+  {
+    "id": "T266",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F016",
+      "F019"
+    ],
+    "implemented": true,
+    "description": "Inbound-default create and update retain mismatch interpolation parameters through the real action-error localization boundary; Spanish messages name the priority and board without unresolved placeholders."
+  },
+  {
+    "id": "T267",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F004",
+      "F056"
+    ],
+    "implemented": true,
+    "description": "New category and priority rule refusals carry keys and parameters through ticketActionErrorFrom and localizeActionError; the Spanish result is translated with names interpolated."
+  },
+  {
+    "id": "T268",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057"
+    ],
+    "implemented": true,
+    "description": "Render the portal TicketList with two ITIL boards: standard parent and child inclusion/exclusion and saved alias selections match both boards, custom categories remain exact and mixed empty/category selections work."
+  },
+  {
+    "id": "T269",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "Live category comparisons request authoritative reconciliation, including repeat events; the shared SQL predicate matches both board copies and retained identities, excludes foreign tenants and updates counts when a ticket stops matching."
+  },
+  {
+    "id": "T270",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F087",
+      "F063"
+    ],
+    "implemented": true,
+    "description": "Execute bundle mirror, close and reopen propagation: accepted priority changes clear each child assessment; unchanged and refused priorities preserve assessments; other mirrored fields still apply and foreign-tenant children are untouched."
+  },
+  {
+    "id": "T271",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F028"
+    ],
+    "implemented": true,
+    "description": "Execute workflow migration for drafts and published definitions: only action.call tickets.create fixed inputs change, including nested branches; other action ids, control-node mappings and foreign tenants are preserved on up and down."
+  },
+  {
+    "id": "T272",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F106"
+    ],
+    "implemented": true,
+    "description": "Call board create with a missing, non-ticket or wrong-family default priority: returned keyed errors localize with Spanish interpolation and no board is created."
+  },
+  {
+    "id": "T273",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F011"
+    ],
+    "implemented": true,
+    "description": "Call board create and type switch with a custom priority name collision: return the expected keyed error naming the collision, localize it to Spanish and roll back without adopting the custom row."
+  },
+  {
+    "id": "T274",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F040",
+      "F048",
+      "F049"
+    ],
+    "implemented": true,
+    "description": "Execute web category creates/updates and REST create/update/move: refuse foreign-board, foreign-tenant and missing parents, preserve same-board operations and parent/child ownership on board moves; ticket validation refuses malformed foreign or boardless children while unrelated legacy edits remain valid. Both web creates require ticket_settings permission."
+  },
+  {
+    "id": "T275",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F098"
+    ],
+    "implemented": true,
+    "description": "Render Activities priorities across a custom-to-ITIL board move, reopen and remount after the same board changes type, and complete an obsolete request: only the current board family is offered."
+  },
+  {
+    "id": "T276",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Call recordResolution with the real stored deadline to build met/breached completion; the close subscriber publishes it once after commit and retries failed publication with the same idempotency key. Failed or untracked resolutions publish none and MSP closes emit no duplicate stage completion."
+  },
+  {
+    "id": "T277",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "Call REST TicketService.list with standard category and subcategory selections from either ITIL board or the retained migration identity: both boards match, paginated results and totals agree, custom selections stay exact, foreign identities do not expand, and board scope and field-read authorization constrain both queries."
+  },
+  {
+    "id": "T278",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "The ticket-created subscriber propagates a failed stage-entered publication after commit and retries with the same payload and idempotency key; the real after-commit hook queue cannot swallow the failure. Failed commits publish neither the stage event nor backend actions. Exercise real start/pause services and backend dispatch across publication failure and redelivery for status, awaiting-client and contributed pauses: the Temporal adapter starts then signals pause, preserving the committed pause timestamp and a single pause audit entry. Ordinary pause synchronization remains a no-op and active tickets gain no pause action; failed creation pause synchronization rolls back without publication or dispatch."
+  },
+  {
+    "id": "T279",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F121"
+    ],
+    "implemented": true,
+    "description": "Render the board editor: the board-type help button has the kebab-case id board-type-help-button and opens the ITIL explanation."
+  },
+  {
+    "id": "T280",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Publish entered, met and breached SLA stage events through the real helper, publisher and EventBus with a mocked Redis XADD failure: rejection propagates, and a successful retry retains the same payload idempotency key."
+  },
+  {
+    "id": "T281",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F102"
+    ],
+    "implemented": true,
+    "description": "Render the mobile priority hook across a custom-to-ITIL board move and return: loaded options are cleared, the correct board cache is consulted, and stale successful, failed or thrown requests cannot replace options, errors, loading state or cache for the new board."
+  },
+  {
+    "id": "T282",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F071"
+    ],
+    "implemented": true,
+    "description": "Call CSV import with board-field validation refusals through the real action-error translator: Spanish row and nested priority/category messages preserve parameters, no invalid ticket is written, and every locale translates the no-fitting-priority row without unresolved placeholders."
+  },
+  {
+    "id": "T283",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057",
+      "F058",
+      "F142"
+    ],
+    "implemented": true,
+    "description": "After migration clears original links, the authenticated category loader supplies only tenant-scoped retained identities; the client matcher agrees with SQL for parent, child, original and foreign identities, including exact retained-ticket behavior. Render portal inclusion/exclusion and both project selectors with retained original parent and child selections; both ITIL boards match and unrelated custom tickets do not."
+  },
+  {
+    "id": "T284",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112"
+    ],
+    "implemented": true,
+    "description": "Call REST BoardService.delete for the last unused ITIL board: delete it and its unused categories, keep tenant-wide priorities and foreign-tenant rows, and retain default-board, ticket, inbound, template and sender-route blockers. The web delete-only choice sends separate confirmation without opting into cleanup."
+  },
+  {
+    "id": "T285",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112"
+    ],
+    "implemented": true,
+    "description": "Board deletion returns translation metadata with deleted and retained category counts and optional priority cleanup results. Render the editor in Spanish and confirm the complete success toast translates all counts and cleanup details without raw English."
+  },
+  {
+    "id": "T286",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Forward a workflow-created ticket through the real SLA subscriber and stage builder: preserve workflowRunId and the full workflowLineage, including after failed publication and redelivery. The real publisher and event bus retain provenance in the Redis payload; ordinary tickets gain no invented provenance."
+  },
+  {
+    "id": "T287",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "After a failed stage publication, execute real pause and resume before redelivery, for active, paused-again and resolved tickets. Preserve adjusted response/resolution deadlines, due_date, pause totals, start/policy fields and audit rows despite changed defaults and targets. Republish the current committed deadline with the original idempotency key and provenance; only unresolved timers start, and paused timers receive their pause."
+  },
+  {
+    "id": "T288",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard CI workflow sets up a supported Node version and installs locked dependencies, including TypeScript, before invoking the scanner on a clean checkout."
+  },
+  {
+    "id": "T289",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Execute the real Temporal workflow with the recovered input produced by the SLA subscriber, services, dispatcher and adapter. Match database response/resolution deadlines despite edited policy targets; verify notification and escalation times, including over 100%, delayed pause replay and resume without double-counting, continue-as-new, completed responses, absent response deadlines and business hours across a weekend. Replay the pre-exact-threshold Temporal history to preserve existing workflow commands."
+  },
+  {
+    "id": "T290",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F066"
+    ],
+    "implemented": true,
+    "description": "Execute REST TicketService list/getById and the getTicketById server action with real tenant-scoped SQL: serialized responses derive the priority level despite stale non-null or null ticket values; custom, missing, absent and foreign-only priorities return null, duplicate foreign priority ids cannot affect results, field redaction still applies and reads do not rewrite the ticket assessment."
+  },
+  {
+    "id": "T291",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141",
+      "F046"
+    ],
+    "implemented": true,
+    "description": "Execute category reference-data import with ticket_settings:update denied: no persistence is opened and a keyed permission refusal is returned. Authorized custom imports still succeed. Onboarding manual category writes also require ticket_settings:update in addition to workspace setup permission."
+  },
+  {
+    "id": "T292",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F046",
+      "F048"
+    ],
+    "implemented": true,
+    "description": "Execute configureTicketing with manual categories: refuse ITIL, missing and foreign-tenant destinations and cross-board, boardless, missing and foreign-tenant parents; roll back preceding default and category writes. Accept custom roots and same-board children with tenant isolation, and leave already imported ITIL rows unchanged."
+  },
+  {
+    "id": "T293",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "Execute reference-data deletion of unused standard parents and children: return translation metadata without deleting. Render TicketingConfigStep and its real DeleteEntityDialog with the keyed refusal in Spanish: the standard subcategory message is translated and deletion is unavailable. Reuse existing keys validated in every locale."
+  },
+  {
+    "id": "T294",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F105",
+      "F111"
+    ],
+    "implemented": true,
+    "description": "Execute the actual reference-data importer, registered board lifecycle and ITIL priority seeder: a name collision rejects the transaction and rolls back the new board, partial priorities and earlier batch items with no creation events. Later SLA setup failure also rolls back its writes; successful custom imports still commit once, and an unregistered creator rejects without writes."
+  },
+  {
+    "id": "T295",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141",
+      "F046"
+    ],
+    "implemented": true,
+    "description": "Render onboarding category import with a returned permission or action refusal and thrown missing-board or ITIL-board refusal: show a user-facing error, keep the selected categories and target in the open dialog, display no success, then retry successfully. Clear stale success results before a new attempt and validate the localized fallback in every locale."
+  },
+  {
+    "id": "T296",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F146"
+    ],
+    "implemented": true,
+    "description": "The KB category loader retains parent/child aliases and excludes foreign tenants when a new board changes the representative. Render the editor with its real select: saved aliases show their labels on load and after regrouping, loading and unrelated metadata saves preserve the original category id, and a deliberate category selection still saves."
+  },
+  {
+    "id": "T297",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F146"
+    ],
+    "implemented": true,
+    "description": "Call REST KbArticleService.list with parent, child and retained standard selections: both board copies match, paginated results and counts agree, custom ids stay exact, foreign live/retained identities and duplicate foreign ids cannot expand results, and read authorization plus additional filters constrain both queries."
+  },
+  {
+    "id": "T298",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "Reference-data category deletion with revoked permission returns a keyed refusal and leaves all rows untouched. Render onboarding and its real deletion dialog after successful preflight: the refusal appears in Spanish with no delete action; the new key exists and is translated in every locale."
+  },
+  {
+    "id": "T299",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141"
+    ],
+    "implemented": true,
+    "description": "Render Categories settings imports with and without conflicts: permission and action refusals show errors with no success or refresh, preserve selected categories, target and conflict choices, and allow a successful retry with the same arguments. Only success closes and resets the dialog."
+  },
+  {
+    "id": "T300",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045",
+      "F054"
+    ],
+    "implemented": true,
+    "description": "Execute web category preflight and deletion for standard parents and children and denied permission: return translation metadata without deleting, including forced attempts. Render Categories settings with its real deletion dialog in Spanish: preflight and delete-time standard refusals and permission revoked after preflight are translated and offer no delete action."
+  },
+  {
+    "id": "T301",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F046",
+      "F048"
+    ],
+    "implemented": true,
+    "description": "Execute web and REST updates of custom parents and children retained on ITIL with an unchanged board_id: rename succeeds, web display order saves, foreign-tenant rows stay untouched, and actual ITIL moves, new categories and standard edits still refuse. Render Settings with its real update action and persist the unchanged ITIL board, name and order."
+  },
+  {
+    "id": "T302",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F049",
+      "F054"
+    ],
+    "implemented": true,
+    "description": "Render QuickAddCategory and CategoriesSettings with real category actions, withAuth and action-error localization: revoke ticket_settings:update after opening, submit and assert Spanish permission errors, preserved dialogs, no success and no writes. Legacy create/update entry points return the same keyed localized refusal; the reused key is present and translated in every locale."
+  },
+  {
+    "id": "T303",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F051"
+    ],
+    "implemented": true,
+    "description": "Render Settings All with active/inactive ITIL and custom boards: parent and child standard identities retain badges, only ITIL standard rows have disabled edit/delete, custom rows with legacy flags stay editable, and inactive board labels remain visible. New-category add/import/copy destinations stay active and custom; an existing category retains its current board option."
+  },
+  {
+    "id": "T304",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112",
+      "F058",
+      "F043"
+    ],
+    "implemented": true,
+    "description": "Execute REST board deletion for post-deployment standard parent/child copies with no migration journal. Shared SQL predicates used by views and checklist rules keep matching the surviving board; fixed workflow selections translate using the retained identity, client options retain aliases, foreign identities do not expand and tickets are not re-pointed. Failed deletion rolls identity rows back with the board/categories."
+  },
+  {
+    "id": "T305",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Run the close subscriber with real resolution service, audit persistence and transactions: after transport failure, reopen and change policy/deadline before redelivery. Met and breached completion snapshots, payloads, keys, recorded time and audit count stay unchanged. Distinct close events retain distinct snapshots, replay of an earlier event leaves a later resolution untouched, foreign audit rows cannot supply recovery, and rollback publishes nothing."
+  },
+  {
+    "id": "T306",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057",
+      "F059"
+    ],
+    "implemented": true,
+    "description": "Delete a representative ITIL board through the shared lifecycle, call the actual MSP option loader, then render named, personal-default, board-default and tenant-default views: saved parent inclusions and child exclusions survive via tenant-scoped retained identities and the SQL predicate still selects the intended tickets. Retained custom selections keep both exact and standard matches without changing labels; foreign retained ids are excluded."
+  },
+  {
+    "id": "T307",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F147"
+    ],
+    "implemented": true,
+    "description": "Call the registered workflow `tickets.create` handler with a priority of the family the board does not use, with the persistence seam standing in for the fall-back result: the action's output carries the stored priority and status, not the input priority. The fall-back itself stays covered against PostgreSQL by T146."
+  },
+  {
+    "id": "T308",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F148"
+    ],
+    "implemented": true,
+    "description": "Two ITIL boards each hold a copy of one standard category; the first board is switched to its own categories and its unused copy deleted through the settings action, through REST and through the generic reference-data delete behind the onboarding wizard's category table. Each journals one identity row for the deleted copy, the cascade also journals the children it takes, and a saved selection naming the deleted copy still matches the surviving board's copy through the real option/alias/predicate layer. The REST and reference-data deletes still refuse a copy whose board uses the standard set and journal nothing; the shared rule skips a category with no standard link, is idempotent and never journals another tenant's row."
+  },
+  {
+    "id": "T309",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F104",
+      "F149"
+    ],
+    "implemented": true,
+    "description": "The real `updateBoardCore` and `summariseBoardTypeSwitch` refuse an unknown board id and another tenant's board as a not-found refusal, and refuse deactivating a board a live co-managed relationship depends on as a plain refusal; the REST board service answers the first with 404 and the second — like a payload its writable projection rejects — with 400, each carrying the lifecycle's own message, while a fault still propagates untouched."
+  },
+  {
+    "id": "T310",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F150"
+    ],
+    "implemented": true,
+    "description": "On an ITIL board, a patch naming only the category moves it and clears a stored subcategory of the old category, clearing the category takes the subcategory with it, a subcategory that still fits survives, and a patch naming both halves that do not fit is still refused — at the rule level, through TicketModel.updateTicket (the workflow tickets.update_fields and inbound webhook update path) and through the real REST TicketService.update"
+  },
+  {
+    "id": "T311",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F151"
+    ],
+    "implemented": true,
+    "description": "Rendering TicketDetails as a drawer host does (no onBatchTicketUpdate) and saving Impact and Urgency together makes exactly one ticket write carrying both halves, and the screen then shows the assessment and the matrix priority the server settled"
+  },
+  {
+    "id": "T312",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F152"
+    ],
+    "implemented": true,
+    "description": "A webhook update of a ticket on the second ITIL board that carries a priority of the tenant's own family, one that carries a category of another board, and one that moves the board, each save the title and status they carry: the priority becomes one that fits the board, the foreign category is dropped. The two webhook actions are pinned to ask for the fall-back policy."
+  },
+  {
+    "id": "T313",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F152"
+    ],
+    "implemented": true,
+    "description": "rethrowAsStandardError maps a refused board-owned field to a ValidationError whose details name the field (priority_id, category_id), while an unrelated fault still reads as INTERNAL_ERROR"
+  },
+  {
+    "id": "T314",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F153"
+    ],
+    "implemented": true,
+    "description": "Renaming a board whose stored default priority is of the other family succeeds and leaves the stored default untouched, with the value re-sent and with it left out, while changing it to another value of the wrong family is still refused; the REST projection carries the stored value to the lifecycle unchanged"
+  },
+  {
+    "id": "T315",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F153"
+    ],
+    "implemented": true,
+    "description": "The board editor of a board whose stored default priority is of the other family shows the mismatch warning, and the save it sends carries the stored default unchanged and neither category_type nor priority_type"
+  },
+  {
+    "id": "T316",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F154"
+    ],
+    "implemented": true,
+    "description": "With fake timers and a mocked Redis: no new connect attempt inside the cool-down window and one after it, a publish during the outage returns promptly without a new cycle (and a strict publish still reports the failure), and two subscribers registered during the outage both receive an event once Redis returns"
+  },
+  {
+    "id": "T317",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F155"
+    ],
+    "implemented": true,
+    "description": "A post-commit stage publish failure on TICKET_CREATED and on TICKET_CLOSED still dispatches the SLA backend action once and then propagates, and the redelivery dispatches the same action for the same ticket with the same idempotency key — including through the real resolution service in the completion-recovery suite"
+  },
+  {
+    "id": "T318",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A fall-back create whose configured priority is of the other family on an ITIL board, and on a board with the tenant's own priorities, writes one TICKET_BOARD_FIELD_ADJUSTED activity entry naming both values; a configured category of another board is recorded as dropped; a create whose values fit, and a create that configured nothing, write no entry"
+  },
+  {
+    "id": "T328",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "An RMM alert whose rule names a priority of the other family carries one TICKET_BOARD_FIELD_ADJUSTED entry naming what was configured and what was used, on an ITIL board and on a board with the tenant's own priorities; a rule whose priority fits carries none"
+  },
+  {
+    "id": "T329",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A Huntress incident with a priority of the other family and a category of another board carries both in one entry; an incident naming another ITIL board's copy of a standard category carries none, because the category was translated, not repaired"
+  },
+  {
+    "id": "T330",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A ticket-only service request whose configured priority is of the other family carries the entry naming the configured and the used priority; one whose priority fits stores it and carries none"
+  },
+  {
+    "id": "T331",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A standard category of another ITIL board, translated to this board's copy, is not reported as an adjustment: a create that also swaps the priority records only the priority, and a create that translates nothing else records no entry"
+  },
+  {
+    "id": "T319",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F157"
+    ],
+    "implemented": true,
+    "description": "A saved view changed between the migration's scan and its write keeps the admin's change and still gets the category swap"
+  },
+  {
+    "id": "T320",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F157"
+    ],
+    "implemented": true,
+    "description": "A journal row whose swap never happened (a stop between the two) is completed by a re-run, and the pair is not journalled twice"
+  },
+  {
+    "id": "T321",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F157"
+    ],
+    "implemented": true,
+    "description": "A run that stops after some swaps is completed by a re-run, and down() reverts the swaps of both runs"
+  },
+  {
+    "id": "T322",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F158"
+    ],
+    "implemented": true,
+    "description": "Neither board the AMP workspace import creates is an ITIL board, no imported category carries a standard link and no imported priority carries the standard flag"
+  },
+  {
+    "id": "T323",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F158"
+    ],
+    "implemented": true,
+    "description": "Saving an ITIL board whose standard set is missing gives it its own copy of the set, children under its own parents, matching the other ITIL board's standard rows, and saving again writes nothing further"
+  },
+  {
+    "id": "T324",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard rejects a ticket write whose table name, payload, branch-assigned pair or array of rows reaches the call through a variable of the same file"
+  },
+  {
+    "id": "T325",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F159"
+    ],
+    "implemented": true,
+    "description": "Creating or updating a ticket template with half an Impact/Urgency pair on an ITIL board is refused and the stored row keeps its pair; both halves or neither saves; a board with the tenant's own priorities is unaffected"
+  }
+]

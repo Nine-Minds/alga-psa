@@ -21,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { FileTextIcon, Settings, MoreVertical, CheckCircle2 } from 'lucide-react';
 import {
@@ -65,9 +66,9 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
   const documentTypeOptions = useMemo(
     () => DOCUMENT_TYPES.map((type) => ({
       type,
-      label: getDocumentTypeRegistryEntry(type).label,
+      label: documentTypeLabel(type, t),
     })),
-    [],
+    [t],
   );
 
   const [templates, setTemplates] = useState<DocumentTemplateListItem[]>([]);
@@ -234,8 +235,8 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
           {record.source === 'standard' ? (
             <>
               <FileTextIcon className="w-4 h-4 shrink-0" /> {t('documentTemplates.values.nameWithStandardSuffix', {
-                defaultValue: '{{name}} (Standard)',
-                name: value,
+                defaultValue: '{{name}} (standard)',
+                name: record.name,
               })}
             </>
           ) : (
@@ -305,7 +306,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
               }}
             >
               {record.source === 'standard'
-                ? t('templates.actions.editAsCopy', { defaultValue: 'Edit as Copy' })
+                ? t('templates.actions.editAsCopy', { defaultValue: 'Edit as copy' })
                 : t('templates.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -327,12 +328,12 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             >
               {documentType === 'work-tag' && record.labelClass
                 ? t('documentTemplates.actions.setDefaultForClass', {
-                    defaultValue: 'Set as Default for {{class}}',
+                    defaultValue: 'Set as default for {{class}}',
                     class: t(`documentTemplates.labelClasses.${record.labelClass}`, {
                       defaultValue: LABEL_CLASS_DEFAULT_LABELS[record.labelClass],
                     }),
                   })
-                : t('templates.actions.setDefault', { defaultValue: 'Set as Default' })}
+                : t('templates.actions.setDefault', { defaultValue: 'Set as default' })}
             </DropdownMenuItem>
             <DropdownMenuItem
               id="delete-document-template-menu-item"
@@ -366,22 +367,18 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
   // h1 title with the primary action on the right, and the DataTable as the only card.
   return (
     <div className="p-6 space-y-4" id="document-templates-page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            {t('documentTemplates.title', { defaultValue: '{{type}} Layouts', type: typeLabel })}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t('documentTemplates.description', {
-              defaultValue: 'Design the layouts used to render {{type}} PDFs and previews.',
-              type: typeLabel,
-            })}
-          </p>
-        </div>
-        <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
-          {t('documentTemplates.actions.newLayout', { defaultValue: 'New Layout' })}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}
+        subtitle={t('documentTemplates.description', {
+          defaultValue: 'Design the layouts used to render {{type}} PDFs and previews.',
+          type: typeLabel,
+        })}
+        actions={
+          <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
+            {t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
+          </Button>
+        }
+      />
 
       <Tabs value={documentType} onValueChange={handleDocumentTypeChange}>
         <TabsList>
@@ -399,7 +396,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>{t('documentTemplates.title', { defaultValue: '{{type}} Layouts', type: typeLabel })}</AlertTitle>
+          <AlertTitle>{t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -421,7 +418,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             void handleDeleteTemplate(templateToDelete);
           }
         }}
-        title={t('documentTemplates.deleteDialog.title', { defaultValue: 'Delete {{type}} Layout', type: typeLabel })}
+        title={t('documentTemplates.deleteDialog.title', { defaultValue: 'Delete {{type}} layout', type: typeLabel })}
         message={
           templateToDelete
             ? t('documentTemplates.deleteDialog.message', {

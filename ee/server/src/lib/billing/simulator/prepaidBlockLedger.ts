@@ -27,6 +27,7 @@ import { normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients
 import type { ResolvedBillingTiming } from "@alga-psa/billing/lib/billing/domain";
 import {
   normalizeBillingCycle,
+  normalizeClientBillingCycle,
   type SimulatedInvoicePeriodWindow,
 } from "./hypotheticalPeriods";
 import {
@@ -53,9 +54,15 @@ export function cadenceRuleForLine(
   scenario: ContractScenario,
   line: ScenarioLine,
 ): CadenceAdvanceRule {
-  const billingCycle = normalizeBillingCycle(line.billing_frequency);
   if (resolveCadenceOwner(line.cadence_owner) === "client") {
     const anchor = scenario.invoice_schedule.anchor;
+    // The engine derives a client-cadence line's service periods from the
+    // CLIENT's billing cycle and never reads the line's own frequency, so
+    // stepping the ledger by that frequency simulated periods — and so block
+    // validity and rollover — that invoicing would never produce.
+    const billingCycle = normalizeClientBillingCycle(
+      scenario.invoice_schedule.billing_cycle ?? line.billing_frequency,
+    );
     return {
       owner: "client",
       billingCycle,
@@ -67,9 +74,10 @@ export function cadenceRuleForLine(
       }),
     };
   }
+  // The contract's own schedule honours the line's frequency.
   return {
     owner: "contract",
-    billingCycle,
+    billingCycle: normalizeBillingCycle(line.billing_frequency),
     anchorDate: (scenario.contract_start_date ?? scenario.horizon.start_date).slice(0, 10),
   };
 }

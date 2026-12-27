@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Nie udało się załadować artykułów",
       "createError": "Nie udało się utworzyć artykułu",
-      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna."
+      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna.",
+      "categoryLoadError": "Nie udało się załadować kategorii"
     },
     "newArticleTitle": "Nowy artykuł"
   },
@@ -120,21 +121,29 @@
         "delete": "Usuń",
         "clear": "Wyczyść zaznaczenie"
       }
+    },
+    "clientScope": {
+      "none": "Brak klienta",
+      "oneClient": "1 wybrany klient",
+      "clientCount": "{{count}} klientów",
+      "tooltip": "Tylko ci klienci mogą zobaczyć ten artykuł: {{clients}}",
+      "noneTooltip": "Ograniczony do wybranych klientów, ale żaden nie jest wybrany, więc żaden klient go nie zobaczy."
+    },
+    "externalSource": {
+      "stale": "Brak źródła",
+      "staleTooltip": "Artykuł {{integration}}, z którego to zaimportowano, jest zarchiwizowany lub już nie istnieje. Tutaj nic nie usunięto; treść nie jest już aktualizowana."
     }
   },
   "editor": {
     "header": {
-      "untitled": "Artykuł bez tytułu",
-      "back": "Wstecz"
+      "untitled": "Artykuł bez tytułu"
     },
     "actions": {
       "submitForReview": "Prześlij do recenzji",
       "publish": "Publikuj",
       "archive": "Archiwizuj",
       "saveMetadata": "Zapisz metadane",
-      "saving": "Zapisywanie...",
-      "delete": "Usuń trwale",
-      "saveContent": "Zapisz"
+      "delete": "Usuń trwale"
     },
     "feedback": {
       "permissionDenied": "Odmowa pozwolenia",
@@ -149,7 +158,10 @@
       "submitForReviewSuccess": "Artykuł przesłany do recenzji",
       "archiveSuccess": "Artykuł zarchiwizowany",
       "deleteError": "Nie udało się usunąć artykułu",
-      "deleteSuccess": "Artykuł trwale usunięty"
+      "deleteSuccess": "Artykuł trwale usunięty",
+      "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się",
+      "contentSaveSuccess": "Treść artykułu została zapisana",
+      "contentSaveError": "Nie udało się zapisać treści artykułu"
     },
     "badges": {
       "reviewOverdue": "Recenzja zaległa"
@@ -171,7 +183,13 @@
         "category": "Kategoria",
         "reviewCycle": "Cykl przeglądu",
         "nextReview": "Następna recenzja",
-        "noCategory": "Brak kategorii"
+        "noCategory": "Brak kategorii",
+        "clientScope": "Widoczne dla",
+        "clientScopeAll": "Wszyscy klienci",
+        "clientScopeRestricted": "Wybrani klienci",
+        "clientScopePlaceholder": "Wybierz klientów…",
+        "clientScopeEmpty": "Bez wybranego klienta żaden klient nie zobaczy tego artykułu.",
+        "clientScopePublicConflict": "Artykuł publiczny nie może być ograniczony do wybranych klientów. Zapisanie usunie ograniczenie."
       }
     },
     "tags": {
@@ -199,7 +217,8 @@
       "audience": "Publiczność",
       "articleType": "Typ artykułu",
       "category": "Kategoria",
-      "tags": "Tagi"
+      "tags": "Tagi",
+      "client": "Ograniczone do klienta"
     },
     "placeholders": {
       "search": "Wyszukaj artykuły...",
@@ -207,7 +226,8 @@
       "audience": "Wybierz odbiorców...",
       "articleType": "Wybierz typ...",
       "category": "Wybierz kategorię...",
-      "tags": "Filtruj według tagów..."
+      "tags": "Filtruj według tagów...",
+      "client": "Dowolny klient"
     },
     "options": {
       "status": {

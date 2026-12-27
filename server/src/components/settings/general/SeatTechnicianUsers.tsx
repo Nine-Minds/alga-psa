@@ -5,6 +5,7 @@ import type { ColumnDefinition, IUser } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import TicketSelect, { type TicketOption } from '@alga-psa/projects/components/TicketSelect';
@@ -32,12 +33,12 @@ export default function SeatTechnicianUsers({ users, listings }: {
   const [explaining, setExplaining] = useState<IUser | null>(null);
 
   const columns: ColumnDefinition<IUser>[] = [
-    { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', sortable: false, render: (_value, user) => fullName(user) },
-    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false },
-    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', id: 'client', sortable: false,
+    { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', sortable: false, minWidth: '130px', render: (_value, user) => fullName(user) },
+    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false, minWidth: '170px' },
+    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', id: 'client', sortable: false, minWidth: '120px',
       render: (_value, user) => listings[user.user_id]?.clientName
         ?? t('users.seatTechnicians.clientUnavailable', { defaultValue: 'Client not available' }) },
-    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', id: 'status', sortable: false,
+    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', id: 'status', sortable: false, minWidth: '110px',
       render: (_value, user) => listings[user.user_id]?.state === 'invited'
         ? t('users.seatTechnicians.state.invited', { defaultValue: 'Invitation pending' })
         : t('users.seatTechnicians.state.active', { defaultValue: 'Active' }) },
@@ -51,18 +52,17 @@ export default function SeatTechnicianUsers({ users, listings }: {
   ];
 
   return (
-    <section id="seat-technician-users" className="mt-8 space-y-3">
-      <div>
-        <h3 className="text-lg font-semibold">{t('users.seatTechnicians.title', { defaultValue: 'Seat technicians' })}</h3>
-        <p className="text-sm text-muted-foreground">
-          {t('users.seatTechnicians.description', { defaultValue: 'People who work in your PSA through a client\'s co-managed seat. They do not count toward your licensed users.' })}
-        </p>
-      </div>
+    <SettingsSection
+      id="seat-technician-users"
+      className="mt-block"
+      title={t('users.seatTechnicians.title', { defaultValue: 'Seat technicians' })}
+      description={t('users.seatTechnicians.description', { defaultValue: 'People who work in your PSA through a client\'s co-managed seat. They do not count toward your licensed users.' })}
+    >
       {/* Paged like the staff list. LEVERAGE: friction datatable-pagination-false — DataTable still pages at
           pageSize with pagination={false} and only hides the pager, so an unpaged table silently drops rows past 10. */}
       <DataTable id="seat-technician-users-table" data={users} columns={columns} />
       {explaining && <EffectiveAccessDialog user={explaining} onClose={() => setExplaining(null)} />}
-    </section>
+    </SettingsSection>
   );
 }
 

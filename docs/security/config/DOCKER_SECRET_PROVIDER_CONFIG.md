@@ -96,8 +96,15 @@ When using the `vault` provider, ensure these environment variables are set:
 
 - `VAULT_ADDR` - Vault server URL (e.g., `https://vault.example.com`)
 - `VAULT_TOKEN` - Authentication token for Vault
+- `VAULT_TOKEN_FILE` - Path of a file holding the token. It is read for every request, so a renewed token takes effect without a restart. Used instead of `VAULT_TOKEN` when both are set
 - `VAULT_APP_SECRET_PATH` - Path for application secrets (default: `kv/data/app/secrets`)
 - `VAULT_TENANT_SECRET_PATH_TEMPLATE` - Path template for tenant secrets (default: `kv/data/tenants/{tenantId}/secrets`)
+
+### App secret caching
+
+`VaultSecretProvider` caches the app secret document (`VAULT_APP_SECRET_PATH`) in each process for 60 seconds. Concurrent lookups share a single Vault read, so building the auth options no longer reads the same document once per OAuth setting on every server call. A failed read is not cached, and the next lookup tries Vault again.
+
+**Operational impact:** an app secret you edit directly in Vault can take up to a minute to reach a running process. Wait at least 60 seconds, or restart the pods, before testing a changed value. Tenant secrets (`VAULT_TENANT_SECRET_PATH_TEMPLATE`) are not cached and are read from Vault on every lookup, because they rotate (for example OAuth tokens) and another process may have just written one.
 
 ## Migration from Legacy Configuration
 

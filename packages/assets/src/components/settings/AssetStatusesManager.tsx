@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { toast } from 'react-hot-toast';
 import { GripVertical, MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -22,6 +24,7 @@ import {
   updateAssetStatus,
 } from '../../actions/assetStatusActions';
 import { ASSET_STATUS_KINDS, type AssetStatusRegistryError } from '../../lib/assetStatusSchema';
+import { invalidateAssetStatusCache } from '../shared/useAssetStatusOptions';
 
 /**
  * Settings → Assets → Statuses (FR-B4). Statuses are archived, never deleted,
@@ -124,6 +127,7 @@ export default function AssetStatusesManager() {
         return;
       }
       setIsEditorOpen(false);
+      invalidateAssetStatusCache();
       await load();
     } finally {
       setIsSaving(false);
@@ -150,6 +154,7 @@ export default function AssetStatusesManager() {
     }
     // Reload rather than trust the returned rows: this table also shows the
     // in-use count, which the reorder does not recompute.
+    invalidateAssetStatusCache();
     await load();
   }, [load, registryErrorMessage]);
 
@@ -242,6 +247,7 @@ export default function AssetStatusesManager() {
         return;
       }
       setArchiving(null);
+      invalidateAssetStatusCache();
       await load();
     } finally {
       setIsSaving(false);
@@ -258,6 +264,7 @@ export default function AssetStatusesManager() {
       toast.error(registryErrorMessage(result.error));
       return;
     }
+    invalidateAssetStatusCache();
     await load();
   };
 
@@ -271,6 +278,7 @@ export default function AssetStatusesManager() {
       id: 'drag_handle',
       sortable: false,
       width: '44px',
+      minWidth: '44px',
       render: (_value, row, index) => (
         <button
           id={`asset-status-drag-handle-${row.status_id}`}
@@ -294,6 +302,7 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.label', { defaultValue: 'Status' }),
       dataIndex: 'label',
+      minWidth: '160px',
       sortable: false,
       render: (value: string, row) => (
         <span className={row.is_active ? '' : 'text-[rgb(var(--color-text-400))] line-through'}>{value}</span>
@@ -302,12 +311,14 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.kind', { defaultValue: 'Lifecycle' }),
       dataIndex: 'kind',
+      minWidth: '140px',
       sortable: false,
       render: (value: string) => t(`assetStatusKinds.${value}`, { defaultValue: value }),
     },
     {
       title: t('assetStatusSettings.columns.builtin', { defaultValue: 'Built-in' }),
       dataIndex: 'is_builtin',
+      minWidth: '110px',
       sortable: false,
       render: (value: boolean) => (value
         ? t('common.states.yes', { defaultValue: 'Yes' })
@@ -316,6 +327,7 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.inUse', { defaultValue: 'In use' }),
       dataIndex: 'in_use_count',
+      minWidth: '110px',
       sortable: false,
       render: (value: number | undefined) => String(value ?? 0),
     },
@@ -324,6 +336,7 @@ export default function AssetStatusesManager() {
       dataIndex: 'actions',
       sortable: false,
       width: '14%',
+      minWidth: '90px',
       render: (_value, row) => (
         <div className="flex items-center gap-1">
           <DropdownMenu>
@@ -369,23 +382,13 @@ export default function AssetStatusesManager() {
   ];
 
   return (
-    <section id="asset-statuses-settings" className="mt-6 rounded-lg border border-[rgb(var(--color-border-200))] p-5">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {t('assetStatusSettings.title', { defaultValue: 'Asset statuses' })}
-          </h2>
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('assetStatusSettings.description', {
-              defaultValue: 'The lifecycle states assets can be in. RMM sync never overwrites them after a device is created.',
-            })}
-          </p>
-        </div>
-        <Button id="asset-status-add" onClick={() => openEditor()}>
-          {t('assetStatusSettings.actions.add', { defaultValue: 'Add status' })}
-        </Button>
-      </div>
-
+    <SettingsSection
+      id="asset-statuses-settings"
+      title={t('assetStatusSettings.title', { defaultValue: 'Asset statuses' })}
+      description={t('assetStatusSettings.description', {
+        defaultValue: 'The lifecycle states assets can be in. RMM sync never overwrites them after a device is created.',
+      })}
+    >
       {rows.length === 0 ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('assetStatusSettings.empty', { defaultValue: 'No asset statuses yet.' })}
@@ -406,6 +409,11 @@ export default function AssetStatusesManager() {
           })}
         />
       )}
+      <SettingsRow>
+        <Button id="asset-status-add" onClick={() => openEditor()}>
+          {t('assetStatusSettings.actions.add', { defaultValue: 'Add status' })}
+        </Button>
+      </SettingsRow>
 
       <Dialog
         id="asset-status-editor"
@@ -416,14 +424,14 @@ export default function AssetStatusesManager() {
           : t('assetStatusSettings.addTitle', { defaultValue: 'Add status' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="asset-status-cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="asset-status-save" disabled={isSaving || !label.trim()} onClick={() => void save()}>
-              {t('common.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="asset-status"
+            mode={editing ? 'edit' : 'create'}
+            isSaving={isSaving}
+            saveDisabled={!label.trim()}
+            onCancel={() => setIsEditorOpen(false)}
+            onSave={() => void save()}
+          />
         )}
       >
         <DialogContent>
@@ -466,6 +474,6 @@ export default function AssetStatusesManager() {
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isSaving}
       />
-    </section>
+    </SettingsSection>
   );
 }
