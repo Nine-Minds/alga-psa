@@ -13,6 +13,7 @@ import { readPricing } from '../workspacePricing';
 import { LAYOUT_CHOICES, builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
 import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
 import { TICKET_RENUMBERED, carriedSourceNumber, carriedTicketDates } from './carriedHistory';
+import { assertAuditHistory } from './auditHistory';
 import { assertFolderPlace } from './documentFolders';
 import { nativeContent } from './contentReferences';
 import { reconcileCommerce } from './reconcileCommerce';
@@ -130,6 +131,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           }
           continue;
         }
+        if (entity === 'audit_entries') { await assertAuditHistory(trx, context, id, payload); continue; }
         const projection = core[entity] ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity];
         const key: Record<string, string> = { [projection.key]: id };
         // A record matched to a row that was already here: the row keeps its own values, unless they were replaced.

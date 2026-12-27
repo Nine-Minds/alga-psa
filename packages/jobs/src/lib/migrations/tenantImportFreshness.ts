@@ -135,6 +135,8 @@ export const SETUP_TABLES: readonly string[] = [
   'marketplace_pricing_policies', 'marketplace_supplier_offers', 'marketplace_offer_costs',
   // Tags prepared before the first record that has one, and fields added to invoices.
   'tag_definitions', 'tag_display_rules', 'tag_references', 'custom_fields', 'attribute_definitions',
+  // Creating the tenant is itself recorded.
+  'audit_logs',
 ];
 
 const SAMPLE_NAMES = 5;
@@ -209,8 +211,8 @@ const IDENTITIES: Readonly<Record<string, readonly string[]>> = {
     [mapping.table, 'identity' in mapping ? [...mapping.identity] : [mapping.key]])),
   clients: ['client_id'], contacts: ['contact_name_id'], tickets: ['ticket_id'], assets: ['asset_id'],
 };
-/** Never matched against and not listed to anyone: a surrounding table names them. */
-const NOT_IN_BASELINE: ReadonlySet<string> = new Set(['tenants', 'sla_settings', ...DEPENDENT_TABLES]);
+/** Never matched against and not listed to anyone: a surrounding table names them, or nobody would know them by name. */
+const NOT_IN_BASELINE: ReadonlySet<string> = new Set(['tenants', 'sla_settings', 'audit_logs', ...DEPENDENT_TABLES]);
 
 export async function readBaselineRows(knex: Knex, tenant: string): Promise<TenantBaseline> {
   const baseline: Record<string, string[]> = {};

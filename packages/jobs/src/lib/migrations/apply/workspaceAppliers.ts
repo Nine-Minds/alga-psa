@@ -15,6 +15,7 @@ import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPoli
 import { pricingRows } from '../workspacePricing';
 import { isParentScoped } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { auditHistoryRow } from './auditHistory';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, folderRuleEntityType, nativeTagOwner } from './documentTargetTypes';
 import { carriedSourceNumber, restoredProjectNumber } from './carriedHistory';
 import { nativeOwnerType, settleFolder } from './documentFolders';
@@ -274,6 +275,10 @@ class WorkspaceApplier implements EntityApplier {
       await own.table('audit_logs').insert({ tenant: context.tenant, audit_id: id, user_id: context.actorUserId,
         operation: 'amp_workflow_history_imported', table_name: mapping.table, record_id: id,
         timestamp: payload.updated_at ?? payload.created_at ?? trx.fn.now(), changed_data: {}, details: { amp_entity: this.entityType, amp_record: payload, amp_references: Object.fromEntries(Object.entries(workspaceFields(this.entityType)).filter(([, field]) => field.kind === 'reference').map(([column, field]) => [column, { entityType: field.target, id: native[(mapping.columns as Record<string, string>)[column]] ?? null }])), dispatch: 'paused' } });
+      return { targetEntityType: 'audit_logs', targetEntityId: id };
+    }
+    if (this.entityType === 'audit_entries') {
+      await own.table('audit_logs').insert({ tenant: context.tenant, audit_id: id, ...await auditHistoryRow(trx, context, id, payload) });
       return { targetEntityType: 'audit_logs', targetEntityId: id };
     }
     if (this.entityType === 'files') {
