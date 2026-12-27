@@ -232,13 +232,8 @@ describe.runIf(enabled)('saveContractLineEdit: membership writes are authorized 
     expect(after.configurations).toBe(2);
   });
 
-  it('5b. a membership attached by an overlay (no configuration row) still needs create for the next overlay', async () => {
-    granted = new Set(CREATE_AND_UPDATE);
-    const first = await saveContractLineEdit(lineId, await draft({
-      bucket_overlays: [{ service_id: unattachedServiceId, overlay: OVERLAY }],
-    }));
-    expect(first).toMatchObject({ status: 'saved' });
-
+  it('5b. a legacy membership without a configuration still needs create for an overlay', async () => {
+    await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: unattachedServiceId });
     granted = new Set(UPDATE_ONLY);
     const before = await rowCounts();
     const second = await saveContractLineEdit(lineId, await draft({

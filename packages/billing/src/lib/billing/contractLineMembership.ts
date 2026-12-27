@@ -92,7 +92,7 @@ async function addServiceToTemplateLine(
     typeConfig,
   );
 
-  if (lineType === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
+  if (lineType === 'Bucket' && configurationType === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
     await tenantScopedTable(trx, tenant, 'contract_template_line_services')
       .insert({ tenant, template_line_id: templateLine.template_line_id, service_id: serviceId, quantity })
       .onConflict(['tenant', 'template_line_id', 'service_id']).ignore();
@@ -280,7 +280,7 @@ async function addServiceToLiveContractLine(
     });
   }
 
-  if (contractLine.contract_line_type === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
+  if (contractLine.contract_line_type === 'Bucket' && configurationType === 'Bucket' && !(typeConfig && 'total_minutes' in typeConfig)) {
     return ensureContractLineServiceConfiguration(trx, tenant, contractLineId, serviceId);
   }
 

@@ -28,7 +28,8 @@ export const allowedConfigTypesByLine: Record<
   Fixed: ['Fixed', 'Bucket'],
   Hourly: ['Hourly', 'Bucket'],
   Usage: ['Usage', 'Bucket'],
-  Bucket: ['Bucket'],
+  // Legacy lines can also carry an explicitly authored Fixed configuration.
+  Bucket: ['Bucket', 'Fixed'],
 };
 
 export function resolveContractLineServiceConfigurationType(
