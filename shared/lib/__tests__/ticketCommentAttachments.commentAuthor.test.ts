@@ -130,6 +130,16 @@ describe('dispatchCommentPublication author self-heal', () => {
     expect(payload).toMatchObject({ actorType: 'CONTACT', actorContactId: contactId });
   });
 
+  it('publishes the origin the comment was written with', async () => {
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' };
+    const conn = makeConn({ comments: { ...poisonRow, comment_publication_payload: { ...poisonRow.comment_publication_payload, origin } } });
+    const publish = vi.fn(async (_event: any, _options?: any) => undefined);
+
+    await dispatchCommentPublication(conn, tenant, commentId, publish);
+
+    expect((publish.mock.calls[0][0] as any).payload.origin).toEqual(origin);
+  });
+
   it('keeps an author and actor the producer already recorded', async () => {
     const userId = randomUUID();
     const conn = makeConn({ comments: {

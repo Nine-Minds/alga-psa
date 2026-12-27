@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventSchemas } from '@alga-psa/event-schemas';
+import { buildWorkflowPayload, EventSchemas } from '@alga-psa/event-schemas';
 import type { IProjectTask } from '@alga-psa/types';
 
 const published = vi.hoisted(() => [] as Array<{ eventType: string; payload: any; ctx?: any }>);
@@ -11,7 +11,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({ registerAfterCommit: (_trx: unknown, hook: () => unknown) => { hooks.push(hook); } }));
 
-import { queueTaskChanged, queueTaskCreated, queueTaskDeleted } from '../projectTaskEvents';
+import { queueTaskChanged, queueTaskChecklistChanged, queueTaskCreated, queueTaskDeleted } from '../projectTaskEvents';
 
 const TENANT = '7e8a6f60-7a47-4f20-b2ac-5b77a3b5c9fd';
 const PROJECT = '14f1fbf4-17d6-4bdc-8d4b-0b2a2ff8f26a';
@@ -148,6 +148,26 @@ describe('project task change events', () => {
   });
 });
 
+describe('checklist events', () => {
+  const nothing = { added: [], changed: [], completed: [], removed: [] };
+
+  it('names the items after the commit, in a payload the bus accepts', async () => {
+    const checklist = { ...nothing, changed: [USER_A, USER_B], completed: [USER_B] };
+    queueTaskChecklistChanged(trx, TENANT, { ...base, phase_id: TEAM }, PROJECT, actor, checklist);
+    expect(published).toEqual([]);
+    expect(await commit()).toEqual(['PROJECT_TASK_CHECKLIST_UPDATED']);
+    const [{ eventType, payload, ctx }] = published;
+    expect(payload).toMatchObject({ projectId: PROJECT, taskId: TASK, phaseId: TEAM, updatedByUserId: USER_A, checklist });
+    const event = { id: TASK, eventType, timestamp: ctx.occurredAt, payload: buildWorkflowPayload(payload, ctx) };
+    expect(EventSchemas.PROJECT_TASK_CHECKLIST_UPDATED.safeParse(event).error).toBeUndefined();
+  });
+
+  it('stays quiet when nothing changed', async () => {
+    queueTaskChecklistChanged(trx, TENANT, base, PROJECT, actor, nothing);
+    expect(await commit()).toEqual([]);
+  });
+});
+
 describe('the workflow run behind a change', () => {
   const workflow = {
     workflowRunId: '6f3a1f4e-8a2f-4c53-9d0a-1f5d5e1f2a11',
@@ -162,11 +182,12 @@ describe('the workflow run behind a change', () => {
   function queueEveryEvent(by: typeof actor & { workflow?: typeof workflow }) {
     queueTaskCreated(trx, TENANT, { ...base, assigned_to: USER_B }, PROJECT, by, { status: open, assignment: 'publish' });
     change({ assigned_to: null, project_status_mapping_id: 'done' }, { actor: by, statusAfter: done }, { assigned_to: USER_B });
+    queueTaskChecklistChanged(trx, TENANT, base, PROJECT, by, { added: [TEAM], changed: [], completed: [], removed: [] });
     queueTaskDeleted(trx, TENANT, snapshot, by);
   }
   const everyType = [
     'PROJECT_TASK_CREATED', 'PROJECT_TASK_ASSIGNED', 'PROJECT_TASK_UPDATED', 'PROJECT_TASK_UNASSIGNED',
-    'PROJECT_TASK_STATUS_CHANGED', 'PROJECT_TASK_COMPLETED', 'PROJECT_TASK_DELETED',
+    'PROJECT_TASK_STATUS_CHANGED', 'PROJECT_TASK_COMPLETED', 'PROJECT_TASK_CHECKLIST_UPDATED', 'PROJECT_TASK_DELETED',
   ];
 
   it('is named on every event, so the trigger loop guard can stop a workflow already in the chain', async () => {

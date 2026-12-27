@@ -948,6 +948,88 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     }), expect.any(Object));
   });
 
+  it.each(['create', 'create, lost response', 'edit', 'move', 'denied read'])('keeps the ids of stored checklist items on retry: %s', async path => {
+    const creating = path !== 'edit' && path !== 'move';
+    // Stores a sent checklist like the server does: known ids stay, other rows get a new one.
+    let stored: any[] = creating ? [] : [{ checklist_item_id: 'stored-0', item_name: 'Existing', completed: false, order_number: 1 }];
+    let nextId = 1;
+    const store = (items: any[]) => {
+      stored = items.map(item => ({ ...item, checklist_item_id: stored.some(row => row.checklist_item_id === item.checklist_item_id)
+        ? item.checklist_item_id : `stored-${nextId++}` }));
+    };
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    const discard = vi.fn().mockRejectedValueOnce(new Error('Cleanup response lost')).mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    if (path === 'create, lost response') discard.mockReset().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const savedTask = { ...existingTask, phase_id: path === 'move' ? 'phase-2' : 'phase-1' };
+    descriptionSource = { ...nativeProjectDataSource,
+      tasks: { ...nativeProjectDataSource.tasks, get: vi.fn().mockResolvedValue(savedTask) },
+      descriptionUploads: { upload: vi.fn().mockResolvedValue({ success: true, document: { document_id: 'image', file_id: 'file', mime_type: 'image/png' } }), status, discard },
+    };
+    const commit = (items: any[]) => {
+      store(items);
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return savedTask as any;
+    };
+    vi.mocked(projectTaskActions.addTaskToPhase).mockImplementation(async (_phaseId, _data, items) => {
+      const result = commit(items);
+      if (path === 'create, lost response') throw new Error('Response lost after commit');
+      return result;
+    });
+    vi.mocked(projectTaskActions.updateTaskWithChecklist).mockImplementation(async (_id, data) => commit((data as any).checklist_items));
+    vi.mocked(projectTaskActions.moveTaskToPhase).mockResolvedValue(savedTask as any);
+    vi.mocked(projectTaskActions.getTaskChecklistItems).mockImplementation(async () => stored.map(row => ({ ...row })));
+
+    const onClose = vi.fn();
+    const { container } = renderForm(creating
+      ? { mode: 'create', task: undefined, onClose }
+      : { task: { ...existingTask, checklist_items: stored } as any, onClose,
+          projectTreeData: [{ type: 'project', value: 'project-1', label: 'Project', children: [{ type: 'phase', value: 'phase-2', label: 'Next phase' }] }] });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Task with checklist' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    const names = () => screen.getAllByPlaceholderText('Checklist item') as HTMLTextAreaElement[];
+    // Two rows with the same name can only be told apart by their position. Temporary ids are clock based.
+    const clock = vi.spyOn(Date, 'now');
+    let now = 1_800_000_000_000;
+    clock.mockImplementation(() => now++);
+    for (const name of ['Twin', 'Twin', 'Dropped']) {
+      fireEvent.click(container.querySelector('#add-checklist-item-header')!);
+      fireEvent.change(names().at(-1)!, { target: { value: name } });
+    }
+    clock.mockRestore();
+
+    const save = async () => {
+      if (path !== 'move') return submit(container);
+      fireEvent.click(screen.getByRole('button', { name: 'Select move destination...' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Move$/ }));
+    };
+    const saveButtonReady = () => waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    await save();
+    await waitFor(() => expect(status).toHaveBeenCalled());
+    await waitFor(() => expect(stored).toHaveLength(creating ? 3 : 4));
+    await saveButtonReady();
+    expect(onClose).not.toHaveBeenCalled();
+    const firstIds = stored.map(row => row.checklist_item_id);
+
+    if (path === 'denied read') {
+      vi.mocked(projectTaskActions.getTaskChecklistItems).mockResolvedValueOnce(permissionError('Denied'));
+      await save();
+      await waitFor(() => expect(projectTaskActions.getTaskChecklistItems).toHaveBeenCalledOnce());
+      await saveButtonReady();
+      expect(projectTaskActions.updateTaskWithChecklist).not.toHaveBeenCalled();
+    }
+
+    // Edits made while the form stayed open still belong to the stored items.
+    fireEvent.change(names().at(-2)!, { target: { value: 'Renamed twin' } });
+    const removeButtons = container.querySelectorAll('[id^="remove-checklist-"]');
+    fireEvent.mouseDown(removeButtons[removeButtons.length - 1]);
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(stored.map(row => row.checklist_item_id)).toEqual(firstIds.slice(0, -1));
+    expect(stored.map(row => row.item_name)).toEqual([...(creating ? [] : ['Existing']), 'Twin', 'Renamed twin']);
+  });
+
   it('blocks submission during upload and recovers an ambiguously committed create on retry', async () => {
     let finish!: (value: any) => void;
     const upload = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve; }));
