@@ -8,7 +8,7 @@ import type { CoManagedSharedResource, CoManagedSharedWorkSummary } from '@alga-
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { saveSharedTicketEditAction } from '@/lib/actions/coManagedTicketEditActions';
+import { checkSharedTicketClosureAction, saveSharedTicketEditAction } from '@/lib/actions/coManagedTicketEditActions';
 import { createCoManagedSharedTicketDataSource } from '@/lib/co-managed/sharedTicketDataSource';
 import { conversationAuthorMaps } from '@/lib/co-managed/sharedConversationMapping';
 import type { SharedTicketDetailsResult } from '@/lib/co-managed/sharedTicketDataTypes';
@@ -62,6 +62,7 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
       edit: initialDetails.editor.editableFields.length ? {
         editableFields: initialDetails.editor.editableFields,
         baselines: { ...initialDetails.editor.baselines },
+        checkClosure: (statusId, pending) => checkSharedTicketClosureAction(resource, statusId, pending),
         save: request => saveSharedTicketEditAction(resource, request),
         newOperationId: newCoManagedOperationId,
       } : undefined,

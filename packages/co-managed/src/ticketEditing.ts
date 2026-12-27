@@ -111,9 +111,9 @@ function toNativePatch(patch: CoManagedTicketEditPatch, row: any): CoManagedNati
   return native;
 }
 
-async function ticketRow(context: CoManagedSharedWorkContext) {
+async function ticketRow(context: CoManagedSharedWorkContext, extraColumns: string[] = []) {
   const row = await tenantDb(context.trx, context.resource.tenant).table('tickets').where('ticket_id', context.resource.id)
-    .first('title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'attributes', 'board_id', 'master_ticket_id');
+    .first('title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'attributes', 'board_id', 'master_ticket_id', ...extraColumns);
   if (!row) throw new CoManagedSharedWorkError();
   return row;
 }
@@ -196,6 +196,83 @@ export async function searchCoManagedTicketEditOptions(db: Knex, inputActor: CoM
     }));
 }
 
+function ticketStatusOnBoard(context: CoManagedSharedWorkContext, boardId: string | null, statusId: string) {
+  if (!boardId) return undefined;
+  return tenantDb(context.trx, context.resource.tenant).table('statuses')
+    .where({ status_id: statusId, board_id: boardId, item_type: 'ticket' }).forShare().first('is_closed');
+}
+
+async function normalizeBoardFields(context: CoManagedSharedWorkContext, row: { board_id: string }, patch: CoManagedTicketEditPatch) {
+  const owner = tenantDb(context.trx, context.resource.tenant);
+  if (patch.priority_id) {
+    // The lock stays a SELECT … FOR SHARE on the row; the rule itself is the shared one (R3).
+    if (!await owner.table('priorities').where({ priority_id: patch.priority_id, item_type: 'ticket' }).forShare().first('priority_id')) {
+      throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+    }
+    const priorityProblems = await findBoardFieldProblems(context.trx, context.resource.tenant, {
+      boardId: row.board_id, priorityId: patch.priority_id,
+    });
+    if (priorityProblems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+  }
+  const normalizedPatch = { ...patch };
+  // R2 lives in the shared rules module, which this package can import (the tickets package it
+  // deliberately cannot). The row lock stays: the rule is shared, the read is still SELECT … FOR SHARE.
+  if (patch.category_id) {
+    const categoryId = await translateStandardCategoryForBoard(
+      context.trx, context.resource.tenant, patch.category_id, row.board_id
+    ) ?? patch.category_id;
+    await owner.table('categories').where({ category_id: categoryId }).forShare().first('category_id');
+    normalizedPatch.category_id = categoryId;
+    const problems = await findBoardFieldProblems(context.trx, context.resource.tenant, {
+      boardId: row.board_id, categoryId,
+    });
+    if (problems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+  }
+  return normalizedPatch;
+}
+
+interface TicketClosureFields {
+  ticket_id: string;
+  board_id: string | null;
+  category_id: string | null;
+  subcategory_id: string | null;
+  priority_id: string | null;
+  assigned_to: string | null;
+}
+
+/** Evaluate the pending status edit under the same read/update admission as the writer. */
+export async function checkCoManagedTicketClosure<Result>(db: Knex, inputActor: CoManagedSessionActor, inputResource: CoManagedSharedResource,
+  statusId: string, pending: Pick<CoManagedTicketEditPatch, 'category_id' | 'priority_id'>,
+  evaluate: (context: CoManagedSharedWorkContext, closingTicket: TicketClosureFields | null) => Promise<Result>): Promise<Result> {
+  const actor = snapshotCoManagedSessionActor(inputActor), resource = ticketResource(inputResource);
+  const patch = { ...pending, status_id: statusId };
+  return withCoManagedSharedWork(db, actor, resource, 'update', context =>
+    withCoManagedSharedWork(context.trx, actor, resource, 'read', async readContext => {
+      const row = await ticketRow(context, ['subcategory_id', 'assigned_to']);
+      const allowed = await editableFields(context, readContext, row);
+      if (Object.keys(patch).some(field => !allowed.includes(field as CoManagedTicketEditField))) throw new CoManagedSharedWorkError();
+      if (!isCoManagedUuid(statusId) || Object.values(pending).some(value => value !== null && !isCoManagedUuid(value))) {
+        throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+      }
+      const target = await ticketStatusOnBoard(context, row.board_id, statusId);
+      if (!target) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+      const current = row.status_id && await tenantDb(context.trx, resource.tenant).table('statuses')
+        .where({ status_id: row.status_id }).forShare().first('is_closed');
+      const effective = { ...row, ...toNativePatch(await normalizeBoardFields(context, row, patch), row) };
+      const result = await evaluate(context, target.is_closed && !current?.is_closed ? {
+        ticket_id: resource.id,
+        board_id: row.board_id,
+        category_id: effective.category_id ?? null,
+        subcategory_id: effective.subcategory_id ?? null,
+        priority_id: effective.priority_id ?? null,
+        assigned_to: row.assigned_to ?? null,
+      } : null);
+      await assertCoManagedSessionUnexpired(context.trx, actor);
+      await assertCoManagedOperationalWrite(context.trx, resource.tenant);
+      return result;
+    }));
+}
+
 /** The application supplies the existing canonical mutation engine. The domain
  * retains qualified authority, baseline checking and receipt atomicity; it does
  * not create a shadow ticket or import the tickets package back into its model. */
@@ -219,32 +296,10 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
           return { operationId: request.operationId, appliedAt: normalizeValue(previous.applied_at)! };
         }
         if (Object.entries(request.expected).some(([field, value]) => fieldValue(row, field as CoManagedTicketEditField) !== value)) throw new CoManagedTicketEditError('TICKET_EDIT_CONFLICT');
-        if (request.patch.status_id && !await owner.table('statuses').where({ status_id: request.patch.status_id,
-          board_id: row.board_id, item_type: 'ticket' }).forShare().first('status_id')) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
-        if (request.patch.priority_id) {
-          // The lock stays a SELECT … FOR SHARE on the row; the rule itself is the shared one (R3).
-          if (!await owner.table('priorities').where({ priority_id: request.patch.priority_id, item_type: 'ticket' }).forShare().first('priority_id')) {
-            throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
-          }
-          const priorityProblems = await findBoardFieldProblems(context.trx, resource.tenant, {
-            boardId: row.board_id, priorityId: request.patch.priority_id,
-          });
-          if (priorityProblems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+        if (request.patch.status_id && !await ticketStatusOnBoard(context, row.board_id, request.patch.status_id)) {
+          throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
         }
-        const normalizedPatch = { ...request.patch };
-        // R2 lives in the shared rules module, which this package can import (the tickets package it
-        // deliberately cannot). The row lock stays: the rule is shared, the read is still SELECT … FOR SHARE.
-        if (request.patch.category_id) {
-          const categoryId = await translateStandardCategoryForBoard(
-            context.trx, resource.tenant, request.patch.category_id, row.board_id
-          ) ?? request.patch.category_id;
-          await owner.table('categories').where({ category_id: categoryId }).forShare().first('category_id');
-          normalizedPatch.category_id = categoryId;
-          const problems = await findBoardFieldProblems(context.trx, resource.tenant, {
-            boardId: row.board_id, categoryId,
-          });
-          if (problems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
-        }
+        const normalizedPatch = await normalizeBoardFields(context, row, request.patch);
         const actorReferenceId = await ensureCoManagedActorReference(context);
         const assertWriteAuthority = async (trx: Knex.Transaction) => {
           if (trx !== context.trx) throw new CoManagedSharedWorkError();

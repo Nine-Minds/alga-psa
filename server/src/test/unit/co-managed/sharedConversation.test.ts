@@ -56,6 +56,34 @@ describe('customer-local authors', () => {
     expect(other.actor_reference_id).not.toBe(a.actor_reference_id);
   });
 
+  it.each([
+    ['customer-local', dana],
+    ['stored reference', { ...dana, tenant: 'partner', referenceId: '55550e94-df1a-46b6-bc05-fa6ff2057b12' }],
+  ] as const)('preserves projection and foreign identity isolation for a %s author', (_kind, author) => {
+    const viewer = { tenant: 'msp', userId: 'u-msp' };
+    const collision = author.referenceId;
+    const maps = {
+      userMap: { [collision]: { user_id: collision, first_name: 'Local', last_name: 'User', user_type: 'internal', avatarUrl: null } },
+      contactMap: { [collision]: { contact_id: collision, full_name: 'Local Contact', avatarUrl: null } },
+    };
+    const [visible, organizationHidden, displayHidden, hidden, missing, invalid] = mapConversation([
+      item({ commentId: '1', author }),
+      item({ commentId: '2', author: { ...author, organizationName: null } }),
+      item({ commentId: '3', author: { ...author, displayName: null } }),
+      item({ commentId: '4', author: undefined }),
+      item({ commentId: '5', author: { ...author, referenceId: null } }),
+      item({ commentId: '6', author: { ...author, referenceId: ' ' } }),
+    ], 'tk1', viewer);
+    expect([visible, organizationHidden, displayHidden, hidden, missing, invalid].map(comment => render(comment, maps)))
+      .toEqual(['Dana Reyes (Disposable Enable IT)', 'Dana Reyes', 'Unknown user', 'Unknown user', 'Unknown user', 'Unknown user']);
+    for (const comment of [visible, organizationHidden, displayHidden, hidden, missing, invalid]) {
+      expect(comment.user_id).toBeUndefined();
+      expect(comment.contact_id).toBeUndefined();
+    }
+    expect(render({ ...organizationHidden, user_id: collision }, maps)).toBe('Unknown user');
+    expect(render({ ...organizationHidden, contact_id: collision }, maps)).toBe('Unknown user');
+  });
+
   it('leaves the same-tenant viewer\'s rendering unchanged', () => {
     const [own] = mapConversation([item({ author: { ...dana, id: 'u-dana', referenceId: null } })], 'tk1', { tenant: 't1', userId: 'u-dana' });
     expect(own).toMatchObject({ user_id: 'u-dana' });

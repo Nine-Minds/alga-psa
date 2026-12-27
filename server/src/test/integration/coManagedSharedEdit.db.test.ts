@@ -53,6 +53,7 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
   let ticketId: string;
   let openStatus: string;
   let progressStatus: string;
+  let closedStatus: string;
   let admin: CoManagedSessionActor;
   let tech: CoManagedSessionActor;
 
@@ -91,10 +92,11 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     relationshipId = randomUUID();
     const board = randomUUID();
     await db('boards').insert({ tenant: customer, board_id: board, board_name: 'Scoped' });
-    openStatus = randomUUID(); progressStatus = randomUUID();
+    openStatus = randomUUID(); progressStatus = randomUUID(); closedStatus = randomUUID();
     await db('statuses').insert([
       { tenant: customer, status_id: openStatus, name: 'Open', status_type: 'ticket', item_type: 'ticket', board_id: board, order_number: 1, is_closed: false },
       { tenant: customer, status_id: progressStatus, name: 'In progress', status_type: 'ticket', item_type: 'ticket', board_id: board, order_number: 2, is_closed: false },
+      { tenant: customer, status_id: closedStatus, name: 'Closed', status_type: 'ticket', item_type: 'ticket', board_id: board, order_number: 3, is_closed: true },
     ]);
     const priority = randomUUID();
     await db('priorities').insert({ tenant: customer, priority_id: priority, priority_name: 'Normal', order_number: 1 });
@@ -160,14 +162,29 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(mspScreen.canEscalate).toBe(false);
   });
 
-  it('a shared MSP edit persists with a qualified audit row on the migrated schema', async () => {
+  async function sharedSaveSource(target = resource()) {
     holder.actor = tech;
     holder.user = { user_id: tech.userId, tenant: msp, user_type: 'internal', roles: [] };
-    const { saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
-    const result = await (saveSharedTicketEditAction as any)(resource(), {
-      operationId: randomUUID(), expected: { status_id: openStatus }, patch: { status_id: progressStatus },
+    const { checkSharedTicketClosureAction, saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
+    const { createCoManagedSharedTicketDataSource } = await import('@/lib/co-managed/sharedTicketDataSource');
+    const editor = await getCoManagedTicketEditor(db, tech, resource());
+    return createCoManagedSharedTicketDataSource({ ...(await screen(tech)).summary, resource: target }, '/back', {
+      edit: {
+        editableFields: editor.editableFields,
+        baselines: editor.values,
+        checkClosure: (statusId, pending) => checkSharedTicketClosureAction(target, statusId, pending),
+        save: request => saveSharedTicketEditAction(target, request),
+        newOperationId: randomUUID,
+      },
     });
-    expect(result).toMatchObject({ ok: true });
+  }
+
+  it('a shared open-to-open batch passes preflight and persists with a qualified audit row', async () => {
+    const source = await sharedSaveSource();
+    expect(await source.closeRules.checkTicketClosure(ticketId, progressStatus)).toEqual({
+      wouldClose: false, allowed: true, failures: [], canOverride: false,
+    });
+    expect(await source.ticket.updateTicketWithCache(ticketId, { status_id: progressStatus })).toBe('success');
     const ticket = await db('tickets').where({ tenant: customer, ticket_id: ticketId }).first('status_id');
     expect(ticket.status_id).toBe(progressStatus);
     const audit = await db('ticket_audit_logs').where({ tenant: customer, ticket_id: ticketId }).whereNotNull('actor_reference_id').first();
@@ -176,6 +193,46 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(audit.actor_organization_name).toBeTruthy();
     const reference = await db('collaboration_actor_references').where({ tenant: customer, actor_reference_id: audit.actor_reference_id }).first();
     expect(reference).toMatchObject({ actor_tenant: msp, actor_user_id: tech.userId });
+  });
+
+  it('enforces customer close rules and evaluates pending classification before the native write', async () => {
+    const ticket = db('tickets').where({ tenant: customer, ticket_id: ticketId });
+    const { board_id } = await ticket.clone().first('board_id');
+    const category = randomUUID();
+    await db('categories').insert({ tenant: customer, category_id: category, category_name: 'Hardware', board_id, created_by: admin.userId });
+    await db('board_close_rules').insert({ tenant: customer, board_id, required_fields: JSON.stringify(['category_id']) });
+    const source = await sharedSaveSource();
+    expect(await source.closeRules.checkTicketClosure(ticketId, closedStatus)).toMatchObject({
+      wouldClose: true, allowed: false, canOverride: false,
+    });
+    await expect(source.ticket.updateTicketWithCache(ticketId, { status_id: closedStatus }, { overrideCloseRules: true }))
+      .rejects.toMatchObject({ code: 'closeRules' });
+    expect(await ticket.clone().first('status_id', 'is_closed')).toEqual({ status_id: progressStatus, is_closed: false });
+
+    const changes = { status_id: closedStatus, category_id: category };
+    expect(await source.closeRules.checkTicketClosure(ticketId, closedStatus, { category_id: category })).toEqual({
+      wouldClose: true, allowed: true, failures: [], canOverride: false,
+    });
+    expect(await source.ticket.updateTicketWithCache(ticketId, changes)).toBe('success');
+    expect(await ticket.clone().first('status_id', 'is_closed', 'category_id', 'closed_at')).toMatchObject({
+      status_id: closedStatus, is_closed: true, category_id: category, closed_at: expect.any(Date),
+    });
+  });
+
+  it('consistently conceals missing, out-of-board, and unauthorized preflight resources', async () => {
+    const source = await sharedSaveSource();
+    const wrongBoard = randomUUID(), wrongStatus = randomUUID();
+    await db('boards').insert({ tenant: customer, board_id: wrongBoard, board_name: 'Other board' });
+    await db('statuses').insert({ tenant: customer, status_id: wrongStatus, name: 'Other status', status_type: 'ticket', item_type: 'ticket', board_id: wrongBoard, order_number: 1, is_closed: false });
+    const denied = await source.closeRules.checkTicketClosure(ticketId, 'invalid');
+    expect(denied).toMatchObject({ wouldClose: true, allowed: false, canOverride: false });
+    expect(await source.closeRules.checkTicketClosure(ticketId, wrongStatus)).toEqual(denied);
+    expect(await source.closeRules.checkTicketClosure(ticketId, randomUUID())).toEqual(denied);
+    expect(await source.closeRules.checkTicketClosure(ticketId, openStatus, { assigned_to: tech.userId })).toEqual(denied);
+    expect(await source.closeRules.checkTicketClosure(randomUUID(), progressStatus)).toEqual(denied);
+    for (const target of [{ ...resource(), id: randomUUID() }, { ...resource(), relationshipId: randomUUID() }]) {
+      expect(await (await sharedSaveSource(target)).closeRules.checkTicketClosure(target.id, progressStatus)).toEqual(denied);
+    }
   });
 
   it('T008 and T009 keep action redactions distinct and enforce their intersection for ticket edits', async () => {
@@ -212,6 +269,9 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
       holder.actor = tech;
       holder.user = { user_id: tech.userId, tenant: msp, user_type: 'internal', roles: [] };
       const { saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
+      const source = await sharedSaveSource();
+      await expect(source.ticket.updateTicketWithCache(ticketId, { status_id: progressStatus, title: 'Forbidden title' }))
+        .rejects.toMatchObject({ code: 'forbidden' });
       const denied = await saveSharedTicketEditAction(resource(), {
         operationId: randomUUID(), expected: { title: 'Printer down' }, patch: { title: 'Forbidden title' },
       });

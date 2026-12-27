@@ -94,6 +94,8 @@ export type SharedTicketEditOutcome = { ok: true } | { ok: false; code: string }
 export interface CoManagedSharedTicketEdit {
   editableFields: readonly CoManagedTicketEditField[];
   baselines: CoManagedTicketEditPatch;
+  checkClosure(targetStatusId: string, pendingChanges?: Record<string, unknown> | null):
+    Promise<Awaited<ReturnType<TicketDataSource['closeRules']['checkTicketClosure']>> | null>;
   save(request: CoManagedTicketEditRequest): Promise<SharedTicketEditOutcome>;
   newOperationId(): string;
   /** Called after a committed save so the screen's baselines follow the saved values. */
@@ -217,6 +219,17 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
       getContactsByClient: none, getClientById: nothing, getClientLocations: none, getClientBillingProfiles: none }),
     resources: group('resources', { getTicketResources: none, getTeamById: nothing, getTeams: none }),
     options: group('options', { getTicketStatuses: none, getAllPriorities: none, getTicketCategories: none, getTicketCategoriesByBoard: none }),
+    closeRules: {
+      checkTicketClosure: async (id: string, targetStatusId: string, pendingChanges?: Record<string, unknown> | null) => {
+        const result = id === record.ticket_id && edit?.editableFields.includes('status_id')
+          ? await edit.checkClosure(targetStatusId, pendingChanges) : null;
+        return result ?? {
+          wouldClose: true, allowed: false, canOverride: false,
+          failures: [{ rule: 'required_fields', message: 'The shared ticket status cannot be changed.' }],
+        };
+      },
+      getTicketAutoCloseState: nothing,
+    },
     bundles: group('bundles'),
     checklist: group('checklist', { getTicketChecklistItems: none, getChecklistTemplates: none }),
     externalLinks: group('externalLinks', { getTicketExternalLinks: none, listExternalSystems: none }),

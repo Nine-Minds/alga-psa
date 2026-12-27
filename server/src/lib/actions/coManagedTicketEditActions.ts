@@ -4,11 +4,12 @@ import { withAuth } from '@alga-psa/auth';
 import { requireCapabilityForAction } from '@alga-psa/core/capability/server';
 import { createTenantKnex } from '@alga-psa/db';
 import { CoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
-import { getCoManagedTicketEditor, searchCoManagedTicketEditOptions, editCoManagedTicket,
+import { getCoManagedTicketEditor, searchCoManagedTicketEditOptions, editCoManagedTicket, checkCoManagedTicketClosure,
   CoManagedTicketEditError, CoManagedSharedWorkError, type CoManagedSharedResource, type CoManagedTicketEditRequest,
   type CoManagedTicketEditReceipt } from '@alga-psa/co-managed';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import { TicketCloseValidationError } from '@alga-psa/tickets/lib/validateTicketClosure';
+import type { TicketClosureCheckResult } from '@alga-psa/tickets/actions/close-rules/closeRuleActions';
+import { evaluateTicketCloseRules, pickCloseRulePendingFields, TicketCloseValidationError } from '@alga-psa/tickets/lib/validateTicketClosure';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 
 export const getSharedTicketEditorAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource) => {
@@ -22,6 +23,32 @@ export const searchSharedTicketEditOptionsAction = withAuth(async (user, { tenan
   await requireCapabilityForAction('co-managed', tenant, 'serves');
   const actor = await coManagedBrowserActor(user, tenant), { knex } = await createTenantKnex(tenant);
   return searchCoManagedTicketEditOptions(knex, actor, resource, input);
+});
+
+export const checkSharedTicketClosureAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource,
+  statusId: string, pendingChanges?: Record<string, unknown> | null): Promise<TicketClosureCheckResult | null> => {
+  await requireCapabilityForAction('co-managed', tenant, 'admits');
+  try {
+    const actor = await coManagedBrowserActor(user, tenant), { knex } = await createTenantKnex(tenant);
+    const pending = pickCloseRulePendingFields(pendingChanges);
+    if ('assigned_to' in pending || pending.subcategory_id != null) return null;
+    const { subcategory_id: _subcategory, ...classification } = pending;
+    return await checkCoManagedTicketClosure(knex, actor, resource, statusId, classification, async (context, closingTicket) => {
+      if (!closingTicket) return { wouldClose: false, allowed: true, failures: [], canOverride: false };
+      const failures = await evaluateTicketCloseRules(context.trx, context.resource.tenant, closingTicket);
+      // Match the shared writer's opaque closeRules result. Gate details can reveal
+      // redacted customer fields or activity. Shared edits do not carry override options.
+      return {
+        wouldClose: true,
+        allowed: failures.length === 0,
+        failures: failures.length ? [{ rule: 'required_fields', message: 'The ticket does not meet its board’s close rules.' }] : [],
+        canOverride: false,
+      };
+    });
+  } catch (error) {
+    if (error instanceof CoManagedSharedWorkError || error instanceof CoManagedLifecycleError || error instanceof CoManagedTicketEditError) return null;
+    throw error;
+  }
 });
 
 export type SharedTicketEditResult = { ok: true; receipt: CoManagedTicketEditReceipt } |
