@@ -2848,6 +2848,7 @@
       "productUnitPrice": "Preço unitário",
       "proration": "rateio proporcional",
       "rateOverriddenByLine": "Tarifa substituída pelo preço recorrente da linha",
+      "rateVariesByServicePeriod": "Varia conforme o período de serviço",
       "recurringLinePrice": "Preço recorrente da linha",
       "removeAdjustment": "Remover ajuste",
       "removeDiscount": "Remover desconto",

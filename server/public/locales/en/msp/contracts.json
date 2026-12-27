@@ -2849,6 +2849,7 @@
       "overageRate": "Overage rate",
       "serviceBaseRate": "Service base rate",
       "rateOverriddenByLine": "Rate replaced by recurring line price",
+      "rateVariesByServicePeriod": "Varies by service period",
       "fromServiceRates": "From service rates",
       "proration": "proration",
       "removeAdjustment": "Remove adjustment",

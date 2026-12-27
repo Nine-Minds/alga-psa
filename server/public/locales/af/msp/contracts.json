@@ -2849,6 +2849,7 @@
       "overageRate": "Oorskrydingstarief",
       "serviceBaseRate": "Basistarief vir diens",
       "rateOverriddenByLine": "Tarief deur herhalende reëlprys vervang",
+      "rateVariesByServicePeriod": "Wissel per diensperiode",
       "fromServiceRates": "Volgens dienstariewe",
       "proration": "proporsionele berekening",
       "removeAdjustment": "Verwyder aanpassing",

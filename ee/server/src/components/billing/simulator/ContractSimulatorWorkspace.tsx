@@ -1,5 +1,8 @@
 "use client";
 
+import { assignLineServiceTimings, buildInvoicePeriods } from "../../../lib/billing/simulator/hypotheticalPeriods";
+import { lineOwnedBucketPoolForService, lineOwnedBucketPools } from "../../../lib/billing/simulator/scenarioPoolCoverage";
+import { hasDatedScenarioServicePricing, setScenarioFixedRate } from "../../../lib/billing/simulator/scenarioServicePricing";
 import { setHourlyCustomRate, setUsageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
 import React, {
   useCallback,
@@ -285,12 +288,16 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         if (configuration.configuration_type === "Hourly") {
           setHourlyCustomRate(service, cents);
         } else if (configuration.configuration_type === "Fixed") {
-          configuration.base_rate = cents;
-          delete configuration.unit_pricing;
+          setScenarioFixedRate(configuration, cents);
         } else if (configuration.configuration_type === "Usage") {
           setUsageCustomRate(service, cents);
         } else if (configuration.configuration_type === "Bucket") {
-          configuration.overage_rate = cents ?? 0;
+          if (lineOwnedBucketPools(line) === undefined) {
+            configuration.overage_rate = cents ?? 0;
+          } else {
+            const pool = lineOwnedBucketPoolForService(line, service);
+            if (pool) pool.overage_rate = cents ?? 0;
+          }
         }
       });
     },
@@ -582,6 +589,35 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     });
   }, [horizonCount, projectionStale, prefillPeriodLabels, result, t]);
 
+  const ratePeriodStarts = useMemo(() => {
+    const startsByLine = new Map<string, string[]>();
+    if (!working || readOnlyScenario) return startsByLine;
+    const datedLines = working.lines.filter((line) => line.services.some(hasDatedScenarioServicePricing));
+    if (datedLines.length === 0) return startsByLine;
+
+    const horizon = { ...working.horizon, period_count: horizonCount };
+    const invoicePeriods = buildInvoicePeriods(horizon, working.invoice_schedule);
+    for (const line of datedLines) {
+      const stream = assignLineServiceTimings({
+        line,
+        horizon,
+        invoiceSchedule: working.invoice_schedule,
+        contractStartDate: working.contract_start_date,
+        contractEndDate: working.contract_end_date,
+        scenarioId: working.scenario_id,
+        invoicePeriods,
+      }).find(({ stream }) => stream === "line");
+      const due = (stream?.assignments ?? []).filter(({ timing }) => timing !== null);
+      const selectedIndex = selectedPeriodIndex !== null && selectedPeriodIndex < horizonCount
+        ? selectedPeriodIndex
+        : due[0]?.periodIndex;
+      startsByLine.set(line.key, due.flatMap(({ periodIndex, timing }) =>
+        periodIndex === selectedIndex && timing ? [timing.servicePeriodStart] : [],
+      ));
+    }
+    return startsByLine;
+  }, [working, readOnlyScenario, horizonCount, selectedPeriodIndex]);
+
   const horizonOptions = useMemo(
     () =>
       Array.from(new Set([...HORIZON_OPTIONS, horizonCount]))
@@ -701,6 +737,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               adjustments={working.adjustments ?? []}
               currencyCode={working.currency_code}
               clientBillingCycle={working.invoice_schedule?.billing_cycle ?? null}
+              ratePeriodStarts={ratePeriodStarts}
               modifiedLineKeys={modifiedLineKeys}
               hasModifications={hasModifications}
               focusedLineKey={focusedLineKey}

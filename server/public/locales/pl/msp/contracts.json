@@ -2862,6 +2862,7 @@
       "productUnitPrice": "Cena jednostkowa",
       "proration": "rozliczenie proporcjonalne",
       "rateOverriddenByLine": "Stawka zastąpiona cykliczną ceną linii",
+      "rateVariesByServicePeriod": "Zależy od okresu świadczenia usługi",
       "recurringLinePrice": "Cykliczna cena linii",
       "removeAdjustment": "Usuń korektę",
       "removeDiscount": "Usuń rabat",

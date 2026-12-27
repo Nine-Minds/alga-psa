@@ -25,9 +25,6 @@ import type {
   IBucketCharge,
   IHourBlockCharge,
   IPrepaidBlockCharge,
-  IRecurringActivityWindow,
-  IRecurringServicePeriod,
-  IRecurringServicePeriodRecord,
   ISO8601String,
   ITimeBasedCharge,
   ScenarioBucketConfig,
@@ -39,18 +36,12 @@ import type {
   SimulatedPeriodMarker,
   SimulationDiagnostic,
 } from "@alga-psa/types";
-import { RECURRING_RANGE_SEMANTICS } from "@alga-psa/types";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { formatCurrencyFromMinorUnits } from "@alga-psa/core/formatters";
 import { tenantDb } from "@alga-psa/db";
 import {
-  calculateServicePeriodCoverage,
-  intersectActivityWindow,
-} from "@alga-psa/shared/billingClients/recurringTiming";
-import {
-  assignServicePeriodsToInvoicePeriods,
+  assignLineServiceTimings,
   buildInvoicePeriods,
-  generateLineServicePeriods,
   isSupportedBillingFrequency,
   normalizeBillingCycle,
   normalizeClientBillingCycle,
@@ -84,7 +75,6 @@ import {
   type ResolvedContractLineFacts,
   type ResolvedContractBillingChargeFacts,
   type UnpricedContractBillingObligation,
-  type ResolvedBillingTiming,
   type ResolvedChargeTaxPolicy,
   calculateContractBucketPeriodState,
 } from "@alga-psa/billing/lib/billing/domain";
@@ -221,15 +211,6 @@ export async function loadSimulationCalculationInput(
   const contractEndDate = scenario.contract_end_date
     ? toISODate(toPlainDate(scenario.contract_end_date))
     : null;
-  const activityWindow: IRecurringActivityWindow = {
-    // Contract end dates are inclusive; the activity window uses [start, end).
-    start: contractStartDate ?? undefined,
-    end: contractEndDate
-      ? toISODate(toPlainDate(contractEndDate).add({ days: 1 }))
-      : undefined,
-    semantics: RECURRING_RANGE_SEMANTICS,
-  };
-
   for (const line of scenario.lines) {
     simulateLineDiagnostics(line, diagnostics, currencyCode);
 
@@ -245,12 +226,14 @@ export async function loadSimulationCalculationInput(
       contractEndDate,
     );
 
-    const streamPeriods = generateLineServicePeriods({
+    const streamPeriods = assignLineServiceTimings({
       line,
       horizon: scenario.horizon,
       invoiceSchedule: scenario.invoice_schedule,
       contractStartDate: scenario.contract_start_date,
+      contractEndDate: scenario.contract_end_date,
       scenarioId: scenario.scenario_id,
+      invoicePeriods,
     });
 
     // Per invoice window, the line's due timing per stream. A window normally
@@ -259,14 +242,10 @@ export async function loadSimulationCalculationInput(
     // projection has always priced each period).
     const roundsByWindow = new Map<number, StreamTimings[]>();
     let assignedPeriods = 0;
-    for (const { stream, records } of streamPeriods) {
+    for (const { stream, assignments } of streamPeriods) {
       const countByWindow = new Map<number, number>();
-      for (const { periodIndex, record } of assignServicePeriodsToInvoicePeriods(
-        records,
-        invoicePeriods,
-      )) {
+      for (const { periodIndex, timing } of assignments) {
         assignedPeriods += 1;
-        const timing = buildChargeTiming(record, activityWindow);
         if (!timing) {
           // Service period falls entirely outside the contract's active window;
           // production settlement drops it the same way.
@@ -427,59 +406,6 @@ function simulateLineDiagnostics(
       message: `${service.service_name} has no ${currencyCode} ${chargeType} price. Add a catalog or service rate to include it.`,
     });
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* Timing                                                             */
-/* ------------------------------------------------------------------ */
-
-/**
- * Builds the ChargeComputeTiming for one hypothetical service period,
- * mirroring how the engine derives ResolvedRecurringChargeTiming from a
- * settled service period (billingEngine.buildRecurringChargeTimingSelection /
- * buildRecurringTimingSelectionsFromPersistedRecords): the covered period
- * (service period ∩ contract activity window) supplies both the half-open
- * exclusive range and the inclusive start/end (end = day before the exclusive
- * boundary); coverageRatio is coveredDays / totalDays.
- */
-function buildChargeTiming(
-  record: IRecurringServicePeriodRecord,
-  activityWindow: IRecurringActivityWindow,
-): ResolvedBillingTiming | null {
-  const servicePeriod: IRecurringServicePeriod = {
-    kind: "service_period",
-    cadenceOwner: record.cadenceOwner,
-    duePosition: record.duePosition,
-    sourceObligation: record.sourceObligation,
-    start: record.servicePeriod.start,
-    end: record.servicePeriod.end,
-    semantics: RECURRING_RANGE_SEMANTICS,
-  };
-
-  const covered = intersectActivityWindow(servicePeriod, activityWindow);
-  if (!covered) {
-    return null;
-  }
-
-  const coverage = calculateServicePeriodCoverage(servicePeriod, covered);
-  if (coverage.coveredDays <= 0) {
-    return null;
-  }
-
-  return {
-    duePosition: record.duePosition,
-    servicePeriodStart: toISODate(toPlainDate(coverage.coveredPeriod.start)),
-    servicePeriodEnd: toISODate(
-      toPlainDate(coverage.coveredPeriod.end).subtract({ days: 1 }),
-    ),
-    servicePeriodStartExclusive: toISODate(
-      toPlainDate(coverage.coveredPeriod.start),
-    ),
-    servicePeriodEndExclusive: toISODate(
-      toPlainDate(coverage.coveredPeriod.end),
-    ),
-    coverageRatio: coverage.coverageRatio,
-  };
 }
 
 /* ------------------------------------------------------------------ */

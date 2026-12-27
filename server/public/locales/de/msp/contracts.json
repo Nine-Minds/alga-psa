@@ -2848,6 +2848,7 @@
       "productUnitPrice": "Stückpreis",
       "proration": "anteilige Berechnung",
       "rateOverriddenByLine": "Preis durch wiederkehrenden Linienpreis ersetzt",
+      "rateVariesByServicePeriod": "Je Leistungszeitraum unterschiedlich",
       "recurringLinePrice": "Wiederkehrender Linienpreis",
       "removeAdjustment": "Korrektur entfernen",
       "removeDiscount": "Rabatt entfernen",

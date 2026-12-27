@@ -2849,6 +2849,7 @@
       "overageRate": "Överförbrukningstaxa",
       "serviceBaseRate": "Tjänstens grundavgift",
       "rateOverriddenByLine": "Taxan ersätts av det återkommande radpriset",
+      "rateVariesByServicePeriod": "Varierar per tjänsteperiod",
       "fromServiceRates": "Från tjänstetaxor",
       "proration": "proportionell justering",
       "removeAdjustment": "Ta bort justering",

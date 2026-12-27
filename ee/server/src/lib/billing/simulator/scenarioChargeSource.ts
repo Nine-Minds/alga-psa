@@ -62,6 +62,8 @@ import {
   resolveAssumedQuantity,
   syntheticConfigId,
 } from "./syntheticActivity";
+import { resolveScenarioFixedUnitPricing, resolveScenarioUsagePricing } from "./scenarioServicePricing";
+import { configuredScenarioServiceIds, lineOwnedBucketPools, scenarioPoolDefinition } from "./scenarioPoolCoverage";
 import { simulationRefusal } from "./simulationRefusal";
 import type { PrepaidBlockLedger } from "./prepaidBlockLedger";
 
@@ -150,7 +152,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     for (const pool of line.pools ?? []) specs.set(pool.pool_id, pool);
     // A legacy Bucket snapshot can declare its complete pool inventory,
     // including an empty inventory. Older template terms still need a pool.
-    if (line.contract_line_type === "Bucket" && line.pools !== undefined) {
+    if (lineOwnedBucketPools(line) !== undefined) {
       this.poolSpecs = specs;
       return specs;
     }
@@ -169,22 +171,11 @@ export class ScenarioChargeSource implements ContractChargeSource {
   }
 
   async pools(): Promise<PoolDefinition[]> {
-    return Array.from(this.specs().values()).map((spec) => ({
-      poolId: spec.pool_id,
-      contractLineId: this.input.line.key,
-      coversAllServices: spec.covers_all_services,
-      memberServiceIds: spec.members.map((member) => member.service_id),
-    }));
+    return Array.from(this.specs().values(), (pool) => scenarioPoolDefinition(this.input.line.key, pool));
   }
 
   async configuredServiceIds(): Promise<string[]> {
-    return Array.from(
-      new Set(
-        this.input.line.services
-          .filter((service) => !isProductService(service) && !service.usage_membership_fallback && !service.bucket_membership_only)
-          .map((service) => service.service_id),
-      ),
-    );
+    return Array.from(configuredScenarioServiceIds(this.input.line));
   }
 
   async configuredServices(): Promise<ConfiguredService[] | null> {
@@ -534,14 +525,8 @@ export class ScenarioChargeSource implements ContractChargeSource {
           `Service ${service.service_id} passed to fixed simulation is not Fixed`,
         );
       }
-      const unitPricing = config.unit_pricing;
-      const revision = unitPricing?.revisions.find((row) => row.effective_date <= timing.servicePeriodStart);
-      const catalogPricing = unitPricing && unitPricing.currency_code === currencyCode
-        ? unitPricing : undefined;
-      const catalogPrice = catalogPricing?.catalog_prices.find((row) => row.effective_date <= timing.servicePeriodStart);
-      const inheritedRate = catalogPrice ? catalogPrice.rate : catalogPricing?.legacy_catalog_rate ?? null;
-      const revisionRate = revision?.price_policy === "catalog" ? inheritedRate : revision?.rate;
-      if (revision && revision.quantity > 0 && revisionRate == null) {
+      const unitPricing = resolveScenarioFixedUnitPricing(config, currencyCode, timing.servicePeriodStart);
+      if (unitPricing && unitPricing.quantity > 0 && unitPricing.rate == null) {
         throw simulationRefusal(
           "CONTRACT_SIMULATION_SCENARIO_INVALID",
           `"${service.service_name}" has no ${currencyCode} unit price on ${timing.servicePeriodStart}.`,
@@ -551,16 +536,16 @@ export class ScenarioChargeSource implements ContractChargeSource {
       return {
         service_id: service.service_id,
         service_name: service.service_name,
-        default_rate: revision ? null : service.default_rate,
+        default_rate: unitPricing ? null : service.default_rate,
         tax_rate_id: service.tax_rate_id,
         config_id: syntheticConfigId(line.key, service.service_id),
         // Per-unit members keep their raw quantity (0 is an explicit zero);
         // every other fixed member keeps the >= 1 clamped quantity.
         configuration_quantity: isUnit(service)
-          ? (revision?.quantity ?? service.configuration_quantity ?? service.quantity)
+          ? (unitPricing?.quantity ?? service.configuration_quantity ?? service.quantity)
           : service.quantity,
-        service_base_rate: revision ? revisionRate ?? null : config.base_rate,
-        base_rate_basis: revision ? ("per_unit" as const) : config.base_rate_basis ?? null,
+        service_base_rate: unitPricing ? unitPricing.rate : config.base_rate,
+        base_rate_basis: unitPricing ? ("per_unit" as const) : config.base_rate_basis ?? null,
         pricing_basis: isUnit(service) ? ("unit" as const) : null,
       };
     });
@@ -749,19 +734,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       .filter((service) => service.configuration.configuration_type === "Usage" &&
         (!service.usage_membership_fallback || fallbackEligible.has(service.service_id)) &&
         billsOrdinaryUsage(!service.usage_membership_fallback, pooled.has(service.service_id)))
-      .map((service) => {
-        const config = service.configuration;
-        if (config.configuration_type !== "Usage") return service;
-        const revision = config.pricing_revisions?.find((row) => row.effective_date <= timing.servicePeriodStart);
-        return {
-          ...service,
-          default_rate: service.usage_catalog_prices
-            ? service.usage_catalog_prices.find((price) => price.effective_date <= timing.servicePeriodStart)?.rate ?? null
-            : service.default_rate,
-          custom_rate: revision?.custom_rate === undefined ? service.custom_rate : revision.custom_rate,
-          configuration: revision ? { ...config, ...revision.terms } : config,
-        };
-      });
+      .map((service) => resolveScenarioUsagePricing(service, timing.servicePeriodStart));
     const usageRecords = [] as Array<ReturnType<typeof buildSyntheticUsageRecord>>;
 
     for (const service of usageServices) {

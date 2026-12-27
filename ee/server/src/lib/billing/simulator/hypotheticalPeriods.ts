@@ -17,18 +17,25 @@
 
 import type {
   IPersistedRecurringObligationRef,
+  IRecurringActivityWindow,
+  IRecurringServicePeriod,
   IRecurringServicePeriodRecord,
   ISO8601String,
   ScenarioBillingSchedule,
   ScenarioLine,
   SimulationHorizon,
 } from '@alga-psa/types';
-import { assertSimulationPeriodCountWithinBounds } from '@alga-psa/types';
+import { assertSimulationPeriodCountWithinBounds, RECURRING_RANGE_SEMANTICS } from '@alga-psa/types';
+import type { ResolvedBillingTiming } from '@alga-psa/billing/lib/billing/domain';
 import { toISODate, toPlainDate } from '@alga-psa/core';
 import { generateClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/clientCadenceServicePeriods';
 import { materializeClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@alga-psa/shared/billingClients/materializeContractCadenceServicePeriods';
-import { resolveCadenceOwner } from '@alga-psa/shared/billingClients/recurringTiming';
+import {
+  calculateServicePeriodCoverage,
+  intersectActivityWindow,
+  resolveCadenceOwner,
+} from '@alga-psa/shared/billingClients/recurringTiming';
 import {
   contractLineRecurringStreams,
   type RecurringChargeStream,
@@ -255,6 +262,7 @@ export interface LineStreamServicePeriods {
  */
 export function generateLineServicePeriods(
   input: GenerateLineServicePeriodsInput,
+  invoicePeriods = buildInvoicePeriods(input.horizon, input.invoiceSchedule),
 ): LineStreamServicePeriods[] {
   const {
     line,
@@ -276,7 +284,6 @@ export function generateLineServicePeriods(
 
   // Cover the whole invoice timeline plus one extra line-cadence period so
   // boundary periods (arrears due at the horizon edge) are always generated.
-  const invoicePeriods = buildInvoicePeriods(horizon, invoiceSchedule);
   const finalInvoiceEnd = invoicePeriods.at(-1)?.endDateExclusive ?? toISODate(toPlainDate(horizon.start_date));
   const invoiceHorizonDays = toPlainDate(horizon.start_date).until(
     toPlainDate(finalInvoiceEnd),
@@ -383,4 +390,74 @@ export function assignServicePeriodsToInvoicePeriods(
   }
 
   return assignments;
+}
+
+/** Resolve invoice assignments and covered service dates for calculation and rate display. */
+export function assignLineServiceTimings(input: GenerateLineServicePeriodsInput & {
+  contractEndDate: ISO8601String | null;
+  invoicePeriods: SimulatedInvoicePeriodWindow[];
+}) {
+  const activityWindow: IRecurringActivityWindow = {
+    start: input.contractStartDate ? toISODate(toPlainDate(input.contractStartDate)) : undefined,
+    // Contract end dates are inclusive.
+    end: input.contractEndDate
+      ? toISODate(toPlainDate(input.contractEndDate).add({ days: 1 }))
+      : undefined,
+    semantics: RECURRING_RANGE_SEMANTICS,
+  };
+  return generateLineServicePeriods(input, input.invoicePeriods).map(({ stream, records }) => ({
+    stream,
+    assignments: assignServicePeriodsToInvoicePeriods(records, input.invoicePeriods).map(
+      ({ periodIndex, record }) => ({ periodIndex, timing: buildChargeTiming(record, activityWindow) }),
+    ),
+  }));
+}
+
+/**
+ * Builds the ChargeComputeTiming for one hypothetical service period,
+ * mirroring how the engine derives ResolvedRecurringChargeTiming from a
+ * settled service period (billingEngine.buildRecurringChargeTimingSelection /
+ * buildRecurringTimingSelectionsFromPersistedRecords): the covered period
+ * (service period ∩ contract activity window) supplies both the half-open
+ * exclusive range and the inclusive start/end (end = day before the exclusive
+ * boundary); coverageRatio is coveredDays / totalDays.
+ */
+function buildChargeTiming(
+  record: IRecurringServicePeriodRecord,
+  activityWindow: IRecurringActivityWindow,
+): ResolvedBillingTiming | null {
+  const servicePeriod: IRecurringServicePeriod = {
+    kind: "service_period",
+    cadenceOwner: record.cadenceOwner,
+    duePosition: record.duePosition,
+    sourceObligation: record.sourceObligation,
+    start: record.servicePeriod.start,
+    end: record.servicePeriod.end,
+    semantics: RECURRING_RANGE_SEMANTICS,
+  };
+
+  const covered = intersectActivityWindow(servicePeriod, activityWindow);
+  if (!covered) {
+    return null;
+  }
+
+  const coverage = calculateServicePeriodCoverage(servicePeriod, covered);
+  if (coverage.coveredDays <= 0) {
+    return null;
+  }
+
+  return {
+    duePosition: record.duePosition,
+    servicePeriodStart: toISODate(toPlainDate(coverage.coveredPeriod.start)),
+    servicePeriodEnd: toISODate(
+      toPlainDate(coverage.coveredPeriod.end).subtract({ days: 1 }),
+    ),
+    servicePeriodStartExclusive: toISODate(
+      toPlainDate(coverage.coveredPeriod.start),
+    ),
+    servicePeriodEndExclusive: toISODate(
+      toPlainDate(coverage.coveredPeriod.end),
+    ),
+    coverageRatio: coverage.coverageRatio,
+  };
 }

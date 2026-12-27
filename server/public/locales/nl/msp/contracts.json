@@ -2848,6 +2848,7 @@
       "productUnitPrice": "Stukprijs",
       "proration": "verrekening naar rato",
       "rateOverriddenByLine": "Tarief vervangen door de terugkerende lijnprijs",
+      "rateVariesByServicePeriod": "Verschilt per serviceperiode",
       "recurringLinePrice": "Terugkerende lijnprijs",
       "removeAdjustment": "Correctie verwijderen",
       "removeDiscount": "Korting verwijderen",
