@@ -57,6 +57,7 @@ function createFirstRowKnex(row: unknown, ownerRows: OwnerRow[] = []) {
     where: vi.fn().mockReturnThis(),
     whereNotNull: vi.fn().mockReturnThis(),
     whereNull: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn().mockReturnThis(),
     groupBy: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
@@ -78,13 +79,14 @@ function createBatchKnex(rows: unknown[], ownerRows: OwnerRow[] = []) {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     whereNull: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
     then: vi.fn((resolve, reject) => Promise.resolve(rows).then(resolve, reject)),
     whereIn: vi.fn(() => ownership),
   };
-  const knex = vi.fn().mockReturnValue(queryBuilder);
+  const knex = Object.assign(vi.fn().mockReturnValue(queryBuilder), { raw: vi.fn((sql: string) => ({ sql })) });
   return { knex, queryBuilder, ownershipLookup: queryBuilder.whereIn };
 }
 

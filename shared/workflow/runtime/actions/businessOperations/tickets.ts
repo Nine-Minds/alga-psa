@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '../../../../lib/commentAudience';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -1960,6 +1961,7 @@ export function registerTicketActions(): void {
 
       const latestCommentQuery = () => orderTicketCommentsNewestFirst(
         tenantScopedTable(tx, 'comments').where('ticket_id', ticket.ticket_id)
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')])
       );
       const [latestCommentRow, latestCustomerCommentRow] = await Promise.all([
         hidden('comments', 'latest_comment') ? null : latestCommentQuery().first(),
@@ -1981,11 +1983,13 @@ export function registerTicketActions(): void {
           }
           return query;
         };
-        const totalRow = await applyCommentFilters(tenantScopedTable(tx, 'comments'))
+        const totalRow = await applyCommentFilters(tenantScopedTable(tx, 'comments')
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')]))
           .count('* as count')
           .first();
         const totalCount = readCount(totalRow);
-        const rows = await applyCommentFilters(tenantScopedTable(tx, 'comments'))
+        const rows = await applyCommentFilters(tenantScopedTable(tx, 'comments')
+          .whereRaw('?', [mainStreamCommentSql(tx.trx, 'comments')]))
           .orderBy('created_at', include.comments_order ?? 'asc')
           .limit(commentLimit);
         result.comments = rows.map(toTicketComment);
