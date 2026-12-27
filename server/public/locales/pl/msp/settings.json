@@ -24,8 +24,19 @@
     "noBoards": "Nie znaleziono tablic. Najpierw utwórz tablicę, aby skonfigurować menedżerów eskalacji.",
     "refresh": "Odśwież"
   },
-  "page": {
-    "title": "Ustawienia administratora"
+  "headings": {
+    "appearance": "Ustawienia wyglądu",
+    "clientPortal": "Ustawienia portalu klienta",
+    "language": "Ustawienia języka",
+    "tags": "Ustawienia tagów",
+    "projects": "Ustawienia projektu",
+    "assets": "Ustawienia zasobów",
+    "opportunities": "Ustawienia szans sprzedaży"
+  },
+  "headingDescriptions": {
+    "projects": "Konfiguracja numeracji projektów, statusów projektów i zadań oraz priorytetów zadań",
+    "assets": "Konfiguracja typów, statusów i numeracji zasobów oraz łączy dostępu zdalnego",
+    "opportunities": "Konfiguracja etapów i kroków, przypomnień o kontakcie, sugestii oraz numeracji szans sprzedaży"
   },
   "tabs": {
     "general": "Ogólne",
@@ -67,7 +78,8 @@
     "description": "Zarządzaj nazwą organizacji i wybierz rekord klienta, który reprezentuje twoją firmę. Dane tego klienta pojawiają się na fakturach, ofertach oraz w komunikacji z klientami.",
     "fields": {
       "organizationName": {
-        "label": "Nazwa organizacji"
+        "label": "Nazwa organizacji",
+        "help": "Nazwa twojej organizacji w AlgaPSA: zespół widzi ją podczas logowania, a klienci widzą ją w wiadomościach e-mail, takich jak prośby o wypełnienie ankiety."
       },
       "defaultTimezone": {
         "label": "Domyślna strefa czasowa",
@@ -550,6 +562,7 @@
   },
   "ticketing": {
     "title": "Ustawienia zgłoszeń",
+    "description": "Konfiguracja wyświetlania i numeracji zgłoszeń, tablic, priorytetów, kategorii, szablonów list kontrolnych oraz łączy do systemów zewnętrznych",
     "tabs": {
       "display": "Wyświetlanie",
       "ticketNumbering": "Numeracja zgłoszeń",
@@ -1138,7 +1151,6 @@
         "projectTask": "Priorytety zadań projektu"
       },
       "alert": {
-        "header": "Zarządzanie priorytetami:",
         "description": "Utwórz niestandardowe priorytety dla swojej organizacji lub zaimportuj ze standardowych szablonów.",
         "itilNote": "Standardowych priorytetów ITIL nie można edytować ani usuwać.",
         "itilRemovableNote": "Standardowych priorytetów ITIL nie można edytować, ale można je usunąć, gdy żadna tablica nie używa priorytetów ITIL.",
@@ -1439,12 +1451,14 @@
   },
   "interactions": {
     "title": "Ustawienia interakcji",
+    "description": "Konfiguracja typów i statusów, których zespół używa podczas rejestrowania interakcji z klientami",
     "tabs": {
       "types": "Typy interakcji",
       "statuses": "Statusy interakcji"
     },
     "types": {
       "title": "Typy interakcji",
+      "description": "Rodzaje kontaktów z klientami, które zespół może rejestrować, takie jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
       "loading": "Ładowanie typów interakcji...",
       "table": {
         "name": "Nazwa",
@@ -1497,7 +1511,7 @@
     },
     "statuses": {
       "title": "Statusy interakcji",
-      "alert": "Statusy interakcji: Śledzenie stanu interakcji z klientami, takich jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
+      "description": "Śledzenie stanu interakcji z klientami, takich jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
       "table": {
         "name": "Nazwa",
         "status": "Status",
@@ -1587,16 +1601,7 @@
       "appointmentsEnabled": "Spotkania są teraz dostępne w portalu klienta",
       "appointmentsDisabled": "Spotkania są teraz ukryte w portalu klienta",
       "updateFailed": "Nie udało się zaktualizować funkcji portalu klienta",
-      "invitationValidityLabel": "Okres ważności zaproszenia",
       "invitationValidityHelp": "Jak długo link z zaproszeniem do portalu klienta pozostaje użyteczny. Dotyczy zaproszeń wysyłanych od teraz; już wysłane zaproszenia zachowują okres, z którym zostały wysłane. Ponowne wysłanie zaproszenia przywraca mu pełny okres.",
-      "invitationValidityOption_one": "{{count}} dzień",
-      "invitationValidityOption_few": "{{count}} dni",
-      "invitationValidityOption_many": "{{count}} dni",
-      "invitationValidityOption_other": "{{count}} dnia",
-      "invitationValidityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
-      "invitationValidityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia",
       "reportsLabel": "Raporty",
       "reportsHelp": "Pokazuje klientom sekcję Raporty z wybranymi raportami.",
       "reportsPermissionHint": "Rola w portalu musi też mieć uprawnienie do każdego raportu (Bezpieczeństwo → Uprawnienia, widok Portal klienta). Godziny i saldo przedpłat wymagają również dostępu do rozliczeń.",
@@ -2645,6 +2650,7 @@
     }
   },
   "importExport": {
+    "heading": "Ustawienia importu i eksportu",
     "title": "Import i eksport przestrzeni roboczej",
     "description": "Konfiguracja importu i eksportu danych tej organizacji z jednego centrum sterowania.",
     "history": {
@@ -4526,6 +4532,7 @@
     "upgradeDescription": "Zarządzanie zasadami jest funkcją Pro. Uaktualnij plan, aby uzyskać dostęp do zaawansowanych ustawień zasad.",
     "bundleLibrary": {
       "title": "Biblioteka pakietów autoryzacji",
+      "description": "Pakiet dodatkowo, poza uprawnieniami, ogranicza to, do czego mają dostęp role, zespoły, użytkownicy i klucze API.",
       "upgradeDescription": "Zaawansowane zarządzanie pakietami autoryzacji jest dostępne w Pro. Przejdź na Pro, aby skonfigurować pakiety ograniczające uprawnienia ról, zespołów, użytkowników i kluczy API.",
       "protectionsDescription": "Wbudowane zabezpieczenia autoryzacji pozostają aktywne nawet wtedy, gdy konfigurowalne zaawansowane mechanizmy kontroli są niedostępne w tej edycji lub planie."
     },
@@ -4697,12 +4704,10 @@
       "body": "Po włączeniu nowo dodani użytkownicy MSP mogą logować się przez Google lub Microsoft, używając swojego służbowego adresu email. Nie będą musieli ręcznie łączyć swojego konta.",
       "clientBody": "Po włączeniu pasujący użytkownicy portalu klienta są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "clientTitle": "Automatycznie łącz użytkowników portalu klienta",
-      "clientToggleLabel": "Przełącz automatyczne łączenie klientów",
       "description": "Włącz tę opcję, aby każde nowe konto pracownika było od razu powiązane z firmowym dostawcą SSO i nie wymagało logowania hasłem.",
       "disabledInfo": "Włącz ten przełącznik, aby nowi i obecni pracownicy mogli pominąć proces „Połącz SSO”, gdy ich email pasuje już do skonfigurowanego dostawcy. Każde automatyczne powiązanie nadal będzie rejestrowane.",
       "internalBody": "Po włączeniu pasujący użytkownicy MSP/wewnętrzni są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "internalTitle": "Automatycznie łącz użytkowników wewnętrznych",
-      "internalToggleLabel": "Przełącz automatyczne łączenie użytkowników wewnętrznych",
       "title": "Automatyczne konfigurowanie SSO dla nowych użytkowników wewnętrznych",
       "toggleLabel": "Przełącz automatyczne dopasowywanie SSO"
     },
@@ -4803,26 +4808,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Po włączeniu użytkownicy zarządzani przez inicjowanie obsługi Entra są dezaktywowani po odebraniu uprawnienia grupy dostępu.",
-      "deactivateLabel": "Przełącz dezaktywację po odebraniu uprawnienia",
       "deactivateTitle": "Dezaktywuj użytkowników zarządzanych przez Entra po odebraniu uprawnienia",
       "defaultRoleBody": "Używana dla nowo inicjowanych użytkowników portalu klienta w trybie wbudowanym, gdy mapowanie klienta nie zastępuje tej roli.",
-      "defaultRoleLabel": "Domyślna rola portalu klienta w obszarze roboczym MSP",
       "defaultRoleTitle": "Domyślna rola portalu klienta w obszarze roboczym MSP",
       "modeBody": "Wybierz, czy dostęp do portalu klienta z synchronizacji Entra ma być wyłączony, obsługiwany przez wbudowane tworzenie kont, czy przekazany workflow.",
       "modeBuiltIn": "Wbudowany",
       "modeDisabled": "Wyłączony",
-      "modeLabel": "Tryb inicjowania obsługi Entra dla portalu klienta",
       "modeTitle": "Tryb inicjowania obsługi Entra dla portalu klienta",
       "modeWorkflowManaged": "Zarządzany przez workflow",
       "workflowManagedInfo": "Tryb zarządzany przez workflow publikuje tylko zdarzenia dostępu z Entra. Wybrany workflow odpowiada za tworzenie użytkowników portalu klienta, przypisywanie ról, zaproszenia i zmiany w cyklu życia."
     },
     "proFeature": {
       "title": "Zbiorcze przypisywanie pojedynczego logowania",
+      "sectionDescription": "Połącz wielu użytkowników naraz z logowaniem przez Google lub Microsoft.",
       "description": "Ta funkcja jest dostępna w Pro. Przejdź na Pro, aby zarządzać przypisaniami SSO Google Workspace i Microsoft 365 bezpośrednio na stronie ustawień bezpieczeństwa."
     }
   },
   "profile": {
     "pageTitle": "Twój profil",
+    "pageDescription": "Zarządzaj danymi osobowymi, opcjami logowania i powiadomieniami.",
     "tabs": {
       "profile": "Profil",
       "security": "Bezpieczeństwo",
@@ -6606,6 +6610,7 @@
       "title": "Numeracja zasobów",
       "description": "Jedna sekwencja dla całej organizacji jest formatowana z prefiksem każdego klienta. Podgląd i drukowanie nie przydzielają numerów. Porzucone wydane numery pozostawiają luki i nigdy nie są ponownie używane.",
       "clientPrefixes": "Prefiksy klientów",
+      "clientPrefixesHelp": "Prefiks na początku nowych numerów zasobów klienta. Klienci bez prefiksu otrzymują numery bez prefiksu klienta.",
       "prefixSaved": "Zapisano prefiks klienta",
       "uniquenessEnabled": "Unikalność etykiet zasobów jest aktywna",
       "legacyAudit": "Audyt istniejących etykiet",

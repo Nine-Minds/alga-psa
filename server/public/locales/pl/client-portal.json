@@ -560,6 +560,7 @@
       "title": "Konto",
       "subtitle": "Zarządzanie licencjami jest dostępne w portalu MSP",
       "howToPurchaseTitle": "Jak kupić dodatkowe licencje:",
+      "howToPurchaseDescription": "Licencje kupuje się w portalu MSP. Oto kroki, które należy tam wykonać.",
       "step1": "Zaloguj się do portalu MSP (jeśli masz uprawnienia administratora)",
       "step2": "Przejdź do Ustawienia → Zarządzanie kontem",
       "step3": "Kliknij „Dodaj licencje”, aby kupić więcej licencji",
@@ -787,7 +788,9 @@
   },
   "profile": {
     "title": "Mój profil",
+    "pageDescription": "Zarządzaj danymi osobowymi, hasłem i powiadomieniami.",
     "personalInfo": "Dane osobowe",
+    "personalInfoDescription": "Imię i nazwisko, numer telefonu i strefa czasowa w portalu, a także adres e-mail używany do logowania.",
     "contactInfo": "Dane kontaktowe",
     "clientInfo": "Informacje o kliencie",
     "preferences": "Preferencje",
@@ -838,6 +841,7 @@
       "unreadCount_one": "{{count}} nieprzeczytane powiadomienie",
       "unreadCount_other": "{{count}} nieprzeczytanych powiadomień",
       "title": "Ustawienia powiadomień",
+      "description": "Wybierz, które powiadomienia mają przychodzić e-mailem, a które w portalu klienta. Zmiana dotyczy tylko Twoich powiadomień.",
       "email": "Powiadomienia e-mail",
       "ticketUpdates": "Aktualizacje zgłoszeń",
       "projectUpdates": "Aktualizacje projektów",
@@ -1101,10 +1105,20 @@
       "description": "Klienci planu Pro mogą hostować portal w domenie niestandardowej. Domyślny hostowany adres jest widoczny poniżej.",
       "defaultAddressLabel": "Domyślny adres portalu",
       "upgradeHint": "Przejdź na plan Pro, aby skonfigurować domenę portalu klienta ze swoim brandingiem oraz automatyczne certyfikaty."
+    },
+    "groupDescriptions": {
+      "account": "Nazwa i strona internetowa Twojej firmy zapisane u dostawcy usług.",
+      "contractLine": "Obecna linia umowy i częstotliwość jej rozliczania.",
+      "invoices": "Do dziesięciu sfinalizowanych faktur Twojej firmy, z kwotą i statusem.",
+      "logo": "Dostawca usług widzi to logo obok nazwy Twojej firmy.",
+      "details": "Informacje o Twojej firmie zapisane u dostawcy usług. Zmiany są dla niego widoczne zaraz po zapisaniu.",
+      "locations": "Lokalizacje Twojej firmy i ich adresy, tak jak widzi je dostawca usług.",
+      "userManagement": "Osoby z Twojej firmy, które mają konto w portalu klienta, oraz ich role."
     }
   },
   "notifications": {
     "title": "Powiadomienia",
+    "description": "Powiadomienia otrzymane w portalu klienta, od najnowszych.",
     "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
     "unreadDot": "Nieprzeczytane powiadomienia",
     "reconnecting": "Ponowne łączenie...",

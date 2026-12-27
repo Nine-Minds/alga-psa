@@ -71,7 +71,7 @@ const QuoteSettings = (): React.JSX.Element => {
       htmlFor="default-quote-validity-days"
       help={t('general.quotes.fields.validityDays.help', { defaultValue: 'New quotes are valid for this many days.' })}
     >
-      <Input id="default-quote-validity-days" data-automation-id="default-quote-validity-days" type="number" min={MIN_QUOTE_VALIDITY_DAYS} max={MAX_QUOTE_VALIDITY_DAYS} step="1" value={days} onChange={(event) => setDays(event.target.value)} className="max-w-xs" aria-invalid={!valid} />
+      <Input id="default-quote-validity-days" data-automation-id="default-quote-validity-days" type="number" min={MIN_QUOTE_VALIDITY_DAYS} max={MAX_QUOTE_VALIDITY_DAYS} step="1" value={days} onChange={(event) => setDays(event.target.value)} aria-invalid={!valid} />
     </SettingsField>
     <FormActions
       id="default-quote-validity-days"

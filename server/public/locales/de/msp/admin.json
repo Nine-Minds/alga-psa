@@ -402,7 +402,6 @@
       "description": "Die erweiterte Verwaltung von Autorisierungspaketen ist in der Pro-Stufe verfügbar. Führen Sie ein Upgrade durch, um wiederverwendbare Beschränkungspakete zu verwalten."
     },
     "hero": {
-      "badge": "Pro-Arbeitsbereich",
       "title": "Autorisierungspakete",
       "subtitle": "Verwalten Sie die Pro-Zugriffsbeschränkung mit Entwurfsrevisionen, zugewiesenen Geltungsbereichen und sicherer Simulation von einer Kontrollzentrale aus.",
       "newBundle": "Neues Paket",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliothek",
       "title": "Bibliothek der Autorisierungspakete",
       "description": "Durchsuchen Sie den Paketstatus, verwalten Sie Lebenszyklusänderungen und öffnen Sie einen fokussierten Arbeitsbereich für jeweils ein Paket.",
       "searchPlaceholder": "Pakete nach Name oder Beschreibung suchen",

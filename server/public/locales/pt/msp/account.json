@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plano e nível",
+    "sectionDescription": "Seu nível atual e os recursos que ele inclui.",
     "currentTier": "Nível atual",
     "tierDescription": "Seu nível de assinatura determina quais recursos estão disponíveis",
     "soloNotice": "Seu plano Solo inclui recursos básicos de PSA, designer de fluxo de trabalho e acesso móvel. Atualize para o Pro para integrações avançadas e colaboração em equipe.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Detalhes da licença",
+    "sectionDescription": "Quantas licenças você tem, quantas estão em uso e quanto custam por mês.",
     "currentPlan": "Plano atual",
     "planLabel": "Plano {{plan}}",
     "totalLicenses": "Total de licenças",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Informações de pagamento",
+    "sectionDescription": "O cartão que paga sua assinatura e o email usado para a cobrança.",
     "currentPaymentMethod": "Método de pagamento atual",
     "expires": "Expira {{month}}/{{year}}",
     "billingEmail": "E-mail de cobrança",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Detalhes da assinatura",
+    "sectionDescription": "Seu ciclo de cobrança, o período atual e o próximo pagamento. Aqui você pode alternar entre cobrança mensal e anual.",
     "subscriptionStatus": "Status da assinatura",
     "billingCycle": "Ciclo de cobrança",
     "annual": "Anual",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Faturas recentes",
+    "sectionDescription": "As faturas mais recentes da sua assinatura, com um PDF quando houver.",
     "paidOn": "Pago em {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Ver PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Zona de perigo",
+    "description": "Cancele a assinatura de toda a sua organização.",
     "body": "O cancelamento da sua assinatura desativará o acesso de todos os usuários no final do período de cobrança atual.",
     "cancelSubscription": "Cancelar assinatura",
     "scheduledBody": "Sua assinatura terminará em {{date}}. Até lá, todos poderão continuar usando o AlgaPSA."

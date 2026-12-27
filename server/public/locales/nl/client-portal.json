@@ -381,6 +381,7 @@
       "title": "Account",
       "subtitle": "Licentiebeheer is beschikbaar in het MSP-portaal",
       "howToPurchaseTitle": "Zo koopt u extra licenties:",
+      "howToPurchaseDescription": "Licenties koopt u in het MSP-portaal. Dit zijn de stappen die u daar volgt.",
       "step1": "Meld u aan bij het MSP-portaal (als u beheerdersrechten heeft)",
       "step2": "Ga naar Instellingen → Accountbeheer",
       "step3": "Klik op \"Licenties toevoegen\" om extra licenties te kopen",
@@ -608,7 +609,9 @@
   },
   "profile": {
     "title": "Mijn profiel",
+    "pageDescription": "Beheer uw persoonlijke gegevens, wachtwoord en meldingen.",
     "personalInfo": "Persoonlijke gegevens",
+    "personalInfoDescription": "Uw naam, telefoonnummer en tijdzone in het portaal, en het e-mailadres waarmee u zich aanmeldt.",
     "contactInfo": "Contactgegevens",
     "clientInfo": "Bedrijfsgegevens",
     "preferences": "Voorkeuren",
@@ -659,6 +662,7 @@
       "unreadCount_one": "{{count}} ongelezen melding",
       "unreadCount_other": "{{count}} ongelezen meldingen",
       "title": "Notificatie-instellingen",
+      "description": "Kies welke meldingen u per e-mail ontvangt en welke in het klantenportaal. Dit wijzigt alleen uw eigen meldingen.",
       "email": "E-mailmeldingen",
       "ticketUpdates": "Ticketupdates",
       "projectUpdates": "Projectupdates",
@@ -922,10 +926,20 @@
       "description": "Klanten met het Pro-abonnement kunnen het portaal op een aangepast domein hosten. Uw standaard gehoste adres wordt hieronder weergegeven.",
       "defaultAddressLabel": "Standaardadres van het portaal",
       "upgradeHint": "Upgrade naar Pro om een klantenportaaldomein met uw huisstijl en automatische certificaten te configureren."
+    },
+    "groupDescriptions": {
+      "account": "De naam en website die uw serviceprovider van uw bedrijf heeft vastgelegd.",
+      "contractLine": "Uw huidige abonnement en hoe vaak het wordt gefactureerd.",
+      "invoices": "Maximaal tien van de definitieve facturen voor uw bedrijf, met bedrag en status.",
+      "logo": "Uw serviceprovider ziet dit logo naast de naam van uw bedrijf.",
+      "details": "Wat uw serviceprovider over uw bedrijf heeft vastgelegd. Uw wijzigingen zijn voor hen zichtbaar zodra u opslaat.",
+      "locations": "De locaties van uw bedrijf en hun adressen, zoals uw serviceprovider ze ziet.",
+      "userManagement": "De mensen in uw bedrijf met een account voor het klantenportaal, en hun rollen."
     }
   },
   "notifications": {
     "title": "Notificaties",
+    "description": "De meldingen die u in het klantenportaal hebt ontvangen, nieuwste eerst.",
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",

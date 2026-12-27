@@ -1424,6 +1424,7 @@
   "settings": {
     "categories": {
       "title": "Categorie",
+      "sectionDescription": "Ordina i ticket di una bacheca per argomento. Ogni categoria appartiene a una bacheca e può avere sottocategorie.",
       "allBoards": "Tutte le bacheche",
       "filterByBoard": "Filtra per bacheca",
       "addCategory": "Aggiungi categoria",

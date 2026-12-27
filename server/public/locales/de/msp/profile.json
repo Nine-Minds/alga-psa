@@ -11,7 +11,8 @@
       "equipment": "Ausstattung"
     },
     "basicInfo": {
-      "title": "Grundlegende Informationen"
+      "title": "Grundlegende Informationen",
+      "description": "Ihr Name und Ihre Kontaktdaten, wie andere sie sehen, die E-Mail-Adresse, mit der Sie sich anmelden, und die Zeitzone, die bestimmt, zu welchem Tag Ihre Zeiteinträge zählen."
     },
     "fields": {
       "firstName": {
@@ -35,6 +36,7 @@
     },
     "notifications": {
       "title": "Benachrichtigungspräferenzen",
+      "description": "Wählen Sie, welche Benachrichtigungen Sie per E-Mail und welche Sie in der App erhalten. Dies ändert nur Ihre eigenen Benachrichtigungen.",
       "viewSwitcher": {
         "email": "E-Mail",
         "internal": "Intern"
@@ -61,6 +63,7 @@
     "pageTitle": "Ihr Profil",
     "changePassword": {
       "title": "Passwort ändern",
+      "description": "Wählen Sie ein neues Passwort für die Anmeldung. Zum Ändern benötigen Sie Ihr aktuelles Passwort.",
       "current": "Aktuelles Passwort",
       "new": "Neues Passwort",
       "confirm": "Neues Passwort bestätigen",
@@ -81,10 +84,14 @@
         "title": "Kalender",
         "description": "Kalendereinstellungen werden geladen..."
       }
+    },
+    "equipment": {
+      "description": "Die Anlagen, Lizenzplätze und Zubehörteile, die Ihnen zugeordnet sind, und die darin verbauten Komponenten."
     }
   },
   "security": {
     "title": "Sicherheitseinstellungen",
+    "description": "Verwalten Sie Rollen, Berechtigungen, Anmeldung und API-Zugriff für Ihr Team.",
     "tabs": {
       "roles": "Rollen",
       "sessions": "Sitzungen",
@@ -162,6 +169,7 @@
     },
     "sessions": {
       "title": "Alle Benutzersitzungen",
+      "description": "Alle, die gerade angemeldet sind: Ihre eigenen Benutzer und die Benutzer des Kundenportals. Wenn Sie eine Sitzung widerrufen, wird die Person auf diesem Gerät abgemeldet.",
       "filters": {
         "search": "Suche",
         "searchPlaceholder": "Nach Name, E-Mail, Gerät oder IP suchen...",
@@ -766,6 +774,7 @@
       },
       "generate": {
         "title": "API-Schlüssel generieren",
+        "sectionDescription": "Mit einem Schlüssel kann ein Skript oder ein anderes Programm die API in Ihrem Namen und mit Ihren Berechtigungen nutzen. Der Schlüssel wird nur einmal angezeigt, direkt nach dem Generieren.",
         "description": "Beschreibung",
         "descriptionPlaceholder": "z. B. Entwicklungs-API-Schlüssel",
         "expiration": "Ablaufdatum (optional)",
@@ -774,6 +783,7 @@
       },
       "list": {
         "title": "Ihre API-Schlüssel",
+        "description": "Die Schlüssel, die Sie generiert haben. Ein deaktivierter Schlüssel gewährt keinen Zugriff mehr auf die API.",
         "searchPlaceholder": "Nach Beschreibung suchen",
         "filters": {
           "allStatuses": "Alle Status",
@@ -810,6 +820,7 @@
       },
       "admin": {
         "title": "API-Schlüsselverwaltung",
+        "description": "Die API-Schlüssel aller Benutzer. Sie können einen Schlüssel deaktivieren oder ihm ein eigenes Ratenlimit geben.",
         "searchPlaceholder": "Nach Benutzer oder Beschreibung suchen",
         "columns": {
           "user": "Benutzer"
@@ -855,6 +866,7 @@
       },
       "health": {
         "title": "Verbindungsstatus",
+        "description": "Wann Microsoft Entra zuletzt eine Anfrage gesendet hat, wann zuletzt eine Anfrage erfolgreich war und wann das aktuelle Token erstellt wurde.",
         "lastRequest": "Letzte authentifizierte Anfrage",
         "lastSuccess": "Letzter Erfolg",
         "tokenAge": "Aktuelles Token erstellt",
@@ -872,6 +884,7 @@
       },
       "links": {
         "title": "Verwaltete Benutzer",
+        "description": "Benutzer, deren Zugriff ihrem Microsoft Entra-Konto folgt. Wenn Sie die Verknüpfung aufheben, endet dies, und der aktuelle Zugriff bleibt unverändert.",
         "user": "Alga-Benutzer",
         "directory": "Verzeichnisidentität",
         "state": "Zustand",
