@@ -188,25 +188,33 @@ export function ClientEquipmentPage() {
     { key: 'accessories', title: t('equipment.sections.accessories', 'Accessories'), rows: flatten((g) => g.accessories), showQuantity: true },
   ].filter((section) => section.rows.length > 0);
 
+  const heading = <ListPageHeading title={t('nav.myEquipment', { defaultValue: 'My equipment' })} />;
+
   if (loading && !data) {
     return (
-      <div className="space-y-3" role="status" aria-label={t('equipment.loading', 'Loading your equipment…')}>
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-48 w-full" />
-      </div>
+      <ListPage edge="shell">
+        {heading}
+        <div className="space-y-block" role="status" aria-label={t('equipment.loading', 'Loading your equipment…')}>
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </ListPage>
     );
   }
 
   if (error) {
     return (
-      <Alert variant="destructive" id="client-portal-equipment-error">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span>{error}</span>
-          <Button id="client-portal-equipment-retry" variant="outline" size="sm" onClick={() => void load()}>
-            {t('equipment.retry', 'Try again')}
-          </Button>
-        </div>
-      </Alert>
+      <ListPage edge="shell">
+        {heading}
+        <Alert variant="destructive" id="client-portal-equipment-error">
+          <div className="flex flex-wrap items-center justify-between gap-block">
+            <span>{error}</span>
+            <Button id="client-portal-equipment-retry" variant="outline" size="sm" onClick={() => void load()}>
+              {t('equipment.retry', 'Try again')}
+            </Button>
+          </div>
+        </Alert>
+      </ListPage>
     );
   }
 
@@ -214,9 +222,7 @@ export function ClientEquipmentPage() {
 
   return (
     <ListPage edge="shell" data-testid="client-portal-equipment">
-      <ListPageHeading
-        title={t('nav.myEquipment', { defaultValue: 'My equipment' })}
-      />
+      {heading}
       <div className="space-y-block">
         {pending.length > 0 && (
           <Card id="client-portal-equipment-pending">

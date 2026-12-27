@@ -1375,10 +1375,13 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     return (
       <ListPage>
         <ListPageHeading title={t('clientsPage.print.title', { defaultValue: 'Clients' })} />
-        <ListToolbarRow>
-          {/* Show loading skeleton for controls */}
+        <ListToolbarRow className="items-end">
+          {/* Show loading skeleton for controls; one has the line of the filter names, so the row keeps its height */}
           <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-          <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-64">
+            <div className="mb-label h-5 w-32 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+            <div className="h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          </div>
           <div className="w-32 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
         </ListToolbarRow>
       </ListPage>
