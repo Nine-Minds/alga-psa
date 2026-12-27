@@ -1880,7 +1880,8 @@
       "hint": "Kosten uit dit contract worden aan dit profiel toegerekend, tenzij een regel dit overschrijft."
     },
     "billingTiming": {
-      "label": "Factureringsmoment"
+      "label": "Factureringsmoment",
+      "templateHelp": "Elke regel behoudt het factureringsmoment dat in de sjabloon is ingesteld. U kunt dit bekijken bij ‘{{templateLines}}’ en ‘{{reviewCreate}}’."
     }
   },
   "wizardFixed": {

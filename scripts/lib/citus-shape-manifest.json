@@ -288,6 +288,8 @@
     "document_upload_sessions": "distributed",
     "document_versions": "distributed",
     "documents": "distributed",
+    "email_conversation_channels": "distributed",
+    "email_conversation_correspondents": "distributed",
     "email_domains": "local",
     "email_oauth_grants": "distributed",
     "email_processed_attachments": "distributed",
