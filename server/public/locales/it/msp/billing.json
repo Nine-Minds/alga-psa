@@ -1090,6 +1090,7 @@
       "paymentNotFound": "In questa fattura non è stato trovato alcun pagamento AlgaPay regolato con quel riferimento.",
       "currencyMismatch": "La valuta del pagamento non corrisponde a quella della fattura e richiede una verifica manuale.",
       "openDisputeBlocksRefund": "Impossibile rimborsare un pagamento mentre è aperta una contestazione.",
+      "refundRefreshRequired": "Aggiorna la fattura e seleziona di nuovo il pagamento regolato. Se il rimborso non è ancora disponibile, controlla la cronologia di AlgaPay prima di riprovare.",
       "refundExceedsRemaining": "L’importo del rimborso supera il saldo rimborsabile residuo di questo pagamento."
     },
     "adjustments": {

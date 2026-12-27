@@ -11,7 +11,7 @@ import {
 import {
   discoverAlgaPayCollectionsAdjustmentsAction, discoverAlgaPayInvoiceAdjustmentsAction, quoteAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction,
 } from '@alga-psa/billing/actions/algapayAdjustmentActions';
-import { getAlgaPayInvoiceTimelineAction } from '@alga-psa/billing/actions/algapayOperationsActions';
+import { getAlgaPayInvoiceTimelineAction, refundAlgaPayPaymentAction } from '@alga-psa/billing/actions/algapayOperationsActions';
 import { adjustmentQuoteInput } from '@alga-psa/billing/services/algapay/adjustmentActionInput';
 import {
   ALGAPAY_ADJUSTMENTS_FLAG, authorizeAlgaPayAdjustmentOperation,
@@ -656,6 +656,117 @@ describeDb('AlgaPay adjustment submission (T008, T009)', () => {
     }
     return Promise.all(pending);
   }
+
+  function legacyInput(amountMinor: number) {
+    return { invoiceId: fixture.source.invoiceId, paymentId: fixture.remotePaymentId, amountMinor, reason: 'Return payment' };
+  }
+
+  function refundCommands() {
+    return tenantDb(db, fixture.tenant).table('algapay_command_outbox').where({ operation: 'refund.create' });
+  }
+
+  const refundErrors = 'msp/billing:payments.errors';
+
+  it('T007 refuses flag-off and ambiguous requests and enforces the reservation with adjustment discovery disabled', async () => {
+    const original = await request();
+    expect(await submitAlgaPayAdjustmentAction(original)).toMatchObject({ kind: 'reserved' });
+    const before = await outsideLedger();
+    context.base.mockResolvedValue(false);
+    expect(await refundAlgaPayPaymentAction(legacyInput(35000))).toHaveProperty('messageKey', `${refundErrors}.notEnabled`);
+    context.base.mockImplementation(async flag => flag === 'alga-pay');
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+
+    const ambiguous = { ...legacyInput(1000), mode: 'refund' };
+    expect(await refundAlgaPayPaymentAction(ambiguous)).toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
+    expect(await refundAlgaPayPaymentAction({ ...legacyInput(1000), paymentId: 'stale-payment' }))
+      .toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
+    expect(await refundAlgaPayPaymentAction(legacyInput(35001))).toHaveProperty('messageKey', `${refundErrors}.refundExceedsRemaining`);
+    expect(await outsideLedger()).toEqual(before);
+    expectInert();
+
+    const accepted = await refundAlgaPayPaymentAction(legacyInput(35000));
+    expect(accepted).toMatchObject({ amountMinor: 35000, remainingRefundableMinor: 0 });
+    if (!('commandId' in accepted)) throw new Error('Expected a durable legacy refund');
+    expect(await tenantDb(db, fixture.tenant).table('audit_logs').where({
+      table_name: 'algapay_command_outbox', record_id: accepted.commandId,
+    })).toMatchObject([{ details: { intent: 'legacy_refund' } }]);
+    expect(await refundAlgaPayPaymentAction(legacyInput(35000))).toHaveProperty('messageKey', `${refundErrors}.refundExceedsRemaining`);
+    expect(await refundCommands()).toMatchObject([{ payload: { amount: 35000 }, status: 'pending' }]);
+    expect((await rows()).adjustments).toHaveLength(1);
+    expect((await outsideLedger()).slice(1)).toEqual(before.slice(1));
+  });
+
+  it('T007 rolls back the legacy command and audit before dispatch if the transaction fails', async () => {
+    vi.stubEnv('ALGAPAY_ENVIRONMENT', 'sandbox');
+    vi.stubEnv('ALGAPAY_INSTALLATION_ID', 's7-refund-test');
+    const dispatchOutbox = vi.fn(async () => await refundCommands());
+    context.dispatch.mockResolvedValueOnce({ dispatchOutbox });
+    const before = await outsideLedger();
+    const transaction = db.transaction.bind(db);
+    const injectFailure = (run: (trx: Knex.Transaction) => Promise<unknown>, config?: Knex.TransactionConfig) =>
+      transaction(async trx => {
+        const result = await run(trx);
+        expect(result).toHaveProperty('refund.commandId');
+        throw new Error('Injected refund transaction failure');
+      }, config);
+    const fail = vi.spyOn(db, 'transaction').mockImplementationOnce(injectFailure as Knex['transaction']);
+
+    await expect(refundAlgaPayPaymentAction(legacyInput(50000))).rejects.toThrow('Injected refund transaction failure');
+    fail.mockRestore();
+    expect(await outsideLedger()).toEqual(before);
+    expect(await tenantDb(db, fixture.tenant).table('audit_logs').where({ table_name: 'algapay_command_outbox' })).toEqual([]);
+    expectInert();
+    const accepted = await refundAlgaPayPaymentAction(legacyInput(50000));
+    expect(accepted).toMatchObject({ remainingRefundableMinor: 0 });
+    expect(dispatchOutbox).toHaveBeenCalledOnce();
+    expect(await dispatchOutbox.mock.results[0].value).toMatchObject([{ payload: { amount: 50000 } }]);
+  });
+
+  it('T007 deducts an accepted legacy refund in the next quote and submission', async () => {
+    const original = await request();
+    expect(await refundAlgaPayPaymentAction(legacyInput(35001))).toMatchObject({ remainingRefundableMinor: 14999 });
+    expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.staleQuote`);
+    expect(await quoteAlgaPayAdjustmentAction(quoteInput(fixture, 'split')))
+      .toHaveProperty('messageKey', `${key}.capacityExceeded`);
+    expect((await rows()).adjustments).toEqual([]);
+    expect(await refundCommands()).toMatchObject([{ payload: { amount: 35001 } }]);
+  });
+
+  it('T007 serializes a legacy refund and an S5 submission competing for the last capacity', async () => {
+    const { invoiceId, connectionId } = fixture.source;
+    const other = await settledPayment(db, fixture.tenant, { invoiceId, connectionId, delegationId: fixture.delegationId }, 50000);
+    const original = await request({ ...quoteInput(fixture, 'split'), source: other.source });
+    const before = await outsideLedger();
+    const [legacy, adjustment] = await behindInvoiceLock<
+      Awaited<ReturnType<typeof refundAlgaPayPaymentAction | typeof submitAlgaPayAdjustmentAction>>
+    >([
+      () => refundAlgaPayPaymentAction(legacyInput(40000)),
+      () => submitAlgaPayAdjustmentAction(original),
+    ]);
+    const commands = await refundCommands();
+    const reservations = (await rows()).legs;
+    if ('commandId' in legacy) {
+      expect(adjustment).toHaveProperty('messageKey', `${key}.staleQuote`);
+      expect(commands).toMatchObject([{ command_id: legacy.commandId, payload: { amount: 40000 } }]);
+      expect(reservations).toEqual([]);
+    } else {
+      expect(adjustment).toMatchObject({ kind: 'reserved' });
+      expect(legacy).toHaveProperty('messageKey', `${refundErrors}.refundExceedsRemaining`);
+      expect(commands).toEqual([]);
+      expect(reservations.map(leg => Number(leg.reserved_minor)).sort((a, b) => a - b)).toEqual([5000, 10000]);
+    }
+    const quote = await quoteAlgaPayAdjustment(db, fixture.tenant, fixture.source, {
+      mode: 'repayment', currency: 'USD', fractionDigits: 2, gross: 1, cash: 1, futureCredit: 0,
+    });
+    expect(quote).toMatchObject({
+      kind: 'quoted',
+      quote: { capacity: {
+        payment: { remaining: commands.length ? 10000 : 50000 },
+        invoice: { remaining: commands.length ? 10000 : 35000 },
+      } },
+    });
+    expect((await outsideLedger()).slice(1)).toEqual(before.slice(1));
+  });
 
   it('T008 reserves the last available value once, returns the receipt on replay and conflicts on changed content', async () => {
     const { tenant, delegationId, remotePaymentId, transactionReference, source } = fixture;

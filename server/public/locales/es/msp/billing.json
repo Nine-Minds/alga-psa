@@ -1090,6 +1090,7 @@
       "paymentNotFound": "No se encontró en esta factura ningún pago de AlgaPay liquidado con esa referencia.",
       "currencyMismatch": "La moneda del pago no coincide con la de la factura y requiere una revisión manual.",
       "openDisputeBlocksRefund": "No se puede reembolsar un pago mientras haya una disputa abierta.",
+      "refundRefreshRequired": "Actualiza la factura y vuelve a seleccionar el pago liquidado. Si el reembolso sigue sin estar disponible, revisa el historial de AlgaPay antes de volver a intentarlo.",
       "refundExceedsRemaining": "El importe del reembolso supera el saldo reembolsable restante de este pago."
     },
     "adjustments": {
