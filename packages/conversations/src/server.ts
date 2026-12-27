@@ -22,3 +22,7 @@ export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
 export { publishConversationMessage } from './messages';
+export {
+  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
+  registerConversationDraftExtensionField, saveConversationDraft,
+} from './drafts';

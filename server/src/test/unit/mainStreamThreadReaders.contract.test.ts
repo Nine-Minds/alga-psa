@@ -175,6 +175,13 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
+    file: 'packages/conversations/src/drafts.ts',
+    scope: 'consumePreparedConversationDraft',
+    reads: 2,
+    guards: 1,
+    reason: 'One tenant-qualified comment and thread join, guarded by the main-stream predicate on the thread.',
+  },
+  {
     file: 'packages/conversations/src/messages.ts',
     scope: 'resolveReplyThread',
     reads: 2,

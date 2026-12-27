@@ -11,6 +11,7 @@ import type {
 
 interface PublicationReceipt {
   request_hash: string;
+  draft_revision: number | null;
   comment_id: string;
   thread_id: string | null;
 }
@@ -47,10 +48,11 @@ async function assertMentionsReadable(trx: Knex.Transaction, owner: Conversation
 }
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
- * named thread and message. Calling it never enters native ticket comment processing. */
+ * named thread and message. The draft engine supplies its already-locked revision; direct
+ * posts omit it. Calling this never enters native ticket comment processing. */
 export async function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
-  input: PostConversationMessageInput, parentCommentId: string | null,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
 ): Promise<ConversationMessagePublication> {
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
@@ -88,7 +90,7 @@ export async function publishConversationMessage(
 
     const [claim] = await receipts().insert({
       tenant, operation_id: operationId, conversation_id: conversation.conversationId, owner_type: ownerType,
-      owner_id: ownerId, author_id: authorId, request_hash: requestHash, comment_id: commentId, created_at: now,
+      owner_id: ownerId, author_id: authorId, request_hash: requestHash, comment_id: commentId, created_at: now, draft_revision: draftRevision,
     }).onConflict(['tenant', 'operation_id']).ignore().returning('operation_id');
 
     if (!claim) {
@@ -97,8 +99,8 @@ export async function publishConversationMessage(
       const first: PublicationReceipt | undefined = await receipts().where({
         operation_id: operationId, owner_type: ownerType, owner_id: ownerId,
         conversation_id: conversation.conversationId, author_id: authorId,
-      }).first('request_hash', 'comment_id', 'thread_id');
-      if (!first || first.request_hash !== requestHash) {
+      }).first('request_hash', 'draft_revision', 'comment_id', 'thread_id');
+      if (!first || first.request_hash !== requestHash || first.draft_revision !== draftRevision) {
         throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
       }
       if (!first.thread_id) throw new Error('Conversation publication receipt is incomplete');

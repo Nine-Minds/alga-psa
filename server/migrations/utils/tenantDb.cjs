@@ -494,6 +494,7 @@ const TENANT_TABLE_METADATA = {
   rmm_alerts: { scope: 'tenant' },
   rmm_condition_states: { scope: 'tenant' },
   rmm_condition_transitions: { scope: 'tenant' },
+  conversation_drafts: { scope: 'tenant' },
   conversation_file_publications: { scope: 'tenant' },
   conversation_files: { scope: 'tenant' },
   conversation_message_publications: { scope: 'tenant' },
