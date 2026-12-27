@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -80,5 +80,31 @@ describe('ReviewContractStep hourly minimum and rounding', () => {
     renderStep({ minimum_billable_time: 30, round_up_to_nearest: 6 });
     expect(text('contract-wizard-review-hourly-minimum')).toContain('30 minutes');
     expect(text('contract-wizard-review-hourly-rounding')).toContain('6 minutes');
+  });
+});
+
+describe('ReviewContractStep hourly rate display', () => {
+  afterEach(() => cleanup());
+
+  it('labels a cleared hourly rate as inherited and displays a deliberate zero', () => {
+    renderStep({
+      hourly_services: [
+        { service_id: 'h1', service_name: 'Inherited support', follows_catalog_hourly_rate: true },
+        { service_id: 'h2', service_name: 'Free support', hourly_rate: 0, follows_catalog_hourly_rate: false },
+      ],
+    });
+    expect(screen.getByText('Inherited support · Inherited from catalog')).toBeInTheDocument();
+    expect(screen.getByText('Free support - $0.00/hour')).toBeInTheDocument();
+  });
+
+  it.each([
+    { currency: 'JPY', rate: 125, label: '¥125' },
+    { currency: 'USD', rate: 12525, label: '$125.25' },
+  ])('reviews hourly rates in $currency', ({ currency, rate, label }) => {
+    renderStep({
+      currency_code: currency,
+      hourly_services: [{ service_id: 'h1', service_name: 'Support', hourly_rate: rate }],
+    });
+    expect(screen.getByText(`Support - ${label}/hour`)).toBeInTheDocument();
   });
 });

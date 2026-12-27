@@ -354,6 +354,42 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     expect(screen.getByText(formatCurrencyFromMinorUnits(0, 'en-US', 'CAD'))).toBeTruthy();
   });
 
+  it.each([
+    { currency: 'JPY', initial: 125, initialText: '125', editedText: '150', stored: 150, step: '1' },
+    { currency: 'USD', initial: 12500, initialText: '125.00', editedText: '150.25', stored: 15025, step: '0.01' },
+  ])('round-trips an edited $currency hourly rate through Lines', async ({ currency, initial, initialText, editedText, stored, step }) => {
+    const configured = hourlyService({ minimum: 0, roundUp: 0 });
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+      ...configured,
+      effective_hourly_rate: initial,
+      typeConfig: { ...configured.typeConfig, hourly_rate: initial },
+    }]);
+    actionMocks.saveContractLineEdit.mockImplementation(async (_lineId, draft) => {
+      const hourlyRate = draft.members[0].hourly_rate;
+      actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+        ...configured,
+        effective_hourly_rate: hourlyRate,
+        typeConfig: { ...configured.typeConfig, hourly_rate: hourlyRate },
+      }]);
+      return { status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false };
+    });
+
+    renderContractLines(currency);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(document.getElementById('rate-config-support')).not.toBeNull());
+    const field = document.getElementById('rate-config-support') as HTMLInputElement;
+    expect(field.value).toBe(initialText);
+    expect(field.step).toBe(step);
+    fireEvent.change(field, { target: { value: editedText } });
+    fireEvent.blur(field);
+    expect(field.value).toBe(editedText);
+    fireEvent.click(document.getElementById('save-line-line-1')!);
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+      members: [expect.objectContaining({ service_id: 'svc-support', hourly_rate: stored })],
+    })));
+    expect(await screen.findByText(formatCurrencyFromMinorUnits(stored, 'en-US', currency))).toBeTruthy();
+  });
+
   it('states no minimum and no rounding for a template authored with 0/0', async () => {
     actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
       hourlyService({ minimum: 0, roundUp: 0 }),

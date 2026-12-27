@@ -46,7 +46,6 @@ describe('HourlyServicesStep i18n wiring contract', () => {
       'wizardHourly.labels.serviceItem',
       'wizardHourly.labels.selectServicePlaceholder',
       'wizardHourly.labels.hourlyRate',
-      'wizardHourly.labels.hourlyRatePlaceholder',
       'wizardHourly.labels.hourlyRatePerHour',
       'wizardHourly.labels.inheritCatalogRate',
       'wizardHourly.actions.addHourlyService',

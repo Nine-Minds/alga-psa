@@ -115,6 +115,28 @@ describe('HourlyServicesStep hourly rates', () => {
     expect(updateData).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { currency: 'JPY', input: '125', stored: 125, label: '¥125/hour' },
+    { currency: 'USD', input: '125.25', stored: 12525, label: '$125.25/hour' },
+  ])('round-trips a $currency hourly rate in its own minor units', ({ currency, input, stored, label }) => {
+    const updateData = vi.fn();
+    const data = wizardData({ currency_code: currency });
+    const { rerender } = render(<HourlyServicesStep data={data} updateData={updateData} />);
+
+    const field = screen.getByLabelText('Hourly rate');
+    fireEvent.change(field, { target: { value: input } });
+    const [patch] = updateData.mock.lastCall!;
+    expect(patch.hourly_services[0]).toMatchObject({
+      hourly_rate: stored,
+      follows_catalog_hourly_rate: false,
+    });
+
+    fireEvent.blur(field);
+    rerender(<HourlyServicesStep data={wizardData({ currency_code: currency, ...patch })} updateData={updateData} />);
+    expect(field).toHaveValue(input);
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   it('shows a reopened explicit zero as an hourly rate', () => {
     render(<HourlyServicesStep data={wizardData({
       hourly_services: [{ service_id: 's1', hourly_rate: 0, follows_catalog_hourly_rate: false }],

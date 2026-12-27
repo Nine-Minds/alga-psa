@@ -17,7 +17,7 @@ import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnu
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
 import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
-import { parseProductRateInput, rateInputValue } from '../../../../lib/billing/contractLineRateInput';
+import { minorUnitsToRateText, parseRateTextToMinorUnits } from '../../../../lib/currency/rateInput';
 import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
@@ -87,20 +87,22 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
     updateData({ hourly_services: next });
   };
 
+  const { money, symbol, currencyCode: defaultCurrency } = useCurrencyFormat();
+  const rateCurrency = data.currency_code || defaultCurrency;
+  const currencySymbol = symbol(rateCurrency);
+
   const handleRateChange = (index: number, value: string) => {
-    const cents = parseProductRateInput(value);
+    const rate = parseRateTextToMinorUnits(value, rateCurrency);
+    if (rate === null && value !== '' && value !== '.') return;
     const next = [...data.hourly_services];
     setRateInput({ index, value });
     next[index] = {
       ...next[index],
-      hourly_rate: cents ?? undefined,
-      follows_catalog_hourly_rate: cents === null,
+      hourly_rate: rate ?? undefined,
+      follows_catalog_hourly_rate: rate === null,
     };
     updateData({ hourly_services: next });
   };
-
-  const { money, symbol } = useCurrencyFormat();
-  const currencySymbol = symbol(data.currency_code);
 
   const formatBillingFrequency = useFormatBillingFrequency();
   // The frequency lives on each line, and a resumed line's own value is what the
@@ -253,15 +255,15 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                     id={`hourly-rate-${index}`}
                     type="text"
                     inputMode="decimal"
-                    value={rateInput?.index === index ? rateInput.value : rateInputValue(service.hourly_rate)}
+                    value={rateInput?.index === index
+                      ? rateInput.value
+                      : service.hourly_rate == null ? '' : minorUnitsToRateText(service.hourly_rate, rateCurrency)}
                     onChange={(event) => {
                       const value = event.target.value.trim();
-                      if (/^\d*(?:\.\d*)?$/.test(value)) {
-                        handleRateChange(index, value);
-                      }
+                      if (/^\d*(?:\.\d*)?$/.test(value)) handleRateChange(index, value);
                     }}
                     onBlur={() => setRateInput(null)}
-                    placeholder={t('wizardHourly.labels.hourlyRatePlaceholder', { defaultValue: '0.00' })}
+                    placeholder={minorUnitsToRateText(0, rateCurrency)}
                     className="pl-10"
                   />
                 </div>

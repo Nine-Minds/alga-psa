@@ -91,6 +91,7 @@ import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
 import { toast } from 'react-hot-toast';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import {
@@ -1259,7 +1260,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
   // Catalog-priced recurring product members have no stored rate; their effective unit price
   // comes from the shared resolver (the invoice engine's chain) fed by the shared catalog lookup.
-  const { money: formatMinorMoney } = useCurrencyFormat();
+  const { money: formatMinorMoney, symbol, currencyCode: defaultCurrency } = useCurrencyFormat();
+  const rateCurrency = contract.currency_code || defaultCurrency;
   const recurringProductIds = useMemo(
     () => Object.values(lineServices)
       .flat()
@@ -2316,6 +2318,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             ) : (
                               <div className="space-y-3">
                                 {services.filter(s => !contract.is_template || s.configuration.configuration_type !== 'Bucket').map((serviceConfig) => {
+                                  const isHourly = serviceConfig.configuration.configuration_type === 'Hourly';
                                   const isUnitPriced = serviceConfig.typeConfig?.pricing_basis === 'unit';
                                   const isRecurringProduct = serviceConfig.service.item_kind === 'product';
                                   const isEditing = !serviceConfig.configuration_missing && editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
@@ -2435,25 +2438,36 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           {isEditing ? (
                                             <>
                                               <Input
-                                                leadingAdornment={getCurrencySymbol(contract.currency_code || 'USD')}
+                                                leadingAdornment={isHourly ? symbol(rateCurrency) : getCurrencySymbol(contract.currency_code || 'USD')}
                                                 containerClassName="mt-1"
                                                 id={`rate-${serviceConfig.configuration.config_id}`}
                                                 type="number"
                                                 min="0"
-                                                step="0.01"
+                                                step={isHourly ? rateInputStep(rateCurrency) : '0.01'}
                                                 placeholder={
                                                   isRecurringProduct && productCatalogCurrencyRate != null
                                                     ? rateInputValue(productCatalogCurrencyRate)
                                                     : undefined
                                                 }
                                                 value={
-                                                  serviceConfig.configuration.configuration_type === 'Hourly'
-                                                    ? rateInputValue(editData.hourly_rate)
-                                                    : isRecurringProduct
-                                                      ? (configId in rateInputDrafts ? rateInputDrafts[configId] : rateInputValue(editData.base_rate))
+                                                  (isHourly || isRecurringProduct) && configId in rateInputDrafts
+                                                    ? rateInputDrafts[configId]
+                                                    : isHourly
+                                                      ? (editData.hourly_rate == null ? '' : minorUnitsToRateText(editData.hourly_rate, rateCurrency))
                                                       : rateInputValue(editData.base_rate)
                                                 }
                                                 onChange={(e) => {
+                                                  if (isHourly) {
+                                                    const raw = e.target.value;
+                                                    const rate = parseRateTextToMinorUnits(raw, rateCurrency);
+                                                    if (raw !== '' && (rate === null || rate < 0)) return;
+                                                    setRateInputDrafts((prev) => ({ ...prev, [configId]: raw }));
+                                                    setEditServiceConfigs((prev) => ({
+                                                      ...prev,
+                                                      [configId]: { ...editData, hourly_rate: rate ?? undefined },
+                                                    }));
+                                                    return;
+                                                  }
                                                   if (isRecurringProduct) {
                                                     const raw = e.target.value;
                                                     const cents = parseProductRateInput(raw);
@@ -2469,26 +2483,16 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                     return;
                                                   }
                                                   const cents = e.target.value ? Math.round(parseFloat(e.target.value) * 100) : undefined;
-                                                  if (serviceConfig.configuration.configuration_type === 'Hourly') {
-                                                    setEditServiceConfigs({
-                                                      ...editServiceConfigs,
-                                                      [configId]: {
-                                                        ...editData,
-                                                        hourly_rate: cents
-                                                      }
-                                                    });
-                                                  } else {
-                                                    setEditServiceConfigs({
-                                                      ...editServiceConfigs,
-                                                      [configId]: {
-                                                        ...editData,
-                                                        base_rate: cents
-                                                      }
-                                                    });
-                                                  }
+                                                  setEditServiceConfigs({
+                                                    ...editServiceConfigs,
+                                                    [configId]: {
+                                                      ...editData,
+                                                      base_rate: cents
+                                                    }
+                                                  });
                                                 }}
                                                 onBlur={
-                                                  isRecurringProduct
+                                                  isHourly || isRecurringProduct
                                                     ? () => {
                                                         setRateInputDrafts((prev) => {
                                                           if (!(configId in prev)) return prev;

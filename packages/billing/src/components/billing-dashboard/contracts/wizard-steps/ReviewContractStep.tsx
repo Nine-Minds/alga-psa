@@ -819,9 +819,15 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 {data.hourly_services.map((service, idx) => (
                   <li key={idx} className="space-y-1">
                     <span className="font-medium">
-                      {t('wizardReview.hourly.serviceRateRow', {
+                      {service.hourly_rate == null ? (
+                        <>
+                          {service.service_name || service.service_id} · {t('contractLines.recurringSchedule.inherited', {
+                            defaultValue: 'Inherited from catalog',
+                          })}
+                        </>
+                      ) : t('wizardReview.hourly.serviceRateRow', {
                         serviceName: service.service_name || service.service_id,
-                        rate: formatMinorCurrency(service.hourly_rate),
+                        rate: formatCurrency(fromMinorUnits(service.hourly_rate, undefined, currencyCode), currencyCode),
                         defaultValue: '{{serviceName}} - {{rate}}/hour',
                       })}
                     </span>

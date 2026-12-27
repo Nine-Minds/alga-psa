@@ -91,6 +91,7 @@ interface CatalogRateRow {
   currency_rate: number | string | null;
   item_kind: string | null;
   is_license: boolean | null;
+  unit_of_measure: string | null;
 }
 
 interface ContractLineServiceRow {
@@ -527,6 +528,7 @@ export async function snapshotContractToScenario(
     "sp.rate as currency_rate",
     "sc.item_kind",
     "sc.is_license",
+    "sc.unit_of_measure",
   )) as CatalogRateRow[];
   for (const row of catalogRows) {
     catalogByServiceId.set(row.service_id, row);
@@ -716,8 +718,13 @@ async function buildScenarioLine(
   const hourlyIds = new Set(contractLineType === "Hourly"
     ? selectHourlyMemberIds(members.map((member) => member.service_id), configs)
     : []);
+  // The engine bills additive usage from the membership roster when there
+  // are no typed Usage configurations. Bucket overlays do not change that.
+  const useUsageMembership = contractLineType === "Usage" && !contract.is_system_managed_default &&
+    !configs.some(({ baseConfig, typeConfig }) => baseConfig.configuration_type === "Usage" && typeConfig);
   const configuredHourlyIds = new Set<string>();
-  const effectiveConfigs = configs.filter(({ serviceId, baseConfig }) => {
+  const effectiveConfigs = configs.filter(({ serviceId, baseConfig, typeConfig }) => {
+    if (contractLineType === "Usage" && baseConfig.configuration_type === "Usage" && !typeConfig) return false;
     if (baseConfig.configuration_type !== "Hourly") return true;
     if (configuredHourlyIds.has(serviceId)) return false;
     configuredHourlyIds.add(serviceId);
@@ -782,8 +789,10 @@ async function buildScenarioLine(
     }),
   );
 
-  for (const serviceId of hourlyIds) {
-    if (configuredHourlyIds.has(serviceId)) continue;
+  const fallbackServiceIds = useUsageMembership
+    ? members.map((member) => member.service_id)
+    : [...hourlyIds].filter((id) => !configuredHourlyIds.has(id));
+  for (const serviceId of fallbackServiceIds) {
     const catalog = catalogByServiceId.get(serviceId);
     if (!catalog) continue;
     services.push({
@@ -795,7 +804,19 @@ async function buildScenarioLine(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
-      configuration: {
+      configuration: useUsageMembership ? {
+        configuration_type: "Usage",
+        unit_of_measure: catalog.unit_of_measure || resolveUnitOfMeasure({ fallback: "C62" }).label,
+        enable_tiered_pricing: false,
+        minimum_usage: null,
+        base_rate: null,
+        tiers: [],
+        ...resolveScenarioPoolRef(
+          poolRowsByLine.get(lineRow.contract_line_id) ?? [],
+          poolMembersByBucket,
+          serviceId,
+        ),
+      } : {
         configuration_type: "Hourly",
         hourly_rate: null,
         minimum_billable_time: 0,

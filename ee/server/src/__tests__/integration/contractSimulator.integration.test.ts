@@ -458,7 +458,7 @@ describe("Contract simulator – migrated-schema integration", () => {
     ]));
     expect(before).toEqual(expect.arrayContaining([
       { type: "Fixed", live: [], simulated: [], diagnostics: ["Has no services, so it adds no charges."] },
-      { type: "Usage", live: [600], simulated: [], diagnostics: ["Has no services, so it adds no charges."] },
+      { type: "Usage", live: [600], simulated: [600], diagnostics: [] },
     ]));
     expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
   });
