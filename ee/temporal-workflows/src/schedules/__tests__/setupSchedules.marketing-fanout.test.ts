@@ -272,12 +272,17 @@ describe('setupSchedules marketing fan-out cutover', () => {
     }
   });
 
-  it('leaves legacy maintenance schedules and trackers alone while activation is disabled', async () => {
+  it('deletes legacy schedules after fan-out convergence with tracker writes disabled', async () => {
     const { setupSchedules } = await import('../setupSchedules');
     vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'false');
     try {
       await setupSchedules();
-      expect(scheduleDeleteMock).not.toHaveBeenCalledWith(listedScheduleIds[5]);
+      expect(scheduleDeleteMock).toHaveBeenCalledWith(listedScheduleIds[5]);
+      for (const scheduleId of listedScheduleIds.filter((id) => id.startsWith('maintenance-fanout:'))) {
+        expect(events).toContain(`upsert:${scheduleId}`);
+        expect(events.indexOf(`upsert:${scheduleId}`)).toBeLessThan(events.indexOf(`delete:${listedScheduleIds[5]}`));
+        expect(scheduleDeleteMock).not.toHaveBeenCalledWith(scheduleId);
+      }
       expect(reconcileMock).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
@@ -316,7 +321,7 @@ describe('setupSchedules marketing fan-out cutover', () => {
   });
 
   it.skipIf(!process.env.LEGACY_TRACKER_TEST_DATABASE_URL)(
-    'automatically retires historical trackers and trackers from newly deleted schedules once drained',
+    'reconciles schedules deleted before activation and newly deleted schedules once drained',
     async () => {
       const { setupSchedules } = await import('../setupSchedules');
       const { ScheduleNotFoundError } = await import('@temporalio/client');
@@ -330,7 +335,7 @@ describe('setupSchedules marketing fan-out cutover', () => {
       const db = knexFactory({ client: 'pg', connection, searchPath: [schema] });
       const existingSchedule = listedScheduleIds[5];
       const historicalSchedule = `accounting-sync-cycle:${randomUUID()}`;
-      const schedules = new Set([existingSchedule]);
+      const schedules = new Set([historicalSchedule]);
       try {
         await admin.raw('CREATE SCHEMA ??', [schema]);
         await db.raw(`CREATE TABLE jobs (
@@ -350,12 +355,17 @@ describe('setupSchedules marketing fan-out cutover', () => {
           for (const scheduleId of schedules) yield { scheduleId };
         });
         scheduleDeleteMock.mockImplementation(async (scheduleId: string) => {
-          if (scheduleId !== existingSchedule) return;
           schedules.delete(scheduleId);
         });
         describeScheduleMock.mockImplementation(async (scheduleId: string) => {
           if (!schedules.has(scheduleId)) throw new ScheduleNotFoundError('absent', scheduleId);
         });
+        vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'false');
+        await setupSchedules();
+        expect(scheduleDeleteMock).toHaveBeenCalledWith(historicalSchedule);
+        expect(await db('jobs').pluck('status')).toEqual(['queued', 'queued']);
+        schedules.add(existingSchedule);
+
         let passes = 0;
         describeWorkflowMock.mockImplementation(async (id: string) => ({
           status: { name: 'TERMINATED' },

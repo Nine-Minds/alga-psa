@@ -12,6 +12,7 @@ vi.mock('@temporalio/client', () => ({
     connect: vi.fn(async () => ({ close: vi.fn() })),
   },
   Client: vi.fn(function () { return ({
+    withAbortSignal: (_signal: AbortSignal, fn: () => unknown) => fn(),
     schedule: {
       create: scheduleCreateMock,
       getHandle: vi.fn((scheduleId: string) => ({

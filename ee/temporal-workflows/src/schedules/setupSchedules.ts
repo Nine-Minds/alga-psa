@@ -352,17 +352,20 @@ async function loadEntraScheduleConfigs(): Promise<EntraScheduleConfigRow[]> {
 
 const LEGACY_RETIREMENT_INTERVAL_MS = 60 * 60 * 1000;
 
+function warnLegacyRetirement(scheduleId: string, error: unknown): void {
+  logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
+}
+
 async function retireLegacyMaintenanceSchedules(client: Client, signal: AbortSignal): Promise<void> {
   const warn = (scheduleId: string, error: unknown) => {
-    if (!signal.aborted) logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
+    if (!signal.aborted) warnLegacyRetirement(scheduleId, error);
   };
 
   while (!signal.aborted) {
     try {
       const counts = await client.withAbortSignal(signal, async () => {
-        const knex = await getAdminConnection();
         const failedDeletions = await deleteLegacyMaintenanceSchedules(client, warn, signal);
-        return reconcileLegacyMaintenanceTrackers(knex, client, {
+        return reconcileLegacyMaintenanceTrackers(await getAdminConnection(), client, {
           apply: true,
           failedDeletions,
           signal,
@@ -602,6 +605,8 @@ async function configureSchedules(retireTrackers: boolean, signal: AbortSignal):
     await deleteSchedulesWithPrefixes(client, 'Legacy marketing', LEGACY_MARKETING_SCHEDULE_PREFIXES);
     if (retireTrackers) {
       await retireLegacyMaintenanceSchedules(client, signal);
+    } else {
+      await client.withAbortSignal(signal, () => deleteLegacyMaintenanceSchedules(client, warnLegacyRetirement, signal));
     }
 
   } finally {
