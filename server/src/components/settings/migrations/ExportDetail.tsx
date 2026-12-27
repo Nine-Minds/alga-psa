@@ -12,7 +12,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
-import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { UNFINISHED_CLOCKS, exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
@@ -114,7 +114,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
   // Exclusions have their own card and the byte index its own artifact; every
   // other table of the snapshot is a count, with a label and a CSV of its own.
   const counts = Object.entries(record?.rowCounts ?? {})
-    .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
+    .filter(([entity, count]) => count > 0 && !['exclusions', 'attachments', UNFINISHED_CLOCKS].includes(entity))
     .sort(([, left], [, right]) => right - left);
   const badge = displayState ? exportStateBadge(displayState, t) : null;
   const errorAlert = error && (

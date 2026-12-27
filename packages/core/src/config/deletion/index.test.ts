@@ -374,16 +374,46 @@ describe('deletion configs', () => {
     expect(builder.where).toHaveBeenCalledWith('co_managed_provisioning_operations.escalation_board_id', 'board-a');
   });
 
-  it('issues no co-managed statement for a tenant that does not participate', async () => {
-    capabilityServed.mockResolvedValueOnce(false).mockResolvedValueOnce(false);
-    const { trx } = makeJoinTrx(1);
-    (trx as any).schema = { hasTable: vi.fn().mockResolvedValue(true) };
-    for (const type of ['co_managed_escalation', 'co_managed_board_scope']) {
-      const dep = DELETION_CONFIGS.board.dependencies.find((d) => d.type === type);
-      expect(await dep?.countQuery?.(trx, { tenant: 'tenant-1', entityId: 'board-a' })).toBe(0);
+  describe.each(['co_managed_escalation', 'co_managed_board_scope'])('%s board counter', (type) => {
+    const count = (trx: Knex) => DELETION_CONFIGS.board.dependencies
+      .find((d) => d.type === type)!.countQuery!(trx, { tenant: 'tenant-1', entityId: 'board-a' });
+
+    // Both counters' chains: the relationship pluck, then the scoped count.
+    function makeCountTrx(first: () => Promise<{ count: string }>) {
+      const { trx, builder } = makeJoinTrx();
+      (trx as any).schema = { hasTable: vi.fn().mockResolvedValue(true) };
+      builder.whereNot = vi.fn().mockReturnValue(builder);
+      builder.whereNull = vi.fn().mockReturnValue(builder);
+      builder.whereIn = vi.fn().mockReturnValue(builder);
+      builder.pluck = vi.fn().mockResolvedValue(['relationship-1']);
+      builder.first = vi.fn(first);
+      return trx;
     }
-    expect((trx as any).schema.hasTable).not.toHaveBeenCalled();
-    expect(trx).not.toHaveBeenCalled();
+
+    it('counts a live row while the capability is closed, without asking the gate', async () => {
+      capabilityServed.mockClear();
+      capabilityServed.mockResolvedValue(false);
+      try {
+        expect(await count(makeCountTrx(async () => ({ count: '1' })))).toBe(1);
+        expect(capabilityServed).not.toHaveBeenCalled();
+      } finally {
+        capabilityServed.mockResolvedValue(true);
+      }
+    });
+
+    it('rejects when the table lookup fails', async () => {
+      const failure = new Error('table lookup failed');
+      const trx = makeCountTrx(async () => ({ count: '1' }));
+      (trx as any).schema.hasTable.mockRejectedValue(failure);
+
+      await expect(count(trx)).rejects.toBe(failure);
+    });
+
+    it('rejects when the count query fails', async () => {
+      const failure = new Error('count failed');
+
+      await expect(count(makeCountTrx(async () => { throw failure; }))).rejects.toBe(failure);
+    });
   });
 
   it('allows deletion checks before the co-managed tables exist', async () => {

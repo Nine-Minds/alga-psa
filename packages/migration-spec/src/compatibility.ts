@@ -1,4 +1,4 @@
-import { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, type AmpWorkspaceEntity } from './workspace';
+import { AMP_210_TABLES, AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, type AmpWorkspaceEntity } from './workspace';
 
 /**
  * AMP format versioning. Additive changes (new optional columns or tables)
@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 9,
+  supportedMinor: 10,
 } as const;
 
 const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
@@ -53,7 +53,63 @@ export const AMP_29_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     'adjustment_segment_package_record_id', 'adjustment_reference'],
   invoices: ['custom_field_values'],
 };
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS];
+/** Columns 2.10 added to tables of an earlier minor. */
+export const AMP_210_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  organizations: ['notes', 'notes_document_package_record_id', 'account_manager_package_record_id', 'kind', 'lifecycle', 'client_since', 'timezone', 'asset_prefix',
+    'policy_package_record_id', 'merged_into_package_record_id', 'merged_at'],
+  locations: ['notes', 'address_line3', 'fax', 'fax_extension', 'phone_extension', 'shipping'],
+  contacts: ['notes', 'notes_document_package_record_id', 'manager_package_record_id', 'approver', 'work_arrangement', 'kind', 'client_admin',
+    'email_kind', 'email_label_package_record_id'],
+  tickets: ['due_at', 'team_package_record_id', 'opener_package_record_id', 'closer_package_record_id', 'subcategory_package_record_id',
+    'severity_package_record_id', 'urgency_package_record_id', 'impact_package_record_id', 'itil_impact', 'itil_urgency', 'itil_priority_level',
+    'escalated', 'escalated_at', 'escalator_package_record_id', 'escalation_level', 'response_state', 'state_changed_at', 'url', 'source', 'origin',
+    'policy_package_record_id', 'sla_started_at', 'sla_response_due_at', 'sla_response_at', 'sla_response_met', 'sla_resolution_due_at',
+    'sla_resolution_at', 'sla_resolution_met', 'sla_paused_at', 'sla_total_pause_minutes'],
+  ticket_comments: ['resolution', 'automatic'],
+  assets: ['purchase_cost_minor', 'purchase_cost_currency', 'order_number', 'ownership', 'last_audited_at', 'audit_result', 'requestable', 'location_text'],
+  people: ['manager_package_record_id', 'phone_extension', 'date_of_birth', 'rate'],
+  work_boards: ['default', 'inactive', 'position', 'default_assignee_package_record_id', 'default_team_package_record_id', 'default_priority_package_record_id',
+    'manager_package_record_id', 'policy_package_record_id', 'priority_model', 'category_model', 'client_visible', 'pinned', 'list_view',
+    'live_timer', 'reply_reopens', 'reply_reopen_hours', 'reply_reopen_state_package_record_id', 'reply_acknowledgements_ignored', 'shows_contact',
+    'shows_priority', 'shows_severity', 'shows_urgency', 'shows_impact', 'shows_category', 'shows_subcategory', 'shows_assignee', 'shows_state',
+    'shows_due_date'],
+  work_statuses: ['icon', 'color', 'default', 'client_selectable'],
+  work_priorities: ['itil_level', 'itil_standard'],
+  work_categories: ['itil_standard', 'standard_name'],
+  service_policies: ['itil_standard'],
+  projects: ['number', 'contact_package_record_id', 'inactive', 'client_view'],
+  project_phases: ['completed_at'],
+  work_items: ['starts_at', 'team_package_record_id', 'kind', 'rich_description'],
+  time_sheets: ['approver_package_record_id'],
+  calendar_entries: ['all_day'],
+  interactions: ['duration_minutes', 'state_package_record_id', 'labels'],
+  appointments: ['approver_package_record_id', 'approved_at', 'decline_reason', 'requester_phone', 'preferred_person_package_record_id', 'company_name'],
+  documents: ['locale'],
+  knowledge_articles: ['category_package_record_id', 'reviewer_package_record_id', 'reviewed_at', 'publisher_package_record_id', 'helpful_count', 'not_helpful_count',
+    'view_count'],
+  knowledge_reviewers: ['assigner_package_record_id'],
+  workflow_definitions: ['concurrency_limit', 'pauses_on_failure', 'failure_rate_threshold', 'failure_rate_minimum_runs', 'retention'],
+  workflow_task_types: ['default_priority', 'default_due_days'],
+  teams: ['description'],
+  ticket_checklists: ['completed_at', 'completed_by_package_record_id', 'required', 'template_package_record_id', 'origin'],
+  service_targets: ['escalation_1_percent', 'escalation_2_percent', 'escalation_3_percent'],
+  time_change_requests: ['handler_package_record_id'],
+  availability: ['service_package_record_id', 'open_without_contract', 'daily_limit', 'advance_days', 'notice_hours', 'configuration'],
+  document_links: ['entity_logo', 'entity_logo_variant'],
+  interaction_kinds: ['color', 'position', 'request'],
+  service_types: ['position'],
+  workspaces: ['settings', 'ticket_display'],
+  checklist_templates: ['organization_package_record_id'],
+  checklist_rules: ['organizations', 'subcategory_package_record_id', 'applies_when', 'applies_when_version', 'ticket_origins', 'keywords', 'keyword_target',
+    'keyword_mode', 'from_service_request'],
+  time_rules: ['start_month', 'start_day_of_month', 'end_month', 'end_day_of_month'],
+  asset_network_devices: ['power_draw_watts'],
+  asset_printers: ['paper_types', 'monthly_duty_cycle'],
+  asset_maintenance_rules: ['archived_at'],
+  asset_maintenance_occurrences: ['closer_package_record_id'],
+  billing_profiles: ['no_invoice_copies'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS];
 
 /**
  * Columns added by a minor version after the one that introduced their table.
@@ -110,6 +166,16 @@ export function tablesRequiringAmp29(version: string): readonly AmpWorkspaceEnti
 export function columnsRequiringAmp29(version: string, table: string): readonly string[] {
   const parsed = parseFormatVersion(version);
   return parsed?.major === 2 && parsed.minor < 9 ? AMP_29_COLUMNS[table] ?? [] : [];
+}
+
+export function tablesRequiringAmp210(version: string): readonly AmpWorkspaceEntity[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 10 ? AMP_210_TABLES : [];
+}
+
+export function columnsRequiringAmp210(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 10 ? AMP_210_COLUMNS[table] ?? [] : [];
 }
 
 /**

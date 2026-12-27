@@ -41,6 +41,8 @@ interface CustomSelectProps {
   options: SelectOption[];
   value?: string | null;
   onValueChange: (value: string) => void;
+  /** Called when the list opens or closes, also when the user then picks the current value again. */
+  onOpenChange?: (open: boolean) => void;
   placeholder?: string;
   className?: string;
   /** Classes for the box around label and trigger, e.g. `mb-0` when help text follows. */
@@ -91,6 +93,7 @@ const CustomSelect = ({
   options,
   value,
   onValueChange,
+  onOpenChange,
   placeholder,
   className = '',
   containerClassName,
@@ -288,6 +291,7 @@ const CustomSelect = ({
               document.body.removeAttribute('data-radix-select-just-closed');
             }, 100);
           }
+          onOpenChange?.(open);
         }}
       >
       <RadixSelect.Trigger

@@ -303,6 +303,11 @@ function matchedRelationSql(
   const aclPredicate = options.acl
     ? aclPredicateSql(options.acl)
     : { sql: 'TRUE', bindings: [] };
+  // A principal nobody ran `prepareSearchVisibility` on carries no ticket read policy, so it reads
+  // no ticket rows. Omitting `acl` altogether is trusted internal use.
+  const sourcePredicate = options.acl
+    ? options.acl.sourceVisibility?.sql ?? "s.object_type NOT IN ('ticket', 'ticket_comment')"
+    : 'TRUE';
   const searchIndex = restrictTicketOriginSearch(
     scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex),
     options.acl?.canSearchTicketOrigins === true,
@@ -324,7 +329,7 @@ function matchedRelationSql(
         CROSS JOIN q
         WHERE s.object_type = ANY(?::text[])
           AND ${aclPredicate.sql}
-          AND ${options.acl?.sourceVisibility?.sql ?? 'TRUE'}
+          AND ${sourcePredicate}
           AND (
             s.search_vector @@ q.tsq
             OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)

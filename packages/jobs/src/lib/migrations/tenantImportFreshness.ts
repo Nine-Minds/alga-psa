@@ -94,6 +94,7 @@ export const DEPENDENT_TABLES: readonly string[] = [
   'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_assignment_unit_pricing_revisions',
   'contract_line_unit_pricing_revision_history', 'contract_recurring_unit_adjustments', 'contract_recurring_unit_adjustment_segments',
   'usage_period_totals', 'usage_measurement_revisions', 'contract_line_discounts', 'contract_discount_assignments', 'external_tax_imports',
+  'tag_mappings',
 ];
 
 /** Tables a new tenant may hold rows in: what creation and onboarding write, and settings an admin makes while getting ready. */
@@ -119,6 +120,8 @@ export const SETUP_TABLES: readonly string[] = [
   // Discounts and rate tiers prepared before the first contract, what a tax rate was set up with, and who sees a billing profile.
   'discounts', 'service_rate_tiers', 'tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings',
   'billing_profile_contacts', 'client_portal_user_billing_profiles',
+  // Tags prepared before the first record that has one, and fields added to invoices.
+  'tag_definitions', 'tag_display_rules', 'tag_references', 'custom_fields', 'attribute_definitions',
 ];
 
 const SAMPLE_NAMES = 5;

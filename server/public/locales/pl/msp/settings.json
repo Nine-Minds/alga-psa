@@ -2831,6 +2831,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane”.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): po imporcie mają stan „zakończone” i nie można do nich dołączyć.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): po imporcie są wyłączone.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): po imporcie ich zegar SLA jest wstrzymany.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): są przechowywane tylko w dzienniku audytu i nie pojawiają się wśród zadań.",
         "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
@@ -2873,7 +2874,9 @@
         "assistant_chats": "Rozmowy z asystentem AI",
         "saved_views": "Raporty niestandardowe i zapisane widoki",
         "report_schedules": "Zaplanowane raporty",
+        "report_runs": "Dziennik wcześniejszych uruchomień raportów",
         "email_setup": "Szablony wiadomości e-mail i reguły poczty przychodzącej",
+        "email_senders": "Adresy nadawców e-mail i ich routing",
         "notification_settings": "Ustawienia powiadomień",
         "document_templates": "Szablony dokumentów",
         "access_policies": "Zasady dostępu i poziomy zatwierdzania",
@@ -2886,6 +2889,13 @@
         "marketplace_renewals": "Reguły terminów odnowienia marketplace",
         "webhooks": "Webhooki",
         "price_list_drafts": "Ceny oczekujące w niedokończonych importach cenników"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Zawierają sekrety podpisu, które nigdy nie opuszczają obszaru roboczego.",
+        "extensions": "Rozszerzenie instaluje się osobno w każdym obszarze roboczym, a jego dane należą do tej instalacji.",
+        "monitoring_alerts": "Alerty i ich reguły należą do połączenia monitorującego, które w każdym obszarze roboczym tworzy się od nowa. Okna serwisowe jedynie wyciszają te alerty.",
+        "email_senders": "Adres jest weryfikowany dla jednego obszaru roboczego, a routing zależy od zweryfikowanych adresów.",
+        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia."
       },
       "uncarriedDetails": {
         "notes": "notatki",
@@ -2924,7 +2934,12 @@
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
         "record_links": "niektóre powiązania z innymi rekordami",
         "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
-        "check_out": "powiązanie z wydaniem lub przechowaniem zasobu"
+        "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
+        "asset_holder": "kto je ma",
+        "inbound_defaults": "wartości domyślne zgłoszeń przychodzących",
+        "calendar": "kalendarz, w którym się znajdują",
+        "document_template": "szablon dokumentu, z którego powstały",
+        "service_request": "warunek dotyczący wniosku o usługę"
       },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
@@ -3072,7 +3087,13 @@
         "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
         "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
         "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu.",
-        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import.",
+        "csvEmpty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+        "csvNoHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+        "csvColumnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+        "csvUnclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+        "csvEncoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie.",
+        "spreadsheetMappingInvalid": "Nie udało się dopasować kolumn do pól. Sprawdź, czy każde wymagane pole ma kolumnę, i prześlij plik ponownie."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3316,7 +3337,88 @@
           "ticketComments": "Komentarze do zgłoszeń"
         },
         "productsHint": "Ceny i koszty są odczytywane jako kwoty dziesiętne (np. 1,299.50) z kolumną waluty, jeśli istnieje, w przeciwnym razie z walutą organizacji. Ujemne, nienumeryczne lub zbyt dokładne kwoty są odrzucane i zgłaszane; wiersz jest mimo to importowany. Produkty są dopasowywane do istniejących według SKU; wiersze cennika dostawców odwołują się do produktu przez SKU i tworzą lub dopasowują dostawcę według nazwy.",
-        "headersHint": "Standardowe nagłówki są rozpoznawane automatycznie. Pozostałe kolumny można przypisać do niestandardowych pól typów zasobów podczas konfiguracji. Dla kontaktów akceptowane są typowe angielskie nazwy kolumn oznaczające nazwę, imię, nazwisko, adres e-mail, telefon, stanowisko i klienta; starsze angielskie nazwy kolumn oznaczające nazwę zasobu, typ zasobu i numer seryjny są zachowywane podczas przetwarzania AMP."
+        "headersHint": "Typowe angielskie i niemieckie nazwy kolumn są rozpoznawane automatycznie. W następnym kroku sprawdzisz, do którego pola trafia każda kolumna. Kolumny bez pola są zachowywane jako pola dodatkowe; w przypadku zasobów można je przypisać do niestandardowych pól typów zasobów podczas konfiguracji.",
+        "mapping": {
+          "title": "Dopasuj kolumny do pól",
+          "help": "Sprawdź, do którego pola trafia każda kolumna. Kolumny bez pola są zachowywane jako pola dodatkowe.",
+          "required": "Przed przesłaniem wybierz kolumnę dla każdego wymaganego pola. Nadal brakuje: {{fields}}.",
+          "oneOf": "jedno z tych: {{fields}}",
+          "sourceColumn": "Kolumna w pliku",
+          "sampleValues": "Przykładowe wartości",
+          "mapsTo": "Mapuj na",
+          "extraField": "Zachowaj jako pole dodatkowe",
+          "links": "Arkusz zawiera tylko jeden rodzaj rekordów, więc tych powiązań nie można odnaleźć: {{fields}}. Import z wartościami w takiej kolumnie zostanie odrzucony.",
+          "shared": "Kilka kolumn trafia do tego samego pola: {{fields}}. Każdy rekord zachowuje tylko jedną z ich wartości.",
+          "amounts": "Tak zostaną odczytane pierwsze kwoty:",
+          "amountAmbiguous": "bez importu, ponieważ może oznaczać liczbę dziesiętną lub tysiące",
+          "amountNoCurrency": "bez importu, ponieważ brakuje waluty lub jest ona nieznana",
+          "amountUnusable": "bez importu, ponieważ nie jest to kwota, której można użyć",
+          "minorUnits": "Kwoty są odczytywane jako kwoty dziesiętne, a nie w groszach lub centach, także w tych kolumnach: {{columns}}.",
+          "priceZero": "Nowy produkt, którego ceny nie można odczytać, jest zapisywany z ceną 0.",
+          "tooLarge": "Kolumn plików większych niż {{megabytes}} MB nie można tu sprawdzić. Kolumny o znanych nazwach są dopasowywane automatycznie, a pozostałe są zachowywane jako pola dodatkowe.",
+          "reading": "Odczytywanie kolumn…"
+        },
+        "fields": {
+          "source_record_id": "Identyfikator w systemie źródłowym",
+          "created_at": "Data utworzenia",
+          "updated_at": "Data ostatniej zmiany",
+          "closed_at": "Data zamknięcia",
+          "name": "Nazwa",
+          "website": "Strona internetowa",
+          "phone": "Telefon",
+          "address_line1": "Adres linia 1",
+          "address_line2": "Adres linia 2",
+          "city": "Miejscowość",
+          "region": "Województwo / region",
+          "postal_code": "Kod pocztowy",
+          "country_code": "Kod kraju",
+          "full_name": "Imię i nazwisko",
+          "client_name": "Nazwa klienta",
+          "first_name": "Imię",
+          "last_name": "Nazwisko",
+          "email": "E-mail",
+          "job_title": "Stanowisko",
+          "title": "Tytuł",
+          "description": "Opis",
+          "status_name": "Status",
+          "priority_name": "Priorytet",
+          "category_name": "Kategoria",
+          "source_ticket_number": "Numer zgłoszenia w systemie źródłowym",
+          "body": "Treść komentarza",
+          "author_name": "Imię i nazwisko autora",
+          "author_organization": "Organizacja autora",
+          "is_internal": "Komentarz wewnętrzny (yes/no)",
+          "publication_state": "Stan publikacji (draft, scheduled, published, cancelled)",
+          "scheduled_at": "Zaplanowano na",
+          "published_at": "Data publikacji",
+          "asset_type_name": "Typ zasobu",
+          "asset_tag": "Tag zasobu",
+          "tag": "Tag zasobu (starszy format)",
+          "status": "Status",
+          "serial_number": "Numer seryjny",
+          "manufacturer": "Producent",
+          "model": "Model",
+          "purchase_date": "Data zakupu",
+          "warranty_ends_on": "Koniec gwarancji",
+          "assignee_external_identifier": "Przypisana osoba (identyfikator źródłowy)",
+          "sku": "SKU",
+          "unit_of_measure": "Jednostka miary",
+          "price_minor": "Cena (kwota)",
+          "price_currency": "Waluta ceny",
+          "cost_minor": "Koszt (kwota)",
+          "cost_currency": "Waluta kosztu",
+          "is_active": "Aktywny (yes/no)",
+          "vendor_name": "Nazwa dostawcy",
+          "product_sku": "SKU produktu",
+          "vendor_sku": "SKU dostawcy",
+          "unit_cost_minor": "Koszt jednostkowy (kwota)",
+          "lead_time_days": "Czas dostawy (dni)",
+          "is_preferred": "Preferowany dostawca (yes/no)",
+          "organization_link": "Klient (identyfikator źródłowy)",
+          "ticket_link": "Zgłoszenie (identyfikator źródłowy)",
+          "parent_link": "Odpowiedź na komentarz (identyfikator źródłowy)",
+          "other_link": "Powiązanie z innym rekordem: {{column}}"
+        }
       },
       "configure": {
         "products": {
@@ -3527,7 +3629,10 @@
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
         "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
-        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}."
+        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}.",
+        "ambiguousValue": "Wartość w kolumnie {{column}} może oznaczać liczbę dziesiętną lub tysiące. Została pominięta.",
+        "fileFormat": "Sposób odczytania pliku CSV: kodowanie tekstu {{encoding}}, separator kolumn {{delimiter}}, separator dziesiętny {{decimalMark}}",
+        "tab": "tabulator"
       },
       "entities": {
         "organizations": "Organizacje",
@@ -3757,7 +3862,13 @@
         "tax_composites": "Części złożonych stawek podatku",
         "external_tax_imports": "Zaimportowane zewnętrzne rekordy podatkowe",
         "billing_profile_contacts": "Kontakty profili rozliczeniowych",
-        "portal_billing_profile_access": "Dostęp do profili rozliczeniowych w portalu"
+        "portal_billing_profile_access": "Dostęp do profili rozliczeniowych w portalu",
+        "tags": "Tagi",
+        "tag_links": "Rekordy z tagami",
+        "tag_display_rules": "Reguły wyświetlania tagów",
+        "tag_references": "Ustawienia używające tagu",
+        "invoice_custom_fields": "Pola niestandardowe faktur",
+        "attribute_definitions": "Definicje atrybutów"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3820,6 +3931,7 @@
         "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
         "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
         "AMP_29_REQUIRED": "Ta tabela wymaga AMP w wersji 2.9.0 lub nowszej.",
+        "AMP_210_REQUIRED": "Ta tabela wymaga AMP w wersji 2.10.0 lub nowszej.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -3831,7 +3943,8 @@
         "AMP_UNKNOWN_TABLE": "AMP nie rozpoznaje tabeli „{{table}}”.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
-        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń."
+        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Rekordy ze szczegółami, które przenosi tylko pełny import obszaru roboczego ({{entity}}): {{count}}. Rekordy zostaną zaimportowane bez nich, na przykład bez terminów, notatek lub czasów SLA."
       },
       "failures": {
         "memoryLimit": "Ten import wymagał więcej pamięci, niż może zająć jedna konwersja. Podziel eksport na mniejsze pliki i spróbuj ponownie.",
@@ -3862,7 +3975,12 @@
         "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
         "sourcePullIncomplete": "Części skopiowanych danych nie udało się już znaleźć, więc nie zostały zaimportowane. Spróbuj ponownie, aby skopiować je od początku.",
         "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
-        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
+        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone.",
+        "csvEmpty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+        "csvNoHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+        "csvColumnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+        "csvUnclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+        "csvEncoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie."
       },
       "pull": {
         "dialogTitle": "Rozpocznij migrację",
@@ -4151,6 +4269,7 @@
         "noUndo": "Importu nie można cofnąć. Jeśli się zatrzyma, możesz go wznowić i nic nie zostanie zaimportowane dwa razy.",
         "hold": "Od rozpoczęcia do potwierdzenia wyniku ten obszar roboczy nie wysyła wiadomości e-mail i nie uruchamia zaplanowanych zadań, kluczy API ani webhooków. Wszystkie zalogowane osoby widzą komunikat.",
         "ownCompany": "Firma, do której należy wyeksportowany obszar roboczy, pojawi się jako zwykły klient. Rekord Twojej firmy pozostanie.",
+        "reminders": "Po potwierdzeniu importu te aktywne workflow tego obszaru roboczego mogą działać na zaimportowanych rekordach, na przykład w dniu terminu zgłoszenia: {{names}}. Jeśli tego nie chcesz, najpierw je wstrzymaj.",
         "accept": "Wiem, co nie zostanie przeniesione bez zmian, i akceptuję to. Import pozostanie oznaczony jako częściowy."
       },
       "running": "Trwa importowanie rekordów. Możesz opuścić tę stronę; import będzie trwał. Nie twórz ani nie zmieniaj rekordów, dopóki nie zostanie potwierdzony.",
@@ -4197,7 +4316,7 @@
       },
       "gaps": {
         "money": "Rozliczenia i pieniądze: sprawdź to przed wysłaniem następnej faktury",
-        "changed": "Anulowane lub wyłączone po imporcie: skonfiguruj to ponownie, zanim ktoś zacznie na tym polegać",
+        "changed": "Anulowane, wstrzymane lub wyłączone po imporcie: skonfiguruj to ponownie, zanim ktoś zacznie na tym polegać",
         "files": "Pliki",
         "records": "Inne rekordy i szczegóły",
         "unknown": "Podane także przez pakiet, jego własnymi słowami"
@@ -4243,6 +4362,8 @@
         "emails": "Adresy e-mail używane tu już przez inny kontakt pominięto w zaimportowanym kontakcie: {{names}}.",
         "access": "Uprawnienia i przypisania ról, które nie mają tu zastosowania lub zmieniłyby istniejące konto, nie zostały przejęte: {{number}}.",
         "tickets": "Zgłoszenia, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "projects": "Projekty, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "assetPrefixes": "Prefiksy zasobów używane tu już przez innego klienta pominięto w zaimportowanym kliencie: {{names}}.",
         "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}.",
         "workflowVersions": "Pominięto wersje workflowów, które już tu istnieją, ponieważ tutejsze workflowy zachowują własne: {{number}}.",
         "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}.",
@@ -4257,7 +4378,8 @@
         "workflows": "Sprawdź zaimportowane workflow i wznów te, których potrzebujesz",
         "billing": "Sprawdź rozliczenia, a potem włącz ponownie automatyczne fakturowanie dla każdego klienta",
         "schedule": "Zaplanuj ponownie nadchodzące wpisy kalendarza, spotkania i zebrania",
-        "rules": "Włącz potrzebne reguły list kontrolnych, konserwacji zasobów i okresów"
+        "rules": "Włącz potrzebne reguły list kontrolnych, konserwacji zasobów i okresów",
+        "clocks": "Sprawdź zgłoszenia, których zegar SLA jest po imporcie wstrzymany ({{number}}). Zegar rusza ponownie, gdy zgłoszenie przejdzie do statusu, który nie wstrzymuje SLA, albo gdy przestanie czekać na klienta, o ile nic innego go nie wstrzymuje"
       },
       "banner": {
         "message": "Trwa tu import danych z innego obszaru roboczego. Dopóki administrator go nie potwierdzi, nie twórz ani nie zmieniaj rekordów. Wiadomości e-mail, zaplanowane zadania, klucze API i webhooki są wyłączone.",

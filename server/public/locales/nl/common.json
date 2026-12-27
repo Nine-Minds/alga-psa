@@ -2577,6 +2577,39 @@
       "message": "Bericht"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Tekstcodering",
+      "delimiter": "Kolomscheidingsteken",
+      "decimalMark": "Decimaalteken",
+      "comma": "Komma (,)",
+      "semicolon": "Puntkomma (;)",
+      "tab": "Tabteken",
+      "pipe": "Verticale streep (|)",
+      "decimalPoint": "Punt (12.50)",
+      "decimalComma": "Komma (12,50)",
+      "detected": "{{name}} – gedetecteerd",
+      "help": "Wijzig dit als letters er verkeerd uitzien of de kolommen niet kloppen.",
+      "sample": "Voorbeeldrij:"
+    },
+    "unevenRows": {
+      "heading": "Rijen met een verkeerd aantal kolommen, die worden weggelaten: {{rows}}",
+      "none": "Geen enkele rij heeft evenveel kolommen als de koprij, dus er kan niets worden geïmporteerd. Controleer het kolomscheidingsteken of corrigeer het bestand.",
+      "more": "…en nog {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" kan een decimaal getal of duizendtallen betekenen en wordt daarom niet geïmporteerd. Wijzig het decimaalteken of corrigeer het bestand.",
+      "unusableAmount": "{{column}}: \"{{value}}\" is geen bruikbaar bedrag en wordt daarom niet geïmporteerd. Controleer het decimaalteken of corrigeer het bestand.",
+      "ambiguousDate": "{{column}}: bij \"{{value}}\" is niet duidelijk welk getal de dag is en welk de maand. De waarde wordt daarom niet geïmporteerd. Schrijf de datum als 2026-12-24 of 24.12.2026."
+    },
+    "errors": {
+      "empty": "Dit bestand is leeg of heeft geen rijen onder de koprij.",
+      "noHeader": "Dit bestand heeft geen koprij. De eerste rij moet de kolomnamen bevatten.",
+      "columnCount": "Rij {{row}} heeft een verkeerd aantal kolommen: {{found}} in plaats van {{expected}}.",
+      "unclosedQuote": "Een aanhalingsteken in rij {{row}} is niet goed gesloten.",
+      "encoding": "De tekstcodering van dit bestand kon niet worden gelezen. Sla het op als \"CSV UTF-8\" en probeer het opnieuw."
+    }
+  },
   "backTo": {
     "previous": "Terug",
     "tickets": "Terug naar tickets",
