@@ -1,3 +1,4 @@
+import { applyPortalQuotePublication, CLIENT_QUOTE_LIST_FIELDS } from '../lib/portalQuotePublication';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { quoteLineImageOf, resolveQuoteLineImage } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
@@ -35,7 +36,7 @@ function getTodayStartUTC(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-function isExpiredOnAccess(quote: Pick<IQuote, 'status' | 'valid_until'>): boolean {
+export function isExpiredOnAccess(quote: Pick<IQuote, 'status' | 'valid_until'>): boolean {
   if (quote.status !== 'sent' || !quote.valid_until) {
     return false;
   }
@@ -126,6 +127,34 @@ const Quote = {
       .first();
 
     return mapQuoteRecord(knexOrTrx, tenant, quote ?? null);
+  },
+
+  async getPublishedByClient(
+    connection: Knex | Knex.Transaction,
+    tenant: string,
+    clientId: string,
+    quoteId: string,
+    options: { lock?: boolean; expireOnAccess?: boolean } = {},
+  ): Promise<IQuote | null> {
+    const query = quoteTable<IQuote>(connection, tenant, 'quotes')
+      .where({ quote_id: quoteId, client_id: clientId })
+      .modify(applyPortalQuotePublication);
+    if (options.lock) query.forUpdate();
+    const quote = await query.first();
+    if (!quote) return null;
+    if (options.lock) {
+      await tenantDb(connection, tenant).table('quote_items')
+        .where({ quote_id: quoteId })
+        .orderBy('quote_item_id')
+        .forUpdate()
+        .select('quote_item_id');
+    }
+    const resolved = options.expireOnAccess === false
+      ? quote
+      : await expireQuoteIfNeeded(connection, tenant, quote);
+    if (!resolved) return null;
+    resolved.quote_items = await QuoteItem.listByQuoteId(connection, tenant, quoteId);
+    return resolved;
   },
 
   async getByNumber(
@@ -259,6 +288,18 @@ const Quote = {
       .orderBy('q.quote_date', 'desc')) as QuoteWithClientRow[];
 
     return rows;
+  },
+
+  async listPublishedByClient(
+    connection: Knex | Knex.Transaction,
+    tenant: string,
+    clientId: string,
+  ): Promise<Pick<IQuote, (typeof CLIENT_QUOTE_LIST_FIELDS)[number]>[]> {
+    return tenantDb(connection, tenant).table<IQuote>('quotes')
+      .where({ client_id: clientId })
+      .modify(applyPortalQuotePublication)
+      .select(...CLIENT_QUOTE_LIST_FIELDS)
+      .orderBy('quote_date', 'desc');
   },
 
   async create(

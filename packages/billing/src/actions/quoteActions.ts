@@ -1169,6 +1169,19 @@ export const deleteQuote = withAuth(async (
   });
 });
 
+/** Keep a line edit and its recalculated quote totals ordered with client decisions. */
+async function withQuoteItemEdit<T>(
+  knex: Knex,
+  tenant: string,
+  quoteId: string,
+  edit: (trx: Knex.Transaction) => Promise<T>,
+): Promise<T> {
+  return withTransaction(knex, async (trx) => {
+    await tenantDb(trx, tenant).table('quotes').where({ quote_id: quoteId }).forUpdate().first('quote_id');
+    return edit(trx);
+  });
+}
+
 export const addQuoteItem = withAuth(async (
   user,
   { tenant },
@@ -1193,7 +1206,7 @@ export const addQuoteItem = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.create(knex, tenant, parsedInput as any);
+  return await withQuoteItemEdit(knex, tenant, parsedInput.quote_id, (trx) => QuoteItem.create(trx, tenant, parsedInput as any));
   });
 });
 
@@ -1231,7 +1244,7 @@ export const updateQuoteItem = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.update(knex, tenant, quoteItemId, parsedInput);
+  return await withQuoteItemEdit(knex, tenant, quoteItem.quote_id, (trx) => QuoteItem.update(trx, tenant, quoteItemId, parsedInput));
   });
 });
 
@@ -1260,7 +1273,7 @@ export const removeQuoteItem = withAuth(async (
     quoteItem.quote_id,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.delete(knex, tenant, quoteItemId);
+  return await withQuoteItemEdit(knex, tenant, quoteItem.quote_id, (trx) => QuoteItem.delete(trx, tenant, quoteItemId));
   });
 });
 
@@ -1284,7 +1297,7 @@ export const reorderQuoteItems = withAuth(async (
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  return await withQuoteItemEdit(knex, tenant, quoteId, (trx) => QuoteItem.reorder(trx, tenant, quoteId, orderedQuoteItemIds));
   });
 });
 

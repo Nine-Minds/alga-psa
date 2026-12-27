@@ -10,7 +10,7 @@
  * tax-resolution inputs, or any other MSP-only column.
  *
  * Note: the authenticated portal has its own, wider allow-list
- * (clientQuoteProjection.ts in client-portal) because it needs item ids to send
+ * (clientQuoteProjection.ts) because it needs item ids to send
  * back selections. This page has no session, so item and location joins use
  * page-local opaque references, never database identifiers.
  */
