@@ -473,6 +473,38 @@ it('names the row of a CSV file that could not be read, and the file of an expor
   await screen.findByText(`tickets.csv: ${sentence}`);
 });
 
+it.each([
+  ['spreadsheet_unreadable_workbook', 'spreadsheetUnreadableWorkbook'],
+  ['spreadsheet_no_worksheet', 'spreadsheetNoWorksheet'],
+  ['spreadsheet_undetectable_delimiter', 'spreadsheetUndetectableDelimiter'],
+])('translates background spreadsheet failure %s without exposing worker prose', async (failureCode, key) => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode,
+    error: 'Worker prose with /tmp/private.xlsx',
+    failureDiagnostics: [{ code: failureCode, message: 'English diagnostic prose' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()(`importExport.migration.failures.${key}`));
+  expect(document.body).not.toHaveTextContent('/tmp/private.xlsx');
+  expect(document.body).not.toHaveTextContent('English diagnostic prose');
+});
+
+it('shows the localized skip reasons when all spreadsheet rows were skipped in preparation', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode: 'no_importable_records', failureDiagnostics: [],
+    conversionNotes: [{
+      code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'English skip reason',
+      params: { columns: 'email' },
+    }],
+    conversionNoteCount: 1,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()('importExport.migration.failures.noImportableRecords'));
+  const notes = await screen.findByTestId('amp-job-conversion-notes');
+  expect(notes).toHaveTextContent(translator()('importExport.migration.conversion.missingRequired', { columns: 'email' }));
+  expect(notes).not.toHaveTextContent('English skip reason');
+});
+
 it('shows no conversion-notes panel for a job that carried none', async () => {
   actions.details.mockResolvedValue({ ...details, state: 'needs_configuration', conversionNotes: [], conversionNoteCount: 0 });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);

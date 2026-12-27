@@ -44,7 +44,7 @@
 ## Draft implementation on the December checkout
 
 - Existing tests in `packages/migration-connectors/tests/csvEncoding.test.ts` establish support for single-column CSV and pipe-delimited AMP feeds. Both formats remain supported. The undetectable-delimiter code covers unsupported ASCII record and unit separators.
-- The existing column inspector validates the upload before the mapping step. The bounded spreadsheet endpoint converts confirmed mappings on the existing conversion worker and stages only a validated, nonempty package. Larger files and mappings that exceed the header budget continue through chunked upload and background preparation, where failures and skip reasons are shown on the job.
+- Spreadsheet inspection checks the file before storage when it fits the existing 64 MiB inspection limit. The dialog confirms the mapping, uploads through a chunked session and submits file IDs and mapping to the jobs endpoint. Files above the inspection limit are checked during background preparation. The job detail shows translated failures and skip reasons.
 - Clients and Contacts already used the shared CSV file-reading hook and format controls. They select the new decoder in that hook. Other importers retain their existing decoding behavior.
 
 ## Verification
@@ -55,9 +55,8 @@
   the fixed-heap large-file test. Byte fixtures exercise Windows-1252 and UTF-16
   alongside UTF-8.
 - T008–T011 passed in the isolated migration route, worker, upload dialog and
-  locale suites. The route tests check that parse refusals do not invoke file
-  storage or a job transaction. The locale check includes Afrikaans and both
-  pseudo-locales.
+  locale suites. The inspection tests check that parse refusals clean up their temporary files.
+  The locale check includes Afrikaans and both pseudo-locales.
 - T012 passed in the two list import suites with 31 tests. The Contacts mapping
   test checks that the preview displays split, decoded values before upload.
   The shared CSV controls passed 7 tests and the price-book routes and identity
@@ -71,3 +70,17 @@
 - All tests ran without a live browser. Seattle's reconciliation service had
   restarted the stopped server, so the timer was paused and a temporary user
   systemd condition now keeps reconciliation from restarting it.
+
+## Seattle reconciliation handoff
+
+Keep the stopped app offline by leaving the user reconciliation timer inactive
+and the temporary condition in place. Reconciliation treats a stopped
+container as missing and runs Compose up, so restoring both while the app
+must stay stopped would restart it.
+
+When server startup is authorized, remove
+`$XDG_RUNTIME_DIR/systemd/user/alga-workspace-source.service.d/90-spreadsheet-offline.conf`
+and `$XDG_RUNTIME_DIR/alga-spreadsheet-offline`, run
+`systemctl --user daemon-reload`, then run
+`systemctl --user start alga-workspace-source.timer`. The timer's installed unit
+and enablement were left in place.

@@ -50,17 +50,16 @@ export async function POST(request: Request) {
     const inputPath = join(directory, `source.${extension}`);
     return await runWithTenant(tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));
+      const { inspectEntitySpreadsheet, SpreadsheetParseError } = await import('@alga-psa/migration-connectors/csv');
+      const inspection = await inspectEntitySpreadsheet(inputPath, entityType).catch((error: unknown) => {
+        const parsed = error instanceof SpreadsheetParseError && spreadsheetParseFailure(error);
+        if (parsed) return parsed;
+        throw error;
+      });
+      if ('error' in inspection) return NextResponse.json(inspection, { status: 400 });
       const { knex } = await createTenantKnex(tenant);
       const defaultCurrency = await resolveConfiguredTenantCurrency(knex, tenant);
-      const { inspectEntitySpreadsheet, SpreadsheetParseError } = await import('@alga-psa/migration-connectors/csv');
-      try {
-        const inspection = await inspectEntitySpreadsheet(inputPath, entityType);
-        return NextResponse.json({ ...inspection, ...(defaultCurrency ? { defaultCurrency } : {}) });
-      } catch (error) {
-        const parsed = error instanceof SpreadsheetParseError && spreadsheetParseFailure(error);
-        if (parsed) return NextResponse.json(parsed, { status: 400 });
-        throw error;
-      }
+      return NextResponse.json({ ...inspection, ...(defaultCurrency ? { defaultCurrency } : {}) });
     });
   } catch (error) {
     const unreadable = csvReadFailure(error);

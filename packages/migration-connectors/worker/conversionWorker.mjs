@@ -37,6 +37,9 @@ const parseDiagnosticCodes = {
   ROW_WIDTH: 'csv_column_count',
   MALFORMED_QUOTES: 'csv_unclosed_quote',
   NO_HEADER: 'csv_no_header',
+  UNREADABLE_WORKBOOK: 'spreadsheet_unreadable_workbook',
+  NO_WORKSHEET: 'spreadsheet_no_worksheet',
+  UNDETECTABLE_DELIMITER: 'spreadsheet_undetectable_delimiter',
 };
 
 const bounded = (diagnostics) => (Array.isArray(diagnostics) ? diagnostics.slice(0, MAX_DIAGNOSTICS) : []);
@@ -86,11 +89,7 @@ async function runConnector(task) {
 }
 
 async function runSpreadsheet(task) {
-  const { convertSpreadsheetUpload, convertSpreadsheets, inferSpreadsheetMapping } = await import('@alga-psa/migration-connectors/csv');
-  if (task.boundedUpload) {
-    const conversion = await convertSpreadsheetUpload({ ...task, path: task.inputPath });
-    return notes(conversion.diagnostics, conversion.diagnosticCount);
-  }
+  const { convertSpreadsheets, inferSpreadsheetMapping } = await import('@alga-psa/migration-connectors/csv');
   const mapping = task.mapping ?? await inferSpreadsheetMapping(task.inputPath, task.entityType);
   if (Object.keys(mapping).length === 0) {
     const error = new Error('No recognized headers in the uploaded spreadsheet');
@@ -187,15 +186,14 @@ async function run() {
           ? 'package_rejected'
           : typeof error?.code === 'string' ? error.code
             : error?.message === 'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS' ? error.message : 'conversion_failed',
-        ...(error?.name === 'SpreadsheetParseError' ? { params: error.params } : {}),
         message: error instanceof Error ? error.message : String(error),
         diagnostics: error?.name === 'SpreadsheetParseError'
           ? [{ severity: 'error', code: parseDiagnosticCodes[error.code] ?? error.code, message: error.message, ...error.params,
-              file: basename(task.inputPath), found: error.params.actual }]
+              ...(task.inputPath ? { file: basename(task.inputPath) } : {}), found: error.params.actual }]
           : bounded(error?.diagnostics),
         // The count behind the bound: a refusal is persisted as findings, and
         // a truncated list has to be able to say how many it left out.
-        diagnosticCount: error?.diagnosticCount ?? (Array.isArray(error?.diagnostics) ? error.diagnostics.length : 0),
+        diagnosticCount: error?.name === 'SpreadsheetParseError' ? 1 : error?.diagnosticCount ?? (Array.isArray(error?.diagnostics) ? error.diagnostics.length : 0),
       },
     });
   } finally { clearInterval(memoryTimer); }

@@ -158,7 +158,7 @@ const MAX_MAPPED_COLUMNS = 500;
 const MAX_COLUMN_NAME_LENGTH = 2000;
 
 /** The confirmed mapping, checked against the fields of the record type; null when the request has none. */
-export function requireColumnMapping(sourceType: MigrationSourceType, input: Pick<CreateMigrationJobInput, 'columnMapping' | 'entityType'>): Record<string, string> | null {
+function requireColumnMapping(sourceType: MigrationSourceType, input: CreateMigrationJobInput): Record<string, string> | null {
   const mapping = input.columnMapping;
   if (mapping === undefined) return null;
   const invalid = () => new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');

@@ -2,7 +2,6 @@ export type { SpreadsheetParseFailure } from './parse';
 export {
   convertSpreadsheets,
   convertSpreadsheetsToAmp,
-  convertSpreadsheetUpload,
   convertPriceBookSpreadsheet,
   extractMarketplaceRowsFromSpreadsheet,
   fileFormatNotes,

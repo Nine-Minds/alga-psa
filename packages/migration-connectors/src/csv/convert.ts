@@ -11,7 +11,7 @@ import {
 import { AmpPackageBuilder, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRowsInput } from './engine';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
-import { parseSpreadsheet, requireRows, SpreadsheetReadError, streamSpreadsheet, type ParsedSheet, type StreamingSheet } from './parse';
+import { requireRows, streamSpreadsheet, type StreamingSheet } from './parse';
 import {
   describePriceBookMonetaryDestinations,
   inferPriceBookMappingFromHeaders,
@@ -160,36 +160,6 @@ export async function convertSpreadsheets(
     inputs,
     extraDiagnostics: notes,
   });
-}
-
-/** Convert a bounded upload from one read, reusing the parsed headers for inference. */
-export async function convertSpreadsheetUpload(
-  config: Pick<CsvConvertConfig, 'outputPath' | 'namespace' | 'sourceSystem' | 'defaultCurrency'>
-    & Omit<CsvConvertFileEntry, 'mapping'> & { mapping?: Record<string, string> },
-): Promise<CsvConversionResult> {
-  const sheet = await readSpreadsheetUpload(config.path);
-  const mapping = config.mapping ?? inferSpreadsheetMappingFromHeaders(sheet.headers, config.entityType);
-  if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
-  const label = 'Spreadsheet';
-  async function* rows() { yield* sheet.rows; }
-  return runConversion({
-    outputPath: config.outputPath,
-    namespace: config.namespace,
-    sourceSystem: config.sourceSystem,
-    producerName: PRODUCER_NAME,
-    producerVersion: DEFAULT_PRODUCER_VERSION,
-    inputs: [{ entityType: config.entityType, label, headers: sheet.headers, rows: rows(), mapping,
-      defaultCurrency: config.defaultCurrency, decimalMark: sheet.format?.decimalMark }],
-    extraDiagnostics: fileFormatNotes(sheet, label),
-  });
-}
-
-async function readSpreadsheetUpload(path: string): Promise<ParsedSheet> {
-  const sheet = await parseSpreadsheet(path);
-  if (sheet.format && !sheet.rows.length) {
-    throw new SpreadsheetReadError('empty', path, 'The CSV has no rows below its header row.');
-  }
-  return sheet;
 }
 
 type SheetFormat = Pick<StreamingSheet, 'format' | 'encodingAssumed'>;

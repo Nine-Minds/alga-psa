@@ -147,7 +147,7 @@ const SPREADSHEET_PARSE_PARAMS = {
   NO_WORKSHEET: [],
 } as const;
 
-/** Accept only fields owned by the closed parse code, including across the worker boundary. */
+/** Accept only the integer fields that belong to the inspection error code. */
 export function spreadsheetParseFailure(failure: { code: string; params?: unknown }) {
   if (!Object.hasOwn(SPREADSHEET_PARSE_PARAMS, failure.code)) return null;
   const code = failure.code as keyof typeof SPREADSHEET_PARSE_PARAMS;

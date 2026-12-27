@@ -39,8 +39,6 @@ import {
 } from '@/lib/migrations/types';
 import { isSpreadsheetEntityType, MAX_SPREADSHEET_INSPECT_BYTES, type SpreadsheetEntityType } from '@/lib/migrations/spreadsheetInspection';
 import { isSpreadsheetMappingComplete, MigrationSpreadsheetMappingStep, type SpreadsheetColumns } from './MigrationSpreadsheetMappingStep';
-import { translateConversionDiagnostic } from './migrationConversionMessages';
-import type { ConversionNote } from '@alga-psa/jobs/lib/migrations/conversionWorker';
 import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
 import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
@@ -320,7 +318,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
   const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
-  const [uploadError, setUploadError] = useState<(MigrationDisplayError & { file?: string; diagnostics?: ConversionNote[] }) | null>(null);
+  const [uploadError, setUploadError] = useState<(MigrationDisplayError & { file?: string }) | null>(null);
   const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
   // The Connect half: what the sources with a puller declare, the operator's
@@ -532,36 +530,6 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     setUploadError(null);
     setProgress([]);
     try {
-      if (source === 'generic' && columns && selected.length === 1) {
-        const [file] = selected;
-        const mapping = encodeURIComponent(JSON.stringify(columns.mapping));
-        // Large mappings travel in the JSON job request so the HTTP headers stay small.
-        if (file.size <= MAX_SPREADSHEET_INSPECT_BYTES && mapping.length <= 4096) {
-          const response = await fetch('/api/migrations/spreadsheet', {
-            method: 'POST',
-            headers: {
-              'x-amp-file-name': encodeURIComponent(file.name),
-              'x-amp-file-size': String(file.size),
-              'x-amp-entity-type': entityType,
-              'x-amp-column-mapping': mapping,
-            },
-            body: file,
-            signal: controller.signal,
-          });
-          const result = await response.json();
-          if (!response.ok) {
-            setUploadError({
-              ...migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : ''),
-              values: { ...spreadsheetErrorValues(result.params), megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
-              diagnostics: Array.isArray(result.diagnostics) ? result.diagnostics : [],
-            });
-            return;
-          }
-          resetUploadState();
-          onCreated(result.migrationJobId);
-          return;
-        }
-      }
       setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
       const uploaded: UploadedSourceFile[] = [];
       for (const [index, file] of selected.entries()) {
@@ -709,16 +677,6 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       <AlertDescription>
         {uploadError.file ? `${uploadError.file}: ` : ''}
         {migrationDisplayErrorMessage(uploadError, t)}
-        {!!uploadError.diagnostics?.length && (
-          <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-            {uploadError.diagnostics.map((note, index) => (
-              <li key={`${note.code}-${index}`} className="flex items-start gap-2">
-                <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{note.code}</Badge>
-                <span className="break-words">{translateConversionDiagnostic(note, t)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </AlertDescription>
     </Alert>
   );

@@ -31,6 +31,9 @@ export const MIGRATION_FAILURE_CODES = [
   'source_missing',
   /** No column of the uploaded spreadsheet matched a known header. */
   'spreadsheet_unrecognized',
+  'spreadsheet_unreadable_workbook',
+  'spreadsheet_no_worksheet',
+  'spreadsheet_undetectable_delimiter',
   // What is wrong with a CSV file, as `SpreadsheetReadError` of the connectors names it.
   /** Nothing in it, or nothing below the header row. */
   'csv_empty',

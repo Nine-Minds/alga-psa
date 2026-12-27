@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ConversionWorkerError,
@@ -92,15 +93,34 @@ describe('migration conversion in a worker thread', () => {
     });
   }, 60_000);
 
-  it('transports bounded upload parse parameters across the worker boundary', async () => {
+  it('transports spreadsheet row findings across the worker boundary', async () => {
     const inputPath = join(directory, 'bounded-contacts.csv');
     await writeFile(inputPath, 'First Name,Last Name,Email\nAnna,Weber\n');
     await expect(runConversionTask({
-      kind: 'spreadsheet', boundedUpload: true, inputPath, outputPath: join(directory, 'bounded-contacts.amp'),
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'bounded-contacts.amp'),
       workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
     })).rejects.toMatchObject({
       message: 'CSV row 2 has 2 columns; expected 3.',
-      spreadsheetFailure: { code: 'ROW_WIDTH', params: { row: 2, expected: 3, actual: 2 } },
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', row: 2, expected: 3, found: 2 }],
+      diagnosticCount: 1,
+    });
+  }, 60_000);
+
+  it.each([
+    ['broken.xlsx', 'not a workbook', 'spreadsheet_unreadable_workbook'],
+    ['empty.xlsx', null, 'spreadsheet_no_worksheet'],
+    ['unsupported.csv', 'Name\x1fEmail\nAda\x1fada@example.com\n', 'spreadsheet_undetectable_delimiter'],
+  ] as const)('classifies %s during background preparation', async (name, content, code) => {
+    const inputPath = join(directory, name);
+    if (content === null) await new ExcelJS.Workbook().xlsx.writeFile(inputPath);
+    else await writeFile(inputPath, content);
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, `${name}.amp`), workDir: directory,
+      namespace: 'spreadsheet-format', entityType: 'contacts', sourceSystem: 'csv-upload',
+    })).rejects.toMatchObject({
+      code, diagnosticCount: 1,
+      diagnostics: [{ severity: 'error', file: name }],
     });
   }, 60_000);
 

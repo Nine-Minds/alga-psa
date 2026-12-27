@@ -157,7 +157,6 @@ export type ConversionTask =
     }
   | {
       kind: 'spreadsheet';
-      boundedUpload?: boolean;
       inputPath: string;
       outputPath: string;
       workDir: string;
@@ -216,7 +215,6 @@ export class ConversionWorkerError extends Error {
     message: string,
     diagnostics: AmpDiagnostic[] = [],
     diagnosticCount = diagnostics.length,
-    readonly spreadsheetFailure?: { code: string; params?: unknown },
   ) {
     super(message);
     this.code = code;
@@ -348,7 +346,7 @@ export async function runConversionTask(
     }, timeoutMs);
     timer.unref?.();
 
-    worker.on('message', (message: { ok?: boolean; result?: ConversionSuccess; failure?: { code?: string; message?: string; diagnostics?: AmpDiagnostic[]; diagnosticCount?: number; params?: unknown } }) => {
+    worker.on('message', (message: { ok?: boolean; result?: ConversionSuccess; failure?: { code?: string; message?: string; diagnostics?: AmpDiagnostic[]; diagnosticCount?: number } }) => {
       finish(() => {
         if (message?.ok && message.result) return resolvePromise(message.result);
         const failure = message?.failure ?? {};
@@ -358,7 +356,6 @@ export async function runConversionTask(
           failure.message ?? 'Conversion failed without a reason',
           diagnostics,
           failure.diagnosticCount ?? diagnostics.length,
-          typeof failure.code === 'string' ? { code: failure.code, params: failure.params } : undefined,
         ));
       });
     });
@@ -388,6 +385,12 @@ function failureCode(code: string | undefined): MigrationFailureCode {
       return 'csv_unclosed_quote';
     case 'NO_HEADER':
       return 'csv_no_header';
+    case 'UNREADABLE_WORKBOOK':
+      return 'spreadsheet_unreadable_workbook';
+    case 'NO_WORKSHEET':
+      return 'spreadsheet_no_worksheet';
+    case 'UNDETECTABLE_DELIMITER':
+      return 'spreadsheet_undetectable_delimiter';
     case 'csv_empty':
     case 'csv_no_header':
     case 'csv_column_count':

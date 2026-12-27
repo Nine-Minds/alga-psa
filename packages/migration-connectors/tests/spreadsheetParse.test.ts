@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { convertSpreadsheetUpload, convertSpreadsheets, parseSpreadsheet, SpreadsheetParseError } from '../src/csv';
+import { convertSpreadsheets, parseSpreadsheet, SpreadsheetParseError } from '../src/csv';
 
 let dir: string;
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'spreadsheet-parse-')); });
@@ -14,7 +14,7 @@ it.each([
   ['windows-1252', 'latin1', '', true],
   ['utf-8', 'utf8', '', false],
   ['utf-16le', 'utf16le', '\uFEFF', false],
-] as const)('converts contacts as %s through both upload and CLI conversion', async (encoding, byteEncoding, bom, assumed) => {
+] as const)('converts contacts as %s through streaming conversion', async (encoding, byteEncoding, bom, assumed) => {
   const path = join(dir, encoding + '.csv');
   const value = 'Bär Böhm Müller Groß';
   await writeFile(path, Buffer.from(`${bom}Name;Email\r\n${value};test@example.com\r\n`, byteEncoding));
@@ -22,19 +22,14 @@ it.each([
   expect(sheet).toMatchObject({ encoding, encodingAssumed: assumed, rows: [{ Name: value, Email: 'test@example.com' }] });
   const mapping = { Name: 'full_name', Email: 'email' };
   const config = { outputPath: join(dir, encoding + '.amp'), namespace: 'contacts', sourceSystem: 'csv' };
-  for (const convert of [
-    () => convertSpreadsheetUpload({ ...config, path, entityType: 'contacts', mapping }),
-    () => convertSpreadsheets({ ...config, files: [{ path, entityType: 'contacts', mapping }] }, dir),
-  ]) {
-    const result = await convert();
-    const diagnostics = result.diagnostics.filter(({ code }) => code === 'CSV_ENCODING_ASSUMED');
-    expect(diagnostics).toEqual(assumed ? [expect.objectContaining({ severity: 'info', message: expect.stringContaining(encoding) })] : []);
-    const reader = new AmpSqliteReader(result.outputPath);
-    try {
-      expect([...reader.rows('contacts')]).toMatchObject([{ first_name: 'Bär Böhm Müller', last_name: 'Groß', email: 'test@example.com' }]);
-    } finally {
-      reader.close();
-    }
+  const result = await convertSpreadsheets({ ...config, files: [{ path, entityType: 'contacts', mapping }] }, dir);
+  const diagnostics = result.diagnostics.filter(({ code }) => code === 'CSV_ENCODING_ASSUMED');
+  expect(diagnostics).toEqual(assumed ? [expect.objectContaining({ severity: 'info', message: expect.stringContaining(encoding) })] : []);
+  const reader = new AmpSqliteReader(result.outputPath);
+  try {
+    expect([...reader.rows('contacts')]).toMatchObject([{ first_name: 'Bär Böhm Müller', last_name: 'Groß', email: 'test@example.com' }]);
+  } finally {
+    reader.close();
   }
 });
 

@@ -828,29 +828,10 @@ describe('spreadsheet upload errors', () => {
     });
     await readColumns();
     expect(screen.getByText(message)).toBeInTheDocument();
+    const { uploadFileInSession } = await import('@alga-psa/documents/lib/uploadSessionClient');
+    expect(uploadFileInSession).not.toHaveBeenCalled();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith('/api/migrations/jobs/inspect', expect.objectContaining({ method: 'POST' }));
   });
 
-  it('lists skip reasons from the bounded spreadsheet upload', async () => {
-    await chooseSpreadsheet();
-    await act(async () => {
-      fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
-    });
-    mocks.fetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ headers: ['name', 'email'], mapping: { name: 'full_name', email: 'email' }, sampleRows: [] }),
-    }).mockResolvedValueOnce({
-      ok: false,
-      json: async () => ({
-        error: 'AMP_PACKAGE_NO_IMPORTABLE_RECORDS',
-        diagnostics: [{ code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'Email is required.', params: { columns: 'email' } }],
-      }),
-    });
-    await readColumns();
-    const submit = document.getElementById('amp-upload-submit-button')!;
-    expect(submit).toBeEnabled();
-    await act(async () => { fireEvent.click(submit); });
-    expect(mocks.fetch).toHaveBeenLastCalledWith('/api/migrations/spreadsheet', expect.objectContaining({ method: 'POST' }));
-    expect(screen.getByText('This package contained no importable records.')).toBeInTheDocument();
-    expect(screen.getByText('Required fields are missing: email. The row was skipped.')).toBeInTheDocument();
-  });
 });

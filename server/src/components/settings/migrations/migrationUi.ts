@@ -1144,6 +1144,18 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.spreadsheetUnrecognized',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
   },
+  spreadsheet_unreadable_workbook: {
+    key: 'importExport.migration.failures.spreadsheetUnreadableWorkbook',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_UNREADABLE_WORKBOOK.defaultValue,
+  },
+  spreadsheet_no_worksheet: {
+    key: 'importExport.migration.failures.spreadsheetNoWorksheet',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_NO_WORKSHEET.defaultValue,
+  },
+  spreadsheet_undetectable_delimiter: {
+    key: 'importExport.migration.failures.spreadsheetUndetectableDelimiter',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_UNDETECTABLE_DELIMITER.defaultValue,
+  },
   csv_empty: {
     key: 'importExport.migration.failures.csvEmpty',
     defaultValue: 'This file is empty or has no rows below its header row.',
@@ -1236,9 +1248,16 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   },
 };
 
+/** These failures have a complete localized explanation without a row finding. */
+export function hasSpreadsheetFormatFailure(code: string | null): boolean {
+  return code === 'spreadsheet_unreadable_workbook'
+    || code === 'spreadsheet_no_worksheet'
+    || code === 'spreadsheet_undetectable_delimiter';
+}
+
 /** Where a CSV file could not be read. */
 export interface CsvReadFinding {
-  file: string;
+  file?: string;
   row?: number;
   found?: number;
   expected?: number;
