@@ -2242,7 +2242,8 @@
       "contactNotOnClient": "Niet verzonden: de contactpersoon hoort niet meer bij deze klant",
       "duplicate": "Niet dubbel verzonden: dit adres staat al in de lijst",
       "invalidEmail": "Niet verzonden: geen geldig e-mailadres"
-    }
+    },
+    "noMainRecipient": "Deze personen krijgen alleen kopieën. Kies een contactpersoon voor facturering of voer een facturerings-e-mailadres in, anders kunnen facturen niet per e-mail worden verzonden."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid-saldo-meldingen",

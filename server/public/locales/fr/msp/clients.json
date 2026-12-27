@@ -2199,7 +2199,8 @@
       "contactNotOnClient": "Non envoyé : le contact ne fait plus partie de ce client",
       "duplicate": "Pas de double envoi : cette adresse est déjà dans la liste",
       "invalidEmail": "Non envoyé : aucune adresse e-mail valide"
-    }
+    },
+    "noMainRecipient": "Ces personnes ne reçoivent que des copies. Choisissez un contact de facturation ou saisissez un e-mail de facturation, sinon les factures ne pourront pas être envoyées par e-mail."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alertes de solde prépayé",

@@ -2199,7 +2199,8 @@
       "contactNotOnClient": "Non inviata: il contatto non appartiene più a questo cliente",
       "duplicate": "Non inviata due volte: questo indirizzo è già nell'elenco",
       "invalidEmail": "Non inviata: nessun indirizzo e-mail valido"
-    }
+    },
+    "noMainRecipient": "Queste persone ricevono solo copie. Scegli un contatto per la fatturazione o inserisci un'e-mail di fatturazione, altrimenti non sarà possibile inviare le fatture via e-mail."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Avvisi saldo prepagato",

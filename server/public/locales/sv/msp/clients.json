@@ -2233,7 +2233,8 @@
       "contactNotOnClient": "Skickas inte: kontakten tillhör inte längre kunden",
       "duplicate": "Skickas inte två gånger: adressen finns redan i listan",
       "invalidEmail": "Skickas inte: ingen giltig e-postadress"
-    }
+    },
+    "noMainRecipient": "De här personerna får bara kopior. Välj en faktureringskontakt eller ange en e-postadress för fakturering, annars kan fakturor inte skickas med e-post."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Aviseringar om förbetalt saldo",

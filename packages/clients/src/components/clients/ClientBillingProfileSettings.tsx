@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { isValidEmail } from '@alga-psa/core';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -386,6 +387,8 @@ export function ClientBillingProfileSettings({
               recipients={copyRecipients.recipients}
               candidates={copyRecipients.candidates}
               groups={copyGroups}
+              noMainRecipient={!copyRecipients.hasOtherMainRecipient
+                && !isValidEmail(draft.billing_email as string | null)}
               onChange={(recipients) => {
                 setCopyRecipients({ ...copyRecipients, recipients });
                 setCopyRecipientsChanged(true);

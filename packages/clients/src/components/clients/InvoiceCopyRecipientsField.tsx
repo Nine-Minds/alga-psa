@@ -11,6 +11,7 @@ import {
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipientRules';
 import type { InvoiceCopyRecipientRow } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import type { IContact } from '@alga-psa/types';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -38,6 +39,8 @@ interface InvoiceCopyRecipientsFieldProps {
   onChange: (recipients: InvoiceCopyRecipientRow[]) => void;
   /** Shown while the list is empty. */
   emptyHint?: string;
+  /** Nobody to address the invoice to, so these copies would not go out either; a warning says so. */
+  noMainRecipient?: boolean;
 }
 
 /**
@@ -52,6 +55,7 @@ export function InvoiceCopyRecipientsField({
   groups = [],
   onChange,
   emptyHint,
+  noMainRecipient = false,
 }: InvoiceCopyRecipientsFieldProps) {
   const { t } = useTranslation('msp/clients');
   const { t: tContacts } = useTranslation('msp/contacts');
@@ -242,6 +246,16 @@ export function InvoiceCopyRecipientsField({
       ) : emptyHint ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyHint}</p>
       ) : null}
+
+      {noMainRecipient && recipients.length > 0 && (
+        <Alert id={`${id}-no-main-recipient`} variant="warning">
+          <AlertDescription>
+            {t('invoiceCopyRecipients.noMainRecipient', {
+              defaultValue: 'These people only get copies. Choose a billing contact or enter a billing email, otherwise invoices cannot be emailed.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {adding === 'contact' && (
         <div className="grid gap-3 md:grid-cols-2">

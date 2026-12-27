@@ -2261,7 +2261,8 @@
       "contactNotOnClient": "Nie wysłano: kontakt nie należy już do tego klienta",
       "duplicate": "Nie wysłano podwójnie: ten adres jest już na liście",
       "invalidEmail": "Nie wysłano: brak prawidłowego adresu e-mail"
-    }
+    },
+    "noMainRecipient": "Te osoby otrzymują tylko kopie. Wybierz kontakt ds. rozliczeń lub wpisz e-mail rozliczeniowy, w przeciwnym razie nie będzie można wysyłać faktur e-mailem."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alerty salda przedpłaconego",

@@ -2242,7 +2242,8 @@
       "contactNotOnClient": "Nie gestuur nie: die kontakpersoon behoort nie meer aan hierdie kliënt nie",
       "duplicate": "Nie twee keer gestuur nie: hierdie adres is reeds in die lys",
       "invalidEmail": "Nie gestuur nie: geen geldige e-posadres nie"
-    }
+    },
+    "noMainRecipient": "Hierdie mense kry slegs afskrifte. Kies ’n kontakpersoon vir rekeningadministrasie of voer ’n e-posadres vir rekeningadministrasie in, anders kan fakture nie per e-pos gestuur word nie."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Waarskuwings oor vooruitbetaalde saldo’s",

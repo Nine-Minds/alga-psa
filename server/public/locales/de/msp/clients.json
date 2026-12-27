@@ -2242,7 +2242,8 @@
       "contactNotOnClient": "Nicht gesendet: Der Kontakt gehört nicht mehr zu diesem Kunden",
       "duplicate": "Nicht doppelt gesendet: Diese Adresse ist bereits in der Liste",
       "invalidEmail": "Nicht gesendet: keine gültige E-Mail-Adresse"
-    }
+    },
+    "noMainRecipient": "Diese Personen erhalten nur Kopien. Wählen Sie einen Rechnungskontakt aus oder geben Sie eine Rechnungs-E-Mail ein, sonst können Rechnungen nicht per E-Mail gesendet werden."
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid-Saldo-Warnungen",

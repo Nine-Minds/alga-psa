@@ -48,6 +48,7 @@ import {
   resolveInvoiceCopyRecipients,
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { resolveInvoiceBillingRecipient } from '../../../../packages/billing/src/services/invoiceBillingRecipientService';
 import { resolveExportCopyEmails } from '../../../../packages/billing/src/adapters/accounting/exportRecipientEmails';
 import { executeClientMerge } from '../../../../packages/clients/src/lib/clientMergeEngine';
 import { ClientService } from '../../lib/api/services/ClientService';
@@ -299,6 +300,63 @@ describe('the settings actions', () => {
 
     await join(later.id);
     expect((await rowsWhere({ client_id: clientId })).map((row) => row.contact_name_id)).toEqual([null, bo.id]);
+  });
+
+  it('knows whether an invoice has a main recipient besides what the form edits, as the send does', async () => {
+    const profile = await insertProfile(clientId, 'North');
+    const active = await insertContact(clientId, 'Active');
+    const gone = await insertContact(clientId, 'Gone');
+    await table('contacts').where({ contact_name_id: gone.id }).update({ is_inactive: true });
+    const locationId = uuidv4();
+    await table('client_locations').insert({
+      tenant: state.tenant, location_id: locationId, client_id: clientId, address_line1: '1 Main St', city: 'Town',
+      country_code: 'US', country_name: 'United States', email: null, is_active: true, is_default: false, is_billing_address: false,
+    });
+
+    const setClient = (change: object) => table('clients').where({ client_id: clientId }).update(change);
+    const setProfile = (change: object) => table('client_billing_profiles').where({ billing_profile_id: profile }).update(change);
+    const setLocation = (change: object) => table('client_locations').where({ location_id: locationId }).update(change);
+
+    const other = async (billingProfileId?: string) => {
+      const read = await getInvoiceCopyRecipients({ clientId, billingProfileId });
+      if (!('recipients' in read)) throw new Error('The list could not be read');
+      const sent = await resolveInvoiceBillingRecipient({ knexOrTrx: db, tenantId: state.tenant, clientId, billingProfileId });
+      return { form: read.hasOtherMainRecipient, send: sent.recipientSource };
+    };
+    // What the client form edits stays empty here, except where the profile inherits it.
+    const expectBoth = async (client: string, onProfile: string) => {
+      expect(await other()).toEqual({ form: client !== 'none', send: client });
+      expect(await other(profile)).toEqual({ form: onProfile !== 'none', send: onProfile });
+    };
+
+    await expectBoth('none', 'none');
+    await setLocation({ email: 'desk@example.com' });
+    await expectBoth('none', 'none');
+    await setLocation({ is_default: true });
+    await expectBoth('default_location', 'default_location');
+    await setLocation({ is_default: false, is_billing_address: true });
+    await expectBoth('billing_location', 'billing_location');
+    await setLocation({ email: 'not an address' });
+    await expectBoth('none', 'none');
+    await setLocation({ email: 'desk@example.com', is_active: false });
+    await expectBoth('none', 'none');
+
+    await setProfile({ bill_to_location_id: locationId });
+    await expectBoth('none', 'profile_location');
+    await setProfile({ bill_to_location_id: null, billing_contact_id: gone.id });
+    await expectBoth('none', 'none');
+    await setProfile({ billing_contact_id: active.id });
+    await expectBoth('none', 'profile_billing_contact');
+    await setProfile({ billing_contact_id: null });
+
+    await setClient({ billing_contact_id: gone.id });
+    expect(await other(profile)).toEqual({ form: false, send: 'none' });
+    await setClient({ billing_contact_id: active.id });
+    expect(await other(profile)).toEqual({ form: true, send: 'billing_contact' });
+    await setClient({ billing_contact_id: null, billing_email: 'ap@example.com' });
+    expect(await other(profile)).toEqual({ form: true, send: 'billing_email' });
+    // The client form adds its own billing contact and email, which may not be saved yet.
+    expect(await other()).toEqual({ form: false, send: 'billing_email' });
   });
 
   it('needs client and billing read to see the list, and client update to change it', async () => {
