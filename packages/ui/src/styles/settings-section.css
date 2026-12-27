@@ -22,20 +22,19 @@
   max-width: var(--ui-short-control-width);
 }
 
-/* In a row of a group the dropdowns share the line: each grows from 10rem up to the one width.
-   One whose text is longer starts at its text, and moves to the next line before it is cut. */
+/* In a row of a group a dropdown is as wide as its text, so its neighbours stay on the line.
+   The minimum keeps short values, such as High and Low, at one width. */
 [data-settings-group] [data-settings-row]
   > :has(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
-  flex: 1 1 min-content;
-  min-width: 0;
-  max-width: max-content;
-}
-/* An empty line that keeps `min-content` above from being less than 10rem, and `max-content`
-   from being less than the one width. */
-[data-settings-group] [data-settings-row]
-  > :has(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker'])::after {
-  content: '';
-  display: grid;
-  grid-template-columns: minmax(10rem, var(--ui-short-control-width));
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 8rem;
   max-width: 100%;
+}
+
+/* A second subject has a line above it. Directly at the top of a group there is nothing to divide;
+   first inside a wrapper is not first in the group, so only a direct child counts. */
+[data-settings-group] > [data-settings-part]:first-child {
+  border-top-width: 0;
+  padding-top: 0;
 }

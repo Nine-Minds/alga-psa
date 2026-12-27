@@ -4485,6 +4485,7 @@
     "upgradeDescription": "O gerenciamento de políticas é um recurso Pro. Faça upgrade para acessar controles avançados de políticas.",
     "bundleLibrary": {
       "title": "Biblioteca de pacotes de autorização",
+      "description": "Um pacote restringe o que funções, equipes, usuários e chaves de API podem acessar, além das permissões deles.",
       "upgradeDescription": "O gerenciamento avançado de pacotes de autorização está disponível no Pro. Faça o upgrade para configurar pacotes que restringem permissões para funções, equipes, usuários e chaves de API.",
       "protectionsDescription": "As proteções de autorização integradas permanecem ativas mesmo quando os controles avançados configuráveis não estão disponíveis nesta edição ou plano."
     },
@@ -4656,12 +4657,10 @@
       "body": "Quando ativado, os usuários MSP recém-adicionados podem fazer login no Google ou na Microsoft usando seu e-mail comercial. Eles não terão que vincular manualmente sua conta.",
       "clientBody": "Quando ativado, os usuários correspondentes do portal do cliente são vinculados automaticamente às identidades de SSO durante o login.",
       "clientTitle": "Vincular automaticamente os usuários do portal do cliente",
-      "clientToggleLabel": "Ativar ou desativar a vinculação automática de clientes",
       "description": "Ative esta opção para provisionar imediatamente cada nova conta de equipe com seu provedor de SSO corporativo, para que eles nunca precisem de um login baseado em senha.",
       "disabledInfo": "Ative esta alternância para permitir que funcionários novos e existentes ignorem o fluxo “Conectar SSO” quando seus e-mails já corresponderem a um provedor configurado. Ainda registraremos todos os links automáticos.",
       "internalBody": "Quando ativado, os usuários internos ou do MSP correspondentes são vinculados automaticamente às identidades de SSO durante o login.",
       "internalTitle": "Vincular automaticamente os usuários internos",
-      "internalToggleLabel": "Ativar ou desativar a vinculação automática de usuários internos",
       "title": "Configure automaticamente o SSO para novos usuários internos",
       "toggleLabel": "Alternar correspondência automática de SSO"
     },
@@ -4762,26 +4761,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Quando ativado, os usuários gerenciados pelo provisionamento do Entra são desativados quando perdem o direito de acesso concedido pelo grupo.",
-      "deactivateLabel": "Ativar ou desativar a desativação quando o direito de acesso for removido",
       "deactivateTitle": "Desativar usuários gerenciados pelo Entra quando o direito de acesso for removido",
       "defaultRoleBody": "Usada para novos usuários provisionados no portal do cliente no modo integrado quando o mapeamento do cliente não substituir a função.",
-      "defaultRoleLabel": "Função padrão do portal do cliente no espaço de trabalho do MSP",
       "defaultRoleTitle": "Função padrão do portal do cliente no espaço de trabalho do MSP",
       "modeBody": "Escolha se o acesso ao portal do cliente pela sincronização do Entra fica desativado, é processado pelo provisionamento integrado ou é delegado a fluxos de trabalho.",
       "modeBuiltIn": "Integrado",
       "modeDisabled": "Desativado",
-      "modeLabel": "Modo de provisionamento do Entra para o portal do cliente",
       "modeTitle": "Modo de provisionamento do Entra para o portal do cliente",
       "modeWorkflowManaged": "Gerenciado por fluxo de trabalho",
       "workflowManagedInfo": "O modo gerenciado por fluxo de trabalho publica apenas eventos de acesso do Entra. O fluxo de trabalho selecionado é responsável pelo provisionamento de usuários no portal do cliente, pela atribuição de funções, pelos convites e pelas alterações no ciclo de vida."
     },
     "proFeature": {
       "title": "Atribuição em massa de login único",
+      "sectionDescription": "Vincule muitos usuários de uma vez ao login com Google ou Microsoft.",
       "description": "Este recurso está disponível no Pro. Faça upgrade para gerenciar atribuições de SSO do Google Workspace e Microsoft 365 diretamente na página de configurações de Segurança."
     }
   },
   "profile": {
     "pageTitle": "Seu perfil",
+    "pageDescription": "Gerencie seus dados pessoais, opções de login e notificações.",
     "tabs": {
       "profile": "Perfil",
       "security": "Segurança",

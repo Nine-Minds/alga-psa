@@ -11,7 +11,7 @@ import CustomSelect from './CustomSelect';
 import { Input } from './Input';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
-import { SettingsFact, SettingsFacts, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
+import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
 import UserPicker from './UserPicker';
 
 afterEach(cleanup);
@@ -83,16 +83,36 @@ describe('SettingsRow', () => {
   });
 });
 
+const css = postcss.parse(readFileSync(resolve(__dirname, '../styles/settings-section.css'), 'utf8'));
+const styleOf = (element: Element) => {
+  const style: Record<string, string> = {};
+  css.walkRules((rule: Rule) => {
+    if (element.matches(rule.selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
+  });
+  return style;
+};
+
+describe('SettingsPart', () => {
+  const part = (title: string) => screen.getByRole('heading', { name: title }).closest('[data-settings-part]')!;
+
+  it('has a line above it, except as the first thing in a group', () => {
+    render(
+      <SettingsSection title="Webhooks">
+        <SettingsPart title="First">…</SettingsPart>
+        <SettingsPart title="Second">…</SettingsPart>
+        <div><SettingsPart title="In a wrapper of its own">…</SettingsPart></div>
+      </SettingsSection>,
+    );
+    expect(styleOf(part('First'))).toEqual({ 'border-top-width': '0', 'padding-top': '0' });
+    for (const title of ['Second', 'In a wrapper of its own']) {
+      expect(part(title)).toHaveClass('border-t', 'pt-field');
+      expect(part(title).className).not.toContain('first:');
+      expect(styleOf(part(title))).toEqual({});
+    }
+  });
+});
+
 describe('the width of a short control', () => {
-  const css = postcss.parse(readFileSync(resolve(__dirname, '../styles/settings-section.css'), 'utf8'));
-  const styleOf = (element: Element, pseudo = '') => {
-    const style: Record<string, string> = {};
-    css.walkRules((rule: Rule) => {
-      const [selector, rulePseudo = ''] = rule.selector.split('::');
-      if (rulePseudo === pseudo && element.matches(selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
-    });
-    return style;
-  };
   const dropdown = (id: string) => <CustomSelect id={id} value="7" options={[{ value: '7', label: '7 days' }]} onValueChange={vi.fn()} />;
 
   it('is one for dropdowns and numbers in a group, and leaves text fields the full column', () => {
@@ -124,13 +144,12 @@ describe('the width of a short control', () => {
     expect(styleOf(document.querySelector('[data-settings-row]')!.firstElementChild!)).toEqual({ 'min-width': '0' });
   });
 
-  it('lets the dropdowns of a row share the line up to that width, or to a longer text', () => {
+  it('makes a dropdown in a row as wide as its text, so its neighbours stay on the line', () => {
     render(<SettingsSection title="Queue"><SettingsRow>{dropdown('status')}<button>Refresh</button></SettingsRow></SettingsSection>);
-    const container = document.getElementById('status-container')!;
-    expect(styleOf(container)).toEqual({ flex: '1 1 min-content', 'min-width': '0', 'max-width': 'max-content' });
-    expect(styleOf(container, 'after')).toMatchObject({
-      display: 'grid',
-      'grid-template-columns': 'minmax(10rem, var(--ui-short-control-width))',
+    expect(styleOf(document.getElementById('status-container')!)).toEqual({
+      flex: '0 1 auto',
+      width: 'auto',
+      'min-width': '8rem',
       'max-width': '100%',
     });
     expect(styleOf(screen.getByRole('button', { name: 'Refresh' }))).toEqual({});
@@ -189,6 +208,18 @@ describe('SettingsPageFrame', () => {
     expect(frame).toHaveClass('px-page-edge', 'pt-page-top', 'pb-page-edge');
     expect(screen.getByText('Manage your billing')).toBeInTheDocument();
     expect(screen.getByText('Groups').parentElement).toBe(frame);
+  });
+
+  it('adds no edge and no scroll area where the shell gives them', () => {
+    render(<SettingsPageFrame edge="shell" title="Your profile"><section>Groups</section></SettingsPageFrame>);
+    const frame = screen.getByText('Groups').parentElement!;
+    expect(frame).toContainElement(screen.getByRole('heading', { level: 1, name: 'Your profile' }));
+    expect(frame.className).toBe('');
+  });
+
+  it('adds the bottom edge only on a page of the MSP main menu', () => {
+    render(<SettingsPageFrame edge="bottom" title="Your profile"><section>Groups</section></SettingsPageFrame>);
+    expect(screen.getByText('Groups').parentElement!.className).toBe('pb-page-edge');
   });
 
   it('keeps the title out of the breadcrumb when the menu names the page', () => {

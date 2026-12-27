@@ -4485,6 +4485,7 @@
     "upgradeDescription": "La gestione dei criteri è una funzionalità Pro. Esegui l’upgrade per accedere ai controlli avanzati dei criteri.",
     "bundleLibrary": {
       "title": "Libreria dei pacchetti di autorizzazione",
+      "description": "Un pacchetto limita ciò a cui ruoli, team, utenti e chiavi API possono accedere, oltre alle loro autorizzazioni.",
       "upgradeDescription": "La gestione avanzata dei pacchetti di autorizzazione è disponibile in Pro. Passa a Pro per configurare pacchetti che limitano le autorizzazioni per ruoli, team, utenti e chiavi API.",
       "protectionsDescription": "Le protezioni di autorizzazione integrate rimangono attive anche quando i controlli avanzati configurabili non sono disponibili in questa edizione o piano."
     },
@@ -4656,12 +4657,10 @@
       "body": "Quando è attivata, gli utenti MSP appena aggiunti possono accedere con Google o Microsoft utilizzando la loro email aziendale. Non dovranno collegare manualmente il proprio account.",
       "clientBody": "Quando l'opzione è abilitata, gli utenti del portale clienti corrispondenti vengono collegati automaticamente alle loro identità SSO al momento dell'accesso.",
       "clientTitle": "Collega automaticamente gli utenti del portale clienti",
-      "clientToggleLabel": "Attiva o disattiva il collegamento automatico dei clienti",
       "description": "Attiva questa opzione per provisionare immediatamente ogni nuovo account del personale con il tuo provider SSO aziendale, in modo che non sia mai necessario un accesso basato su password.",
       "disabledInfo": "Attivi questo interruttore per consentire al personale nuovo ed esistente di saltare il flusso “Connetti SSO” quando la loro email corrisponde già a un provider configurato. Registreremo comunque ogni collegamento automatico.",
       "internalBody": "Quando l'opzione è abilitata, gli utenti MSP/interni corrispondenti vengono collegati automaticamente alle loro identità SSO al momento dell'accesso.",
       "internalTitle": "Collega automaticamente gli utenti interni",
-      "internalToggleLabel": "Attiva o disattiva il collegamento automatico degli utenti interni",
       "title": "Configura automaticamente l'SSO per i nuovi utenti interni",
       "toggleLabel": "Attiva/disattiva la corrispondenza SSO automatica"
     },
@@ -4762,26 +4761,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Quando l'opzione è abilitata, gli utenti gestiti dal provisioning Entra vengono disattivati quando viene rimossa l'autorizzazione del gruppo di accesso.",
-      "deactivateLabel": "Attiva o disattiva la disattivazione alla rimozione dell'autorizzazione",
       "deactivateTitle": "Disattiva gli utenti gestiti da Entra alla rimozione dell'autorizzazione",
       "defaultRoleBody": "Usato per i nuovi utenti del portale clienti predisposti in modalità integrata quando una mappatura cliente non sostituisce il ruolo.",
-      "defaultRoleLabel": "Ruolo predefinito del portale clienti nell'ambiente di lavoro MSP",
       "defaultRoleTitle": "Ruolo predefinito del portale clienti nell'ambiente di lavoro MSP",
       "modeBody": "Scegli se disabilitare l'accesso al portale clienti dalla sincronizzazione Entra, gestirlo con il provisioning integrato oppure delegarlo ai workflow.",
       "modeBuiltIn": "Integrata",
       "modeDisabled": "Disabilitata",
-      "modeLabel": "Modalità di provisioning Entra del portale clienti",
       "modeTitle": "Modalità di provisioning Entra del portale clienti",
       "modeWorkflowManaged": "Gestita da workflow",
       "workflowManagedInfo": "La modalità gestita da workflow pubblica solo gli eventi di accesso Entra. Il workflow selezionato gestisce il provisioning degli utenti del portale clienti, l'assegnazione dei ruoli, gli inviti e le modifiche del ciclo di vita."
     },
     "proFeature": {
       "title": "Assegnazione in blocco del single sign-on",
+      "sectionDescription": "Collega molti utenti in una sola volta all'accesso con Google o Microsoft.",
       "description": "Questa funzionalità è disponibile in Pro. Passa a Pro per gestire le assegnazioni SSO di Google Workspace e Microsoft 365 direttamente dalla pagina delle impostazioni di sicurezza."
     }
   },
   "profile": {
     "pageTitle": "Il tuo profilo",
+    "pageDescription": "Gestisci i tuoi dati personali, le opzioni di accesso e le notifiche.",
     "tabs": {
       "profile": "Profilo",
       "security": "Sicurezza",

@@ -132,10 +132,10 @@ export function SettingsSwitchField({ label, help, ...control }: SettingsSwitchF
   );
 }
 
-/** A second subject inside a section, under a line and a heading of its own. */
+/** A second subject inside a section, under a line and a heading of its own. As the first thing in a section it has no line. */
 export function SettingsPart({ title, help, children }: { title: React.ReactNode; help?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="space-y-field border-t border-border pt-field">
+    <div className="space-y-field border-t border-border pt-field" data-settings-part>
       <div className="space-y-title">
         <h3 className="font-semibold leading-5">{title}</h3>
         {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
@@ -149,8 +149,7 @@ export function SettingsPart({ title, help, children }: { title: React.ReactNode
  * Controls in one row: a field and its button, filters, the buttons of a group. A labelled
  * control and a bare button end on the same line, and a narrow row wraps. Two controls that
  * stand beside each other always stand in this row, so nothing else sets their distance.
- * In a group its dropdowns share the line, each up to the one width of a short control
- * or to its longer text.
+ * In a group a dropdown in this row is as wide as its text, so its neighbours stay beside it.
  */
 export function SettingsRow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (

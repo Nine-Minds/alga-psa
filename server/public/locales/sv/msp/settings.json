@@ -4485,6 +4485,7 @@
     "upgradeDescription": "Policyhantering är en Pro-funktion. Uppgradera för att få tillgång till avancerade policykontroller.",
     "bundleLibrary": {
       "title": "Bibliotek för behörighetspaket",
+      "description": "Ett paket begränsar vad roller, team, användare och API-nycklar kommer åt, utöver deras behörigheter.",
       "upgradeDescription": "Avancerad hantering av behörighetspaket är tillgänglig i Pro. Uppgradera för att konfigurera begränsande paket för roller, team, användare och API-nycklar.",
       "protectionsDescription": "Inbyggda behörighetsskydd förblir aktiva även när konfigurerbara avancerade kontroller inte är tillgängliga i den här utgåvan eller abonnemangsnivån."
     },
@@ -4656,12 +4657,10 @@
       "body": "När detta är aktiverat kan nya MSP-användare logga in med Google eller Microsoft med sin e-postadress på arbetet. De behöver inte koppla sitt konto manuellt.",
       "clientBody": "När detta är aktiverat kopplas matchande kundportalanvändare automatiskt till sina SSO-identiteter vid inloggning.",
       "clientTitle": "Koppla kundportalanvändare automatiskt",
-      "clientToggleLabel": "Slå på eller av automatisk koppling för kunder",
       "description": "Slå på detta för att direkt konfigurera varje nytt personalkonto med företagets SSO-leverantör, så att användarna aldrig behöver logga in med lösenord.",
       "disabledInfo": "Aktivera detta för att låta ny och befintlig personal hoppa över flödet ”Anslut SSO” när deras e-postadress redan matchar en konfigurerad SSO-leverantör. Vi loggar fortfarande varje automatisk koppling.",
       "internalBody": "När detta är aktiverat kopplas matchande MSP-användare och interna användare automatiskt till sina SSO-identiteter vid inloggning.",
       "internalTitle": "Koppla interna användare automatiskt",
-      "internalToggleLabel": "Slå på eller av automatisk koppling för interna användare",
       "title": "Konfigurera SSO automatiskt för nya interna användare",
       "toggleLabel": "Slå på eller av automatisk SSO-matchning"
     },
@@ -4762,26 +4761,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "När detta är aktiverat inaktiveras användare som hanteras via Entra-etablering när deras behörighet via åtkomstgruppen tas bort.",
-      "deactivateLabel": "Slå på eller av inaktivering när behörighet tas bort",
       "deactivateTitle": "Inaktivera Entra-hanterade användare när behörighet tas bort",
       "defaultRoleBody": "Används för nyetablerade kundportalanvändare i inbyggt läge när en kundmappning inte åsidosätter rollen.",
-      "defaultRoleLabel": "Standardroll i kundportalen för MSP-arbetsytan",
       "defaultRoleTitle": "Standardroll i kundportalen för MSP-arbetsytan",
       "modeBody": "Välj om kundportalåtkomst från Entra-synkronisering ska vara inaktiverad, hanteras via inbyggd etablering eller delegeras till arbetsflöden.",
       "modeBuiltIn": "Inbyggt",
       "modeDisabled": "Inaktiverat",
-      "modeLabel": "Läge för Entra-etablering i kundportalen",
       "modeTitle": "Läge för Entra-etablering i kundportalen",
       "modeWorkflowManaged": "Hanteras av arbetsflöde",
       "workflowManagedInfo": "Läget som hanteras av arbetsflöden publicerar endast Entra-åtkomsthändelser. Det valda arbetsflödet ansvarar för etablering av kundportalanvändare, rolltilldelning, inbjudningar och livscykeländringar."
     },
     "proFeature": {
       "title": "Masstilldelning av enkel inloggning",
+      "sectionDescription": "Koppla många användare på en gång till inloggning med Google eller Microsoft.",
       "description": "Den här funktionen är tillgänglig i Pro. Uppgradera för att hantera SSO-tilldelningar för Google Workspace och Microsoft 365 direkt från sidan med säkerhetsinställningar."
     }
   },
   "profile": {
     "pageTitle": "Din profil",
+    "pageDescription": "Hantera dina personuppgifter, inloggningsalternativ och aviseringar.",
     "tabs": {
       "profile": "Profil",
       "security": "Säkerhet",

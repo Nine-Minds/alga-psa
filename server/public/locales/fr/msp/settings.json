@@ -4485,6 +4485,7 @@
     "upgradeDescription": "La gestion des stratégies est une fonctionnalité Pro. Mettez votre offre à niveau pour accéder aux contrôles avancés des stratégies.",
     "bundleLibrary": {
       "title": "Bibliothèque de paquets d’autorisation",
+      "description": "Un paquet restreint ce à quoi les rôles, équipes, utilisateurs et clés API peuvent accéder, en plus de leurs autorisations.",
       "upgradeDescription": "La gestion avancée des paquets d’autorisation est disponible dans Pro. Passez à Pro pour configurer des paquets qui restreignent les autorisations des rôles, des équipes, des utilisateurs et des clés API.",
       "protectionsDescription": "Les protections d’autorisation intégrées restent actives même lorsque les contrôles avancés configurables ne sont pas disponibles dans cette édition ou cette offre."
     },
@@ -4656,12 +4657,10 @@
       "body": "Lorsque cette option est activée, les utilisateurs MSP nouvellement ajoutés peuvent se connecter avec Google ou Microsoft en utilisant leur adresse e-mail professionnelle. Ils n'auront pas à lier manuellement leur compte.",
       "clientBody": "Lorsque cette option est activée, les utilisateurs correspondants du portail client sont automatiquement associés à leur identité SSO lors de la connexion.",
       "clientTitle": "Associer automatiquement les utilisateurs du portail client",
-      "clientToggleLabel": "Activer ou désactiver l'association automatique des clients",
       "description": "Activez cette option pour provisionner immédiatement chaque nouveau compte du personnel avec votre fournisseur SSO d'entreprise, afin qu'ils n'aient jamais besoin d'une connexion par mot de passe.",
       "disabledInfo": "Activez cette option pour permettre au personnel nouveau et existant d'éviter le flux « Connecter SSO » lorsque leur e-mail correspond déjà à un fournisseur configuré. Nous enregistrerons toujours chaque liaison automatique.",
       "internalBody": "Lorsque cette option est activée, les utilisateurs MSP ou internes correspondants sont automatiquement associés à leur identité SSO lors de la connexion.",
       "internalTitle": "Associer automatiquement les utilisateurs internes",
-      "internalToggleLabel": "Activer ou désactiver l'association automatique des utilisateurs internes",
       "title": "Configurer automatiquement le SSO pour les nouveaux utilisateurs internes",
       "toggleLabel": "Activer la correspondance SSO automatique"
     },
@@ -4762,26 +4761,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Lorsque cette option est activée, les utilisateurs gérés par le provisionnement Entra sont désactivés lorsque leur droit lié au groupe d'accès est retiré.",
-      "deactivateLabel": "Activer ou désactiver la désactivation lors du retrait d'un droit",
       "deactivateTitle": "Désactiver les utilisateurs gérés par Entra lors du retrait d'un droit",
       "defaultRoleBody": "Utilisé pour les nouveaux utilisateurs provisionnés du portail client en mode intégré lorsqu'un mappage client ne remplace pas le rôle.",
-      "defaultRoleLabel": "Rôle par défaut du portail client dans l'espace de travail MSP",
       "defaultRoleTitle": "Rôle par défaut du portail client dans l'espace de travail MSP",
       "modeBody": "Choisissez si l'accès au portail client issu de la synchronisation Entra est désactivé, géré par le provisionnement intégré ou délégué aux workflows.",
       "modeBuiltIn": "Intégré",
       "modeDisabled": "Désactivé",
-      "modeLabel": "Mode de provisionnement Entra du portail client",
       "modeTitle": "Mode de provisionnement Entra du portail client",
       "modeWorkflowManaged": "Géré par workflow",
       "workflowManagedInfo": "Le mode géré par workflow publie uniquement les événements d'accès Entra. Le workflow sélectionné est responsable du provisionnement des utilisateurs du portail client, de l'affectation des rôles, des invitations et des changements de cycle de vie."
     },
     "proFeature": {
       "title": "Affectation en masse de l’authentification unique",
+      "sectionDescription": "Associez de nombreux utilisateurs en une seule fois à la connexion avec Google ou Microsoft.",
       "description": "Cette fonctionnalité est disponible dans Pro. Passez à Pro pour gérer les affectations SSO de Google Workspace et Microsoft 365 directement depuis la page des paramètres de sécurité."
     }
   },
   "profile": {
     "pageTitle": "Votre profil",
+    "pageDescription": "Gérez vos informations personnelles, vos options de connexion et vos notifications.",
     "tabs": {
       "profile": "Profil",
       "security": "Sécurité",
