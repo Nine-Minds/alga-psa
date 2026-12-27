@@ -550,7 +550,7 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
     }
   }, HOOK_TIMEOUT);
 
-  it('a contact group member is mailed the agent’s reply, and answers onto the ticket by token and by headers', async () => {
+  it('a contact group member is mailed the agent’s reply, and answers onto the ticket by token, by headers and through the workflow', async () => {
     const { setContactGroups } = await import('../../../../test-utils/contactGroups');
     const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
     const rows = (table: string) => tenantTable<any>(db, tenantId, table);
@@ -606,7 +606,26 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
 
     expect(byToken).toMatchObject({ outcome: 'replied', matchedBy: 'reply_token', ticketId });
     expect(byHeaders).toMatchObject({ outcome: 'replied', matchedBy: 'thread_headers', ticketId });
-    for (const { commentId } of [byToken, byHeaders] as Array<{ commentId: string }>) {
+
+    // The same reply through the workflow actions, as the workflow route chains them.
+    const { getActionRegistryV2 } = await import('@alga-psa/shared/workflow/runtime/registries/actionRegistry');
+    const { registerEmailWorkflowActionsV2 } = await import('@alga-psa/shared/workflow/runtime/actions/registerEmailWorkflowActions');
+    if (!getActionRegistryV2().get('create_comment_from_email', 1)) registerEmailWorkflowActionsV2();
+    const act = (id: string, input: unknown): Promise<any> => {
+      const action = getActionRegistryV2().get(id, 1)!;
+      return action.handler(action.inputSchema.parse(input), { tenantId } as any);
+    };
+    const { match } = await act('find_ticket_by_reply_token', { token: memberToken });
+    expect(match.ticketId).toBe(ticketId);
+    const { contact } = await act('find_contact_by_email', { email: memberEmail, ticketId: match.ticketId });
+    expect(contact.contact_id).toBe(member);
+    const byWorkflow = await act('create_comment_from_email', {
+      ticket_id: match.ticketId, content: 'Approved by workflow.', source: 'email', author_type: 'contact', contact_id: contact.contact_id,
+    });
+
+    for (const commentId of [
+      ...([byToken, byHeaders] as Array<{ commentId: string }>).map((reply) => reply.commentId), byWorkflow.comment_id,
+    ]) {
       expect(await rows('comments').where({ comment_id: commentId }).first())
         .toMatchObject({ ticket_id: ticketId, author_type: 'client', contact_id: member, is_internal: false });
     }
