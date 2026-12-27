@@ -193,3 +193,11 @@ describe('round trip', () => {
     expect(parseCSV(out)[1][0]).toBe('a\r\nb');
   });
 });
+
+describe('formula-safe numeric columns', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes leading %j in text cells', (prefix) => {
+    const name = `${prefix}customer, "test"`;
+    const csv = unparseCSV([{ name, amount: '-2.50' }], ['name', 'amount'], ['amount']);
+    expect(parseCSV(csv)).toEqual([['name', 'amount'], [`'${name}`, '-2.50']]);
+  });
+});

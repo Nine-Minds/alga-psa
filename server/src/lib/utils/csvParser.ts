@@ -88,34 +88,7 @@ function parseCSVRaw(text: string): string[][] {
 }
 
 // LEVERAGE: pattern duplicate-code — csvParser exists verbatim at packages/core/src/lib/csvParser.ts and server/src/lib/utils/csvParser.ts; both must be patched in lock-step
-export function unparseCSV(data: any[], fields: string[]): string {
-  const escapeField = (field: unknown): string => {
-    // Only absent values become blank. `|| ''` would also blank a numeric 0 and a
-    // boolean false, erasing the difference between "zero" and "not recorded".
-    let stringField = field === null || field === undefined ? '' : String(field);
-
-    // Guard against CSV injection: a leading =, +, -, @, tab or CR makes Excel
-    // and Google Sheets evaluate the cell as a formula when the export is opened.
-    // Matches the guard the ticket and project-task exporters already apply.
-    if (/^[=+\-@\t\r]/.test(stringField)) {
-      stringField = `'${stringField}`;
-    }
-
-    if (stringField.includes(',') || stringField.includes('"') || stringField.includes('\n') || stringField.includes('\r')) {
-      return `"${stringField.replace(/"/g, '""')}"`;
-    }
-    return stringField;
-  };
-
-  const rows = [
-    fields.join(','),
-    ...data.map((row):string =>
-      fields.map((field):string=> escapeField(row[field])).join(',')
-    )
-  ];
-
-  return rows.join('\n');
-}
+export { unparseCSV } from '@alga-psa/core/csvParser';
 
 export function validateCSVHeaders(headers: string[], requiredFields: string[]): string[] {
   const errors: string[] = [];

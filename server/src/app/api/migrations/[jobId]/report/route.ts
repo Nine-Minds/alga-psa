@@ -1,3 +1,4 @@
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
 import { MigrationReportService, exclusionCsvRows } from '@/lib/migrations/MigrationReportService';
 import { isTenantImportJob } from '@/lib/migrations/types';
 import { NextResponse } from 'next/server';
@@ -22,7 +23,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
       ...rows.map(row => [row.entity_type, row.package_record_id, row.source_record_id, row.validation_state, JSON.stringify(row.validation_errors)]),
       ...(await exclusionCsvRows(report)).map(row => [row.entity_type, '', '', 'excluded',
         JSON.stringify([{ code: row.code, message: row.message, atSource: row.record_count === '' ? null : row.record_count }])]),
-    ].map(line => line.map(value => `"${String(value).replaceAll('"', '""')}"`).join(','))].join('\n');
+    ].map(line => serializeCsvRow(line, { quote: 'always' }))].join('\n');
     return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="amp-preflight-${jobId}.csv"` } });
   }
   return NextResponse.json({ job, records: rows });

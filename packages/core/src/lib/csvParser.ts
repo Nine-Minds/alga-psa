@@ -111,34 +111,51 @@ export function splitCsvRecords(text: string, options: CsvRecordOptions = {}): C
   return { rows, rowNumbers, ...(insideQuotes ? { openQuoteRow } : {}) };
 }
 
-// LEVERAGE: pattern duplicate-code — csvParser exists verbatim at packages/core/src/lib/csvParser.ts and server/src/lib/utils/csvParser.ts; both must be patched in lock-step
-export function unparseCSV(data: any[], fields: string[]): string {
-  const escapeField = (field: unknown): string => {
-    // Only absent values become blank. `|| ''` would also blank a numeric 0 and a
-    // boolean false, erasing the difference between "zero" and "not recorded".
-    let stringField = field === null || field === undefined ? '' : String(field);
+const FORMULA_LEAD = /^(?:[=+@\t\r-]|[ \t\r]+[=+@-])/;
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
-    // Guard against CSV injection: a leading =, +, -, @, tab or CR makes Excel
-    // and Google Sheets evaluate the cell as a formula when the export is opened.
-    // Matches the guard the ticket and project-task exporters already apply.
-    if (/^[=+\-@\t\r]/.test(stringField)) {
-      stringField = `'${stringField}`;
-    }
+export function neutralizeCsvInjection(text: string): string {
+  return FORMULA_LEAD.test(text) ? `'${text}` : text;
+}
 
-    if (stringField.includes(',') || stringField.includes('"') || stringField.includes('\n') || stringField.includes('\r')) {
-      return `"${stringField.replace(/"/g, '""')}"`;
-    }
-    return stringField;
-  };
+export interface CsvCellOptions {
+  numeric?: boolean;
+  quote?: 'always' | 'whitespace';
+}
 
-  const rows = [
-    fields.join(','),
-    ...data.map((row):string =>
-      fields.map((field):string=> escapeField(row[field])).join(',')
-    )
-  ];
+export function serializeCsvCell(value: unknown, { numeric, quote }: CsvCellOptions = {}): string {
+  let text = value == null ? '' : String(value);
+  const numberColumn = numeric ?? (typeof value === 'number' && Number.isFinite(value));
+  if (numberColumn && text !== '') {
+    if (!DECIMAL.test(text) || !Number.isFinite(Number(text))) throw new Error('Invalid CSV decimal');
+  } else {
+    text = neutralizeCsvInjection(text);
+  }
+  return (quote === 'always' || /[",\n\r]/.test(text) || (quote === 'whitespace' && /^\s|\s$/.test(text)))
+    ? `"${text.replaceAll('"', '""')}"`
+    : text;
+}
 
-  return rows.join('\n');
+export function serializeCsvRow(
+  row: readonly unknown[],
+  options: { numericColumns?: readonly number[]; quote?: CsvCellOptions['quote'] } = {},
+): string {
+  return row.map((value, index) => serializeCsvCell(value, {
+    numeric: options.numericColumns?.includes(index) || undefined,
+    quote: options.quote,
+  })).join(',');
+}
+
+export function unparseCSV(
+  data: readonly object[],
+  fields: readonly string[],
+  numericFields: readonly string[] = [],
+): string {
+  const numericColumns = fields.flatMap((field, index) => numericFields.includes(field) ? [index] : []);
+  return [
+    serializeCsvRow(fields),
+    ...data.map((row) => serializeCsvRow(fields.map((field) => (row as Record<string, unknown>)[field]), { numericColumns })),
+  ].join('\n');
 }
 
 export function validateCSVHeaders(headers: string[], requiredFields: string[]): string[] {

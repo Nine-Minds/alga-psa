@@ -11,7 +11,7 @@ describe('accounting CSV signed amounts', () => {
     expect(rows[0].name).toBe('\'=HYPERLINK("bad")');
   });
   it('rejects formulas and non-finite values even in a declared numeric field', () => {
-    for (const value of ['=1+2', 'Infinity', 'NaN', '-1+cmd']) expect(() => serializeAccountingCsv([{ amount: value }], ['amount'], ['amount'])).toThrow('Invalid accounting decimal');
+    for (const value of ['=1+2', 'Infinity', 'NaN', '-1+cmd']) expect(() => serializeAccountingCsv([{ amount: value }], ['amount'], ['amount'])).toThrow('Invalid CSV decimal');
   });
 });
 

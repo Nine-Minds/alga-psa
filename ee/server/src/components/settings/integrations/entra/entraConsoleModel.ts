@@ -1,3 +1,4 @@
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
 import type { BadgeVariant } from '@alga-psa/ui/components/Badge';
 import type {
   EntraConfirmedMapping,
@@ -412,11 +413,6 @@ const CSV_COLUMNS = [
   'failedTenants',
 ];
 
-function csvCell(value: unknown): string {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 /**
  * History as CSV, with the scope resolved to a client name — the whole point of
  * F12 is that a run report identifies clients the way the MSP does, not by
@@ -426,14 +422,14 @@ export function buildEntraRunHistoryCsv(
   runs: EntraSyncHistoryRun[],
   clientNamesByMappedTenant: Map<string, string>
 ): string {
-  const lines = [CSV_COLUMNS.join(',')];
+  const lines = [serializeCsvRow(CSV_COLUMNS)];
 
   for (const run of runs) {
     const scope = run.scopeManagedTenantId
       ? clientNamesByMappedTenant.get(run.scopeManagedTenantId) || run.scopeManagedTenantId
       : 'all clients';
 
-    lines.push([
+    lines.push(serializeCsvRow([
       run.runId,
       run.runType,
       run.status,
@@ -444,7 +440,7 @@ export function buildEntraRunHistoryCsv(
       run.totalTenants,
       run.succeededTenants,
       run.failedTenants,
-    ].map(csvCell).join(','));
+    ]));
   }
 
   return lines.join('\n');

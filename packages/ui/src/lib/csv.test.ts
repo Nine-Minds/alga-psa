@@ -35,10 +35,10 @@ describe('csvCell formula guard', () => {
   it('leaves a number alone — a negative margin must stay a number the reader can sum', () => {
     expect(csvCell(-5000)).toBe('-5000');
     expect(csvCell(-12.5)).toBe('-12.5');
-    // Postgres hands a numeric column back as a string; it is still only a number.
-    expect(csvCell('-4000')).toBe('-4000');
-    expect(csvCell('+0.5')).toBe('+0.5');
-    expect(csvCell('-1e3')).toBe('-1e3');
+    // Numeric-looking text is neutralized unless the report declares its column numeric.
+    expect(csvCell('-4000')).toBe("'-4000");
+    expect(csvCell('+0.5')).toBe("'+0.5");
+    expect(csvCell('-1e3')).toBe("'-1e3");
   });
 
   it('leaves ordinary text and blanks as they were', () => {

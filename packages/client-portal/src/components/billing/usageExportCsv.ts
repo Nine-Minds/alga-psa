@@ -1,3 +1,4 @@
+import { serializeCsvCell, serializeCsvRow } from '@alga-psa/core/csvParser';
 // LEVERAGE: pattern csv-export — third copy of the quote/escape + blob/anchor CSV shape after DeferredRevenueReport.tsx and SpendByBillingProfileReport.tsx; a shared @alga-psa/ui csv helper would retire all three.
 
 /**
@@ -50,38 +51,12 @@ export interface BucketUsageHistoryService {
 }
 
 /** A complete decimal literal — the shape every number this module writes takes. */
-const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
-
-/**
- * Stop a spreadsheet evaluating a cell instead of showing it. Excel and Sheets
- * read a leading `=`, `+`, `@`, tab or CR as the start of a formula, so a
- * service named `=HYPERLINK(...)` would become live content in the client's
- * workbook. The repo-wide answer — core's `unparseCSV`, the ticket and
- * project-task exports, `accountingCsv` — is an apostrophe prefix.
- *
- * A leading `-` is only dangerous as the start of an expression: `-12.50` is a
- * negative number, and prefixing it would turn every credit in this file into
- * text, which is the one thing these exports exist to avoid. So a complete
- * decimal passes through, the same carve-out `accountingCsv` makes for its
- * declared numeric columns.
- */
-function neutralizeFormula(text: string): string {
-  if (!/^[=+\-@\t\r]/.test(text) || PLAIN_DECIMAL.test(text)) {
-    return text;
-  }
-  return `'${text}`;
-}
-
 export function csvField(value: CsvCell): string {
-  const text = neutralizeFormula(value === null || value === undefined ? '' : String(value));
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
+  return serializeCsvCell(value);
 }
 
-export function buildCsv(lines: CsvCell[][]): string {
-  return lines.map((line) => line.map(csvField).join(',')).join('\n');
+export function buildCsv(lines: CsvCell[][], numericColumns: (rowIndex: number) => number[] = () => []): string {
+  return lines.map((row, index) => serializeCsvRow(row, { numericColumns: numericColumns(index) })).join('\n');
 }
 
 /**
@@ -130,7 +105,7 @@ export function hoursByServiceCsv(rows: ClientHoursByServiceResult[], t: CsvTran
       row.service_type_name || notAvailable,
       (row.total_duration / 60).toFixed(2),
     ]),
-  ]);
+  ], (index) => index === 0 ? [] : [2]);
 }
 
 export interface UsageMetricsCsvInput {
@@ -175,6 +150,7 @@ export function usageMetricsCsv(
     ]),
   );
 
+  const usageEnd = lines.length;
   if (historyRows.length > 0) {
     lines.push([]);
     lines.push([t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })]);
@@ -189,7 +165,10 @@ export function usageMetricsCsv(
     lines.push(...historyRows);
   }
 
-  return buildCsv(lines);
+  return buildCsv(lines, (index) => {
+    if (index >= 2 && index < usageEnd) return [2];
+    return index >= usageEnd + 3 ? [3, 4, 5] : [];
+  });
 }
 
 export interface SegmentsCsvInput {
@@ -225,6 +204,7 @@ export function segmentsCsv(
     ]),
   ];
 
+  const segmentEnd = lines.length;
   if (charges.length > 0) {
     lines.push([]);
     lines.push([t('billing.segments.chargesTitle', { defaultValue: 'Charges in this segment' })]);
@@ -244,5 +224,8 @@ export function segmentsCsv(
     );
   }
 
-  return buildCsv(lines);
+  return buildCsv(lines, (index) => {
+    if (index >= 1 && index < segmentEnd) return [1, 2];
+    return index >= segmentEnd + 3 ? [3] : [];
+  });
 }

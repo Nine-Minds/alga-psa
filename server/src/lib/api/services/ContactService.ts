@@ -1,3 +1,4 @@
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
 /**
  * Contact Service
  * Business logic for contact-related operations
@@ -755,7 +756,7 @@ export class ContactService extends BaseService<IContact> {
     ]);
 
     return [headers, ...rows]
-      .map((row) => row.map((field) => `"${String(field || '').replace(/"/g, '""')}"`).join(','))
+      .map((row) => serializeCsvRow(row, { quote: 'always' }))
       .join('\n');
   }
 

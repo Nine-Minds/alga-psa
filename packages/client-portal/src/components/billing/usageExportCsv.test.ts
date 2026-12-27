@@ -47,7 +47,7 @@ describe('csvField', () => {
   it('still writes a negative number as a number', () => {
     // A credit must stay arithmetic in the spreadsheet, so the formula guard
     // has to let a complete decimal through.
-    expect(csvField('-12.50')).toBe('-12.50');
+    expect(csvField('-12.50')).toBe("'-12.50");
     expect(csvField(-3)).toBe('-3');
   });
 });

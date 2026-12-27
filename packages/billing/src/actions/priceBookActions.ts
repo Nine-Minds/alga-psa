@@ -1,5 +1,7 @@
 'use server';
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import { revalidatePath } from 'next/cache';
 import { createHash } from 'node:crypto';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
@@ -81,16 +83,6 @@ export const listPriceBooksAction = withAuth(async (user, { tenant }): Promise<P
   });
 });
 
-const csvCell = (value: unknown): string => {
-  const raw = value === null || value === undefined ? '' : String(value);
-  // Supplier-controlled labels can be interpreted as formulas by spreadsheet
-  // software. Keep numeric text (including signed amounts) numeric.
-  const text = typeof value === 'string' && !/^-?\d+(?:\.\d+)?$/.test(raw) && /^[\t\r ]*[=+@-]/.test(raw)
-    ? `'${raw}`
-    : raw;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
 /**
  * The catalog as of the price book's date, as CSV: one row per item and
  * currency, with the carried-forward marker and the *Item ref* column that makes
@@ -118,7 +110,7 @@ export const downloadPriceBookCsvAction = withAuth(async (
   const lines = [...byItem.values()].map((itemRows) => {
     const first = itemRows[0];
     const byCurrency = new Map(itemRows.map((row) => [row.currency, row]));
-    return [
+    return serializeCsvRow([
       first.serviceId,
       first.itemKind === 'product' ? 'product' : 'service',
       first.sku,
@@ -127,10 +119,10 @@ export const downloadPriceBookCsvAction = withAuth(async (
         const row = byCurrency.get(c);
         return row ? [minorUnitsToDecimalText(row.rateMinor, c), row.provenance] : ['', ''];
       }),
-    ].map(csvCell).join(',');
+    ], { numericColumns: currencies.map((_, index) => 4 + index * 2) });
   });
   const safeName = book.name.replace(/[^\w.-]+/g, '-');
-  return { fileName: `price-book-${safeName}.csv`, csv: [header.map(csvCell).join(','), ...lines].join('\n') };
+  return { fileName: `price-book-${safeName}.csv`, csv: [serializeCsvRow(header), ...lines].join('\n') };
   });
 });
 

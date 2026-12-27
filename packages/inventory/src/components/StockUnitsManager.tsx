@@ -1,5 +1,7 @@
 'use client';
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -81,11 +83,6 @@ function csvValue(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (v instanceof Date) return v.toISOString();
   return String(v);
-}
-
-function csvEscape(v: unknown): string {
-  const s = csvValue(v).replace(/"/g, '""');
-  return /[",\n\r]/.test(s) ? `"${s}"` : s;
 }
 
 // A distinct, semantic variant for every one of the 8 unit statuses, so the
@@ -530,7 +527,7 @@ export function StockUnitsManager({
       fmtDate(unit.warranty_expires_at),
       fmtCost(unit.unit_cost, unit.cost_currency),
     ]);
-    const csv = [headers, ...rows].map((row) => row.map(csvEscape).join(',')).join('\n');
+    const csv = [headers, ...rows].map((row) => serializeCsvRow(row.map((value) => value instanceof Date ? csvValue(value) : value))).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.id = 'stock-units-export-csv-download';

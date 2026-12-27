@@ -1,3 +1,4 @@
+import { unparseCSV } from '@alga-psa/core/csvParser';
 /**
  * Asset API Controller V2
  * Handles HTTP requests for asset-related operations
@@ -1101,18 +1102,6 @@ export class ApiAssetController {
     
     // Redactions can differ per row, so the header set is the union of the projected rows' keys.
     const headers = Array.from(new Set(data.flatMap((row) => Object.keys(row))));
-    const csvHeaders = headers.join(',');
-    const csvRows = data.map(row =>
-      headers.map(header => {
-        const value = row[header];
-        // Escape quotes and wrap in quotes if contains comma
-        if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-          return `"${value.replace(/"/g, '""')}"`;
-        }
-        return value ?? '';
-      }).join(',')
-    );
-
-    return [csvHeaders, ...csvRows].join('\n');
+    return unparseCSV(data, headers);
   }
 }
