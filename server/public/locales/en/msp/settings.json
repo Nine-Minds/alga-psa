@@ -2644,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Import and export settings",
     "title": "Import & export workspace",
     "description": "Configure imports and exports of this tenant’s data from a single control centre.",
     "history": {

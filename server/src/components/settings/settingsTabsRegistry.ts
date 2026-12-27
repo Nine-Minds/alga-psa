@@ -128,8 +128,21 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     title: 'Billing',
     hasOwnRoute: true,
   },
-  { id: 'secrets', labelKey: 'tabs.secrets', title: 'Secrets', hasOwnRoute: true },
-  { id: 'import-export', labelKey: 'tabs.importExport', title: 'Imports & exports', hasOwnRoute: true },
+  {
+    id: 'secrets',
+    labelKey: 'tabs.secrets',
+    headingKey: 'secrets.list.title',
+    descriptionKey: 'secrets.list.description',
+    title: 'Secrets',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'import-export',
+    labelKey: 'tabs.importExport',
+    headingKey: 'importExport.heading',
+    title: 'Imports & exports',
+    hasOwnRoute: true,
+  },
   {
     id: 'email',
     labelKey: 'tabs.email',
@@ -144,6 +157,8 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   {
     id: 'mcp-server',
     labelKey: 'tabs.mcpServer',
+    headingKey: 'mcpServer.title',
+    descriptionKey: 'mcpServer.description',
     title: 'MCP server',
     eeOnly: true,
     handlesEditionGateResponse: true,

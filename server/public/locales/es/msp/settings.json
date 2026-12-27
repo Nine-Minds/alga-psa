@@ -2644,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Configuración de importación y exportación",
     "title": "Importar y exportar espacio de trabajo",
     "description": "Configure importaciones y exportaciones de los datos de este inquilino desde un único centro de control.",
     "history": {

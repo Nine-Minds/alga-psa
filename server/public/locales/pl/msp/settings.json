@@ -2650,6 +2650,7 @@
     }
   },
   "importExport": {
+    "heading": "Ustawienia importu i eksportu",
     "title": "Import i eksport przestrzeni roboczej",
     "description": "Konfiguracja importu i eksportu danych tej organizacji z jednego centrum sterowania.",
     "history": {

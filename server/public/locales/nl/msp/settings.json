@@ -2644,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Import- en exportinstellingen",
     "title": "Import & export werkruimte",
     "description": "Configureer imports en exports van de gegevens van deze tenant vanuit één centraal punt.",
     "history": {

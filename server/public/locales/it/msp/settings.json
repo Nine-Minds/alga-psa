@@ -2644,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Impostazioni di importazione ed esportazione",
     "title": "Importa ed esporta area di lavoro",
     "description": "Configura importazioni ed esportazioni dei dati di questo tenant da un unico centro di controllo.",
     "history": {

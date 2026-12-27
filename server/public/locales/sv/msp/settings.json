@@ -2644,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Import- och exportinställningar",
     "title": "Arbetsyta för import och export",
     "description": "Konfigurera import och export av den här organisationens data från en gemensam kontrollpanel.",
     "history": {

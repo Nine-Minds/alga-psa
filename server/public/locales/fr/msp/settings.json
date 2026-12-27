@@ -2644,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Paramètres d'importation et d'exportation",
     "title": "Espace de travail importation et exportation",
     "description": "Configurez les importations et les exportations des données de ce locataire depuis un centre de contrôle unique.",
     "history": {
