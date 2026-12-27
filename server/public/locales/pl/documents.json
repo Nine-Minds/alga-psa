@@ -182,10 +182,12 @@
       "cpuCoreCount_few": "{{count}} rdzenie",
       "cpuCoreCount_many": "{{count}} rdzeni"
     },
-    "setupFee": "Wdrożenie: {{item}}",
-    "discount": "Rabat",
-    "orderImported": "Zamówienie zostało zaimportowane jako oferta {{quote}}.",
-    "orderImportedNumbered": "Zamówienie {{order}} zostało zaimportowane jako oferta {{quote}}."
+    "orderImport": {
+      "setupFee": "Wdrożenie: {{item}}",
+      "discount": "Rabat",
+      "imported": "Zamówienie zostało zaimportowane jako oferta {{quote}}.",
+      "importedNumbered": "Zamówienie {{order}} zostało zaimportowane jako oferta {{quote}}."
+    }
   },
   "errors": {
     "permissions": {

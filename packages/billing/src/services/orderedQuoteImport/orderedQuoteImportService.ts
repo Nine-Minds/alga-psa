@@ -315,7 +315,7 @@ async function createAcceptedQuote(
     await QuoteItem.create(trx, tenant, {
       ...author,
       service_id: null,
-      description: discount.description ?? (await clientLabels(trx, tenant, order.client_id))('labels.discount', { defaultValue: 'Discount' }),
+      description: discount.description ?? (await clientLabels(trx, tenant, order.client_id))('labels.orderImport.discount', { defaultValue: 'Discount' }),
       quantity: 1,
       unit_price: discount.type === 'fixed' ? discount.amount : 0,
       is_optional: false,
@@ -529,8 +529,8 @@ async function openOrderTicket(
     {
       title: title ?? quote.title.slice(0, 255),
       description: externalNumber
-        ? label('labels.orderImportedNumbered', { order: externalNumber, quote: number, defaultValue: 'Order {{order}} was imported as quote {{quote}}.' })
-        : label('labels.orderImported', { quote: number, defaultValue: 'The order was imported as quote {{quote}}.' }),
+        ? label('labels.orderImport.importedNumbered', { order: externalNumber, quote: number, defaultValue: 'Order {{order}} was imported as quote {{quote}}.' })
+        : label('labels.orderImport.imported', { quote: number, defaultValue: 'The order was imported as quote {{quote}}.' }),
       client_id: quote.client_id as string,
       contact_id: quote.contact_id ?? undefined,
       board_id: boardId,

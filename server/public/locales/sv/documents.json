@@ -181,10 +181,12 @@
       "cpuCoreCount_other": "{{count}} kärnor",
       "cpuCoreCount_many": "{{count}} kärnor"
     },
-    "setupFee": "Installation: {{item}}",
-    "discount": "Rabatt",
-    "orderImported": "Beställningen importerades som offert {{quote}}.",
-    "orderImportedNumbered": "Beställning {{order}} importerades som offert {{quote}}."
+    "orderImport": {
+      "setupFee": "Installation: {{item}}",
+      "discount": "Rabatt",
+      "imported": "Beställningen importerades som offert {{quote}}.",
+      "importedNumbered": "Beställning {{order}} importerades som offert {{quote}}."
+    }
   },
   "errors": {
     "permissions": {

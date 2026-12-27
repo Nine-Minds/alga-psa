@@ -155,7 +155,7 @@ async function applyOrders(context: ApplyContext): Promise<boolean> {
 async function setupLabel(tenant: string, clientId: string | null): Promise<(item: string) => string> {
   const locale = await resolveEmailLocale(tenant, { email: '', userType: 'client', ...(clientId ? { clientId } : {}) });
   const { t } = await getServerTranslation(locale, 'documents');
-  return (item) => t('labels.setupFee', { item, defaultValue: 'Setup: {{item}}' });
+  return (item) => t('labels.orderImport.setupFee', { item, defaultValue: 'Setup: {{item}}' });
 }
 
 /** The import's refusal as a code the screen translates, and the line it is about. */
