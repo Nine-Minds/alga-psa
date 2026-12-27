@@ -167,6 +167,24 @@ describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider 
     await ingest();
     expect((await installs()).every(row => !row.is_current)).toBe(true);
   });
+
+  it('preserves same-version path and reported architecture distinctions from raw payloads', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(snapshotAt(0));
+    const find = (device: string) => corpus.find(row =>
+      row.provider === provider && row.device === device && row.sequence === 1)!.items!;
+    const paths = find('windows-desktop');
+    const architectures = find('linux-server');
+    upstream.fetchSoftware.mockResolvedValue([...paths, ...architectures]);
+    expect(await ingest()).toMatchObject({ success: true });
+    const current = (await installs()).filter(row => row.is_current);
+    expect(current).toHaveLength(4);
+    expect(current.every(row => row.version === '1.0')).toBe(true);
+    expect(current.filter(row => row.architecture === null)).toHaveLength(2);
+    expect(new Set(current.map(row => row.install_path))).toHaveProperty('size', 3);
+    expect(current.filter(row => row.install_path === '/opt/example').map(row => row.architecture).sort())
+      .toEqual(['amd64', 'arm64']);
+  });
 });
 
 it('keeps ambiguous legacy metadata historical and fences incomplete and older snapshots', async () => {
