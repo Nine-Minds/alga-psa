@@ -7,7 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { ServiceRequestTicketLink } from '../ServiceRequestTicketLink';
-import { getSubmissionStatusPresentation } from '../submissionStatusPresentation';
+import { getRequestStatusPresentation } from '../submissionStatusPresentation';
 
 export interface MyRequestsTableRow {
   submission_id: string;
@@ -16,6 +16,10 @@ export interface MyRequestsTableRow {
   submitted_at?: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
+  ticket_status_name?: string | null;
+  ticket_status_is_closed?: boolean | null;
+  ticket_updated_at?: string | null;
+  can_view_ticket_link?: boolean;
 }
 
 interface MyRequestsTableLabels {
@@ -30,6 +34,8 @@ interface MyRequestsTableLabels {
   /** Link text when a ticket exists but its number is unavailable. */
   viewTicket: string;
   unknownDate: string;
+  lastUpdated: string;
+  unknownTicketStatus: string;
   statuses: {
     pending: string;
     succeeded: string;
@@ -72,10 +78,20 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       },
       {
         title: labels.status,
-        dataIndex: 'execution_status',
-        render: (value) => {
-          const status = getSubmissionStatusPresentation(value as MyRequestsTableRow['execution_status'], labels.statuses);
+        dataIndex: 'ticket_status_name',
+        sortable: false,
+        render: (_value, row) => {
+          const status = getRequestStatusPresentation(row, labels.statuses, labels.unknownTicketStatus);
           return status ? <Badge variant={status.tone}>{status.label}</Badge> : null;
+        },
+      },
+      {
+        title: labels.lastUpdated,
+        dataIndex: 'ticket_updated_at',
+        sortable: false,
+        render: (_value, row) => {
+          const updatedAt = row.ticket_updated_at ?? row.submitted_at;
+          return updatedAt ? formatDateTime(updatedAt, locale, labels.unknownDate) : null;
         },
       },
       {
@@ -87,6 +103,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
           if (row.created_ticket_id === null) {
             return <span className="text-[rgb(var(--color-text-500))]">{labels.noTicket}</span>;
           }
+          if (!row.can_view_ticket_link) return row.ticket_number ? <span>#{row.ticket_number}</span> : null;
           return (
             <ServiceRequestTicketLink
               ticketId={row.created_ticket_id}

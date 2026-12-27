@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectClientTicketDetail, projectClientTicketList } from './clientTicketProjection';
+import { projectClientTicketDetail, projectClientTicketList } from '../../lib/clientTicketProjection';
 
 describe('client ticket response allowlists', () => {
   const description = { type: 'doc', content: [{ type: 'paragraph', text: 'Customer description' }] };

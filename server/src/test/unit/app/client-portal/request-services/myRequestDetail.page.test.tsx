@@ -73,6 +73,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 vi.mock(
   'server/src/app/client-portal/request-services/my-requests/actions',
   () => ({
+    getMyServiceRequestLinkedTicketAction: async () => null,
     getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) =>
       getMyServiceRequestSubmissionDetailActionMock(...args),
   })

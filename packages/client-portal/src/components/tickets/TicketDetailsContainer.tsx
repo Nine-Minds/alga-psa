@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IStatus, ProductCode } from '@alga-psa/types';
-import type { ClientTicketDetailResponse } from '../../actions/client-portal-actions/clientTicketProjection';
+import type { ClientTicketDetailResponse } from '../../lib/clientTicketProjection';
 import { TicketDetails } from './TicketDetails';
 
 interface TicketDetailsContainerProps {

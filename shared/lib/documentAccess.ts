@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import {
   authorizeAndRedactDocumentsForAction as authorizeDocumentRowsForAction,
   type DocumentAuthorizationAction,
+  type DocumentReadOptions,
 } from './documentAuthorization';
 import { applyDocumentProductReadScope } from './documentProductReadScope';
 import { admitMeetingDocumentsForBrowser, type MeetingDocumentActor } from './meetingDocumentAdmission';
@@ -17,11 +18,12 @@ export async function authorizeDocumentsForAction<T extends IDocument>(
   action: DocumentAuthorizationAction,
   identify: () => Promise<MeetingDocumentActor>,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
-  callInteractionClientId?: string
+  callInteractionClientId?: string,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
   const admitted = await admitMeetingDocumentsForBrowser(trx, tenant, identify, documents);
   const authorized = await authorizeDocumentRowsForAction(trx, tenant, user, admitted.documents, action, verifiedRecipientLifecycleAccess,
-    undefined, callInteractionClientId);
+    undefined, callInteractionClientId, options);
   await admitted.assertCurrent?.();
   return authorized;
 }
@@ -48,7 +50,8 @@ export async function loadAuthorizedDocumentById(
   documentId: string,
   action: DocumentAuthorizationAction,
   identify: () => Promise<MeetingDocumentActor>,
-  callInteractionClientId?: string
+  callInteractionClientId?: string,
+  options?: DocumentReadOptions,
 ): Promise<IDocument | null> {
   const document = await tenantDb(trx, tenant).table('documents')
     .modify(query => applyDocumentProductReadScope(query, trx, user))
@@ -60,6 +63,6 @@ export async function loadAuthorizedDocumentById(
   }
 
   const [authorizedDocument] = await authorizeDocumentsForAction(trx, tenant, user, [document as IDocument], action, identify,
-    undefined, callInteractionClientId);
+    undefined, callInteractionClientId, options);
   return authorizedDocument ?? null;
 }

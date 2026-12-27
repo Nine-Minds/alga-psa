@@ -32,3 +32,22 @@ export function getSubmissionStatusPresentation(
       return { tone: 'warning', label: labels.pending };
   }
 }
+
+export function getRequestStatusPresentation(
+  request: {
+    created_ticket_id?: string | null;
+    ticket_status_name?: string | null;
+    ticket_status_is_closed?: boolean | null;
+    execution_status?: ServiceRequestExecutionStatus;
+  },
+  labels: ServiceRequestStatusLabels,
+  unknownTicketStatus: string,
+): ReturnType<typeof getSubmissionStatusPresentation> {
+  if (request.created_ticket_id) {
+    return {
+      label: request.ticket_status_name || unknownTicketStatus,
+      tone: request.ticket_status_is_closed ? 'success' : 'default-muted',
+    };
+  }
+  return getSubmissionStatusPresentation(request.execution_status, labels);
+}

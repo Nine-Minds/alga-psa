@@ -7,9 +7,10 @@ import { SYSTEM_DATE_FORMAT, type CountryDateFormat } from '@alga-psa/core/i18n/
 import { getDateFormatPreference } from '@alga-psa/clients/actions/countryActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { getMyServiceRequestSubmissionDetailAction } from '../actions';
+import { getMyServiceRequestLinkedTicketAction, getMyServiceRequestSubmissionDetailAction } from '../actions';
+import { ServiceRequestConversation } from './ServiceRequestConversation';
 import { ServiceRequestTicketLink } from '../../ServiceRequestTicketLink';
-import { getSubmissionStatusPresentation } from '../../submissionStatusPresentation';
+import { getRequestStatusPresentation } from '../../submissionStatusPresentation';
 import { SubmissionAnswerList } from '../../../../../components/service-requests/SubmissionAnswerList';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,8 +45,9 @@ function formatDateTime(
 
 export default async function MyRequestDetailPage(props: MyRequestDetailPageProps) {
   const { submissionId } = await props.params;
-  const [submission, { t }, { t: tCommon }, locale, dateFormat] = await Promise.all([
+  const [submission, linkedTicket, { t }, { t: tCommon }, locale, dateFormat] = await Promise.all([
     getMyServiceRequestSubmissionDetailAction(submissionId),
+    getMyServiceRequestLinkedTicketAction(submissionId),
     getServerTranslation(undefined, 'client-portal/service-requests'),
     getServerTranslation(undefined, 'common'),
     getServerLocale(),
@@ -57,12 +59,14 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
   }
 
   const unknownLabel = t('myRequests.unknownDate');
-  const status = getSubmissionStatusPresentation(submission.execution_status, {
+  const status = getRequestStatusPresentation(submission, {
     pending: t('myRequests.statuses.pending'),
     succeeded: t('myRequests.statuses.succeeded'),
     failed: t('myRequests.statuses.failed'),
     cancelled: t('myRequests.statuses.cancelled'),
-  });
+  }, t('myRequests.unknownTicketStatus'));
+  const updatedAt = submission.ticket_updated_at ?? submission.submitted_at;
+  const canViewTicket = linkedTicket?.can_view_ticket_link === true && linkedTicket.ticket.ticket_id === submission.created_ticket_id;
   const unnamedAttachmentLabel = t('submissionDetail.unnamedAttachment');
   // Answers read back in the client's own language, the way the ticket this request created
   // already renders them: a checked box is "Ja" in German, not "Yes".
@@ -91,19 +95,29 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
             })}
           </p>
         )}
+        {submission.requester_name && (
+          <p className="text-sm">{t('submissionDetail.requester', { name: submission.requester_name })}</p>
+        )}
+        {submission.created_ticket_id && updatedAt && (
+          <p className="text-sm">{t('submissionDetail.lastUpdated', {
+            date: formatDateTime(updatedAt, locale, dateFormat, unknownLabel),
+          })}</p>
+        )}
         {status && (
           <p className="text-sm">
             <Badge variant={status.tone}>{status.label}</Badge>
           </p>
         )}
-        {submission.created_ticket_id && (
+        {submission.created_ticket_id && (canViewTicket || submission.ticket_number) && (
           <p className="text-sm">
             {t('ticketReference.label')}{' '}
-            <ServiceRequestTicketLink
-              ticketId={submission.created_ticket_id}
-              ticketNumber={submission.ticket_number}
-              labels={{ viewTicket: t('ticketReference.viewTicket') }}
-            />
+            {canViewTicket ? (
+              <ServiceRequestTicketLink
+                ticketId={submission.created_ticket_id}
+                ticketNumber={submission.ticket_number}
+                labels={{ viewTicket: t('ticketReference.viewTicket') }}
+              />
+            ) : <span>#{submission.ticket_number}</span>}
           </p>
         )}
       </section>
@@ -141,6 +155,22 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
             </ul>
           )}
         </section>
+      )}
+
+      {linkedTicket && linkedTicket.ticket.ticket_id === submission.created_ticket_id && (
+        <ServiceRequestConversation
+          key={submissionId}
+          submissionId={submissionId}
+          initialView={linkedTicket}
+          labels={{
+            heading: t('submissionDetail.conversationTitle'),
+            empty: t('submissionDetail.conversationEmpty'),
+            unavailable: t('submissionDetail.conversationUnavailable'),
+            replyFailed: t('submissionDetail.replyFailed'),
+            refreshFailed: t('submissionDetail.refreshFailed'),
+            attachments: t('submissionDetail.conversationAttachments'),
+          }}
+        />
       )}
 
       {submission.audit_events && (

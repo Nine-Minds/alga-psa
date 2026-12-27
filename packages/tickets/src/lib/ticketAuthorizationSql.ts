@@ -1,3 +1,4 @@
+import type { ServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import type { Knex } from 'knex';
 import type { RelationshipSqlAdapter } from '@alga-psa/authorization/kernel';
 import { tenantDb } from '@alga-psa/db';
@@ -16,9 +17,10 @@ type TicketDbConnection = Knex | Knex.Transaction;
 export function createTicketRelationshipSqlAdapter(
   _conn: TicketDbConnection,
   _tenant: string,
-  alias: string = 't'
+  alias: string = 't',
+  submissionScope?: ServiceRequestReadScope
 ): RelationshipSqlAdapter {
-  return createSharedTicketAdapter(alias);
+  return createSharedTicketAdapter(alias, submissionScope?.tenant === _tenant ? submissionScope : undefined);
 }
 
 /**

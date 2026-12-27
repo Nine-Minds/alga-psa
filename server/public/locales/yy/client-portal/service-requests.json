@@ -49,7 +49,8 @@
       "submitted": "〖Şŭƀḿīŧŧḗḓ ····〗",
       "status": "〖Şŧȧŧŭş ···〗",
       "details": "〖Ḓḗŧȧīŀş ···〗",
-      "ticket": "〖Ŧīƈķḗŧ ···〗"
+      "ticket": "〖Ŧīƈķḗŧ ···〗",
+      "lastUpdated": "〖Ŀȧşŧ ŭƥḓȧŧḗḓ ·····〗"
     },
     "view": "〖Ṽīḗẇ ··〗",
     "unknownDate": "〖Ŭƞķƞȯẇƞ ···〗",
@@ -59,7 +60,8 @@
       "failed": "〖Ƒȧīŀḗḓ ···〗",
       "cancelled": "〖Ƈȧƞƈḗŀŀḗḓ ····〗"
     },
-    "noTicket": "〖Ƞȯ ŧīƈķḗŧ ····〗"
+    "noTicket": "〖Ƞȯ ŧīƈķḗŧ ····〗",
+    "unknownTicketStatus": "〖Şŧȧŧŭş ŭƞȧṽȧīŀȧƀŀḗ ········〗"
   },
   "submissionDetail": {
     "statusSection": "〖Şŧȧŧŭş ···〗",
@@ -79,7 +81,16 @@
       "service_request_submission_cancelled": "〖Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ ·······〗"
     },
     "unnamedAttachment": "〖Ȧŧŧȧƈħḿḗƞŧ ····〗",
-    "lookupUnavailable": "〖(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ) ·········〗"
+    "lookupUnavailable": "〖(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ) ·········〗",
+    "requester": "〖Řḗʠŭḗşŧḗḓ ƀẏ {{name}} ·········〗",
+    "lastUpdated": "〖Ŀȧşŧ ŭƥḓȧŧḗḓ {{date}} ·········〗",
+    "conversationTitle": "〖Ƈȯƞṽḗřşȧŧīȯƞ ·····〗",
+    "conversationEmpty": "〖Ƞȯ ŭƥḓȧŧḗş ẏḗŧ. ······〗",
+    "conversationUnavailable": "〖Ŧħīş řḗʠŭḗşŧ ƈȯƞṽḗřşȧŧīȯƞ īş ŭƞȧṽȧīŀȧƀŀḗ. ·················〗",
+    "replyEmpty": "〖Ḗƞŧḗř ȧ řḗƥŀẏ. ······〗",
+    "replyFailed": "〖Ƈȯŭŀḓ ƞȯŧ ƥȯşŧ ẏȯŭř řḗƥŀẏ. ···········〗",
+    "refreshFailed": "〖Ƈȯŭŀḓ ƞȯŧ řḗƒřḗşħ ŧħḗ ƈȯƞṽḗřşȧŧīȯƞ. ··············〗",
+    "conversationAttachments": "〖Ƈȯƞṽḗřşȧŧīȯƞ ȧŧŧȧƈħḿḗƞŧş ··········〗"
   },
   "recent": {
     "title": "〖Ẏȯŭř řḗƈḗƞŧ řḗʠŭḗşŧş ········〗",

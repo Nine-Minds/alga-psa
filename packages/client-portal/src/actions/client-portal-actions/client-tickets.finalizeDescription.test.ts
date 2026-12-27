@@ -17,7 +17,7 @@ const hasPermissionMock = vi.fn();
 const getConnectionMock = vi.fn();
 const withTransactionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
-const canWriteAttachmentTicketMock = vi.fn();
+const canWriteTicketMock = vi.fn();
 const updateMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
@@ -35,10 +35,13 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any) => ({ table: (table: string) => conn(table), unscoped: (table: string) => conn(table) }),
 }));
 
-// The upload gate the staged images already passed is the same gate this action
-// reuses, so it is the seam the tests drive.
+// Finalizing a description uses ordinary ticket access even when a wider
+// comment-attachment grant is available.
+vi.mock('@alga-psa/authorization/portal/ticketAccess.server', () => ({
+  canWriteTicket: (...args: any[]) => canWriteTicketMock(...args),
+}));
+
 vi.mock('@shared/lib/ticketCommentAttachments', () => ({
-  canWriteAttachmentTicket: (...args: any[]) => canWriteAttachmentTicketMock(...args),
   reconcileCommentAttachments: vi.fn(),
   filterReadableCommentAttachments: vi.fn(async (_trx: any, _tenant: string, _userId: string, rows: any[]) => rows),
   withdrawCommentAttachments: vi.fn(),
@@ -117,7 +120,7 @@ describe('finalizeClientTicketDescription', () => {
       tenant: 'tenant-1',
     };
     hasPermissionMock.mockResolvedValue(true);
-    canWriteAttachmentTicketMock.mockResolvedValue(true);
+    canWriteTicketMock.mockResolvedValue(true);
     getConnectionMock.mockResolvedValue(Object.assign(vi.fn(), { raw: vi.fn() }));
     createTenantKnexMock.mockResolvedValue({ knex: {} as any });
     installTicket({
@@ -153,8 +156,8 @@ describe('finalizeClientTicketDescription', () => {
     expect(updateMock.mock.calls[0][0].updated_by).toBe('client-user-1');
   });
 
-  it('refuses a ticket the attachment write gate rejects (another client)', async () => {
-    canWriteAttachmentTicketMock.mockResolvedValue(false);
+  it('refuses a ticket the ordinary write gate rejects (another client)', async () => {
+    canWriteTicketMock.mockResolvedValue(false);
     const { finalizeClientTicketDescription } = await import('./client-tickets');
 
     await expect(finalizeClientTicketDescription(TICKET_ID, DESCRIPTION)).resolves.toEqual(NOT_FOUND);

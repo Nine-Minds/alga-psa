@@ -49,7 +49,8 @@
       "submitted": "Enviado",
       "status": "Status",
       "details": "Detalhes",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Última atualização"
     },
     "view": "Visualizar",
     "unknownDate": "Desconhecido",
@@ -59,7 +60,8 @@
       "failed": "Fracassado",
       "cancelled": "Cancelada"
     },
-    "noTicket": "Sem ticket"
+    "noTicket": "Sem ticket",
+    "unknownTicketStatus": "Estado indisponível"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -79,7 +81,16 @@
       "service_request_submission_cancelled": "Solicitação cancelada"
     },
     "unnamedAttachment": "Anexo",
-    "lookupUnavailable": "(não está mais disponível)"
+    "lookupUnavailable": "(não está mais disponível)",
+    "requester": "Solicitado por {{name}}",
+    "lastUpdated": "Última atualização em {{date}}",
+    "conversationTitle": "Conversa",
+    "conversationEmpty": "Ainda não há atualizações.",
+    "conversationUnavailable": "A conversa desta solicitação está indisponível.",
+    "replyEmpty": "Digite uma resposta.",
+    "replyFailed": "Não foi possível publicar sua resposta.",
+    "refreshFailed": "Não foi possível atualizar a conversa.",
+    "conversationAttachments": "Anexos da conversa"
   },
   "recent": {
     "title": "Suas solicitações recentes",

@@ -1,3 +1,4 @@
+import { createTicketRelationshipSqlAdapter } from './clientScopeSqlAdapters';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
@@ -10,7 +11,6 @@ import {
   type AuthorizationSubject,
   type BundleNarrowingRule,
   type RelationshipRule,
-  type RelationshipSqlAdapter,
   type RelationshipSqlCompileResult,
 } from './kernel';
 import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
@@ -76,26 +76,6 @@ export async function createTicketReadScope(
   return { tenant, subject, rules, contactVisibility, selectedBoardIds, requestCache };
 }
 
-/** Physical mapping of `tickets` under `alias` for the SQL compiler; "assigned" is the primary assignee only. */
-// LEVERAGE: pattern ticket-sql-adapter — same mapping as createTicketRelationshipSqlAdapter in packages/tickets/src/lib/ticketAuthorizationSql.ts, which this package cannot import.
-function ticketSqlAdapter(alias: string): RelationshipSqlAdapter {
-  return {
-    ownerColumn: `${alias}.entered_by`,
-    clientColumn: `${alias}.client_id`,
-    boardColumn: `${alias}.board_id`,
-    contactColumn: `${alias}.contact_name_id`,
-    billingProfileColumn: `${alias}.billing_profile_id`,
-    watchListColumn: `${alias}.attributes`,
-    contactGroupColumn: `${alias}.contact_group_id`,
-    teamColumn: `${alias}.assigned_team_id`,
-    applyAssignedUsers(query, userIds) {
-      const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
-      if (ids.length === 0) query.whereRaw('1 = 0');
-      else query.whereIn(`${alias}.assigned_to`, ids);
-    },
-  };
-}
-
 function compileTicketReadSql(
   builder: Knex.QueryBuilder,
   scope: TicketReadScope & { subject: AuthorizationSubject },
@@ -116,7 +96,7 @@ function compileTicketReadSql(
       subject: scope.subject,
       selectedBoardIds: scope.selectedBoardIds,
       contactVisibility: scope.contactVisibility,
-      adapter: ticketSqlAdapter(alias),
+      adapter: createTicketRelationshipSqlAdapter(alias),
     },
   });
 }

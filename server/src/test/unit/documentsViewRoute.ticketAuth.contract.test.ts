@@ -287,7 +287,9 @@ describe('documents view route ticket authorization contract', () => {
     expect(fileStoreFindByIdMock).toHaveBeenCalledWith(expect.anything(), 'doc-1');
     expect(fileStoreFindByIdMock).toHaveBeenCalledWith(expect.anything(), 'file-1');
     // Authorization runs against the resolved file, not the id in the URL.
-    expect(getAuthorizedDocumentByFileIdMock).toHaveBeenCalledWith(expect.anything(), 'tenant-1', expect.anything(), 'file-1');
+    expect(getAuthorizedDocumentByFileIdMock).toHaveBeenCalledWith(
+      expect.anything(), 'tenant-1', expect.anything(), 'file-1', { allowServiceRequestCommentAttachments: true },
+    );
   });
 
   it('T013: rejects ticket file view when contact/client user lacks ticket association access', async () => {
@@ -327,7 +329,8 @@ describe('documents view route ticket authorization contract', () => {
       expect.anything(),
       'tenant-1',
       expect.objectContaining({ user_type: 'client' }),
-      'file-1'
+      'file-1',
+      { allowServiceRequestCommentAttachments: true },
     );
     expect(createProviderMock).not.toHaveBeenCalled();
   });

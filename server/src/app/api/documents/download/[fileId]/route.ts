@@ -56,7 +56,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
   // Wrap in runWithTenant to ensure tenant context persists across async boundaries
   return await runWithTenant(tenant, async () => {
     // Mirror downloadDocument()'s permission gate for every export format.
-    if (!(await canReadDocument(currentUser, lookupId))) {
+    const originalFile = format !== 'markdown' && format !== 'md' && format !== 'pdf';
+    if (!(await canReadDocument(currentUser, lookupId, { allowServiceRequestCommentAttachments: originalFile }))) {
       logger.warn(`User ${currentUser.user_id} lacks document:read permission. ID: ${lookupId}, Tenant: ${tenant}`);
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

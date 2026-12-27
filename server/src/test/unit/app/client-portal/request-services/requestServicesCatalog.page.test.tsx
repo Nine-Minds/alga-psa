@@ -153,6 +153,7 @@ describe('/client-portal/request-services catalog', () => {
       submitted_at: new Date('2026-09-02T12:00:00Z'),
       created_ticket_id: 'ticket-guid-1',
       ticket_number: '100150',
+      can_view_ticket_link: true,
     };
 
     beforeEach(() => {

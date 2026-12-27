@@ -2,7 +2,9 @@ import type { IUser } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { canAccessAttachmentTicket } from '@shared/lib/ticketCommentAttachments';
+import type { DocumentReadOptions } from '@shared/lib/documentAuthorization';
+import { canReadCommentAttachment } from '@shared/lib/ticketCommentAttachments';
+import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
 
 export { applyDocumentProductReadScope } from '@shared/lib/documentProductReadScope';
@@ -21,10 +23,10 @@ export async function canReadTicketDocuments(user: IUser, ticketId: string): Pro
   if (grants.general) return true;
   if (!grants.scoped) return false;
   const { knex } = await createTenantKnex(user.tenant);
-  return canAccessAttachmentTicket(knex, user.tenant, user.user_id, ticketId);
+  return canReadTicket(knex, user.tenant, user.user_id, ticketId);
 }
 
-export async function canReadDocument(user: IUser, identifier: string): Promise<boolean> {
+export async function canReadDocument(user: IUser, identifier: string, options?: DocumentReadOptions): Promise<boolean> {
   const grants = await ticketDocumentGrants(user, 'read');
   const canReadProject = await hasPermission(user, 'project', 'read');
   if (grants.general) return true;
@@ -39,14 +41,21 @@ export async function canReadDocument(user: IUser, identifier: string): Promise<
     const associations = await db.table('document_associations')
       .where({ document_id: document.document_id, entity_type: 'ticket' }).select('entity_id');
     for (const association of associations) {
-      if (await canAccessAttachmentTicket(knex, user.tenant, user.user_id, association.entity_id)) return true;
+      if (await canReadTicket(knex, user.tenant, user.user_id, association.entity_id)) return true;
     }
   }
   // A draft has not acquired a public association yet. Its existing visibility
   // and ownership checks still run in authorizeAndRedactDocuments afterward.
-  const draft = await db.table('ticket_comment_attachments')
-    .where({ document_id: document.document_id, created_by: user.user_id, state: 'draft' }).first('ticket_id');
-  if (draft && grants.scoped && await canAccessAttachmentTicket(knex, user.tenant, user.user_id, draft.ticket_id)) return true;
+  if (grants.scoped) {
+    const attachment = await db.table('ticket_comment_attachments')
+      .where({ document_id: document.document_id }).first('ticket_id', 'state', 'created_by');
+    if (attachment) {
+      if (options?.allowServiceRequestCommentAttachments === true &&
+          await canReadCommentAttachment(knex, user.tenant, user, document.document_id)) return true;
+      if (attachment.state === 'draft' && attachment.created_by === user.user_id &&
+          await canReadTicket(knex, user.tenant, user.user_id, attachment.ticket_id)) return true;
+    }
+  }
 
   // Project Task images use the scope-neutral draft registry. The association is
   // still checked against this user's project read grant, and an unpromoted
@@ -71,6 +80,7 @@ export async function canReadDocument(user: IUser, identifier: string): Promise<
 }
 
 export interface DocumentUploadTarget {
+  commentAttachmentDraft?: boolean;
   ticketId?: string;
   clientId?: string;
   contactNameId?: string;
@@ -104,7 +114,10 @@ export async function areDocumentUploadTargetsAuthorized(
   target: DocumentUploadTarget,
 ): Promise<boolean> {
   for (const { entityType, entityId } of getDocumentUploadTargets(target)) {
-    if (!await assertAuthorizedAssociationTarget(trx, tenant, user, entityType, entityId, 'update')) return false;
+    const options = entityType === 'ticket' && target.commentAttachmentDraft === true
+      ? { ticketCommentDraft: true }
+      : undefined;
+    if (!await assertAuthorizedAssociationTarget(trx, tenant, user, entityType, entityId, 'update', options)) return false;
   }
   return true;
 }
