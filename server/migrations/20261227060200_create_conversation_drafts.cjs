@@ -1,4 +1,5 @@
 const { ensureTenantDistribution, ensureCompositeFk, inLockBoundedTransaction } = require('./utils/citusDistribution.cjs');
+const { ensureConcurrentIndex } = require('./utils/ensureConcurrentIndex.cjs');
 
 const TABLE = 'conversation_drafts';
 exports.config = { transaction: false };
@@ -43,10 +44,11 @@ exports.up = async function up(knex) {
   }
   await ensureTenantDistribution(knex, TABLE);
 
-  await inLockBoundedTransaction(knex, async (trx) => {
-    // The existing conversation key already guarantees uniqueness of the prefix.
-    await trx.raw(`CREATE UNIQUE INDEX IF NOT EXISTS conversations_draft_owner_pin_unique
+  // The existing conversation key already guarantees uniqueness of the prefix.
+  await ensureConcurrentIndex(knex, 'conversations_draft_owner_pin_unique',
+    `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS conversations_draft_owner_pin_unique
       ON conversations (tenant, conversation_id, owner_type, owner_id)`);
+  await inLockBoundedTransaction(knex, async (trx) => {
     await ensureCompositeFk(trx, {
       table: TABLE,
       constraint: 'conversation_drafts_conversation_fk',
