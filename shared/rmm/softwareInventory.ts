@@ -451,6 +451,11 @@ export async function syncAssetSoftwareList(
       const exact = byKey.get(JSON.stringify([softwareId, installationKey(requestedTuple)]));
       if (exact) assertIdentity(exact, requestedTuple);
 
+      // A migrated row keeps its legacy key and metadata when Add repeats its identity.
+      if (options.replace === false && options.preserveCurrent && !target && stored.some(row =>
+        row.is_current && row.install_key === 'legacy' && isUnboundInstallation(row)
+          && identityTuple(null, row) === identityTuple(null, fields))) continue;
+
       let existing = manualReplacement ? replacementMatches.get(candidate) : target ?? exact;
       if (!existing && !manualReplacement && options.replace !== false) {
         const unbound = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, fields)

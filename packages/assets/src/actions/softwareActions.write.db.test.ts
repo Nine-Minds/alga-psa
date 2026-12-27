@@ -1,7 +1,8 @@
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Knex } from 'knex';
+import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { createWorkspaceTestDbConnection } from '../../../db/test-utils/workspaceConnection';
 
 /**
@@ -153,6 +154,139 @@ async function seedAsset(conn: Knex, tenant: string, clientId: string): Promise<
   });
   return assetId;
 }
+
+it('preserves a migrated installation when Add repeats its identity and installs a different version', async () => {
+  const name = 'Compiler';
+  const publisher = 'Example Org';
+  const tenant = randomUUID();
+  const clientId = randomUUID();
+  const assetId = randomUUID();
+  const softwareId = randomUUID();
+  const database = `software_add_test_${randomUUID().replaceAll('-', '')}`;
+  const connection = {
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT || 5432),
+    user: process.env.DB_USER_ADMIN,
+    password: process.env.DB_PASSWORD_ADMIN,
+  };
+  const admin = knex({ client: 'pg', connection: { ...connection, database: 'postgres' } });
+  const scratch = knex({ client: 'pg', connection: { ...connection, database } });
+  const require = createRequire(import.meta.url);
+  const original = '20251130120002_create_software_inventory_tables.cjs';
+  const distribution = '20261112130000_distribute_software_inventory.cjs';
+  const expansion = '20261227052416_preserve_software_installations.cjs';
+  const migrate = (names: string[]) => scratch.migrate.latest({
+    migrationSource: {
+      getMigrations: async () => names,
+      getMigrationName: migration => String(migration),
+      getMigration: async migration => require(`../../../../server/migrations/${migration}`),
+    },
+  });
+  const { cutoverSoftwareInstallations } = require('../../../../server/migrations/utils/softwareInstallationCutover.cjs');
+
+  let created = false;
+  try {
+    await admin.raw('CREATE DATABASE ??', [database]);
+    created = true;
+    // Use the same minimal parent schema and migration order as the cutover rehearsal.
+    await scratch.raw(`
+      CREATE TABLE tenants (tenant uuid PRIMARY KEY);
+      CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, PRIMARY KEY (tenant, client_id));
+      CREATE TABLE assets (tenant uuid, asset_id uuid, client_id uuid, name text, asset_type text,
+        PRIMARY KEY (tenant, asset_id));
+      CREATE TABLE asset_associations (tenant uuid, asset_id uuid, entity_type text, entity_id uuid,
+        created_at timestamptz);
+      CREATE FUNCTION on_update_timestamp() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN NEW.updated_at = now(); RETURN NEW; END
+      $$;
+    `);
+    if (process.env.TEST_DB_BACKEND === 'citus') {
+      await scratch.raw('CREATE EXTENSION IF NOT EXISTS citus');
+      await scratch.raw("SELECT citus_set_coordinator_host('localhost', 5432)");
+      await scratch.raw("SELECT citus_set_node_property('localhost', 5432, 'shouldhaveshards', true)");
+      await scratch.raw("SELECT create_distributed_table('tenants', 'tenant', shard_count := 4)");
+      await scratch.raw("SELECT create_distributed_table('clients', 'tenant', colocate_with => 'tenants')");
+      await scratch.raw("SELECT create_distributed_table('assets', 'tenant', colocate_with => 'clients')");
+    }
+    await migrate([original, distribution]);
+    await scratch('tenants').insert({ tenant });
+    await scratch('clients').insert({ tenant, client_id: clientId, client_name: 'Write client' });
+    await scratch('assets').insert({
+      tenant, asset_id: assetId, client_id: clientId, name: 'Write workstation', asset_type: 'workstation',
+    });
+    await scratch('software_catalog').insert({
+      tenant, software_id: softwareId, name, normalized_name: 'compiler', publisher,
+    });
+    const legacy = {
+      tenant, asset_id: assetId, software_id: softwareId, version: '1', install_path: null,
+      is_current: true, install_date: '2026-10-01', size_bytes: 42,
+      first_seen_at: new Date('2026-10-01T08:00:00Z'), last_seen_at: new Date('2026-10-02T08:00:00Z'),
+    };
+    await scratch('asset_software').insert(legacy);
+    await migrate([original, distribution, expansion]);
+    const installs = () => scratch('asset_software').where({ tenant, asset_id: assetId }).orderBy('version');
+    const [expanded] = await installs();
+    await cutoverSoftwareInstallations(scratch);
+    expect(await installs()).toEqual([expanded]);
+    expect(expanded).toMatchObject({
+      ...legacy, install_date: expect.any(Date), size_bytes: '42',
+      install_id: expect.any(String), install_key: 'legacy', inventory_source: null, architecture: null,
+    });
+    expect(installedDay(expanded)).toBe(legacy.install_date);
+
+    Object.assign(holder, {
+      knex: scratch, tenant, userId: randomUUID(), permissions: new Set(['read', 'update']),
+      readableClientIds: new Set([clientId]), updateAllowed: true, redactedFields: [],
+    });
+    const add = (version: string) => upsertAssetSoftwareEntry(assetId, { intent: 'add', name, publisher, version });
+    const duplicate = { software_id: softwareId, installed: false };
+    const summary = () => getClientSoftwareSummary({ clientId });
+    expect(await add('1')).toEqual(duplicate);
+    expect(await installs()).toEqual([expanded]);
+    expect(await summary()).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
+    });
+
+    expect(await add('2')).toEqual({ software_id: softwareId, installed: true });
+    const rows = await installs();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual(expanded);
+    expect(rows[1]).toMatchObject({ software_id: softwareId, version: '2', is_current: true });
+    expect(new Set(rows.map(row => row.install_id)).size).toBe(2);
+    expect(await getAssetSoftware({ asset_id: assetId })).toMatchObject({
+      total: 2,
+      software: expect.arrayContaining(rows.map(row => expect.objectContaining({
+        install_id: row.install_id, version: row.version,
+      }))),
+    });
+    const twoVersionSummary = {
+      total: 1, rows: [{ asset_count: 1, install_count: 2, versions: ['1', '2'], assets: [{ asset_id: assetId }] }],
+    };
+    expect(await summary()).toMatchObject(twoVersionSummary);
+
+    for (const version of ['1', '2']) {
+      expect(await add(version)).toEqual(duplicate);
+      expect(await installs()).toEqual(rows);
+    }
+    expect(await summary()).toMatchObject(twoVersionSummary);
+
+    for (const identity of [{ install_path: '/opt/compiler' }, { architecture: 'arm64' }]) {
+      const addSibling = () => upsertAssetSoftwareEntry(assetId, { intent: 'add', name, publisher, version: '1', ...identity });
+      expect(await addSibling()).toEqual({ software_id: softwareId, installed: true });
+      expect(await addSibling()).toEqual(duplicate);
+    }
+    const withSiblings = await installs();
+    expect(withSiblings).toHaveLength(4);
+    expect(withSiblings.find(row => row.install_id === expanded.install_id)).toEqual(expanded);
+  } finally {
+    try {
+      await scratch.destroy();
+      if (created) await admin.raw('DROP DATABASE ??', [database]);
+    } finally {
+      await admin.destroy();
+    }
+  }
+}, 30_000);
 
 describe('asset software writes against the database', () => {
   let trx: Knex.Transaction;
