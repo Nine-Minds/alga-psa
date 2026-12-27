@@ -57,6 +57,7 @@ import type {
   getClientById,
   getClientBillingProfiles,
   getContactEffectiveLocation,
+  listTicketContactGroupOptions,
   searchClientsForPicker,
 } from '../actions/clientLookupActions';
 import type {
@@ -232,6 +233,8 @@ export interface TicketCapabilities {
   timeEntryCreate: boolean;
   /** Editing the ticket's location. */
   locationEdit: boolean;
+  /** The ticket's contact group: the picker, or the group's name where the field is frozen. */
+  contactGroups: boolean;
   /** Adding (or removing) an associated asset. The linked assets stay under `assets`. */
   assetAdd: boolean;
   /** Edit and delete on the viewer's own comments. Reading and replying are unaffected. */
@@ -292,6 +295,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   timerStart: true,
   timeEntryCreate: true,
   locationEdit: true,
+  contactGroups: true,
   assetAdd: true,
   commentOwnEdit: true,
   commentStatusChange: true,
@@ -339,6 +343,7 @@ export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> =
   interactions: false,
   watchListAllContacts: false,
   commentTimeEntry: false,
+  contactGroups: false,
 });
 
 /** Every capability off: a convenient starting point for a reduced data source. */
@@ -400,7 +405,7 @@ export interface TicketScreenBehavior {
 /** Every field / section key a read-only screen freezes. */
 export const TICKET_SCREEN_FIELDS: readonly string[] = Object.freeze([
   'title', 'description', 'status_id', 'priority_id', 'category_id', 'subcategory_id', 'board_id',
-  'assigned_to', 'due_date', 'response_state', 'client_id', 'contact_name_id', 'location_id',
+  'assigned_to', 'due_date', 'response_state', 'client_id', 'contact_name_id', 'contact_group_id', 'location_id',
   'billing_profile_id', 'itil_impact', 'itil_urgency', 'additional_agents', 'watch_list',
 ]);
 
@@ -546,6 +551,8 @@ export interface TicketPeopleMethods {
   getClientLocations: typeof getClientLocations;
   getClientBillingProfiles: typeof getClientBillingProfiles;
   getContactEffectiveLocation: typeof getContactEffectiveLocation;
+  /** The client's contact groups with member counts, for the contact group picker. */
+  listTicketContactGroupOptions: typeof listTicketContactGroupOptions;
   /** Paged/searchable client lookup backing the async client picker. */
   searchClientsForPicker: typeof searchClientsForPicker;
 }

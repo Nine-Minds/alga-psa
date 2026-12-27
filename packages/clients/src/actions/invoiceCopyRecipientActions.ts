@@ -12,6 +12,7 @@ import {
   type InvoiceCopyRecipientInput,
   type InvoiceCopyRecipientRow,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { hasOtherInvoiceRecipient } from '@alga-psa/shared/billingClients/invoiceMainRecipient';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import type { IContact, IUserWithRoles } from '@alga-psa/types';
 import {
@@ -33,6 +34,8 @@ export type InvoiceCopyRecipientCandidate = Pick<
 export interface InvoiceCopyRecipientsState {
   recipients: InvoiceCopyRecipientRow[];
   candidates: InvoiceCopyRecipientCandidate[];
+  /** An invoice has a main recipient even without the billing contact and email the screen itself edits. */
+  hasOtherMainRecipient: boolean;
 }
 
 const ERROR_KEYS: Record<InvoiceCopyRecipientError['code'], string> = {
@@ -94,6 +97,7 @@ export const getInvoiceCopyRecipients = withAuth(async (
           is_inactive: contact.is_inactive,
           additional_email_addresses: contact.additional_email_addresses ?? [],
         })),
+        hasOtherMainRecipient: await hasOtherInvoiceRecipient(trx, tenant, input),
       };
     });
   } catch (error) {

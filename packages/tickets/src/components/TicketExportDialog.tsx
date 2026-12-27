@@ -41,6 +41,7 @@ const EXPORT_FIELDS = [
   { key: 'subcategory', labelKey: 'fields.subcategory', fallback: 'Subcategory' },
   { key: 'client', labelKey: 'fields.client', fallback: 'Client' },
   { key: 'contact', labelKey: 'properties.contact', fallback: 'Contact' },
+  { key: 'contact_group', labelKey: 'fields.contactGroup', fallback: 'Contact group' },
   { key: 'assigned_to', labelKey: 'fields.assignedTo', fallback: 'Assigned to' },
   { key: 'assigned_team', labelKey: 'fields.assignedTeam', fallback: 'Assigned team' },
   { key: 'entered_by', labelKey: 'fields.enteredBy', fallback: 'Entered by' },

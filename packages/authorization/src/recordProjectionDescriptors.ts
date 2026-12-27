@@ -364,6 +364,7 @@ export const TICKET_RECORD_SOURCE: RedactableRecordSource = {
     contact_name: ids('contact_name_id', 'contacts', 'contacts.full_name'),
     contact_email: ids('contact_name_id', 'contacts'),
     contact_phone: ids('contact_name_id', 'contacts'),
+    contact_group_name: ids('contact_group_id', 'client_portal_visibility_groups'),
     status_name: ids('status_id', 'statuses'),
     status_is_closed: ids('status_id', 'statuses'),
     priority_name: ids('priority_id', 'priorities'),

@@ -249,6 +249,21 @@ describe('the screens of a full tenant import', () => {
     expect(said()).not.toContain('Stock, orders and materials');
   });
 
+  it('counts contract templates and presets, and says what stops a new contract as it did at the source', async () => {
+    const contractTemplates = { templates: { published: 3, draft: 1 }, presets: 2, contracts: 5, incompleteCurrencies: 1, brokenDiscounts: 1 };
+    const own = 'Contract templates: 4 (3 published, 1 draft, 0 archived).';
+    await show('confirm', { review: review(), report: { ...report, contractTemplates }, held: true }, { state: 'completed' });
+    for (const text of ['Contract templates and presets', own, 'Contract line presets: 2.', 'Client contracts linked to the template they were made from: 5.',
+      'Further currencies of templates that lack an amount', 'Default discounts for a line or service that was deleted']) expect(said()).toContain(text);
+    cleanup();
+    await show('confirm', { review: review(), report: { ...report, contractTemplates: { templates: {}, presets: 2, contracts: 0, incompleteCurrencies: 0, brokenDiscounts: 0 } }, held: true }, { state: 'completed' });
+    expect(said()).toContain('Contract line presets: 2.');
+    expect(said()).not.toMatch(/Contract templates: |linked to the template|Further currencies|Default discounts/);
+    cleanup();
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Contract templates and presets');
+  });
+
   it('shows hours, usage and discounts of contracts, and says when bucket periods were off at the source', async () => {
     const contractUsage = { buckets: { used: '236.25', overage: '40.75', rolledOver: '30', periodsOffHistory: 2 }, prepaid: { purchased: '72000', remaining: '340', scheduled: 1 }, usage: { recorded: '1140', billed: '100' }, discounts: 4 };
     await show('confirm', { review: review(), report: { ...report, contractUsage }, held: true }, { state: 'completed' });

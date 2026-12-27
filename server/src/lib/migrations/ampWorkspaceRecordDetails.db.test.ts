@@ -203,7 +203,7 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
   ['who wrote it in another tenant; the name shown travels', { historical_people: 'actor_tenant actor_user_id', work_activity: 'actor_contact_id actor_reference_id actor_type actor_user_id source',
     ticket_comments: 'actor_display_name actor_organization_name actor_reference_id deleted_at', work_messages: 'actor_display_name actor_organization_name actor_reference_id collaboration_revision deleted_at edited_at request_hash' }],
   ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind', conversation_threads: 'conversation_id' }],
-  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency' }],
+  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency', contacts: 'portal_visibility_group_id' }],
 ];
 /** Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, and which service account wrote a record. */
 const LEFT_BEHIND_ENTERPRISE: Readonly<Record<string, string>> = {
@@ -223,7 +223,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     // The fixture is complete: a value in every field, and a row in every table, that 2.10 brought.
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.10.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.11.0');
       for (const table of AMP_210_TABLES) expect(record.rowCounts[table], table).toBeGreaterThan(0);
       const empty = Object.entries({ ...AMP_210_COLUMNS, ...Object.fromEntries(AMP_210_TABLES.map(table => [table, Object.keys(workspaceFields(table))])) })
         .flatMap(([entity, fields]) => fields.filter(field => !reader.allRows(entity as AmpTable).some(row => row[field] != null)).map(field => `${entity}.${field}`));
@@ -333,6 +333,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const olderPath = join(directory, 'earlier-software.amp');
     const reader = new AmpSqliteReader(path);
     try {
+      expect(reader.manifestRows()[0].format_version).toBe('2.11.0');
       const portable = reader.allRows('software_installations');
       expect(new Set(portable.map(row => row.source_record_id))).toHaveProperty('size', 3);
       expect(portable).toEqual(expect.arrayContaining(observations.map(({ architecture }, index) =>
@@ -346,11 +347,22 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
         const builder = new AmpPackageBuilder(olderPath).begin({ ...reader.manifestRows()[0], format_version: '2.10.0' });
         try {
           for (const table of reader.tableNames()) {
-            if (table !== 'amp_manifest') builder.appendRows(table as AmpTable, reader.allRows(table as AmpTable));
+            if (table === 'amp_manifest') continue;
+            const records = reader.allRows(table as AmpTable);
+            // Model a 2.10 producer that never collected these fields. The SDK owns the physical schema.
+            builder.appendRows(table as AmpTable, table === 'software_installations'
+              ? records.map(({ architecture: _architecture, last_installed_at: _lastInstalled, ...record }) => record)
+              : records);
           }
-          builder.stagingDatabase.exec('ALTER TABLE software_installations DROP COLUMN architecture; ALTER TABLE software_installations DROP COLUMN last_installed_at');
           builder.finalize();
         } finally { builder.abort(); }
+        const olderReader = new AmpSqliteReader(olderPath);
+        try {
+          expect(olderReader.manifestRows()[0].format_version).toBe('2.10.0');
+          expect(olderReader.columnNames('software_installations')).toEqual(
+            reader.columnNames('software_installations').filter(column => column !== 'architecture' && column !== 'last_installed_at')
+          );
+        } finally { olderReader.close(); }
       }
     } finally { reader.close(); }
 
