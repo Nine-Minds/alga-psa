@@ -644,6 +644,40 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
       expect(await quoteRow(fixture, id)).toEqual(accepted);
     });
 
+    it('T004 returns conversion preview labels only for locations belonging to the quote client', async () => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, {
+        client_id: fixture.clientId, title: 'Located preview',
+        items: [
+          { description: 'Local line', quantity: 1, unit_price: 2500, location_id: fixture.locationId },
+          { description: 'Historical line', quantity: 1, unit_price: 1000 },
+        ],
+      });
+      const id = payload.data.quote_id;
+      await tenantTable(fixture.tenantId, 'quote_items').where({ quote_id: id, description: 'Historical line' })
+        .update({ location_id: fixture.otherLocationId });
+      await tenantTable(fixture.tenantId, 'client_locations').where({ location_id: fixture.locationId })
+        .update({ location_name: null });
+      await setQuoteStatus(fixture, id, 'accepted');
+
+      const handler = controllerFor(fixture).conversionPreview();
+      const preview = async () => {
+        const response = await handler(buildRequest(`/api/v1/quotes/${id}/conversion-preview`, 'GET', undefined, { id }));
+        expect(response.status).toBe(200);
+        return (await response.json()).data;
+      };
+      const expected = (localName: string | null) => ({
+        invoice_items: expect.arrayContaining([
+          expect.objectContaining({ description: 'Local line', location_name: localName }),
+          expect.objectContaining({ description: 'Historical line', location_name: null }),
+        ]),
+      });
+      await expect(preview()).resolves.toMatchObject(expected('Head Office Road 1'));
+
+      await tenantTable(fixture.tenantId, 'quotes').where({ quote_id: id }).update({ client_id: null });
+      await expect(preview()).resolves.toMatchObject(expected(null));
+    });
+
     it('T013 requires create for conversion while leaving preview readable', async () => {
       const fixture = await createFixture();
       const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Conversion' });

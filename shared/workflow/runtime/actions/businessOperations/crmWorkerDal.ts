@@ -1,3 +1,4 @@
+import { resolveQuoteConversionLocationNames } from '../../../../lib/quotes/quoteConversionLocations';
 import { assertQuoteItemLocation, lockEditableQuote, prepareQuoteHeaderPatch } from '../../../../lib/quotes/quoteContentWrites';
 import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
@@ -1057,37 +1058,6 @@ function toPreviewItem(
   };
 }
 
-async function resolveLocationNames(
-  knexOrTrx: Knex | Knex.Transaction | undefined,
-  tenant: string | undefined,
-  items: IQuoteItem[]
-): Promise<Map<string, string>> {
-  const locationIds = Array.from(
-    new Set(
-      items
-        .map((item) => item.location_id)
-        .filter((id): id is string => typeof id === 'string' && id.length > 0)
-    )
-  );
-
-  if (locationIds.length === 0 || !knexOrTrx || !tenant) {
-    return new Map();
-  }
-
-  const rows = await tenantScopedTable(knexOrTrx, tenant, 'client_locations')
-    .whereIn('location_id', locationIds)
-    .select('location_id', 'location_name', 'address_line1');
-
-  const map = new Map<string, string>();
-  for (const row of rows) {
-    const name = row.location_name
-      ?? row.address_line1
-      ?? row.location_id;
-    map.set(row.location_id as string, name as string);
-  }
-  return map;
-}
-
 export async function buildQuoteConversionPreview(
   quote: IQuote,
   knexOrTrx?: Knex | Knex.Transaction,
@@ -1121,7 +1091,7 @@ export async function buildQuoteConversionPreview(
   const contractSide = summarizeContractSide(quoteItems, plannedDiscounts);
 
   const resolvedTenant = tenant ?? quote.tenant;
-  const locationNameMap = await resolveLocationNames(knexOrTrx, resolvedTenant, quoteItems);
+  const locationNameMap = await resolveQuoteConversionLocationNames(knexOrTrx, resolvedTenant, quote.client_id, quoteItems);
   const lookupName = (item: IQuoteItem): string | null => (
     item.location_id ? (locationNameMap.get(item.location_id) ?? null) : null
   );

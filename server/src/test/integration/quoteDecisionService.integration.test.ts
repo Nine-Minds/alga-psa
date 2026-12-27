@@ -501,6 +501,41 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(serialized).not.toContain('Private foreign');
   });
 
+  it('T004 resolves conversion preview locations only for the quote client in actions and workflows', async () => {
+    const { getQuoteConversionPreview } = await import('@alga-psa/billing/actions/quoteActions');
+    const worker = await import('../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const otherClientId = await addClient(tenantId);
+    const { quoteId, required, optional } = await addQuote(tenantId, clientId, 'accepted');
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read']] });
+    const [local, foreign] = await tt(tenantId, 'client_locations').insert([
+      { tenant: tenantId, client_id: clientId, location_id: uuidv4(), city: 'Test city', country_code: 'US', country_name: 'United States', location_name: 'Visible office', address_line1: 'Local address' },
+      { tenant: tenantId, client_id: otherClientId, location_id: uuidv4(), city: 'Test city', country_code: 'US', country_name: 'United States', location_name: null, address_line1: 'Private foreign address' },
+    ]).returning('location_id');
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ location_id: local.location_id });
+    await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).update({ location_id: foreign.location_id });
+
+    const previews = [
+      () => getQuoteConversionPreview(quoteId),
+      async () => {
+        const quote = await worker.Quote.getById(db, tenantId, quoteId);
+        if (!quote) throw new Error('Preview quote fixture not found');
+        return worker.buildQuoteConversionPreview(quote, db, tenantId);
+      },
+    ];
+    const expected = (localName: string | null) => ({
+      invoice_items: expect.arrayContaining([
+        expect.objectContaining({ quote_item_id: required, location_name: localName }),
+        expect.objectContaining({ quote_item_id: optional, location_name: null }),
+      ]),
+    });
+    for (const preview of previews) await expect(preview()).resolves.toMatchObject(expected('Visible office'));
+
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ client_id: null });
+    for (const preview of previews) await expect(preview()).resolves.toMatchObject(expected(null));
+  });
+
   it('T008 preserves creation provenance and denies self approval with another active approver', async () => {
     const { createQuote, approveQuote } = await import('@alga-psa/billing/actions/quoteActions');
     const { Quote } = await import('@alga-psa/billing/models');

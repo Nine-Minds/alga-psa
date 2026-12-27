@@ -148,3 +148,9 @@ The baseline is `ecd1fe7b1a`. The bundle narrowing provider and authorization su
 | F020 and F019 | Empty generic updates require an editable quote. Lifecycle-only transitions preserve stored amounts, and the decision service calculates final amounts before changing status. The database regression changes tax rates after acceptance and checks persisted header and line amounts after attempted edits, cancellation and archive. The REST integration verifies an empty update returns 409. Schema and action tests check that item actors come from the authenticated user and the original creator survives edits. |
 
 The follow-up passed 122 unit and component tests, 135 PostgreSQL integration tests, 20 workflow database tests and 10 quote tax infrastructure tests. The billing build and typecheck, worker build and targeted server typecheck also passed.
+
+### Conversion preview locations
+
+F002 and F023 use the same tenant and client ownership boundary for conversion preview labels as for quote rendering. Billing and workflow previews share the location lookup. Historical foreign references and quotes without a client have null location labels. Locations owned by the quote client retain their names and address fallback.
+
+The T004 regressions in `quoteDecisionService.integration.test.ts` and `quoteApiContract2902.integration.test.ts` exercise the action, workflow builder and REST controller against real quote and location rows. Both integration suites passed all 48 tests. The preview and projection unit suites passed all 33 tests. Billing typechecking and the workflow worker build also passed.
