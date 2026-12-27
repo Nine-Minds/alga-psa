@@ -17,7 +17,8 @@ import { assertFolderPlace } from './documentFolders';
 import { nativeContent } from './contentReferences';
 import { reconcileCommerce } from './reconcileCommerce';
 import { reconcileContractUsage } from './reconcileContractUsage';
-import { NAMES_A_REVISION, unnamedPurchase } from './workspaceAppliers';
+import { reconcileContractTemplates } from './reconcileContractTemplates';
+import { NAMES_A_REVISION, restoredSlotKey, unnamedPurchase } from './workspaceAppliers';
 import { ownRows } from '../ownRows';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './workspaceMapping';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, nativeTagOwner } from './documentTargetTypes';
@@ -67,7 +68,7 @@ export interface ComparedRecord { entity?: string; payload?: Record<string, unkn
 /** Compare native rows with the immutable package projection, including on
  * resume. A skip is only acceptable when this job already owns the identity. */
 export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext, compared: ComparedRecord = {})
-  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'adjustments'> & { notCarried?: string[] }> {
+  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'contractTemplates' | 'adjustments'> & { notCarried?: string[] }> {
   const transfer = context.targetPolicies?.transfer;
   if (!transfer) throw new Error('Transfer admission required');
   const tenantImport = tenantImportScope(context.targetPolicies);
@@ -163,6 +164,10 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         if (entity === 'recurring_periods' && native.schedule_key !== recurringSchedule(context.tenant, native)) {
           throw new Error('Recurring billing schedule mismatch');
         }
+        if (entity === 'contract_template_prices' && native.slot_key !== restoredSlotKey(native)) throw new Error('Template price key mismatch');
+        // Every edge resolved above, so the shared line is here; the product knows the two by having one id.
+        if (entity === 'contract_template_lines' && payload.shared_line_package_record_id != null
+          && id !== await context.resolveReference(trx, 'contract_lines', payload.shared_line_package_record_id)) throw new Error('Template line lost its contract line');
         if (entity === 'people' && (!native.is_inactive || native.user_type !== payload.principal_type ||
           (!payload.contact_package_record_id && native.contact_id))) throw new Error('Principal classification or login hold mismatch');
         if (entity === 'contacts' && !payload.organization_package_record_id && native.client_id) throw new Error('Contact without a client was assigned one');
@@ -338,7 +343,8 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
   }]));
   const commerce = await reconcileCommerce(trx, context, counts, compared);
   const contractUsage = await reconcileContractUsage(trx, context, counts, compared);
-  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, ...(commerce ? { commerce } : {}), ...(contractUsage ? { contractUsage } : {}), adjustments: await importAdjustments(trx, context),
+  const contractTemplates = await reconcileContractTemplates(trx, context, counts);
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, ...(commerce ? { commerce } : {}), ...(contractUsage ? { contractUsage } : {}), ...(contractTemplates ? { contractTemplates } : {}), adjustments: await importAdjustments(trx, context),
     ...(tenantImport ? await tenantImportSummary(trx, context, tenantImport) : { notCarried: ('notCarried' in transfer && transfer.notCarried) || [] }) };
   await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
   await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
@@ -392,7 +398,7 @@ async function importAdjustments(trx: Knex.Transaction, { tenant, migrationJobId
 
 /** What an admin reads beside the reconciled totals: what did not come across, and what is theirs. */
 async function tenantImportSummary(trx: Knex.Transaction, context: ApplierContext, scope: TenantImportScope)
-  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'adjustments'>> {
+  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'contractTemplates' | 'adjustments'>> {
   const { tenant, migrationJobId } = context;
   const baseline = await loadBaseline(trx, tenant, migrationJobId);
   return {

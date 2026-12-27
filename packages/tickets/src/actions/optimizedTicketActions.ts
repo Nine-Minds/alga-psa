@@ -33,7 +33,7 @@ import { projectResponseUsers } from '../lib/responseUsers';
 import { projectedPeopleForCaller, projectedPeopleForSubject, projectedPersonToUser, projectedUsers, withholdPersonContactFields } from '@alga-psa/user-composition/lib/seatPeople';
 import type { ContactVisibilityContext } from '../lib/clientPortalVisibility';
 import { resolveCommentMergeTokens } from '../lib/cannedResponses/commentMerge';
-import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { nativeThreadAudience, resolveCommentWriteAuthor, type NativeCommentAudience } from '@alga-psa/shared/lib/commentAudience';
 import { type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
@@ -4177,9 +4177,9 @@ export async function addTicketCommentInTransaction(
       scheduled_publish_at: scheduledPublishAtIso,
       scheduled_publish_tz: schedule!.timeZone,
       // A labelled thread's audience must survive to the scheduled dispatch: store the publication
-      // intent now (native scheduled comments keep their lazily-built payload, byte for byte).
-      ...(threadAudience.collaboration_audience ? {
-        comment_publication_payload: JSON.stringify(buildTicketCommentAddedPayload({
+      // intent now (native scheduled comments keep their lazily-built payload; only the origin is stored).
+      ...scheduledCommentPublicationColumns(threadAudience.collaboration_audience
+        ? buildTicketCommentAddedPayload({
           tenantId: tenant,
           occurredAt: nowIso,
           ticketId,
@@ -4190,8 +4190,8 @@ export async function addTicketCommentInTransaction(
           suppressInternalNotifications,
           collaboration_audience: threadAudience.collaboration_audience,
           thread_id: threadId,
-        })),
-      } : {}),
+        })
+        : undefined),
     } : {}),
     // The email subscriber reads metadata.closes_ticket and skips the
     // comment-added email so the close email is the single source of

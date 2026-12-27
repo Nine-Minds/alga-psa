@@ -556,6 +556,7 @@
       "title": "Rekening",
       "subtitle": "U kan lisensies op die MSP-portaal bestuur.",
       "howToPurchaseTitle": "Hoe om bykomende lisensies te koop:",
+      "howToPurchaseDescription": "Lisensies word op die MSP-portaal gekoop. Dit is die stappe om daar te volg.",
       "step1": "Meld by die MSP-portaal aan (as u administrateurtoegang het).",
       "step2": "Gaan na Instellings → Rekeningbestuur.",
       "step3": "Klik op “Voeg lisensies by” om meer lisensies te koop.",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "My profiel",
+    "pageDescription": "Bestuur u persoonlike besonderhede, wagwoord en kennisgewings.",
     "personalInfo": "Persoonlike besonderhede",
+    "personalInfoDescription": "U naam, telefoonnommer en tydsone in die portaal, en die e-posadres waarmee u aanmeld.",
     "contactInfo": "Kontakbesonderhede",
     "clientInfo": "Kliëntbesonderhede",
     "preferences": "Voorkeure",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} ongelese kennisgewing",
       "unreadCount_other": "{{count}} ongelese kennisgewings",
       "title": "Kennisgewinginstellings",
+      "description": "Kies watter kennisgewings u per e-pos en watter u in die kliënteportaal ontvang. Dit verander slegs u eie kennisgewings.",
       "email": "E-poskennisgewings",
       "ticketUpdates": "Bywerkings aan ondersteuningskaartjies",
       "projectUpdates": "Projekbywerkings",
@@ -1097,10 +1101,20 @@
       "description": "Pro-huurders kan die portaal op ’n pasgemaakte domein huisves. U verstekadres vir die gehuisveste portaal verskyn hieronder.",
       "defaultAddressLabel": "Verstekadres vir die portaal",
       "upgradeHint": "Gradeer op na Pro om ’n eie domein met u handelsnaam vir die kliënteportaal op te stel en sertifikate outomaties te laat uitreik."
+    },
+    "groupDescriptions": {
+      "account": "Die naam en webwerf wat u diensverskaffer vir u maatskappy op rekord het.",
+      "contractLine": "Die kontrakreël wat nou vir u geld en hoe gereeld dit gefaktureer word.",
+      "invoices": "Tot tien van die gefinaliseerde fakture vir u maatskappy, met die bedrag en status.",
+      "logo": "U diensverskaffer sien hierdie logo langs die naam van u maatskappy.",
+      "details": "Wat u diensverskaffer oor u maatskappy op rekord het. Hulle sien u veranderinge sodra u stoor.",
+      "locations": "Die liggings van u maatskappy en hul adresse, soos u diensverskaffer dit sien.",
+      "userManagement": "Die mense in u maatskappy wat ’n kliënteportaalrekening het, en hul rolle."
     }
   },
   "notifications": {
     "title": "Kennisgewings",
+    "description": "Die kennisgewings wat u in die kliënteportaal ontvang het, die nuutste eerste.",
     "bellUnreadAria": "Kennisgewings ({{unread}} ongelees)",
     "unreadDot": "Ongelese kennisgewings",
     "reconnecting": "Verbinding word herstel...",

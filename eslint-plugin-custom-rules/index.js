@@ -7,6 +7,7 @@ import uiBackNav from "./ui-back-nav.js";
 import uiListFilter from "./ui-list-filter.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
+import uiSettingsGroup from "./ui-settings-group.js";
 
 export default {
   rules: {
@@ -19,5 +20,6 @@ export default {
     "ui-list-filter": uiListFilter,
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
+    "ui-settings-group": uiSettingsGroup,
   },
 };

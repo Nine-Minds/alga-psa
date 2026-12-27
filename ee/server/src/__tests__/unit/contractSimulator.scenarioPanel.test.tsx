@@ -542,6 +542,19 @@ describe('simulator schedule line selection', () => {
     expect(scheduleState()[0].contract_line_key).toBeUndefined();
   });
 
+  it('marks only inactive lines, collapsed and expanded', () => {
+    render(<Harness initialLines={[
+      fixedLine('added'),
+      { ...fixedLine('active'), is_active: true },
+      { ...fixedLine('removed'), is_active: false },
+    ]} />);
+    const badges = () => screen.getAllByTestId(/^scenario-line-inactive-/).map((badge) => badge.dataset.testid);
+    expect(badges()).toEqual(['scenario-line-inactive-removed']);
+    expect(screen.getByTestId('scenario-line-inactive-removed')).toHaveTextContent('Inactive');
+    fireEvent.click(screen.getByTestId('scenario-line-inactive-removed').closest('button')!);
+    expect(badges()).toEqual(['scenario-line-inactive-removed']);
+  });
+
   it('omits the multi-line effect when only one eligible line is active', () => {
     render(<Harness initialLines={[
       { ...fixedLine('active'), is_active: true },

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EditionGateError, getEditionGateResponse, isEditionGateError } from '@/lib/editionGating/client';
 import type { EditionGateResponseBody } from '@/lib/editionGating/types';
@@ -102,54 +102,50 @@ export default function ConnectedClientsCard({
   }, [onEditionGate, onSubscriptionsChanged, removeTarget, reload, t]);
 
   return (
-    <Card id="mcp-connected-clients-card">
-      <CardHeader>
-        <CardTitle>{t('mcpServer.connectedClients.title', { defaultValue: 'Connected MCP clients' })}</CardTitle>
-        <CardDescription>
-          {t('mcpServer.connectedClients.description', {
-            defaultValue:
-              'Apps you\'ve authorized to access AlgaPSA as you over MCP (e.g. Claude). Disconnect any you no longer use.',
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error && <p className="mb-3 text-sm text-[rgb(var(--color-accent-600))]">{error}</p>}
-        {loading ? (
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('mcpServer.connectedClients.loading', { defaultValue: 'Loading…' })}
-          </p>
-        ) : connections.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('mcpServer.connectedClients.empty', { defaultValue: 'No connected clients.' })}
-          </p>
-        ) : (
-          <ul className="divide-y divide-[rgb(var(--color-border-200))]">
-            {connections.map((c) => (
-              <li key={c.grantId} className="flex items-center justify-between py-2">
-                <div>
-                  <div className="text-sm font-medium">{c.clientName || hostOf(c.clientId)}</div>
-                  <div className="text-xs text-[rgb(var(--color-text-500))]">
-                    {t('mcpServer.connectedClients.meta', {
-                      defaultValue: '{{host}} · connected {{date}}',
-                      host: hostOf(c.clientId),
-                      date: new Date(c.consentedAt).toLocaleDateString(),
-                    })}
-                  </div>
+    <SettingsSection
+      id="mcp-connected-clients-card"
+      title={t('mcpServer.connectedClients.title', { defaultValue: 'Connected MCP clients' })}
+      description={t('mcpServer.connectedClients.description', {
+        defaultValue:
+          'Apps you\'ve authorized to access AlgaPSA as you over MCP (e.g. Claude). Disconnect any you no longer use.',
+      })}
+    >
+      {error && <p className="text-sm text-[rgb(var(--color-accent-600))]">{error}</p>}
+      {loading ? (
+        <p className="text-sm text-[rgb(var(--color-text-500))]">
+          {t('mcpServer.connectedClients.loading', { defaultValue: 'Loading…' })}
+        </p>
+      ) : connections.length === 0 ? (
+        <p className="text-sm text-[rgb(var(--color-text-500))]">
+          {t('mcpServer.connectedClients.empty', { defaultValue: 'No connected clients.' })}
+        </p>
+      ) : (
+        <ul className="divide-y divide-[rgb(var(--color-border-200))]">
+          {connections.map((c) => (
+            <li key={c.grantId} className="flex flex-wrap items-center justify-between gap-toolbar py-list-row">
+              <div>
+                <div className="text-sm font-medium">{c.clientName || hostOf(c.clientId)}</div>
+                <div className="text-xs text-[rgb(var(--color-text-500))]">
+                  {t('mcpServer.connectedClients.meta', {
+                    defaultValue: '{{host}} · connected {{date}}',
+                    host: hostOf(c.clientId),
+                    date: new Date(c.consentedAt).toLocaleDateString(),
+                  })}
                 </div>
-                <Button
-                  id={`mcp-disconnect-${c.grantId}`}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setRemoveTarget(c)}
-                >
-                  {t('mcpServer.connectedClients.disconnect', { defaultValue: 'Disconnect' })}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <McpOwnSubscriptions version={subscriptionsVersion} onChanged={onSubscriptionsChanged} />
-      </CardContent>
+              </div>
+              <Button
+                id={`mcp-disconnect-${c.grantId}`}
+                variant="outline"
+                size="sm"
+                onClick={() => setRemoveTarget(c)}
+              >
+                {t('mcpServer.connectedClients.disconnect', { defaultValue: 'Disconnect' })}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <McpOwnSubscriptions version={subscriptionsVersion} onChanged={onSubscriptionsChanged} />
       <ConfirmationDialog
         id="mcp-disconnect-confirm"
         isOpen={removeTarget !== null}
@@ -165,6 +161,6 @@ export default function ConnectedClientsCard({
         cancelLabel={t('mcpServer.connectedClients.dialog.cancel', { defaultValue: 'Cancel' })}
         isConfirming={busy}
       />
-    </Card>
+    </SettingsSection>
   );
 }
