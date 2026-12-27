@@ -319,7 +319,8 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
         const kind = deriveDeviceKind(device);
         const deviceId = resolveExternalDeviceId(device);
         if (!kind || !deviceId) continue;
-        const { agentStatus, connectivityObservedAt, lastSeenAt, stateChangedAt } = observeUniFiDeviceState(device, requestedAt);
+        const { agentStatus, connectivityObservedAt, connectivityRequestedAt, lastSeenAt, stateChangedAt } =
+          observeUniFiDeviceState(device, requestedAt);
         const persisted = (connectivityObservedAt || lastSeenAt) && await observeMappedRmmDevice(knex, tenantId, {
           provider: 'unifi',
           integrationId,
@@ -327,6 +328,7 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
           externalDeviceId: deviceId,
           agentStatus,
           connectivityObservedAt,
+          connectivityRequestedAt,
           lastSeenAt,
         });
         // Keep the condition grace clock on poll time. A device reading that
@@ -341,7 +343,7 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
           subjectKey: deviceId,
           conditionKey: 'device_offline',
           evidence,
-          observedAt: scopeObservationTimes[site.scopeKey],
+          observedAt: connectivityRequestedAt,
           failingSince,
           event: {
             tenantId,
@@ -398,7 +400,11 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
     // runRmmAlertReconciliation also feeds these explicit events to the same pipeline;
     // its retry-safe event identity remains the delivery boundary.
     return {
-      events: lifecycle.events,
+      // Supply scope for new and previously queued transitions alike.
+      events: lifecycle.events.map((event) => ({
+        ...event,
+        assetMappingRealmId: event.externalOrganizationId ?? undefined,
+      })),
       heldExternalAlertIds: [...lifecycle.heldExternalAlertIds, ...heldLegacyIds],
     };
   };

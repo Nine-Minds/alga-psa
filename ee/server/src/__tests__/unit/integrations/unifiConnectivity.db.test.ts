@@ -102,6 +102,47 @@ async function expectConnectivity(target: Fixture, state: string | null, minute:
 }
 
 describe('UniFi connectivity persistence', () => {
+  it.each(['sync', 'reconciliation'] as const)(
+    'keeps an outage and its asset offline after a delayed online %s poll',
+    async (path) => {
+      const target = await fixture();
+      await runUniFiFullSync(target, syncInput(device('ONLINE'), 1));
+      expect((await reconcile(target, device('OFFLINE', { lastStateChangeAt: iso(2) }), 5)).ingested).toBe(1);
+
+      if (path === 'sync') {
+        await runUniFiFullSync(target, syncInput(device('ONLINE'), 4));
+      } else {
+        expect((await reconcile(target, device('ONLINE'), 4)).resolved).toBe(0);
+      }
+      await expectConnectivity(target, 'offline', 4);
+      expect((await db('rmm_alerts').where({ tenant: target.tenant }).first()).status).toBe('active');
+
+      // A fresh poll confirming the same transition also advances request ordering.
+      await reconcile(target, device('OFFLINE', { lastStateChangeAt: iso(2) }), 7);
+      await runUniFiFullSync(target, syncInput(device('ONLINE'), 6));
+      await expectConnectivity(target, 'offline', 6);
+    },
+  );
+
+  it.each(['sync', 'reconciliation'] as const)(
+    'keeps a recovered asset online after a delayed offline %s poll',
+    async (path) => {
+      const target = await fixture();
+      await runUniFiFullSync(target, syncInput(device('ONLINE'), 0));
+      expect((await reconcile(target, device('OFFLINE'), 1)).ingested).toBe(1);
+      expect((await reconcile(target, device('ONLINE', { lastStateChangeAt: iso(2) }), 5)).resolved).toBe(1);
+
+      if (path === 'sync') {
+        await runUniFiDeviceSync({ ...target, scopeKey, deviceId }, syncInput(device('OFFLINE'), 4));
+      } else {
+        expect((await reconcile(target, device('OFFLINE'), 4)).ingested).toBe(0);
+      }
+      await expectConnectivity(target, 'online', 2);
+      const alerts = await db('rmm_alerts').where({ tenant: target.tenant });
+      expect(alerts.map(({ status }) => status)).toEqual(['resolved']);
+    },
+  );
+
   it('shares ordering across full sync, recovery, and the durable alert pipeline', async () => {
     const target = await fixture();
     const initial = await runUniFiFullSync(target, syncInput(device('ONLINE', { lastSeenAt: iso(0) }), 1));
@@ -242,6 +283,22 @@ describe('UniFi connectivity persistence', () => {
       .where({ tenant: target.tenant, asset_id: otherProviderAsset.assetId }).first();
     expect(otherIntegrationAsset.agent_status).toBe('online');
     expect(otherIntegrationAsset.last_seen_at.toISOString()).toBe(iso(0));
+
+    const scopedAlert = await processRmmAlertEvent({ knex: db }, {
+      tenantId: target.tenant,
+      integrationId: otherIntegrationId,
+      provider: 'ninjaone',
+      externalDeviceId: deviceId,
+      externalOrganizationId: scopeKey,
+      assetMappingRealmId: otherSite,
+      externalAlertId: 'missing-realm-mapping',
+      severity: 'moderate',
+      occurredAt: iso(4),
+      kind: 'triggered',
+      raw: {},
+    });
+    const unmatchedAlert = await db('rmm_alerts').where({ tenant: target.tenant, alert_id: scopedAlert.alertId }).first();
+    expect(unmatchedAlert.asset_id).toBeNull();
   });
 
   it('serializes a slow older sync against a newer reconciliation write', async () => {

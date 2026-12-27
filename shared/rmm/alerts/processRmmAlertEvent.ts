@@ -85,8 +85,8 @@ async function resolveAlertContext(knex: Knex, event: NormalizedRmmAlertEvent): 
         alga_entity_type: 'asset',
         external_entity_id: event.externalDeviceId,
       });
-    if (event.provider === 'unifi' && event.sourceType === 'unifi_device_state' && event.externalOrganizationId) {
-      assetMappings.where({ external_realm_id: event.externalOrganizationId });
+    if (event.assetMappingRealmId !== undefined) {
+      assetMappings.where({ external_realm_id: event.assetMappingRealmId });
     }
     const mapping = await assetMappings.first('alga_entity_id');
     if (mapping?.alga_entity_id) {

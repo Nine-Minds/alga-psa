@@ -41,7 +41,7 @@ function parseIsoDate(value?: Date | string | null): Date | null {
 type DeviceIdentity = Pick<NormalizedRmmExternalDeviceSnapshot,
   'provider' | 'integrationId' | 'externalDeviceId' | 'externalScopeId'>;
 type DeviceConnectivity = Pick<NormalizedRmmExternalDeviceSnapshot,
-  'agentStatus' | 'lastSeenAt' | 'connectivityObservedAt'>;
+  'agentStatus' | 'lastSeenAt' | 'connectivityObservedAt' | 'connectivityRequestedAt'>;
 
 function exactAssetMapping(db: ReturnType<typeof tenantDb>, device: DeviceIdentity) {
   return db.table('tenant_external_entity_mappings')
@@ -70,22 +70,38 @@ function orderedConnectivityPatch(
 ) {
   const patch: { agent_status?: string; last_seen_at?: Date } = {};
   const observedAt = parseIsoDate(observation.connectivityObservedAt);
-  const previousValue = metadata?.connectivityObservedAt;
-  const previousAt = typeof previousValue === 'string' ? parseIsoDate(previousValue) : null;
-  let statusTime = previousAt?.toISOString();
+  const requestedAt = parseIsoDate(observation.connectivityRequestedAt) ?? observedAt;
+  const storedEvidence = metadata?.connectivityObservedAt;
+  const storedRequest = metadata?.connectivityRequestedAt;
+  let evidenceTime = typeof storedEvidence === 'string' ? parseIsoDate(storedEvidence) : null;
+  let requestTime = typeof storedRequest === 'string' ? parseIsoDate(storedRequest) : null;
+  const previousRequest = requestTime ?? evidenceTime;
+  const sameStatus = observation.agentStatus === asset?.agent_status;
+  let accepted = false;
 
-  // As in the condition lifecycle, an equal-time replay or conflict retains
-  // the committed status. A sighting has its own independent ordering.
-  if (observation.agentStatus && observedAt && (!previousAt || observedAt > previousAt)) {
-    patch.agent_status = observation.agentStatus;
-    statusTime = observedAt.toISOString();
+  // A status reversal must be newer on both clocks. A newer agreeing poll
+  // advances request time even when the device repeats its transition time.
+  if (observation.agentStatus && observedAt && requestedAt &&
+      (!previousRequest || requestedAt > previousRequest) &&
+      (sameStatus || !evidenceTime || observedAt > evidenceTime)) {
+    accepted = true;
+    requestTime = requestedAt;
+    if (!evidenceTime || observedAt > evidenceTime) evidenceTime = observedAt;
+    if (!sameStatus) patch.agent_status = observation.agentStatus;
   }
   const lastSeenAt = parseIsoDate(observation.lastSeenAt);
   const previousSighting = parseIsoDate(asset?.last_seen_at);
   if (lastSeenAt && (!previousSighting || lastSeenAt > previousSighting)) {
     patch.last_seen_at = lastSeenAt;
   }
-  return { patch, statusTime };
+  return {
+    patch,
+    accepted,
+    clocks: {
+      connectivityObservedAt: evidenceTime?.toISOString(),
+      connectivityRequestedAt: requestTime?.toISOString(),
+    },
+  };
 }
 
 /** Observe a linked device without creating assets or stamping inventory sync. */
@@ -107,13 +123,13 @@ export async function observeMappedRmmDevice(
       .first<ExistingAssetRow>('asset_id', 'agent_status', 'last_seen_at');
     if (!asset) return { conflictsWithCurrentStatus: false };
 
-    const { patch, statusTime } = orderedConnectivityPatch(device, asset, mapping.metadata);
+    const { patch, accepted, clocks } = orderedConnectivityPatch(device, asset, mapping.metadata);
     if (Object.keys(patch).length > 0) {
       await db.table('assets').where({ asset_id: asset.asset_id }).update(patch);
     }
-    if (patch.agent_status) {
+    if (accepted) {
       await db.table('tenant_external_entity_mappings').where({ id: mapping.id })
-        .update({ metadata: { ...mapping.metadata, connectivityObservedAt: statusTime } });
+        .update({ metadata: { ...mapping.metadata, ...clocks } });
     }
     return {
       conflictsWithCurrentStatus: Boolean(
@@ -452,10 +468,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       ? orderedConnectivityPatch(snapshot, existingAsset, existingMapping?.metadata)
       : null;
     const connectivityPatch = connectivity?.patch ?? { agent_status: agentStatus, last_seen_at: lastSeenAt };
-    const mappingMetadata = {
-      ...snapshot.metadata,
-      ...(connectivity?.statusTime ? { connectivityObservedAt: connectivity.statusTime } : {}),
-    };
+    const mappingMetadata = { ...snapshot.metadata, ...connectivity?.clocks };
     const scopeMapping = await loadScopeMapping(trx, {
       tenant,
       integrationId: snapshot.integrationId,

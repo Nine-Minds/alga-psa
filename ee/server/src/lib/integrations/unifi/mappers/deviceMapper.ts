@@ -83,7 +83,7 @@ export function observeUniFiDeviceState(device: UniFiDevice, requestedAt: Date) 
     }
   }
 
-  return { state, agentStatus, connectivityObservedAt, lastSeenAt, stateChangedAt };
+  return { state, agentStatus, connectivityObservedAt, connectivityRequestedAt: polledAt, lastSeenAt, stateChangedAt };
 }
 
 /** Returns null for models that are not gateways/switches/APs (e.g. protect/access hardware). */
@@ -139,7 +139,8 @@ export function mapUniFiDeviceToSnapshot(args: {
   const externalDeviceId = resolveExternalDeviceId(device);
   if (!kind || !externalDeviceId) return null;
 
-  const { state, agentStatus, lastSeenAt, connectivityObservedAt } = observeUniFiDeviceState(device, args.requestedAt);
+  const { state, agentStatus, lastSeenAt, connectivityObservedAt, connectivityRequestedAt } =
+    observeUniFiDeviceState(device, args.requestedAt);
   if (state === 'not_adopted') return null;
   const isOffline = state === 'offline';
   const mac = normalizeMac(device.macAddress);
@@ -160,6 +161,7 @@ export function mapUniFiDeviceToSnapshot(args: {
     agentStatus,
     lastSeenAt,
     connectivityObservedAt,
+    connectivityRequestedAt,
     extension: {
       lanIp: device.ipAddress ?? null,
       networkDevice: {

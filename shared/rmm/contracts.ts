@@ -85,6 +85,8 @@ export interface NormalizedRmmExternalDeviceSnapshot {
    * means the snapshot carries no ordered status evidence.
    */
   connectivityObservedAt?: string | null;
+  /** Request start for ordering polls independently of the device evidence time. */
+  connectivityRequestedAt?: string;
   extension?: NormalizedRmmDeviceExtensionSnapshot;
   metadata?: Record<string, unknown>;
 }
