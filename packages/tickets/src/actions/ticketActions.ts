@@ -2496,10 +2496,12 @@ async function performTicketDelete(
 ): Promise<void> {
   await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
 
+  // Serialize child cleanup with creation of conversations that lock this ticket.
   const ticket = await tenantScopedTable(trx, 'tickets', tenant)
     .where({
       ticket_id: ticketId
     })
+    .forUpdate()
     .first();
 
   if (!ticket) {

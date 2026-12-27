@@ -676,8 +676,10 @@ export class TicketService extends BaseService<ITicket> {
       async (trx, tenant) => {
         await authorizeDelete(trx, tenant);
 
+        // Serialize child cleanup with creation of conversations that lock this ticket.
         const ticket = await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
+          .forUpdate()
           .first();
 
         if (!ticket) {

@@ -62,6 +62,8 @@ export interface CreateConversationInput {
   audience: ConversationAudience;
   /** Caller-supplied idempotency key, unique per tenant. */
   creationOperationId: string;
+  /** Validated by the registered kind when it has additional creation inputs. */
+  kindInput?: unknown;
 }
 
 export interface PostConversationMessageInput {
