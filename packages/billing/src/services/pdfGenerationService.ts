@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 
@@ -15,7 +17,7 @@ import { convertBlockContentToHTML, getMeaningfulBlockContentMarkdown } from '@a
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentGeneratedPayload } from '@alga-psa/workflow-streams';
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- filing a generated PDF is a documents write; direct model access, as quoteActions did before this moved here
-import { Document as DocumentModel, DocumentAssociation } from '@alga-psa/documents/models';
+import { DocumentAssociation } from '@alga-psa/documents/models';
 import {
   getTenantDefaultLocale,
   getUserInfoForEmail,
@@ -209,6 +211,7 @@ interface PDFGenerationOptions {
    * filed beside it as its own `-signed` document and never in place of it.
    */
   quoteVariant?: QuoteVariant;
+  quoteDecisionId?: string;
   /** Required for the `signed` variant: who accepted, and how. */
   acceptance?: QuoteRenderAcceptance;
 }
@@ -223,6 +226,7 @@ export type StoredPdfResult = FileStore & {
   document_id?: string;
   is_client_visible?: boolean;
   source_template_id?: string | null;
+  generation_sha256?: string;
 };
 
 /**
@@ -240,6 +244,7 @@ type FilingMode = 'refresh' | 'append';
 
 /** Where a generated PDF is filed, and what it is filed against. */
 interface FilingTarget {
+  generationKey: string;
   sourceType: Extract<DocumentAssociationEntityType, 'invoice' | 'quote' | 'sales_order'>;
   entityId: string;
   clientId: string | null;
@@ -386,8 +391,8 @@ export class PDFGenerationService {
    * Pass `regenerate` to render again anyway.
    */
   async generateAndStore(options: PDFGenerationOptions): Promise<StoredPdfResult> {
-    if (options.quoteVariant === 'signed' && !options.acceptance) {
-      throw new Error('A signed quote copy needs the acceptance details to stamp on it');
+    if (options.quoteVariant === 'signed' && (!options.acceptance || !options.quoteDecisionId)) {
+      throw new Error('A signed quote copy needs a recorded decision and acceptance details');
     }
 
     return runWithTenant(this.tenant, async () => {
@@ -450,6 +455,7 @@ export class PDFGenerationService {
         uploaded_by_id: options.userId,
       });
 
+      const generationHash = createHash('sha256').update(rendered.buffer).digest('hex');
       let documentId = target ? undefined : options.documentId;
       let result: StoredPdfResult = { ...fileRecord };
 
@@ -466,16 +472,13 @@ export class PDFGenerationService {
           documentId = filed.document_id;
           // Lost a filing race: the document was published while we rendered, so
           // return the issued artifact rather than a second copy of it.
-          result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id };
+          result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id, generation_sha256: generationHash };
           // Outside the filing transaction on purpose: retiring the superseded PDF
           // is housekeeping, and a failure here must not roll the filing back.
           await this.discardStoredFile(knex, filed.supersededFileId, options.userId);
         } catch (filingError) {
-          // Best-effort: the stored file is still usable (it is what gets emailed
-          // and downloaded), so a filing failure must not take the caller down
-          // with it. Without a document row there is nothing to announce, so the
-          // generated-document event is skipped too.
-          console.error(`Failed to file generated ${target.sourceType} document:`, filingError);
+          await this.discardStoredFile(knex, fileRecord.file_id, options.userId);
+          throw filingError;
         }
       }
 
@@ -522,6 +525,7 @@ export class PDFGenerationService {
 
       return {
         sourceType: 'invoice',
+        generationKey: this.generationKey('invoice', options.invoiceId, 'invoice', null),
         entityId: options.invoiceId,
         clientId: invoice?.client_id ?? null,
         folderPath: '/Clients/Invoices',
@@ -543,6 +547,7 @@ export class PDFGenerationService {
 
       return {
         sourceType: 'sales_order',
+        generationKey: this.generationKey('sales_order', options.salesOrderId, documentType, null),
         entityId: options.salesOrderId,
         clientId: salesOrder?.client_id ?? null,
         folderPath: '/Clients/Sales Orders',
@@ -561,14 +566,10 @@ export class PDFGenerationService {
       const sentFileName = buildDocumentFileName(quote?.title, `Quote_${quoteNumber}`);
 
       if (options.quoteVariant === 'signed') {
-        // The signed copy is its own client-visible document beside the sent one
-        // (different name, so neither lookup nor filing can touch the sent copy).
-        // `refresh` is what makes it idempotent: once a signed copy has been
-        // issued to the client it is frozen and handed back, and the filing
-        // transaction serializes concurrent finalizations on the same name.
         const signedBase = `${sentFileName.replace(/\.pdf$/i, '')}${SIGNED_QUOTE_FILE_SUFFIX}`;
         return {
           sourceType: 'quote',
+          generationKey: this.generationKey('quote', options.quoteId, 'signed', options.quoteDecisionId!),
           entityId: options.quoteId,
           clientId: null,
           folderPath: '/Quotes/Generated',
@@ -582,6 +583,7 @@ export class PDFGenerationService {
       const fileName = sentFileName;
       return {
         sourceType: 'quote',
+        generationKey: this.generationKey('quote', options.quoteId, 'sent', randomUUID()),
         entityId: options.quoteId,
         // Quotes keep their pre-existing filing exactly: quote association only.
         clientId: null,
@@ -601,48 +603,39 @@ export class PDFGenerationService {
     throw new Error('One of invoiceId, quoteId, salesOrderId, or documentId must be provided');
   }
 
-  /**
-   * The most recently filed PDF for this target, or null when none exists.
-   * `clientVisible` picks between the copy the client was issued and the MSP-only
-   * working copy, which are governed by different rules: the issued one is frozen,
-   * the working one is refreshed in place.
-   */
+  private generationKey(source: string, id: string, variant: string, decision: string | null): string {
+    return JSON.stringify(['v1', this.tenant, source, id, variant, decision]);
+  }
+
   private async findStoredPdf(
     knexOrTrx: Knex | Knex.Transaction,
     target: FilingTarget,
-    clientVisible: boolean
+    clientVisible: boolean,
   ): Promise<StoredPdfResult | null> {
     const db = tenantDb(knexOrTrx, this.tenant);
-    const query = db.table('document_associations as da')
-      .where({
-        'da.entity_id': target.entityId,
-        'da.entity_type': target.sourceType,
-      })
-      .andWhere('d.document_name', target.documentName)
-      .andWhere('d.is_client_visible', clientVisible)
-      .whereNotNull('d.file_id')
-      .orderBy('da.created_at', 'desc')
-      .select('d.document_id', 'd.file_id', 'd.is_client_visible', 'd.source_template_id')
-      .first<
-        | { document_id: string; file_id: string; is_client_visible?: boolean; source_template_id?: string | null }
-        | undefined
-      >();
-    db.tenantJoin(query, 'documents as d', 'da.document_id', 'd.document_id');
+    const existing = await db.table('documents')
+      .where({ generation_key: target.generationKey, is_client_visible: clientVisible, mime_type: 'application/pdf' })
+      .first('document_id', 'file_id', 'generation_sha256', 'source_template_id');
+    if (!existing?.file_id || !/^[a-f0-9]{64}$/.test(existing.generation_sha256 ?? '')) return null;
 
-    const existing = await query;
-    if (!existing?.file_id) {
+    const file = await FileStoreModel.findById(knexOrTrx, existing.file_id);
+    if (!file || file.tenant !== this.tenant || file.mime_type !== 'application/pdf' || isProductArtifact(file)) return null;
+    try {
+      const provider = await StorageProviderFactory.createProvider();
+      const stream = await provider.getReadStream(file.storage_path);
+      const hash = createHash('sha256');
+      for await (const chunk of stream) hash.update(chunk);
+      if (hash.digest('hex') !== existing.generation_sha256) return null;
+    } catch {
       return null;
     }
-
-    const fileRecord = await FileStoreModel.findById(knexOrTrx, existing.file_id);
-    return fileRecord
-      ? {
-          ...fileRecord,
-          document_id: existing.document_id,
-          is_client_visible: existing.is_client_visible === true,
-          source_template_id: existing.source_template_id ?? null,
-        }
-      : null;
+    return {
+      ...file,
+      document_id: existing.document_id,
+      is_client_visible: clientVisible,
+      source_template_id: existing.source_template_id ?? null,
+      generation_sha256: existing.generation_sha256,
+    };
   }
 
   /**
@@ -663,15 +656,17 @@ export class PDFGenerationService {
     options: { regenerate: boolean; templateId?: string }
   ): Promise<{ document_id: string; issuedFile: StoredPdfResult | null; supersededFileId?: string }> {
     const renderedLocale = rendered.renderedLocale;
+    const generationHash = createHash('sha256').update(rendered.buffer).digest('hex');
     const documentType = await this.resolvePdfDocumentType(knex);
 
     return withTransaction(knex, async (trx: Knex.Transaction) => {
+      const db = tenantDb(trx, this.tenant);
       if (target.mode === 'refresh') {
         // Serialize filing per source entity so two concurrent generations do not
         // both file the same artifact.
         await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
           'alga:generated-document-filing',
-          `${this.tenant}:${target.sourceType}:${target.entityId}:${target.documentName}`,
+          target.generationKey,
         ]);
 
         if (!options.regenerate) {
@@ -691,10 +686,11 @@ export class PDFGenerationService {
         if (working?.document_id) {
           // Not issued yet: keep one document per entity and point it at the fresh
           // render, so a draft invoice's filed PDF never goes stale behind the invoice.
-          await DocumentModel.update(trx, working.document_id, {
+          await db.table('documents').where({ document_id: working.document_id }).update({
             ...(documentType ?? {}),
             file_id: fileRecord.file_id,
             storage_path: fileRecord.storage_path,
+            generation_sha256: generationHash,
             mime_type: 'application/pdf',
             file_size: fileRecord.file_size,
             folder_path: target.folderPath,
@@ -712,8 +708,14 @@ export class PDFGenerationService {
         }
       }
 
+      // A corrupt or superseded artifact remains downloadable by association.
+      // Retire only its reuse identity before reserving the key for fresh bytes.
+      if (target.mode === 'refresh') {
+        await db.table('documents').where({ generation_key: target.generationKey })
+          .update({ generation_key: null });
+      }
       const documentId = uuidv4();
-      await DocumentModel.insert(trx, {
+      await db.table('documents').insert({
         ...(documentType ?? { type_id: null }),
         document_id: documentId,
         document_name: target.documentName,
@@ -727,6 +729,8 @@ export class PDFGenerationService {
         file_size: fileRecord.file_size,
         folder_path: target.folderPath,
         is_client_visible: target.isClientVisible,
+        generation_key: target.generationKey,
+        generation_sha256: generationHash,
         source_template_id: rendered.templateId,
         source_template_version: rendered.templateVersion,
         rendered_locale: renderedLocale,
@@ -1643,6 +1647,7 @@ export async function publishGeneratedDocumentsToClientWithDb(
 
   return db.table('documents')
     .whereIn('document_id', associations)
+    .whereNotNull('generation_key')
     .update({ is_client_visible: true });
 }
 
