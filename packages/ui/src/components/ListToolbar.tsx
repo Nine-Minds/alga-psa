@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Filter, MoreHorizontal, XCircle, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
@@ -135,7 +136,7 @@ export function useDebouncedSearchField(committed: string, onCommit: (value: str
  * inventory, extensions).
  */
 export function ListPage({ edge = 'bottom', className, ...rest }: { edge?: 'bottom' | 'shell' } & React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex min-h-full min-w-0 flex-col', edge === 'bottom' && 'pb-page-edge', className)} {...rest} />;
+  return <div className={cn('flex min-h-full min-w-0 shrink-0 flex-col', edge === 'bottom' && 'pb-page-edge', className)} {...rest} />;
 }
 
 /**
@@ -156,7 +157,9 @@ export interface ListPageAction {
   id: string;
   label: React.ReactNode;
   icon?: LucideIcon;
-  onSelect: () => void;
+  /** What it does, or `href`: where it leads. */
+  onSelect?: () => void;
+  href?: string;
   disabled?: boolean;
 }
 
@@ -179,12 +182,14 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
       {secondary.length > 0 && (
         <>
           <div className="hidden @3xl:contents">
-            {secondary.map(({ id: actionId, label, icon: Icon, onSelect, disabled }) => (
-              <Button key={actionId} id={actionId} variant="outline" onClick={onSelect} disabled={disabled}>
-                {Icon ? <Icon className="mr-2 h-4 w-4" /> : null}
-                {label}
-              </Button>
-            ))}
+            {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled }) => {
+              const content = <>{Icon ? <Icon className="mr-2 h-4 w-4" /> : null}{label}</>;
+              return (
+                <Button key={actionId} id={actionId} variant="outline" onClick={onSelect} disabled={disabled} asChild={!!href}>
+                  {href ? <Link href={href}>{content}</Link> : content}
+                </Button>
+              );
+            })}
           </div>
           <div className="@3xl:hidden">
             <DropdownMenu>
@@ -194,12 +199,14 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {secondary.map(({ id: actionId, label, icon: Icon, onSelect, disabled }) => (
-                  <DropdownMenuItem key={actionId} id={`${actionId}-menu-item`} onSelect={onSelect} disabled={disabled} className="gap-2">
-                    {Icon ? <Icon className="h-4 w-4 text-[rgb(var(--color-text-500))]" /> : null}
-                    {label}
-                  </DropdownMenuItem>
-                ))}
+                {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled }) => {
+                  const content = <>{Icon ? <Icon className="h-4 w-4 text-[rgb(var(--color-text-500))]" /> : null}{label}</>;
+                  return (
+                    <DropdownMenuItem key={actionId} id={`${actionId}-menu-item`} onSelect={onSelect} disabled={disabled} className="gap-2" asChild={!!href}>
+                      {href ? <Link href={href}>{content}</Link> : content}
+                    </DropdownMenuItem>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -230,9 +237,9 @@ export function ListToolbarSurface({ density = LIST_BASE, children, ...rest }: {
   );
 }
 
-/** The part of a ListCard under the toolbar: the table, or what stands in its place. */
+/** The part of a ListCard under the toolbar: messages, the table, or what stands in its place. */
 export function ListCardBody({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('px-list-x pb-list-y', className)} {...rest} />;
+  return <div className={cn('space-y-head px-list-x pb-list-y', className)} {...rest} />;
 }
 
 /** First toolbar row: search, Filters, Reset on the left and view controls pushed right by ListToolbarEnd. */
