@@ -5,7 +5,7 @@
  *
  *   client_portal_visibility_group_contacts (tenant, group_id, contact_name_id, created_at, created_by)
  *
- * Replaces the single `contacts.portal_visibility_group_id`, which the next migration drops. A group
+ * Replaces the single `contacts.portal_visibility_group_id`, which stays unused until a later release. A group
  * belongs to one client; a membership only counts while the contact belongs to that same client, so
  * there is no client column here: readers join the group.
  *
@@ -68,7 +68,7 @@ exports.up = async function up(knex) {
     onDelete: 'CASCADE',
   });
 
-  // Gone already on a database that has run the next migration.
+  // Nothing to copy once a later release has removed the column.
   if (!(await knex.schema.hasColumn('contacts', 'portal_visibility_group_id'))) return;
 
   const { rows: tenants } = await knex.raw(`

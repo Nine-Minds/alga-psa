@@ -7,7 +7,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbC
 const require = createRequire(import.meta.url);
 type Migration = { up(db: Knex): Promise<void>; down(db: Knex): Promise<void>; config: { transaction: boolean } };
 const create: Migration = require('../20261224090000_create_client_portal_visibility_group_contacts.cjs');
-const drop: Migration = require('../20261224090100_drop_contacts_portal_visibility_group_id.cjs');
+const release: Migration = require('../20261224090100_drop_contacts_visibility_group_fk.cjs');
 
 const MEMBERSHIPS = 'client_portal_visibility_group_contacts';
 const COLUMN = 'portal_visibility_group_id';
@@ -35,7 +35,7 @@ describe('contact group membership migrations', () => {
 
   beforeEach(async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    await drop.down(db);
+    await release.down(db);
     await create.down(db);
     await db.raw(`ALTER TABLE contacts ADD CONSTRAINT client_portal_contacts_visibility_group_fkey
       FOREIGN KEY (tenant, ${COLUMN}) REFERENCES client_portal_visibility_groups (tenant, group_id)`);
@@ -56,10 +56,8 @@ describe('contact group membership migrations', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    if (await db.schema.hasColumn('contacts', COLUMN)) {
-      await create.up(db);
-      await drop.up(db);
-    }
+    await create.up(db);
+    await release.up(db);
     for (const table of [MEMBERSHIPS, 'contacts', 'client_portal_visibility_groups', 'clients', 'tenants']) {
       await db(table).where({ tenant }).del();
     }
@@ -84,52 +82,42 @@ describe('contact group membership migrations', () => {
     await create.up(db);
     await expect(db(MEMBERSHIPS).insert({ tenant, group_id: ids.groupA, contact_name_id: ids.inA })).rejects.toMatchObject({ code: '23505' });
     await expect(db(MEMBERSHIPS).insert({ tenant, group_id: randomUUID(), contact_name_id: ids.inA })).rejects.toMatchObject({ code: '23503' });
-    await drop.up(db);
+    await release.up(db);
     await db('contacts').where({ tenant, contact_name_id: ids.inA }).del();
     await db('client_portal_visibility_groups').where({ tenant, group_id: ids.groupB }).del();
     expect(await memberships()).toEqual([]);
   });
 
-  it('drops the column with its foreign key, and does nothing when run again', async () => {
+  it('drops the foreign key and keeps the column for the release still running', async () => {
     await create.up(db);
-    await drop.up(db);
-    expect(await db.schema.hasColumn('contacts', COLUMN)).toBe(false);
+    await release.up(db);
     expect(await legacyFks()).toEqual([]);
+    expect(await assignment(ids.inA)).toBe(ids.groupA);
     expect(await memberships()).toEqual(copied());
 
-    await drop.up(db);
-    await create.up(db);
-    expect(await memberships()).toEqual(copied());
+    await release.up(db);
+    await db('client_portal_visibility_groups').where({ tenant, group_id: ids.groupB }).del();
+    expect(await assignment(ids.inB)).toBe(ids.groupB);
   });
 
-  it('keeps the column and its foreign key while an assignment has no membership', async () => {
+  it('brings the column up to date on rollback, filled only where a contact is in one group', async () => {
     await create.up(db);
+    await release.up(db);
+    await db(MEMBERSHIPS).insert({ tenant, group_id: ids.groupB, contact_name_id: ids.inA });
+    await db(MEMBERSHIPS).insert({ tenant, group_id: ids.groupA, contact_name_id: ids.none });
     await db(MEMBERSHIPS).where({ tenant, contact_name_id: ids.inB }).del();
 
-    await expect(drop.up(db)).rejects.toThrow(/1 assignment\(s\) of tenant .* have no row/);
-    expect(await assignment(ids.inB)).toBe(ids.groupB);
-    expect(await legacyFks()).toHaveLength(1);
-
-    await create.up(db);
-    await drop.up(db);
-    expect(await db.schema.hasColumn('contacts', COLUMN)).toBe(false);
-  });
-
-  it('gives the column back on rollback, filled only where a contact is in one group', async () => {
-    await create.up(db);
-    await drop.up(db);
-    await db(MEMBERSHIPS).insert({ tenant, group_id: ids.groupB, contact_name_id: ids.inA });
-
-    await drop.down(db);
+    await release.down(db);
     expect(await assignment(ids.inA)).toBeNull();
-    expect(await assignment(ids.inB)).toBe(ids.groupB);
+    expect(await assignment(ids.inB)).toBeNull();
+    expect(await assignment(ids.none)).toBe(ids.groupA);
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('1 contact(s) in several groups left empty'));
   });
 });
 
 describe('contact group membership migrations: shape', () => {
-  it('run outside a transaction, distribution and the lock-bounded drop open their own', () => {
+  it('run outside a transaction, distribution and the lock-bounded key drop open their own', () => {
     expect(create.config).toEqual({ transaction: false });
-    expect(drop.config).toEqual({ transaction: false });
+    expect(release.config).toEqual({ transaction: false });
   });
 });
