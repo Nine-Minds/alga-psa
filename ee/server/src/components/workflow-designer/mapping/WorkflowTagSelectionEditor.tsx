@@ -4,10 +4,9 @@ import { useEffect, useState } from 'react';
 import { findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
 import type { ITag, PendingTag } from '@alga-psa/types';
-import type { MappingValue } from '@alga-psa/workflows/runtime/client';
+import type { MappingValue, WorkflowTagType } from '@alga-psa/workflows/runtime/client';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
-type TagType = 'client' | 'contact' | 'ticket' | 'project' | 'project_task';
 type Reference = { tag_ids: Record<string, string> };
 
 export function isWorkflowTagReference(value: unknown): value is Reference {
@@ -18,7 +17,7 @@ export function isWorkflowTagReference(value: unknown): value is Reference {
 
 export function WorkflowTagSelectionEditor({ id, types, values, onChange, disabled }: {
   id: string;
-  types: readonly TagType[];
+  types: readonly WorkflowTagType[];
   values: Array<string | Reference>;
   onChange: (value: MappingValue) => void;
   disabled?: boolean;
