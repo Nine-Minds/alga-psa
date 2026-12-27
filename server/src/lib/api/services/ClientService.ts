@@ -3,6 +3,10 @@
  * Business logic for client-related operations
  */
 
+import { randomUUID } from 'node:crypto';
+import { assertRecordCreateAllowed, isRecordCreateDeniedError } from '@alga-psa/authorization/recordCreateAuthorization';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import {
   INVOICE_COPY_RECIPIENTS_TABLE,
@@ -301,6 +305,21 @@ export class ClientService extends BaseService<IClient> {
     }
   }
 
+  private async authorizeClientWrite(
+    trx: Knex.Transaction, clientId: string, context: ServiceContext,
+    action: 'update' | 'delete' = 'update', requestCache?: AuthorizationRequestCache,
+  ) {
+    try {
+      return await authorizeRecordMutation(trx, {
+        tenant: context.tenant, user: subjectFromServiceContext(context),
+        resourceType: 'client', action, recordId: clientId, requestCache,
+      });
+    } catch (error) {
+      if (error instanceof RecordMutationNotFoundError) throw new NotFoundError(error.message);
+      throw error;
+    }
+  }
+
   /**
    * List clients with enhanced filtering and search
    */
@@ -466,9 +485,19 @@ export class ClientService extends BaseService<IClient> {
     const properties = normalized.properties;
     const { knex } = await this.getKnex();
     const client = await withTransaction(knex, async (trx) => {
+      const clientId = randomUUID();
+      try {
+        await assertRecordCreateAllowed(trx, {
+          tenant: context.tenant, user: subjectFromServiceContext(context),
+          resourceType: 'client', record: { id: clientId, clientId },
+        });
+      } catch (error) {
+        if (isRecordCreateDeniedError(error)) throw new ForbiddenError(error.message);
+        throw error;
+      }
       // Prepare client data
       const clientData = {
-        client_id: knex.raw('gen_random_uuid()'),
+        client_id: clientId,
         client_name: data.client_name,
         url: data.url || '',
         client_type: data.client_type,
@@ -545,29 +574,6 @@ export class ClientService extends BaseService<IClient> {
   async delete(id: string, context: ServiceContext): Promise<void> {
     const { knex } = await this.getKnex();
 
-    const client = await withTransaction(knex, async (trx) => {
-      await this.assertClientInScope(trx, id, context);
-      return scopedTable(trx, context.tenant, 'clients')
-        .where({ client_id: id })
-        .select('client_id')
-        .first();
-    });
-    if (!client?.client_id) {
-      throw new NotFoundError('Client not found');
-    }
-
-    const isDefaultClient = await scopedTable(knex, context.tenant, 'tenant_companies')
-      .where({
-        client_id: id,
-        is_default: true,
-      })
-      .first();
-    if (isDefaultClient) {
-      throw new ValidationError(
-        'Cannot delete the default client. Please set another client as default in General settings first.'
-      );
-    }
-
     const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await this.cleanupClientDeleteArtifacts(trx, tenantId, id);
       await this.cleanupClientNotesDocument(trx, tenantId, id);
@@ -584,6 +590,15 @@ export class ClientService extends BaseService<IClient> {
       // Deletion locks the client row. Billing writers lock billing before they
       // reference the client, so take the locks in that order too.
       await lockTenantBilling(trx, context.tenant);
+      await this.authorizeClientWrite(trx, id, context, 'delete');
+      const isDefaultClient = await scopedTable(trx, context.tenant, 'tenant_companies')
+        .where({ client_id: id, is_default: true })
+        .first();
+      if (isDefaultClient) {
+        throw new ValidationError(
+          'Cannot delete the default client. Please set another client as default in General settings first.'
+        );
+      }
       return deleteEntityWithValidation('client', id, trx, context.tenant, removeClient);
     });
 
@@ -751,14 +766,7 @@ export class ClientService extends BaseService<IClient> {
     const result = await withTransaction(knex, async (trx) => {
       let newlyDeactivatedContactIds: string[] = [];
       const db = tenantDb(trx, context.tenant);
-      await this.assertClientInScope(trx, id, context);
-      const before = await db.table('clients')
-        .where('client_id', id)
-        .first();
-
-      if (!before) {
-        throw new NotFoundError('Client not found');
-      }
+      const before = await this.authorizeClientWrite(trx, id, context);
 
       // Prepare update data
       const normalized = normalizeLegacyClientTaxId(data as any);
@@ -1042,7 +1050,7 @@ export class ClientService extends BaseService<IClient> {
     try {
       return await withTransaction(knex, async (trx) => {
         // Verify client exists (and is in the caller's scope) before entering the shared mutation layer.
-        await this.assertClientInScope(trx, clientId, context);
+        await this.authorizeClientWrite(trx, clientId, context);
         const client = await scopedTable(trx, context.tenant, 'clients')
           .where({ client_id: clientId })
           .first();
@@ -1069,7 +1077,7 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
     try {
       return await withTransaction(knex, async (trx) => {
-        await this.assertClientInScope(trx, clientId, context);
+        await this.authorizeClientWrite(trx, clientId, context);
         return updateClientLocation(trx, context.tenant, clientId, locationId, data, { actorUserId: context.userId });
       });
     } catch (error) {
@@ -1087,7 +1095,7 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
     try {
       await withTransaction(knex, async (trx) => {
-        await this.assertClientInScope(trx, clientId, context);
+        await this.authorizeClientWrite(trx, clientId, context);
         await deleteClientLocation(trx, context.tenant, clientId, locationId, { actorUserId: context.userId });
       });
     } catch (error) {
@@ -1328,8 +1336,10 @@ export class ClientService extends BaseService<IClient> {
     let result: ClientMergeResult;
     try {
       result = await withTransaction(knex, async (trx) => {
-        await this.assertClientInScope(trx, input.sourceClientId, context);
-        await this.assertClientInScope(trx, clientId, context);
+        await lockTenantBilling(trx, context.tenant);
+        const requestCache = new RequestLocalAuthorizationCache();
+        await this.authorizeClientWrite(trx, input.sourceClientId, context, 'delete', requestCache);
+        await this.authorizeClientWrite(trx, clientId, context, 'update', requestCache);
         return executeClientMerge(trx, context.tenant, context.userId ?? null, {
           sourceClientId: input.sourceClientId,
           targetClientId: clientId,
@@ -1565,6 +1575,7 @@ export class ClientService extends BaseService<IClient> {
   ): Promise<void> {
     const { knex } = await this.getKnex();
     await withTransaction(knex, async (trx) => {
+      await this.authorizeClientWrite(trx, clientId, context);
       await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
 
       const db = tenantDb(trx, context.tenant);
@@ -1671,6 +1682,7 @@ export class ClientService extends BaseService<IClient> {
         if (!allowed) {
           throw new ForbiddenError(`Permission denied: Cannot ${access} invoice copy recipients without billing:${access}`);
         }
+        if (access === 'update') await this.authorizeClientWrite(trx, clientId, context);
         if (billingProfileId) {
           await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
         } else {

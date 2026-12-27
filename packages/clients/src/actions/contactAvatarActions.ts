@@ -1,6 +1,7 @@
 'use server';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { revalidatePath } from 'next/cache';
@@ -32,28 +33,17 @@ export const uploadContactAvatar = withAuth(async (
     return { success: false, message: 'No avatar file provided' };
   }
 
-  const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    return await tenantDb(trx, tenant).table('contacts')
-      .where({ contact_name_id: contactId })
-      .first();
-  });
-  if (!contact) {
-    return { success: false, message: 'Contact not found' };
-  }
-
   try {
-    const uploadResult = await uploadEntityImage(
-      'contact',
-      contactId,
-      file,
-      currentUser.user_id,
-      tenant,
-      'contact_avatar',
-      true
-    );
-
-    if (!uploadResult.success) {
-      return { success: false, message: uploadResult.message || 'Failed to upload contact avatar' };
+    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user: currentUser, resourceType: 'contact', action: 'update', recordId: contactId,
+      });
+      return uploadEntityImage(
+        'contact', contactId, file, currentUser.user_id, tenant, 'contact_avatar', true, 'default', { transaction: trx },
+      );
+    });
+    if (!result.success) {
+      return { success: false, message: result.message };
     }
 
     revalidatePath(`/contacts/${contactId}`);
@@ -61,8 +51,9 @@ export const uploadContactAvatar = withAuth(async (
     revalidatePath('/contacts');
     revalidatePath('/client/profile');
 
-    return { success: true, imageUrl: uploadResult.imageUrl };
+    return { success: true, imageUrl: result.imageUrl };
   } catch (error) {
+    if (error instanceof RecordMutationNotFoundError) return { success: false, message: error.message };
     console.error('[contactAvatarActions] Failed to upload contact avatar:', error);
     return { success: false, message: 'Failed to upload contact avatar' };
   }
@@ -82,17 +73,16 @@ export const deleteContactAvatar = withAuth(async (
     return { success: false, message: 'You do not have permission to delete this contact\'s avatar' };
   }
 
-  const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    return await tenantDb(trx, tenant).table('contacts')
-      .where({ contact_name_id: contactId })
-      .first();
-  });
-  if (!contact) {
-    return { success: false, message: 'Contact not found' };
-  }
-
   try {
-    await deleteEntityImage('contact', contactId, currentUser.user_id, tenant);
+    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user: currentUser, resourceType: 'contact', action: 'update', recordId: contactId,
+      });
+      return deleteEntityImage('contact', contactId, currentUser.user_id, tenant, undefined, 'default', trx);
+    });
+    if (!result.success) {
+      return { success: false, message: result.message };
+    }
 
     revalidatePath(`/contacts/${contactId}`);
     revalidatePath(`/msp/contacts/${contactId}`);
@@ -101,6 +91,7 @@ export const deleteContactAvatar = withAuth(async (
 
     return { success: true };
   } catch (error) {
+    if (error instanceof RecordMutationNotFoundError) return { success: false, message: error.message };
     console.error('[contactAvatarActions] Failed to delete contact avatar:', error);
     return { success: false, message: 'Failed to delete contact avatar' };
   }

@@ -1,5 +1,8 @@
 'use server'
 
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -46,6 +49,9 @@ export type {
 } from '../lib/clientMergeEngine';
 
 function mergeActionErrorFrom(error: unknown): ClientMergeActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/clients:errors.client.notFound');
+  }
   if (error instanceof ClientMergeBlockedError) {
     const first = error.blockers[0];
     return actionError(
@@ -107,8 +113,17 @@ export const mergeClientIntoParent = withAuth(async (
   try {
     await assertCanMerge(user);
     const { knex } = await createTenantKnex();
-    const result = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      executeClientMerge(trx, tenant, user.user_id, input));
+    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
+      const requestCache = new RequestLocalAuthorizationCache();
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'delete', recordId: input.sourceClientId, requestCache,
+      });
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: input.targetClientId, requestCache,
+      });
+      return executeClientMerge(trx, tenant, user.user_id, input);
+    });
 
     // Published after the transaction commits: a subscriber that reacted to a
     // merge that then rolled back would be acting on a client that still exists.
@@ -178,8 +193,17 @@ export const applyClientMergeAccountingRemap = withAuth(async (
   try {
     await assertCanMerge(user);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) =>
-      applyExternalRemaps(trx, tenant, input.sourceClientId, input.targetClientId, input.choices));
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
+      const requestCache = new RequestLocalAuthorizationCache();
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: input.sourceClientId, requestCache,
+      });
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: input.targetClientId, requestCache,
+      });
+      return applyExternalRemaps(trx, tenant, input.sourceClientId, input.targetClientId, input.choices);
+    });
   } catch (error) {
     const expected = mergeActionErrorFrom(error);
     if (expected) return expected;

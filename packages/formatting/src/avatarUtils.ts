@@ -28,10 +28,11 @@ export async function getEntityImageUrl(
   entityType: EntityType,
   entityId: string,
   tenant: string,
-  logoVariant: EntityLogoVariant = 'default'
+  logoVariant: EntityLogoVariant = 'default',
+  transaction?: Knex.Transaction,
 ): Promise<string | null> {
   try {
-    const { knex } = await createTenantKnex(tenant);
+    const knex = transaction ?? (await createTenantKnex(tenant)).knex;
 
     // Wrap database queries in a transaction for consistency
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {

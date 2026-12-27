@@ -1,3 +1,5 @@
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
+import { authorizeRecordCreate } from '@alga-psa/authorization/recordCreateAuthorization';
 import { CLIENT_BILLING_WRITE_PERMISSION, billingColumnsPresent } from '@alga-psa/auth/lib/clientBillingProjection';
 import { ClientSeatArrangementError, assertClientPatchKeepsSeatArrangement } from '@alga-psa/core/config/deletion';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
@@ -255,9 +257,14 @@ async function updateClient(context: RecordsImportRowContext, existing: IClient,
 async function createClient(context: RecordsImportRowContext, row: Row, values: {
   country: Country; termId?: string; clientSince: string | null; currencyCode: string;
 }): Promise<IClient> {
-  const { trx, tenant } = context;
+  const { trx, tenant, user } = context;
+  const clientId = randomUUID();
+  if (!(await authorizeRecordCreate(trx, {
+    tenant, user, resourceType: 'client', record: { id: clientId, clientId },
+  })).allowed) refuseRow();
   // Imported clients get the same defaults as a hand-created one, website and url in step included.
   const saved = await createClientWithDefaults(trx, tenant, {
+    client_id: clientId,
     client_name: row.client_name,
     url: row.website || row.url || '',
     is_inactive: parseClientCsvBoolean(row.is_inactive),
@@ -317,6 +324,16 @@ export async function createClientRowImporter(knex: Knex, tenant: string): Promi
         };
       }
       if (!await access.can('client', existing ? 'update' : 'create')) refuseRow();
+      if (existing) {
+        try {
+          await authorizeRecordMutation(trx, {
+            tenant, user, resourceType: 'client', action: 'update', recordId: existing.client_id,
+          });
+        } catch (error) {
+          if (error instanceof RecordMutationNotFoundError) refuseRow();
+          throw error;
+        }
+      }
       if (writesBilling(row, Boolean(existing))
         && !await access.can(CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action)) {
         refuseRow();

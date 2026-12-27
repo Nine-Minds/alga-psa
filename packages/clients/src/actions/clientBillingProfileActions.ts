@@ -1,5 +1,8 @@
 'use server'
 
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { Knex } from 'knex';
 import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -55,6 +58,9 @@ export interface ClientBillingProfile {
 }
 
 function billingProfileActionErrorFrom(error: unknown): ClientBillingProfileActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/clients:errors.client.notFound');
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -182,6 +188,16 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   return true;
 });
 
+async function authorizeBillingProfileWrite(trx: Knex.Transaction, tenant: string, user: IUserWithRoles, profileId: string) {
+  await lockTenantBilling(trx, tenant);
+  const profile = await tenantDb(trx, tenant).table('client_billing_profiles')
+    .where({ billing_profile_id: profileId }).first('client_id');
+  if (!profile) throw new RecordMutationNotFoundError('client');
+  await authorizeRecordMutation(trx, {
+    tenant, user, resourceType: 'client', action: 'update', recordId: profile.client_id,
+  });
+}
+
 export const createClientBillingProfile = withAuth(async (
   user,
   { tenant },
@@ -196,6 +212,8 @@ export const createClientBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
+      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: input.clientId });
       // The first profile a client holds must be the default, or the database
       // guard rejects the commit.
       await ensureClientDefaultBillingProfile(trx, tenant, input.clientId);
@@ -238,6 +256,7 @@ export const renameClientBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeBillingProfileWrite(trx, tenant, user, input.billingProfileId);
       await tenantDb(trx, tenant)
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId })
@@ -273,6 +292,8 @@ export const setDefaultClientBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
+      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: input.clientId });
       const db = tenantDb(trx, tenant);
       const target = await db
         .table('client_billing_profiles')
@@ -318,6 +339,7 @@ export const archiveClientBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeBillingProfileWrite(trx, tenant, user, input.billingProfileId);
       const db = tenantDb(trx, tenant);
       const profile = await db
         .table('client_billing_profiles')
@@ -355,6 +377,7 @@ export const unarchiveClientBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeBillingProfileWrite(trx, tenant, user, input.billingProfileId);
       await tenantDb(trx, tenant)
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId })
@@ -382,6 +405,7 @@ export const deleteClientBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeBillingProfileWrite(trx, tenant, user, input.billingProfileId);
       const db = tenantDb(trx, tenant);
       const profile = await db
         .table('client_billing_profiles')
@@ -527,8 +551,13 @@ export const assignBillingProfile = withAuth(async (
       const spec = ASSIGNMENT_TABLES[input.target.kind];
       const keyValue = (input.target as unknown as Record<string, string>)[spec.keyField];
 
+      await lockTenantBilling(trx, tenant);
+      const ownerClientId = await ownerClientIdFor(trx, tenant, input.target, keyValue);
+      if (!ownerClientId) {
+        return actionError('That record or billing profile no longer exists.', 'msp/clients:errors.billingProfile.recordNotFound');
+      }
+      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: ownerClientId });
       if (input.billingProfileId) {
-        const ownerClientId = await ownerClientIdFor(trx, tenant, input.target, keyValue);
         const profile = await db
           .table('client_billing_profiles')
           .where({ billing_profile_id: input.billingProfileId })
@@ -721,6 +750,8 @@ export const updateClientBillingProfileSettings = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
+      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: input.clientId });
       const db = tenantDb(trx, tenant);
       const profile = await db
         .table('client_billing_profiles')

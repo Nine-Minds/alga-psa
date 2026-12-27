@@ -1,5 +1,8 @@
 'use server'
 
+import { randomUUID } from 'node:crypto';
+import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { removeInvoiceCopyRecipientsForClient } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
@@ -320,14 +323,9 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
         updated_at: new Date().toISOString()
       };
 
-      // First, get the current client data to properly merge properties
-      const currentClient = await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
-
-      if (!currentClient) {
-        throw new Error('Client not found');
-      }
+      const currentClient = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
 
       // Structural rules apply to what the caller is actually changing. Anything
       // that comes back identical to the stored value is grandfathered.
@@ -592,9 +590,13 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     // The shared seam owns the row insert and every default a client needs:
     // tenant currency, default billing profile, system-managed default contract
     // and default tax settings, all in this transaction.
-    const createdClient = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      createClientWithDefaults(trx, tenant, clientData as CreateClientWithDefaultsData)
-    );
+    const createdClient = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const clientId = randomUUID();
+      await assertRecordCreateAllowed(trx, {
+        tenant, user, resourceType: 'client', record: { id: clientId, clientId },
+      });
+      return createClientWithDefaults(trx, tenant, { ...clientData, client_id: clientId } as CreateClientWithDefaultsData);
+    });
 
     if (!createdClient) {
       throw new Error('Client insert completed without returning the created record.');
@@ -1214,44 +1216,6 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
   try {
     const { knex: db } = await createTenantKnex();
 
-    const client = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
-    });
-
-    if (!client) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'NOT_FOUND',
-        message: 'Client not found.',
-        dependencies: [],
-        alternatives: []
-      };
-    }
-
-    const isDefaultClient = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const tenantClient = await tenantScopedTable(trx, 'tenant_companies', tenant)
-        .where({
-          client_id: clientId,
-          is_default: true
-        })
-        .first();
-      return !!tenantClient;
-    });
-
-    if (isDefaultClient) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'IS_DEFAULT',
-        message: 'Cannot delete the default client. Please set another client as default in General settings first.',
-        dependencies: [],
-        alternatives: []
-      };
-    }
-
     const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await deleteEntityTags(trx, clientId, 'client');
 
@@ -1383,11 +1347,27 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         throw new Error('Client record not found or could not be deleted');
       }
     };
-    const result = await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Billing writers lock billing, then reference the client. Deletion locks
-      // the client row, so it must take the billing lock first or they deadlock.
+    const { result, client } = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // Billing writers lock billing before referencing the client.
       await lockTenantBilling(trx, tenant);
-      return deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
+      const client = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'delete', recordId: clientId,
+      });
+      const isDefaultClient = await tenantScopedTable(trx, 'tenant_companies', tenant)
+        .where({ client_id: clientId, is_default: true })
+        .first();
+      if (isDefaultClient) {
+        const result: DeletionValidationResult & { deleted?: boolean } = {
+          canDelete: false,
+          code: 'IS_DEFAULT',
+          message: 'Cannot delete the default client. Please set another client as default in General settings first.',
+          dependencies: [],
+          alternatives: [],
+        };
+        return { result, client };
+      }
+      const result = await deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
+      return { result, client };
     });
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {
@@ -1425,8 +1405,10 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
     return {
       success: false,
       canDelete: false,
-      code: 'VALIDATION_FAILED',
-      message: await clientActionMessageFrom(error, 'Failed to delete client'),
+      code: error instanceof RecordMutationNotFoundError ? 'NOT_FOUND' : 'VALIDATION_FAILED',
+      message: error instanceof RecordMutationNotFoundError
+        ? 'Client not found.'
+        : await clientActionMessageFrom(error, 'Failed to delete client'),
       dependencies: [],
       alternatives: []
     };
@@ -1710,6 +1692,8 @@ const revalidateClientLogoPaths = (clientId: string) => {
   revalidatePath('/'); // Main dashboard that might show client info
 };
 
+class ClientImageError extends Error {}
+
 export const uploadClientLogo = withAuth(async (
   user,
   { tenant },
@@ -1733,29 +1717,35 @@ export const uploadClientLogo = withAuth(async (
   }
 
   try {
-    // A wordmark arrives with the square zone to show in avatars; the full
-    // image is kept as the 'wide' variant for the client page and invoices.
-    const result = await uploadEntityImage(
-      'client',
-      clientId,
-      file,
-      user.user_id,
-      tenant,
-      undefined,
-      true,
-      'default',
-      { crop: crop ?? undefined, sourceVariant: 'wide' }
-    );
+    const { knex } = await createTenantKnex();
+    const result = await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      // A wordmark arrives with the square zone to show in avatars; the full
+      // image is kept as the 'wide' variant for the client page and invoices.
+      const result = await uploadEntityImage(
+        'client',
+        clientId,
+        file,
+        user.user_id,
+        tenant,
+        undefined,
+        true,
+        'default',
+        { crop: crop ?? undefined, sourceVariant: 'wide', transaction: trx }
+      );
 
-    if (!result.success) {
-      return { success: false, message: result.message };
-    }
+      if (!result.success) throw new ClientImageError(result.message);
+      return result;
+    });
 
     revalidateClientLogoPaths(clientId);
 
     console.log(`[uploadClientLogo] Upload process finished successfully for client ${clientId}. Returning URL: ${result.imageUrl}`);
     return { success: true, imageUrl: result.imageUrl, wideImageUrl: result.sourceImageUrl ?? null };
   } catch (error) {
+    if (error instanceof ClientImageError) return { success: false, message: error.message };
     console.error('[uploadClientLogo] Error during upload process:', error);
     const message = await clientActionMessageFrom(error, 'Failed to upload client logo');
     return { success: false, message };
@@ -1787,19 +1777,26 @@ export const recropClientLogo = withAuth(async (
   }
 
   try {
-    const result = await recropEntityLogo('client', clientId, user.user_id, tenant, {
-      sourceVariant: 'wide',
-      targetVariant: 'default',
-      crop: validCrop,
-    });
+    const { knex } = await createTenantKnex();
+    const result = await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      const result = await recropEntityLogo('client', clientId, user.user_id, tenant, {
+        sourceVariant: 'wide',
+        targetVariant: 'default',
+        crop: validCrop,
+        transaction: trx,
+      });
 
-    if (!result.success) {
-      return { success: false, message: result.message };
-    }
+      if (!result.success) throw new ClientImageError(result.message);
+      return result;
+    });
 
     revalidateClientLogoPaths(clientId);
     return { success: true, imageUrl: result.imageUrl };
   } catch (error) {
+    if (error instanceof ClientImageError) return { success: false, message: error.message };
     console.error('[recropClientLogo] Error during recrop:', error);
     const message = await clientActionMessageFrom(error, 'Failed to update client logo');
     return { success: false, message };
@@ -1816,25 +1813,24 @@ export const deleteClientLogo = withAuth(async (
   }
 
   try {
-    console.log(`[deleteClientLogo] Starting deletion process for client ${clientId}, tenant: ${tenant}`);
-    // The mark and the wordmark it was cut from go together.
-    const result = await deleteEntityImage('client', clientId, user.user_id, tenant);
-    console.log(`[deleteClientLogo] deleteEntityImage result:`, result);
-
-    if (!result.success) {
-      return { success: false, message: result.message };
-    }
-
-    const wideResult = await deleteEntityImage('client', clientId, user.user_id, tenant, undefined, 'wide');
-    if (!wideResult.success) {
-      return { success: false, message: wideResult.message };
-    }
+    const { knex } = await createTenantKnex();
+    await withTransaction(knex, async (trx) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      // The mark and the wordmark it was cut from go together.
+      for (const variant of ['default', 'wide'] as const) {
+        const result = await deleteEntityImage('client', clientId, user.user_id, tenant, undefined, variant, trx);
+        if (!result.success) throw new ClientImageError(result.message);
+      }
+    });
 
     revalidateClientLogoPaths(clientId);
 
     console.log(`[deleteClientLogo] Deletion process finished successfully for client ${clientId}.`);
     return { success: true };
   } catch (error) {
+    if (error instanceof ClientImageError) return { success: false, message: error.message };
     console.error('Error deleting client logo:', error);
     const message = await clientActionMessageFrom(error, 'Failed to delete client logo');
     return { success: false, message };
@@ -1857,6 +1853,9 @@ export const deactivateClientContacts = withAuth(async (
 
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
       const db = tenantDb(trx, tenant);
 
       // Get all active contact IDs for this client
@@ -1921,6 +1920,9 @@ export const markClientInactiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
       const db = tenantDb(trx, tenant);
       let contactsDeactivated = 0;
       let deactivatedContactIds: string[] = [];
@@ -2023,6 +2025,9 @@ export const markClientActiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
       const db = tenantDb(trx, tenant);
       let contactsReactivated = 0;
 
@@ -2111,6 +2116,9 @@ export const reactivateClientContacts = withAuth(async (
 
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
       const db = tenantDb(trx, tenant);
 
       // Get all inactive contact IDs for this client

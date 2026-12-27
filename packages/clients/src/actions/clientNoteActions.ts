@@ -7,6 +7,7 @@
  * Uses the document system with a 1:1 relationship (companies.notes_document_id).
  */
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -185,67 +186,63 @@ export const saveClientNote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    // Get the client
-    const client = await tenantDb(knex, tenant).table('clients')
-      .where({ client_id: clientId })
-      .select('client_id', 'client_name', 'notes_document_id')
-      .first();
-
-    if (!client) {
-      throw new Error('Client not found');
-    }
-
-    if (client.notes_document_id) {
-      // Update existing document
-      const updateResult = await updateBlockContent(client.notes_document_id, {
-        block_data: blockData,
-        user_id: user.user_id,
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const client = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
       });
-      if (isActionPermissionError(updateResult) || isActionMessageError(updateResult)) return updateResult as ClientNoteActionError;
 
-      await publishNoteDocumentUpdated(tenant, client.notes_document_id, user.user_id);
+      if (client.notes_document_id) {
+        // Update existing document
+        const updateResult = await updateBlockContent(client.notes_document_id, {
+          block_data: blockData,
+          user_id: user.user_id,
+        });
+        if (isActionPermissionError(updateResult) || isActionMessageError(updateResult)) return updateResult as ClientNoteActionError;
 
-      return { document_id: client.notes_document_id };
-    } else {
-      // Create new document and link to client
-      const createResult = await createBlockDocument({
-        document_name: `${client.client_name} Notes`,
-        user_id: user.user_id,
-        block_data: blockData,
-        entityId: clientId,
-        entityType: 'client',
-      });
-      if (isActionPermissionError(createResult) || isActionMessageError(createResult)) return createResult as ClientNoteActionError;
-      const { document_id } = createResult;
+        await publishNoteDocumentUpdated(tenant, client.notes_document_id, user.user_id);
 
-      // Update client with notes_document_id
-      await tenantDb(knex, tenant).table('clients')
-        .where({ client_id: clientId })
-        .update({
-          notes_document_id: document_id,
-          updated_at: knex.fn.now(),
+        return { document_id: client.notes_document_id };
+      } else {
+        // Create new document and link to client
+        const createResult = await createBlockDocument({
+          document_name: `${client.client_name} Notes`,
+          user_id: user.user_id,
+          block_data: blockData,
+          entityId: clientId,
+          entityType: 'client',
+        });
+        if (isActionPermissionError(createResult) || isActionMessageError(createResult)) return createResult as ClientNoteActionError;
+        const { document_id } = createResult;
+
+        // Update client with notes_document_id
+        await tenantDb(trx, tenant).table('clients')
+          .where({ client_id: clientId })
+          .update({
+            notes_document_id: document_id,
+            updated_at: trx.fn.now(),
+          });
+
+        const occurredAt = new Date().toISOString();
+        await publishWorkflowEvent({
+          eventType: 'NOTE_CREATED',
+          payload: buildNoteCreatedPayload({
+            noteId: document_id,
+            entityType: 'client',
+            entityId: clientId,
+            createdByUserId: user.user_id,
+            createdAt: occurredAt,
+            visibility: 'internal',
+            bodyPreview: blockData,
+          }),
+          ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
+          idempotencyKey: `note_created:client:${clientId}:${document_id}`,
         });
 
-      const occurredAt = new Date().toISOString();
-      await publishWorkflowEvent({
-        eventType: 'NOTE_CREATED',
-        payload: buildNoteCreatedPayload({
-          noteId: document_id,
-          entityType: 'client',
-          entityId: clientId,
-          createdByUserId: user.user_id,
-          createdAt: occurredAt,
-          visibility: 'internal',
-          bodyPreview: blockData,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
-        idempotencyKey: `note_created:client:${clientId}:${document_id}`,
-      });
+        await publishNoteDocumentUpdated(tenant, document_id, user.user_id);
 
-      await publishNoteDocumentUpdated(tenant, document_id, user.user_id);
-
-      return { document_id };
-    }
+        return { document_id };
+      }
+    });
   } catch (error) {
     console.error('Error saving client note:', error);
     const expected = clientNoteActionErrorFrom(error);
@@ -275,17 +272,12 @@ export const deleteClientNote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    // Get the client
-    const client = await tenantDb(knex, tenant).table('clients')
-      .where({ client_id: clientId })
-      .select('notes_document_id')
-      .first();
-
-    if (!client || !client.notes_document_id) {
-      return; // No notes to delete
-    }
-
     await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const client = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
+      if (!client.notes_document_id) return;
+
       // Unlink the document from the client
       await tenantDb(trx, tenant).table('clients')
         .where({ client_id: clientId })

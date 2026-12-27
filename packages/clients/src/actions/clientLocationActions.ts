@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { IClientLocation } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
@@ -81,7 +82,7 @@ function clientLocationActionErrorFrom(error: unknown): ClientLocationActionErro
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
     }
-    if (error.message === 'Active location not found' || error.message === 'Location not found') {
+    if (error instanceof RecordMutationNotFoundError || error.message === 'Active location not found' || error.message === 'Location not found') {
       return actionError('Location not found or is no longer active.', 'msp/clients:errors.location.notFound');
     }
     if (error.message === 'Cannot unset default: no other active location available') {
@@ -303,6 +304,9 @@ export const createClientLocation = withAuth(async (
         'Permission denied: Cannot update client locations',
         trx
       );
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
 
       return createLocation(trx, tenant, clientId, validatedLocationData, { actorUserId: user.user_id });
     });
@@ -354,6 +358,9 @@ export const updateClientLocation = withAuth(async (
         'Permission denied: Cannot update client locations',
         trx
       );
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: existingLocation.client_id,
+      });
 
       const structural = applyLocationStructuralSchema(
         locationData,
@@ -415,6 +422,9 @@ export const deleteClientLocation = withAuth(async (user, { tenant }, locationId
         'Permission denied: Cannot update client locations',
         trx
       );
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: location.client_id,
+      });
 
       await deleteLocation(trx, tenant, location.client_id, locationId, { actorUserId: user.user_id });
 
@@ -463,6 +473,9 @@ export const setDefaultClientLocation = withAuth(async (user, { tenant }, locati
         'Permission denied: Cannot update client locations',
         trx
       );
+      await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: location.client_id,
+      });
 
       await updateLocation(trx, tenant, location.client_id, locationId, { is_default: true }, { actorUserId: user.user_id });
 

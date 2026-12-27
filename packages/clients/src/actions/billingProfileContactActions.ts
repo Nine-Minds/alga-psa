@@ -1,5 +1,6 @@
 'use server'
 
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -54,6 +55,9 @@ export interface BillingProfileContactInput {
 }
 
 function profileContactErrorFrom(error: unknown): BillingProfileContactActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/clients:errors.client.notFound');
+  }
   if (error instanceof Error && error.message.includes('Permission denied')) {
     return permissionError(error.message);
   }
@@ -155,6 +159,8 @@ export const setBillingProfileContacts = withAuth(async (
       if (!clientId) {
         return actionError('That billing profile no longer exists.', 'msp/clients:errors.billingProfile.notFound');
       }
+
+      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: clientId });
 
       const db = tenantDb(trx, tenant);
       const requested = [...new Map(input.contacts.map((entry) => [entry.contactNameId, entry])).values()];

@@ -1,5 +1,6 @@
 'use server'
 
+import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { CLIENT_BILLING_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
@@ -48,6 +49,9 @@ const ERROR_KEYS: Record<InvoiceCopyRecipientError['code'], string> = {
 };
 
 function copyRecipientErrorFrom(error: unknown): InvoiceCopyRecipientActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/clients:errors.client.notFound');
+  }
   if (error instanceof InvoiceCopyRecipientError) {
     return actionError(error.message, ERROR_KEYS[error.code], error.params);
   }
@@ -117,15 +121,16 @@ export const saveInvoiceCopyRecipients = withAuth(async (
   try {
     await assertMspPermission(user, 'client', 'update', 'Permission denied: Cannot manage invoice copy recipients');
     const { knex } = await createTenantKnex();
-    await assertClientInScope(knex, tenant, user as IUserWithRoles, input.clientId);
-    return await withTransaction(knex, (trx: Knex.Transaction) =>
-      replaceInvoiceCopyRecipients(trx, tenant, {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: input.clientId });
+      return replaceInvoiceCopyRecipients(trx, tenant, {
         clientId: input.clientId,
         billingProfileId: input.billingProfileId,
         rows: input.recipients,
         noCopies: input.noCopies,
         actorUserId: user.user_id,
-      }));
+      });
+    });
   } catch (error) {
     const expected = copyRecipientErrorFrom(error);
     if (expected) return expected;
