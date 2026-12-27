@@ -24,13 +24,13 @@ A contact with "client" boards and "contact" boards has the effective scope `con
 ## Migrations
 
 1. `20261224090000` creates the table and copies every assignment whose group belongs to the contact's client. Other assignments granted nothing and are logged, not copied.
-2. `20261224090100` drops the column. It refuses while a valid assignment has no membership, and its check runs under the table lock.
+2. `20261224090100` drops the column's foreign key, so a group can be deleted. The column itself stays.
 
-There is no transition period: readers and writers use the memberships from this release on. Rolling back the second migration restores the column and fills it only for contacts in exactly one group.
+Readers and writers use the memberships from this release on. The column is removed by a later release, once no running release selects it (the upgrade-order CI gate enforces this). That removal must not copy the column into memberships again. Rolling back the second migration refills the column, only for contacts in exactly one group.
 
 ### Release window
 
-Between the migrations and the rollout of the new pods, old pods still read the dropped column, so their contact and portal pages that touch it fail until they are replaced. If the second migration stops, for example on its lock timeout, old pods can write new assignments in the meantime. Its next run then refuses and names the tenant. Running the `INSERT ... SELECT` of the first migration for that tenant clears it.
+Old pods keep working against the new schema, but they read and write the column, not the memberships. A group change made in new pods is not visible to old ones, and an assignment made in old pods after the first migration is not copied.
 
 ## REST API
 
