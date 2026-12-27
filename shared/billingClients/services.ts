@@ -230,28 +230,29 @@ export async function deleteServiceWithValidation(
       .table<Pick<IService, 'item_kind' | 'service_id'>>('service_catalog')
       .where({ service_id: serviceId })
       .forUpdate()
-      .first('item_kind');
+      .first('service_id', 'item_kind');
 
     if (!existing || (requiredKind && existing.item_kind !== requiredKind)) {
       return { canDelete: false, code: 'NOT_FOUND', dependencies: [], alternatives: [] };
     }
 
-    const result = await deleteEntityWithValidation('service', serviceId, outer, tenant, async (trx) => {
+    const canonicalId = existing.service_id;
+    const result = await deleteEntityWithValidation('service', canonicalId, outer, tenant, async (trx) => {
       const db = tenantDb(trx, tenant);
       await applySystemTaskPatch(
         trx, tenant, actorUserId ? { userId: actorUserId } : null,
-        { serviceId }, { service_id: null }
+        { serviceId: canonicalId }, { service_id: null }
       );
       for (const table of ['invoice_charge_details', 'project_template_tasks', 'project_phases', 'projects']) {
-        await db.table(table).where({ service_id: serviceId }).update({ service_id: null });
+        await db.table(table).where({ service_id: canonicalId }).update({ service_id: null });
       }
       await db.table('service_request_definitions')
-        .where({ linked_service_id: serviceId })
+        .where({ linked_service_id: canonicalId })
         .update({ linked_service_id: null, linked_service_name_snapshot: null });
 
       // Service prices and rate tiers cascade through their catalog foreign keys.
-      await db.table('service_catalog').where({ service_id: serviceId }).del();
-      await detachProductDocuments(trx, tenant, serviceId);
+      await db.table('service_catalog').where({ service_id: canonicalId }).del();
+      await detachProductDocuments(trx, tenant, canonicalId);
     });
 
     return { ...result, itemKind: existing.item_kind };

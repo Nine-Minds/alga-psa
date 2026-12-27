@@ -266,7 +266,7 @@ describe('entity deletion external mapping cleanup', () => {
     });
   });
 
-  it.each(['service', 'product'] as const)('T005 returns 204 and 409 through the %s DELETE route', async (kind) => {
+  it.each(['service', 'product'] as const)('T005 cleans mappings for an uppercase UUID and reports blockers through the %s DELETE route', async (kind) => {
     const controller = ApiBaseController.prototype as unknown as {
       authenticate: (request: NextRequest) => Promise<AuthenticatedApiRequest>;
       checkPermission: () => Promise<void>;
@@ -284,7 +284,8 @@ describe('entity deletion external mapping cleanup', () => {
       : deleteServiceRoute(request(id));
     const unused = await seedItem(kind);
     const unusedMapping = await seedMapping(unused);
-    expect((await remove(unused)).status).toBe(204);
+    expect((await remove(unused.toUpperCase())).status).toBe(204);
+    expect(await item(unused)).toBeUndefined();
     expect(await mapping(unusedMapping)).toBeUndefined();
 
     const linked = await seedItem(kind);
@@ -309,7 +310,7 @@ describe('entity deletion external mapping cleanup', () => {
     expect(await mapping(linkedMapping)).toBeDefined();
   });
 
-  it('T006 removes client and asset mappings through their deletion entry points', async () => {
+  it('T006 removes canonical client and asset mappings for equivalent UUID spellings', async () => {
     const clientId = await seedClient();
     const assetId = randomUUID();
     await state.trx('assets').insert({
@@ -318,9 +319,9 @@ describe('entity deletion external mapping cleanup', () => {
     const clientMapping = await seedMapping(clientId, { type: 'client' });
     const assetMapping = await seedMapping(assetId, { type: 'asset', integration: 'rmm:fixture', tombstone: true });
 
-    expect(await deleteAssetRecord(state.trx, state.tenant, state.user.user_id, assetId, { suppressRevalidate: true })).toMatchObject({ deleted: true });
+    expect(await deleteAssetRecord(state.trx, state.tenant, state.user.user_id, assetId.toUpperCase(), { suppressRevalidate: true })).toMatchObject({ deleted: true });
     expect(await mapping(assetMapping)).toBeUndefined();
-    expect(await deleteClient(clientId)).toMatchObject({ deleted: true });
+    expect(await deleteClient(clientId.replaceAll('-', '').toUpperCase())).toMatchObject({ deleted: true });
     expect(await mapping(clientMapping)).toBeUndefined();
   });
 

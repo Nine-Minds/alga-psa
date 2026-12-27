@@ -25,8 +25,10 @@ const fakeTrx = (table: string) => ({
       delete: () => deleteMembership(key),
     };
     if (table === 'tenant_external_entity_mappings') return {
-      whereIn: (column: string, types: readonly string[]) => ({
-        del: () => deleteMappings(key, column, types),
+      whereRaw: (predicate: string, bindings: string[]) => ({
+        whereIn: (column: string, types: readonly string[]) => ({
+          del: () => deleteMappings(key, predicate, bindings, column, types),
+        }),
       }),
     };
     throw new Error(`Unexpected table ${table}`);
@@ -70,7 +72,7 @@ describe('deleteEntityWithValidation', () => {
     expect(deleteMembership).toHaveBeenCalledBefore(performDelete);
     expect(performDelete).toHaveBeenCalledWith(fakeTrx, 'tenant-1');
     expect(deleteMappings).toHaveBeenCalledWith(
-      { tenant: 'tenant-1', alga_entity_id: 'client-1' }, 'alga_entity_type', ['client']
+      { tenant: 'tenant-1' }, 'alga_entity_id = ?::uuid::text', ['client-1'], 'alga_entity_type', ['client']
     );
     expect(performDelete).toHaveBeenCalledBefore(deleteMappings);
   });

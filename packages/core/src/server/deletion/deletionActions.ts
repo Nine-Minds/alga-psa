@@ -41,7 +41,9 @@ export async function deleteEntityWithValidation(
 
     if (config.ownedExternalMappingTypes?.length) {
       await trx('tenant_external_entity_mappings')
-        .where({ tenant, alga_entity_id: entityId })
+        .where({ tenant })
+        // Cast the input only. Stored IDs are text and unrelated rows can contain legacy values.
+        .whereRaw('alga_entity_id = ?::uuid::text', [entityId])
         .whereIn('alga_entity_type', config.ownedExternalMappingTypes)
         .del();
     }
