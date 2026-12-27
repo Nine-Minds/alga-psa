@@ -17,6 +17,8 @@ import {
   cippIpBlockedMessage,
   cippListTenantsForbiddenMessage,
   cippRoleBlockedMessage,
+  cippUnreachableMessage,
+  classifyCippTransportError,
   looksLikeHtml,
 } from './cippFailureMessages';
 import { normalizeEntraSyncUser } from '../../sync/types';
@@ -462,23 +464,21 @@ export class CippProviderAdapter implements EntraProviderAdapter {
               'credential-rejected',
               isApiClient
                 ? cippApiClientRejectedMessage()
-                : 'CIPP rejected the stored API credential. Rotate it from the Connection tab to resume syncing.',
+                : 'CIPP rejected the stored API credential. Reconnect CIPP in the Entra integration with a valid credential.',
               isApiClient ? 'token-rejected' : undefined
             );
           }
-          // A timeout is not a refusal: CIPP is up and still working, and the
-          // remedy is to try again rather than to go looking at the connection.
-          if (isTimeoutError(error)) {
-            throw new EntraOperatorError(
-              'timeout',
-              `CIPP did not answer within ${Math.round(CIPP_REQUEST_TIMEOUT_MS / 1000)} seconds. It may still be gathering the directory — try again in a moment.`
-            );
-          }
-          if (isProviderNetworkError(error)) {
-            throw new EntraOperatorError(
-              'unreachable',
-              'CIPP could not be reached. Check the configured API URL and outbound connectivity, then retry.'
-            );
+          if (!error.response) {
+            const causeCode = (error.cause as { code?: string } | undefined)?.code;
+            const outerCause = classifyCippTransportError(error.code);
+            const cause = outerCause === 'network' ? classifyCippTransportError(causeCode) : outerCause;
+            if (cause !== 'network' || isProviderNetworkError(error) || isProviderNetworkError({ code: causeCode })) {
+              throw new EntraOperatorError(
+                cause === 'timeout' ? 'timeout' : 'unreachable',
+                cippUnreachableMessage(null, cause),
+                cause
+              );
+            }
           }
         }
 

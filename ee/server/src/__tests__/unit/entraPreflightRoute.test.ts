@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EntraDirectorySnapshot } from '@ee/lib/integrations/entra/snapshot/types';
 import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
 
+vi.mock('@ee/lib/integrations/entra/providers/cipp/cippSecretStore', () => ({
+  getEntraCippCredentials: vi.fn(),
+}));
+
 vi.mock('@ee/lib/integrations/entra/auth/refreshDirectToken', () => ({
   refreshEntraDirectToken: vi.fn(async () => ({
     accessToken: 'test-token',
@@ -201,6 +205,82 @@ describe('POST /api/integrations/entra/sync/preflight (S15 preview contract)', (
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  describe('CIPP preview failures', () => {
+    const baseUrl = 'https://cipp.example.test';
+
+    beforeEach(async () => {
+      const { CippProviderAdapter } = await import('@ee/lib/integrations/entra/providers/cipp/cippProviderAdapter');
+      const { getEntraCippCredentials } = await import('@ee/lib/integrations/entra/providers/cipp/cippSecretStore');
+      vi.mocked(getEntraCippCredentials).mockResolvedValue({
+        authType: 'legacy_api_token',
+        baseUrl,
+        apiToken: 'stored-api-key',
+      });
+      getActiveEntraPartnerConnectionMock.mockResolvedValue({ connection_type: 'cipp' });
+      getEntraProviderAdapterMock.mockReturnValue(new CippProviderAdapter());
+    });
+
+    async function previewError(): Promise<string> {
+      const { POST } = await import('@ee/app/api/integrations/entra/sync/preflight/route');
+      const response = await POST(new Request('http://localhost/api/integrations/entra/sync/preflight', {
+        method: 'POST',
+        body: JSON.stringify({ managedTenantId: 'managed-1' }),
+      }));
+      expect(response.status).toBe(502);
+      expect(insertMock).not.toHaveBeenCalled();
+      return (await response.json()).error;
+    }
+
+    it('gives a first-time operator a remedy when CIPP rejects the legacy API credential', async () => {
+      vi.spyOn(axios, 'get').mockRejectedValue(new AxiosError(
+        'provider-only detail', 'ERR_BAD_REQUEST', undefined, undefined,
+        { status: 403 } as AxiosResponse
+      ));
+
+      expect(await previewError()).toBe(
+        'CIPP rejected the stored API credential. Reconnect CIPP in the Entra integration with a valid credential.'
+      );
+    });
+
+    it('gives an API client role remedy when CIPP rejects a freshly minted token twice', async () => {
+      const { getEntraCippCredentials } = await import('@ee/lib/integrations/entra/providers/cipp/cippSecretStore');
+      vi.mocked(getEntraCippCredentials).mockResolvedValue({
+        authType: 'api_client',
+        baseUrl,
+        clientId: 'client-1',
+        clientSecret: 'stored-client-secret',
+        directoryId: 'directory-1',
+      });
+      const mint = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+        Response.json({ access_token: 'cipp-bearer-token', expires_in: 3600 })
+      );
+      vi.spyOn(axios, 'get').mockRejectedValue(new AxiosError(
+        'provider-only detail', 'ERR_BAD_REQUEST', undefined, undefined,
+        { status: 401 } as AxiosResponse
+      ));
+
+      expect(await previewError()).toBe(
+        'CIPP rejected a freshly issued access token for this API client. In CIPP > Integrations > CIPP-API, confirm the client is enabled and its Role allows API access, then reconnect CIPP in the Entra integration.'
+      );
+      expect(mint).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['CERT_HAS_EXPIRED', undefined, 'the TLS certificate was not accepted'],
+      ['ERR_NETWORK', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'the TLS certificate was not accepted'],
+      ['EAI_NONAME', undefined, 'the host name does not resolve (DNS)'],
+      ['ESOCKETTIMEDOUT', undefined, 'the request timed out'],
+    ])('explains CIPP transport failure %s (cause %s) without exposing provider details', async (code, cause, expected) => {
+      const failure = new AxiosError('provider-only detail with stored-api-key', code);
+      if (cause) failure.cause = Object.assign(new Error('private network detail'), { code: cause });
+      vi.spyOn(axios, 'get').mockRejectedValue(failure);
+
+      const message = await previewError();
+      expect(message).toContain(expected);
+      expect(message).not.toMatch(/provider-only detail|stored-api-key|private network detail/);
+    });
+  });
 
   it('T005 surfaces a Graph 403 through the real adapter, service and route', async () => {
     const { DirectProviderAdapter } = await import('@ee/lib/integrations/entra/providers/direct/directProviderAdapter');

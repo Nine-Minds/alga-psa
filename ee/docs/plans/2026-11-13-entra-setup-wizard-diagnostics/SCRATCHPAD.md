@@ -93,3 +93,18 @@ switched for these checks.
 
 `git diff --check`, `git diff --cached --check`, and the separate `nm-store`
 documentation diff check passed.
+
+## CIPP review follow-up
+
+- API client and legacy credential rejections direct operators to reconnect CIPP
+  in the Entra integration. The API client message retains the enabled-client
+  and role checks.
+- CIPP preview reuses the connection probe's transport classifier for errors
+  without an HTTP response. It checks the Axios code and wrapped cause for
+  TLS, certificate, DNS, refused connection, and socket-timeout errors.
+- The focused diagnostics suite passed 52 tests. The CIPP and directory snapshot
+  regressions passed 154 tests with
+  `../../node_modules/.bin/vitest run --config vitest.unit.config.ts cipp entraCipp entraValidateCipp entraDirectorySnapshotCollector`.
+  The preflight route tests exercise both credential types and direct and
+  wrapped certificate errors, DNS failure, and socket timeout.
+- The EE typecheck, EE import counterpart guard, and staged diff check passed.
