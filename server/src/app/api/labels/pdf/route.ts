@@ -73,6 +73,7 @@ const deps: PrintLabelsDeps = {
     const locale = await getServerLocale();
     const { t } = await getServerTranslation(locale, 'documents');
     return renderLabelBatchPdf(tenant, items, layout, {
+      principal: user,
       locale,
       missingImageText: (name) =>
         name

@@ -52,6 +52,7 @@ const renderManifest = withAuth(async (user, { tenant }, containerId: string, ba
   if (!viewModel) return null;
   const { pdf } = await renderRegisteredDocumentPdf(tenant, 'staging-manifest', viewModel as unknown as Record<string, unknown>, {
     locale,
+    principal: user,
     title: `Manifest ${viewModel.box.identifier}`,
   });
   return { pdf, identifier: viewModel.box.identifier };

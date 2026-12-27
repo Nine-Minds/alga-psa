@@ -45,8 +45,7 @@ import {
 } from '../lib/quoteAcceptance';
 import { PDF_FONT_FACE_CSS } from '../lib/pdf-fonts';
 import { resolvePdfPrintOptionsFromAst } from '../lib/invoice-template-ast/printSettings';
-import { renderEvaluatedTemplateAst } from '../lib/invoice-template-ast/react-renderer';
-import { renderTemplateAstHtmlDocument } from '../lib/invoice-template-ast/server-render';
+import { renderTemplateAstHtmlDocument, renderTemplateWithAssets } from '../lib/invoice-template-ast/server-render';
 import {
   autoSelectStandardInvoiceTemplateCode,
   getStandardTemplateAstByCode,
@@ -278,6 +277,7 @@ const SALES_ORDER_DOCUMENT_PREFIX: Record<SalesOrderDocumentKind, string> = {
 };
 
 export interface QuotePDFOptions {
+  userId?: string;
   quoteId: string;
   templateCode?: string;
   templateAst?: TemplateAst;
@@ -286,6 +286,7 @@ export interface QuotePDFOptions {
 }
 
 export interface SalesOrderPDFOptions {
+  userId?: string;
   salesOrderId: string;
   /** Which Sales Order document to render — confirmation (default), packing slip, or pick list. */
   documentType?: SalesOrderDocumentKind;
@@ -351,13 +352,13 @@ export class PDFGenerationService {
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.quoteId) {
-      const result = await this.getQuoteHtml({ quoteId: options.quoteId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
+      const result = await this.getQuoteHtml({ quoteId: options.quoteId, userId: options.userId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.salesOrderId) {
-      const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
+      const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, userId: options.userId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
@@ -1013,11 +1014,11 @@ export class PDFGenerationService {
         invoiceViewModel as unknown as Record<string, unknown>,
         { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
       );
-      const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+      const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
         locale: localized.locale,
         dateFormat,
         t: localized.t,
-      });
+      }, { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' });
 
       let html = rendered.html;
       if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
@@ -1086,11 +1087,11 @@ export class PDFGenerationService {
       );
       const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
       const dateFormat = await this.resolveRenderCountry({ quoteId: options.quoteId });
-      const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+      const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
         locale: localized.locale,
         dateFormat,
         t: localized.t,
-      });
+      }, { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' });
       return { html: rendered.html, css: rendered.css, templateAst };
     });
   }
@@ -1304,7 +1305,7 @@ export class PDFGenerationService {
 
       let htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: 'Invoice',
-        knex,
+        assets: { knex, tenant: this.tenant, principal: breakdownOptions?.userId ? { userId: breakdownOptions.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1431,7 +1432,7 @@ export class PDFGenerationService {
 
       const renderedHtml = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
-        knex,
+        assets: { knex, tenant: this.tenant, principal: options.userId && !options.acceptance ? { userId: options.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1498,7 +1499,7 @@ export class PDFGenerationService {
 
       const htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Sales Order ${viewModel.so_number ?? ''}`.trim(),
-        knex,
+        assets: { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' },
         locale,
         dateFormat,
       });

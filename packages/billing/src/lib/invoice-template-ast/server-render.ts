@@ -1,11 +1,17 @@
 import type { Knex } from 'knex';
 import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
-import type { TemplateAst } from '@alga-psa/types';
+import type { IUser, TemplateAst } from '@alga-psa/types';
 import type { TemplateEvaluationResult } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { localizeTemplateAstForLocale } from './i18nLabels';
-import { tenantDb } from '@alga-psa/db';
-import logger from '@alga-psa/core/logger';
+import { tenantDb, withTransaction } from '@alga-psa/db';
+import { addAbortSignal } from 'node:stream';
+import {
+  fetchPublicRenderImage,
+  MAX_RENDER_IMAGE_BYTES,
+  withRenderAssetResolver,
+  type RenderAssetFetch,
+} from '@alga-psa/core/rendering/isolatedRendering';
 import {
   DOCUMENT_PRINT_GEOMETRY_CSS,
   resolveCustomPageCssFromAst,
@@ -14,7 +20,7 @@ import {
 } from './printSettings';
 import { buildPreviewSheetCss, wrapInPreviewSheet } from './previewSheet';
 import { PDF_FONT_FACE_CSS } from '../pdf-fonts';
-import { StorageProviderFactory, FileStoreModel } from '@alga-psa/storage';
+import { StorageProviderFactory } from '@alga-psa/storage';
 import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { FileStore } from '@alga-psa/storage';
 
@@ -30,13 +36,7 @@ export interface TemplateHtmlDocumentOptions {
   title?: string;
   additionalCss?: string;
   bodyClassName?: string;
-  /**
-   * When provided, `/api/documents/view/{fileId}` URLs in the rendered HTML
-   * are replaced with inline base64 data URIs.  This is required for Puppeteer
-   * PDF rendering because Puppeteer has no auth session and cannot fetch
-   * protected document images from the API.
-   */
-  knex?: Knex | Knex.Transaction;
+  assets?: InlineDocumentImagesOptions;
   /**
    * The recipient's locale. When set, template label keys are resolved against
    * it and the same locale formats numbers, dates and currency — one locale per
@@ -76,248 +76,149 @@ export interface TemplateHtmlDocumentOptions {
  * designer image is a few hundred KB at most; 5 MiB leaves ample headroom for
  * high-resolution letterhead art. Larger files stay as URLs.
  */
-export const MAX_INLINED_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_INLINED_IMAGE_BYTES = MAX_RENDER_IMAGE_BYTES;
 
-// A document view URL: `/api/documents/view/{id}`, with an optional query string such as `?t=...`
-// and, when someone pasted the full address, a scheme and host in front.
-const DOC_VIEW_URL = String.raw`(?:(?:https?:)?\/\/([^\/?#"'\s()<>]+))?\/api\/documents\/view\/([a-f0-9-]+)(?:\?[^"'\s)]*)?`;
-const DOC_VIEW_URL_RE = new RegExp(DOC_VIEW_URL, 'gi');
+const DOC_VIEW_URL = /^(?:(?:https?:)?\/\/([^/?#\s]+))?\/api\/documents\/view\/([a-f0-9-]+)(?:\?[^\s]*)?$/i;
 
-/** Hosts this app is served from. Only the host counts: a proxy may change the scheme. */
-function ownHosts(): Set<string> {
-  const hosts = new Set<string>();
-  for (const base of [process.env.NEXTAUTH_URL, process.env.APP_URL]) {
+function ownDocumentFileId(value: string): string | null {
+  const match = DOC_VIEW_URL.exec(value);
+  if (!match) return null;
+  if (!match[1]) return match[2];
+  for (const base of [process.env.NEXTAUTH_URL, process.env.APP_URL, process.env.APPLICATION_URL]) {
     try {
-      if (base) hosts.add(new URL(base).host.toLowerCase());
+      if (base && new URL(base).host.toLowerCase() === match[1].toLowerCase()) return match[2];
     } catch {
-      // A malformed setting names no host.
+      // Invalid configuration does not authorize the host.
     }
   }
-  return hosts;
+  return null;
 }
-
-/** A document URL on another host names that host's file, never one of ours. */
-const isOwnDocumentHost = (host: string | undefined, own: Set<string>): boolean =>
-  !host || own.has(host.toLowerCase());
 
 export interface InlineDocumentImagesOptions {
   knex: Knex | Knex.Transaction;
-  /**
-   * When set, files are looked up with this tenant applied explicitly and a row
-   * belonging to any other tenant is ignored. `FileStoreModel.findById` scopes
-   * by the ambient tenant context rather than by the connection, so callers
-   * that run for an untrusted viewer (client portal) must pass this.
-   */
-  tenant?: string;
-  /**
-   * What the single-value helpers (inlineDocumentImageUrl,
-   * inlineTemplateImageSources) do with a document URL they could not inline.
-   * 'keep' (default) leaves the URL. 'drop' blanks it so the renderer omits the
-   * image: for a viewer the documents route would refuse (client portal), a
-   * kept URL only renders as a broken image after a 403.
-   */
-  unresolved?: 'keep' | 'drop';
+  tenant: string;
+  /** A system-triggered render may read the tenant's public logo only. */
+  principal: IUser | { userId: string } | 'service';
 }
 
-/**
- * Find every `/api/documents/view/{fileId}` occurrence in `text` (HTML or any
- * serialized value), relative or on this app's own host, read the file directly
- * from storage, and replace the whole URL with a `data:` URI. Only `image/*`
- * files up to MAX_INLINED_IMAGE_BYTES are inlined; anything else, and any file
- * that cannot be resolved, stays a URL and the reason is logged.
- */
-export async function inlineDocumentImageUrls(
-  text: string,
-  options: InlineDocumentImagesOptions,
-): Promise<string> {
-  const { knex, tenant } = options;
+function templateAssetFetch(options?: InlineDocumentImagesOptions): RenderAssetFetch {
+  return async (source, limits) => {
+    const fileId = ownDocumentFileId(source);
+    if (!fileId) return /^https?:\/\//i.test(source) ? fetchPublicRenderImage(source, limits) : null;
+    if (!options) return null;
+    const { knex, tenant, principal } = options;
+    const db = tenantDb(knex, tenant);
+    const file = await db.table<FileStore>('external_files').where({ file_id: fileId, is_deleted: false }).first();
+    if (!file?.storage_path || isProductArtifact(file) || Number(file.file_size) > limits.maxBytes) return null;
+    const contentType = file.mime_type?.toLowerCase();
+    if (!contentType || !/^image\/(?:png|jpeg|gif|webp|avif|bmp)$/.test(contentType)) return null;
 
-  // Collect unique file IDs referenced in the text.
-  const own = ownHosts();
-  const fileIds = new Set<string>();
-  for (const [, host, fileId] of text.matchAll(DOC_VIEW_URL_RE)) {
-    if (isOwnDocumentHost(host, own)) fileIds.add(fileId);
-  }
-
-  if (fileIds.size === 0) return text;
-
-  let provider: Awaited<ReturnType<typeof StorageProviderFactory.createProvider>>;
-  try {
-    provider = await StorageProviderFactory.createProvider();
-  } catch (error) {
-    // No storage available: nothing can be inlined, so every URL stays as is.
-    logger.warn('[inlineDocumentImageUrls] Storage is not available; no image embedded', { error });
-    return text;
-  }
-
-  // Resolve each file to a data URI in parallel.
-  const replacements = new Map<string, string>();
-
-  await Promise.all(
-    Array.from(fileIds).map(async (fileId) => {
-      try {
-        const image = await readDocumentImage(provider, knex, tenant, fileId);
-        if ('dataUrl' in image) {
-          replacements.set(fileId, image.dataUrl);
-        } else {
-          logger.warn('[inlineDocumentImageUrls] Document image not embedded', { fileId, reason: image.reason });
-        }
-      } catch (error) {
-        // The image stays a URL: a screen may still load it, the PDF step leaves it out.
-        logger.warn('[inlineDocumentImageUrls] Document image could not be read', { fileId, error });
-      }
-    }),
-  );
-
-  if (replacements.size === 0) return text;
-
-  // Replace all occurrences (including query-string variants like `?t=...`).
-  return text.replace(
-    DOC_VIEW_URL_RE,
-    (fullMatch, host: string | undefined, id: string) =>
-      (isOwnDocumentHost(host, own) ? replacements.get(id) : undefined) ?? fullMatch,
-  );
-}
-
-/**
- * Inline the tenant's images into a preview document, the way the PDF path inlines them.
- *
- * The preview is chunked into pages by the same pooled Chromium the PDF is printed by, and that
- * browser is launched with no route to the app (ISOLATED_RENDERER_BROWSER_ARGS black-holes its
- * egress). So a logo left as a `/api/documents/view/...` URL loads for nobody but the author's own
- * iframe, and the sheets get chunked around a header shorter than the one that prints. An
- * un-inlined preview still beats no preview, so a failure here degrades rather than throws.
- */
-export const inlinePreviewDocumentImages = async (html: string): Promise<string> => {
-  try {
-    const { createTenantKnex } = await import('@alga-psa/db');
-    const { knex } = await createTenantKnex();
-    return await inlineDocumentImageUrls(html, { knex });
-  } catch {
-    return html;
-  }
-};
-
-// A value that is, in its entirety, a document view URL (optionally `?t=...`).
-const WHOLE_DOC_VIEW_URL_RE = new RegExp(`^${DOC_VIEW_URL}$`, 'i');
-
-/** The file id when the whole value is a document view URL of this app, else null. */
-function ownDocumentFileId(value: unknown): string | null {
-  const match = typeof value === 'string' ? WHOLE_DOC_VIEW_URL_RE.exec(value) : null;
-  return match && isOwnDocumentHost(match[1], ownHosts()) ? match[2] : null;
-}
-
-type StorageProvider = Awaited<ReturnType<typeof StorageProviderFactory.createProvider>>;
-
-/**
- * Reads one stored file as a `data:image/...` URI. Returns the reason when the file is not inlinable
- * (missing, deleted, another tenant's, not an image, too large); storage and database errors throw.
- */
-async function readDocumentImage(
-  provider: StorageProvider,
-  knex: Knex | Knex.Transaction,
-  tenant: string | undefined,
-  fileId: string,
-): Promise<{ dataUrl: string } | { reason: string }> {
-  // LEVERAGE: friction file-store-ambient-tenant — FileStoreModel.findById scopes by ambient
-  // tenant context (AsyncLocalStorage), not by the connection/caller's tenant, so untrusted-viewer
-  // paths must bypass it and query tenantDb(knex, tenant) directly. A tenant-explicit variant belongs in the model.
-  const file = tenant
-    ? await tenantDb(knex, tenant)
-        .table<FileStore>('external_files')
-        .where({ file_id: fileId, is_deleted: false })
-        .first()
-    : await FileStoreModel.findById(knex, fileId);
-  if (!file?.storage_path || isProductArtifact(file)) return { reason: 'file not found' };
-  if (tenant && file.tenant !== tenant) return { reason: 'file not found' };
-
-  const mime = (file.mime_type || '').toLowerCase();
-  if (!mime.startsWith('image/')) return { reason: `not an image (${mime || 'no type'})` };
-  if (Number(file.file_size) > MAX_INLINED_IMAGE_BYTES) return { reason: `larger than ${MAX_INLINED_IMAGE_BYTES} bytes` };
-
-  const buffer = await provider.download(file.storage_path);
-  // file_size is metadata; re-check the bytes actually read.
-  if (buffer.length > MAX_INLINED_IMAGE_BYTES) return { reason: `larger than ${MAX_INLINED_IMAGE_BYTES} bytes` };
-  return { dataUrl: `data:${mime};base64,${buffer.toString('base64')}` };
-}
-
-/**
- * Resolves a value that is entirely this app's `/api/documents/view/{id}` URL to a `data:` URI for `tenant`.
- * Returns null when the file is legitimately not inlinable (missing, another tenant's, not an image,
- * too large) and throws when storage or the database fails, so callers can tell an outage apart
- * from a missing file.
- */
-export async function resolveDocumentImageDataUrl(
-  url: string,
-  options: { knex: Knex | Knex.Transaction; tenant: string },
-): Promise<string | null> {
-  const fileId = ownDocumentFileId(url);
-  if (!fileId) {
-    throw new Error(`Not a document view URL: ${url}`);
-  }
-  const provider = await StorageProviderFactory.createProvider();
-  const image = await readDocumentImage(provider, options.knex, options.tenant, fileId);
-  return 'dataUrl' in image ? image.dataUrl : null;
-}
-
-/**
- * Inline a single image URL field. Only a value that is *entirely* this app's
- * `/api/documents/view/{id}` URL is touched; anything else is returned as is.
- *
- * Use this (not inlineDocumentImageUrls) for data a viewer can influence:
- * callers pick the specific MSP-authored fields to inline, so text such as a
- * client name or address containing a document URL is never resolved.
- */
-export async function inlineDocumentImageUrl<T>(
-  url: T,
-  options: InlineDocumentImagesOptions,
-): Promise<T | string | null> {
-  if (typeof url !== 'string' || !ownDocumentFileId(url)) return url;
-  let inlined: string = url;
-  try {
-    inlined = await inlineDocumentImageUrls(url, options);
-  } catch {
-    // Treated as unresolved below.
-  }
-  if (inlined === url && options.unresolved === 'drop') return null;
-  return inlined;
-}
-
-/**
- * Inline the `src` of every image node in a template AST whose `src` is a
- * literal document URL (what DocumentImagePickerWidget writes). No other
- * string in the AST is touched. Returns a copy; the input is not mutated.
- */
-export async function inlineTemplateImageSources<T>(
-  ast: T,
-  options: InlineDocumentImagesOptions,
-): Promise<T> {
-  const pending: Array<() => Promise<void>> = [];
-
-  const walk = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(walk);
-    if (value === null || typeof value !== 'object') return value;
-    const copy: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      copy[key] = walk(child);
+    const document = await db.table('documents').where({ file_id: fileId }).first('document_id');
+    if (!document) return null;
+    const logo = await db.table('document_associations').where({
+      document_id: document.document_id, entity_type: 'tenant', is_entity_logo: true,
+    }).first('document_id');
+    let publicLogo = false;
+    if (logo) {
+      const documentId = document.document_id;
+      const [attachment, draft, asset] = await Promise.all([
+        db.table('ticket_comment_attachments').where({ document_id: documentId }).first('document_id'),
+        db.table('comment_attachment_drafts').where({ document_id: documentId }).first('document_id'),
+        db.table('document_associations').where({ document_id: documentId, entity_type: 'asset' }).first('document_id'),
+      ]);
+      publicLogo = !attachment && !draft && !asset;
     }
-    if (copy.type === 'image') {
-      const src = copy.src as { type?: string; value?: unknown } | undefined;
-      if (src && src.type === 'literal' && ownDocumentFileId(src.value)) {
-        const literal = { ...src };
-        copy.src = literal;
-        pending.push(async () => {
-          // A dropped image becomes an empty src, which the renderer omits.
-          literal.value = (await inlineDocumentImageUrl(src.value, options)) ?? '';
-        });
-      }
+    if (!publicLogo) {
+      if (principal === 'service') return null;
+      const user = 'userId' in principal
+        ? await (await import('@alga-psa/users/actions')).findUserByIdForApi(principal.userId, tenant)
+        : principal;
+      if (!user || user.tenant !== tenant) return null;
+      const { getAuthorizedDocumentByFileId } = await import('@alga-psa/documents/actions/documentActions');
+      if (!await withTransaction(knex, (trx) => getAuthorizedDocumentByFileId(trx, tenant, user, fileId))) return null;
     }
-    return copy;
+
+    limits.signal.throwIfAborted();
+    const provider = await StorageProviderFactory.createProvider();
+    limits.signal.throwIfAborted();
+    const input = addAbortSignal(limits.signal, await provider.getReadStream(file.storage_path));
+    const chunks: Buffer[] = [];
+    let size = 0;
+    try {
+      for await (const chunk of input) {
+        size += chunk.length;
+        if (size > limits.maxBytes) return null;
+        chunks.push(chunk);
+      }
+      return { bytes: Buffer.concat(chunks, size), contentType };
+    } finally {
+      input.destroy();
+    }
   };
+}
 
-  const result = walk(ast) as T;
-  await Promise.all(pending.map((run) => run()));
-  return result;
+export async function resolveDocumentImageDataUrl(url: string, options: InlineDocumentImagesOptions): Promise<string | null> {
+  if (!ownDocumentFileId(url)) return null;
+  return inlineDocumentImageUrl(url, options);
+}
+
+export async function inlineDocumentImageUrl(url: unknown, options: InlineDocumentImagesOptions): Promise<string | null> {
+  if (typeof url !== 'string') return null;
+  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options) }, async (resolve) => (await resolve(url)).dataUri);
+}
+
+export async function inlineTemplateImageSources<T>(ast: T, options: InlineDocumentImagesOptions): Promise<T> {
+  const copy = structuredClone(ast);
+  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options) }, async (resolve) => {
+    const walk = async (value: unknown): Promise<void> => {
+      if (value === null || typeof value !== 'object') return;
+      const node = value as Record<string, unknown>;
+      if (node.type === 'image') {
+        const src = node.src as { type?: string; value?: unknown } | undefined;
+        if (src?.type === 'literal' && typeof src.value === 'string') src.value = (await resolve(src.value)).dataUri ?? '';
+      }
+      for (const child of Object.values(node)) await walk(child);
+    };
+    await walk(copy);
+    return copy;
+  });
+}
+
+export async function renderTemplateWithAssets(
+  ast: TemplateAst,
+  evaluation: TemplateEvaluationResult,
+  renderOptions: Parameters<typeof renderEvaluatedTemplateAst>[2],
+  assets?: InlineDocumentImagesOptions,
+) {
+  const sources: string[] = [];
+  const initial = await renderEvaluatedTemplateAst(ast, evaluation, {
+    ...renderOptions,
+    resolveImageSource(source) {
+      sources.push(source);
+      return null;
+    },
+  });
+  if (!sources.length) return initial;
+
+  // Capture the actual image expressions evaluated by the renderer, including
+  // repeating row scopes. No text value or rich-text HTML participates in this pass.
+  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(assets) }, async (resolve) => {
+    const resolved = new Map<string, Array<string | null>>();
+    for (const source of sources) {
+      let uses = resolved.get(source);
+      if (!uses) resolved.set(source, uses = []);
+      uses.push((await resolve(source)).dataUri);
+    }
+    const positions = new Map<string, number>();
+    return renderEvaluatedTemplateAst(ast, evaluation, {
+      ...renderOptions,
+      resolveImageSource(source) {
+        const index = positions.get(source) ?? 0;
+        positions.set(source, index + 1);
+        return resolved.get(source)?.[index] ?? null;
+      },
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -333,19 +234,19 @@ export async function inlineTemplateImageSources<T>(
 export const renderTemplateAstFragment = async (
   ast: TemplateAst,
   evaluation: TemplateEvaluationResult,
-  options: Pick<TemplateHtmlDocumentOptions, 'locale' | 'dateFormat'> = {}
+  options: Pick<TemplateHtmlDocumentOptions, 'locale' | 'dateFormat' | 'assets'> = {}
 ): Promise<{ html: string; css: string; locale: string | undefined }> => {
   const { ast: localizedAst, locale, t } = await localizeTemplateAstForLocale(ast, options.locale);
   // Barcode prepass: async + server-only (qrcode / bwip-js are dynamically imported, never bundled
   // for the client). Skipped entirely, with no library load, when the template has no barcode node.
   const { renderBarcodeSvgs } = await import('./barcode/prepass.server');
   const barcodes = await renderBarcodeSvgs(localizedAst, evaluation, { locale });
-  const { html, css } = await renderEvaluatedTemplateAst(localizedAst, evaluation, {
+  const { html, css } = await renderTemplateWithAssets(localizedAst, evaluation, {
     barcodes,
     locale,
     dateFormat: options.dateFormat,
     t,
-  });
+  }, options.assets);
   return { html, css, locale };
 };
 
@@ -400,13 +301,5 @@ export const renderTemplateAstHtmlDocument = async (
   options: TemplateHtmlDocumentOptions = {}
 ): Promise<string> => {
   const fragment = await renderTemplateAstFragment(ast, evaluation, options);
-  const renderedHtml = buildTemplateHtmlDocument(ast, fragment, options);
-
-  // Inline document images as base64 so Puppeteer can render them without auth.
-  if (options.knex) {
-    return inlineDocumentImageUrls(renderedHtml, { knex: options.knex });
-  }
-
-  return renderedHtml;
+  return buildTemplateHtmlDocument(ast, fragment, options);
 };
-

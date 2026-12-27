@@ -954,7 +954,7 @@ export const getClientInvoicePreview = withAuth(async (user, { tenant }, invoice
     // dropped rather than left as a URL: the browser would only get a 403 for
     // it and render a broken image.
     const { inlineDocumentImageUrl, inlineTemplateImageSources } = await import('@alga-psa/billing/lib/invoice-template-ast/server-render');
-    const inlineOptions = { knex, tenant, unresolved: 'drop' as const };
+    const inlineOptions = { knex, tenant, principal: user };
     const [logoUrl, inlinedTemplateAst] = await Promise.all([
       inlineDocumentImageUrl(invoice.tenantClient?.logoUrl, inlineOptions),
       template?.templateAst ? inlineTemplateImageSources(template.templateAst, inlineOptions) : Promise.resolve(null),

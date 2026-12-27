@@ -48,6 +48,7 @@ type RenderScope = {
 };
 
 type RenderContext = {
+  resolveImageSource?: (source: string) => string | null;
   ast: TemplateAst;
   locale: string;
   /** The recipient country's date shape: digit order, separator and clock. */
@@ -127,19 +128,12 @@ const toSafeCssIdentifier = (value: string): string | null => {
   return sanitized.length > 0 ? sanitized : null;
 };
 
-const normalizeImageSrc = (value: unknown): string | null => {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const normalized = value.trim();
-  if (normalized.length === 0) {
-    return null;
-  }
-  const lower = normalized.toLowerCase();
-  if (lower === 'null' || lower === 'undefined') {
-    return null;
-  }
-  return normalized;
+export const normalizeImageSrc = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null;
+  const source = value.trim();
+  return /^(?:https?:\/\/|\/api\/documents\/view\/|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,)/i.test(source)
+    ? source
+    : null;
 };
 
 const getPathValue = (target: unknown, path: string): unknown => {
@@ -1048,7 +1042,8 @@ const renderNode = (
       );
     }
     case 'image': {
-      const src = normalizeImageSrc(resolveExpressionValue(node.src, evaluation, scope, ctx));
+      const source = normalizeImageSrc(resolveExpressionValue(node.src, evaluation, scope, ctx));
+      const src = source && ctx.resolveImageSource ? ctx.resolveImageSource(source) : source;
       if (!src) {
         return null;
       }
@@ -1266,6 +1261,7 @@ const renderNode = (
 };
 
 export interface TemplateReactRendererProps {
+  resolveImageSource?: (source: string) => string | null;
   ast: TemplateAst;
   evaluation: TemplateEvaluationResult;
   /** Output of the async barcode prepass (server). Omit for placeholder rendering. */
@@ -1290,6 +1286,7 @@ export const TemplateAstRenderer: React.FC<TemplateReactRendererProps> = ({
   locale: localeOverride,
   dateFormat,
   barcodes,
+  resolveImageSource,
   t,
 }) => {
   const invoiceRecord = isRecord(evaluation.bindings.invoice) ? evaluation.bindings.invoice : {};
@@ -1312,6 +1309,7 @@ export const TemplateAstRenderer: React.FC<TemplateReactRendererProps> = ({
           locale,
           dateFormat: dateFormat ?? SYSTEM_DATE_FORMAT,
           barcodes,
+          resolveImageSource,
           trailingNodeIds: collectTrailingNodeIds(ast.layout),
           t,
         },
@@ -1327,6 +1325,7 @@ export interface TemplateRenderOutput {
 }
 
 export interface TemplateRenderOptions {
+  resolveImageSource?: TemplateReactRendererProps['resolveImageSource'];
   /** The recipient's locale; falls back to `metadata.locale`, then `en-US`. */
   locale?: string;
   /** The recipient country's date shape; the fixed system default when omitted. */
@@ -1372,6 +1371,7 @@ export const renderEvaluatedTemplateAst = async (
         locale={options.locale}
         dateFormat={options.dateFormat}
         barcodes={options.barcodes}
+        resolveImageSource={options.resolveImageSource}
         t={options.t}
       />
     ),

@@ -2,7 +2,7 @@ import type { Browser, PDFOptions, Page, Viewport } from 'puppeteer';
 import { JSDOM } from 'jsdom';
 import postcss from 'postcss';
 import valueParser from 'postcss-value-parser';
-import { fetchPublicBytes } from '../net/safeFetch';
+import { fetchPublicBytes, type FetchPublicBytesOptions } from '../net/safeFetch';
 import logger from '../logger';
 
 /** These flags close Chromium's speculative connection path as well as page requests. */
@@ -27,7 +27,10 @@ export interface IsolatedRenderingOptions {
    * Resolve a remote asset URL to bytes. Defaults to safeFetch's public-only fetch.
    * Injectable so tests can assert the rewritten HTML without the network.
    */
-  fetchAsset?: (url: string) => Promise<{ bytes: Buffer; contentType: string }>;
+  fetchAsset?: RenderAssetFetch;
+  limits?: Partial<RenderAssetLimits>;
+  signal?: AbortSignal;
+  onAssetTimeout?: () => void;
   /**
    * What becomes of an `<img>` whose picture cannot be embedded.
    * 'placeholder' (default): a grey box with the alt text, for mail and stored documents where the
@@ -46,9 +49,40 @@ const TRANSPARENT_PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 const REMOTE_URL = /^\s*https?:\/\//i;
-const DATA_IMAGE_URL = /^data:image\//i;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
+const INLINE_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml);base64,([a-z0-9+/]+={0,2})$/i;
+export const MAX_RENDER_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/** `reason` says why there is no `dataUri`. */
+export function isValidatedInlineImage(src: string): boolean {
+  if (src.length > 40 + 4 * Math.ceil(MAX_RENDER_IMAGE_BYTES / 3)) return false;
+  const payload = INLINE_IMAGE.exec(src)?.[1];
+  if (!payload || payload.length % 4 !== 0) return false;
+  const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+  return payload.length * 3 / 4 - padding <= MAX_RENDER_IMAGE_BYTES;
+}
+
+export interface RenderAssetLimits {
+  maxAssets: number;
+  maxTotalBytes: number;
+  maxExpandedOutputBytes: number;
+  totalTimeoutMs: number;
+  perAssetTimeoutMs: number;
+}
+
+export const DEFAULT_RENDER_ASSET_LIMITS: Readonly<RenderAssetLimits> = Object.freeze({
+  maxAssets: 64,
+  maxTotalBytes: 16 * 1024 * 1024,
+  maxExpandedOutputBytes: 16 * 1024 * 1024,
+  totalTimeoutMs: 6000,
+  perAssetTimeoutMs: 5000,
+});
+
+export type RenderAssetFetchOptions = Required<Pick<FetchPublicBytesOptions, 'signal' | 'maxBytes' | 'timeoutMs'>>;
+export type RenderAssetFetch = (url: string, options: RenderAssetFetchOptions) =>
+  Promise<{ bytes: Buffer; contentType: string } | null>;
+export const fetchPublicRenderImage: RenderAssetFetch = (url, options) =>
+  fetchPublicBytes(url, { ...options, allowedContentTypes: IMAGE_TYPES });
+
 type ResolvedAsset = { dataUri: string | null; reason?: string };
 type AssetResolver = (url: string) => Promise<ResolvedAsset>;
 
@@ -61,27 +95,83 @@ function logOmittedImage(src: string, reason: string): void {
   logger.warn('[isolatedRendering] Image left out of the document', { src: describeImageSource(src), reason });
 }
 
-function makeResolver(opts: IsolatedRenderingOptions): AssetResolver {
-  const cache = new Map<string, Promise<ResolvedAsset>>();
-  const fetchAsset = opts.fetchAsset ?? ((url: string) => fetchPublicBytes(url));
-  return (url) => {
-    let hit = cache.get(url);
-    if (!hit) {
-      hit = fetchAsset(url)
-        .then(({ bytes, contentType }): ResolvedAsset =>
-          /^image\//i.test(contentType)
-            ? { dataUri: `data:${contentType};base64,${bytes.toString('base64')}` }
-            : { dataUri: null, reason: `not an image (${contentType})` }
-        )
-        // a blocked asset must never fail the preview
-        .catch((error): ResolvedAsset => ({
-          dataUri: null,
-          reason: error instanceof Error ? error.message : String(error),
-        }));
-      cache.set(url, hit);
+export async function withRenderAssetResolver<T>(
+  opts: IsolatedRenderingOptions,
+  visit: (resolve: AssetResolver) => Promise<T>,
+): Promise<T> {
+  const limits = { ...DEFAULT_RENDER_ASSET_LIMITS, ...opts.limits };
+  for (const [name, value] of Object.entries(limits)) {
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      throw new TypeError(`Remote asset limit ${name} must be a positive safe integer`);
     }
-    return hit;
-  };
+  }
+  const deadline = new AbortController();
+  const signal = opts.signal ? AbortSignal.any([opts.signal, deadline.signal]) : deadline.signal;
+  const endsAt = Date.now() + limits.totalTimeoutMs;
+  const timer = setTimeout(() => {
+    deadline.abort();
+    opts.onAssetTimeout?.();
+  }, limits.totalTimeoutMs);
+  const cache = new Map<string, ResolvedAsset>();
+  const fetchAsset = opts.fetchAsset ?? fetchPublicRenderImage;
+  let downloaded = 0;
+  let encoded = 0;
+  let exhausted = false;
+
+  try {
+    return await visit(async (src) => {
+      if (exhausted || signal.aborted || Date.now() >= endsAt) {
+        return { dataUri: null, reason: 'render asset budget exhausted' };
+      }
+      const url = src.trim();
+      let asset = cache.get(url);
+      if (!asset) {
+        if (cache.size >= limits.maxAssets) return { dataUri: null, reason: 'render asset count exceeded' };
+        asset = { dataUri: null, reason: 'unsupported image source' };
+        if (isValidatedInlineImage(url)) {
+          if (encoded + url.length > limits.maxExpandedOutputBytes) exhausted = true;
+          else asset = { dataUri: url };
+        } else if (opts.remoteAssets !== 'block' && (REMOTE_URL.test(url) || url.startsWith('/api/documents/view/'))) {
+          // Reserve room for the prefix and base64 padding before reading a body.
+          const rawRemaining = limits.maxTotalBytes - downloaded;
+          const encodedRemaining = limits.maxExpandedOutputBytes - encoded;
+          const maxBytes = Math.min(rawRemaining, MAX_RENDER_IMAGE_BYTES, Math.floor((encodedRemaining - 32) / 4) * 3);
+          if (maxBytes <= 0) exhausted = true;
+          else {
+            try {
+              const result = await fetchAsset(url, {
+                maxBytes,
+                signal,
+                timeoutMs: Math.min(limits.perAssetTimeoutMs, Math.max(1, endsAt - Date.now())),
+              });
+              if (result) {
+                downloaded += result.bytes.length;
+                const mime = result.contentType.toLowerCase();
+                const prefix = `data:${mime};base64,`;
+                const length = prefix.length + 4 * Math.ceil(result.bytes.length / 3);
+                if (result.bytes.length > maxBytes || length > encodedRemaining) exhausted = true;
+                else if (result.bytes.length && IMAGE_TYPES.includes(mime) && !signal.aborted) {
+                  asset = { dataUri: prefix + result.bytes.toString('base64') };
+                }
+              }
+            } catch {
+              asset = { dataUri: null, reason: 'image could not be fetched' };
+            }
+          }
+        }
+        cache.set(url, asset);
+      }
+      if (!asset.dataUri || signal.aborted) return { dataUri: null, reason: asset.reason };
+      if (encoded + asset.dataUri.length > limits.maxExpandedOutputBytes) {
+        exhausted = true;
+        return { dataUri: null, reason: 'encoded image budget exceeded' };
+      }
+      encoded += asset.dataUri.length;
+      return asset;
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function replaceAsync(
@@ -90,7 +180,8 @@ async function replaceAsync(
   fn: (match: RegExpExecArray) => Promise<string>
 ): Promise<string> {
   const matches = [...input.matchAll(re)] as RegExpExecArray[];
-  const replacements = await Promise.all(matches.map(fn));
+  const replacements: string[] = [];
+  for (const match of matches) replacements.push(await fn(match));
   let out = '';
   let last = 0;
   matches.forEach((m, i) => {
@@ -143,49 +234,47 @@ export async function resolveRemoteAssets(
   opts: IsolatedRenderingOptions = {}
 ): Promise<string> {
   const mode = opts.remoteAssets ?? 'inline';
-  const resolve: AssetResolver = mode === 'inline'
-    ? makeResolver(opts)
-    : async () => ({ dataUri: null, reason: 'remote images are blocked' });
-  const dom = new JSDOM(html);
-  const document = dom.window.document;
+  return withRenderAssetResolver(opts, async (resolve) => {
+    const dom = new JSDOM(html);
+    const document = dom.window.document;
 
-  for (const image of Array.from(document.querySelectorAll('img[src]'))) {
-    const src = image.getAttribute('src') ?? '';
-    if (!REMOTE_URL.test(src)) continue;
-    const asset = await resolve(src.trim());
-    if (asset.dataUri) {
-      image.setAttribute('src', asset.dataUri);
-    } else if (opts.unembeddableImages === 'omit') {
-      logOmittedImage(src, asset.reason ?? 'unknown');
-      image.remove();
-    } else {
-      const placeholder = document.createElement('span');
-      placeholder.setAttribute('style', PLACEHOLDER_STYLE);
-      placeholder.setAttribute('role', 'img');
-      const alt = image.getAttribute('alt') ?? '';
-      placeholder.setAttribute('aria-label', alt);
-      placeholder.textContent = alt;
-      image.replaceWith(placeholder);
+    for (const image of Array.from(document.querySelectorAll('img[src]'))) {
+      const src = image.getAttribute('src') ?? '';
+      const asset = await resolve(src.trim());
+      if (asset.dataUri) {
+        image.setAttribute('src', asset.dataUri);
+      } else if (opts.unembeddableImages === 'omit') {
+        logOmittedImage(src, asset.reason ?? 'unknown');
+        image.remove();
+      } else {
+        const placeholder = document.createElement('span');
+        placeholder.setAttribute('style', PLACEHOLDER_STYLE);
+        placeholder.setAttribute('role', 'img');
+        const alt = image.getAttribute('alt') ?? '';
+        placeholder.setAttribute('aria-label', alt);
+        placeholder.textContent = alt;
+        image.replaceWith(placeholder);
+      }
     }
-  }
 
-  for (const image of Array.from(document.querySelectorAll('img[srcset]'))) {
-    if (/https?:\/\//i.test(image.getAttribute('srcset') ?? '')) image.removeAttribute('srcset');
-  }
-
-  for (const element of Array.from(document.querySelectorAll('[style]'))) {
-    await rewriteCssDeclaration((element as HTMLElement).style, resolve, mode);
-  }
-
-  for (const styleElement of Array.from(document.querySelectorAll('style'))) {
-    const sheet = styleElement.sheet;
-    if (sheet) {
-      await rewriteCssRules(sheet.cssRules, resolve, mode);
-      styleElement.textContent = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+    for (const image of Array.from(document.querySelectorAll('img[srcset]'))) {
+      if (/https?:\/\//i.test(image.getAttribute('srcset') ?? '')) image.removeAttribute('srcset');
     }
-  }
 
-  return document.documentElement.outerHTML;
+    for (const element of Array.from(document.querySelectorAll('[style]'))) {
+      await rewriteCssDeclaration((element as HTMLElement).style, resolve, mode);
+    }
+
+    for (const styleElement of Array.from(document.querySelectorAll('style'))) {
+      const sheet = styleElement.sheet;
+      if (sheet) {
+        await rewriteCssRules(sheet.cssRules, resolve, mode);
+        styleElement.textContent = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+      }
+    }
+
+    return document.documentElement.outerHTML;
+  });
 }
 
 type CssValueNode = {
@@ -309,7 +398,7 @@ export function applyRenderingResourcePolicy(
   if (opts.unembeddableImages === 'omit') {
     document.querySelectorAll('img').forEach((image) => {
       const src = image.getAttribute('src') ?? '';
-      if (DATA_IMAGE_URL.test(src.trim())) return;
+      if (isValidatedInlineImage(src.trim())) return;
       logOmittedImage(src, 'not embedded in the document');
       image.remove();
     });
@@ -335,14 +424,14 @@ export function applyRenderingResourcePolicy(
 
       if (name === 'srcset' || name === 'poster' || name === 'data' || name === 'src') {
         const isAllowedImageSource = element.tagName.toLowerCase() === 'img' && name === 'src' &&
-          DATA_IMAGE_URL.test(attribute.value.trim());
+          isValidatedInlineImage(attribute.value.trim());
         if (!isAllowedImageSource) element.removeAttribute(attribute.name);
         continue;
       }
 
       if ((name === 'href' || name === 'xlink:href') && element.namespaceURI === 'http://www.w3.org/2000/svg') {
         const value = attribute.value.trim();
-        if (!value.startsWith('#') && !DATA_IMAGE_URL.test(value)) element.removeAttribute(attribute.name);
+        if (!value.startsWith('#') && !isValidatedInlineImage(value)) element.removeAttribute(attribute.name);
       }
     }
   });
@@ -413,7 +502,12 @@ export interface IsolatedBrowserProvider {
   releaseBrowser(browser: Browser): Promise<void>;
 }
 
+export const RENDER_DOCUMENT_CSP =
+  "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
+
 interface IsolatedPageOptions extends IsolatedRenderingOptions {
+  /** Allow DevTools-injected code to use DOM callbacks after safe markup has loaded under CSP. */
+  trustedDevToolsScript?: boolean;
   viewport?: Viewport;
   mediaType?: 'print' | 'screen';
 }
@@ -425,6 +519,8 @@ export async function withIsolatedRenderingPage<T>(
   options: IsolatedPageOptions = {},
 ): Promise<T> {
   const prepared = await prepareHtmlForIsolatedRendering(html, options);
+  const restrictedHtml = prepared.replace(/<head(?:\s[^>]*)?>/i,
+    (head) => `${head}<meta http-equiv="Content-Security-Policy" content="${RENDER_DOCUMENT_CSP}">`);
   const browser = await provider.getBrowser();
   try {
     const context = await browser.createBrowserContext();
@@ -434,7 +530,8 @@ export async function withIsolatedRenderingPage<T>(
         await configureIsolatedPage(page);
         if (options.viewport) await page.setViewport(options.viewport);
         if (options.mediaType) await page.emulateMediaType(options.mediaType);
-        await page.setContent(prepared, { waitUntil: 'load', timeout: 10000 });
+        await page.setContent(restrictedHtml, { waitUntil: 'load', timeout: 10000 });
+        if (options.trustedDevToolsScript) await page.setJavaScriptEnabled(true);
         if (options.unembeddableImages === 'omit') await omitUndecodableImages(page);
         return await render(page);
       } finally {

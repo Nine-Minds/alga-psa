@@ -436,7 +436,7 @@ export const runAuthoritativeTemplatePreview = withAuth(
     const printGeometry = getDocumentTypeRegistryEntry(type).printGeometry;
     const html = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
       title: 'Preview',
-      knex,
+      assets: { knex, tenant, principal: user },
       locale: previewLocale,
       dateFormat,
       // A label is drawn on the single cell it prints in (same size, margin and clipping). A document

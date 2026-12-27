@@ -28,7 +28,7 @@ import { inlineLogoDataUrl } from '../lib/label-batch/labelLogo';
 import { inlineWorksheetDescriptionImages, type MissingImageText } from '../lib/label-batch/inlineWorksheetImages';
 import { resolveDocumentImageDataUrl } from '../lib/invoice-template-ast/server-render';
 import { resolveLabelTemplate, type ResolvedLabelTemplate } from '../lib/label-batch/resolveLabelTemplate';
-import type { LabelClass } from '@alga-psa/types';
+import type { IUser, LabelClass } from '@alga-psa/types';
 import { browserPoolService } from './browserPoolService';
 
 /** Print an already composed HTML document with explicit print options. */
@@ -100,6 +100,7 @@ export async function renderLabelBatchPdf(
   layout: LabelBatchLayout,
   options: {
     locale?: string;
+    principal?: IUser;
     /** Printed where a description image could not be included (see inlineWorksheetDescriptionImages). */
     missingImageText: MissingImageText;
     /**
@@ -122,7 +123,7 @@ export async function renderLabelBatchPdf(
   // A storage failure throws out of the resolver and is counted apart from a missing file.
   const { items: printItems, missingImages, unavailableImages } = await inlineWorksheetDescriptionImages(
     items,
-    (url) => resolveDocumentImageDataUrl(url, { knex, tenant }),
+    (url) => resolveDocumentImageDataUrl(url, { knex, tenant, principal: options.principal ?? 'service' }),
     options.missingImageText,
     { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } }
   );

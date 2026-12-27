@@ -211,7 +211,7 @@ export const paginateTemplatePreviewHtml = async (
         (window as unknown as { PagedConfig: unknown }).PagedConfig = { auto: false };
       });
       // DevTools evaluates the installed pagination bundle directly. The page
-      // itself keeps JavaScript disabled and carries no injected script tag.
+      // markup is loaded under a CSP that forbids scripts.
       await page.evaluate(await readFile(resolvePagedPolyfillPath(), 'utf8'));
       await page.evaluate(async () => {
         const polyfill = (window as unknown as { PagedPolyfill: { preview: () => Promise<unknown> } }).PagedPolyfill;
@@ -282,7 +282,7 @@ export const paginateTemplatePreviewHtml = async (
       // paged.js's own sheet rules.
       const paginated = await page.content();
       return { html: withPreviewFramingCss(paginated, buildPaginatedSheetCss(geometry)), pageCount };
-    }, { mediaType: 'print', remoteAssets: 'block' });
+    }, { mediaType: 'print', remoteAssets: 'block', trustedDevToolsScript: true });
   } catch (error) {
     console.error('Failed to paginate the template preview:', error);
     return { html, pageCount: 0 };

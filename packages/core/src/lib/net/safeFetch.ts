@@ -352,6 +352,7 @@ export async function postSafeOutboundForm<T = unknown>(
 }
 
 export interface FetchPublicBytesOptions extends SafeFetchDeps {
+  signal?: AbortSignal;
   maxBytes?: number;
   timeoutMs?: number;
   /** Content-type prefixes or exact types; default ['image/']. */
@@ -376,14 +377,17 @@ export async function fetchPublicBytes(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
 
   try {
     let current = rawUrl;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       // Full policy on every hop, before connecting.
+      signal.throwIfAborted();
       const { url, address, family } = await assertPublicUrl(current, { lookup: opts.lookup });
+      signal.throwIfAborted();
       const res = await request({
-        url, address, family, signal: controller.signal,
+        url, address, family, signal,
         ...(opts.accept && { headers: { accept: opts.accept } }),
       });
 
@@ -416,6 +420,7 @@ export async function fetchPublicBytes(
       const chunks: Buffer[] = [];
       let total = 0;
       for await (const chunk of res.body) {
+        signal.throwIfAborted();
         total += chunk.byteLength;
         if (total > maxBytes) {
           res.destroy?.();

@@ -2,6 +2,7 @@
 'use server'
 
 import crypto from 'crypto';
+import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { QuoteViewModel } from '@alga-psa/types';
@@ -9,8 +10,7 @@ import type { DesignerWorkspaceSnapshot } from '../components/invoice-designer/s
 import { exportWorkspaceToTemplateAst } from '../components/invoice-designer/ast/workspaceAst';
 import { evaluateTemplateAst, TemplateEvaluationError } from '../lib/invoice-template-ast/evaluator';
 import { localizeTemplateAstForLocale } from '../lib/invoice-template-ast/i18nLabels';
-import { renderEvaluatedTemplateAst } from '../lib/invoice-template-ast/react-renderer';
-import { buildTemplateHtmlDocument, inlinePreviewDocumentImages } from '../lib/invoice-template-ast/server-render';
+import { buildTemplateHtmlDocument, renderTemplateWithAssets } from '../lib/invoice-template-ast/server-render';
 import { validateTemplateAst } from '../lib/invoice-template-ast/schema';
 import { createPDFGenerationService } from '../services/pdfGenerationService';
 
@@ -144,19 +144,15 @@ export const runAuthoritativeQuoteTemplatePreview = withAuth(
       // no concrete quote here, so the country is the tenant's default.
       const localized = await localizeTemplateAstForLocale(validation.ast, input.locale);
       const dateFormat = await createPDFGenerationService(tenant).resolveRenderCountry({});
-      const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+      const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
         locale: localized.locale,
         dateFormat,
         t: localized.t,
-      });
+      }, { knex: (await createTenantKnex()).knex, tenant, principal: user });
       // The author sees the pages this quote prints as, chunked by the same engine that prints them.
-      // Its images are inlined first (inlinePreviewDocumentImages), or the chunker would
-      // measure a header the author's iframe then draws taller.
       const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
       const paginated = await paginateDocumentPreviewHtml(
-        await inlinePreviewDocumentImages(
-          buildTemplateHtmlDocument(validation.ast, { ...rendered, locale: localized.locale }, { title: 'Quote preview' }),
-        ),
+        buildTemplateHtmlDocument(validation.ast, { ...rendered, locale: localized.locale }, { title: 'Quote preview' }),
         validation.ast,
       );
       return {
