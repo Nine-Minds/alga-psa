@@ -27,7 +27,7 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { authorizePortalUserForQuote, decideQuote, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, loadQuoteLineThumbnails, type QuoteDecisionResult } from '@alga-psa/billing/services';
 import {
   isEnterpriseMarketplaceBuild,
   isMarketplaceCoreFlagEnabled,
@@ -53,10 +53,13 @@ import {
 import {
   getClientIdFromPortalUser as getClientIdFromUser,
   hasClientBillingReadPermission as hasBillingPermission,
+  resolvePortalBillingAccess,
 } from './clientBillingPermissions';
 import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { selectJobArtifactFileId } from './jobArtifact';
 import {
+  buildPortalQuoteDetail,
+  loadPortalQuoteImages,
   projectClientQuoteDetail,
   projectClientQuoteListItem,
   type ClientQuoteDetail,
@@ -146,13 +149,9 @@ async function getAuthorizedClientQuote(
   user: IUserWithRoles,
   tenant: string,
   quoteId: string,
-  allowedStatuses?: string[]
+  lock = false,
 ): Promise<ClientBillingActionResult<IQuote>> {
-  if (allowedStatuses?.length) {
-    // Serialize status-sensitive reads so concurrent acceptances cannot both change selections.
-    await tenantDb(trx, tenant).table('quotes').where({ quote_id: quoteId }).forUpdate().first('quote_id');
-  }
-  const access = await authorizePortalUserForQuote(trx, user, tenant, quoteId, allowedStatuses);
+  const access = await authorizePortalUserForQuote(trx, user, tenant, quoteId, undefined, lock);
   if (!('reason' in access)) {
     return access.quote;
   }
@@ -176,6 +175,8 @@ function quoteDecisionErrorFor(result: Exclude<QuoteDecisionResult, { status: 'd
       return result.reason === 'no_billing_permission'
         ? permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData')
         : permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+    case 'changed':
+      return actionError('This quote has changed. Review the updated quote before deciding.', 'client-portal:errors.billing.quoteChanged');
     case 'not_pending':
     case 'already_decided':
       return actionError('Quote is not in a valid state for this action', 'client-portal:errors.billing.quoteInvalidState');
@@ -501,28 +502,15 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
   const knex = await getConnection(tenant);
 
   try {
-    const clientId = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const id = await getClientIdFromUser(trx, user, tenant);
-      if (!id) {
-        return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
-      }
-
-      const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
-        return permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData');
-      }
-
-      return id;
-    });
-
-    if (isClientBillingActionError(clientId)) {
-      return clientId;
+    const access = await resolvePortalBillingAccess(knex, user, tenant);
+    if ('reason' in access) {
+      return access.reason === 'no_client'
+        ? permissionError('Unauthorized', 'client-portal:errors.access.unauthorized')
+        : permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData');
     }
 
-    const quotes = await Quote.listByClient(knex, tenant, clientId);
-    return quotes
-      .filter((quote) => quote.status && quote.status !== 'draft')
-      .map(projectClientQuoteListItem);
+    const quotes = await Quote.listPublishedByClient(knex, tenant, access.clientId);
+    return quotes.map(projectClientQuoteListItem);
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -537,8 +525,8 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
   const knex = await getConnection(tenant);
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId);
+    const content = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId, true);
       if (isClientBillingActionError(quote)) {
         return quote;
       }
@@ -569,31 +557,13 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         }
       }
 
-      const updatedQuote = await Quote.getById(trx, tenant, quoteId);
-      if (!updatedQuote) {
-        return actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
-      }
-
-      // Read-only: resolved per-row tax and the exact rate behind it, so the
-      // portal can preview optional-item toggles locally with the same math as
-      // the server (including discounts before tax). Only needed while the
-      // client can still change selections.
-      if (updatedQuote.status === 'sent' && updatedQuote.quote_items?.length) {
-        const taxByItemId = await resolveQuoteItemTaxesIfIncluded(trx, tenant, quoteId);
-        updatedQuote.quote_items = updatedQuote.quote_items.map((item) => {
-          const rowTax = taxByItemId.get(item.quote_item_id);
-          return rowTax
-            ? {
-                ...item,
-                tax_amount_if_included: rowTax.taxAmount,
-                tax_rate_if_included: rowTax.taxPercentage,
-              }
-            : item;
-        });
-      }
-
-      return projectClientQuoteDetail(updatedQuote);
+      return buildPortalQuoteDetail(trx, tenant, quote);
     });
+    if (isClientBillingActionError(content)) return content;
+    return {
+      ...content.detail,
+      images: await loadPortalQuoteImages(knex, tenant, content.imageFiles),
+    };
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -625,7 +595,8 @@ export const acceptClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
-  selectedOptionalQuoteItemIds: string[] = []
+  selectedOptionalQuoteItemIds: string[] = [],
+  contentFingerprint?: string,
 ): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
@@ -636,6 +607,7 @@ export const acceptClientQuote = withAuth(async (
         quoteId,
         action: 'accept',
         actor: { kind: 'portal_user', userId: user.user_id },
+        context: { contentFingerprint },
         selections: { selectedOptionalQuoteItemIds: selectedOptionalQuoteItemIds },
       }, trx);
       if (result.status !== 'decided') {
@@ -658,7 +630,8 @@ export const rejectClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
-  rejectionReason: string
+  rejectionReason: string,
+  contentFingerprint?: string,
 ): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
   const trimmedReason = rejectionReason.trim();
@@ -674,6 +647,7 @@ export const rejectClientQuote = withAuth(async (
         quoteId,
         action: 'reject',
         actor: { kind: 'portal_user', userId: user.user_id },
+        context: { contentFingerprint },
         comment: trimmedReason,
       }, trx);
       if (result.status !== 'decided') {
@@ -1285,21 +1259,33 @@ export const getClientJobStatus = withAuth(async (user, { tenant }, jobId: strin
   }
 });
 
-export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<{
-  bucketUsage: IBucketUsage | null;
-  services: IService[];
-}>> => {
+const PORTAL_BUCKET_USAGE_FIELDS = [
+  'period_start', 'period_end', 'minutes_used', 'overage_minutes', 'rolled_over_minutes', 'service_catalog_id',
+] as const satisfies ReadonlyArray<keyof IBucketUsage>;
+const PORTAL_USAGE_SERVICE_FIELDS = [
+  'service_id', 'service_name', 'description', 'billing_method', 'default_rate', 'unit_of_measure',
+] as const satisfies ReadonlyArray<keyof IService>;
+
+export interface ClientCurrentUsage {
+  bucketUsage: Pick<IBucketUsage, (typeof PORTAL_BUCKET_USAGE_FIELDS)[number]> | null;
+  services: Pick<IService, (typeof PORTAL_USAGE_SERVICE_FIELDS)[number]>[];
+}
+
+export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<ClientCurrentUsage>> => {
   const knex = await getConnection(tenant);
 
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await getClientIdFromUser(trx, user, tenant);
-      if (!clientId) {
+      const access = await resolvePortalBillingAccess(trx, user, tenant);
+      if ('reason' in access && access.reason === 'no_client') {
         return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
       }
+      if ('reason' in access) {
+        return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
+      }
 
-      if (!(await hasBillingPermission(trx, user, tenant)) ||
-          (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
+      const { clientId } = access;
+      if ((await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -1307,8 +1293,8 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
       const scopedDb = tenantDb(trx, tenant);
 
       // Get current bucket usage if any
-      const bucketUsage = await scopedDb.table('bucket_usage')
-        .select('*')
+      const bucketUsage = await scopedDb.table<IBucketUsage>('bucket_usage')
+        .select(...PORTAL_BUCKET_USAGE_FIELDS)
         .where({
           client_id: clientId,
         })
@@ -1318,20 +1304,23 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
         .first();
 
       // Get all services associated with the client's plan
-      const servicesQuery = scopedDb.table('service_catalog')
-        .select('service_catalog.*')
-        .where({
-          'cc.client_id': clientId,
-          'cc.is_active': true,
-        });
+      const servicesQuery = scopedDb.table<IService>('service_catalog')
+        .select(...PORTAL_USAGE_SERVICE_FIELDS.map((field) => `service_catalog.${field}`))
+        .where('cc.client_id', clientId)
+        .where('cc.is_active', true);
       scopedDb.tenantJoin(servicesQuery, 'contract_line_services', 'service_catalog.service_id', 'contract_line_services.service_id');
       scopedDb.tenantJoin(servicesQuery, 'contract_lines as cl', 'contract_line_services.contract_line_id', 'cl.contract_line_id');
       scopedDb.tenantJoin(servicesQuery, 'client_contracts as cc', 'cl.contract_id', 'cc.contract_id');
       const services = await servicesQuery;
 
       return {
-        bucketUsage: (bucketUsage ?? null) as IBucketUsage | null,
-        services: services as unknown as IService[]
+        bucketUsage: bucketUsage ? {
+          ...bucketUsage,
+          minutes_used: Number(bucketUsage.minutes_used),
+          overage_minutes: Number(bucketUsage.overage_minutes),
+          rolled_over_minutes: Number(bucketUsage.rolled_over_minutes),
+        } : null,
+        services
       };
     });
 
@@ -1372,6 +1361,7 @@ export const downloadClientQuotePdf = withAuth(async (
       .where({
         'da.entity_id': quoteId,
         'da.entity_type': 'quote',
+        'd.is_client_visible': true,
       })
       .whereNotNull('d.file_id')
       .orderBy('da.created_at', 'desc')

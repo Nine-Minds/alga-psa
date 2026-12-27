@@ -13,11 +13,11 @@ import { actionError, type ActionMessageError } from '@alga-psa/ui/lib/errorHand
 import {
   clearDefaultPaymentMethod,
   listPaymentMethods,
-  resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
-import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
+import { findPermittedBillingProfile, getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
+import { resolvePortalBillingAccess } from '@alga-psa/billing/lib/clientPortalAccess';
 import { completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
 import { headers } from 'next/headers';
 
@@ -364,6 +364,34 @@ export const updateClientProfile = withAuth(async (user, { tenant }, profile: IC
   return { success: true };
 });
 
+async function resolvePaymentClient(knex: Knex | Knex.Transaction, user: IUserWithRoles, tenant: string) {
+  const access = await resolvePortalBillingAccess(knex, user, tenant);
+  if ('clientId' in access) return access;
+  return access.reason === 'no_client'
+    ? noClientForUserError()
+    : actionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
+}
+
+async function findPortalPaymentMethod(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientId: string,
+  paymentMethodId: string,
+  billingProfileId?: string,
+) {
+  const method = await tenantDb(knex, tenant).table('payment_methods')
+    .where({ payment_method_id: paymentMethodId, client_id: clientId, is_deleted: false })
+    .modify((query) => {
+      if (billingProfileId !== undefined) query.where('billing_profile_id', billingProfileId);
+    })
+    .first<{ billing_profile_id: string }>('billing_profile_id');
+  if (!method || !await findPermittedBillingProfile(knex, tenant, user, clientId, method.billing_profile_id)) {
+    throw new Error('Payment method not found.');
+  }
+  return method;
+}
+
 export const getPaymentMethods = withAuth(async (
   user,
   { tenant },
@@ -371,30 +399,26 @@ export const getPaymentMethods = withAuth(async (
 ): Promise<PaymentMethod[] | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
 
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
 
   const methods = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const rows = await listPaymentMethods(trx, tenant, clientId, billingProfileId ?? null);
-
-    // A portal user restricted to some of their client's segments must not see
-    // the cards belonging to the segments they were not given (F127). Filtering
-    // here rather than in the browser is the difference between a restriction
-    // and a suggestion.
     const permitted = await getPermittedBillingProfileIds(trx, tenant, user, clientId);
-    const visible = permitted
-      ? rows.filter((row) => permitted.has(row.billing_profile_id))
-      : rows;
-    if (visible.length === 0) return [];
-
-    const profiles = await tenantDb(trx, tenant)
-      .table('client_billing_profiles')
-      .whereIn('billing_profile_id', visible.map((row) => row.billing_profile_id))
+    const profiles = await tenantDb(trx, tenant).table('client_billing_profiles')
+      .where({ client_id: clientId })
+      .modify((query) => {
+        if (billingProfileId !== undefined) query.where('billing_profile_id', billingProfileId);
+        if (permitted) query.whereIn('billing_profile_id', [...permitted]);
+      })
       .select('billing_profile_id', 'name');
+    if (!profiles.length) return [];
+
     const nameById = new Map<string, string>(
-      profiles.map((profile: any) => [profile.billing_profile_id, profile.name]),
+      profiles.map((profile) => [profile.billing_profile_id, profile.name]),
     );
-    return visible.map((row) => ({ ...row, profileName: nameById.get(row.billing_profile_id) ?? null }));
+    const rows = await listPaymentMethods(trx, tenant, clientId, billingProfileId, [...nameById.keys()]);
+    return rows.map((row) => ({ ...row, profileName: nameById.get(row.billing_profile_id) ?? null }));
   });
 
   return methods.map((method): PaymentMethod => ({
@@ -412,13 +436,11 @@ export const getPaymentMethods = withAuth(async (
 export const removePaymentMethod = withAuth(async (user, { tenant }, id: string): Promise<{ success: boolean } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
 
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
 
-  const method = await tenantDb(knex, tenant).table('payment_methods').where({ payment_method_id: id, client_id: clientId, is_deleted: false }).first();
-  if (!method) throw new Error('Payment method not found.');
-  const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
-  if (permitted && !permitted.has(method.billing_profile_id)) throw new Error('You do not have access to that billing profile.');
+  await findPortalPaymentMethod(knex, tenant, user, clientId, id);
   if (!(await removeSavedMethod(tenant, id))) await tenantDb(knex, tenant).table('payment_methods').where({ payment_method_id: id, client_id: clientId }).update({ is_deleted: true, updated_at: new Date().toISOString() });
 
   return { success: true };
@@ -426,12 +448,12 @@ export const removePaymentMethod = withAuth(async (user, { tenant }, id: string)
 
 export const startClientPortalCardSetup = withAuth(async (user, { tenant }, billingProfileId: string): Promise<{ url: string } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
-  const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
-  if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ billing_profile_id: billingProfileId, client_id: clientId, is_active: true }).first();
-  if (!profile) throw new Error('Billing profile is unavailable.');
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
+  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId, true)) {
+    throw new Error('Billing profile is unavailable.');
+  }
   const setup = await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, '/client-portal/billing');
   if (!setup?.url) throw new Error('Hosted card setup is unavailable.');
   return { url: setup.url };
@@ -439,12 +461,14 @@ export const startClientPortalCardSetup = withAuth(async (user, { tenant }, bill
 
 export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, sessionId: string): Promise<{ success: boolean } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
   const setup = await inspectSavedPaymentMethodSetup(tenant, sessionId);
   if (!setup || setup.clientId !== clientId || setup.tenantId !== tenant) throw new Error('Card setup does not belong to this client.');
-  const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
-  if (permitted && !permitted.has(String(setup.billingProfileId))) throw new Error('You do not have access to that billing profile.');
+  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, setup.billingProfileId)) {
+    throw new Error('Billing profile not found.');
+  }
   const completed = await completeSavedPaymentMethodSetup(tenant, sessionId);
   if (!completed) throw new Error('Hosted card setup is unavailable.');
   return { success: true };
@@ -452,21 +476,24 @@ export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, s
 
 export const getClientPortalAutopayProfile = withAuth(async (user, { tenant }, billingProfileId: string) => {
   const { knex } = await createTenantKnex();
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
-  const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
-  if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
+  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId)) {
+    throw new Error('Billing profile not found.');
+  }
   return await getAutopayProfileOverview(tenant, billingProfileId);
 });
 
 export const enrollClientPortalAutopay = withAuth(async (user, { tenant }, billingProfileId: string, paymentMethodId: string, consentTextVersion: string) => {
   const { knex } = await createTenantKnex();
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
-  const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
-  if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ billing_profile_id: billingProfileId, client_id: clientId }).first();
-  if (!profile) throw new Error('Billing profile not found.');
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
+  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId)) {
+    throw new Error('Billing profile not found.');
+  }
+  await findPortalPaymentMethod(knex, tenant, user, clientId, paymentMethodId, billingProfileId);
   // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
   const activeAlgaPay = await algapayTables(knex, tenant)
     .billingProfileAuthorizations()
@@ -485,35 +512,24 @@ export const enrollClientPortalAutopay = withAuth(async (user, { tenant }, billi
 
 export const disableClientPortalAutopay = withAuth(async (user, { tenant }, billingProfileId: string) => {
   const { knex } = await createTenantKnex();
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
-  const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
-  if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
+  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId)) {
+    throw new Error('Billing profile not found.');
+  }
   return await disableBillingProfileAutopay(tenant, billingProfileId, 'client_portal_request', user.user_id);
 });
 
 export const setDefaultPaymentMethod = withAuth(async (user, { tenant }, id: string): Promise<{ success: boolean } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
 
-  const clientId = await getClientIdFromUser(knex, user, tenant);
-  if (!clientId) return noClientForUserError();
+  const access = await resolvePaymentClient(knex, user, tenant);
+  if (!('clientId' in access)) return access;
+  const { clientId } = access;
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const method = await tenantDb(trx, tenant).table('payment_methods')
-      .where({
-        payment_method_id: id,
-        client_id: clientId,
-        is_deleted: false
-      })
-      .first('billing_profile_id');
-    if (!method) {
-      throw new Error('Payment method not found.');
-    }
-
-    const permitted = await getPermittedBillingProfileIds(trx, tenant, user, clientId);
-    if (permitted && !permitted.has(method.billing_profile_id)) {
-      throw new Error('You do not have access to that billing profile.');
-    }
+    const method = await findPortalPaymentMethod(trx, tenant, user, clientId, id);
 
     // Default is one per profile, so only this profile's cards are cleared.
     await clearDefaultPaymentMethod(trx, tenant, clientId, method.billing_profile_id);

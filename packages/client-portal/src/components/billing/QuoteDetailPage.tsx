@@ -13,14 +13,11 @@ import {
   acceptClientQuote,
   downloadClientQuotePdf,
   getClientQuoteById,
-  getClientQuoteImages,
-  getLocationsForClientQuote,
   rejectClientQuote,
-  type ClientPortalLocationSummary,
   type ClientQuoteDetail,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getActionErrorMessageKey, getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { QuoteDocumentView, UNASSIGNED_KEY } from './QuoteDocumentView';
 
 const isBillingActionError = (
@@ -35,8 +32,8 @@ interface QuoteDetailPageProps {
 const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const { t } = useTranslation('features/billing');
   const [quote, setQuote] = useState<ClientQuoteDetail | null>(null);
-  const [clientLocations, setClientLocations] = useState<ClientPortalLocationSummary[]>([]);
-  const [images, setImages] = useState<Record<string, string>>({});
+  const clientLocations = quote?.locations;
+  const images = quote?.images;
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -46,33 +43,20 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const [selectedOptionalIds, setSelectedOptionalIds] = useState<Set<string>>(new Set());
   const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [confirmAction, setConfirmAction] = useState<'accept' | 'reject' | null>(null);
   useEffect(() => {
     const fetchQuote = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        const [fetched, locations] = await Promise.all([
-          getClientQuoteById(quoteId),
-          getLocationsForClientQuote(quoteId).catch(() => [] as ClientPortalLocationSummary[]),
-        ]);
-
+        const fetched = await getClientQuoteById(quoteId);
         if (isBillingActionError(fetched)) {
           setQuote(null);
-          setClientLocations([]);
           setError(getErrorMessage(fetched));
           return;
         }
-
-        if (isBillingActionError(locations)) {
-          setQuote(null);
-          setClientLocations([]);
-          setError(getErrorMessage(locations));
-          return;
-        }
-
         setQuote(fetched);
-        setClientLocations(Array.isArray(locations) ? locations : []);
       } catch (err) {
         console.error('Error loading quote:', err);
         setError(t('quotes.detail.loadFailed', {
@@ -84,17 +68,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     };
 
     fetchQuote();
-  }, [quoteId]);
-
-  // Loaded on their own: the quote never waits for its pictures and stays readable without them.
-  useEffect(() => {
-    let cancelled = false;
-    setImages({});
-    getClientQuoteImages(quoteId)
-      .then((result) => { if (!cancelled && !isBillingActionError(result)) setImages(result); })
-      .catch((err) => console.error('Error loading quote images:', err));
-    return () => { cancelled = true; };
-  }, [quoteId]);
+  }, [quoteId, reloadVersion]);
 
   // (Re)initialise the local selection from the persisted `is_selected` values
   // whenever a quote is loaded or replaced (e.g. after Accept/Reject).
@@ -173,13 +147,16 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     setIsSubmittingDecision(true);
 
     try {
-      const acceptedQuote = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds]);
+      const acceptedQuote = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds], quote.contentFingerprint);
       if (isBillingActionError(acceptedQuote)) {
         setDecisionError(getErrorMessage(acceptedQuote));
+        if (getActionErrorMessageKey(acceptedQuote) === 'client-portal:errors.billing.quoteChanged') {
+          setReloadVersion((version) => version + 1);
+        }
         setConfirmAction(null);
         return;
       }
-      setQuote(acceptedQuote);
+      setQuote({ ...acceptedQuote, locations: quote.locations, images: quote.images });
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -207,13 +184,16 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     setIsSubmittingDecision(true);
 
     try {
-      const rejectedQuote = await rejectClientQuote(quote.quote_id, rejectionReason);
+      const rejectedQuote = await rejectClientQuote(quote.quote_id, rejectionReason, quote.contentFingerprint);
       if (isBillingActionError(rejectedQuote)) {
         setDecisionError(getErrorMessage(rejectedQuote));
+        if (getActionErrorMessageKey(rejectedQuote) === 'client-portal:errors.billing.quoteChanged') {
+          setReloadVersion((version) => version + 1);
+        }
         setConfirmAction(null);
         return;
       }
-      setQuote(rejectedQuote);
+      setQuote({ ...rejectedQuote, locations: quote.locations, images: quote.images });
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -299,7 +279,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         }
         quote={quote}
         items={previewItems}
-        locations={clientLocations}
+        locations={clientLocations ?? []}
         images={images}
         totals={displayTotals}
         preview={preview}

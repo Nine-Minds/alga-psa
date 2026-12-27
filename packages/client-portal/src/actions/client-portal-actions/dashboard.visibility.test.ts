@@ -191,7 +191,9 @@ describe('client portal dashboard visibility enforcement', () => {
 
     const { getDashboardMetrics, getRecentActivity } = await import('./dashboard');
 
-    expect(await getDashboardMetrics()).toMatchObject({ pendingInvoices: 0 });
+    const metrics = await getDashboardMetrics();
+    expect(metrics).toMatchObject({ canReadBilling: false });
+    expect(metrics).not.toHaveProperty('pendingInvoices');
     expect(tablesQueried).not.toContain('invoices');
 
     const activity = await getRecentActivity();
@@ -250,7 +252,7 @@ function buildPortalTrx(): string[] {
       }
       if (table === 'quotes') {
         return chain([{
-          quote_number: 'Q-HIDDEN',
+          quote_number: 'Q-HIDDEN', is_template: false, sent_at: '2026-10-01T00:00:00Z',
           client_id: 'client-1',
           title: 'Quote',
           status: 'sent',

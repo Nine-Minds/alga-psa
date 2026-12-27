@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useSearchParams } from 'next/navigation';
 import { CustomTabs, TabContent } from '@alga-psa/ui/components/CustomTabs';
+import type { ClientCurrentUsage } from '../../actions/client-portal-actions/client-billing';
 import {
   getClientClient,
   getClientContractLine,
@@ -31,8 +32,6 @@ import {
 import { format, subDays } from 'date-fns';
 import {
   IClientContractLine,
-  IBucketUsage,
-  IService
 } from '@alga-psa/types';
 import { getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
 import type { InvoiceViewModel } from '@alga-psa/types';
@@ -156,7 +155,7 @@ export default function BillingOverview() {
   const [contractLine, setContractLine] = useState<IClientContractLine | null>(null);
   const [invoices, setInvoices] = useState<InvoiceViewModel[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: IService[] }>({
+  const [, setUsage] = useState<ClientCurrentUsage>({
     bucketUsage: null,
     services: []
   });

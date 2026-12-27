@@ -34,6 +34,7 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('./clientBillingPermissions', () => ({
   getClientIdFromPortalUser: vi.fn(async () => clientIdForCurrentUser),
   hasClientBillingReadPermission: vi.fn(async () => billingPermissionGranted),
+  resolvePortalBillingAccess: vi.fn(async () => ({ clientId: clientIdForCurrentUser })),
 }));
 
 vi.mock('@alga-psa/billing/models/quote', () => ({ default: {} }));

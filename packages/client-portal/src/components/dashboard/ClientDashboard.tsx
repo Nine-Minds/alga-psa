@@ -250,7 +250,8 @@ export function ClientDashboard({
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [upcomingAppointments, setUpcomingAppointments] = useState<AppointmentSummary[]>([]);
-  const [activities, setActivities] = useState<RecentActivity[]>([]);
+  const [recentActivities, setActivities] = useState<RecentActivity[]>([]);
+  const activities = recentActivities.filter((entry) => metrics?.canReadBilling || (entry.type !== 'invoice' && entry.type !== 'quote'));
   const [devices, setDevices] = useState<Asset[]>([]);
   const [deviceTotal, setDeviceTotal] = useState(0);
   /**
@@ -557,7 +558,7 @@ export function ClientDashboard({
       </div>
 
       {/* Prepaid hours widget: self-gating on feature flag + billing access + bucket lines */}
-      {!isAlgaDeskPortal && <PrepaidHoursCard />}
+      {!isAlgaDeskPortal && metrics.canReadBilling && <PrepaidHoursCard />}
 
       {/* Activity + side rail (Schedule + Devices) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
@@ -588,7 +589,7 @@ export function ClientDashboard({
           <CardContent className="p-0">
             {activities.length === 0 ? (
               <div className="px-6 pb-6 text-sm text-[rgb(var(--color-text-500))]">
-                {isAlgaDeskPortal
+                {isAlgaDeskPortal || !metrics.canReadBilling
                   ? t('dashboard.activity.algadeskEmptyHint', 'When tickets are updated, you will see them here.')
                   : t('dashboard.activity.emptyHint', 'When tickets are updated or invoices arrive, you will see them here.')}
               </div>

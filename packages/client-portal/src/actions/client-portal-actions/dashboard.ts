@@ -16,6 +16,7 @@ import { applyAssetVisibilityFilter, applyProjectVisibilityFilter } from '@alga-
 import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegistry';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
+import { applyPortalQuotePublication } from '@alga-psa/billing/lib/portalQuotePublication';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
@@ -23,7 +24,8 @@ import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 export interface DashboardMetrics {
   openTickets: number;
   activeProjects: number;
-  pendingInvoices: number;
+  canReadBilling: boolean;
+  pendingInvoices?: number;
   activeAssets: number;
   /**
    * Total service request submissions for this client. The execution_status
@@ -294,7 +296,8 @@ export const getDashboardMetrics = withAuth(async (
       return {
         openTickets: Number(ticketCount.count || 0),
         activeProjects: Number(projectCount.count || 0),
-        pendingInvoices: Number(invoiceCount.count || 0),
+        canReadBilling,
+        ...(canReadBilling ? { pendingInvoices: Number(invoiceCount.count || 0) } : {}),
         activeAssets: Number(assetCount.count || 0),
         serviceRequests: Number(serviceRequestCount.count || 0),
       };
@@ -449,6 +452,7 @@ export const getRecentActivity = withAuth(async (
       const quotes = canReadBilling
         ? await scopedDb.table('quotes')
             .where({ client_id: clientId })
+            .modify(applyPortalQuotePublication)
             .whereIn('status', ['sent', 'accepted', 'rejected', 'expired'])
             .select(['quote_number', 'title', 'status', 'updated_at as timestamp'])
             .orderBy('updated_at', 'desc')

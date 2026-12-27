@@ -52,3 +52,22 @@ export function restrictToPermittedProfiles<T extends { billing_profile_id: stri
   if (!permitted) return profiles;
   return profiles.filter((profile) => permitted.has(profile.billing_profile_id));
 }
+
+export async function findPermittedBillingProfile(
+  connection: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientId: string,
+  billingProfileId: string,
+  activeOnly = false,
+): Promise<boolean> {
+  const profile = await tenantDb(connection, tenant).table('client_billing_profiles')
+    .where({ billing_profile_id: billingProfileId, client_id: clientId })
+    .modify((query) => {
+      if (activeOnly) query.where('is_active', true);
+    })
+    .first('billing_profile_id');
+  if (!profile) return false;
+  const permitted = await getPermittedBillingProfileIds(connection, tenant, user, clientId);
+  return permitted === null || permitted.has(billingProfileId);
+}
