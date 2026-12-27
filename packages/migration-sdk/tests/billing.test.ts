@@ -220,7 +220,7 @@ describe('format version after the contract template addition', () => {
     expect(isSupportedFormatVersion('2.9.0')).toBe(true);
     expect(isSupportedFormatVersion('2.10.0')).toBe(true);
     expect(isSupportedFormatVersion('2.11.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.12.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.13.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

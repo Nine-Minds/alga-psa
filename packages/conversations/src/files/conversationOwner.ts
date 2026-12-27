@@ -19,6 +19,10 @@ async function recordOf(trx: Knex.Transaction, actor: ConversationFileActor, con
 }
 
 export const conversationFileOwnerAdapter: ConversationFileOwnerAdapter = {
+  async holdOwner(trx, tenant, conversationId) {
+    return Boolean(await tenantDb(trx, tenant).table('conversations')
+      .where('conversation_id', conversationId).forShare().first('conversation_id'));
+  },
   async canRead(trx, actor, conversationId) {
     const record = await recordOf(trx, actor, conversationId);
     return record !== null && await getConversation(trx, actor, record, conversationId) !== null;

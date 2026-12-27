@@ -203,6 +203,25 @@ The same content digest may have more than one owner row.
 | `size` | yes | Expanded byte size, at most 100 MiB |
 | `media_type` / `file_name` | no | Descriptive source metadata; neither is used to form a path |
 
+## protected_files
+
+AMP 2.12. A published file of a named ticket conversation, written by the tenant owner's export only.
+The binary is stored like an attachment's. No record of the package owns it (see the
+[spec](spec.md#protected-files)).
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `package_record_id` | yes | `protected-file:<file_id>` |
+| `file_id` | yes | The file's identity at the source |
+| `conversation_id` | yes | The conversation it was published to; the conversation is not in the package |
+| `audience` | yes | `organization_private` or `shared_it` |
+| `ticket_source_record_id` | yes | The ticket, by its source identity |
+| `ticket_package_record_id` | no | The ticket record, when the package holds it |
+| `message_source_record_id` | no | The message that published the file; the message is not in the package |
+| `file_name` / `media_type` | yes | Descriptive source metadata; neither is used to form a path |
+| `sha256` | yes | Lowercase digest of the expanded file bytes |
+| `size` | yes | Expanded byte size, at most 100 MiB |
+
 ## exclusions
 
 An explicit declaration of content that could not or should not be exported.

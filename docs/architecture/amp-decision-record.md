@@ -116,6 +116,15 @@ six-entity roster above.
    that is applied later, such as an account manager; those links are set in a pass after all records. An unfinished
    SLA clock is restored paused, because a running one would escalate tickets by the time the move took.
 
+12. **A file whose access rule does not travel is its own table.** AMP 2.12 (2026-12-27) added
+   `protected_files` for the published files of named ticket conversations. An `attachments` row needs
+   an owner record, and an import turns it into a tenant file that any user holding its id can
+   download; a conversation's file must not become that. A protected row has no owner, and no importer
+   stages its bytes. Only a package that holds one declares 2.12.0 (`packageFormatVersion`), so
+   co-managed packages and connector packages keep 2.11.0, and an older destination refuses exactly the
+   packages it would not know how to protect. Restoring the files needs the conversations and their
+   audiences to travel first; that is a later minor.
+
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
 in chunks with a `Content-Length` set on the response (Next.js strips it from streamed App Route responses, so

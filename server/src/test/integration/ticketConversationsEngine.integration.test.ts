@@ -19,6 +19,7 @@ import {
 import {
   prepareConversationFilePublication, uploadConversationFile, type ConversationFileStorage,
 } from '@alga-psa/conversations/files';
+import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files/ownerDeletion';
 import { createConversationFileDownloadHandler } from '@alga-psa/conversations/files/download';
 import Comment from '@alga-psa/tickets/models/comment';
 import { deleteTicket } from '@alga-psa/tickets/actions/ticketActions';
@@ -59,6 +60,11 @@ vi.mock('@alga-psa/conversations/files/storage', () => ({
     download: async (path: string) => objects.get(path)!,
     delete: async (path: string) => { objects.delete(path); },
   }),
+}));
+// Deleted files are removed through the upload recovery, which uses the storage provider directly.
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({ delete: async (path: string) => { objects.delete(path); } }) },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
@@ -1452,6 +1458,68 @@ describe('files on named messages', () => {
     signIn(await createUser(tenant, ['read']));
     expect(await post([theirs])).toEqual({ ok: false, code: 'CONVERSATION_FORBIDDEN' });
     expect(await publicationState(tenant)).toEqual(before);
+  });
+
+  it('refuses a source from another conversation, on this ticket or another, and writes nothing', async () => {
+    const { tenant, clientId, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const sibling = (await createViaAction(ticketId, actionInput({ name: 'Sibling' }))).conversationId;
+    const elsewhereTicket = await createTicket(tenant, clientId);
+    const elsewhere = (await createViaAction(elsewhereTicket.ownerId)).conversationId;
+    // Staged by the same author, and published: readable to them, still not this conversation's.
+    const staged = await stageFile(tech, sibling, 'sibling staged');
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, elsewhere, 'elsewhere published')] };
+    published(await postTicketConversationMessage(elsewhereTicket.ownerId, elsewhere, request));
+    const copy = (await copiesOf(tenant, request.operationId))[0].file_id as string;
+    const before = [await publicationState(tenant), await fileState(tenant)];
+    const stored = [...objects.keys()].sort();
+
+    for (const source of [staged, request.fileIds[0], copy]) {
+      expect(await postTicketConversationMessage(ticketId, conversationId, { ...messageInput(), fileIds: [source] }))
+        .toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+      await expect(prepareConversationFilePublication(appDb, tech,
+        { ownerType: 'conversation', ownerId: conversationId, conversationId }, randomUUID(), [source], memory))
+        .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+    expect([...objects.keys()].sort()).toEqual(stored);
+
+    // Checked again as the message publishes, so a source that moved after preparing is refused too.
+    const own = await stageFile(tech, conversationId, 'own');
+    const prepared = { ...messageInput(), fileIds: [own] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, prepared, memory);
+    await db('conversation_files').where({ tenant, file_id: own }).update({ owner_id: sibling });
+    await expect(publishConversationMessage(appDb, tech, owner, conversationId, prepared, null))
+      .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+  });
+
+  it('leaves no object behind when the conversation is deleted while its upload is running', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const fileId = randomUUID();
+    const path = `conversations/${tenant}/${fileId}`;
+    const destination = { ownerType: 'conversation', ownerId: conversationId, conversationId };
+    const source = { fileId, fileName: 'late.txt', mimeType: 'text/plain', content: Buffer.from('late bytes') };
+    // The ticket goes while the bytes are in flight, and the object lands afterwards.
+    const overtaken: ConversationFileStorage = {
+      ...memory,
+      upload: async (at, content) => {
+        const remove = await db.transaction(async (trx) => {
+          await trx('conversations').where({ tenant, conversation_id: conversationId }).forUpdate();
+          const sessions = await deleteConversationFileRows(trx, tenant, [conversationId]);
+          await trx('conversations').where({ tenant, conversation_id: conversationId }).delete();
+          return () => removeDeletedConversationFiles(db, tenant, sessions);
+        });
+        await remove();
+        await memory.upload(at, content);
+      },
+    };
+
+    await expect(uploadConversationFile(appDb, tech, destination, source, overtaken)).rejects.toThrow();
+    expect(objects.has(path)).toBe(false);
+    expect(await db('conversation_files').where({ tenant })).toEqual([]);
+    // Nor can a later upload reserve a file for the conversation that is gone.
+    await expect(uploadConversationFile(appDb, tech, destination, { ...source, fileId: randomUUID() }, memory)).rejects.toThrow();
+    expect(await db('conversation_files').where({ tenant })).toEqual([]);
+    expect(await db('tickets').where({ tenant, ticket_id: ticketId })).toHaveLength(1);
   });
 
   it('removes stored files after a ticket delete commits, and keeps them when it rolls back', async () => {

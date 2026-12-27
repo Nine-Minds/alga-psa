@@ -1,16 +1,17 @@
 /**
- * Workspace transfer (AMP) carries no named conversations, so nothing of one may be in the package:
- * a comment exported without its conversation would arrive in the ticket's main stream.
+ * Workspace transfer (AMP) carries no named conversations, so nothing of one may be among the
+ * package's records: a comment exported without its conversation would arrive in the ticket's main
+ * stream. The tenant owner's export does carry their published files, apart from every other record.
  *
- * The same ticket is exported before and after a named conversation is added to it. The package
- * must not change, which also shows that no dropped row leaves a dangling reference behind.
+ * The same ticket is exported before and after a named conversation is added to it. The co-managed
+ * package must not change at all, and the owner's only by those files and the statements about them.
  *
- * Both conversation-file readers are registered. The named conversation holds a published file, which
- * the tenant owner's export declares and neither package carries.
+ * Both conversation-file readers are registered. Another tenant holds a published file of its own.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { tenantDb } from '@alga-psa/db';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
@@ -31,7 +32,9 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
 
 const TABLES = ['tickets', 'ticket_comments', 'conversation_threads', 'conversation_files', 'ticket_reactions',
   'documents', 'document_links', 'document_text', 'files', 'attachments', 'exclusions'] as const;
-type Package = Record<(typeof TABLES)[number], Record<string, unknown>[]>;
+type Package = Record<(typeof TABLES)[number], Record<string, unknown>[]> & {
+  protected: Record<string, unknown>[]; bytes: Map<string, string>; version: string;
+};
 type ConversationFile = { file: string; path: string; name: string };
 type Fixture = { comment: string; thread: string; document: string; file: string; reaction: string; coManagedFile: string };
 
@@ -43,6 +46,8 @@ let main: Fixture;
 let named: Fixture;
 let published: ConversationFile;
 let unpublished: ConversationFile;
+let foreign: ConversationFile;
+let conversationId: string;
 const before: Record<string, Package> = {};
 const after: Record<string, Package> = {};
 const t = (table: string) => tenantDb(db, tenant).table(table);
@@ -101,7 +106,11 @@ async function insertConversationFile(conversationId: string, name: string, comm
 function read(result: AmpExportResult): Package {
   const reader = new AmpSqliteReader(result.path);
   try {
-    return Object.fromEntries(TABLES.map(table => [table, reader.allRows(table)])) as Package;
+    const protectedRows = reader.tableNames().includes('protected_files') ? reader.allRows('protected_files') : [];
+    return { ...Object.fromEntries(TABLES.map(table => [table, reader.allRows(table)])),
+      protected: protectedRows, version: String(reader.manifestRows()[0].format_version),
+      bytes: new Map(protectedRows.map(row => [String(row.sha256), readFileSync(reader.attachmentPath(String(row.sha256))!, 'utf8')])),
+    } as Package;
   } finally { reader.close(); }
 }
 
@@ -127,12 +136,23 @@ beforeAll(async () => {
   main = await insertComment('mainline', null);
   await exportBoth(before);
 
-  const conversationId = randomUUID();
+  conversationId = randomUUID();
   await t('conversations').insert({ tenant, conversation_id: conversationId, owner_type: 'ticket', owner_id: ticketId,
     name: 'Vendor: case 4471', kind: 'internal', audience: 'organization_private', created_by: userId, creation_operation_id: randomUUID() });
   named = await insertComment('namedsecret', conversationId);
   published = await insertConversationFile(conversationId, 'namedsecretupload', named.comment);
   unpublished = await insertConversationFile(conversationId, 'namedsecretstaged');
+  // Another tenant's published file, in a conversation of its own.
+  const own = tenant;
+  tenant = await createTenant(db, `Neighbour ${randomUUID().slice(0, 8)}`);
+  const neighbourUser = userId;
+  userId = await createUser(db, tenant, { email: `tech-${randomUUID()}@neighbour.example` });
+  const neighbourConversation = randomUUID();
+  await t('conversations').insert({ tenant, conversation_id: neighbourConversation, owner_type: 'ticket', owner_id: ticketId,
+    name: 'Neighbour', kind: 'internal', audience: 'organization_private', created_by: userId, creation_operation_id: randomUUID() });
+  foreign = await insertConversationFile(neighbourConversation, 'neighbourupload', randomUUID());
+  userId = neighbourUser;
+  tenant = own;
   await exportBoth(after);
 }, 600_000);
 
@@ -154,18 +174,43 @@ describe.each(['coManaged', 'tenantOwner'])('%s export of a ticket with a named 
       .toEqual([`conversation-file:${main.coManagedFile}`, `file-content:${main.file}`]);
   });
 
-  it('carries nothing of the named conversation', () => {
-    const text = JSON.stringify(after[profile]);
-    for (const value of ['namedsecret', ...Object.values(named), published.file, unpublished.file]) expect(text).not.toContain(value);
+});
+
+describe('named conversations in the co-managed export', () => {
+  it('are absent, files and all, and leave the package and its version as they were', () => {
+    const text = JSON.stringify({ ...after.coManaged, bytes: [] });
+    for (const value of ['namedsecret', conversationId, ...Object.values(named), published.file, unpublished.file]) {
+      expect(text).not.toContain(value);
+    }
+    for (const table of TABLES) expect(after.coManaged[table], table).toEqual(before.coManaged[table]);
+    expect(after.coManaged.protected).toEqual([]);
+    expect([before.coManaged.version, after.coManaged.version]).toEqual(['2.11.0', '2.11.0']);
+  });
+});
+
+describe("named conversations in the tenant owner's export", () => {
+  it('carry the exact bytes and metadata of each published file, and no other file', () => {
+    const bytes = Buffer.from(`${published.name} bytes`);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    expect(after.tenantOwner.protected).toEqual([expect.objectContaining({
+      package_record_id: `protected-file:${published.file}`, file_id: published.file, conversation_id: conversationId,
+      audience: 'organization_private', ticket_source_record_id: ticketId,
+      ticket_package_record_id: after.tenantOwner.tickets[0].package_record_id, message_source_record_id: named.comment,
+      file_name: `${published.name}.txt`, media_type: 'text/plain', sha256, size: bytes.length,
+    })]);
+    expect(after.tenantOwner.bytes.get(sha256)).toBe(bytes.toString());
+    const text = JSON.stringify({ ...after.tenantOwner, bytes: [] });
+    for (const value of [unpublished.file, unpublished.name, foreign.file, foreign.name]) expect(text).not.toContain(value);
   });
 
-  it('is otherwise the package it was before the conversation existed', () => {
-    // The tenant owner's export says that named conversations and their files exist and are not in it.
-    const declarations = ['not-carried:records:ticket_conversations', 'not-carried:records:ticket_conversation_files'];
-    const compared = { ...after[profile], exclusions: after[profile].exclusions.filter(row => !declarations.includes(String(row.package_record_id))) };
-    for (const table of TABLES) expect(compared[table], table).toEqual(before[profile][table]);
-    expect(after[profile].exclusions.map(row => row.package_record_id).filter(id => declarations.includes(String(id))).sort())
-      .toEqual(profile === 'tenantOwner' ? [...declarations].sort() : []);
+  it('change nothing else, and only that package needs the newer version', () => {
+    // Named conversations themselves are still declared as not carried.
+    const declaration = 'not-carried:records:ticket_conversations';
+    const compared = { ...after.tenantOwner,
+      exclusions: after.tenantOwner.exclusions.filter(row => row.package_record_id !== declaration) };
+    for (const table of TABLES) expect(compared[table], table).toEqual(before.tenantOwner[table]);
+    expect(after.tenantOwner.exclusions.map(row => row.package_record_id)).toContain(declaration);
+    expect([before.tenantOwner.version, after.tenantOwner.version]).toEqual(['2.11.0', '2.12.0']);
   });
 });
 

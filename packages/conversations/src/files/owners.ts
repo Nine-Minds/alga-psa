@@ -8,6 +8,8 @@ export interface ConversationFileOwnerAdapter {
   canWrite(trx: Knex.Transaction, actor: ConversationFileActor, ownerId: string): Promise<boolean>;
   /** Called by the owning domain when the record is deleted, so it can discard that owner's files. */
   onOwnerDeleted?(trx: Knex.Transaction, tenant: string, ownerId: string): Promise<void>;
+  /** Holds the owner against deletion until `trx` ends; false when it is already gone. */
+  holdOwner?(trx: Knex.Transaction, tenant: string, ownerId: string): Promise<boolean>;
 }
 
 /** Files of a named conversation: `ownerId` is the conversation id, so the owner check is that conversation's audience. */

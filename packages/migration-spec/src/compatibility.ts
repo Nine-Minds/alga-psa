@@ -11,12 +11,20 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 11,
+  supportedMinor: 12,
 } as const;
 
-const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
+/**
+ * The minor a producer stamps unless its package needs a newer one. An importer refuses a minor
+ * newer than it knows, so stamping the newest one would turn older destinations away from packages
+ * that hold nothing new to them.
+ */
+const PRODUCED_MINOR = 11;
+const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${PRODUCED_MINOR}` as const;
 export const AMP_FORMAT_VERSION = `${currentMinor}.0` as const;
 export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
+/** Stamped on a package that holds `protected_files` rows, and on no other. */
+export const AMP_PROTECTED_FILES_VERSION = '2.12.0';
 
 /** Columns 2.1 to 2.7 added to tables of an earlier minor. */
 const EARLIER_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -190,6 +198,17 @@ export function tablesRequiringAmp211(version: string): readonly AmpWorkspaceEnt
 export function columnsRequiringAmp211(version: string, table: string): readonly string[] {
   const parsed = parseFormatVersion(version);
   return parsed?.major === 2 && parsed.minor < 11 ? AMP_211_COLUMNS[table] ?? [] : [];
+}
+
+/** `protected_files` is new in 2.12. */
+export function tablesRequiringAmp212(version: string): readonly 'protected_files'[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 12 ? ['protected_files'] : [];
+}
+
+/** The version a producer stamps on these rows. */
+export function packageFormatVersion(rows: { protected_files?: readonly unknown[] }): string {
+  return rows.protected_files?.length ? AMP_PROTECTED_FILES_VERSION : AMP_FORMAT_VERSION;
 }
 
 /**

@@ -7,7 +7,7 @@ import {
 } from '@alga-psa/shared/lib/conversationFileExport';
 import { readStatement } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { ACCEPTABLE_EXCLUSIONS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { exportWorkspaceFiles } from '@alga-psa/jobs/lib/migrations/workspaceFiles';
+import { declareNamedConversationFilesLeftOut, exportWorkspaceFiles } from '@alga-psa/jobs/lib/migrations/workspaceFiles';
 import { CO_MANAGED_EXPORT_PROFILE, tenantOwnerExportProfile } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
@@ -98,23 +98,65 @@ it('carries every file for the owner and withholds private ones from the co-mana
   expect(redacted.exclusions).toEqual([expect.objectContaining({ reason: 'msp_private' })]);
 });
 
-it('declares named-conversation files to the tenant owner only, and never opens them', async () => {
+const named = (id: string) => file(id, { namedConversation: true, organizationPrivate: true,
+  protectedContext: { conversationId: 'conversation-1', audience: 'shared_it', ticketId: 'ticket-1', messageId: 'message-1' } });
+
+it('carries named-conversation files to the tenant owner only, apart from every record', async () => {
   holdFiles('co-managed');
   registerConversationFileExportSource('co-managed', source(file('open'), file('private', { organizationPrivate: true })));
   const before = await stage('tenant-a', CO_MANAGED_EXPORT_PROFILE);
 
   holdFiles('ticket-conversations');
-  const conversations = source(file('secret-1', { namedConversation: true }), file('secret-2', { namedConversation: true }));
+  const conversations = source(named('secret-1'));
   registerConversationFileExportSource('ticket-conversations', conversations);
 
   expect(await stage('tenant-a', CO_MANAGED_EXPORT_PROFILE)).toEqual(before);
+  expect(conversations.open).not.toHaveBeenCalled();
   const owner = await stage('tenant-a');
   expect(names(owner)).toEqual(['open.txt', 'private.txt']);
-  expect(JSON.stringify(owner)).not.toContain('secret');
-  expect(owner.exclusions).toEqual([{ package_record_id: DECLARATION, reason: 'deferred',
+  expect(owner.protected_files).toEqual([expect.objectContaining({ package_record_id: 'protected-file:secret-1',
+    file_id: 'secret-1', conversation_id: 'conversation-1', audience: 'shared_it', ticket_source_record_id: 'ticket-1',
+    ticket_package_record_id: null, message_source_record_id: 'message-1', file_name: 'secret-1.txt',
+    sha256: named('secret-1').contentHash, size: named('secret-1').size })]);
+});
+
+it('declares a named-conversation file it cannot read or place, and carries no row for it', async () => {
+  holdFiles('ticket-conversations');
+  registerConversationFileExportSource('ticket-conversations', source(
+    named('secret-1'), file('secret-2', { namedConversation: true }),
+  ));
+  registerConversationFileExportSource('ticket-conversations', {
+    ...source(), list: async () => [{ ...named('changed'), contentHash: 'f'.repeat(64) }, file('adrift', { namedConversation: true })],
+  });
+  const owner = await stage('tenant-a');
+  expect(owner.protected_files ?? []).toEqual([]);
+  expect(names(owner)).toEqual([]);
+  expect(owner.exclusions.map((row: any) => row.package_record_id))
+    .toEqual(['unreadable-conversation-file:0', 'unlinked-conversation-file:1']);
+});
+
+it('says that a records-only export leaves published named-conversation files behind', async () => {
+  holdFiles('ticket-conversations');
+  const conversations = source(named('secret-1'));
+  registerConversationFileExportSource('ticket-conversations', conversations);
+  const carried = rows();
+  fixture.sqlite.exec('DROP TABLE conversation_files;');
+  fixture.sqlite.exec(`CREATE TABLE conversation_files (tenant text, file_id text, status text, discarded_at text, purged_at text, publication_operation_id text);
+    CREATE TABLE conversation_file_publications (tenant text, operation_id text, status text);
+    INSERT INTO conversation_files VALUES ('tenant-a', 'secret-1', 'ready', NULL, NULL, 'op');`);
+  const left = async () => {
+    const records = { ...carried, exclusions: [] } as any;
+    await declareNamedConversationFilesLeftOut(fixture.db as any, 'tenant-a', records);
+    return records.exclusions;
+  };
+  // A staged upload is no part of any message yet.
+  expect(await left()).toEqual([]);
+  fixture.sqlite.exec(`INSERT INTO conversation_file_publications VALUES ('tenant-a', 'op', 'published');`);
+  const exclusions = await left();
+  expect(exclusions).toEqual([{ package_record_id: DECLARATION, reason: 'deferred',
     detail: 'Files in named ticket conversations: these records are not part of this export.' }]);
   expect(conversations.open).not.toHaveBeenCalled();
   // An import accepts this omission the way it accepts the conversations themselves.
   expect(ACCEPTABLE_EXCLUSIONS.has(DECLARATION)).toBe(true);
-  expect(readStatement(owner.exclusions[0])).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: 'ticket_conversation_files' });
+  expect(readStatement(exclusions[0])).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: 'ticket_conversation_files' });
 });

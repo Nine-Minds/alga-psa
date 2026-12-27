@@ -107,7 +107,7 @@ describe('deleteTicketChildRecords', () => {
     const { trx, calls } = recordingTrx();
 
     const removeStoredFiles = await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
-    await removeStoredFiles();
+    await removeStoredFiles({} as never);
 
     expect(calls.filter((call) => call.table.startsWith('conversation_file'))).toEqual([]);
   });

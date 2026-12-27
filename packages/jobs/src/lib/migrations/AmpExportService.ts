@@ -15,7 +15,7 @@ import {
   type WorkspaceExclude,
   type WorkspaceExportSignals,
 } from './workspaceExport';
-import { exportWorkspaceFiles } from './workspaceFiles';
+import { exportWorkspaceFiles, declareNamedConversationFilesLeftOut } from './workspaceFiles';
 import { statedId } from './transferBlockers';
 import { CORE_DETAIL_MAPPING } from './apply/workspaceMapping';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
@@ -28,7 +28,7 @@ import { tenantDb } from '@alga-psa/db';
 import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import {
   AMP_ENTITY_TABLES,
-  AMP_FORMAT_VERSION,
+  packageFormatVersion,
   AMP_LIMITS,
   ampContentFields,
   workspaceFields,
@@ -130,6 +130,7 @@ export class AmpExportService {
         // Records-only: the file rows have no bytes to point at, so they are
         // dropped and the omission is declared rather than silently shipped.
         records.files = [];
+        await declareNamedConversationFilesLeftOut(trx, this.tenant, records, options.signals);
         records.exclusions = [...(records.exclusions ?? []), { package_record_id: 'files-not-requested',
           reason: 'deferred', detail: 'File content was not requested for this export; records were exported without attachments.' }];
         return undefined;
@@ -276,7 +277,7 @@ export class AmpExportService {
     try {
       const packagePath = join(directory, 'export.amp');
       staged = await stageRows(packagePath, rows, {
-        format_version: AMP_FORMAT_VERSION,
+        format_version: packageFormatVersion(rows),
         package_id: randomUUID(),
         created_at: new Date().toISOString(),
         producer_name: 'alga-export',

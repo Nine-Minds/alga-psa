@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
-import { deleteConversationFileRows, removeStoredConversationFiles } from '@alga-psa/conversations/files';
+import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
@@ -23,14 +23,15 @@ function tenantScopedTable<Row extends object = Record<string, unknown>>(
  *
  * Callers are responsible for the final `tickets` delete (and any event/analytics
  * side effects) after this resolves, and for calling the returned function once the transaction has
- * committed: it removes stored objects whose rows were deleted here. Never call it before commit.
+ * committed: it removes stored objects whose rows were deleted here. The objects are recorded in this
+ * transaction, so a removal that fails or never runs is retried by maintenance.
  */
 export async function deleteTicketChildRecords(
   trx: Knex.Transaction,
   ticketId: string,
   tenant: string,
   ticket: { ticket_number?: string | null }
-): Promise<() => Promise<void>> {
+): Promise<(knex: Knex) => Promise<void>> {
   await deleteEntityTags(trx, ticketId, 'ticket');
 
   await tenantScopedTable(trx, 'conversation_message_publications', tenant)
@@ -75,8 +76,10 @@ export async function deleteTicketChildRecords(
     .delete();
   const conversationIds: string[] = await tenantScopedTable(trx, 'conversations', tenant)
     .where({ owner_type: 'ticket', owner_id: ticketId })
+    // Held so that an upload in flight cannot reserve a file row behind this delete.
+    .forUpdate()
     .pluck('conversation_id');
-  const storedFiles = await deleteConversationFileRows(trx, tenant, conversationIds);
+  const storedFileRemovals = await deleteConversationFileRows(trx, tenant, conversationIds);
   await tenantScopedTable(trx, 'conversations', tenant)
     .where({ owner_type: 'ticket', owner_id: ticketId })
     .delete();
@@ -135,9 +138,5 @@ export async function deleteTicketChildRecords(
     .where({ ticket_id: ticketId })
     .delete();
 
-  return async () => {
-    if (storedFiles.length === 0) return;
-    const { createConversationFileStorage } = await import('@alga-psa/conversations/files/storage');
-    await removeStoredConversationFiles(storedFiles, createConversationFileStorage(tenant).delete);
-  };
+  return (knex) => removeDeletedConversationFiles(knex, tenant, storedFileRemovals);
 }

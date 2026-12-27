@@ -2493,7 +2493,7 @@ async function performTicketDelete(
   ticketId: string,
   tenant: string,
   user: IUserWithRoles
-): Promise<() => Promise<void>> {
+): Promise<(knex: Knex) => Promise<void>> {
   await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
 
   const ticket = await tenantScopedTable(trx, 'tickets', tenant)
@@ -2541,13 +2541,13 @@ export const deleteTicket = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     await authorizeTicketRecordAccessConcealed({ trx: knex, tenant, user, ticketId, action: 'delete' });
-    let removeStoredFiles: (() => Promise<void>) | undefined;
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation('ticket', ticketId, knex, tenant, async (trx, tenantId) => {
       removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
     });
 
     if (result.deleted) {
-      await removeStoredFiles?.();
+      await removeStoredFiles?.(knex);
       try {
         const cancelSla = getSlaCancellationHook();
         if (cancelSla) {
@@ -2601,13 +2601,13 @@ export const deleteTickets = withAuth(async (user, { tenant }, ticketIds: string
         ticketId,
         action: 'delete',
       });
-      let removeStoredFiles: (() => Promise<void>) | undefined;
+      let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
       const result = await deleteEntityWithValidation('ticket', ticketId, ticketKnex, tenant, async (trx, tenantId) => {
         removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
       });
 
       if (result.deleted) {
-        await removeStoredFiles?.();
+        await removeStoredFiles?.(ticketKnex);
         try {
           const cancelSla = getSlaCancellationHook();
           if (cancelSla) {

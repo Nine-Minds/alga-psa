@@ -55,3 +55,14 @@ One reached an open PR (4254, a behaviour-neutral composer refactor). This plan 
 - Which tenants PostHog still targets for `release-v2-0-feature`.
 - How the durable inbound commit phase records `quarantined` today.
 - Whether the co-managed boundary plan's Enterprise composition root lands before the inbound slice.
+
+## S9: files on conversation messages (2026-12-27)
+
+- The tenant owner's export carries published named-conversation files as AMP 2.12 `protected_files`;
+  an import holds them back. Only a package that holds one is stamped 2.12.0.
+- Ticket deletion records stored objects in `file_upload_sessions`; `recover-file-uploads` retries.
+  Tenant deletion removes the objects before the rows that record them.
+- T010: the download half is proven (`ticketConversationsEngine.integration.test.ts`). Edit, delete and
+  react belong to S8 and are not on this base, so T010 stays unflipped.
+- The Temporal worker must reach the same file storage as the app. `ee/helm/temporal-worker` sets no
+  `STORAGE_*` values.

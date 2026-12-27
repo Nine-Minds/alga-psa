@@ -13,14 +13,28 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/
 import { runWithTenant } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
+import { recoverFileUploads, scheduleStoredObjectDeletion } from '@alga-psa/storage/fileUploadTransaction';
+import { deleteTenantData, removeTenantConversationFileObjects } from '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities';
 import { exportTenantData } from '../../../../ee/server/src/lib/tenant-management/tenant-export';
 
 const exportHarness = vi.hoisted(() => ({ admin: undefined as unknown, uploads: [] as string[] }));
-const removedObjects = vi.hoisted(() => [] as string[]);
-vi.mock('@alga-psa/conversations/files/storage', () => ({
-  createConversationFileStorage: () => ({ delete: async (path: string) => { removedObjects.push(path); } }),
+/** Stored object removal: what was removed, and whether the store is refusing. */
+const store = vi.hoisted(() => ({ removed: [] as string[], down: false }));
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({
+    delete: async (path: string) => {
+      if (store.down) throw new Error('storage unreachable');
+      store.removed.push(path);
+    },
+  }) },
 }));
+vi.mock('@temporalio/activity', () => ({
+  Context: { current: () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }) },
+}));
+vi.mock('@temporalio/client', () => ({ Client: vi.fn(), Connection: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => exportHarness.admin }));
+vi.mock('@alga-psa/db/admin.js', () => ({ getAdminConnection: async () => exportHarness.admin, refreshAdminConnection: async () => exportHarness.admin }));
 vi.mock('@ee/lib/storage/s3-client', () => ({
   getBucket: () => 'test-bucket',
   putObject: async (_key: string, body: Buffer) => { exportHarness.uploads.push(body.toString('utf8')); },
@@ -194,8 +208,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     // Same owner id as the doomed conversation's files, different kind of owner.
     const otherOwnerFileOperation = randomUUID();
     const otherOwnerFile = await seedFile(mine.tenant, doomed.conversationId, otherOwnerFileOperation, 'widget');
-    removedObjects.length = 0;
-    let removeStoredFiles!: () => Promise<void>;
+    store.removed.length = 0;
+    let removeStoredFiles!: (knex: Knex) => Promise<void>;
 
     // Both real callers run inside a tenant context; tag cleanup resolves it from there.
     await runWithTenant(mine.tenant, () => db.transaction(async (trx) => {
@@ -206,9 +220,10 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
       await trx('tickets').where({ tenant: mine.tenant, ticket_id: doomed.ticketId }).delete();
     }));
     // Stored bytes go only when the caller says the delete committed.
-    expect(removedObjects).toEqual([]);
-    await removeStoredFiles();
-    expect(removedObjects).toEqual([doomed.file.path]);
+    expect(store.removed).toEqual([]);
+    await removeStoredFiles(db);
+    expect(store.removed).toEqual([doomed.file.path]);
+    expect(await db('file_upload_sessions').where({ tenant: mine.tenant })).toEqual([]);
 
     expect(await fileIds(mine.tenant)).toEqual([survivor.file.fileId, otherOwnerFile.fileId].sort());
     expect(await receiptIds(mine.tenant)).toEqual([survivor.operationId, otherOwnerFileOperation].sort());
@@ -221,6 +236,71 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     expect(await threadIds(mine.tenant)).toEqual([survivor.mainThread, survivor.namedThread].sort());
     expect(await conversationIds(other.tenant)).toEqual([neighbour.conversationId, sameIdElsewhere.conversation_id].sort());
     expect(await threadIds(other.tenant)).toEqual([neighbour.mainThread, neighbour.namedThread].sort());
+  });
+
+  it('keeps a durable record of an object the store would not remove, and removes it on a later run', async () => {
+    const mine = await createTenant();
+    const seeded = await seedTicket(mine.tenant, mine.clientId);
+    store.removed.length = 0;
+    store.down = true;
+    try {
+      const removeStoredFiles = await runWithTenant(mine.tenant, () => db.transaction(async (trx) => {
+        const remove = await deleteTicketChildRecords(trx, seeded.ticketId, mine.tenant, { ticket_number: 'T007' });
+        await trx('tickets').where({ tenant: mine.tenant, ticket_id: seeded.ticketId }).delete();
+        return remove;
+      }));
+      await removeStoredFiles(db);
+    } finally {
+      store.down = false;
+    }
+
+    expect(store.removed).toEqual([]);
+    expect(await fileIds(mine.tenant)).toEqual([]);
+    const recorded = () => db('file_upload_session_files').where({ tenant: mine.tenant }).pluck('storage_path');
+    expect(await recorded()).toEqual([seeded.file.path]);
+    expect(await db('file_upload_sessions').where({ tenant: mine.tenant }).first())
+      .toMatchObject({ attempts: 1, last_error: 'storage unreachable' });
+
+    // The maintenance job's next run, once the retry delay has passed.
+    await db('file_upload_sessions').where({ tenant: mine.tenant }).update({ expires_at: new Date(Date.now() - 1000) });
+    await recoverFileUploads(db, mine.tenant);
+    expect(store.removed).toEqual([seeded.file.path]);
+    expect(await recorded()).toEqual([]);
+  });
+
+  it('tenant deletion removes stored objects before the rows, and a retry finishes after a storage failure', async () => {
+    const mine = await createTenant();
+    const other = await createTenant();
+    const seeded = await seedTicket(mine.tenant, mine.clientId);
+    const neighbour = await seedTicket(other.tenant, other.clientId);
+    // An object a ticket delete has not removed yet; its record is deleted with the tenant.
+    const orphanId = randomUUID();
+    const orphanPath = `conversations/${mine.tenant}/${orphanId}`;
+    await db.transaction((trx) => scheduleStoredObjectDeletion(trx, mine.tenant, [{ fileId: orphanId, storagePath: orphanPath }]));
+
+    store.removed.length = 0;
+    store.down = true;
+    try {
+      await expect(deleteTenantData(mine.tenant, randomUUID())).rejects.toThrow('could not be removed');
+      await expect(removeTenantConversationFileObjects(mine.tenant)).rejects.toThrow('could not be removed');
+    } finally {
+      store.down = false;
+    }
+    // Nothing was removed, so every object is still recorded.
+    expect(await db('tenants').where({ tenant: mine.tenant })).toHaveLength(1);
+    expect(await fileIds(mine.tenant)).toEqual([seeded.file.fileId]);
+    expect(await db('file_upload_session_files').where({ tenant: mine.tenant }).pluck('storage_path')).toEqual([orphanPath]);
+
+    await expect(removeTenantConversationFileObjects(mine.tenant)).resolves.toEqual({ removed: 2 });
+    expect([...store.removed].sort()).toEqual([orphanPath, seeded.file.path].sort());
+    const result = await deleteTenantData(mine.tenant, randomUUID());
+
+    expect(result, JSON.stringify(result)).toMatchObject({ success: true });
+    for (const table of ['tenants', 'conversation_files', 'conversation_file_publications', 'file_upload_sessions']) {
+      expect(await db(table).where({ tenant: mine.tenant }), table).toEqual([]);
+    }
+    expect(store.removed).not.toContain(neighbour.file.path);
+    expect(await fileIds(other.tenant)).toEqual([neighbour.file.fileId]);
   });
 
   it('tenant export includes its own conversation rows and nobody else\'s', async () => {

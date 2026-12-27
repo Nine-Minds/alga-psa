@@ -10,7 +10,7 @@ import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './apply/workspaceMapping
 import { isParentScoped } from './ownRows';
 import { pricingRows, pricingTables } from './workspacePricing';
 import { ACCEPTABLE_EXCLUSIONS } from './workspaceTableCoverage';
-import { TransferGaps, hasUnfinishedClock } from './transferBlockers';
+import { TransferGaps, hasUnfinishedClock, heldBackOnArrival, sortedGaps } from './transferBlockers';
 import { LAYOUT_CHOICES, builtInLayoutCodes, clientInvoiceLayout } from './layoutChoices';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 import type { TransferGap } from './types';
@@ -110,6 +110,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   }
   const reader = new AmpSqliteReader(packagePath);
   const gaps = new TransferGaps();
+  let heldBack: string[] = [];
   try {
     for (const exclusion of reader.readRows('exclusions')) {
       report.exclusions.count++;
@@ -132,6 +133,9 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       }
     }
     const tables = new Set(reader.tableNames());
+    if (tables.has('protected_files')) heldBack = reader.allRows('protected_files').map(row => String(row.file_name));
+    // Repeated in the operator's transfer report with what was left at the source.
+    if (heldBack.length) report.notCarried.push(`Files in named ticket conversations held back: ${heldBack.length} (${heldBack.join(', ')}). Their conversations are not part of the package, so nothing here could limit who reads them.`);
     const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
     // A package is whole by the minor it was written in; what a later one added was not there to carry.
@@ -312,7 +316,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     }
     issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete tenant-owner transfer schema of AMP 2.7 or later.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
-  report.gaps = gaps.list();
+  report.gaps = sortedGaps([...gaps.list(), ...heldBackOnArrival({ protected_files: heldBack.length }, heldBack)]);
   report.state = report.issues.length ? 'blocked' : 'ready';
   return report;
 }

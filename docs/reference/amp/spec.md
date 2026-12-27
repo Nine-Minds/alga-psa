@@ -1,4 +1,4 @@
-# AMP format v2.11.0
+# AMP format v2.12.0
 
 ## Container
 
@@ -25,14 +25,15 @@ The package contains `amp_manifest`, the core entities `organizations`, `locatio
 Workspace entities cover people and authorization assignments, work catalogs, projects/tasks,
 conversations, operational time, calendars/business hours, meetings and appointment requests,
 documents/KB and authored workflow configuration/history. Auxiliary tables are
-`external_identifiers`, `custom_field_values`, `package_diagnostics`, `attachments`, and `exclusions`.
+`external_identifiers`, `custom_field_values`, `package_diagnostics`, `attachments`, `exclusions`, and,
+from 2.12, `protected_files`.
 Exact columns and row schemas are published by `@alga-psa/migration-spec`. Any other table,
 trigger, view, or unexpected column is invalid. A producer does not select native columns implicitly.
 
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.11.0`, package id, UTC creation time, producer name/version, source system,
+(`2.12.0` for a package with `protected_files` rows, otherwise `2.11.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -68,9 +69,22 @@ credential vault with reason `secret`. Plaintext credentials and connection
 secrets are never serialized. `package_diagnostics` remains producer warning
 or informational output and is not a declared exclusion.
 
+## Protected files
+
+A `protected_files` row is a file whose access rule the package cannot carry: a published file of a
+named ticket conversation. Its bytes are stored and indexed like attachment bytes, but it has no
+owner record. A consumer makes nothing reachable from it unless it can prove the conversation and its
+audience at the destination, which AMP does not carry. Holding the file back, and naming it in the
+import report, is the expected outcome.
+
+Record ids are `protected-file:<file_id>`. The prefix `protected-file:` is reserved: a validator
+refuses it in the ids of `attachments`, `files` and `documents`, and refuses a protected file id that
+also appears there as an ordinary record. A validator cannot detect a package that removes the
+protected row and renames the record: it then describes an ordinary file.
+
 ## Canonical content hash
 
-`content_sha256` is SHA-256 over entity tables, `external_identifiers`, `custom_field_values`, `attachments` and `exclusions`
+`content_sha256` is SHA-256 over entity tables, `external_identifiers`, `custom_field_values`, `attachments`, `exclusions` and `protected_files`
 (the manifest and producer diagnostics are excluded): sort table names, sort rows by `package_record_id`,
 serialize each row as JSON with sorted keys and nulls omitted, prefix with
 `<table>:`, join rows with LF, then hash the UTF-8 bytes.
@@ -85,7 +99,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.11.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.12.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -113,6 +127,10 @@ decimals: 2.10 comes after 2.9.
 
 AMP 2.11 adds contract templates with everything a contract made from one gets, and contract
 line presets. The same rules apply with version `2.11.0` (`AMP_211_REQUIRED`).
+
+AMP 2.12 adds `protected_files` (`AMP_212_REQUIRED`). Only a package that holds such a row declares
+`2.12.0`. Every other package stays `2.11.0`, so destinations that predate 2.12 keep importing it
+and refuse only the packages whose files they would not know to protect.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
@@ -261,7 +279,7 @@ activates the restored tenant. Installation operators review the import report a
 
 Semantic links in Markdown/HTML, Tiptap and BlockNote content use
 `amp://<entity>/<percent-encoded-package-record-id>/<representation>#fragment`.
-The supported entities are `files`, `documents`, `attachments` and `exclusions`;
+The supported entities are `files`, `documents`, `attachments` and `exclusions` (never `protected_files`);
 representations are `view`, `download`, `thumbnail`, `preview` and `content`.
 Consumers resolve these identities through the package, never as filesystem paths or network
 requests. Unknown identities, query strings, credentials and malformed AMP URIs are invalid.

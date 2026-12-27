@@ -14,10 +14,17 @@ export interface ExportableConversationFile {
   /** True when the file sits in a thread private to one organization. */
   organizationPrivate: boolean;
   /**
-   * The file's message belongs to a named conversation, which no workspace package carries. The export
-   * never opens such a file and never links it to a record.
+   * The file belongs to a named conversation, which no workspace package carries. The export never
+   * links such a file to a record: only the tenant owner's package takes it, as a protected file.
    */
   namedConversation?: boolean;
+  /** Where a named-conversation file came from. Absent when its conversation cannot be found. */
+  protectedContext?: {
+    conversationId: string;
+    audience: 'organization_private' | 'shared_it';
+    ticketId: string;
+    messageId: string | null;
+  };
 }
 
 /**

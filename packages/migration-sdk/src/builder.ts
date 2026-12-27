@@ -10,6 +10,7 @@ import {
   columnsRequiringAmp210,
   tablesRequiringAmp211,
   columnsRequiringAmp211,
+  tablesRequiringAmp212,
   AMP_SCHEMA_SQL,
   AMP_TABLE_COLUMNS,
   AMP_LIMITS,
@@ -128,7 +129,9 @@ export class AmpPackageBuilder {
     const db = this.stagingDatabase;
     const databasePath = join(this.staging!, 'data.sqlite');
     try {
-      const attachmentRows = db.prepare('SELECT sha256, MIN(size) AS size, MAX(size) AS max_size FROM attachments GROUP BY sha256 ORDER BY sha256');
+      // Ordinary attachments and protected files share the blob store, so one index covers both.
+      const attachmentRows = db.prepare(`SELECT sha256, MIN(size) AS size, MAX(size) AS max_size FROM (
+        SELECT sha256, size FROM attachments UNION ALL SELECT sha256, size FROM protected_files) GROUP BY sha256 ORDER BY sha256`);
       const indexed = new Map<string, number>();
       // Distinct blobs are bounded by the ZIP entry ceiling, even when many
       // records share a blob. Do not collect the ownership rows.
@@ -150,6 +153,7 @@ export class AmpPackageBuilder {
         ['2.9.0', tablesRequiringAmp29(completedManifest.format_version)],
         ['2.10.0', tablesRequiringAmp210(completedManifest.format_version)],
         ['2.11.0', tablesRequiringAmp211(completedManifest.format_version)],
+        ['2.12.0', tablesRequiringAmp212(completedManifest.format_version)],
       ] as const) {
         for (const table of tables) {
           if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
