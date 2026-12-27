@@ -5,7 +5,6 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import contractsEn from '../../../../../../server/public/locales/en/msp/contracts.json';
 
 const mocks = vi.hoisted(() => ({
   createClientContractFromWizard: vi.fn(),
@@ -19,9 +18,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
     if (!fallback) return key;
     if (typeof fallback === 'string') return fallback;
-    const base = key === 'wizardBasics.billingTiming.templateHelp'
-      ? contractsEn.wizardBasics.billingTiming.templateHelp
-      : fallback.defaultValue ?? key;
+    const base = fallback.defaultValue ?? key;
     return base.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(fallback[name] ?? ''));
   };
   return {

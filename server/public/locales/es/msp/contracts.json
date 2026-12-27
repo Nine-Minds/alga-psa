@@ -1881,7 +1881,7 @@
     },
     "billingTiming": {
       "label": "Momento de facturación",
-      "templateHelp": "Cada línea conserva el momento de facturación definido en la plantilla. Puedes consultarlo en «{{templateLines}}» y «{{reviewCreate}}»."
+      "templateHelp": "Cada línea conserva el momento de facturación definido en la plantilla. Puede consultarlo en «{{templateLines}}» y «{{reviewCreate}}»."
     }
   },
   "wizardFixed": {
