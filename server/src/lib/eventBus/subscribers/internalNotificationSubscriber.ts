@@ -1290,6 +1290,7 @@ async function handleProjectTaskAdditionalAgentAssigned(
 async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
   const { payload } = event;
   const { tenantId, ticketId, changes } = payload;
+  if (payload.contactGroupOnly) return;
   const suppression = resolveTicketNotificationSuppression(payload);
 
   try {

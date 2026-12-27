@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { format } from 'date-fns';
-import { getClientTickets, updateTicketStatus, getClientPortalTicketStatuses } from '@alga-psa/client-portal/actions';
+import { getClientTickets, isInClientContactGroup, updateTicketStatus, getClientPortalTicketStatuses } from '@alga-psa/client-portal/actions';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getTicketCategories } from '@alga-psa/tickets/actions/ticketCategoryActions';
@@ -33,7 +33,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { ChevronDown, XCircle } from 'lucide-react';
+import { ChevronDown, Users, XCircle } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ClientAddTicket } from './ClientAddTicket';
@@ -90,6 +90,9 @@ export function TicketList() {
   const [selectedPriority, setSelectedPriority] = useState('all');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [excludedCategories, setExcludedCategories] = useState<string[]>([]);
+  // Offered only to someone who is in a contact group.
+  const [canFilterByGroup, setCanFilterByGroup] = useState(false);
+  const [onlyMyGroups, setOnlyMyGroups] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddTicketOpen, setIsAddTicketOpen] = useState(false);
   const [ticketToUpdateStatus, setTicketToUpdateStatus] = useState<{
@@ -105,6 +108,12 @@ export function TicketList() {
   useEffect(() => {
     getTicketingDisplaySettings()
       .then((s) => setResponseStateTrackingEnabled(s?.responseStateTrackingEnabled ?? true))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    isInClientContactGroup()
+      .then((result) => setCanFilterByGroup(result === true))
       .catch(() => {});
   }, []);
 
@@ -313,6 +322,10 @@ export function TicketList() {
         );
       }
 
+      if (onlyMyGroups) {
+        filteredTickets = filteredTickets.filter(ticket => ticket.shared_with_my_groups);
+      }
+
       if (debouncedSearchQuery) {
         const query = debouncedSearchQuery.toLowerCase();
         filteredTickets = filteredTickets.filter(ticket =>
@@ -356,7 +369,7 @@ export function TicketList() {
       setError(t('messages.loadingError', 'Failed to load tickets. Please try again.'));
     }
     setLoading(false);
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, retainedCategoryAliases, debouncedSearchQuery, sortField, sortDirection, t]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, retainedCategoryAliases, onlyMyGroups, debouncedSearchQuery, sortField, sortDirection, t]);
 
   // Load tickets on initial mount and when filters/sorting change
   useEffect(() => {
@@ -418,8 +431,9 @@ export function TicketList() {
       selectedPriority !== 'all' ||
       selectedCategories.length > 0 ||
       excludedCategories.length > 0 ||
+      onlyMyGroups ||
       searchQuery !== '';
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, onlyMyGroups, searchQuery]);
 
   const handleResetFilters = useCallback(() => {
     setSelectedStatus(TICKET_STATUS_FILTER_ALL);
@@ -427,6 +441,7 @@ export function TicketList() {
     setSelectedPriority('all');
     setSelectedCategories([]);
     setExcludedCategories([]);
+    setOnlyMyGroups(false);
     setSearchQuery('');
     setCurrentPage(1);
   }, []);
@@ -464,6 +479,12 @@ export function TicketList() {
                   <span className="text-[rgb(var(--color-text-300))]">·</span>
                   <span className="truncate">{categoryLabel}</span>
                 </>
+              )}
+              {record.contact_group_name && (
+                <span className="chip-primary inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5">
+                  <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t('contactGroup.sharedWithGroup', { defaultValue: 'Shared with {{group}}', group: record.contact_group_name })}</span>
+                </span>
               )}
             </div>
           </div>
@@ -724,6 +745,21 @@ export function TicketList() {
             }}
             placeholder={t('filters.allPriorities', { defaultValue: 'All priorities' })}
           />
+
+          {canFilterByGroup && (
+            <CustomSelect
+              id="client-portal-ticket-group-filter"
+              options={[
+                { value: 'all', label: t('filters.allTickets', 'All tickets') },
+                { value: 'my-groups', label: t('filters.sharedWithMyGroups', 'Shared with my groups') },
+              ]}
+              value={onlyMyGroups ? 'my-groups' : 'all'}
+              onValueChange={(value) => {
+                setOnlyMyGroups(value === 'my-groups');
+                setCurrentPage(1);
+              }}
+            />
+          )}
 
           <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 

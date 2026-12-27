@@ -31,6 +31,12 @@ import { buildContactArchivedPayload } from '../../../streams/domainEventBuilder
 import { buildInteractionLoggedPayload, buildNoteCreatedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
 import { ticketUpdateStamp } from '../../../../lib/tickets/ticketUpdateStamp';
 import {
+  prepareTicketContactGroupPatch,
+  recordTicketContactGroupChange,
+  type TicketContactGroupState,
+} from '../../../../lib/tickets/ticketContactGroup';
+import { TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
+import {
   uuidSchema,
   isoDateTimeSchema,
   actionProvidedKey,
@@ -2084,10 +2090,11 @@ export function registerClientActions(): void {
           }
         }
 
-        const patch: Record<string, unknown> = {
+        const patch: Record<string, unknown> & TicketContactGroupState = {
           client_id: input.client_id,
           ...ticketUpdateStamp(tx.trx, tx.actorUserId),
         };
+        await prepareTicketContactGroupPatch(tx.trx, tx.tenantId, ticket, patch);
 
         if (Object.prototype.hasOwnProperty.call(input, 'contact_id')) {
           patch.contact_name_id = input.contact_id ?? null;
@@ -2100,6 +2107,16 @@ export function registerClientActions(): void {
         await tenantScopedTable(tx, 'tickets').where('ticket_id', input.ticket_id).update(patch);
         // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
         await releaseSeatTicketOnMove(tx.trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+
+        if ('contact_group_id' in patch) {
+          await recordTicketContactGroupChange(tx.trx, tx.tenantId, {
+            ticketId: input.ticket_id,
+            from: ticket.contact_group_id ?? null,
+            to: patch.contact_group_id ?? null,
+            source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+            userId: tx.actorUserId,
+          });
+        }
 
         const after = await ensureTicketExists(ctx, tx, input.ticket_id);
 

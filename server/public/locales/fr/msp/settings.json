@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Visible dans le portail client",
-          "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de visibilité."
+          "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de contacts."
         },
         "defaultBoard": {
           "label": "Tableau par défaut pour les tickets du portail client",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Champs obligatoires à la clôture",
         "requiredFieldsHelp": "Ces champs de ticket doivent être renseignés avant que le ticket puisse être clôturé.",
         "autoCloseLabel": "Règles de clôture automatique",
-        "autoCloseHelp": "Clôture automatiquement les tickets restant dans un statut sans activité. Un courriel d'avertissement facultatif est envoyé au contact avant la clôture.",
+        "autoCloseHelp": "Clôture automatiquement les tickets restant dans un statut sans activité. Un courriel d'avertissement facultatif est envoyé au contact et au groupe de contacts du ticket avant la clôture.",
         "addAutoCloseRule": "Ajouter une règle",
         "triggerStatusLabel": "Lorsque le ticket est dans le statut",
         "triggerStatusPlaceholder": "Sélectionner un statut",
@@ -2859,7 +2859,7 @@
         "surveys": "Enquêtes et réponses",
         "service_requests": "Formulaires et soumissions de demandes de service",
         "client_relationships": "Sites des contacts, destinataires en copie des factures, portefeuilles de comptes et alias de clients",
-        "portal_content": "Groupes de visibilité et avis du portail client",
+        "portal_content": "Groupes de contacts et avis du portail client",
         "asset_tracking": "Affectations, prêts, groupes et audits d’actifs",
         "software_licenses": "Licences logicielles",
         "custom_fields": "Définitions de champs personnalisés",

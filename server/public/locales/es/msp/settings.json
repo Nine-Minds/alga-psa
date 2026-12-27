@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Visible en el portal de clientes",
-          "help": "Si está desactivado, este tablero y sus tickets se ocultan a todos los usuarios del portal de clientes, independientemente de los grupos de visibilidad."
+          "help": "Si está desactivado, este tablero y sus tickets se ocultan a todos los usuarios del portal de clientes, independientemente de los grupos de contactos."
         },
         "defaultBoard": {
           "label": "Tablero predeterminado para tickets del portal del cliente",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Campos obligatorios al cerrar",
         "requiredFieldsHelp": "Estos campos del ticket deben completarse antes de que el ticket pueda cerrarse.",
         "autoCloseLabel": "Reglas de cierre automático",
-        "autoCloseHelp": "Cierre automáticamente los tickets que permanecen en un estado sin actividad. Se puede enviar un correo de aviso al contacto antes del cierre.",
+        "autoCloseHelp": "Cierre automáticamente los tickets que permanecen en un estado sin actividad. Se puede enviar un correo de aviso al contacto y al grupo de contactos del ticket antes del cierre.",
         "addAutoCloseRule": "Agregar regla",
         "triggerStatusLabel": "Cuando el ticket está en estado",
         "triggerStatusPlaceholder": "Seleccionar estado",
@@ -2859,7 +2859,7 @@
         "surveys": "Encuestas y respuestas",
         "service_requests": "Formularios y envíos de solicitudes de servicio",
         "client_relationships": "Ubicaciones de contactos, destinatarios de copias de facturas, carteras de cuentas y alias de clientes",
-        "portal_content": "Grupos de visibilidad y avisos del portal de clientes",
+        "portal_content": "Grupos de contactos y avisos del portal de clientes",
         "asset_tracking": "Asignaciones, préstamos, grupos y auditorías de activos",
         "software_licenses": "Licencias de software",
         "custom_fields": "Definiciones de campos personalizados",

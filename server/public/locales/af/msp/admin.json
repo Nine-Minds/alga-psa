@@ -383,7 +383,8 @@
       "clientPortfolio": "rekords in die betrokke identiteit se kliënteportefeulje",
       "selectedClients": "rekords van die gekose kliënte",
       "sameTeam": "rekords wat aan dieselfde span behoort",
-      "selectedBoards": "rekords op die gekose borde"
+      "selectedBoards": "rekords op die gekose borde",
+      "sameVisibilityGroup": "rekords vir kontakte wat ’n kontakgroep met die kyker deel"
     },
     "constraintSummaries": {
       "notSelfApprover": "die reël verhoed selfgoedkeuring",
@@ -645,6 +646,7 @@
         "unsupportedAction": "Die simulator kan slegs die aksies “Lees”, “Skep”, “Werk by”, “Skrap” en “Keur goed” toets. Kies een van dié aksies en probeer weer.",
         "unsupportedResource": "Hierdie rekordtipe is nog nie in die simulator beskikbaar nie. Kies ’n ondersteunde rekordtipe en probeer weer.",
         "clientTicketNotSupported": "Die simulator kan nog nie kliëntgebruikers se toegang tot ondersteuningskaartjies toets nie omdat dit nie die sigbaarheid van borde vir ondersteuningskaartjies in ag neem nie. Probeer ’n interne gebruiker of gaan die kliënt se toegang tot ondersteuningskaartjies in die toepassing na.",
+        "serviceRequestNotSupported": "Die simulator kan nog nie toegang tot diensversoeke toets nie omdat dit nie kontakgroepe en rapporteringslyne in ag neem nie. Gaan die toegang in die kliënteportaal na.",
         "syntheticRecordRequired": "Daar is geen gestoorde rekords van hierdie tipe om uit te kies nie. Gebruik ’n fiktiewe rekord en probeer weer."
       },
       "saveBaseline": "Die bundel se oop of geslote status kon nie verander word nie."
@@ -660,7 +662,8 @@
       "client": "Kliënte",
       "contact": "Kontakpersone",
       "interaction": "Interaksies",
-      "schedule_entry": "Skedule-inskrywings"
+      "schedule_entry": "Skedule-inskrywings",
+      "service_request_submission": "Diensversoeke"
     },
     "actions": {
       "read": "Lees",

@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Zichtbaar in klantportaal",
-          "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht zichtbaarheidsgroepen."
+          "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
         },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Verplichte velden bij sluiting",
         "requiredFieldsHelp": "Deze ticketvelden moeten zijn ingevuld voordat het ticket gesloten kan worden.",
         "autoCloseLabel": "Automatisch-sluitenregels",
-        "autoCloseHelp": "Sluit tickets automatisch die zonder activiteit in een status staan. Optioneel wordt er een waarschuwingsmail naar de contactpersoon gestuurd vóór sluiting.",
+        "autoCloseHelp": "Sluit tickets automatisch die zonder activiteit in een status staan. Optioneel wordt er een waarschuwingsmail naar de contactpersoon en de contactgroep van het ticket gestuurd vóór sluiting.",
         "addAutoCloseRule": "Regel toevoegen",
         "triggerStatusLabel": "Wanneer ticket de status heeft",
         "triggerStatusPlaceholder": "Status selecteren",
@@ -2859,7 +2859,7 @@
         "surveys": "Enquêtes en antwoorden",
         "service_requests": "Serviceaanvraagformulieren en inzendingen",
         "client_relationships": "Contactlocaties, ontvangers van factuurkopieën, accountportefeuilles en klantaliassen",
-        "portal_content": "Zichtbaarheidsgroepen en mededelingen van het klantportaal",
+        "portal_content": "Contactgroepen en mededelingen van het klantportaal",
         "asset_tracking": "Toewijzingen, uitleningen, groepen en controles van assets",
         "software_licenses": "Softwarelicenties",
         "custom_fields": "Definities van aangepaste velden",

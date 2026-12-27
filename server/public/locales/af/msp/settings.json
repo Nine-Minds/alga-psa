@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Sigbaar in kliënteportaal",
-          "help": "As dit afgeskakel is, word hierdie bord en sy ondersteuningskaartjies vir alle gebruikers van die kliënteportaal versteek, ongeag hul sigbaarheidsgroepe."
+          "help": "As dit afgeskakel is, word hierdie bord en sy ondersteuningskaartjies vir alle gebruikers van die kliënteportaal versteek, ongeag hul kontakgroepe."
         },
         "defaultBoard": {
           "label": "Verstekbord vir ondersteuningskaartjies uit die kliënteportaal",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Verpligte velde by sluiting",
         "requiredFieldsHelp": "Hierdie velde moet ingevul wees voordat die ondersteuningskaartjie gesluit kan word.",
         "autoCloseLabel": "Reëls vir outomatiese sluiting",
-        "autoCloseHelp": "Sluit ondersteuningskaartjies outomaties as hulle sonder aktiwiteit in dieselfde status bly. U kan vooraf ’n waarskuwing per e-pos aan die kontakpersoon stuur.",
+        "autoCloseHelp": "Sluit ondersteuningskaartjies outomaties as hulle sonder aktiwiteit in dieselfde status bly. U kan vooraf ’n waarskuwing per e-pos aan die kontakpersoon en die kaartjie se kontakgroep stuur.",
         "addAutoCloseRule": "Voeg reël by",
         "triggerStatusLabel": "Wanneer die ondersteuningskaartjie hierdie status het",
         "triggerStatusPlaceholder": "Kies status",
@@ -2859,7 +2859,7 @@
         "surveys": "Opnames en antwoorde",
         "service_requests": "Diensversoekvorms en indienings",
         "client_relationships": "Kontakpersone se liggings, ontvangers van faktuurafskrifte, rekeningportefeuljes en kliëntaliasse",
-        "portal_content": "Sigbaarheidsgroepe en kennisgewings van die kliënteportaal",
+        "portal_content": "Kontakgroepe en kennisgewings van die kliënteportaal",
         "asset_tracking": "Toewysings, uitlenings, groepe en oudits van bates",
         "software_licenses": "Sagtewarelisensies",
         "custom_fields": "Definisies van pasgemaakte velde",
