@@ -317,7 +317,7 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
           userId: 'user-1',
           mappingId: 'map-1',
           targetClientId: 'client-b',
-          clientPortalEntitlementMembershipMode: 'direct' as any,
+          clientPortalEntitlementMembershipMode: 'invalid_mode' as any,
         })
       ).rejects.toMatchObject({ code: 'INVALID_ENTITLEMENT_MEMBERSHIP_MODE', status: 400 });
 
@@ -729,6 +729,7 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
           if (table === 'entra_contact_links') {
             let locked = false;
             const chain: any = {
+              andWhere: vi.fn(() => chain),
               orderBy: vi.fn(() => chain),
               forUpdate: vi.fn(() => {
                 locked = true;
@@ -745,6 +746,39 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
               update: vi.fn(async () => 1),
             };
             return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (
+            table === 'entra_transition_pending_effects' ||
+            table === 'tenant_settings' ||
+            table === 'users' ||
+            table.startsWith('users ') ||
+            table === 'oauth_account_links' ||
+            table === 'portal_invitations' ||
+            table.startsWith('co_managed_seat_') ||
+            table === 'entra_legacy_co_managed_seat_reviews'
+          ) {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              andWhere: vi.fn(() => chain),
+              andWhereRaw: vi.fn(() => chain),
+              orWhere: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              whereNotNull: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              limit: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              distinct: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
           }
 
           if (table === 'contacts') {
