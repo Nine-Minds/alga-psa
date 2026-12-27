@@ -11,6 +11,7 @@ import { getContractLineBillingTimingLabel } from './contractLineBillingTimingLa
 import { unitFixedServiceAmountCents } from '../../../lib/fixedServiceBasis';
 import { BillingTermsSection } from './BillingTermsSection';
 import { UsageLegacyTransitionDialog, type UsageLegacyTransitionMode } from './UsageLegacyTransitionDialog';
+import { currencyFractionDigits, fromMinorUnits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency, useFormatContractLineType } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import {
@@ -67,7 +68,7 @@ const ContractLineCard: React.FC<{
   clientId: string | null;
   /** `clients.billing_cycle`: what a client-cadence line is actually billed on. */
   clientBillingCycle: string | null;
-  formatCurrencyCents: (cents: number | null, currencyCode?: string) => string;
+  formatCurrencyCents: (cents: number | null, currencyCode: string) => string;
   formatFrequencyLabel: (frequency: string) => string;
   formatServiceCountLabel: (count: number) => string;
   formatContractLineType: (value: string) => string;
@@ -333,7 +334,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
   isReadOnly = false,
 }) => {
   const { t } = useTranslation('msp/contracts');
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, locale } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   const formatContractLineType = useFormatContractLineType();
   const [overview, setOverview] = useState<IContractOverview | null>(null);
@@ -393,15 +394,16 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
     });
   };
 
-  const formatCurrencyCents = useCallback((cents: number | null, currencyCode: string = 'USD'): string => {
+  const formatCurrencyCents = useCallback((cents: number | null, currencyCode: string): string => {
     if (cents === null) {
       return t('common.moneyPlaceholder', { defaultValue: '—' });
     }
-    return formatCurrency(cents / 100, currencyCode, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+    const digits = currencyFractionDigits(currencyCode, locale);
+    return formatCurrency(fromMinorUnits(cents, locale, currencyCode), currencyCode, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
-  }, [formatCurrency, t]);
+  }, [formatCurrency, locale, t]);
   const formatFrequencyLabel = useCallback((value: string): string => {
     const formatted = formatBillingFrequency(value);
     if (formatted !== value) {

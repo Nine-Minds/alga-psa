@@ -30,10 +30,6 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useFormatBillingFrequency: () => (value: string) => value,
 }));
 
-vi.mock('@alga-psa/core', () => ({
-  getCurrencySymbol: () => '$',
-}));
-
 const translate = (key: string, options?: Record<string, unknown>) => {
   let value = String(options?.defaultValue ?? key);
   for (const [name, replacement] of Object.entries(options ?? {})) {
@@ -44,6 +40,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
+  useOptionalI18n: () => null,
 }));
 
 import { HourlyServicesStep } from '../src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep';
@@ -81,7 +78,7 @@ describe('HourlyServicesStep catalog rate resolution', () => {
     picker.nextItem = null;
   });
 
-  it('prefills default_rate and labels the catalog-default source when no currency price exists', async () => {
+  it('leaves inheritance blank when only an untagged default exists', async () => {
     render(<Harness />);
     addServiceRow();
 
@@ -98,9 +95,9 @@ describe('HourlyServicesStep catalog rate resolution', () => {
     };
     fireEvent.click(document.getElementById('hourly-service-0')!);
 
-    await waitFor(() => expect(rateInput(0).value).toBe('180.00'));
+    await waitFor(() => expect(rateInput(0).value).toBe(''));
     expect(
-      screen.getByText('No USD catalog price; using the catalog default rate.'),
+      screen.getByText('Leave blank to use the catalog price in USD.'),
     ).not.toBeNull();
   });
 
@@ -122,12 +119,16 @@ describe('HourlyServicesStep catalog rate resolution', () => {
     fireEvent.click(document.getElementById('hourly-service-0')!);
 
     await waitFor(() => expect(rateInput(0).value).toBe('250.00'));
-    expect(
-      screen.queryByText('No USD catalog price; using the catalog default rate.'),
-    ).toBeNull();
+    expect(screen.getByText('$250.00/hour')).not.toBeNull();
+    fireEvent.blur(rateInput(0));
+    expect(rateInput(0).value).toBe('250.00');
+    fireEvent.change(rateInput(0), { target: { value: '' } });
+    fireEvent.blur(rateInput(0));
+    expect(rateInput(0).value).toBe('');
+    expect(screen.getByText('Leave blank to use the catalog price in USD.')).not.toBeNull();
   });
 
-  it('requires a manual rate when nothing resolves and drops the hint once edited', async () => {
+  it('shows the inheritance hint for an unpriced service and a per-hour hint after an override', async () => {
     render(<Harness />);
     addServiceRow();
 
@@ -146,7 +147,7 @@ describe('HourlyServicesStep catalog rate resolution', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('No USD price in the catalog. Enter an hourly rate.'),
+        screen.getByText('Leave blank to use the catalog price in USD.'),
       ).not.toBeNull(),
     );
 
@@ -154,7 +155,7 @@ describe('HourlyServicesStep catalog rate resolution', () => {
     fireEvent.blur(rateInput(0));
 
     await waitFor(() =>
-      expect(screen.queryByText('No USD price in the catalog. Enter an hourly rate.')).toBeNull(),
+      expect(screen.queryByText('Leave blank to use the catalog price in USD.')).toBeNull(),
     );
   });
 });

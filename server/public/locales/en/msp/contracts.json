@@ -1972,6 +1972,7 @@
       "enterHourlyRate": "Enter the hourly rate",
       "hourlyRate": "Hourly rate",
       "hourlyRatePerHour": "{{rate}}/hour",
+      "inheritCatalogRate": "Leave blank to use the catalog price in {{currency}}.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Hourly services",
       "selectServicePlaceholder": "Select a service",

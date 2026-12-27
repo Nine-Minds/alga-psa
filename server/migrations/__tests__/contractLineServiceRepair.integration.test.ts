@@ -8,6 +8,7 @@ import { ensureContractLineServiceConfiguration } from '../../../shared/billingC
 
 const migration = createRequire(import.meta.url)('../20261226000000_repair_contract_line_service_configurations.cjs') as {
   up: (knex: Knex) => Promise<void>;
+  repairTenant: (knex: Knex, tenant: string) => Promise<unknown>;
 };
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const database = `line_roster_test_${randomUUID().replaceAll('-', '')}`;
@@ -18,6 +19,7 @@ const contractId = randomUUID();
 const orphan = randomUUID();
 const configured = randomUUID();
 const unresolved = randomUUID();
+const nonHourlyLines = (['Fixed', 'Usage'] as const).map((type) => ({ type, id: randomUUID() }));
 let admin: Knex;
 let db: Knex;
 
@@ -81,6 +83,10 @@ beforeAll(async () => {
   await db('contract_line_services').insert([orphan, configured, unresolved].map((service_id) => ({
     tenant, contract_line_id: lineId, service_id,
   })));
+  for (const { id, type } of nonHourlyLines) {
+    await db('contract_lines').insert({ tenant, contract_line_id: id, contract_id: contractId, contract_line_type: type });
+    await db('contract_line_services').insert({ tenant, contract_line_id: id, service_id: orphan });
+  }
   await db('service_prices').insert([
     { tenant, service_id: orphan, currency_code: 'CAD', effective_date: '2020-01-01', rate: 13700 },
     { tenant, service_id: orphan, currency_code: 'USD', effective_date: '2020-01-01', rate: 10200 },
@@ -121,7 +127,7 @@ describe('contract line service membership repair', () => {
     const log = vi.spyOn(console, 'log');
     try {
       await migration.up(db);
-      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('2 repaired, 1 repaired hourly memberships without a current catalog rate'));
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('4 repaired, 1 repaired hourly memberships without a current catalog rate'));
       await migration.up(db);
       expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired'));
     } finally {
@@ -136,6 +142,16 @@ describe('contract line service membership repair', () => {
       configuration: { configuration_type: 'Hourly' }, effectiveHourlyRate: null,
     });
     expect(await loadContractLineServiceRoster(db, neighbor, lineId, 'Hourly', 'CAD', '2026-12-26')).toEqual([]);
+
+    for (const { id, type } of nonHourlyLines) {
+      const configs = await db('contract_line_service_configuration').where({ tenant, contract_line_id: id, service_id: orphan });
+      expect(configs).toEqual([expect.objectContaining({ configuration_type: type, custom_rate: null })]);
+      const typedTable = type === 'Fixed' ? 'contract_line_service_fixed_config' : 'contract_line_service_usage_config';
+      expect(await db(typedTable).where({ tenant, config_id: configs[0].config_id }).first())
+        .toMatchObject(type === 'Fixed' ? { pricing_basis: 'bundle' } : { measurement_mode: 'additive' });
+    }
+    expect(await db('contract_line_service_configuration').where({ tenant: neighbor }))
+      .toEqual([expect.objectContaining({ service_id: orphan, configuration_type: 'Hourly' })]);
 
     // Verify the same schema can author catalog-inherited memberships atomically.
     const serviceId = randomUUID();
@@ -152,6 +168,17 @@ describe('contract line service membership repair', () => {
     })).rejects.toThrow(/hourly_rate|no_new_catalog_rates/);
     expect(await db('contract_line_services').where(identity).first()).toBeUndefined();
     expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+
+    // The repair batch must also roll back its base insert if the typed insert fails.
+    await db('contract_line_services').insert(identity);
+    await db.raw('ALTER TABLE contract_line_service_hourly_configs ADD CONSTRAINT no_repaired_catalog_rates CHECK (hourly_rate IS NOT NULL) NOT VALID');
+    try {
+      await expect(migration.repairTenant(db, tenant)).rejects.toThrow(/hourly_rate|no_repaired_catalog_rates/);
+      expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+    } finally {
+      await db.raw('ALTER TABLE contract_line_service_hourly_configs DROP CONSTRAINT no_repaired_catalog_rates');
+      await db('contract_line_services').where(identity).delete();
+    }
 
     await db.transaction(attach);
     const config = await db('contract_line_service_configuration').where(identity).first();

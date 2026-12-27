@@ -30,7 +30,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
-import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
+import { latestEffectivePriceRowsByCurrency, publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -1772,12 +1772,43 @@ async function runClientContractWizardSave(
       // Build a map of services with custom rates (user-entered rates override the need for currency prices)
       const servicesWithCustomRates = new Set<string>();
 
-      // Hourly services with hourly_rate specified
-      filteredHourlyServices.forEach(s => {
-        if (!s.follows_catalog_hourly_rate && s.hourly_rate != null) {
-          servicesWithCustomRates.add(s.service_id);
+      const inheritedHourlyIds = new Set<string>();
+      for (const service of filteredHourlyServices) {
+        const rate = service.hourly_rate;
+        if (rate != null && (!Number.isSafeInteger(rate) || rate < 0)) {
+          throw new Error('Hourly rate must be a non-negative amount in minor units.');
         }
-      });
+        if (service.follows_catalog_hourly_rate ||
+            (rate == null && !hourlyModeDefaultsByServiceId.has(service.service_id))) {
+          inheritedHourlyIds.add(service.service_id);
+        } else {
+          servicesWithCustomRates.add(service.service_id);
+        }
+      }
+
+      // Validate inheritance per membership, even if the same service has an
+      // override on another line. A future price or a retired price cannot
+      // supply the current rate.
+      if (inheritedHourlyIds.size > 0) {
+        const today = new Date().toISOString().slice(0, 10);
+        const prices = await publishedServicePriceRows(trx, tenant)
+          .where('currency_code', contractCurrency)
+          .whereIn('service_id', [...inheritedHourlyIds])
+          .where('effective_date', '<=', today)
+          .select('service_id', 'currency_code', 'effective_date', 'is_retired', 'display_order');
+        const effective = latestEffectivePriceRowsByCurrency(
+          prices.map((price) => ({ ...price, effective_date: price.effective_date })), today,
+        );
+        const missing = [...inheritedHourlyIds]
+          .filter((id) => serviceCatalogById.has(id) && !effective.has(`${id}|${contractCurrency}`));
+        if (missing.length > 0) {
+          throw currencyPricingMissingError(
+            contractCurrency,
+            missing.map((id) => `"${serviceCatalogById.get(id).service_name}"`),
+          );
+        }
+        for (const id of inheritedHourlyIds) servicesWithCustomRates.add(id);
+      }
 
       // Prepaid block services with an entered hourly rate (the overage rate) need no currency price either
       prepaidBlockServices.forEach((s) => {
@@ -1824,11 +1855,6 @@ async function runClientContractWizardSave(
       // 20251205130000 migration) and is intentionally NOT treated as covering a non-USD contract.
       filteredFixedServices.forEach((service) => {
         if (firstPositiveRateInCents(fixedModeDefaultsByServiceId.get(service.service_id)) !== undefined) {
-          servicesWithCustomRates.add(service.service_id);
-        }
-      });
-      filteredHourlyServices.forEach((service) => {
-        if (!service.follows_catalog_hourly_rate && hourlyModeDefaultsByServiceId.has(service.service_id)) {
           servicesWithCustomRates.add(service.service_id);
         }
       });
@@ -3541,7 +3567,7 @@ export const getDraftContractForResume = withAuth(async (
           configuration?.custom_rate,
         );
         const modePrefill = hourlyModeDefaultsByServiceId.get(service.service_id);
-        const hourlyRateCents = override ?? effective_hourly_rate ?? firstPositiveRateInCents(modePrefill, service.default_rate);
+        const hourlyRateCents = override ?? effective_hourly_rate ?? modePrefill;
 
         // Resumed terms are the ones the line bills under: the line's own value
         // (an explicit 0 included), else the per-service copy — the engine's

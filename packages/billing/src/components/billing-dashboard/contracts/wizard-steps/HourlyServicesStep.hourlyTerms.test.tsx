@@ -90,3 +90,36 @@ describe('HourlyServicesStep summary terms', () => {
     expect(updateData).toHaveBeenCalledWith({ minimum_billable_time: 7 });
   });
 });
+
+describe('HourlyServicesStep hourly rates', () => {
+  afterEach(() => cleanup());
+
+  it.each([
+    ['', undefined],
+    ['  ', undefined],
+    ['.', undefined],
+    ['0', 0],
+    [' 0.00 ', 0],
+    ['75.25', 7525],
+  ])('serializes %j as %s even before blur', (input, rate) => {
+    const updateData = vi.fn();
+    render(<HourlyServicesStep data={wizardData()} updateData={updateData} />);
+
+    const field = screen.getByLabelText('Hourly rate');
+    fireEvent.change(field, { target: { value: input } });
+    const [patch] = updateData.mock.lastCall!;
+    const [serialized] = JSON.parse(JSON.stringify(patch.hourly_services));
+    expect(serialized.hourly_rate).toBe(rate);
+    expect(serialized.follows_catalog_hourly_rate).toBe(rate === undefined);
+    fireEvent.blur(field);
+    expect(updateData).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a reopened explicit zero as an hourly rate', () => {
+    render(<HourlyServicesStep data={wizardData({
+      hourly_services: [{ service_id: 's1', hourly_rate: 0, follows_catalog_hourly_rate: false }],
+    })} updateData={vi.fn()} />);
+    expect(screen.getByLabelText('Hourly rate')).toHaveValue('0.00');
+    expect(screen.getByText('$0.00/hour')).toBeInTheDocument();
+  });
+});

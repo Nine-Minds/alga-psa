@@ -2,14 +2,14 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import { Plus, X, Clock, Coins } from 'lucide-react';
-import { getCurrencySymbol } from '@alga-psa/core';
+import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -17,7 +17,7 @@ import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnu
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
 import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
-import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
+import { parseProductRateInput, rateInputValue } from '../../../../lib/billing/contractLineRateInput';
 import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
@@ -57,21 +57,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
       isActive = false;
     };
   }, []);
-  const [rateInputs, setRateInputs] = useState<Record<number, string>>({});
-  // Legacy default_rate (untagged) from service_catalog, shown as a hint when no currency-specific price exists.
-  const [legacyDefaultRates, setLegacyDefaultRates] = useState<Record<number, number | null>>({});
-  // Marks rows where the picked service has no service_prices row in the contract currency.
-  const [missingCurrencyPrice, setMissingCurrencyPrice] = useState<Record<number, boolean>>({});
-
-  useEffect(() => {
-    const inputs: Record<number, string> = {};
-    data.hourly_services.forEach((service, index) => {
-      if (service.hourly_rate !== undefined) {
-        inputs[index] = (service.hourly_rate / 100).toFixed(2);
-      }
-    });
-    setRateInputs(inputs);
-  }, [data.hourly_services]);
+  const [rateInput, setRateInput] = useState<{ index: number; value: string } | null>(null);
 
   const handleAddService = () => {
     updateData({
@@ -83,56 +69,38 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
   };
 
   const handleRemoveService = (index: number) => {
+    setRateInput(null);
     const next = data.hourly_services.filter((_, i) => i !== index);
     updateData({ hourly_services: next });
   };
 
   const handleServiceChange = (index: number, item: ServiceCatalogPickerItem) => {
     const next = [...data.hourly_services];
-    // Shared authoring precedence: contract-currency price, then the
-    // currency-untagged catalog default_rate, else manual entry.
-    const resolved = resolveContractAuthoringRate(item, data.currency_code);
-    const resolvedRate = resolved.rate ?? undefined;
+    setRateInput(null);
     next[index] = {
       ...next[index],
       service_id: item.service_id,
       service_name: item.service_name,
-      hourly_rate: resolvedRate,
-      follows_catalog_hourly_rate: resolved.source === 'currency-price',
+      hourly_rate: item.currency_rate ?? undefined,
+      follows_catalog_hourly_rate: true,
     };
     updateData({ hourly_services: next });
-    setLegacyDefaultRates((prev) => ({
-      ...prev,
-      [index]: item.default_rate > 0 ? item.default_rate : null,
-    }));
-    // A resolved catalog default still means there is no exact contract-currency
-    // price, so the row keeps its provenance hint.
-    setMissingCurrencyPrice((prev) => ({ ...prev, [index]: resolved.source !== 'currency-price' }));
   };
 
-  const handleRateChange = (index: number, cents: number) => {
+  const handleRateChange = (index: number, value: string) => {
+    const cents = parseProductRateInput(value);
     const next = [...data.hourly_services];
-    const previousRate = next[index].hourly_rate;
+    setRateInput({ index, value });
     next[index] = {
       ...next[index],
-      hourly_rate: cents,
-      follows_catalog_hourly_rate: previousRate === cents && next[index].follows_catalog_hourly_rate,
+      hourly_rate: cents ?? undefined,
+      follows_catalog_hourly_rate: cents === null,
     };
     updateData({ hourly_services: next });
-    // A changed rate is the author's own value; stop attributing it to the
-    // catalog. An unchanged blur keeps the provenance hint.
-    if (previousRate !== cents) {
-      setMissingCurrencyPrice((prev) => ({ ...prev, [index]: false }));
-      setLegacyDefaultRates((prev) => ({ ...prev, [index]: null }));
-    }
   };
 
-  const currencySymbol = getCurrencySymbol(data.currency_code);
-
-  const formatCurrency = (cents: number | undefined) => {
-    if (!cents) return `${currencySymbol}0.00`;
-    return `${currencySymbol}${(cents / 100).toFixed(2)}`;
-  };
+  const { money, symbol } = useCurrencyFormat();
+  const currencySymbol = symbol(data.currency_code);
 
   const formatBillingFrequency = useFormatBillingFrequency();
   // The frequency lives on each line, and a resumed line's own value is what the
@@ -285,57 +253,29 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                     id={`hourly-rate-${index}`}
                     type="text"
                     inputMode="decimal"
-                    value={rateInputs[index] ?? ''}
+                    value={rateInput?.index === index ? rateInput.value : rateInputValue(service.hourly_rate)}
                     onChange={(event) => {
-                      const value = event.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setRateInputs((prev) => ({ ...prev, [index]: value }));
+                      const value = event.target.value.trim();
+                      if (/^\d*(?:\.\d*)?$/.test(value)) {
+                        handleRateChange(index, value);
                       }
                     }}
-                    onBlur={() => {
-                      const inputValue = rateInputs[index] ?? '';
-                      if (inputValue.trim() === '' || inputValue === '.') {
-                        setRateInputs((prev) => ({ ...prev, [index]: '' }));
-                        handleRateChange(index, 0);
-                      } else {
-                        const dollars = parseFloat(inputValue) || 0;
-                        const cents = Math.round(dollars * 100);
-                        handleRateChange(index, cents);
-                        setRateInputs((prev) => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                      }
-                    }}
+                    onBlur={() => setRateInput(null)}
                     placeholder={t('wizardHourly.labels.hourlyRatePlaceholder', { defaultValue: '0.00' })}
                     className="pl-10"
                   />
                 </div>
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
-                  {service.hourly_rate
+                  {service.hourly_rate != null
                     ? t('wizardHourly.labels.hourlyRatePerHour', {
                       defaultValue: '{{rate}}/hour',
-                      rate: formatCurrency(service.hourly_rate),
+                      rate: money(service.hourly_rate, data.currency_code),
                     })
-                    : t('wizardHourly.labels.enterHourlyRate', { defaultValue: 'Enter the hourly rate' })}
+                    : t('wizardHourly.labels.inheritCatalogRate', {
+                      defaultValue: 'Leave blank to use the catalog price in {{currency}}.',
+                      currency: data.currency_code,
+                    })}
                 </p>
-                {service.service_id && missingCurrencyPrice[index] ? (
-                  legacyDefaultRates[index] ? (
-                    <p className="text-xs text-[rgb(var(--color-text-400))]">
-                      {t('wizardHourly.labels.catalogDefaultRateHint', {
-                        defaultValue:
-                          'No {{currency}} catalog price; using the catalog default rate.',
-                        currency: data.currency_code,
-                      })}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-amber-700">
-                      {t('wizardHourly.labels.noCurrencyPriceEnterRate', {
-                        defaultValue:
-                          'No {{currency}} price in the catalog. Enter an hourly rate.',
-                        currency: data.currency_code,
-                      })}
-                    </p>
-                  )
-                ) : null}
               </div>
 
             </div>

@@ -213,18 +213,18 @@ describe('contract overview products lines', () => {
 });
 
 describe('Overview service rates', () => {
-  it('prints an hourly override as a rate per hour', async () => {
+  it.each([[15000, '150.00'], [0, '0.00']])('prints hourly rate %s per hour', async (rate, display) => {
     const card = await renderExpanded(
       [
         line({
           contract_line_name: 'Labor',
           contract_line_type: 'Hourly',
-          services: [service({ service_id: 'svc-hourly', billing_method: 'hourly', custom_rate: 15000 })],
+          services: [service({ service_id: 'svc-hourly', billing_method: 'hourly', custom_rate: rate })],
         }),
       ],
       'Labor',
     );
-    expect(card.textContent).toContain('AUD 150.00/hr');
+    expect(card.textContent).toContain(`AUD ${display}/hr`);
   });
 });
 

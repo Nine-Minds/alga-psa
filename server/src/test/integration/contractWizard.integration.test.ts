@@ -431,6 +431,65 @@ describe('createClientContractFromWizard', () => {
       expect(hourly?.billing_timing).toBe('arrears');
     });
 
+    it.each([
+      { rate: undefined, catalog: 'current', stored: null, reopened: 13700 },
+      { rate: 0, catalog: 'missing', stored: 0, reopened: 0 },
+      { rate: 7525, catalog: 'missing', stored: 7525, reopened: 7525 },
+      { rate: undefined, catalog: 'missing', stored: null, reopened: undefined },
+      { rate: undefined, catalog: 'retired', stored: null, reopened: undefined },
+      { rate: undefined, catalog: 'future', stored: null, reopened: undefined },
+    ])('validates and reloads hourly rate $rate with $catalog catalog pricing', async ({ rate, catalog, stored, reopened }) => {
+      await seedCatalog('hourly', 'service', 'CAD wizard support');
+      const serviceId = createdIds.serviceId!;
+      await tenantTable(db, tenantId, 'clients').where({ client_id: createdIds.clientId }).update({ default_currency_code: 'CAD' });
+      const prices = tenantTable(db, tenantId, 'service_prices');
+      await prices.insert({ tenant: tenantId, service_id: serviceId, currency_code: 'USD', rate: 99999, effective_date: '2020-01-01' });
+      if (catalog === 'current' || catalog === 'retired') {
+        await prices.insert({ tenant: tenantId, service_id: serviceId, currency_code: 'CAD', rate: 13700, effective_date: '2020-01-01' });
+      }
+      if (catalog === 'retired' || catalog === 'future') {
+        await prices.insert({
+          tenant: tenantId, service_id: serviceId, currency_code: 'CAD', rate: 22000,
+          effective_date: catalog === 'retired' ? '2020-02-01' : '2099-01-01', is_retired: catalog === 'retired',
+        });
+      }
+      const submission = {
+        contract_name: 'CAD hourly rate round trip',
+        client_id: createdIds.clientId!,
+        start_date: '2026-03-01',
+        end_date: null,
+        billing_frequency: 'monthly' as const,
+        currency_code: 'CAD',
+        enable_proration: false,
+        fixed_services: [],
+        hourly_services: [{ service_id: serviceId, hourly_rate: rate, follows_catalog_hourly_rate: rate === undefined }],
+        usage_services: [],
+        po_required: false,
+      };
+      const result: any = await createClientContractFromWizard(JSON.parse(JSON.stringify(submission)), { isDraft: true });
+      if (reopened === undefined) {
+        expect(result.actionError).toMatch(/CAD/);
+        expect(result.actionError).toMatch(/CAD wizard support/);
+        return;
+      }
+      expect(result.actionError).toBeUndefined();
+      createdIds.contractId = result.contract_id;
+      createdIds.contractLineId = result.contract_line_id;
+      const config = await tenantTable(db, tenantId, 'contract_line_service_configuration')
+        .where({ contract_line_id: result.contract_line_id, service_id: serviceId }).first();
+      const hourly = await tenantTable(db, tenantId, 'contract_line_service_hourly_configs')
+        .where({ config_id: config?.config_id }).first();
+      expect(hourly?.hourly_rate == null ? null : Number(hourly.hourly_rate)).toBe(stored);
+      expect(hourly?.hourly_rate_explicit_zero).toBe(rate === 0);
+      const draft = await getDraftContractForResume(result.contract_id);
+      expect(draft).toMatchObject({
+        currency_code: 'CAD',
+        hourly_services: [expect.objectContaining({
+          service_id: serviceId, hourly_rate: reopened, follows_catalog_hourly_rate: rate === undefined,
+        })],
+      });
+    });
+
     it('an explicit arrears fixed line stays arrears under an advance default', async () => {
       createdIds = {};
       await seedCatalog('fixed', 'service', 'Fixed Arrears Override');
