@@ -556,6 +556,7 @@
       "title": "Account",
       "subtitle": "La gestione delle licenze è disponibile nel portale MSP",
       "howToPurchaseTitle": "Come acquistare licenze aggiuntive:",
+      "howToPurchaseDescription": "Le licenze si acquistano nel portale MSP. Questi sono i passaggi da seguire lì.",
       "step1": "Accedi al portale MSP (se hai accesso amministratore)",
       "step2": "Vai a Impostazioni → Gestione account",
       "step3": "Fai clic su \"Aggiungi licenze\" per acquistare altre licenze",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "Il mio profilo",
+    "pageDescription": "Gestisci i tuoi dati personali, la password e le notifiche.",
     "personalInfo": "Informazioni personali",
+    "personalInfoDescription": "Il tuo nome, il tuo numero di telefono e il tuo fuso orario nel portale, e l'indirizzo email con cui accedi.",
     "contactInfo": "Informazioni di contatto",
     "clientInfo": "Informazioni sull'azienda",
     "preferences": "Preferenze",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} notifica non letta",
       "unreadCount_other": "{{count}} notifiche non lette",
       "title": "Impostazioni notifiche",
+      "description": "Scegli quali notifiche ricevere via email e quali nel portale clienti. Questo cambia solo le tue notifiche.",
       "email": "Notifiche email",
       "ticketUpdates": "Aggiornamenti ticket",
       "projectUpdates": "Aggiornamenti progetto",
@@ -1097,10 +1101,20 @@
       "description": "I clienti con piano Pro possono ospitare il portale su un dominio personalizzato. Il tuo indirizzo ospitato predefinito è mostrato qui sotto.",
       "defaultAddressLabel": "Indirizzo predefinito del portale",
       "upgradeHint": "Passa al piano Pro per configurare un dominio del portale clienti con il tuo marchio e certificati automatici."
+    },
+    "groupDescriptions": {
+      "account": "Il nome e il sito web che il tuo fornitore di servizi ha registrato per la tua azienda.",
+      "contractLine": "La linea di contratto che hai ora e ogni quanto viene fatturata.",
+      "invoices": "Fino a dieci delle fatture finalizzate della tua azienda, con importo e stato.",
+      "logo": "Il tuo fornitore di servizi vede questo logo accanto al nome della tua azienda.",
+      "details": "Ciò che il tuo fornitore di servizi ha registrato sulla tua azienda. Vede le tue modifiche appena salvi.",
+      "locations": "Le sedi della tua azienda e i relativi indirizzi, come li vede il tuo fornitore di servizi.",
+      "userManagement": "Le persone della tua azienda che hanno un account del portale clienti e i loro ruoli."
     }
   },
   "notifications": {
     "title": "Notifiche",
+    "description": "Le notifiche che hai ricevuto nel portale clienti, a partire dalle più recenti.",
     "bellUnreadAria": "Notifiche ({{unread}} non lette)",
     "unreadDot": "Notifiche non lette",
     "reconnecting": "Riconnessione...",

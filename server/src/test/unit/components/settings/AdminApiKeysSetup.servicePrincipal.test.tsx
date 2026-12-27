@@ -37,7 +37,6 @@ vi.mock('lucide-react', () => ({ Search: () => null, RotateCcw: () => null }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <section>{children}</section> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({
   Input: ({ preserveCursor, ...props }: any) => <input {...props} />,
 }));

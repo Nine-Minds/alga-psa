@@ -4,9 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
@@ -120,6 +120,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.name', { defaultValue: 'Name' }),
         dataIndex: 'name',
+        minWidth: '150px',
         render: (value: string, record) => (
           <div>
             <div className="font-medium">{value}</div>
@@ -130,6 +131,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.kind', { defaultValue: 'Type' }),
         dataIndex: 'kind',
+        minWidth: '100px',
         render: (value: ServicePrincipalRow['kind']) => (
           <Badge variant={value === 'mcp_agent' ? 'info' : 'default-muted'}>
             {value === 'mcp_agent'
@@ -141,6 +143,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.allowActAs', { defaultValue: 'Act-as' }),
         dataIndex: 'allow_act_as',
+        minWidth: '80px',
         render: (value: boolean) =>
           value
             ? t('common:yes', { defaultValue: 'Yes' })
@@ -149,6 +152,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'is_inactive',
+        minWidth: '140px',
         render: (_: boolean, record) => (
           <div className="flex items-center gap-2">
             {hasPro && (
@@ -171,27 +175,32 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.roles', { defaultValue: 'Roles' }),
         dataIndex: 'role_names',
+        minWidth: '120px',
         render: (value: string[]) => (value.length ? value.join(', ') : '—'),
       },
       {
         title: t('servicePrincipals.columns.keys', { defaultValue: 'Active keys' }),
         dataIndex: 'active_key_count',
+        minWidth: '90px',
         render: (value: number) => value,
       },
       {
         title: t('servicePrincipals.columns.lastUsed', { defaultValue: 'Last used' }),
         dataIndex: 'last_used_at',
+        minWidth: '100px',
         render: (value: string | null) =>
           value ? formatDate(new Date(value)) : t('servicePrincipals.keys.never', { defaultValue: 'Never' }),
       },
       {
         title: t('servicePrincipals.columns.createdBy', { defaultValue: 'Created by' }),
         dataIndex: 'created_by_name',
+        minWidth: '110px',
         render: (value: string | null) => value ?? '—',
       },
       {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'user_id',
+        minWidth: '215px',
         sortable: false,
         render: (_: string, record) => (
           <div className="flex gap-2">
@@ -244,41 +253,30 @@ export function ServicePrincipalsSettingsTab() {
   const activeRows = rows.filter((row) => !row.archived_at);
 
   return (
-    <Card className="p-6 space-y-4" id="service-principals-settings">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-semibold">{t('servicePrincipals.title', { defaultValue: 'Service principals' })}</h3>
-          <p className="text-sm text-gray-500">
-            {t('servicePrincipals.description', {
-              defaultValue: 'Non-human identities with their own roles and API keys for integrations and agents.',
-            })}
-          </p>
-          <p className="text-sm text-gray-500">
+    <SettingsSection
+      wide
+      id="service-principals-settings"
+      title={t('servicePrincipals.title', { defaultValue: 'Service principals' })}
+      description={(
+        <>
+          {t('servicePrincipals.description', {
+            defaultValue: 'Non-human identities with their own roles and API keys for integrations and agents.',
+          })}
+          <span className="block">
             {t('servicePrincipals.seatNote', { defaultValue: 'Service principals do not consume seats.' })}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {hasPro && usage && (
-            <span className="text-sm font-medium" data-testid="service-principal-usage">
-              {t('servicePrincipals.usage.header', {
-                defaultValue: '{{used}} of {{limit}} service principals',
-                used: usage.used,
-                limit: usage.limit,
-              })}
-            </span>
-          )}
-          {hasPro && (
-            <Button
-              id="service-principal-new"
-              disabled={!canCreate}
-              onClick={() => setDialog({ open: true, principal: null })}
-            >
-              {t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
-            </Button>
-          )}
-        </div>
-      </div>
-
+          </span>
+        </>
+      )}
+      actions={hasPro && usage ? (
+        <span className="text-sm font-medium" data-testid="service-principal-usage">
+          {t('servicePrincipals.usage.header', {
+            defaultValue: '{{used}} of {{limit}} service principals',
+            used: usage.used,
+            limit: usage.limit,
+          })}
+        </span>
+      ) : undefined}
+    >
       {!hasPro && <>
         <TierGate
           feature={TIER_FEATURES.SERVICE_PRINCIPALS}
@@ -295,7 +293,7 @@ export function ServicePrincipalsSettingsTab() {
         </Alert>
       </>}
       {hasPro && atLimit && (
-        <p className="text-sm text-gray-500" data-testid="service-principal-limit-reached">
+        <p className="text-sm text-muted-foreground" data-testid="service-principal-limit-reached">
           {t('servicePrincipals.limitReached', {
             defaultValue:
               'You have reached your limit of {{limit}} active service principals. Deactivate or delete one to add another.',
@@ -305,6 +303,17 @@ export function ServicePrincipalsSettingsTab() {
       )}
 
       <DataTable id="service-principals-table" data={activeRows} columns={columns} pagination={false} />
+      {hasPro && (
+        <SettingsRow>
+          <Button
+            id="service-principal-new"
+            disabled={!canCreate}
+            onClick={() => setDialog({ open: true, principal: null })}
+          >
+            {t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
+          </Button>
+        </SettingsRow>
+      )}
 
       <ServicePrincipalDialog
         isOpen={hasPro && dialog.open}
@@ -337,7 +346,7 @@ export function ServicePrincipalsSettingsTab() {
         confirmLabel={t('servicePrincipals.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('servicePrincipals.dialog.cancel', { defaultValue: 'Cancel' })}
       />
-    </Card>
+    </SettingsSection>
   );
 }
 

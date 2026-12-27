@@ -11,7 +11,7 @@ import type {
 } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento';
 import {
   getErrorMessage,
@@ -39,6 +39,8 @@ export interface HolderEquipmentSectionProps {
   holderId: string;
   id?: string;
   title?: string;
+  /** What the list shows, under the title; only the `card` variant has room for it. */
+  description?: string;
   /** Visual container variant matching the host surface. */
   variant?: 'tile' | 'card' | 'embedded';
   /** Show the link to the printable equipment-held sheet (default true). */
@@ -60,6 +62,7 @@ export function HolderEquipmentSection({
   holderId,
   id = `holder-equipment-${holderKind}`,
   title,
+  description,
   variant = 'tile',
   showPrintAction = true,
   formatAssetStatus,
@@ -113,10 +116,12 @@ export function HolderEquipmentSection({
   const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
     <Button
       id={`${id}-print-sheet`}
-      variant="ghost"
-      size="sm"
+      variant={variant === 'card' ? 'outline' : 'ghost'}
+      size={variant === 'card' ? 'default' : 'sm'}
       asChild
-      className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+      className={variant === 'card'
+        ? undefined
+        : 'h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
     >
       <Link href={sheetHref} id={`${id}-print-sheet-link`}>
         <Printer className="h-3.5 w-3.5 mr-1.5" />
@@ -444,18 +449,9 @@ export function HolderEquipmentSection({
 
   if (variant === 'card') {
     return (
-      <Card id={`${id}-card`}>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <HardDrive className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
-              <span>{resolvedTitle}</span>
-            </CardTitle>
-            {printAction}
-          </div>
-        </CardHeader>
-        <CardContent>{content}</CardContent>
-      </Card>
+      <SettingsSection id={`${id}-card`} title={resolvedTitle} description={description} actions={printAction}>
+        {content}
+      </SettingsSection>
     );
   }
 

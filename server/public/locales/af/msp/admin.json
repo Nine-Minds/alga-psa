@@ -402,7 +402,6 @@
       "description": "Gevorderde bestuur van magtigingsbundels is op die Pro-vlak beskikbaar. Gradeer op om herbruikbare bundels vir toegangsbeperking te bestuur."
     },
     "hero": {
-      "badge": "Pro-werkruimte",
       "title": "Magtigingsbundels",
       "subtitle": "Bestuur toegangsbeperkings in Pro op een plek met konsepweergawes, toewysings met ’n bepaalde omvang en veilige simulasies.",
       "newBundle": "Nuwe bundel",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteek",
       "title": "Biblioteek van magtigingsbundels",
       "description": "Bekyk die status van bundels, bestuur hul lewensiklus en maak ’n aparte werkruimte vir een bundel op ’n slag oop.",
       "searchPlaceholder": "Soek bundels volgens naam of beskrywing",

@@ -1424,6 +1424,7 @@
   "settings": {
     "categories": {
       "title": "Categories",
+      "sectionDescription": "Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.",
       "allBoards": "All boards",
       "filterByBoard": "Filter by board",
       "addCategory": "Add category",

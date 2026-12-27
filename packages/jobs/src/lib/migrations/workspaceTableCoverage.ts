@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
 import { UNDECIDED_TENANT_SETTINGS } from './workspaceSettings';
@@ -83,6 +84,8 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   price_books: ['source_migration_job_id', 'applied_by'],
   financial_transactions: ['metadata', 'accounting_export_batch_id'], // the financial links inside metadata travel separately
   recurring_periods: ['schedule_key', 'source_run_key'],
+  // Made again from what the price names.
+  contract_template_prices: ['slot_key'],
   usage_records: ['request_id'],
   usage_period_totals: ['request_id'],
   unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
@@ -95,7 +98,6 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
 
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
-  template_contract_id: 'contract_template',
   refund_origin_leg_id: 'refund_origin',
 };
 
@@ -160,7 +162,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     if (!columns.length) return [];
     const query = ownRows(own, table);
     // A deleted comment is not exported, so nothing of it is missing.
-    if (entity === 'ticket_comments') query.whereNull('deleted_at');
+    if (entity === 'ticket_comments') query.whereNull('deleted_at').whereRaw('?', [mainStreamCommentSql(trx, 'comments')]);
     const row = await query.select(columns.map((column, index) => {
       const remainder = REMAINDERS[`${table}.${column}`];
       if (remainder) return trx.raw(`bool_or(${remainder}) as ??`, [`c${index}`]);

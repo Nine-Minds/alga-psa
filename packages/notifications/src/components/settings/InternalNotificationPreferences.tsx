@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { Label } from "@alga-psa/ui/components/Label";
+import { SettingsRow } from "@alga-psa/ui/components/SettingsSection";
 import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { RotateCcw } from "lucide-react";
@@ -234,14 +235,14 @@ export function InternalNotificationPreferences() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-field">
       {categories.map((category) => {
         const isEnabled = getCategoryPreference(category.internal_notification_category_id);
         const categorySubtypes = subtypes[category.internal_notification_category_id] || [];
 
         return (
-          <div key={category.internal_notification_category_id} className="space-y-2">
-            <div className="flex items-center justify-between">
+          <div key={category.internal_notification_category_id} className="space-y-head">
+            <div className="flex items-center justify-between gap-toolbar">
               <Label>{t(`notifications.categories.${category.name}`, category.name)}</Label>
               <Switch
                 checked={isEnabled}
@@ -249,7 +250,7 @@ export function InternalNotificationPreferences() {
                 disabled={!category.is_enabled}
               />
             </div>
-            <div className="ml-6 space-y-2">
+            <div className="ml-6 space-y-head">
               {categorySubtypes.map((subtype, index) => {
                 const subtypeEnabled = getSubtypePreference(
                   category.internal_notification_category_id,
@@ -257,12 +258,11 @@ export function InternalNotificationPreferences() {
                 );
 
                 return (
-                  <div key={`${category.internal_notification_category_id}-${subtype.internal_notification_subtype_id}-${index}`} className="flex items-center justify-between">
+                  <div key={`${category.internal_notification_category_id}-${subtype.internal_notification_subtype_id}-${index}`} className="flex flex-wrap items-center justify-between gap-toolbar">
                     <Label className="text-sm">{subtype.display_title || subtype.name}</Label>
-                    <div className="flex items-center gap-2">
+                    <SettingsRow className="ml-auto items-center justify-end">
                       <CustomSelect
                         id={`user-internal-subtype-priority-${subtype.internal_notification_subtype_id}`}
-                        size="sm"
                         value={getSubtypeEffectivePriority(
                           category.internal_notification_category_id,
                           subtype.internal_notification_subtype_id
@@ -279,7 +279,6 @@ export function InternalNotificationPreferences() {
                         <Button
                           id={`reset-user-internal-subtype-priority-${subtype.internal_notification_subtype_id}`}
                           variant="ghost"
-                          size="sm"
                           className="h-control w-control p-0"
                           title={t('notifications.preferences.resetPriority', 'Reset')}
                           aria-label={t('notifications.preferences.resetPriority', 'Reset')}
@@ -300,7 +299,7 @@ export function InternalNotificationPreferences() {
                           subtype.internal_notification_subtype_id
                         )}
                       />
-                    </div>
+                    </SettingsRow>
                   </div>
                 );
               })}
@@ -310,7 +309,7 @@ export function InternalNotificationPreferences() {
       })}
 
       {categories.length === 0 && (
-        <p className="text-center text-gray-500">{t('notifications.preferences.noCategories', 'No notification categories available')}</p>
+        <p className="text-sm text-muted-foreground">{t('notifications.preferences.noCategories', 'No notification categories available')}</p>
       )}
     </div>
   );

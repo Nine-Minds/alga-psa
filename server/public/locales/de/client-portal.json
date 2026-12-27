@@ -556,6 +556,7 @@
       "title": "Konto",
       "subtitle": "Die Lizenzverwaltung ist im MSP-Portal verfügbar",
       "howToPurchaseTitle": "So kaufen Sie zusätzliche Lizenzen:",
+      "howToPurchaseDescription": "Lizenzen werden im MSP-Portal gekauft. Dies sind die Schritte dort.",
       "step1": "Melden Sie sich im MSP-Portal an (wenn Sie Administratorzugriff haben)",
       "step2": "Navigiere zu Einstellungen → Kontoverwaltung",
       "step3": "Klicke auf \"Lizenzen hinzufügen\", um weitere Lizenzen zu kaufen",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "Mein Profil",
+    "pageDescription": "Verwalten Sie Ihre persönlichen Daten, Ihr Passwort und Ihre Benachrichtigungen.",
     "personalInfo": "Persönliche Informationen",
+    "personalInfoDescription": "Ihr Name, Ihre Telefonnummer und Ihre Zeitzone im Portal sowie die E-Mail-Adresse, mit der Sie sich anmelden.",
     "contactInfo": "Kontaktinformationen",
     "clientInfo": "Unternehmensinformationen",
     "preferences": "Einstellungen",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} ungelesene Benachrichtigung",
       "unreadCount_other": "{{count}} ungelesene Benachrichtigungen",
       "title": "Benachrichtigungseinstellungen",
+      "description": "Wählen Sie, welche Benachrichtigungen Sie per E-Mail und welche Sie im Kundenportal erhalten. Dies ändert nur Ihre eigenen Benachrichtigungen.",
       "email": "E-Mail-Benachrichtigungen",
       "ticketUpdates": "Ticket-Updates",
       "projectUpdates": "Projekt-Updates",
@@ -1095,10 +1099,20 @@
       "description": "Pro-Mandanten können das Portal unter einer benutzerdefinierten Domain hosten. Ihre standardmäßig gehostete Adresse wird unten angezeigt.",
       "defaultAddressLabel": "Standardadresse des Portals",
       "upgradeHint": "Führen Sie ein Upgrade auf Pro durch, um eine gebrandete Kundenportal-Domain und automatische Zertifikate zu konfigurieren."
+    },
+    "groupDescriptions": {
+      "account": "Der Name und die Website, die Ihr Dienstleister für Ihr Unternehmen gespeichert hat.",
+      "contractLine": "Ihr aktueller Tarif und wie oft er abgerechnet wird.",
+      "invoices": "Bis zu zehn der abgeschlossenen Rechnungen Ihres Unternehmens, mit Betrag und Status.",
+      "logo": "Ihr Dienstleister sieht dieses Logo neben dem Namen Ihres Unternehmens.",
+      "details": "Was Ihr Dienstleister über Ihr Unternehmen gespeichert hat. Ihre Änderungen sind für ihn sichtbar, sobald Sie speichern.",
+      "locations": "Die Standorte Ihres Unternehmens und ihre Adressen, wie Ihr Dienstleister sie sieht.",
+      "userManagement": "Die Personen in Ihrem Unternehmen, die ein Konto für das Kundenportal haben, und ihre Rollen."
     }
   },
   "notifications": {
     "title": "Benachrichtigungen",
+    "description": "Die Benachrichtigungen, die Sie im Kundenportal erhalten haben, die neuesten zuerst.",
     "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
     "unreadDot": "Ungelesene Benachrichtigungen",
     "reconnecting": "Verbindung wird wiederhergestellt...",
