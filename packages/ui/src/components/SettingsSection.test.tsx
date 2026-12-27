@@ -165,6 +165,11 @@ describe('SettingsPageFrame', () => {
     expect(frame.className).toBe('');
   });
 
+  it('adds the bottom edge only on a page of the MSP main menu', () => {
+    render(<SettingsPageFrame edge="bottom" title="Your profile"><section>Groups</section></SettingsPageFrame>);
+    expect(screen.getByText('Groups').parentElement!.className).toBe('pb-page-edge');
+  });
+
   it('keeps the title out of the breadcrumb when the menu names the page', () => {
     const { rerender } = render(<><TopBar /><SettingsPageFrame title="Email configuration">…</SettingsPageFrame></>);
     expect(document.querySelector('output')).toHaveTextContent('Email configuration');

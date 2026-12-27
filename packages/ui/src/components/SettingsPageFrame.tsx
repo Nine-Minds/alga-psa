@@ -6,11 +6,12 @@ interface SettingsPageFrameProps extends Omit<PageHeaderProps, 'className'> {
   /** The tabs, then `SettingsSections`. */
   children: React.ReactNode;
   /**
-   * Who gives the page edge and the scroll area. `own` (default) under Settings, whose menu
-   * replaces the main one. `shell` on a page of the main menu and in the client portal, where the
-   * layout already gives both.
+   * What the frame adds to the layout around it. `own` (default): the whole page edge and the
+   * scroll area, under Settings, whose menu replaces the main one. `bottom`: the bottom edge only,
+   * on a page of the MSP main menu, where the shell gives the rest. `shell`: nothing, in the
+   * client portal.
    */
-  edge?: 'own' | 'shell';
+  edge?: 'own' | 'bottom' | 'shell';
 }
 
 /**
@@ -20,7 +21,12 @@ interface SettingsPageFrameProps extends Omit<PageHeaderProps, 'className'> {
  */
 export function SettingsPageFrame({ children, edge = 'own', ...header }: SettingsPageFrameProps) {
   return (
-    <div className={cn(edge === 'own' && 'h-full overflow-y-auto px-page-edge pt-page-top pb-page-edge')}>
+    <div
+      className={cn(
+        edge === 'own' && 'h-full overflow-y-auto px-page-edge pt-page-top pb-page-edge',
+        edge === 'bottom' && 'pb-page-edge',
+      )}
+    >
       <PageHeader className="mb-page-head" {...header} />
       {children}
     </div>

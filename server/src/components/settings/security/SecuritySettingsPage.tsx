@@ -305,7 +305,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
   useTabCrumb(tabContent.find((tab) => tab.id === activeTab)?.label);
 
   return (
-    <SettingsPageFrame edge="shell" title={t('security.title')} subtitle={t('security.description')}>
+    <SettingsPageFrame edge="bottom" title={t('security.title')} subtitle={t('security.description')}>
       <CustomTabs
         tabs={tabContent}
         defaultTab={activeTab}

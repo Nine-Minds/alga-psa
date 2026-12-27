@@ -11,7 +11,7 @@ export default function AccountPage() {
   const { t } = useTranslation('common');
   return (
     <SettingsPageFrame
-      edge="shell"
+      edge="bottom"
       title={t('pages.titles.accountManagement')}
       subtitle={t('pages.descriptions.accountManagement')}
     >

@@ -92,8 +92,10 @@ The side menu values were set on 2026-12-24, the top bar and control heights on
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
-**Page edge.** The shell gives it: `DefaultLayout` and `AlgaDeskMspShell` around every page of
-the main menu, `ClientPortalLayout` in the portal. A page adds no edge of its own. Pages that
+**Page edge.** The shell gives it: `DefaultLayout`, `AlgaDeskMspShell` and
+`CoManagedCustomerShell` around every page of the main menu, `ClientPortalLayout` in the
+portal. The MSP shells give the sides and the top; a page there ends with `pb-page-edge`. A
+page adds no other edge of its own. Pages that
 replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
 themselves, with `px-page-edge pt-page-top pb-page-edge`.
 
@@ -132,8 +134,9 @@ subject inside a section, under a line.
 - **Frame.** `SettingsPageFrame` (`@alga-psa/ui/components/SettingsPageFrame`) holds the
   scroll area with the page edge, the page title and the sentence under it. Tabs come next, then
   the sections, directly on the page: never a card around them, and never a second title.
-  `edge="shell"` is for a page of the main menu and the client portal, where the layout already
-  gives the edge and the scroll area (Profile, Security, Account, License).
+  A page of the MSP main menu (Profile, Security, Account, Add-ons, License) passes
+  `edge="bottom"`, and a client portal page `edge="shell"`: the layout already gives the rest of
+  the edge and the scroll area.
   `SettingsTab` and `SettingsPage` render it with the `headingKey` and `descriptionKey` of the
   tab in `settingsTabsRegistry.ts`. A screen whose header changes with its view (Users,
   Notifications) renders the frame itself and passes `ownFrame`.

@@ -892,9 +892,12 @@ the title of their card became the page title.
 
 In card C the heading stands above on Keyboard shortcuts (two panes), the lists in Policies,
 Service principals, the API keys of all users, and User management in the client portal.
-Their tables hide a column at the right in a 1440 px window. Pages of the main menu and of
-the client portal use `SettingsPageFrame edge="shell"`, because the shell already gives the
-page edge. Left out of card C:
+Their tables hide a column at the right in a 1440 px window. Pages of the MSP main menu use
+`SettingsPageFrame edge="bottom"` and pages of the client portal `edge="shell"`, because the
+shell already gives the rest of the page edge. The co-managed customer shell gave none, so it
+now gives the same edge as the other MSP shells, to all its pages. `/msp/add-ons` shows the
+groups of Account management and has the same frame; it is not one of the counted screens.
+Left out of card C:
 
 - the calendar connections group on the Calendar tab of the profile, which is the Integrations
   screen of card B

@@ -63,7 +63,11 @@ describe('size variables', () => {
 });
 
 describe('page edge', () => {
-  it.each(['components/layout/DefaultLayout.tsx', 'components/layout/AlgaDeskMspShell.tsx'])(
+  it.each([
+    'components/layout/DefaultLayout.tsx',
+    'components/layout/AlgaDeskMspShell.tsx',
+    'components/co-managed/CoManagedCustomerShell.tsx',
+  ])(
     '%s gives it to every page of the main menu',
     (path) => expect(read(path)).toMatch(/<main className=[^\n]*px-page-edge pt-page-top/),
   );

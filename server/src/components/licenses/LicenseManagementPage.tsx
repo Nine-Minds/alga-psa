@@ -448,7 +448,7 @@ export default function LicenseManagementPage() {
 
   const frame = (children: React.ReactNode) => (
     <SettingsPageFrame
-      edge="shell"
+      edge="bottom"
       title={t("managementPage.title", { defaultValue: "License" })}
       subtitle={t("managementPage.subtitle", {
         defaultValue: "Manage the feature tier for this self-hosted appliance.",

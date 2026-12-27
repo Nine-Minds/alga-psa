@@ -14,7 +14,7 @@ export default function ProfilePage() {
   const { surfaceKind } = useProduct();
   return (
     <SettingsPageFrame
-      edge="shell"
+      edge="bottom"
       title={t('profile.pageTitle')}
       subtitle={t('profile.pageDescription')}
     >
