@@ -66,6 +66,7 @@ function makeQueryBuilder(firstResult: unknown) {
 vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) => withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));

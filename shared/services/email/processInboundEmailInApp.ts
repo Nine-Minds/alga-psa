@@ -812,14 +812,28 @@ async function findExistingEmailTicket(params: {
   providerId: string;
   messageId: string;
   sourceSha256?: string;
-}): Promise<{ ticketId: string; ticketNumber?: string } | null> {
+  includeMailbox?: boolean;
+}): Promise<{
+  ticketId: string;
+  ticketNumber?: string;
+  mailbox?: { address: string | null; conversationReplyAcceptedAt: Date | null };
+} | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const forms = rfcMessageIdLookupForms(params.messageId);
     if (forms.length === 0) {
       return null;
     }
-    const row = await db.table('tickets as t')
-      .select('t.ticket_id as ticketId', 't.ticket_number as ticketNumber')
+    const query = db.table('tickets as t')
+      .select('t.ticket_id as ticketId', 't.ticket_number as ticketNumber');
+    if (params.includeMailbox) {
+      db.tenantJoin(query, 'email_providers as ep', 't.tenant', 'ep.tenant', {
+        type: 'left',
+        rootTenantColumn: 't.tenant',
+        on: (join: import('knex').Knex.JoinClause) => join.andOnVal('ep.id', '=', params.providerId),
+      });
+      query.select('ep.mailbox', 'ep.conversation_reply_accepted_at');
+    }
+    const row = await query
       .andWhere(function (this: any) {
         for (const form of forms) {
           this.orWhereRaw("t.email_metadata->>'messageId' = ? AND (t.email_metadata->>'sourceSha256' = ? OR t.email_metadata->>'sourceSha256' IS NULL)", [form, params.sourceSha256 || null]);
@@ -832,7 +846,15 @@ async function findExistingEmailTicket(params: {
         );
       })
       .first();
-    return row?.ticketId ? { ticketId: row.ticketId, ticketNumber: row.ticketNumber } : null;
+    if (!row?.ticketId) return null;
+    return {
+      ticketId: row.ticketId,
+      ticketNumber: row.ticketNumber,
+      mailbox: params.includeMailbox ? {
+        address: normalizeEmailAddress(row.mailbox ?? undefined),
+        conversationReplyAcceptedAt: row.conversation_reply_accepted_at ?? null,
+      } : undefined,
+    };
   });
 }
 
@@ -1245,8 +1267,16 @@ async function processInboundEmail(
     parseError = error instanceof Error ? error.message : String(error);
   }
   const replyToken = extractConversationToken(parsedEmail);
-  // A failed mailbox read cannot establish that the mailbox is unstamped.
-  const mailbox = await findInboundEmailProviderMailbox(providerId, tenantId).catch(() => {
+  // Read the receiving mailbox alongside a dedupe hit so that returning an
+  // existing ticket costs one read. Admission still decides before the return.
+  const existingTicket = await findExistingEmailTicket({
+    tenantId,
+    providerId,
+    messageId: emailData.id,
+    sourceSha256: emailData.sourceSha256,
+    includeMailbox: true,
+  });
+  const mailbox = existingTicket?.mailbox ?? await findInboundEmailProviderMailbox(providerId, tenantId).catch(() => {
     throw new InboundRetryLaterError('could not read inbound mailbox admission state');
   });
   const providerMailboxEmail = mailbox.address;
@@ -1319,12 +1349,6 @@ async function processInboundEmail(
   const conversationToken = isTicketConversationReplyToken(replyToken) ? undefined : replyToken;
 
   // Fast-path: if we've already created a ticket for this email, never create a second one.
-  const existingTicket = await findExistingEmailTicket({
-    tenantId,
-    providerId,
-    messageId: emailData.id,
-    sourceSha256: emailData.sourceSha256,
-  });
   if (existingTicket) {
     const diagnostics = options.collectDiagnostics
       ? buildDiagnostics({

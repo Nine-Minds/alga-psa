@@ -1,4 +1,5 @@
 import { isCapabilityServed } from '@alga-psa/core/capability';
+import { htmlToVisibleText } from '../../lib/email/replyParser';
 import type {
   ProcessInboundEmailInAppInput,
   ProcessInboundEmailInAppOptions,
@@ -51,8 +52,17 @@ function hasConversationReference(value?: string): boolean {
 
 // Look at all token markers, including ones displaced by the parser's single
 // selected token or containing characters its native token grammar rejects.
-const conversationTokenMarker = /(?:\[ALGA-REPLY-TOKEN[\s>]+|ALGA-REPLY-TOKEN:\s*|data-alga-reply-token\s*=\s*["']\s*|<!--\s*alga:reply-token:\s*)tc1:/i;
+const conversationTokenMarker = /(?:\[ALGA-REPLY-TOKEN[\s>]+|ALGA-REPLY-TOKEN:\s*|data-alga-reply-token\s*=\s*(?:["']\s*)?|<!--\s*alga:reply-token:\s*)tc1:/i;
 const standaloneConversationToken = /^[\t ]*(?:>[\t ]*)*tc1:\S*[\t ]*$/im;
+
+function hasHtmlConversationToken(html: string | undefined): boolean {
+  if (!html) return false;
+  // Hidden attributes and comments disappear from visible text. Check both forms
+  // so multipart messages cannot mask HTML evidence with an ordinary text part.
+  if (conversationTokenMarker.test(html)) return true;
+  const visibleText = htmlToVisibleText(html);
+  return conversationTokenMarker.test(visibleText) || standaloneConversationToken.test(visibleText);
+}
 
 export async function admitTicketConversationInbound(input: AdmissionInput): Promise<AdmissionResult> {
   const { emailData, replyToken, mailbox, tenantId } = input;
@@ -61,7 +71,7 @@ export async function admitTicketConversationInbound(input: AdmissionInput): Pro
     || isTicketConversationReplyToken(replyToken)
     || conversationTokenMarker.test(text)
     || standaloneConversationToken.test(text)
-    || conversationTokenMarker.test(emailData.body?.html ?? '')
+    || hasHtmlConversationToken(emailData.body?.html)
     || hasConversationReference(emailData.inReplyTo)
     || emailData.references?.some(hasConversationReference)
     || Object.entries(emailData.headers ?? {}).some(([name, value]) =>

@@ -176,6 +176,7 @@ function buildMime(params: {
   subject: string;
   messageId: string;
   text: string;
+  html?: string;
   inReplyTo?: string;
   references?: string[];
 }): Buffer {
@@ -187,13 +188,18 @@ function buildMime(params: {
   ];
   if (params.inReplyTo) lines.push(`In-Reply-To: <${params.inReplyTo}>`);
   if (params.references?.length) lines.push(`References: ${params.references.map((r) => `<${r}>`).join(' ')}`);
-  lines.push(
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    '',
-    params.text,
-    '',
-  );
+  lines.push('MIME-Version: 1.0');
+  if (params.html !== undefined) {
+    const boundary = 's24-multipart-alternative';
+    lines.push(
+      `Content-Type: multipart/alternative; boundary="${boundary}"`, '',
+      `--${boundary}`, 'Content-Type: text/plain; charset=utf-8', '', params.text,
+      `--${boundary}`, 'Content-Type: text/html; charset=utf-8', '', params.html,
+      `--${boundary}--`, '',
+    );
+  } else {
+    lines.push('Content-Type: text/plain; charset=utf-8', '', params.text, '');
+  }
   return Buffer.from(lines.join('\r\n'));
 }
 
@@ -485,7 +491,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     });
 
     async function deliver(params: Partial<Parameters<typeof buildMime>[0]> = {}, expected = 'created') {
-      const messageId = `s24-${randomUUID()}@example.com`;
+      const messageId = params.messageId ?? `s24-${randomUUID()}@example.com`;
       const rawMime = buildMime({
         from: 'vendor@example.com', to: mailbox, subject: 'Re: Ticket #123',
         text: 'Vendor reply', ...params, messageId,
@@ -503,13 +509,14 @@ describeDb('Inbound email durable inbox (integration)', () => {
         tenant: tenantId, providerId, providerType: 'google', rawMime, fallbackProviderMessageId: providerMessageId,
       });
       gmailAdapterMock.getMessageDetails.mockResolvedValueOnce(emailData);
+      const jobId = randomUUID();
       await processUnifiedInboundEmailQueueJob({
-        jobId: randomUUID(), schemaVersion: 1, tenantId, providerId, provider: 'google',
+        jobId, schemaVersion: 1, tenantId, providerId, provider: 'google',
         enqueuedAt: new Date().toISOString(), attempt: 0, maxAttempts: 5,
         pointer: { historyId: '1', discoveredMessageIds: [providerMessageId] },
       });
       const row = await tenantTable('email_processed_messages').where({ provider_id: providerId })
-        .whereRaw("metadata->'headersSnapshot'->>'messageId' = ?", [messageId]).first();
+        .whereRaw("metadata->>'queueJobId' = ?", [jobId]).first();
       expect(row?.metadata.outcome.kind).toBe(expected);
       expect(JSON.stringify(row?.metadata)).not.toContain(token);
       return { ...row.metadata.outcome, reason: row.metadata.outcome.reason };
@@ -555,6 +562,35 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const newMail = await deliver();
       createdTicketIds.push(newMail.ticketId);
       expect((await deliver({ inReplyTo: nativeId }, 'replied')).ticketId).toBe(ticketId);
+      // Old tickets have no source digest, so changed MIME with the same ID
+      // can still hit native ticket dedupe. Check its query and admission paths.
+      await tenantTable('tickets').where({ ticket_id: ticketId }).update({
+        email_metadata: db.raw("email_metadata - 'sourceSha256'"),
+      });
+      const { processInboundEmailInApp } = await import('@alga-psa/shared/services/email/processInboundEmailInApp');
+      const { emailData: ordinaryDuplicate } = await parseStagedMimeIntoEmailDetails({
+        tenant: tenantId, providerId, providerType: 'google',
+        rawMime: buildMime({
+          from: 'vendor@example.com', to: mailbox, subject: 'Native root',
+          messageId: ordinaryMessageId, text: 'Ordinary redelivery',
+        }),
+      });
+      const queries: string[] = [];
+      const capture = ({ sql }: { sql: string }) => queries.push(sql);
+      db.on('query', capture);
+      try {
+        expect(await processInboundEmailInApp({ tenantId, providerId, emailData: ordinaryDuplicate }))
+          .toMatchObject({ outcome: 'deduped', ticketId });
+      } finally {
+        db.removeListener('query', capture);
+      }
+      expect(queries).toEqual([
+        expect.stringMatching(/^BEGIN;?$/i),
+        expect.stringMatching(/^select .*from "tickets" as "t"/i),
+        expect.stringMatching(/^COMMIT;?$/i),
+      ]);
+      expect(queries[1]).not.toMatch(/for (?:no key )?update|for (?:key )?share/i);
+
       const nativeState = async () => Promise.all([
         countRows('tickets'), countRows('comments'), countRows('comment_threads'),
         countRows('inbound_email_effects'), countRows('inbound_email_artifacts'), countRows('inbound_email_outbox'),
@@ -580,6 +616,14 @@ describeDb('Inbound email durable inbox (integration)', () => {
       };
 
       await hold({ text: `[ALGA-REPLY-TOKEN ${token}]` });
+      for (const html of [
+        '[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
+        '[ALGA-REPLY-TOKEN <span>tc1:abcdefgh1234</span>]',
+        '<div data-alga-reply-token=tc1:abcdefgh1234>Quoted message</div>',
+      ]) {
+        await hold({ html, inReplyTo: nativeId });
+      }
+      await hold({ html: '[ALGA-REPLY-TOKEN&nbsp;tc1:duplicate]', messageId: ordinaryMessageId });
       await hold({ references: ['alga-tc1.fake@example.com'] });
       await hold({ inReplyTo: nativeId, references: ['alga-tc1.conflict@example.com'] });
       await hold({ inReplyTo: namedId }, 'reply_to_named_conversation');
@@ -603,14 +647,14 @@ describeDb('Inbound email durable inbox (integration)', () => {
       expect(await tenantTable('email_providers').where({ id: providerId }).first('conversation_reply_accepted_at'))
         .toEqual({ conversation_reply_accepted_at: null });
       await tenantTable('email_providers').where({ id: providerId }).update({ conversation_reply_accepted_at: new Date() });
-      await hold({ references: ['external-reference@example.com'] });
+      await hold({ references: ['external-reference@example.com'], messageId: ordinaryMessageId });
 
       expect(await nativeState()).toEqual(before);
       const rows = await tenantTable('inbound_email_quarantine').where({ provider_id: providerId });
-      expect(rows).toHaveLength(7);
-      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(6);
-      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(7).fill('quarantined'));
-      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 7 : 0);
+      expect(rows).toHaveLength(10);
+      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(9);
+      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(11).fill('quarantined'));
+      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 11 : 0);
     } finally {
       resetInboundEmailMetricsSinkForTests();
       restoreCapability();
