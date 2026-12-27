@@ -943,7 +943,7 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       return { success: false, error: 'Tactical RMM is not configured yet. Save settings first.' };
     }
 
-    const mappings = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
+    const mappings: Array<{ external_entity_id: string; alga_entity_id: string }> = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
       .where({ integration_type: PROVIDER, alga_entity_type: 'asset' })
       .select(['external_entity_id', 'alga_entity_id']);
 

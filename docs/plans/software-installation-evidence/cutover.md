@@ -46,6 +46,6 @@ The plain 120,000-row cutover took 2.1 seconds. The equivalent Citus cutover wit
 
 ## Export and deletion checks
 
-The server and Temporal JSON exporters select full rows and include the catalog. The workspace AMP format carries distinct installation source IDs and its existing portable fields. The importer assigns new native IDs and explicit legacy keys to AMP rows because the package carries no live inventory source. The JSON exporters retain reported architecture, inventory source, and reconciliation keys.
+The server and Temporal JSON exporters select full rows and include the catalog. Workspace AMP carries distinct source installation IDs. Format 2.11 also carries reported architecture and the last installation timestamp. Import assigns new native IDs and regenerates unbound keys from the portable identity fields, with a per-row fallback for older rows or duplicate tuples. The JSON exporters retain reported architecture, inventory source, and reconciliation keys.
 
 The isolated tests exported both current and inactive rows through each JSON entry point, then ran Temporal tenant deletion with an adjacent tenant reusing the same asset, software and installation UUIDs. The neighboring install survived. Separate database tests exercised asset and catalog cascades. The asset delete action already deletes its tenant-scoped install set before deleting the asset.

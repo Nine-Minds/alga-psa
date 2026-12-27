@@ -18,7 +18,16 @@ async function cutoverSoftwareInstallations(knex) {
       WHERE conrelid = 'public.asset_software'::regclass
     `);
     if (!constraints.some(row => row.conname === 'asset_software_legacy_writers_check')) {
-      if (constraints.some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id, install_id)')) return;
+      if (constraints.some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id, install_id)')) {
+        const { rows: [guard] } = await trx.raw(`
+          SELECT EXISTS (
+            SELECT FROM pg_trigger WHERE tgrelid = 'public.asset_software'::regclass
+              AND tgname = 'asset_software_installation_writer_guard' AND tgenabled = 'O'
+          ) AS enabled
+        `);
+        if (guard.enabled) return;
+        throw new Error('Software installation primary key is active without the writer guard');
+      }
       throw new Error('Apply the software installation expansion before cutover');
     }
     const { rows: inbound } = await trx.raw(`
