@@ -484,13 +484,16 @@ export async function syncAssetSoftwareList(
     for (const group of chunked(inserts, WRITE_CHUNK)) await db.table('asset_software').insert(group);
     for (const group of updateGroups.values()) {
       for (const keys of chunked(group.keys, WRITE_CHUNK)) {
-        await db.table('asset_software').where({ asset_id: assetId }).whereIn(['software_id', 'install_id'], keys).update(group.patch);
+        await db.table('asset_software').where({ asset_id: assetId }).whereIn(['software_id', 'install_id'], keys).update({
+          ...group.patch,
+          installation_write_toggle: trx.raw('NOT installation_write_toggle'),
+        });
       }
     }
     const removed = options.replace === false ? [] : rows.filter(row => row.is_current && !seen.has(rowKey(row)));
     for (const keys of chunked(removed.map(row => [row.software_id, row.install_id]), WRITE_CHUNK)) {
       await db.table('asset_software').where({ asset_id: assetId }).whereIn(['software_id', 'install_id'], keys)
-        .update({ is_current: false, uninstalled_at: syncTimestamp });
+        .update({ is_current: false, uninstalled_at: syncTimestamp, installation_write_toggle: trx.raw('NOT installation_write_toggle') });
     }
     await db.table('assets').where({ asset_id: assetId }).update({ software_inventory_observed_at: syncTimestamp });
     return {

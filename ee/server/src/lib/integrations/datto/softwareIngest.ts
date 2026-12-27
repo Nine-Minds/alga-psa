@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import { createTenantKnex } from '@alga-psa/db';
+import { createAssetReadContext, filterAssetsAllowedForAction, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 
 import { tenantScopedTable } from './db';
 import { syncAssetSoftwareList } from './softwareInventory';
@@ -80,6 +81,7 @@ export async function runDattoRmmSoftwareIngest(args: {
   tenant: string;
   deviceUids?: string[];
   force?: boolean;
+  user?: AssetAuthUser;
 }): Promise<DattoSyncResult> {
   const { tenant } = args;
   const errors: string[] = [];
@@ -112,12 +114,13 @@ export async function runDattoRmmSoftwareIngest(args: {
 
     // Mappings outlive assets that were deleted in Alga; only ingest into assets that still exist.
     const assetIds = Array.from(new Set(mappings.map((m) => String(m.alga_entity_id))));
-    const existingAssets = assetIds.length
-      ? ((await tenantScopedTable(knex, 'assets', tenant).whereIn('asset_id', assetIds).select(['asset_id'])) as Array<
-          Record<string, any>
-        >)
+    const existingAssets: Array<{ asset_id: string; client_id?: string | null }> = assetIds.length
+      ? await tenantScopedTable(knex, 'assets', tenant).whereIn('asset_id', assetIds).select(['asset_id', 'client_id'])
       : [];
-    const existingAssetIds = new Set(existingAssets.map((a) => String(a.asset_id)));
+    const allowedAssets = args.user && existingAssets.length
+      ? await filterAssetsAllowedForAction(knex, tenant, await createAssetReadContext(knex, tenant, args.user), existingAssets, 'update')
+      : existingAssets;
+    const existingAssetIds = new Set(allowedAssets.map((a) => String(a.asset_id)));
 
     const targets = mappings.filter((m) => {
       const metadata = (typeof m.metadata === 'object' && m.metadata) || {};

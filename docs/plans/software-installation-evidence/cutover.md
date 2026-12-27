@@ -15,12 +15,19 @@ The asset-row lock covers both the installation pre-image and the timestamp of t
 
 ## Writer cutover
 
-1. Drain manual and API writes and stop inventory jobs, retries, and ingest workers that can write software. Wait for in-flight writers to finish. Include NinjaOne, Tactical, Datto, Action1 and Xcitium. Old readers may also hold locks that prevent the migration from starting.
-2. Apply the existing migration sequence with the normal Knex migration runner and the migration role. This migration requires compatible software catalog distribution if installs are already distributed.
-3. Check tenant/status totals, original rows in both directions, view grants, and physical shard indexes and constraints. Verify the new writer code is present in every process before resuming inventory traffic.
-4. Resume the new writers. Monitor failed inventory jobs and check a known side-by-side title on its asset and client views.
+1. Apply the existing migration sequence with the normal Knex migration runner and the migration role. This expansion retains the old primary key and defaults so the current release can continue writing. A check constraint rejects new installation-aware writes during this stage. The migration requires compatible software catalog distribution if installs are already distributed.
+2. Pause manual and API software writes, AMP imports, inventory jobs, retries, and ingest workers. Wait for in-flight writers to finish. Include NinjaOne, Tactical, Datto, Action1 and Xcitium. Verify every process that can write the inventory is ready to run the new code.
+3. With writers still paused, run the following command from the repository root against the target coordinator using the migration role. Set `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and database authentication through the usual PostgreSQL environment. Fresh databases also require this activation before inventory writes start.
 
-A failed migration rolls back the columns and constraints together. Check the Knex migration ledger and verify the old key, view, and row totals before retrying. Restore the validated pre-cutover snapshot if rollback leaves an unexpected state and writers are still quiesced. Once new writers have committed, recover forward. The original key cannot represent multiple installations of one title on an asset.
+   ```sh
+   node server/scripts/cutover-software-installations.cjs --writers-drained
+   ```
+
+   The command locks the installation table and switches the primary key, removes the legacy insert default, and enables an update trigger in one transaction. Every installation-aware update flips a stored boolean, including last-seen refreshes and removals. An old insert without a key or an old update without the toggle fails at the database before it can change any rows. Asset and tenant deletion can still cascade. The command can be rerun after a successful activation.
+
+4. Check tenant/status totals, original rows in both directions, view grants, and physical shard indexes and constraints. Resume the new writers. Monitor failed inventory jobs and check a known side-by-side title on its asset and client views.
+
+A failed expansion rolls back the columns and constraints together. A failed activation leaves the expanded schema in place with the legacy key. Check the Knex migration ledger, constraints and row totals before retrying. Once activation succeeds, recover forward with installation-aware writers or restore the validated pre-cutover snapshot while writers are quiesced. The original key cannot represent multiple installations of one title on an asset.
 
 ## Scratch verification
 

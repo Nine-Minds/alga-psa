@@ -11,6 +11,8 @@ const upstream = vi.hoisted(() => ({
   tacticalRequests: [] as string[],
   tacticalStatus: 200,
   dattoClient: undefined as { listDeviceSoftware: (uid: string) => Promise<any[]> } | undefined,
+  allowAssetPermission: true,
+  authorizeMutation: vi.fn(),
 }));
 let trx: Knex.Transaction;
 let tenant: string;
@@ -19,7 +21,18 @@ let softwareId: string;
 let db: Knex;
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: async (_user: unknown, resource: string) => resource !== 'asset' || upstream.allowAssetPermission,
+}));
+vi.mock('@alga-psa/authorization/assetReadAuthorization', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/authorization/assetReadAuthorization')>(),
+  createAssetReadContext: async () => ({
+    subject: {},
+    requestCache: {},
+    authorizationKernel: { authorizeMutation: upstream.authorizeMutation },
+  }),
+}));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => {} }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({ getTenantSecret: async () => 'fixture-key' })),
 }));
@@ -40,6 +53,7 @@ import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import { syncDeviceSoftware, syncSoftwareInventory } from '@ee/lib/integrations/ninjaone/sync/softwareSync';
 import { DattoRmmClient } from '@ee/lib/integrations/datto/dattoApiClient';
 import { runDattoRmmSoftwareIngest } from '@ee/lib/integrations/datto/softwareIngest';
+import { ingestDattoRmmSoftwareInventory } from '@ee/lib/actions/integrations/dattoRmmActions';
 import { ingestTacticalRmmSoftwareInventory } from '@alga-psa/integrations/actions/integrations/tacticalRmmActions';
 
 const firstSeen = new Date('2025-01-01T00:00:00Z');
@@ -57,6 +71,8 @@ beforeEach(async () => {
   upstream.tacticalRequests.length = 0;
   upstream.tacticalStatus = 200;
   upstream.dattoClient = undefined;
+  upstream.allowAssetPermission = true;
+  upstream.authorizeMutation.mockReset().mockResolvedValue({ allowed: true });
   vi.spyOn(axios, 'create').mockReturnValue({
     request: async ({ url }: { url: string }) => {
       upstream.tacticalRequests.push(url);
@@ -99,6 +115,34 @@ afterEach(async () => {
 });
 afterAll(async () => { await db?.destroy(); });
 
+it.each(['tactical', 'datto'] as const)('enforces RBAC and effective asset update access for %s ingestion', async provider => {
+  const action = provider === 'tactical' ? ingestTacticalRmmSoftwareInventory : ingestDattoRmmSoftwareInventory;
+  const ingest = () => (action as any)({ user_id: randomUUID(), user_type: 'internal' }, { tenant });
+  const before = await installs();
+  upstream.fetchSoftware.mockResolvedValue([{ name: 'Example Runtime', version: '2.0' }]);
+
+  upstream.allowAssetPermission = false;
+  expect(await ingest()).toMatchObject({ success: false, error: 'Forbidden' });
+  expect(upstream.authorizeMutation).not.toHaveBeenCalled();
+
+  upstream.allowAssetPermission = true;
+  upstream.authorizeMutation.mockResolvedValue({ allowed: false });
+  expect(await ingest()).toMatchObject({ success: true, items_processed: 0, items_updated: 0 });
+  const { client_id } = await trx('assets').where({ tenant, asset_id: assetId }).first();
+  expect(upstream.authorizeMutation).toHaveBeenCalledWith(expect.objectContaining({
+    resource: { type: 'asset', action: 'update', id: assetId },
+    record: expect.objectContaining({ clientId: client_id }),
+  }));
+  expect(upstream.tacticalRequests).toEqual([]);
+  expect(upstream.fetchSoftware).not.toHaveBeenCalled();
+  expect(await installs()).toEqual(before);
+  expect((await trx('assets').where({ tenant, asset_id: assetId }).first()).software_inventory_observed_at).toBeNull();
+
+  upstream.authorizeMutation.mockResolvedValue({ allowed: true });
+  expect(await ingest()).toMatchObject({ success: true, items_processed: 1, items_updated: 1 });
+  expect((await installs()).filter(row => row.is_current).map(row => row.version)).toEqual(['2.0']);
+});
+
 describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider => {
   const ingest = () => provider === 'ninjaone'
     ? syncSoftwareInventory(tenant, randomUUID(), { trackChanges: true })
@@ -125,7 +169,9 @@ describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider 
     expect(await ingest()).toMatchObject(provider === 'ninjaone'
       ? { softwareInstalled: 0, softwareUninstalled: 0 }
       : { items_created: 0, items_updated: 1 });
-    expect(await installs()).toEqual(first.map(row => ({ ...row, last_seen_at: snapshotAt(1) })));
+    expect(await installs()).toEqual(first.map(row => ({
+      ...row, last_seen_at: snapshotAt(1), installation_write_toggle: !row.installation_write_toggle,
+    })));
 
     vi.setSystemTime(snapshotAt(2));
     upstream.fetchSoftware.mockResolvedValue([one, {}]);
@@ -290,7 +336,9 @@ it('resolves conflicting non-identity metadata the same way on a reordered snaps
   expect(first).toMatchObject({ size_bytes: '1024' });
   expect(await syncAssetSoftwareList(trx, tenant, assetId, [...observations].reverse(), snapshotAt(2), options))
     .toMatchObject({ installed: 0, uninstalled: 0, conflictingObservations: 1 });
-  expect((await installs()).find(row => row.is_current)).toEqual({ ...first, last_seen_at: snapshotAt(2) });
+  expect((await installs()).find(row => row.is_current)).toEqual({
+    ...first, last_seen_at: snapshotAt(2), installation_write_toggle: !first.installation_write_toggle,
+  });
 });
 
 it('uses the latest complete source without assigning one source the other source’s installation ID', async () => {
@@ -319,7 +367,8 @@ it('aborts a digest match when the stored tuple differs', async () => {
   const list = [{ name: 'Example Runtime', publisher: 'Example Org', version: '1.0', installPath: '/real/path' }];
   const options = { source: 'ninjaone' } as const;
   await syncAssetSoftwareList(trx, tenant, assetId, list, snapshotAt(1), options);
-  await trx('asset_software').where({ tenant, asset_id: assetId }).update({ install_path: '/conflicting/path' });
+  await trx('asset_software').where({ tenant, asset_id: assetId })
+    .update({ install_path: '/conflicting/path', installation_write_toggle: trx.raw('NOT installation_write_toggle') });
   const preimage = await installs();
   await expect(syncAssetSoftwareList(trx, tenant, assetId, list, snapshotAt(2), options))
     .rejects.toThrow('Software installation key matches a different identity tuple');

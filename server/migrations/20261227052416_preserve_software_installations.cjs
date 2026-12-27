@@ -5,14 +5,6 @@ exports.config = { transaction: true };
 exports.up = async function up(knex) {
   await knex.raw("SET LOCAL lock_timeout = '5s'");
 
-  const { rows: inbound } = await knex.raw(`
-    SELECT conname FROM pg_constraint
-    WHERE contype = 'f' AND confrelid = 'public.asset_software'::regclass
-  `);
-  if (inbound.length) {
-    throw new Error('asset_software has inbound foreign keys that must be migrated before its primary key');
-  }
-
   const { rows: [features] } = await knex.raw(`
     SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'citus')
       AND to_regclass('pg_catalog.pg_dist_partition') IS NOT NULL AS citus
@@ -46,18 +38,24 @@ exports.up = async function up(knex) {
       ADD COLUMN IF NOT EXISTS install_key varchar(67) NOT NULL DEFAULT 'legacy',
       ADD COLUMN IF NOT EXISTS inventory_source varchar(32),
       ADD COLUMN IF NOT EXISTS architecture text,
-      ADD COLUMN IF NOT EXISTS last_installed_at timestamptz
+      ADD COLUMN IF NOT EXISTS last_installed_at timestamptz,
+      ADD COLUMN IF NOT EXISTS installation_write_toggle boolean NOT NULL DEFAULT false
+  `);
+  await knex.raw(`
+    ALTER TABLE public.asset_software DROP CONSTRAINT IF EXISTS asset_software_install_key_unique
   `);
   await knex.raw(`
     ALTER TABLE public.asset_software
       ADD CONSTRAINT asset_software_install_key_unique UNIQUE (tenant, asset_id, software_id, install_key)
   `);
-  await knex.raw('ALTER TABLE public.asset_software DROP CONSTRAINT asset_software_pkey');
+  // Keep the old conflict target and defaults during the deployment overlap.
+  // A new writer must wait for the operator cutover before it can claim a row.
+  await knex.raw('ALTER TABLE public.asset_software DROP CONSTRAINT IF EXISTS asset_software_legacy_writers_check');
+  // migration-lint: allow 2 - Existing rows satisfy the check by the defaults installed under this migration's table lock; enforce the staging invariant before committing the expansion.
   await knex.raw(`
-    ALTER TABLE public.asset_software
-      ADD CONSTRAINT asset_software_pkey PRIMARY KEY (tenant, asset_id, software_id, install_id)
+    ALTER TABLE public.asset_software ADD CONSTRAINT asset_software_legacy_writers_check
+    CHECK (install_key = 'legacy' AND NOT installation_write_toggle AND inventory_source IS NULL)
   `);
-  await knex.raw('ALTER TABLE public.asset_software ALTER COLUMN install_key DROP DEFAULT');
 
   await knex.raw(`
     CREATE OR REPLACE VIEW public.v_asset_software_details AS

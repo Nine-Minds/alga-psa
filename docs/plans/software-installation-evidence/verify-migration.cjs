@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const { performance } = require('node:perf_hooks');
 const knex = require('knex');
+const { cutoverSoftwareInstallations } = require('../../../server/migrations/utils/softwareInstallationCutover.cjs');
 
 const original = '20251130120002_create_software_inventory_tables.cjs';
 const distribute = '20261112130000_distribute_software_inventory.cjs';
@@ -157,6 +158,23 @@ async function run() {
     const start = performance.now();
     await migrate([original, distribute, candidate]);
     console.log(`${citus ? 'Citus' : 'PostgreSQL'} ${fresh ? 'fresh' : 'upgrade'}: ${beforeCount} rows, ${Math.round(performance.now() - start)} ms including migration runner and DDL`);
+    assert.ok((await constraints()).some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id)'));
+    if (!fresh) {
+      const { tenant, asset_id, software_id } = await db('asset_software').first();
+      const values = { tenant, asset_id, software_id };
+      const fixture = await db('asset_software').where(values).first();
+      // The N-1 writer supplies neither install_id nor install_key and updates by title.
+      await db('asset_software').where(values).delete();
+      await db('asset_software').insert(Object.fromEntries(originalColumns.split(', ').map(column => [column, fixture[column]])));
+      await db('asset_software').insert({ ...values, version: 'from old writer' })
+        .onConflict(['tenant', 'asset_id', 'software_id']).merge(['version']);
+      assert.equal((await db('asset_software').where(values).first()).version, 'from old writer');
+      await db('asset_software').where(values).update({ version: fixture.version });
+      assert.equal((await db('asset_software').where(values).first()).install_key, 'legacy');
+      await assert.rejects(db('asset_software').insert({ ...values, install_key: 'side-by-side' }), { code: '23514' });
+    }
+    await cutoverSoftwareInstallations(db);
+    await cutoverSoftwareInstallations(db);
     const afterConstraints = await constraints();
     assert.deepEqual(afterConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')),
       beforeConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')));
@@ -193,6 +211,19 @@ async function run() {
       const values = { tenant, asset_id, software_id };
       await assert.rejects(db('asset_software').insert({ ...values, install_key: 'legacy' }), { code: '23505' });
       await db('asset_software').insert({ ...values, install_key: 'test-only-sibling' });
+      const slot = db('asset_software').where(values);
+      const beforeOldWrite = await slot.clone().orderBy('install_key');
+      await assert.rejects(db('asset_software').insert(values), { code: '23502' });
+      await assert.rejects(slot.clone().update({ version: 'from old writer' }), { code: '55000' });
+      await assert.rejects(slot.clone().update({ last_seen_at: db.fn.now() }), { code: '55000' });
+      await assert.rejects(slot.clone().update({ is_current: false }), { code: '55000' });
+      assert.deepEqual(await slot.clone().orderBy('install_key'), beforeOldWrite);
+      await slot.clone().where({ install_key: 'test-only-sibling' }).update({
+        version: 'from new writer',
+        installation_write_toggle: db.raw('NOT installation_write_toggle'),
+      });
+      assert.equal((await slot.clone().where({ install_key: 'test-only-sibling' }).first()).version, 'from new writer');
+      assert.deepEqual(await slot.clone().where({ install_key: 'legacy' }).first(), beforeOldWrite[0]);
       const { tenant: otherTenant } = await db('tenants').whereNot({ tenant }).first();
       const foreignAssetId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
       const foreignSoftwareId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';

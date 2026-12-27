@@ -857,7 +857,7 @@ export const markAssetSoftwareUninstalled = withAuth(async (
       const now = manualSoftwareWriteTime(lockedAsset.software_inventory_observed_at);
       await tenantScopedTable(trx, tenant, 'asset_software')
         .where({ asset_id: assetId, software_id: softwareId, install_id: existing.install_id })
-        .update({ is_current: false, uninstalled_at: now });
+        .update({ is_current: false, uninstalled_at: now, installation_write_toggle: trx.raw('NOT installation_write_toggle') });
       await tenantScopedTable(trx, tenant, 'assets').where({ asset_id: assetId })
         .update({ software_inventory_observed_at: now });
       return { uninstalled: true };

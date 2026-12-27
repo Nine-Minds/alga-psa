@@ -178,6 +178,7 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
     contact_phones: 'normalized_phone_number', software: 'normalized_name', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
     assets: 'asset_tag_claim_key asset_tag_legacy_exempt asset_tag_legacy_key asset_tag_managed asset_tag_normalized asset_tag_unmanaged_policy', workspaces: 'asset_tag_claims_required',
     software_installations: 'install_key' }],
+  ['initialized by the destination database for its installation writer guard', { software_installations: 'installation_write_toggle' }],
   ['a global row of the product, which has another identity in another installation; its name travels', { project_states: 'standard_status_id', service_types: 'standard_service_type_id', interaction_kinds: 'system_type_id',
     work_categories: 'standard_category_id', documents: 'shared_type_id' }],
   ['sign-in, sessions and licenses', { people: `auth_method client_portal_entra_metadata hashed_password icon is_google_user last_login_at last_login_method needs_contact_association seat_reader two_factor_enabled
@@ -322,7 +323,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const installed = [new Date('2025-01-01T01:00:00Z'), new Date('2025-02-01T02:00:00Z')];
     for (const [index, { architecture }] of observations.entries()) {
       await rows('asset_software', source.tenant, { asset_id: assetId, software_id: softwareId, architecture })
-        .update({ last_installed_at: installed[index], size_bytes: 100 + index });
+        .update({ last_installed_at: installed[index], size_bytes: 100 + index, installation_write_toggle: db.raw('NOT installation_write_toggle') });
     }
     await rows('asset_software', source.tenant).insert({
       tenant: source.tenant, asset_id: assetId, software_id: softwareId,

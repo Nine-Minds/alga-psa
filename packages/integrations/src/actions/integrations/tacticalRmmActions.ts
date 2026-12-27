@@ -6,6 +6,7 @@ import axios, { AxiosError } from 'axios';
 import { randomBytes } from 'crypto';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createAssetReadContext, filterAssetsAllowedForAction } from '@alga-psa/authorization/assetReadAuthorization';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
@@ -928,7 +929,7 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
   errors?: string[];
 }> => {
   const permitted = await hasPermission(user as any, 'system_settings', 'update');
-  if (!permitted) return { success: false, error: 'Forbidden' };
+  if (!permitted || !await hasPermission(user as any, 'asset', 'update')) return { success: false, error: 'Forbidden' };
 
   const errors: string[] = [];
 
@@ -940,6 +941,24 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
 
     if (!integration?.integration_id) {
       return { success: false, error: 'Tactical RMM is not configured yet. Save settings first.' };
+    }
+
+    const mappings = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
+      .where({ integration_type: PROVIDER, alga_entity_type: 'asset' })
+      .select(['external_entity_id', 'alga_entity_id']);
+
+    const assetIds = [...new Set(mappings.map(mapping => String(mapping.alga_entity_id)))];
+    const assets: Array<{ asset_id: string; client_id?: string | null }> = assetIds.length
+      ? await tenantScopedTable(knex, 'assets', tenant).whereIn('asset_id', assetIds).select(['asset_id', 'client_id'])
+      : [];
+    if (!assets.length) return { success: true, items_processed: 0, items_created: 0, items_updated: 0, items_failed: 0 };
+    const allowed = new Set((await filterAssetsAllowedForAction(
+      knex, tenant, await createAssetReadContext(knex, tenant, user), assets, 'update',
+    )).map(asset => asset.asset_id));
+    if (!allowed.size) return { success: true, items_processed: 0, items_created: 0, items_updated: 0, items_failed: 0 };
+    const assetIdByAgentId = new Map<string, string>();
+    for (const m of mappings) {
+      if (allowed.has(String(m.alga_entity_id))) assetIdByAgentId.set(String(m.external_entity_id), String(m.alga_entity_id));
     }
 
     const authMode = (integration.settings?.auth_mode as TacticalRmmAuthMode) || 'api_key';
@@ -961,15 +980,6 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
 
     const rows: any[] = Array.isArray(res) ? res : res.results;
 
-    const mappings = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
-      .where({ integration_type: PROVIDER, alga_entity_type: 'asset' })
-      .select(['external_entity_id', 'alga_entity_id']);
-
-    const assetIdByAgentId = new Map<string, string>();
-    for (const m of mappings) {
-      assetIdByAgentId.set(String((m as any).external_entity_id), String((m as any).alga_entity_id));
-    }
-
     const agentIdByPk = new Map<string, string>();
     if (rows.some((r) => r && typeof r === 'object' && !('agent_id' in r) && 'agent' in r)) {
       const agents = await client.listAllBeta<any>({ path: '/beta/v1/agent/' });
@@ -986,7 +996,7 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       const agentId = r?.agent_id
         ? String(r.agent_id)
         : agentIdByPk.get(String(r?.agent ?? r?.device_id ?? r?.device ?? '')) ?? '';
-      if (!agentId) continue;
+      if (!assetIdByAgentId.has(agentId)) continue;
       if (r.complete === false || ('software' in r && !Array.isArray(r.software))) {
         incompleteAgents.add(agentId);
         continue;
@@ -1025,9 +1035,9 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
     let installed = 0;
 
     for (const [agentId, softwareList] of softwareByAgent.entries()) {
-      processed += softwareList.length;
       const assetId = assetIdByAgentId.get(agentId);
       if (!assetId) continue;
+      processed += softwareList.length;
       try {
         const stats = await syncAssetSoftwareList(knex, tenant, assetId, softwareList, syncTs, {
           source: 'tacticalrmm',
