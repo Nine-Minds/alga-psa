@@ -365,7 +365,8 @@ async function adoptOpportunity(
   const currency = /^[A-Z]{3}$/.test(remote.currency ?? '') ? remote.currency! : await getEffectiveTenantDefaultCurrency(trx, tenant);
   const minor = (amount: number) => Math.max(0, toMinorUnits(amount, 'en-US', currency));
   // Read by the MSP, so in the language of the user the opportunity belongs to.
-  const { t } = await getServerTranslation(await resolveEmailLocale(tenant, { email: '', userType: 'internal', userId }, trx), 'msp/integrations');
+  const locale = await resolveEmailLocale(tenant, { email: '', userType: 'internal', userId }, trx);
+  const { t } = await getServerTranslation(locale, 'msp/integrations');
   const created = await createOpportunityInTransaction(trx, tenant, createOpportunitySchema.parse({
     client_id: clientId,
     contact_id: contact ? contactId : null,
