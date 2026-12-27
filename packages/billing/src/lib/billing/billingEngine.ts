@@ -1,4 +1,4 @@
-import { selectHourlyMemberIds } from '../contractLineServiceConfigPolicy';
+import { selectHourlyMemberIds, selectMeteredMemberIds } from '../contractLineServiceConfigPolicy';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -5035,7 +5035,7 @@ export class BillingEngine {
               sink,
               exclusion,
             ),
-          usage: (timing, sink) =>
+          usage: (timing, pooledServiceIds, sink) =>
             this.loadUsageBasedObligation(
               clientId,
               billingPeriod,
@@ -5044,6 +5044,7 @@ export class BillingEngine {
               asRecurring(timing),
               input.timingSource,
               sink,
+              pooledServiceIds,
             ),
           recurringQuantity: (kind, timing, sink) =>
             this.loadRecurringQuantityObligation(
@@ -6703,6 +6704,7 @@ export class BillingEngine {
     recurringTimingSelection: ResolvedRecurringChargeTiming | undefined,
     recurringTimingSelectionSource: CalculateBillingOptions["recurringTimingSelectionSource"],
     obligationSink: ContractObligationSink,
+    pooledServiceIds: readonly string[],
   ): Promise<void> {
     await this.initKnex();
     if (!this.tenant) {
@@ -6810,35 +6812,34 @@ export class BillingEngine {
         rateTiers: measurementRevision?.pricing?.rateTiers ?? rateTiers,
       });
     }
-    let configuredServiceIds = Array.from(serviceConfigMap.keys());
-    if (configuredServiceIds.length === 0) {
-      configuredServiceIds = await this.getServiceIdsForContractLine(
-        clientContractLine.contract_line_id,
-      );
-    }
-    if (configuredServiceIds.length === 0) {
-      return;
-    }
+    if (clientContractLine.is_system_managed_default === true) return;
+
+    const memberIds = await this.getServiceIdsForContractLine(clientContractLine.contract_line_id);
+    const eligibleIds = clientContractLine.contract_line_type === "Usage"
+      ? selectMeteredMemberIds("Usage", memberIds, clientServiceConfigs.filter(
+          ({ serviceId, baseConfig }) =>
+            baseConfig.configuration_type !== "Usage" || serviceConfigMap.has(serviceId),
+        ))
+      : memberIds.filter((id) => serviceConfigMap.has(id));
+    const bucketIds = new Set(clientServiceConfigs
+      .filter(({ baseConfig }) => baseConfig.configuration_type === "Bucket")
+      .map(({ serviceId }) => serviceId));
+    const pooled = new Set(pooledServiceIds);
+    // A covered Bucket-only member already settles through its allowance.
+    // Typed Usage configurations retain their existing pricing behavior.
+    const usageBilledServiceIds = eligibleIds.filter((id) =>
+      serviceConfigMap.has(id) || !bucketIds.has(id) || !pooled.has(id),
+    );
+    if (usageBilledServiceIds.length === 0) return;
+
     const uniquelyAssignableServiceIds =
       await this.getUniquelyAssignableServiceIdsForLine({
         clientId,
-        serviceIds: configuredServiceIds,
+        serviceIds: usageBilledServiceIds,
         contractLineId: clientContractLine.contract_line_id,
         servicePeriodStartExclusive,
         servicePeriodEndExclusive,
       });
-
-    // Which services are genuinely usage-billed for this line. System-managed
-    // default lines are attribution-only catch-alls, not authored usage
-    // commitments; absence of a report there is normal and never surfaced.
-    const usageBilledServiceIds =
-      clientContractLine.is_system_managed_default === true
-        ? []
-        : serviceConfigMap.size > 0
-          ? Array.from(serviceConfigMap.keys())
-          : clientContractLine.contract_line_type === "Usage"
-            ? configuredServiceIds
-            : [];
 
     // Split usage-billed services by measurement mode. The mode is an explicit
     // property of each service configuration (legacy rows resolve to
@@ -6995,22 +6996,20 @@ export class BillingEngine {
     // while invoice generation refuses the window rather than silently
     // omitting a recorded charge.
     const calculationErrorServiceIds = new Set<string>();
-    if (clientContractLine.is_system_managed_default !== true) {
-      for (const record of fetchedUsageRecords) {
-        const recordServiceId = record.service_id as string;
-        if (!modeForService.has(recordServiceId)) {
-          continue;
-        }
-        const entry = serviceConfigMap.get(recordServiceId);
-        const hasCustomRate = Boolean(entry?.config.custom_rate);
-        const hasCurrencyRate = record.currency_rate != null;
-        const tiered = Boolean(
-          entry?.config.enable_tiered_pricing &&
-            (entry?.rateTiers.length ?? 0) > 0,
-        );
-        if (!hasCustomRate && !hasCurrencyRate && !tiered) {
-          calculationErrorServiceIds.add(recordServiceId);
-        }
+    for (const record of fetchedUsageRecords) {
+      const recordServiceId = record.service_id as string;
+      if (!modeForService.has(recordServiceId)) {
+        continue;
+      }
+      const entry = serviceConfigMap.get(recordServiceId);
+      const hasCustomRate = Boolean(entry?.config.custom_rate);
+      const hasCurrencyRate = record.currency_rate != null;
+      const tiered = Boolean(
+        entry?.config.enable_tiered_pricing &&
+          (entry?.rateTiers.length ?? 0) > 0,
+      );
+      if (!hasCustomRate && !hasCurrencyRate && !tiered) {
+        calculationErrorServiceIds.add(recordServiceId);
       }
     }
     const usageRecords: any[] =

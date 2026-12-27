@@ -39,7 +39,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 const { ReviewContractStep } = await import('./ReviewContractStep');
 const { DEFAULT_HOURLY_MINUTES } = await import('../../../../constants/billing');
 
-function renderStep(overrides: Record<string, unknown> = {}) {
+function renderStep(overrides: Record<string, unknown> = {}, rates: Record<string, number | null> = {}) {
   const data: any = {
     client_id: 'client-1',
     contract_name: 'Hourly Terms Contract',
@@ -54,7 +54,7 @@ function renderStep(overrides: Record<string, unknown> = {}) {
     usage_services: [],
     ...overrides,
   };
-  return render(<ReviewContractStep data={data} />);
+  return render(<ReviewContractStep data={data} hourlyCatalogRates={rates} />);
 }
 
 const text = (id: string) => document.getElementById(id)?.textContent ?? '';
@@ -92,9 +92,18 @@ describe('ReviewContractStep hourly rate display', () => {
         { service_id: 'h1', service_name: 'Inherited support', follows_catalog_hourly_rate: true },
         { service_id: 'h2', service_name: 'Free support', hourly_rate: 0, follows_catalog_hourly_rate: false },
       ],
-    });
-    expect(screen.getByText('Inherited support · Inherited from catalog')).toBeInTheDocument();
+    }, { h1: 13700, h2: null });
+    expect(screen.getByText('Inherited support - $137.00/hour · Inherited from catalog')).toBeInTheDocument();
     expect(screen.getByText('Free support - $0.00/hour')).toBeInTheDocument();
+  });
+
+  it('requires a rate when inheritance could not be resolved', () => {
+    renderStep({
+      currency_code: 'JPY',
+      hourly_services: [{ service_id: 'h1', service_name: 'Support', hourly_rate: 125, follows_catalog_hourly_rate: true }],
+    }, { h1: null });
+    expect(screen.getByText('Enter an hourly rate for Support or publish a current JPY catalog price.')).toBeInTheDocument();
+    expect(screen.queryByText(/Inherited from catalog/)).toBeNull();
   });
 
   it.each([

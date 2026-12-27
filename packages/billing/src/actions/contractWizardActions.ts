@@ -30,7 +30,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
-import { latestEffectivePriceRowsByCurrency, publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
+import { loadPublishedCatalogRates, publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -1790,17 +1790,9 @@ async function runClientContractWizardSave(
       // override on another line. A future price or a retired price cannot
       // supply the current rate.
       if (inheritedHourlyIds.size > 0) {
-        const today = new Date().toISOString().slice(0, 10);
-        const prices = await publishedServicePriceRows(trx, tenant)
-          .where('currency_code', contractCurrency)
-          .whereIn('service_id', [...inheritedHourlyIds])
-          .where('effective_date', '<=', today)
-          .select('service_id', 'currency_code', 'effective_date', 'is_retired', 'display_order');
-        const effective = latestEffectivePriceRowsByCurrency(
-          prices.map((price) => ({ ...price, effective_date: price.effective_date })), today,
-        );
+        const effectiveRates = await loadPublishedCatalogRates(trx, tenant, [...inheritedHourlyIds], contractCurrency);
         const missing = [...inheritedHourlyIds]
-          .filter((id) => serviceCatalogById.has(id) && !effective.has(`${id}|${contractCurrency}`));
+          .filter((id) => serviceCatalogById.has(id) && !effectiveRates.has(id));
         if (missing.length > 0) {
           throw currencyPricingMissingError(
             contractCurrency,

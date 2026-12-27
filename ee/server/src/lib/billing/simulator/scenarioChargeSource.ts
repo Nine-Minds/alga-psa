@@ -710,16 +710,21 @@ export class ScenarioChargeSource implements ContractChargeSource {
     };
   }
 
-  // LEVERAGE: pattern usage-pooled-exclusion — neither source excludes pool-absorbed usage from the plain usage charge the way hourly excludes pooled time (PooledTimeExclusion is hourly-only); a Usage-line pool and its plain usage charge can both bill.
-  async usage(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"usage"> | null> {
+  async usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[]): Promise<SuppliedCharge<"usage"> | null> {
     const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
       this.input;
     const periodIndex = this.input.periodIndex;
-    const usageServices = line.services.filter(
-      (service) =>
-        !isProductService(service) &&
-        service.configuration.configuration_type === "Usage",
-    );
+    const pooled = new Set(pooledServiceIds);
+    const usageServices = line.services
+      .filter((service) => !isProductService(service) &&
+        service.configuration.configuration_type === "Usage" &&
+        !(service.usage_membership_fallback && pooled.has(service.service_id)))
+      .map((service) => service.usage_catalog_prices ? {
+        ...service,
+        default_rate: service.usage_catalog_prices.find(
+          (price) => price.effective_date <= timing.servicePeriodStart,
+        )?.rate ?? null,
+      } : service);
     const usageRecords = [] as Array<ReturnType<typeof buildSyntheticUsageRecord>>;
 
     for (const service of usageServices) {
@@ -754,7 +759,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     }
     if (usageRecords.length === 0) return null;
 
-    const configs = buildUsageServiceConfigMap(line);
+    const configs = buildUsageServiceConfigMap({ ...line, services: usageServices });
     return {
       facts: {
         kind: "usage",

@@ -55,9 +55,10 @@ const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBil
 
 interface ReviewContractStepProps {
   data: ContractWizardData;
+  hourlyCatalogRates?: Readonly<Record<string, number | null>>;
 }
 
-export function ReviewContractStep({ data }: ReviewContractStepProps) {
+export function ReviewContractStep({ data, hourlyCatalogRates = {} }: ReviewContractStepProps) {
   const { t } = useTranslation('msp/contracts');
   const { formatCurrency, formatNumber, formatDate: formatDateInLocale } = useFormatters();
   const billingFrequencyOptions = useBillingFrequencyOptions();
@@ -816,29 +817,37 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 {t('wizardReview.hourly.servicesAndRates', { defaultValue: 'Services and rates' })}
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                {data.hourly_services.map((service, idx) => (
-                  <li key={idx} className="space-y-1">
-                    <span className="font-medium">
-                      {service.hourly_rate == null ? (
-                        <>
-                          {service.service_name || service.service_id} · {t('contractLines.recurringSchedule.inherited', {
-                            defaultValue: 'Inherited from catalog',
-                          })}
-                        </>
-                      ) : t('wizardReview.hourly.serviceRateRow', {
-                        serviceName: service.service_name || service.service_id,
-                        rate: formatCurrency(fromMinorUnits(service.hourly_rate, undefined, currencyCode), currencyCode),
-                        defaultValue: '{{serviceName}} - {{rate}}/hour',
-                      })}
-                    </span>
-                    {formatBucketSummary(service.bucket_overlay, 'hours') && (
-                      <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-4">
-                        {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
-                        {formatBucketSummary(service.bucket_overlay, 'hours')}
-                      </p>
-                    )}
-                  </li>
-                ))}
+                {data.hourly_services.map((service, idx) => {
+                  const inherited = service.follows_catalog_hourly_rate || service.hourly_rate == null;
+                  const rate = inherited ? hourlyCatalogRates[service.service_id] : service.hourly_rate;
+                  const serviceName = service.service_name || t('wizardHourly.labels.hourlyServices', {
+                    defaultValue: 'Hourly services',
+                  });
+                  return (
+                    <li key={idx} className="space-y-1">
+                      <span className="font-medium">
+                        {rate == null ? t('wizardHourly.labels.hourlyRateRequiredForServices', {
+                          defaultValue: 'Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.',
+                          services: serviceName,
+                          currency: currencyCode,
+                        }) : t('wizardReview.hourly.serviceRateRow', {
+                          serviceName,
+                          rate: formatCurrency(fromMinorUnits(rate, undefined, currencyCode), currencyCode),
+                          defaultValue: '{{serviceName}} - {{rate}}/hour',
+                        })}
+                        {inherited && rate != null && <> · {t('contractLines.recurringSchedule.inherited', {
+                          defaultValue: 'Inherited from catalog',
+                        })}</>}
+                      </span>
+                      {formatBucketSummary(service.bucket_overlay, 'hours') && (
+                        <p className="text-xs text-[rgb(var(--color-secondary-600))] pl-4">
+                          {t('wizardReview.common.bucketLabel', { defaultValue: 'Bucket:' })}{' '}
+                          {formatBucketSummary(service.bucket_overlay, 'hours')}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
             {/* The minimum and rounding always show: these lines bill under them whether or not

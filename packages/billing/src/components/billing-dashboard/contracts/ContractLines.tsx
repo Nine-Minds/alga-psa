@@ -112,6 +112,7 @@ import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedul
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib/billing/compute/recurringMemberRate';
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
+import { readStoredHourlyRate } from "../../../lib/contractLineServiceConfigPolicy";
 import { hourlyMinutesOrNull, resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 
@@ -671,7 +672,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       serviceConfigsData[serviceConfig.configuration.config_id] = {
         quantity: serviceConfig.configuration.quantity ?? 1,
         custom_rate: serviceConfig.configuration.custom_rate,
-        hourly_rate: serviceConfig.typeConfig?.hourly_rate,
         base_rate: initialBaseRate,
         unit_of_measure: serviceConfig.typeConfig?.unit_of_measure,
         measurement_mode: serviceConfig.typeConfig?.measurement_mode ?? 'additive',
@@ -1123,7 +1123,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         } else {
           member.quantity = editData.quantity;
           member.custom_rate = editData.custom_rate;
-          if (configurationType === 'Hourly') member.hourly_rate = editData.hourly_rate;
+          if (configurationType === 'Hourly' && editData.hourly_rate !== undefined) member.hourly_rate = editData.hourly_rate;
           if (configurationType === 'Fixed') member.base_rate = editData.base_rate;
         }
         members.push(member);
@@ -1141,7 +1141,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             configuration_type: type,
             quantity: editData.quantity ?? selection.quantity,
             custom_rate: editData.custom_rate !== undefined ? editData.custom_rate : selection.customRate,
-            ...(type === 'Hourly' ? { hourly_rate: editData.hourly_rate ?? selection.customRate } : {}),
+            ...(type === 'Hourly' ? { hourly_rate: editData.hourly_rate === undefined ? selection.customRate : editData.hourly_rate } : {}),
             ...(type === 'Fixed' ? { base_rate: editData.base_rate !== undefined ? editData.base_rate : selection.customRate } : {}),
             ...(type === 'Usage'
               ? {
@@ -2324,6 +2324,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   const isEditing = !serviceConfig.configuration_missing && editingLineId === line.contract_line_id && (!pricingOnly || isUnitPriced || isRecurringProduct || serviceConfig.configuration.configuration_type === 'Usage');
                                   const configId = serviceConfig.configuration.config_id;
                                   const editData = editServiceConfigs[configId] || {};
+                                  const hourlyRate = editData.hourly_rate === undefined
+                                    ? serviceConfig.typeConfig?.hourly_rate ?? readStoredHourlyRate(serviceConfig.configuration.custom_rate)
+                                    : editData.hourly_rate;
                                   const productCatalogLookup = isRecurringProduct
                                     ? productCatalogRates[serviceConfig.service.service_id]
                                     : undefined;
@@ -2453,7 +2456,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                   (isHourly || isRecurringProduct) && configId in rateInputDrafts
                                                     ? rateInputDrafts[configId]
                                                     : isHourly
-                                                      ? (editData.hourly_rate == null ? '' : minorUnitsToRateText(editData.hourly_rate, rateCurrency))
+                                                      ? (hourlyRate == null ? '' : minorUnitsToRateText(hourlyRate, rateCurrency))
                                                       : rateInputValue(editData.base_rate)
                                                 }
                                                 onChange={(e) => {
@@ -2464,7 +2467,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                     setRateInputDrafts((prev) => ({ ...prev, [configId]: raw }));
                                                     setEditServiceConfigs((prev) => ({
                                                       ...prev,
-                                                      [configId]: { ...editData, hourly_rate: rate ?? undefined },
+                                                      [configId]: { ...editData, hourly_rate: rate },
                                                     }));
                                                     return;
                                                   }

@@ -390,6 +390,35 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     expect(await screen.findByText(formatCurrencyFromMinorUnits(stored, 'en-US', currency))).toBeTruthy();
   });
 
+  it('sends a cleared override as null and reopens at the inherited rate', async () => {
+    const configured = hourlyService({ minimum: 15, roundUp: 15 });
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{ ...configured, effective_hourly_rate: 12000 }]);
+    actionMocks.saveContractLineEdit.mockImplementation(async (_lineId, draft) => {
+      expect(draft.members[0].hourly_rate).toBeNull();
+      actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+        ...configured,
+        configuration: { ...configured.configuration, custom_rate: null },
+        typeConfig: { ...configured.typeConfig, hourly_rate: null },
+        effective_hourly_rate: 13700,
+      }]);
+      return { status: 'saved', version: 'v2' };
+    });
+
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(document.getElementById('rate-config-support')).not.toBeNull());
+    const field = document.getElementById('rate-config-support') as HTMLInputElement;
+    expect(field.value).toBe('120.00');
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(field.value).toBe('');
+    fireEvent.click(document.getElementById('save-line-line-1')!);
+
+    expect(await screen.findByText(formatCurrencyFromMinorUnits(13700, 'en-US', 'USD'))).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect((document.getElementById('rate-config-support') as HTMLInputElement).value).toBe(''));
+  });
+
   it('states no minimum and no rounding for a template authored with 0/0', async () => {
     actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
       hourlyService({ minimum: 0, roundUp: 0 }),

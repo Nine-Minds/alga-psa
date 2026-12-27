@@ -1,6 +1,6 @@
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
-import { publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
-import { readStoredHourlyRate, selectHourlyMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
+import { loadPublishedCatalogRates, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
+import { readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 /**
  * Loads a live contract's full billing configuration into an in-memory
  * ContractScenario the simulator workspace can mutate freely. Strictly
@@ -502,49 +502,35 @@ export async function snapshotContractToScenario(
         ])
       : [[], [], []];
 
-  // Catalog names/rates for every referenced service, with the contract
-  // currency's service_prices row preferred over the currency-untagged legacy
-  // service_catalog.default_rate — the same resolution production time-based
-  // and usage rate lookups use.
-  const catalogByServiceId = new Map<string, CatalogRateRow>();
-  const catalogQuery = db.table("service_catalog as sc");
-  db.tenantJoin(
-    catalogQuery,
-    "service_prices as sp",
-    "sp.service_id",
-    "sc.service_id",
-    {
-      type: "left",
-      on(join) {
-        join.andOn("sp.currency_code", "=", knex.raw("?", [currencyCode]));
-      },
-    },
-  );
-  const catalogRows = (await catalogQuery.select(
+  const catalogRows = await db.table("service_catalog as sc").select<Omit<CatalogRateRow, "currency_rate">[]>(
     "sc.service_id",
     "sc.service_name",
     "sc.default_rate",
     "sc.tax_rate_id",
-    "sp.rate as currency_rate",
     "sc.item_kind",
     "sc.is_license",
     "sc.unit_of_measure",
-  )) as CatalogRateRow[];
-  for (const row of catalogRows) {
-    catalogByServiceId.set(row.service_id, row);
-  }
+  );
+  const currentPrices = await loadPublishedCatalogRates(knex, tenant, catalogRows.map((row) => row.service_id), currencyCode);
+  const catalogByServiceId = new Map<string, CatalogRateRow>(catalogRows.map((row) => [
+    row.service_id,
+    { ...row, currency_rate: currentPrices.get(row.service_id) ?? null },
+  ]));
 
-  const hourlyLineIds = new Set(lineRows.filter((line) => line.contract_line_type === "Hourly")
+  const meteredLineIds = new Set(lineRows.filter((line) => ["Hourly", "Usage"].includes(line.contract_line_type))
     .map((line) => line.contract_line_id));
-  const hourlyMemberIds = [...new Set(contractLineServiceRows.filter((row) => hourlyLineIds.has(row.contract_line_id))
-    .map((row) => row.service_id))];
-  const hourlyPrices = isTemplate || hourlyMemberIds.length === 0 ? [] : await publishedServicePriceRows(knex, tenant)
+  const meteredMemberIds = [...new Set([
+    ...contractLineServiceRows.filter((row) => meteredLineIds.has(row.contract_line_id)).map((row) => row.service_id),
+    ...Array.from(configsByLine.values()).flat()
+      .filter(({ baseConfig }) => baseConfig.configuration_type === "Usage").map(({ serviceId }) => serviceId),
+  ])];
+  const meteredPrices = isTemplate || meteredMemberIds.length === 0 ? [] : await publishedServicePriceRows(knex, tenant)
     .where("currency_code", currencyCode)
-    .whereIn("service_id", hourlyMemberIds)
+    .whereIn("service_id", meteredMemberIds)
     .orderBy("effective_date", "desc")
     .select("service_id", "rate", "effective_date", "is_retired");
   const historyByService = new Map<string, NonNullable<ScenarioLineService["hourly_catalog_prices"]>>();
-  for (const price of hourlyPrices) {
+  for (const price of meteredPrices) {
     const effectiveDate = toCalendarDateString(price.effective_date);
     if (effectiveDate == null) continue;
     const history = historyByService.get(price.service_id) ?? [];
@@ -590,12 +576,13 @@ export async function snapshotContractToScenario(
     ),
   );
   if (!isTemplate) {
-    const today = new Date().toISOString().slice(0, 10);
     for (const line of lines) {
       for (const service of line.services) {
+        const history = historyByService.get(service.service_id) ?? [];
         if (service.configuration.configuration_type === "Hourly") {
-          service.hourly_catalog_prices = historyByService.get(service.service_id) ?? [];
-          service.default_rate = service.hourly_catalog_prices.find((price) => price.effective_date <= today)?.rate ?? null;
+          service.hourly_catalog_prices = history;
+        } else if (service.configuration.configuration_type === "Usage") {
+          service.usage_catalog_prices = history;
         }
       }
     }
@@ -666,7 +653,7 @@ export async function snapshotContractToScenario(
     available_services: catalogRows.map((catalog) => ({
       service_id: catalog.service_id,
       service_name: catalog.service_name,
-      currency_rate: toCents(catalog.currency_rate),
+      currency_rate: toCents(currentPrices.get(catalog.service_id)),
       legacy_default_rate: toCents(catalog.default_rate),
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
@@ -715,19 +702,28 @@ async function buildScenarioLine(
 
   const members = [...contractLineServiceByKey.values()]
     .filter((row) => row.contract_line_id === lineRow.contract_line_id);
+  const memberIds = new Set(members.map((member) => member.service_id));
   const hourlyIds = new Set(contractLineType === "Hourly"
-    ? selectHourlyMemberIds(members.map((member) => member.service_id), configs)
+    ? selectHourlyMemberIds([...memberIds], configs)
     : []);
-  // The engine bills additive usage from the membership roster when there
-  // are no typed Usage configurations. Bucket overlays do not change that.
-  const useUsageMembership = contractLineType === "Usage" && !contract.is_system_managed_default &&
-    !configs.some(({ baseConfig, typeConfig }) => baseConfig.configuration_type === "Usage" && typeConfig);
+  const usageConfigs = configs.filter(({ baseConfig, typeConfig }) =>
+    baseConfig.configuration_type !== "Usage" || typeConfig,
+  );
+  const usageIds = contractLineType === "Usage" && !contract.is_system_managed_default
+    ? selectMeteredMemberIds("Usage", [...memberIds], usageConfigs)
+    : [];
   const configuredHourlyIds = new Set<string>();
-  const effectiveConfigs = configs.filter(({ serviceId, baseConfig, typeConfig }) => {
-    if (contractLineType === "Usage" && baseConfig.configuration_type === "Usage" && !typeConfig) return false;
-    if (baseConfig.configuration_type !== "Hourly") return true;
-    if (configuredHourlyIds.has(serviceId)) return false;
-    configuredHourlyIds.add(serviceId);
+  const configuredUsageIds = new Set<string>();
+  const effectiveConfigs = usageConfigs.filter(({ serviceId, baseConfig }) => {
+    if (baseConfig.configuration_type === "Usage") {
+      if (contract.is_system_managed_default || !memberIds.has(serviceId)
+          || configuredUsageIds.has(serviceId)) return false;
+      configuredUsageIds.add(serviceId);
+    }
+    if (baseConfig.configuration_type === "Hourly") {
+      if (configuredHourlyIds.has(serviceId)) return false;
+      configuredHourlyIds.add(serviceId);
+    }
     return true;
   });
 
@@ -752,9 +748,11 @@ async function buildScenarioLine(
           : null;
       const serviceQuantity =
         serviceRow?.quantity != null ? Number(serviceRow.quantity) : null;
-      const configurationCustomRate = toCents(
-        configDetails.baseConfig.custom_rate ?? null,
-      );
+      const storedCustomRate = configDetails.baseConfig.custom_rate;
+      // Usage compute rounds the applied override up to a minor unit.
+      const configurationCustomRate = configDetails.baseConfig.configuration_type === "Usage"
+        ? storedCustomRate != null ? Number(storedCustomRate) : null
+        : toCents(storedCustomRate);
       const serviceCustomRate = toCents(serviceRow?.custom_rate ?? null);
 
       return {
@@ -766,7 +764,10 @@ async function buildScenarioLine(
           Math.round(configurationQuantity ?? serviceQuantity ?? 1),
         ),
         custom_rate: configDetails.baseConfig.configuration_type === "Hourly"
-          ? readStoredHourlyRate(configurationCustomRate) : configurationCustomRate ?? serviceCustomRate,
+          ? readStoredHourlyRate(configurationCustomRate)
+          : configDetails.baseConfig.configuration_type === "Usage"
+            ? configurationCustomRate
+            : configurationCustomRate ?? serviceCustomRate,
         default_rate: toCents(catalog.currency_rate),
         legacy_default_rate: toCents(catalog.default_rate),
         service_quantity: serviceQuantity,
@@ -789,9 +790,11 @@ async function buildScenarioLine(
     }),
   );
 
-  const fallbackServiceIds = useUsageMembership
-    ? members.map((member) => member.service_id)
+  const fallbackServiceIds = contractLineType === "Usage"
+    ? usageIds.filter((id) => !configuredUsageIds.has(id))
     : [...hourlyIds].filter((id) => !configuredHourlyIds.has(id));
+  const bucketIds = new Set(configs.filter(({ baseConfig }) => baseConfig.configuration_type === "Bucket")
+    .map(({ serviceId }) => serviceId));
   for (const serviceId of fallbackServiceIds) {
     const catalog = catalogByServiceId.get(serviceId);
     if (!catalog) continue;
@@ -804,7 +807,8 @@ async function buildScenarioLine(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
-      configuration: useUsageMembership ? {
+      ...(bucketIds.has(serviceId) && contractLineType === "Usage" ? { usage_membership_fallback: true } : {}),
+      configuration: contractLineType === "Usage" ? {
         configuration_type: "Usage",
         unit_of_measure: catalog.unit_of_measure || resolveUnitOfMeasure({ fallback: "C62" }).label,
         enable_tiered_pricing: false,

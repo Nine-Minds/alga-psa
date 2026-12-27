@@ -22,6 +22,7 @@ import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { useBillingClient } from "../../../hooks/useBillingClient";
+import { getPublishedHourlyCatalogRates } from "../../../actions/serviceActions";
 import { useProductCatalogRates } from "../../../hooks/useProductCatalogRates";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
@@ -568,6 +569,43 @@ export function ContractWizard({
     productServiceIds,
   );
 
+  const hourlyCurrency = open && !isTemplateMode ? wizardData.currency_code : null;
+  const hourlyIdsKey = Array.from(new Set(wizardData.hourly_services
+    .filter((service) => service.follows_catalog_hourly_rate || service.hourly_rate == null)
+    .map((service) => service.service_id).filter(Boolean))).sort().join(",");
+  const hourlyLookupKey = `${hourlyCurrency}:${hourlyIdsKey}`;
+  const [hourlyCatalog, setHourlyCatalog] = useState<{
+    key: string;
+    rates: Record<string, number | null>;
+  } | null>(null);
+  const hourlyCatalogRates = hourlyCatalog?.key === hourlyLookupKey ? hourlyCatalog.rates : {};
+  useEffect(() => {
+    if (!hourlyCurrency || !hourlyIdsKey) return;
+    let active = true;
+    getPublishedHourlyCatalogRates(hourlyIdsKey.split(","), hourlyCurrency)
+      .then((rates) => {
+        if (active && !isActionMessageError(rates) && !isActionPermissionError(rates)) {
+          setHourlyCatalog({ key: hourlyLookupKey, rates });
+        }
+      })
+      .catch((error) => console.error("Error loading published hourly catalog prices:", error));
+    return () => { active = false; };
+  }, [hourlyCurrency, hourlyIdsKey, hourlyLookupKey]);
+
+  const hourlyPricingError = () => {
+    const missing = wizardData.hourly_services.filter((service) => service.service_id &&
+      (service.follows_catalog_hourly_rate || service.hourly_rate == null) &&
+      hourlyCatalogRates[service.service_id] == null);
+    if (missing.length === 0) return null;
+    return t("wizardHourly.labels.hourlyRateRequiredForServices", {
+      defaultValue: "Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.",
+      services: missing.map((service) => service.service_name || t("wizardHourly.labels.hourlyServices", {
+        defaultValue: "Hourly services",
+      })).join(", "),
+      currency: wizardData.currency_code,
+    });
+  };
+
   const stepLabels = useMemo(
     () =>
       isTemplateMode
@@ -1083,6 +1121,14 @@ export function ContractWizard({
     if (isClientCycleUnknown) return false;
     setErrors((prev) => ({ ...prev, [errorKey]: "" }));
 
+    if (!isTemplateMode && (stepIndex === 3 || stepIndex === 5)) {
+      const error = hourlyPricingError();
+      if (error) {
+        setErrors((prev) => ({ ...prev, [errorKey]: error }));
+        return false;
+      }
+    }
+
     switch (stepIndex) {
       case 0:
         if (!wizardData.client_id) {
@@ -1495,7 +1541,7 @@ export function ContractWizard({
   })();
 
   const handleSkip = () => {
-    if (templateSkipBlocked || productSkipBlocked) return;
+    if (templateSkipBlocked || productSkipBlocked || (activeStep === 3 && !validateStep(3))) return;
     if (
       currentStep < stepLabels.length - 1 &&
       !REQUIRED_STEPS.includes(activeStep)
@@ -1506,6 +1552,7 @@ export function ContractWizard({
 
   const handleStepClick = (stepIndex: number) => {
     if (stepIndex !== 0 && isClientCycleUnknown) return;
+    if (!isTemplateMode && stepIndex === 5 && !validateStep(3)) return;
     if (
       stepIndex === 0 ||
       stepIndex === currentStep ||
@@ -1721,7 +1768,7 @@ export function ContractWizard({
       case 2:
         return <ProductsStep data={wizardData} updateData={updateData} />;
       case 3:
-        return <HourlyServicesStep data={wizardData} updateData={updateData} />;
+        return <HourlyServicesStep data={wizardData} updateData={updateData} catalogRates={hourlyCatalogRates} />;
       case 4:
         return (
           <UsageBasedServicesStep data={wizardData} updateData={updateData} />
@@ -1769,7 +1816,7 @@ export function ContractWizard({
         }
         return (
           <div className="space-y-6">
-            <ReviewContractStep data={wizardData} />
+            <ReviewContractStep data={wizardData} hourlyCatalogRates={hourlyCatalogRates} />
             <ContractDiscountsPanel
               discounts={wizardData.discounts ?? []}
               currencyCode={wizardData.currency_code}

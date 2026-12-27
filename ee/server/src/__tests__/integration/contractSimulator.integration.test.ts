@@ -14,7 +14,10 @@ import type { Knex } from "knex";
 import type {
   ContractScenario,
   ContractSimulationResult,
+  IUsageBasedCharge,
+  IBucketCharge,
 } from "@alga-psa/types";
+import { adjustQuantityDraw } from "@alga-psa/shared/billingClients/drawAdjustments";
 import { ensureClientBillingSettingsRow } from "@alga-psa/shared/billingClients/billingSettings";
 import { TestContext } from "@main-test-utils/testContext";
 import {
@@ -361,7 +364,13 @@ describe("Contract simulator – migrated-schema integration", () => {
         };
         const live = await engine["calculateTimeBasedCharges"](context.clientId, billingPeriod, clientLine, "monthly", timing);
         const expectedHourly = Object.entries(expected).filter(([id]) => !bucket || id !== historical).sort();
-        expect(live.map((charge) => [charge.serviceId, charge.total]).sort()).toEqual(expectedHourly);
+        expect(live.map((charge) => [charge.serviceId, charge.duration, charge.rate, charge.total]).sort()).toEqual(
+          expectedHourly.map(([id, total]) => [id, 1, total, total]),
+        );
+        expect(simulatedCharges.filter((charge) => charge.charge_type === "time")
+          .map((charge) => [charge.service_id, charge.quantity, charge.unit_price, charge.net_amount]).sort()).toEqual(
+          expectedHourly.map(([id, total]) => [id, 1, total, total]),
+        );
         expect(simulatedCharges.map((charge) => [charge.service_id, charge.net_amount]).sort(),
           JSON.stringify(simulated.diagnostics)).toEqual(Object.entries(expected).sort());
         if (bucket) {
@@ -461,6 +470,146 @@ describe("Contract simulator – migrated-schema integration", () => {
       { type: "Usage", live: [600], simulated: [600], diagnostics: [] },
     ]));
     expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
+  });
+
+  it.each([false, true])("prices historical Usage before and after repair (Bucket-only member: %s)", async (withBucket) => {
+    const { db, tenantId: tenant, clientId } = context;
+    const fixture = await seedSimulatorFixture(context, false);
+    await repairMemberships(db, tenant);
+    const lineId = fixture.lines.usage;
+    const orphan = fixture.services.usage;
+    await db("contract_lines").where({ tenant, contract_line_id: lineId }).update({ cadence_owner: "contract" });
+    const configId = fixture.configs.usage;
+    for (const table of ["contract_line_service_rate_tiers", "contract_line_service_usage_config", "contract_line_service_configuration"]) {
+      await db(table).where({ tenant, config_id: configId }).delete();
+    }
+    await db("contract_line_services").where({ tenant, contract_line_id: lineId, service_id: orphan })
+      .update({ custom_rate: 9999 });
+    const draftBook = uuidv4();
+    await db("catalog_price_books").insert({
+      tenant, price_book_id: draftBook, name: "Unpublished rate", status: "draft", effective_date: "2025-02-10",
+    });
+    await db("service_prices").insert([
+      { effective_date: "2025-02-01", rate: 300 },
+      { effective_date: "2025-02-10", rate: 999, price_book_id: draftBook },
+      { effective_date: "2025-03-01", rate: 0, is_retired: true },
+      { effective_date: "2099-01-01", rate: 999 },
+    ].map((price) => ({ tenant, service_id: orphan, currency_code: "USD", ...price })));
+
+    const bucketMember = withBucket
+      ? await createPricedService(context, "Covered usage", "usage", 400, undefined, "GB")
+      : null;
+    if (bucketMember) {
+      await db("contract_line_services").insert({ tenant, contract_line_id: lineId, service_id: bucketMember });
+      await addBucketOverlay(context, lineId, bucketMember, 2, 100);
+    }
+    const windows = [["2025-01-15", "2025-02-15"], ["2025-02-15", "2025-03-15"], ["2025-03-15", "2025-04-15"]];
+    for (const [start] of windows) {
+      await insertSupportedRows(db, "usage_tracking", [{
+        tenant, usage_id: uuidv4(), client_id: clientId, contract_line_id: lineId, service_id: orphan,
+        usage_date: start, quantity: 3, invoiced: false,
+      }]);
+    }
+    if (bucketMember) {
+      const activity = { contract_line_id: lineId, service_id: bucketMember, usage_date: "2025-01-20", quantity: 5 };
+      await insertSupportedRows(db, "usage_tracking", [{
+        ...activity, tenant, usage_id: uuidv4(), client_id: clientId, invoiced: false,
+      }]);
+      await db.transaction(async (trx) => {
+        expect(await adjustQuantityDraw(trx, tenant, clientId, activity, 1)).toBe(5);
+      });
+    }
+
+    const compare = async (override?: number) => {
+      const scenario = await snapshotContractToScenario(db, tenant, {
+        contractId: fixture.contractId, clientContractId: fixture.clientContractId,
+      });
+      const line = scenario.lines.find((row) => row.key === lineId)!;
+      scenario.lines = [line];
+      scenario.horizon = { start_date: "2025-01-15T00:00:00Z", period_count: 4 };
+      scenario.assumptions[assumptionKey(lineId, orphan)] = { flat: 3 };
+      if (bucketMember) {
+        scenario.assumptions[assumptionKey(lineId, bucketMember)] = { flat: 0, overrides: { 1: 5 } };
+      }
+      const simulated = await simulateContractScenario(db, tenant, scenario);
+      const usage = simulated.periods.flatMap((period) => period.lines).filter((charge) => charge.charge_type === "usage");
+      const expected = override === undefined ? [200, 300, null] : [override, override, override];
+      expect(usage.map((charge) => [charge.unit_price, charge.quantity, charge.net_amount])).toEqual(
+        expected.flatMap((rate) => rate == null ? [] : [[rate, 3, rate * 3]]),
+      );
+      if (override === undefined) {
+        expect(simulated.diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining("has no USD usage rate") }));
+      } else {
+        expect(simulated.diagnostics).toEqual([]);
+      }
+
+      const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);
+      for (const [index, [start, end]] of windows.entries()) {
+        const timing = {
+          duePosition: "arrears" as const, servicePeriodStart: start, servicePeriodEnd: end,
+          servicePeriodStartExclusive: start, servicePeriodEndExclusive: end, coverageRatio: 1,
+          servicePeriodRecordId: null,
+        };
+        const input = {
+          clientId, billingPeriod: { tenant, startDate: start, endDate: end },
+          line: {
+            client_contract_line_id: lineId, contract_line_id: lineId, client_contract_id: fixture.clientContractId,
+            client_id: clientId, contract_line_name: line.contract_line_name, contract_line_type: "Usage",
+            currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: "2025-01-15", end_date: null,
+          },
+          cycle: "monthly", timing,
+        };
+        const live = await engine["calculateFamilyCharges"]<IUsageBasedCharge>("usage", input);
+        const rate = expected[index];
+        expect(live.map((charge) => [charge.serviceId, charge.rate, charge.quantity, charge.total])).toEqual(
+          rate == null ? [] : [[orphan, rate, 3, rate * 3]],
+        );
+        if (rate == null) {
+          const { usageStatuses } = await engine["resolveLineCharges"]({
+            ...input, timings: { line: timing }, families: new Set(["usage"]),
+          });
+          expect(usageStatuses).toContainEqual(expect.objectContaining({
+            service_id: orphan, status: "calculation_error", quantity: 3,
+          }));
+        }
+        if (bucketMember && index === 0) {
+          const unpooled = await engine["calculateFamilyCharges"]<IUsageBasedCharge>("usage", { ...input, pools: "ignore" });
+          expect(unpooled).toContainEqual(expect.objectContaining({
+            serviceId: bucketMember, quantity: 5, rate: 400, total: 2000,
+          }));
+          const bucket = await engine["calculateFamilyCharges"]<IBucketCharge>("bucket", input);
+          expect(bucket).toEqual([expect.objectContaining({
+            serviceId: bucketMember, unitsUsed: 5, includedUnits: 2, overageUnits: 3, overageRate: 100, total: 300,
+          })]);
+          expect(simulated.periods.flatMap((period) => period.lines).filter((charge) => charge.charge_type === "bucket"))
+            .toEqual([expect.objectContaining({ service_id: bucketMember, quantity: 3, unit_price: 100, net_amount: 300,
+              explanation: expect.objectContaining({ inputs: expect.arrayContaining([
+                { label: "Consumed", value: expect.stringMatching(/^5 /) },
+                { label: "Included", value: expect.stringMatching(/^2 /) },
+              ]) }),
+            })]);
+        }
+      }
+    };
+
+    await compare();
+    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 1 });
+    await compare();
+    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
+    if (!withBucket) {
+      await db("contract_line_service_configuration").where({
+        tenant, contract_line_id: lineId, service_id: orphan, configuration_type: "Usage",
+      }).update({ custom_rate: 274.25 });
+      await compare(275);
+      // An unrelated orphan makes the next repair do real work while the
+      // configured Usage override stays in place.
+      await db("contract_line_services").insert({
+        tenant, contract_line_id: fixture.lines.fixed, service_id: orphan,
+      });
+      expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 1 });
+      await compare(275);
+      expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
+    }
   });
 
   describe("with a configured contract", () => {

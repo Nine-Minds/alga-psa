@@ -29,6 +29,8 @@ import {
 } from './bucketOverlayActions';
 import { planExistingMemberWrite } from '../lib/billing/contractLineMemberDiff';
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
+import { loadPublishedCatalogRates } from '../lib/catalog/publishedPriceBookRows';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 
 /**
@@ -45,7 +47,8 @@ export interface ContractLineEditMemberDraft {
   quantity?: number;
   /** Minor units; null = use the catalog price. */
   custom_rate?: number | null;
-  hourly_rate?: number;
+  /** Minor units. Null clears both hourly overrides. Undefined leaves them untouched. */
+  hourly_rate?: number | null;
   /** Fixed/Usage unit rate (minor units); null = use the catalog price (Fixed). */
   base_rate?: number | null;
   measurement_mode?: 'additive' | 'replacement' | null;
@@ -229,6 +232,7 @@ export const saveContractLineEdit = withAuth(async (
       const configService = new ContractLineServiceConfigurationService(trx, tenant);
       const planned: PlannedMemberUpdate[] = [];
       const additions: ContractLineServiceMembershipAddition[] = [];
+      const inheritedHourlyServiceIds = new Set<string>();
 
       for (const member of draft.members) {
         finiteNonNegative(member.quantity, 'Quantity');
@@ -243,10 +247,12 @@ export const saveContractLineEdit = withAuth(async (
           }
           const type = member.configuration_type;
           if (!type) throw new Error('A configuration type is required for an added service.');
-          const customRate = type === 'Usage' ? (member.base_rate ?? member.custom_rate) : member.custom_rate;
+          if (type === 'Hourly' && member.hourly_rate === null) inheritedHourlyServiceIds.add(member.service_id);
+          const customRate = type === 'Usage' ? (member.base_rate ?? member.custom_rate)
+            : type === 'Hourly' && member.hourly_rate === null ? null : member.custom_rate;
           const typeConfig =
             type === 'Hourly'
-              ? { hourly_rate: member.hourly_rate ?? member.custom_rate ?? undefined }
+              ? { hourly_rate: member.hourly_rate === undefined ? member.custom_rate : member.hourly_rate }
               : type === 'Usage'
                 ? {
                     base_rate: member.base_rate ?? member.custom_rate ?? undefined,
@@ -290,6 +296,9 @@ export const saveContractLineEdit = withAuth(async (
           config.config_id,
           showsEffective ? boundary : undefined,
         );
+        if (config.configuration_type === 'Hourly' && member.hourly_rate === null) {
+          inheritedHourlyServiceIds.add(member.service_id);
+        }
         const write = planExistingMemberWrite({
           configurationType: config.configuration_type,
           member,
@@ -314,6 +323,22 @@ export const saveContractLineEdit = withAuth(async (
           }
         }
         planned.push({ configId: config.config_id, ...write, expectedRevisionVersion });
+      }
+
+      if (inheritedHourlyServiceIds.size > 0) {
+        const contract = await db.table('contracts').where({ contract_id: lineRow.contract_id }).first('currency_code');
+        const currency = contract?.currency_code ?? await getEffectiveTenantDefaultCurrency(trx, tenant);
+        const rates = await loadPublishedCatalogRates(trx, tenant, [...inheritedHourlyServiceIds], currency);
+        const missing = [...inheritedHourlyServiceIds].filter((id) => !rates.has(id));
+        if (missing.length > 0) {
+          const rows = await db.table('service_catalog').whereIn('service_id', missing).pluck('service_name');
+          const services = rows.join(', ');
+          return actionError(
+            `Enter an hourly rate for ${services} or publish a current ${currency} catalog price.`,
+            'msp/contracts:wizardHourly.labels.hourlyRateRequiredForServices',
+            { services, currency },
+          );
+        }
       }
 
       for (const entry of draft.bucket_overlays) {

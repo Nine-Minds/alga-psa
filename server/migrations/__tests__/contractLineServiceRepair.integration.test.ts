@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { knex, type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
+import { loadPublishedCatalogRates } from "../../../packages/billing/src/lib/catalog/publishedPriceBookRows";
 import { loadContractLineServiceRoster } from '../../../packages/billing/src/lib/billing/contractLineServiceRoster';
 import { ensureContractLineServiceConfiguration } from '../../../shared/billingClients/ensureContractLineServiceConfiguration';
 
@@ -58,7 +59,7 @@ beforeAll(async () => {
       measurement_mode text DEFAULT 'additive', PRIMARY KEY (tenant, config_id));
     CREATE TABLE catalog_price_books (tenant uuid, price_book_id uuid, status text, PRIMARY KEY (tenant, price_book_id));
     CREATE TABLE service_prices (tenant uuid, service_id uuid, currency_code text, effective_date date,
-      rate integer, is_retired boolean DEFAULT false, price_book_id uuid,
+      rate integer, is_retired boolean DEFAULT false, price_book_id uuid, display_order integer DEFAULT 0,
       PRIMARY KEY (tenant, service_id, currency_code, effective_date));
   `);
   if (citus) {
@@ -123,6 +124,9 @@ describe('contract line service membership repair', () => {
       configuration: { configuration_type: 'Hourly' },
       bucketConfiguration: { configuration_type: 'Bucket' },
     });
+
+    const currentRates = await loadPublishedCatalogRates(db, tenant, [orphan, unresolved], 'CAD', '2026-12-26');
+    expect([...currentRates]).toEqual([[orphan, 13700]]);
 
     const log = vi.spyOn(console, 'log');
     try {

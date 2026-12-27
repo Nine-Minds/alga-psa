@@ -282,7 +282,7 @@ export interface ContractChargeSource {
     timing: ResolvedBillingTiming,
     exclusion: PooledTimeExclusion | null,
   ): Promise<SuppliedCharge<"hourly"> | null>;
-  usage(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"usage"> | null>;
+  usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[]): Promise<SuppliedCharge<"usage"> | null>;
   recurringQuantity(
     kind: "product" | "license",
     timing: ResolvedBillingTiming,

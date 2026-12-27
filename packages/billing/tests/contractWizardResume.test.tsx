@@ -11,9 +11,10 @@ import '@testing-library/jest-dom/vitest';
 // re-run on every render (react-i18next's no-instance fallback returns an
 // unstable t, which sends ContractWizard's mount effect into a render loop).
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, opts?: string | { defaultValue?: string }) => {
+  const t = (key: string, opts?: string | Record<string, unknown>) => {
     if (typeof opts === 'string') return opts;
-    return typeof opts?.defaultValue === 'string' ? opts.defaultValue : key;
+    const template = typeof opts?.defaultValue === 'string' ? opts.defaultValue : key;
+    return template.replace(/{{(\w+)}}/g, (token, field) => String(opts?.[field] ?? token));
   };
   const translation = { t };
   const formatters = {
@@ -228,6 +229,9 @@ vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
 }));
 
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getPublishedHourlyCatalogRates: vi.fn(async (ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [id, id === 'unpriced-hourly' ? null : 13700])),
+  ),
   getServiceCatalogRatesForCurrency: vi.fn(async (ids: string[]) =>
     Object.fromEntries(ids.map((id) => [id, 10000])),
   ),
@@ -537,6 +541,27 @@ describe('ContractWizard resume behavior', () => {
 
     const step = await screen.findByTestId('step-hourly');
     expect(step).toHaveAttribute('data-hourly-services-count', '2');
+  });
+
+  it('keeps an unpriced inherited hourly member off Review', async () => {
+    render(
+      <ContractWizard open onOpenChange={vi.fn()} editingContract={{
+        contract_id: 'contract-1', is_draft: true, client_id: 'client-1', contract_name: 'Unpriced',
+        start_date: '2026-01-01', billing_frequency: 'monthly', currency_code: 'JPY', enable_proration: false,
+        fixed_lines: [], product_services: [], usage_services: [],
+        hourly_services: [{ service_id: 'unpriced-hourly', service_name: 'Support', follows_catalog_hourly_rate: true }],
+      }} />,
+    );
+
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    const user = userEvent.setup();
+    for (let i = 0; i < 4; i++) {
+      await act(async () => { await user.click(screen.getByText('Next')); });
+    }
+    expect(screen.getByTestId('step-hourly')).toBeInTheDocument();
+    expect(screen.queryByTestId('step-usage')).toBeNull();
+    expect(screen.getByText('Enter an hourly rate for Support or publish a current JPY catalog price.')).toBeInTheDocument();
   });
 
   it('step 5 (Usage) shows pre-populated usage services from draft (T040)', async () => {

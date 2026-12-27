@@ -142,22 +142,30 @@ export function resolveHourlyServiceRate(
   return nonNegativeRate(hourlyRate) ?? readStoredHourlyRate(configurationRate) ?? nonNegativeRate(currencyRate);
 }
 
-/** Bucket overlays keep their time eligibility when hourly configs are added. */
-export function selectHourlyMemberIds(
+/** Bucket-only members retain eligibility when the first primary config is added. */
+export function selectMeteredMemberIds(
+  primaryType: 'Hourly' | 'Usage',
   memberServiceIds: readonly string[],
   configs: readonly { serviceId: string; baseConfig: { configuration_type: string } }[],
 ): string[] {
   const members = new Set(memberServiceIds);
   const eligible = new Set<string>();
-  let hasHourly = false;
+  let hasPrimary = false;
   for (const { serviceId, baseConfig } of configs) {
     if (!members.has(serviceId)) continue;
-    if (baseConfig.configuration_type === 'Hourly') hasHourly = true;
-    if (baseConfig.configuration_type === 'Hourly' || baseConfig.configuration_type === 'Bucket') {
+    if (baseConfig.configuration_type === primaryType) hasPrimary = true;
+    if (baseConfig.configuration_type === primaryType || baseConfig.configuration_type === 'Bucket') {
       eligible.add(serviceId);
     }
   }
 
-  // Keep the legacy all-members fallback until a member has an Hourly config.
-  return [...members].filter((serviceId) => !hasHourly || eligible.has(serviceId));
+  // Keep the legacy all-members fallback until a member has a primary configuration.
+  return [...members].filter((serviceId) => !hasPrimary || eligible.has(serviceId));
+}
+
+export function selectHourlyMemberIds(
+  memberServiceIds: readonly string[],
+  configs: readonly { serviceId: string; baseConfig: { configuration_type: string } }[],
+): string[] {
+  return selectMeteredMemberIds('Hourly', memberServiceIds, configs);
 }

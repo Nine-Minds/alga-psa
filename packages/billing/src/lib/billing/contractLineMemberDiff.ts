@@ -44,7 +44,9 @@ export function planExistingMemberWrite(params: {
 
   if (configurationType === 'Hourly') {
     if (quantityChanged) base.quantity = member.quantity;
-    if (customRateChanged) base.custom_rate = member.custom_rate;
+    if (member.hourly_rate === null) {
+      if (current.baseConfig.custom_rate != null) base.custom_rate = null;
+    } else if (customRateChanged) base.custom_rate = member.custom_rate;
     if (member.hourly_rate !== undefined && !same(member.hourly_rate, current.typeConfig?.hourly_rate)) {
       type.hourly_rate = member.hourly_rate;
     }

@@ -457,6 +457,10 @@ describe('createClientContractFromWizard', () => {
           effective_date: catalog === 'retired' ? '2020-02-01' : '2099-01-01', is_retired: catalog === 'retired',
         });
       }
+      const { getPublishedHourlyCatalogRates } = await import('@alga-psa/billing/actions/serviceActions');
+      expect(await getPublishedHourlyCatalogRates([serviceId], currency)).toEqual({
+        [serviceId]: catalog === 'current' ? 13700 : null,
+      });
       const submission = {
         contract_name: `${currency} hourly rate round trip`,
         client_id: createdIds.clientId!,

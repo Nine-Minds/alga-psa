@@ -16,7 +16,8 @@ vi.mock('@alga-psa/sla/actions', () => ({
   getBusinessHoursSchedules: (...args: unknown[]) => mocks.getBusinessHoursSchedules(...args),
 }));
 
-vi.mock('@alga-psa/core', () => ({
+vi.mock('@alga-psa/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core')>()),
   getCurrencySymbol: (...args: unknown[]) => mocks.getCurrencySymbol(...args),
   // CurrencyInput (rendered inside the draft editor) resolves the currency's
   // fraction digits; mirror the real Intl-backed implementation.

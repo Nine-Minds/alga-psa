@@ -67,7 +67,7 @@ export interface DatabaseChargeLoaders {
     exclusion: PooledTimeExclusion | null,
     sink: ContractObligationSink,
   ): Promise<void>;
-  usage(timing: ResolvedBillingTiming, sink: ContractObligationSink): Promise<void>;
+  usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[], sink: ContractObligationSink): Promise<void>;
   recurringQuantity(
     kind: "product" | "license",
     timing: ResolvedBillingTiming,
@@ -609,8 +609,8 @@ export class DatabaseChargeSource implements ContractChargeSource {
     );
   }
 
-  async usage(timing: ResolvedBillingTiming) {
-    return this.drain<"usage">((sink) => this.input.loaders.usage(timing, sink));
+  async usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[]) {
+    return this.drain<"usage">((sink) => this.input.loaders.usage(timing, pooledServiceIds, sink));
   }
 
   async recurringQuantity(kind: "product" | "license", timing: ResolvedBillingTiming) {

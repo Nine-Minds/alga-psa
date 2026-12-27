@@ -58,11 +58,12 @@ const baseData = (): any => ({
   billing_timing: 'arrears',
 });
 
-function Harness({ initial = baseData() }: { initial?: any }) {
+function Harness({ initial = baseData(), rates = {} }: { initial?: any; rates?: Record<string, number | null> }) {
   const [data, setData] = useState(initial);
   return (
     <HourlyServicesStep
       data={data}
+      catalogRates={rates}
       updateData={(patch) => setData((prev) => ({ ...prev, ...patch }))}
     />
   );
@@ -97,12 +98,12 @@ describe('HourlyServicesStep catalog rate resolution', () => {
 
     await waitFor(() => expect(rateInput(0).value).toBe(''));
     expect(
-      screen.getByText('Leave blank to use the catalog price in USD.'),
+      screen.getByText('Enter an hourly rate for Endpoint or publish a current USD catalog price.'),
     ).not.toBeNull();
   });
 
-  it('prefers the exact contract-currency price and emits no fallback hint', async () => {
-    render(<Harness />);
+  it('uses the effective catalog rate for blank, whitespace and a lone decimal', async () => {
+    render(<Harness rates={{ 'service-1': 25000 }} />);
     addServiceRow();
 
     picker.nextItem = {
@@ -110,25 +111,31 @@ describe('HourlyServicesStep catalog rate resolution', () => {
       service_name: 'Endpoint',
       billing_method: 'hourly',
       unit_of_measure: 'hour',
-      item_kind: 'service',
-      sku: null,
       default_rate: 18000,
-      currency_rate: 25000,
-      description: null,
+      currency_rate: 90000,
     };
     fireEvent.click(document.getElementById('hourly-service-0')!);
 
-    await waitFor(() => expect(rateInput(0).value).toBe('250.00'));
-    expect(screen.getByText('$250.00/hour')).not.toBeNull();
-    fireEvent.blur(rateInput(0));
-    expect(rateInput(0).value).toBe('250.00');
-    fireEvent.change(rateInput(0), { target: { value: '' } });
-    fireEvent.blur(rateInput(0));
     expect(rateInput(0).value).toBe('');
-    expect(screen.getByText('Leave blank to use the catalog price in USD.')).not.toBeNull();
+    for (const value of ['', '   ', '.']) {
+      fireEvent.change(rateInput(0), { target: { value: '75.00' } });
+      fireEvent.change(rateInput(0), { target: { value } });
+      fireEvent.blur(rateInput(0));
+      expect(rateInput(0).value).toBe('');
+      expect(screen.getByText('Leave blank to use the catalog price of $250.00/hour.')).toBeTruthy();
+    }
   });
 
-  it('shows the inheritance hint for an unpriced service and a per-hour hint after an override', async () => {
+  it('shows a current JPY price with zero decimal places', () => {
+    render(<Harness initial={{
+      ...baseData(), currency_code: 'JPY',
+      hourly_services: [{ service_id: 'service-1', service_name: 'Support' }],
+    }} rates={{ 'service-1': 125 }} />);
+    expect(rateInput(0).value).toBe('');
+    expect(screen.getByText(/catalog price of .*125\/hour/)).toBeTruthy();
+  });
+
+  it('requires a rate for an unpriced service and accepts deliberate zero', async () => {
     render(<Harness />);
     addServiceRow();
 
@@ -147,15 +154,15 @@ describe('HourlyServicesStep catalog rate resolution', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('Leave blank to use the catalog price in USD.'),
+        screen.getByText('Enter an hourly rate for Unpriced or publish a current USD catalog price.'),
       ).not.toBeNull(),
     );
 
-    fireEvent.change(rateInput(0), { target: { value: '75.00' } });
+    fireEvent.change(rateInput(0), { target: { value: '0' } });
     fireEvent.blur(rateInput(0));
 
     await waitFor(() =>
-      expect(screen.queryByText('Leave blank to use the catalog price in USD.')).toBeNull(),
+      expect(screen.getByText('$0.00/hour')).toBeTruthy(),
     );
   });
 });
