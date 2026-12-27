@@ -23,7 +23,7 @@ import {
   updateSequenceApiSchema,
   enrollContactApiSchema,
 } from '../schemas/marketingSchemas';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   NotFoundError,
   ValidationError,
@@ -79,7 +79,7 @@ export class ApiMarketingController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.assertMarketingEnabled(apiRequest);
           await this.checkPermission(apiRequest, action);
           return handler(apiRequest);
