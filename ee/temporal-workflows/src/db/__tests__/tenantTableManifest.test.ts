@@ -172,6 +172,10 @@ describe('tenant table manifest golden order', () => {
     expect(new Set(order).size).toBe(736);
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversation_message_publications')).toBeLessThan(order.indexOf('conversations'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf(table)).toBeLessThan(order.indexOf('conversations'));
+    }
     expect(order).toContain('entra_legacy_co_managed_seat_reviews');
     expect(order.indexOf('entra_legacy_co_managed_seat_reviews')).toBeLessThan(order.indexOf('entra_contact_link_transitions'));
     expect(order).toContain('client_invoice_copy_recipients');

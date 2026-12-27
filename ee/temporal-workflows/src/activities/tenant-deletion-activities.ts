@@ -274,6 +274,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'comments',
   'comment_threads',
   'conversation_message_publications',
+  'conversation_message_events',
+  'conversation_participants',
   'conversations',
   'gmail_processed_history',
   'email_processed_attachments',

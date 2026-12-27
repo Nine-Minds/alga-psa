@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 import { isConversationUuid, resolveConversationAccess } from './access';
+import { recordConversationMessageAttention } from './attention';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
 import type {
@@ -136,6 +137,11 @@ export async function publishConversationMessage(
 
     await receipts().where({ operation_id: operationId, owner_type: ownerType, owner_id: ownerId })
       .update({ thread_id: threadId });
+    // Last: it locks the conversation row until commit.
+    await recordConversationMessageAttention(trx, {
+      tenant, conversationId: conversation.conversationId, commentId, origin: 'internal_post',
+      authorUserId: authorId, occurredAt: now,
+    });
     return { commentId, threadId };
   });
 }

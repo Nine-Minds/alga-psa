@@ -19,6 +19,10 @@ describe('tenant export order', () => {
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
     expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf('conversations')).toBeLessThan(order.indexOf(table));
+    }
   });
 
   it('exports fixed-fee service entries alongside ticket materials', () => {

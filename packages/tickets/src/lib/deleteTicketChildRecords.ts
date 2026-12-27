@@ -31,9 +31,11 @@ export async function deleteTicketChildRecords(
 ): Promise<void> {
   await deleteEntityTags(trx, ticketId, 'ticket');
 
-  await tenantScopedTable(trx, 'conversation_message_publications', tenant)
-    .where({ owner_type: 'ticket', owner_id: ticketId })
-    .delete();
+  for (const table of ['conversation_message_events', 'conversation_message_publications', 'conversation_participants']) {
+    await tenantScopedTable(trx, table, tenant)
+      .where({ owner_type: 'ticket', owner_id: ticketId })
+      .delete();
+  }
 
   // Delete comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
   const commentIds = await tenantScopedTable(trx, 'comments', tenant)

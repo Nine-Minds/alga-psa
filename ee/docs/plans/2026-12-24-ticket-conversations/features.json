@@ -246,7 +246,7 @@
     "id": "F028",
     "area": "Attention",
     "description": "Each viewer has an unread count per named conversation, and opening one does not clear another",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -264,7 +264,7 @@
     "id": "F030",
     "area": "Attention",
     "description": "Following and unfollowing persists, including an assignee's choice to unfollow",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -282,7 +282,7 @@
     "id": "F032",
     "area": "Attention",
     "description": "A conversation can be marked Done and reopened, and an accepted outside reply reopens it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -300,7 +300,7 @@
     "id": "F034",
     "area": "Attention",
     "description": "Drafts, AI output and automated mail create no unread state or notification",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]

@@ -71,6 +71,10 @@ describe('tenant table manifest golden order', () => {
     expect(new Set(order).size).toBe(704);
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversation_message_publications')).toBeLessThan(order.indexOf('conversations'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf(table)).toBeLessThan(order.indexOf('conversations'));
+    }
     for (const parent of ['contacts', 'client_portal_visibility_groups']) {
       expect(order.indexOf('client_portal_visibility_group_contacts')).toBeLessThan(order.indexOf(parent));
     }
