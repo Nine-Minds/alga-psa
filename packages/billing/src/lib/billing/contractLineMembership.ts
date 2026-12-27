@@ -541,8 +541,9 @@ export async function removeServiceFromContractLineInTransaction(
   tenant: string,
   contractLineId: string,
   serviceId: string,
+  mode: 'auto' | 'live' = 'auto',
 ): Promise<void> {
-  const target = await lockMembershipTarget(trx, tenant, contractLineId, 'auto');
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
   if (target.kind === 'template') {
     await removeServiceFromTemplateLine(trx, tenant, contractLineId, serviceId);
     return;

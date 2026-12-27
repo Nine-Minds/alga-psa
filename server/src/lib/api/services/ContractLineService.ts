@@ -1011,7 +1011,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         .where({ contract_line_id: planId, service_id: serviceId }).first('config_id')) {
         throw new NotFoundError('Service not found in plan');
       }
-      await removeServiceFromContractLineInTransaction(trx, context.tenant, planId, serviceId);
+      await removeServiceFromContractLineInTransaction(trx, context.tenant, planId, serviceId, 'live');
     });
   }
 

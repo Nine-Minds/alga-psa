@@ -105,6 +105,46 @@ describe.runIf(enabled)('REST cadence resolution persists its invoicing schedule
     expect((await activeRows()).length).toBeGreaterThan(0);
   });
 
+  it('removes only the live service when a template snapshot shares the line and service IDs', async () => {
+    const serviceId = randomUUID();
+    const serviceTypeId = randomUUID();
+    const liveConfigId = randomUUID();
+    const templateConfigId = randomUUID();
+    const liveMember = { tenant, contract_line_id: lineId, service_id: serviceId };
+    const templateMember = { tenant, template_line_id: lineId, service_id: serviceId };
+
+    await trx('service_types').insert({ tenant, id: serviceTypeId, name: 'Support' });
+    await trx('service_catalog').insert({
+      tenant, service_id: serviceId, service_name: 'Shared support service', custom_service_type_id: serviceTypeId,
+      default_rate: 5000, unit_of_measure: 'each', billing_method: 'fixed', item_kind: 'service',
+    });
+    await trx('contract_template_lines').insert({
+      tenant, template_id: templateId, template_line_id: lineId,
+      template_line_name: 'Live line snapshot', line_type: 'Fixed',
+    });
+    await trx('contract_line_services').insert(liveMember);
+    await trx('contract_template_line_services').insert(templateMember);
+    await trx('contract_line_service_configuration').insert({
+      ...liveMember, config_id: liveConfigId, configuration_type: 'Fixed',
+    });
+    await trx('contract_template_line_service_configuration').insert({
+      ...templateMember, config_id: templateConfigId, configuration_type: 'Fixed',
+    });
+    await trx('contract_line_service_fixed_config').insert({ tenant, config_id: liveConfigId });
+    await trx('contract_template_line_service_fixed_config').insert({ tenant, config_id: templateConfigId });
+
+    await scoped(() => service.removeServiceFromPlan(lineId, serviceId, context()));
+
+    expect(await trx('contract_line_services').where(liveMember)).toEqual([]);
+    expect(await trx('contract_line_service_configuration').where(liveMember)).toEqual([]);
+    expect(await trx('contract_line_service_fixed_config').where({ tenant, config_id: liveConfigId })).toEqual([]);
+    expect(await trx('contract_template_line_services').where(templateMember)).toHaveLength(1);
+    expect(await trx('contract_template_line_service_configuration').where(templateMember))
+      .toMatchObject([{ config_id: templateConfigId, configuration_type: 'Fixed' }]);
+    expect(await trx('contract_template_line_service_fixed_config').where({ tenant, config_id: templateConfigId }))
+      .toHaveLength(1);
+  });
+
   async function expectQuarterlySchedule(id: string) {
     const periods = await activeRows(id);
     expect(periods.length).toBeGreaterThan(0);
