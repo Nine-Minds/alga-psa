@@ -500,7 +500,7 @@ export async function discardDraftPriceBook(
   tenant: string,
   priceBookId: string,
   actor: string | null,
-): Promise<void> {
+): Promise<{ removedPrices: number }> {
   await lockTenantBilling(trx, tenant);
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found.']);
@@ -544,6 +544,7 @@ export async function discardDraftPriceBook(
   }
   await db.table('catalog_price_books').where({ price_book_id: priceBookId })
     .update({ status: 'discarded', updated_by: actor, updated_at: trx.fn.now() });
+  return { removedPrices };
 }
 
 /**

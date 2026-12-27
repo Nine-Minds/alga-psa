@@ -159,10 +159,11 @@ export default function PriceBooksTab({
   const runConfirmed = async () => {
     if (!confirm) return;
     const result = confirm.kind === 'withdraw' ? await withdrawPriceBookAction(confirm.book.price_book_id) : await discardPriceBookAction(confirm.book.price_book_id);
-    if ('permissionError' in result || 'error' in result) handleError(result as never);
-    else {
-      if (confirm.kind === 'withdraw' && 'removedPrices' in result && Number(result.removedPrices) > 0) notifyRates();
+    if ('removedPrices' in result) {
+      if (result.removedPrices > 0) notifyRates();
       toast.success(confirm.kind === 'withdraw' ? t('priceBooks.toast.withdrawn', { defaultValue: 'Price book withdrawn.' }) : t('priceBooks.toast.discarded', { defaultValue: 'Draft discarded.' }));
+    } else {
+      handleError(result);
     }
     setConfirm(null);
     await load();

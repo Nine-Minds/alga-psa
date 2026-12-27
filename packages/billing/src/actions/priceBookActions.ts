@@ -399,19 +399,20 @@ export const withdrawPriceBookAction = withAuth(async (
   }
 });
 
-/** Discards a draft price book. A draft has no catalog rows, so nothing else changes. */
+/** Discards a draft and reports any catalog price rows removed with it. */
 export const discardPriceBookAction = withAuth(async (
   user,
   { tenant },
   priceBookId: string,
-): Promise<{ success: true } | PriceBookActionError> => {
+): Promise<{ success: true; removedPrices: number } | PriceBookActionError> => {
   const denied = await gate(user, tenant, [['service', 'update']]);
   if (denied) return denied;
   const { knex } = await createTenantKnex();
   try {
-    await withTransaction(knex, (trx: Knex.Transaction) => discardDraftPriceBook(trx, tenant, priceBookId, user.user_id));
+    const { removedPrices } = await withTransaction(knex, (trx: Knex.Transaction) =>
+      discardDraftPriceBook(trx, tenant, priceBookId, user.user_id));
     revalidatePath('/msp/settings/billing');
-    return { success: true as const };
+    return { success: true, removedPrices };
   } catch (error) {
     return failure(error, 'msp/billing-settings:priceBooks.errors.discardFailed');
   }

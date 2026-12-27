@@ -104,9 +104,11 @@ describe('product catalog invalidation', () => {
     act(() => channel.onmessage?.({ data: { tenant: 'tenant-b' } }));
     expect(first.result.current.rates.product?.currency_rate).toBe(100);
     expect(second.result.current.rates.product?.currency_rate).toBe(100);
+    expect(actions.rates).toHaveBeenCalledTimes(2);
     actions.rates.mockResolvedValue({ product: 220 });
     act(() => channel.onmessage?.({ data: { tenant: 'tenant-a' } }));
     await waitFor(() => expect(first.result.current.rates.product?.currency_rate).toBe(220));
+    await waitFor(() => expect(second.result.current.rates.product?.currency_rate).toBe(220));
     expect(channel.postMessage).not.toHaveBeenCalled();
     first.unmount();
     expect(channel.close).not.toHaveBeenCalled();
