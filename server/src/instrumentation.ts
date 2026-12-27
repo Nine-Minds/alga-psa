@@ -1,5 +1,3 @@
-import { registerEmailConversationKindAtBoot } from './lib/conversations/emailConversationBoot';
-
 // Next.js instrumentation hook - runs before the application starts
 // This file is automatically loaded by Next.js 13.4+ when present
 export async function register() {
@@ -17,6 +15,7 @@ export async function register() {
       console.error('Failed to register the billing catalog context loader:', error);
     }
 
+    const { registerEmailConversationKindAtBoot } = await import('./lib/conversations/emailConversationBoot');
     await registerEmailConversationKindAtBoot();
 
     try {
