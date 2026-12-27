@@ -120,7 +120,9 @@ async function ticketRow(context: CoManagedSharedWorkContext) {
 async function editableFields(context: CoManagedSharedWorkContext, readContext: CoManagedSharedWorkContext, row: any) {
   const settings = await tenantDb(context.trx, context.resource.tenant).table('ticket_bundle_settings')
     .where('master_ticket_id', context.resource.id).forShare().first('mode');
-  return fields.filter(field => !hidden(context, field) && !hidden(readContext, field) &&
+  // The editable fields are the intersection of the read and update decisions.
+  const redactedFields = [...context.redactedFields, ...readContext.redactedFields];
+  return fields.filter(field => !isCoManagedReadFieldHidden(redactedFields, fieldSources[field]) &&
     (!['status_id', 'priority_id'].includes(field) || (!row.master_ticket_id && settings?.mode !== 'sync_updates')));
 }
 async function readEditor(context: CoManagedSharedWorkContext, editable: CoManagedTicketEditField[] = []): Promise<CoManagedTicketEditorState> {

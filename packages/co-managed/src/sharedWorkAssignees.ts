@@ -3,7 +3,7 @@ import type { AuthorizationRecord } from '@alga-psa/authorization';
 import { evaluateCoManagedAccess } from './policy';
 import { coManagedDisplayName } from './actorReferences';
 import { CoManagedSharedWorkError, lockCoManagedActiveHomeIdentity } from './sharedWorkIdentity';
-import { loadCoManagedGrantFacts, loadCoManagedHomeFacts, loadCoManagedLifecycleFacts, loadCoManagedStaffRoles,
+import { coManagedReadWriteRedactions, loadCoManagedGrantFacts, loadCoManagedHomeFacts, loadCoManagedLifecycleFacts, loadCoManagedStaffRoles,
   type CoManagedSharedWorkContext } from './sharedWork';
 
 export interface CoManagedAssignee { tenant: string; kind: 'user' | 'team'; id: string }
@@ -35,7 +35,7 @@ async function eligiblePerson(context: CoManagedSharedWorkContext, userId: strin
   const home = await loadCoManagedHomeFacts(trx, candidate, subject, resource.kind === 'ticket' ? 'ticket' : 'project', record);
   const decision = evaluateCoManagedAccess({ lifecycle: lifecycle.lifecycle, staff: { roles }, grant, home: home.facts });
   // Assignment is a write-class action: the candidate must be able to work the item, not only see it.
-  if (!decision.write || !roles.includes('technician') || policy.hidden(home.redactedFields)) denied();
+  if (!decision.write || !roles.includes('technician') || policy.hidden(coManagedReadWriteRedactions(home))) denied();
   return candidate;
 }
 

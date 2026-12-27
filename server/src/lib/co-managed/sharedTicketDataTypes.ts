@@ -48,7 +48,7 @@ export interface SharedTicketDetailsResult {
   /** Read-only display of the customer's own assignee; present only when disclosed. */
   screen: {
     side: CoManagedTicketScreen['side']; canWrite: boolean; canEscalate: boolean; canHandBack: boolean; canRevoke: boolean;
-    customerName: string; sponsorName: string | null; destinationName: string | undefined;
+    customerName: CoManagedTicketScreen['customerName']; sponsorName: string | null; destinationName: string | undefined;
     revision: number;
     work_revision?: number; responsibility?: 'customer' | 'msp';
   };

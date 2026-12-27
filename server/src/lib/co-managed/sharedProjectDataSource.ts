@@ -80,7 +80,7 @@ export async function loadCoManagedSharedProjectDataSource(deps: CoManagedShared
 
 export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProjectDataSourceDeps, initial: CoManagedSharedProjectRead): LoadedCoManagedSharedProjectDataSource {
   let read = initial;
-  const baselines = new Map<string, { revision: number | null; taskUpdatedAt: string }>();
+  const baselines = new Map<string, { revision: number | null; taskUpdatedAt: string | null }>();
   const rows = new Map<string, CoManagedSharedProjectScreenTask>();
   const absorb = (next: CoManagedSharedProjectRead) => {
     read = next; baselines.clear(); rows.clear();
@@ -104,12 +104,12 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
   });
 
   const status = (s: CoManagedSharedProjectRead['statuses'][number]) => ({
-    project_status_mapping_id: s.statusMappingId, status_id: s.statusMappingId, name: s.name, custom_name: s.customName, display_order: s.displayOrder,
-    is_visible: s.isVisible, is_standard: false, is_closed: s.isClosed, color: s.color, icon: s.icon, ...(s.phaseId ? { phase_id: s.phaseId } : {}),
+    project_status_mapping_id: s.statusMappingId, status_id: s.statusMappingId, name: s.name ?? '', custom_name: s.customName, display_order: s.displayOrder ?? 0,
+    is_visible: s.isVisible ?? false, is_standard: false, is_closed: s.isClosed ?? false, color: s.color, icon: s.icon, ...(s.phaseId ? { phase_id: s.phaseId } : {}),
   });
   const toTask = (task: CoManagedSharedProjectScreenTask) => ({
     tenant: deps.customerTenant, task_id: task.taskId, phase_id: task.phaseId, task_name: task.taskName, description: null, assigned_to: null, assigned_team_id: null,
-    estimated_hours: null, actual_hours: null, project_status_mapping_id: task.statusMappingId as string, created_at: new Date(task.taskCreatedAt), updated_at: new Date(task.taskUpdatedAt),
+    estimated_hours: null, actual_hours: null, project_status_mapping_id: task.statusMappingId as string, created_at: date(task.taskCreatedAt), updated_at: date(task.taskUpdatedAt),
     wbs_code: task.wbsCode ?? '', order_key: task.orderKey ?? undefined, start_date: null, due_date: date(task.dueDate), priority_id: null, task_type_key: 'task',
     checklist_items: [], ticket_links: [], resources: [], dependencies: [], dependents: [],
     // The MSP assignee is a display name only; ids never leave the server.
@@ -160,6 +160,7 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
     if (!Object.keys(changes).length) return { ok: true, task: toTask(row) as never };
     const baseline = baselines.get(request.taskId);
     if (!baseline || baseline.revision === null) return { ok: false, code: 'not_found', message: 'Assign this task to edit it' };
+    if (baseline.taskUpdatedAt === null) return { ok: false, code: 'refused', refusedFields: Object.keys(changes) };
 
     const patch: Record<string, string | null> = {};
     for (const field of admitted) {
@@ -288,7 +289,7 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
       const row = rows.get(taskId);
       return row ? { revision: baselines.get(taskId)?.revision ?? null, assigneeName: row.reference?.assigneeName ?? null, isAssigned: row.reference?.isAssigned ?? false, assignedToMe: row.reference?.assignedToMe === true } : null;
     },
-    statusNames: () => Object.fromEntries(Object.values(read.statusesByPhase).flat().concat(read.statuses).map(status => [status.statusMappingId, status.name])),
+    statusNames: () => Object.fromEntries(Object.values(read.statusesByPhase).flat().concat(read.statuses).map(status => [status.statusMappingId, status.name ?? ''])),
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }

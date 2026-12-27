@@ -13,11 +13,12 @@ import { newCoManagedOperationId } from './coManagedOperationId';
  */
 export default function CoManagedProjectTaskAssignment({ customerTenant, relationshipId, taskId, userId, revision, assigneeName, isAssigned = false, assignedToMe = false, canAssign = true, onChanged }: {
   customerTenant: string; relationshipId: string; taskId: string; userId: string;
-  revision: number | null; assigneeName?: string | null; isAssigned?: boolean; assignedToMe?: boolean; /** False on a view-only grant: assigning creates the MSP reference row, which a view-only project does not offer. */ canAssign?: boolean; onChanged?: (assigneeName?: string) => void;
+  revision: number | null; assigneeName?: string | null; isAssigned?: boolean; assignedToMe?: boolean; /** False on a view-only grant: assigning creates the MSP reference row, which a view-only project does not offer. */ canAssign?: boolean; onChanged?: (assigneeName?: string | null) => void;
 }) {
   const { t } = useTranslation('msp/licensing');
-  const [name, setName] = useState<string | null>(assigneeName ?? null);
-  const shown = name ?? assigneeName ?? null;
+  const [receipt, setReceipt] = useState<{ previousRevision: number | null; previousName: string | null; name: string | null } | null>(null);
+  const currentReceipt = receipt && receipt.previousRevision === revision && receipt.previousName === (assigneeName ?? null) ? receipt : null;
+  const shown = currentReceipt ? currentReceipt.name : assigneeName;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<'conflict' | 'failed' | null>(null);
   // One attempt keeps one operation id: a retry after a lost response replays the original outcome.
@@ -30,7 +31,10 @@ export default function CoManagedProjectTaskAssignment({ customerTenant, relatio
     try {
       const result = await assignCoManagedProjectTaskAction(customerTenant, relationshipId, taskId, { operationId, expectedRevision: revision, assignee: { kind: 'user', id: userId } });
       attempt.current = null;
-      if (result.success) { setName(result.receipt.assigneeName); onChanged?.(result.receipt.assigneeName); }
+      if (result.success) {
+        setReceipt({ previousRevision: revision, previousName: assigneeName ?? null, name: result.receipt.assigneeName });
+        onChanged?.(result.receipt.assigneeName);
+      }
       else if (result.error === 'CONFLICT') { setFailure('conflict'); onChanged?.(); }
       else setFailure('failed');
     } catch { setFailure('failed'); } finally { setBusy(false); }
@@ -40,7 +44,7 @@ export default function CoManagedProjectTaskAssignment({ customerTenant, relatio
     <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.assignment', { defaultValue: 'Assignment' })}</h2>
     <p id="co-managed-task-assignee">{shown
       ? t('coManaged.sharedTasks.assignedTo', { defaultValue: 'Assigned to {{name}}', name: shown })
-      : isAssigned ? t('coManaged.sharedTasks.assignedHidden', { defaultValue: 'Assigned (name hidden)' })
+      : isAssigned || currentReceipt ? t('coManaged.sharedTasks.assignedHidden', { defaultValue: 'Assigned (name hidden)' })
       : t('coManaged.sharedTasks.unassigned', { defaultValue: 'Not assigned' })}</p>
     {failure === 'conflict' && <Alert variant="destructive"><AlertDescription id="co-managed-task-assignment-conflict">
       {t('coManaged.sharedTasks.assignConflict', { defaultValue: 'This task was assigned or changed by someone else. It has been reloaded; try again if you still need to.' })}</AlertDescription></Alert>}

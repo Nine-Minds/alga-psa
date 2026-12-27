@@ -97,6 +97,20 @@ describe('shared project data source contract', () => {
     expect(nativeCalls.n).toBe(0);
   });
 
+  it('accepts projected structural nulls and prevents edits without a visible baseline', async () => {
+    const data = read();
+    Object.assign(data.tasks[0], { phaseId: null, wbsCode: null, orderKey: null, taskCreatedAt: null, taskUpdatedAt: null });
+    Object.assign(data.statuses[0], { name: null, displayOrder: null, color: null, icon: null, isVisible: null });
+    const { source, edit } = build(data);
+    expect(await source.tasks.get('t1')).toMatchObject({ phase_id: null, wbs_code: '', created_at: null, updated_at: null });
+    expect(((await source.tasks.forPhase(PH)) as any).tasks.map((task: any) => task.task_id)).toEqual(['t2']);
+    expect((await source.options.taskStatuses(P))[0]).toMatchObject({ project_status_mapping_id: 'm1', name: '', display_order: 0 });
+    expect(await source.editTask({ taskId: 't1', changes: { task_name: 'Changed' } })).toEqual({
+      ok: false, code: 'refused', refusedFields: ['task_name'],
+    });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
   it('screen behaviour: status drag admitted, everything structural frozen', () => {
     const { source } = build();
     expect(source.screen).toMatchObject({ readOnly: false, admittedTaskEdit: true, hideCreate: true, hidePhaseMoves: true, hideKanbanDrag: false, freezeProjectEdit: true, backHref: '/msp/co-management/tasks' });

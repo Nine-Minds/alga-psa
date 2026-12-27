@@ -260,7 +260,7 @@ async function assertProposedPlacementAllowed(
   }
 }
 
-export async function authorizeTicketRecordAccess(input: {
+export async function authorizeTicketRecordAccessDecision(input: {
   trx: Conn;
   tenant: string;
   user: IUserWithRoles;
@@ -276,7 +276,7 @@ export async function authorizeTicketRecordAccess(input: {
    * else is evaluated, and no statement is issued, for any subject no resolver governs.
    */
   proposed?: TicketProposedPlacement;
-}): Promise<TicketRecordRow> {
+}) {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
@@ -328,7 +328,13 @@ export async function authorizeTicketRecordAccess(input: {
     throw new Error('Permission denied: Cannot delete ticket');
   }
 
-  return ticket;
+  return { ticket, decision };
+}
+
+export async function authorizeTicketRecordAccess(
+  input: Parameters<typeof authorizeTicketRecordAccessDecision>[0],
+): Promise<TicketRecordRow> {
+  return (await authorizeTicketRecordAccessDecision(input)).ticket;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

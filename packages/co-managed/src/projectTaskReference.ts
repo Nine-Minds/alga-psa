@@ -2,7 +2,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { CoManagedSharedWorkContext } from './sharedWork';
 import { CoManagedSharedWorkError } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { maskCoManagedSnapshot, coManagedTaskFieldAliases } from './sharedWorkProjection';
+import { maskCoManagedSnapshot, coManagedTaskFieldAliases, projectCoManagedRow } from './sharedWorkProjection';
 
 /** Only projected display fields leave this reader. Raw reference snapshots stay inside the admitted callback. */
 export interface CoManagedProjectTaskReference {
@@ -16,6 +16,29 @@ export interface CoManagedProjectTaskReference {
   hasAssignment: boolean;
   assigneeKind: 'user' | 'team' | null;
   assignedToMe: boolean | null;
+}
+
+export interface CoManagedProjectTaskReferenceSummary {
+  revision: number | null;
+  isAssigned: boolean | null;
+  assigneeName: string | null;
+  assignedToMe: boolean | null;
+}
+
+const REFERENCE_RESOURCE = 'co_managed_project_task_references';
+export const CO_MANAGED_TASK_REFERENCE_FIELDS = {
+  referenceId: { field: 'reference_id', sources: [`${REFERENCE_RESOURCE}.reference_id`], required: true },
+  revision: { field: 'revision', sources: [`${REFERENCE_RESOURCE}.revision`] },
+  isAssigned: { field: 'has_assignment', sources: ['hasAssignment', `${REFERENCE_RESOURCE}.has_assignment`] },
+  assigneeName: { field: 'assignee_name', sources: coManagedTaskFieldAliases('assignee_name') },
+  assignedToMe: { field: 'assigned_to_me', sources: ['assigned_to', 'assigned_team_id', ...coManagedTaskFieldAliases('assignee_name')] },
+};
+
+export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined): CoManagedProjectTaskReferenceSummary | null {
+  if (!row) return null;
+  return projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+    revision: row.revision, isAssigned: row.hasAssignment, assigneeName: row.assigneeName, assignedToMe: row.assignedToMe,
+  }, [REFERENCE_RESOURCE]);
 }
 
 type CoManagedProjectTaskReferenceRow = {

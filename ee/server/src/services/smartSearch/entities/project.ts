@@ -21,6 +21,7 @@ import {
   CO_MANAGED_PROJECT_COLUMNS,
   CO_MANAGED_TASK_COLUMNS,
   coManagedHiddenColumns,
+  selectCoManagedColumn,
   coManagedProjectFamilyMask,
 } from '@alga-psa/co-managed/projectFieldMask';
 import { authorizeProjectIdsWithRedactions, loadProjectListItemsByIds } from '@alga-psa/projects/actions/projectActions';
@@ -139,11 +140,6 @@ export function assembleProjectCandidate(
   );
 }
 
-/** A column the reader's redactions hide is selected as a typed NULL, so the value never leaves the database. */
-function maskedColumn(trx: Knex.Transaction, hidden: ReadonlySet<string>, column: string, type: string, expression: string): Knex.Raw {
-  return hidden.has(column) ? trx.raw(`NULL::${type} as ??`, [column]) : trx.raw(`${expression} as ??`, [column]);
-}
-
 export async function loadProjectTextRows(
   trx: Knex.Transaction,
   tenant: string,
@@ -155,7 +151,7 @@ export async function loadProjectTextRows(
   if (mask.dropRow) {
     return [];
   }
-  const hidden = coManagedHiddenColumns(redactedFields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+  const hidden = coManagedHiddenColumns(redactedFields, CO_MANAGED_PROJECT_COLUMNS);
   const db = tenantDb(trx, tenant);
   const query = db.table('projects as p');
   db.tenantJoin(query, 'clients as c', 'p.client_id', 'c.client_id', { type: 'left' });
@@ -166,20 +162,20 @@ export async function loadProjectTextRows(
     .whereIn('p.project_id', projectIds)
     .select(
       'p.project_id',
-      maskedColumn(trx, hidden, 'project_number', 'text', 'p.project_number'),
+      selectCoManagedColumn(trx, hidden, 'project_number', 'text', 'p.project_number'),
       mask.title ? trx.raw('?::text as project_name', [mask.neutralTitle]) : 'p.project_name',
       mask.body ? trx.raw('NULL::text as description') : 'p.description',
-      maskedColumn(trx, hidden, 'client_name', 'text', 'c.client_name'),
-      maskedColumn(trx, hidden, 'contact_name', 'text', 'ct.full_name'),
-      maskedColumn(trx, hidden, 'status_name', 'text', 's.name'),
-      maskedColumn(trx, hidden, 'is_closed', 'boolean', 's.is_closed'),
-      maskedColumn(trx, hidden, 'is_inactive', 'boolean', 'p.is_inactive'),
-      maskedColumn(trx, hidden, 'manager_name', 'text', "NULLIF(TRIM(CONCAT(mu.first_name, ' ', mu.last_name)), '')"),
-      maskedColumn(trx, hidden, 'start_date', 'timestamptz', 'p.start_date'),
-      maskedColumn(trx, hidden, 'end_date', 'timestamptz', 'p.end_date'),
-      maskedColumn(trx, hidden, 'created_at', 'timestamptz', 'p.created_at'),
-      maskedColumn(trx, hidden, 'updated_at', 'timestamptz', 'p.updated_at'),
-      maskedColumn(trx, hidden, 'budgeted_hours', 'numeric', 'p.budgeted_hours')
+      selectCoManagedColumn(trx, hidden, 'client_name', 'text', 'c.client_name'),
+      selectCoManagedColumn(trx, hidden, 'contact_name', 'text', 'ct.full_name'),
+      selectCoManagedColumn(trx, hidden, 'status_name', 'text', 's.name'),
+      selectCoManagedColumn(trx, hidden, 'is_closed', 'boolean', 's.is_closed'),
+      selectCoManagedColumn(trx, hidden, 'is_inactive', 'boolean', 'p.is_inactive'),
+      selectCoManagedColumn(trx, hidden, 'manager_name', 'text', "NULLIF(TRIM(CONCAT(mu.first_name, ' ', mu.last_name)), '')"),
+      selectCoManagedColumn(trx, hidden, 'start_date', 'timestamptz', 'p.start_date'),
+      selectCoManagedColumn(trx, hidden, 'end_date', 'timestamptz', 'p.end_date'),
+      selectCoManagedColumn(trx, hidden, 'created_at', 'timestamptz', 'p.created_at'),
+      selectCoManagedColumn(trx, hidden, 'updated_at', 'timestamptz', 'p.updated_at'),
+      selectCoManagedColumn(trx, hidden, 'budgeted_hours', 'numeric', 'p.budgeted_hours')
     );
 }
 
@@ -195,7 +191,7 @@ export async function loadProjectTaskRows(
   if (taskMask.dropRow || phaseMask.dropRow) {
     return [];
   }
-  const hidden = coManagedHiddenColumns(redactedFields, 'project_tasks', CO_MANAGED_TASK_COLUMNS);
+  const hidden = coManagedHiddenColumns(redactedFields, CO_MANAGED_TASK_COLUMNS);
   const db = tenantDb(trx, tenant);
   // Newest-updated first per project, capped per project so a 300-task project
   // does not pull 300 rows the budget will throw away.
@@ -213,12 +209,12 @@ export async function loadProjectTaskRows(
       phaseMask.title ? trx.raw('?::text as phase_name', [phaseMask.neutralTitle]) : 'ph.phase_name',
       taskMask.title ? trx.raw('?::text as task_name', [taskMask.neutralTitle]) : 'pt.task_name',
       taskMask.body ? trx.raw('NULL::text as description') : 'pt.description',
-      maskedColumn(trx, hidden, 'status_name', 'text', "COALESCE(NULLIF(psm.custom_name, ''), ts.name, ss.name)"),
-      maskedColumn(trx, hidden, 'is_closed', 'boolean', 'COALESCE(ts.is_closed, ss.is_closed, false)'),
-      maskedColumn(trx, hidden, 'priority_name', 'text', 'pr.priority_name'),
-      maskedColumn(trx, hidden, 'assigned_to_name', 'text', "NULLIF(TRIM(CONCAT(au.first_name, ' ', au.last_name)), '')"),
-      maskedColumn(trx, hidden, 'due_date', 'timestamptz', 'pt.due_date'),
-      maskedColumn(trx, hidden, 'updated_at', 'timestamptz', 'pt.updated_at'),
+      selectCoManagedColumn(trx, hidden, 'status_name', 'text', "COALESCE(NULLIF(psm.custom_name, ''), ts.name, ss.name)"),
+      selectCoManagedColumn(trx, hidden, 'is_closed', 'boolean', 'COALESCE(ts.is_closed, ss.is_closed, false)'),
+      selectCoManagedColumn(trx, hidden, 'priority_name', 'text', 'pr.priority_name'),
+      selectCoManagedColumn(trx, hidden, 'assigned_to_name', 'text', "NULLIF(TRIM(CONCAT(au.first_name, ' ', au.last_name)), '')"),
+      selectCoManagedColumn(trx, hidden, 'due_date', 'timestamptz', 'pt.due_date'),
+      selectCoManagedColumn(trx, hidden, 'updated_at', 'timestamptz', 'pt.updated_at'),
       trx.raw('ROW_NUMBER() OVER (PARTITION BY ph.project_id ORDER BY pt.updated_at DESC NULLS LAST) AS rn')
     )
     .as('ranked');

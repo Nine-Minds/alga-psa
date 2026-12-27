@@ -2,13 +2,14 @@ import type { Knex } from 'knex';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { isCoManagedLifecycleError, getCoManagedOperationalState } from '@alga-psa/licensing/lifecycle';
-import { getCoManagedSharedWorkSummary, visibleCoManagedOrganizationName } from './sharedWorkRead';
+import { getCoManagedSharedWorkSummary, readCoManagedTicketOrganizationName } from './sharedWorkRead';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { withCoManagedCustomerTicket } from './customerWork';
 import { hasCoManagedLocalPermission } from './localPermission';
 import { CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired,
   lockCoManagedSessionIdentity, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { lockCoManagedCustomerPolicy } from './policy';
+import { projectCoManagedConversationAuthor } from './sharedWorkProjection';
 import { shapeConversationAuthor } from './ticketConversation';
 
 function ticketOnly(resource: CoManagedSharedResource): void {
@@ -52,8 +53,8 @@ export async function getCoManagedTicketScreen(db: Knex, inputActor: CoManagedSe
     const live = relationship.state === 'active' && !relationship.ended_at;
     const sponsor = live ? tenantDb(trx, relationship.sponsor_tenant) : null;
     const side = actor.tenant === resource.tenant ? 'customer' as const : 'sponsor' as const;
-    const customerName = visibleCoManagedOrganizationName((await customer.table('tenants').first('client_name')).client_name, redactions);
-    const sponsorName = sponsor ? visibleCoManagedOrganizationName((await sponsor.table('tenants').first('client_name')).client_name, redactions) : null;
+    const customerName = summary.customerName ?? null;
+    const sponsorName = sponsor ? await readCoManagedTicketOrganizationName(trx, relationship.sponsor_tenant, redactions) : null;
     const destination = sponsor ? await sponsor.table('boards').where({ board_id: relationship.escalation_board_id, is_inactive: false }).first('board_name') : undefined;
     const canWrite = (await getCoManagedOperationalState(trx, resource.tenant)).canWrite;
     const workRevisionVisible = typeof summary.fields.work_revision === 'number';
@@ -95,13 +96,13 @@ export async function getCoManagedTicketHandoffHistory(db: Knex, actor: CoManage
     const items = rows.slice(0, 25).map(row => {
       // Use the same viewer-relative projection as ticket conversation authors.
       // In particular, never serialize actor_user_id for the other tenant.
-      const projectedAuthor = shapeConversationAuthor({ store_tenant: context.resource.tenant, actor_tenant: row.actor_tenant,
+      const projectedAuthor = projectCoManagedConversationAuthor(context.redactedFields, shapeConversationAuthor({ store_tenant: context.resource.tenant, actor_tenant: row.actor_tenant,
         actor_kind: 'user', actor_id: row.actor_user_id, actor_reference_id: null,
-        actor_display_name: row.actor_name, actor_organization_name: row.actor_organization }, context.actor.tenant);
+        actor_display_name: row.actor_name, actor_organization_name: row.actor_organization }, context.actor.tenant));
       return { operationId: row.operation_id, revision: row.revision,
         transition: row.transition, occurredAt: iso(row.occurred_at),
         ...(!hidden(['note', 'notes', 'comments', 'description']) ? { note: row.note } : {}),
-        ...(!hidden(['actor', 'author', 'actor_tenant', 'actor_user_id', 'actor_name', 'actor_organization']) ? {
+        ...(!hidden(['actor', 'author', 'actor_tenant', 'actor_user_id', 'actor_name']) ? {
           author: projectedAuthor.id !== null
             ? { tenant: projectedAuthor.tenant, userId: projectedAuthor.id, name: projectedAuthor.displayName ?? '', organization: projectedAuthor.organizationName ?? '' }
             : { tenant: projectedAuthor.tenant, referenceId: projectedAuthor.referenceId!,

@@ -37,7 +37,6 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   const [statusId, setStatusId] = useState('');
   const [due, setDue] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>('idle');
-  const [assigned, setAssigned] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
   const attempt = useRef<{ operationId: string; signature: string } | null>(null);
 
@@ -63,7 +62,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   const dirty = Object.keys(patch).length > 0;
 
   const save = async () => {
-    if (!snapshot || !dirty) return;
+    if (!snapshot?.taskUpdatedAt || !dirty) return;
     const signature = JSON.stringify([snapshot.revision, snapshot.taskUpdatedAt, patch]);
     if (!attempt.current || attempt.current.signature !== signature) attempt.current = { operationId: newCoManagedOperationId(), signature };
     setStatus('saving');
@@ -87,8 +86,8 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   };
 
   const assignment = <CoManagedProjectTaskAssignment customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} userId={userId}
-    revision={snapshot?.revision ?? null} assigneeName={assigned ?? snapshot?.assignee?.name ?? null} isAssigned={snapshot?.assignee != null}
-    onChanged={name => { if (name) setAssigned(name); void reload(); }} />;
+    revision={snapshot?.revision ?? null} assigneeName={snapshot?.assignee?.name ?? null} isAssigned={snapshot?.assignee != null}
+    onChanged={() => { void reload(); }} />;
   const statusNames = Object.fromEntries(statuses.map(option => [option.statusMappingId, option.name]));
 
   return <div id="co-managed-task-editor" className="min-w-0 space-y-6">
@@ -118,7 +117,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
           id="co-managed-task"
           mode="edit"
           isSaving={status === 'saving'}
-          saveDisabled={!dirty || status === 'conflict'}
+          saveDisabled={!snapshot.taskUpdatedAt || !dirty || status === 'conflict'}
           onSave={() => void save()}
           className="justify-start"
         />

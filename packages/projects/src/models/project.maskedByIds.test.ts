@@ -42,13 +42,15 @@ describe('ProjectModel.getMaskedByIds', () => {
     expect(sent[0].sql.split(' from ')[0]).toContain('"projects"."billing_profile_id"');
   });
 
-  it('every emitted projects column passes through the hidden check (fail closed)', () => {
-    const structural = ['tenant', 'project_id', 'project_name', 'description'];
-    for (const column of PROJECT_MASKED_ROW_COLUMNS) {
-      if (structural.includes(column)) continue;
-      expect(Object.keys(CO_MANAGED_PROJECT_COLUMNS), `${column} has no redaction alias`).toContain(column);
-      // Redacting the column by name hides it.
-      expect(coManagedHiddenColumns([column], 'projects', CO_MANAGED_PROJECT_COLUMNS).has(column), column).toBe(true);
+  it('T003 every emitted project column has a descriptor and matching aliases', () => {
+    const joinedColumns = {
+      client_name: 'clients.client_name', contact_name: 'contacts.full_name', status_name: 'statuses.name',
+      is_closed: 'statuses.is_closed', assigned_to_first_name: 'users.first_name', assigned_to_last_name: 'users.last_name',
+    };
+    const expectedSources = { ...Object.fromEntries(PROJECT_MASKED_ROW_COLUMNS.map(column => [column, `projects.${column}`])), ...joinedColumns };
+    for (const [column, source] of Object.entries(expectedSources)) {
+      expect(CO_MANAGED_PROJECT_COLUMNS[column]?.sources, column).toContain(source);
+      expect(coManagedHiddenColumns([source], CO_MANAGED_PROJECT_COLUMNS).has(column), column).toBe(true);
     }
     expect(PROJECT_MASKED_ROW_COLUMNS).toContain('billing_profile_id');
   });

@@ -1,0 +1,266 @@
+[
+  {
+    "id": "F001",
+    "description": "Project list and Smart Search masks hide joined values (client name, contact name, status name) when the redaction names the qualified source column",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/projectFieldMask.ts#CO_MANAGED_PROJECT_COLUMNS",
+    "sourceCardId": "3fc58699-37b4-5be5-9a08-fe1a5a2ec401",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/co-managed/src/projectFieldMask.ts:49-57 (CO_MANAGED_PROJECT_COLUMNS); consumers packages/projects/src/models/project.ts (masked loader, ~195-235) and ee/server/src/services/smartSearch/entities/project.ts (loadProjectTextRows ~140-181)",
+    "suggestedFix": "Model projected fields as canonical dependency descriptors listing every concrete source column, rather than attaching ad hoc aliases to output names. Generate both SQL masking and matcher aliases from those descriptors, including clients.client_name, contacts.full_name, and status-table sources (statuses.name), with behavioral coverage at the list and Smart Search boundaries.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "Shared project screen projects every project, phase, status and task field through the effective redaction policy before serialization",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/projectScreenRead.ts#getCoManagedSharedProjectScreen",
+    "sourceCardId": "ccc5393b-c03e-587d-b415-40ed26f05752",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/co-managed/src/projectScreenRead.ts:87-91 (phase rows: phaseId, projectId, wbsCode, orderKey) and :134-136 (task rows: phaseId, wbsCode, orderKey, taskCreatedAt, taskUpdatedAt); getCoManagedSharedProjectScreen",
+    "suggestedFix": "Project every returned project, phase, status and task field through the effective redaction policy before serialization. Reuse the existing coManagedProjectFamilyMask, coManagedColumnHidden, and coManagedHiddenColumns mechanisms rather than maintaining a partial field list; drop rows when a resource or required identifier is hidden, and null or omit every other hidden value. Add behavioral coverage that invokes the screen reader with relationship redactions for identifiers, whole resources, WBS/order fields and timestamps and verifies none appear in the returned payload.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "Task assignment receipts (fresh and replayed) mask the assignee name through the canonical assignee-name masker",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/projectTaskAssignments.ts#assignCoManagedProjectTask",
+    "sourceCardId": "c2840b1c-d843-5386-9506-504c45043f05",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/co-managed/src/projectTaskAssignments.ts:41 (policy.hidden wiring), :60-61 (replay), :86 and :95 (receipt assigneeName); packages/co-managed/src/sharedWorkAssignees.ts:35-38 (eligiblePerson)",
+    "suggestedFix": "Project both fresh and replayed receipts through the canonical assignee-name masker, making assigneeName nullable or omitting it entirely. Keep candidate eligibility separate from the acting user's response-field projection.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "Requester project/task admission and shared-task-id listing use one canonical requester-visible-task relation (contact-scoped project visibility plus visible status mappings)",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 4. Requester-visible-task relation",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/requesterTaskAccess.ts#authorizeRequesterProject",
+    "sourceCardId": "75ddc34e-c348-533e-a338-9837ae1e0b01",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/co-managed/src/requesterTaskAccess.ts:42-58 (authorizeRequesterProject), :62-72 (listRequesterSharedTaskIds), :74-93 (withRequesterTaskPrincipal); packages/co-managed/src/requesterSharedWork.ts:16-24",
+    "suggestedFix": "Build one canonical requester-visible-task relation inside the transaction: resolve the authenticated contact's portal visibility context, apply applyProjectVisibilityFilter to the project, and apply the same visible project-status-mapping predicate used by getClientProjectTasks. Use that relation for both batch task-ID listing and single-task read/write admission before taking the required locks.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Update commands use the update redaction set: loadCoManagedHomeFacts keeps separate read and update sets and withCoManagedSharedPrincipal selects the one matching the action",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 2. Action-specific effective redactions",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/sharedWork.ts#loadCoManagedHomeFacts",
+    "sourceCardId": "01965b7c-83c3-55a2-995b-ac47a3e022f7",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/co-managed/src/sharedWork.ts:101-109 (loadCoManagedHomeFacts, line 108 retains only read.redactedFields) and :154-185 (withCoManagedSharedPrincipal); consumer packages/co-managed/src/ticketEditing.ts:119-124 and 200-227",
+    "suggestedFix": "Preserve separate read and update redaction sets in loadCoManagedHomeFacts, and select the set matching the requested action in withCoManagedSharedPrincipal. Commands requiring both permissions should explicitly intersect their allowed fields. Add behavioral coverage proving a read-visible but update-redacted field cannot be changed.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "Customer hand-back notifications carry the recipient's current ticket redactions and render only through the canonical notification projection",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 3. Recipient projection travels with the recipient",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/deliveryProvider.ts#customerRecipientPermitted",
+    "sourceCardId": "378d98a7-ea18-5e80-8448-da6eaae54a9a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/co-managed/src/deliveryProvider.ts:40-53 (customerRecipientPermitted) and :157-172 (pendingRouting customer branch); packages/authorization/src/ticketRecordAuthorization.ts:178-225; server/src/lib/notifications/coManagedRoutingDelivery.ts:40-47",
+    "suggestedFix": "Return the authorization decision and its redactedFields from the ticket authorization boundary instead of collapsing it to a boolean. Carry a current projection on every DeliveryRecipient, customer and sponsor alike, and render all routing notifications through one canonical projection mechanism. An evaluated recipient must not fall back to an unrestricted empty projection when its redactions are unavailable.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "Shared-ticket screen omits or nulls customerName when the organization-name aliases are hidden, with no direct tenant read after the redacted summary",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/ticketCollaboration.ts#getCoManagedTicketScreen",
+    "sourceCardId": "d06fbed7-f046-5515-b87c-48c3945ed133",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/ticketCollaboration.ts:53 (tenants.client_name read) and :60 (customerName returned); consumers server/src/lib/actions/coManagedSharedWorkActions.ts:104-107 and server/src/components/co-managed/CoManagedTicketSection.tsx:78-90",
+    "suggestedFix": "Construct screen metadata from the admitted projection and omit or null customerName whenever CO_MANAGED_ORGANIZATION_NAME_ALIASES is hidden. Avoid adding direct tenant metadata reads after the redacted summary has been produced.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "Conversation author attribution applies the organization-name aliases (client_name, tenants, organizationName) to organizationName independently of other author attributes",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/ticketConversation.ts#readConversation",
+    "sourceCardId": "63850143-607c-5318-9034-c5894c15d09b",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/ticketConversation.ts:68 and :90 (actor_organization_name from tenants.client_name), :116-122 (hideAuthor); packages/co-managed/src/conversationPolicy.ts:6-7 (coManagedConversationAuthorSources)",
+    "suggestedFix": "Project conversation author fields independently and apply CO_MANAGED_ORGANIZATION_NAME_ALIASES, including client_name and tenants, to organizationName. Omit or null only that field when hidden while retaining separately authorized author attributes.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "SLA priority mapping replacement authorizes the sponsor and co_management:manage inside the same transaction as the write, retaining identity/relationship/permission rows until commit",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 5. Authorize inside the mutation transaction",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/co-managed/src/slaPriorityMappings.ts#replaceCoManagedSlaPriorityMappings",
+    "sourceCardId": "c48bbb25-8d16-5706-b306-d95fb2ff03a5",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/slaPriorityMappings.ts:51-79 (replaceCoManagedSlaPriorityMappings; sponsorContext and hasCoManagedLocalPermission at :61-62 run before the L63 transaction); server/src/lib/actions/coManagedSlaActions.ts:26-33",
+    "suggestedFix": "Move sponsor-context authorization and hasCoManagedLocalPermission(..., 'manage', true) into the same transaction as lifecycle admission and the mapping replacement. Retain the identity, relationship, and permission rows until that transaction commits.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "Canonical field-descriptor registry: each projected field lists its concrete source columns and dependencies; SQL masks and matcher aliases are generated from it",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3fc58699-37b4-5be5-9a08-fe1a5a2ec401",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/projectFieldMask.ts, packages/co-managed/src/sharedWorkProjection.ts (alias lists), consumers projects model and Smart Search project entity",
+    "suggestedFix": "Add the descriptor registry and generators (aliases and SQL mask expression) in packages/co-managed; migrate CO_MANAGED_PROJECT_COLUMNS and CO_MANAGED_TASK_COLUMNS onto it (including priorities, statuses, users, contacts, clients source columns) and retire the hand-built alias lists / LEVERAGE co-managed-alias-lists markers. Shared infrastructure for F001, F002, F003, F007, F008.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Generic row projector applies effective redactions to a row (null/omit hidden fields, drop row on hidden resource or identifier); maskCoManagedSnapshot becomes a special case",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "ccc5393b-c03e-587d-b415-40ed26f05752",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/sharedWorkProjection.ts (maskCoManagedSnapshot), packages/co-managed/src/projectFieldMask.ts (coManagedProjectFamilyMask)",
+    "suggestedFix": "Implement projectCoManagedRow over the descriptor registry and use it for the project screen reader, assignment receipts and organization-name projection so no reader maintains a partial field list.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Audit remaining direct tenants.client_name / customerName reads in co-managed readers (shared summary and list admit) for missing organization-name redaction",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 1. Canonical field descriptors"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "d06fbed7-f046-5515-b87c-48c3945ed133",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/sharedWorkRead.ts:171,276,295 (customerName in summary/list), packages/co-managed/src/ticketCollaboration.ts, server/src/components/co-managed/CoManagedCustomerTickets.tsx:52",
+    "suggestedFix": "Sweep every co-managed reader that reads the customer organization name and route it through the organization-name projection; fix or record why a given surface (for example a customer reading its own name) is intentionally unredacted.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F013",
+    "description": "Shared-work context exposes readRedactedFields and updateRedactedFields separately; redactedFields is the set for the requested action plus the relationship's redactions",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 2. Action-specific effective redactions"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "01965b7c-83c3-55a2-995b-ac47a3e022f7",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/sharedWork.ts (SharedPrincipalContext type, withCoManagedSharedPrincipal), packages/co-managed/src/customerWork.ts:55-76 (reference behavior), consumers sharedWorkAssignees.ts, ticketEditing.ts, projectTaskEditing.ts",
+    "suggestedFix": "Extend the context type and both admission wrappers (sponsor and customer-side) so update commands see update redactions and display paths can still see read redactions; update every consumer that reads context.redactedFields for a write decision.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Ticket authorization boundary returns the decision's redactedFields (sibling of authorizeTicketRecordAccess) without breaking existing throwing callers",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 3. Recipient projection travels with the recipient"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "378d98a7-ea18-5e80-8448-da6eaae54a9a",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts:178-225 (re-exported by packages/tickets/src/lib/ticketRecordAuthorization.ts)",
+    "suggestedFix": "Add a function (or return shape) exposing the kernel decision including redactedFields; keep authorizeTicketRecordAccess behavior for current callers; make customerRecipientPermitted consume it.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Requester-visible-task relation helper shared by listRequesterSharedTaskIds and withRequesterTaskPrincipal, built inside the transaction before row locks",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 4. Requester-visible-task relation"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "75ddc34e-c348-533e-a338-9837ae1e0b01",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/requesterTaskAccess.ts, packages/authorization/src/portal/visibility.ts (applyProjectVisibilityFilter), packages/authorization/src/portal/visibility.server.ts (getClientContactVisibilityContext), packages/client-portal/src/actions/client-portal-actions/client-project-details.ts (getClientProjectTasks)",
+    "suggestedFix": "Implement the helper with the portal's visibility context and visible status-mapping predicate; reuse rather than copy the portal predicates (extract a shared helper to @alga-psa/authorization if the portal action can consume it).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Audit other co-managed mutators for authorization/permission checks performed outside the mutation transaction (same shape as the SLA mapping race)",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 5. Authorize inside the mutation transaction"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "c48bbb25-8d16-5706-b306-d95fb2ff03a5",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/*.ts: callers of sponsorContext/getCoManagedCollaborationPolicy/hasCoManagedLocalPermission(db, ...) followed by a separate withTransaction; packages/co-managed/src/policy.ts:lockPolicy",
+    "suggestedFix": "Grep for check-then-write sequences where hasCoManagedLocalPermission or policy reads run on the non-transaction connection before a later withTransaction write; move any found into the writing transaction with lock=true, or record why each is safe.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F017",
+    "description": "Export a sponsor-side in-transaction policy lock (relationship/sponsor/lifecycle + policy reader) usable by sponsor mutations such as SLA mapping saves",
+    "implemented": true,
+    "prdRefs": [
+      "Design > 5. Authorize inside the mutation transaction"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "c48bbb25-8d16-5706-b306-d95fb2ff03a5",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/co-managed/src/policy.ts:150-177 (lockPolicy, lockCoManagedCustomerPolicy), packages/co-managed/src/slaPriorityMappings.ts:22-30 (sponsorContext)",
+    "suggestedFix": "Provide a sponsor-actor variant of lockPolicy (write=false or true as required) taking a transaction, following the documented lock order, so sponsorContext can run inside the caller's transaction.",
+    "verifyFirst": false
+  }
+]

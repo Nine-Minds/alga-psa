@@ -10,7 +10,7 @@ export { CoManagedSharedWorkError, isCoManagedSharedWorkError, assertCoManagedSe
 
 // Access policy: the single matrix evaluator and policy administration.
 export { evaluateCoManagedAccess, coManagedRelationshipAllowsWrite, effectiveCoManagedGrant, getCoManagedCollaborationPolicy, replaceCoManagedCustomerScope,
-  replaceCoManagedStaffAssignments, replaceCoManagedRedactedFields, lockCoManagedCustomerPolicy, CoManagedPolicyError,
+  replaceCoManagedStaffAssignments, replaceCoManagedRedactedFields, lockCoManagedCustomerPolicy, lockCoManagedSponsorPolicy, CoManagedPolicyError,
   requireCoManagedPolicyReader, listCoManagedLiveSponsoredRelationships, listCoManagedLiveCustomerRelationships } from './policy';
 export type { CoManagedAccessFacts, CoManagedAccessDecision, CoManagedAccessLayer, CoManagedDenyReason, CoManagedVisibilityMode,
   CoManagedStaffRole, CoManagedCollaborationPolicy, CoManagedCustomerScope, CoManagedStaffAssignment, CoManagedResourceGrant,

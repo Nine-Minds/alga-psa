@@ -29,7 +29,8 @@ const ledgerKey = (d: RoutingDelivery) => ({ delivery_kind: d.deliveryKind, sour
  */
 export async function deliverRoutingRow(d: RoutingDelivery): Promise<'sent' | 'skipped' | 'failed'> {
   const key = ledgerKey(d);
-  if (!d.allowed) {
+  const { redactedFields } = d.recipient;
+  if (!d.allowed || !Array.isArray(redactedFields) || redactedFields.some(field => typeof field !== 'string')) {
     // The recipient's current policy no longer admits them: a completed (skipped) delivery, not a retry.
     if (await claimDelivery(await getConnection(d.tenant), CO_MANAGED_LEDGER, d.tenant, key, { recipient_kind: d.recipient.kind })) {
       // (recipient_kind is NOT NULL: the claim INSERT is evaluated before the conflict on the stored pending row.)
@@ -37,7 +38,9 @@ export async function deliverRoutingRow(d: RoutingDelivery): Promise<'sent' | 's
     }
     return 'skipped';
   }
-  const projection = projectCoManagedNotificationSnapshot(d.recipient.redactedFields ?? [], {
+  const sponsorSide = d.recipient.kind === 'msp_user' || d.recipient.kind === 'team';
+  const projection = projectCoManagedNotificationSnapshot(redactedFields, {
+    ticketUrl: `/msp/tickets/${d.ticketId}`,
     ticketTitle: d.ticketTitle, ticketNumber: d.ticketNumber, actorName: d.actorName, actorOrganization: d.actorOrganization,
   });
   const ticketTitle = projection.ticketTitle ?? 'Shared ticket';
@@ -45,8 +48,7 @@ export async function deliverRoutingRow(d: RoutingDelivery): Promise<'sent' | 's
   const actorName = projection.actorName ?? 'A team member';
   const actorOrganization = projection.actorOrganization ?? '';
   const data = { actorName, actorOrganization, ticketNumber, ticketTitle };
-  const sponsorSide = d.recipient.kind === 'msp_user' || d.recipient.kind === 'team';
-  const link = sponsorSide ? '/msp/co-managed' : `/msp/tickets/${d.ticketId}`;
+  const link = sponsorSide ? '/msp/co-managed' : projection.ticketUrl ?? undefined;
   try {
     if (d.deliveryKind === 'routing_in_app') {
       await createNotificationFromTemplateInternal(await getConnection(d.recipientTenant), {
@@ -59,7 +61,7 @@ export async function deliverRoutingRow(d: RoutingDelivery): Promise<'sent' | 's
       mailClass: 'ticket', tenantId: d.recipientTenant, to: d.recipient.email!, recipientUserId: d.recipient.principalId,
       subject: HEADLINE[d.event]({ ...d, actorName, ticketTitle, ticketNumber }), template: 'co-managed-routing', entityType: 'ticket', entityId: d.ticketId,
       context: { routing: { headline: HEADLINE[d.event]({ ...d, actorName, ticketTitle, ticketNumber }), body: `${actorName}${actorOrganization ? ` (${actorOrganization})` : ''}: ${ticketTitle}` },
-        ticket: { url: `${baseUrl()}${link}`, id: ticketNumber } },
+        ticket: { url: link ? `${baseUrl()}${link}` : '', id: ticketNumber } },
       coManagedRouting: true,
       delivery: { ledger: CO_MANAGED_LEDGER, key, extra: { recipient_kind: d.recipient.kind }, ledgerTenant: d.tenant },
     });

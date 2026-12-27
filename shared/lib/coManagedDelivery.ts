@@ -88,7 +88,10 @@ export interface RoutingDelivery {
    * Who to deliver to NOW. For customer_user rows `principalId` and `email` are re-resolved from the
    * current user record at delivery time, so `email` may differ from the address captured when the row was enqueued.
    */
-  recipient: DeliveryRecipient;
+  recipient: Omit<DeliveryRecipient, 'redactedFields'> & {
+    /** Null means the current projection could not be obtained and delivery must be skipped. */
+    redactedFields: readonly string[] | null;
+  };
   /**
    * The stored ledger row's `recipient` column (captured principal id for in-app, captured lowercase email for email).
    * claim/finish MUST key on this, never on `recipient.email`, or a changed address orphans the pending row.

@@ -10,6 +10,7 @@
  * The tests run in order and share state.
  */
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
@@ -30,10 +31,14 @@ import {
   escalateCoManagedTicket,
   getCoManagedTicketScreen,
   listCoManagedCustomerTickets,
+  replaceCoManagedSlaPriorityMappings,
+  getCoManagedTicketEditor,
+  getCoManagedSharedTicketDetails,
   handBackCoManagedTicket,
   type CoManagedSessionActor,
   type CoManagedSharedResource,
 } from '@alga-psa/co-managed';
+import { withCoManagedSharedWork } from '@alga-psa/co-managed/sharedWork';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
@@ -119,21 +124,26 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(s.canHandBack).toBe(false);
   });
 
-  it('redacts organization names in list and detail envelopes using relationship policy', async () => {
+  it('T011 and T013 use the admitted organization projection in list and detail envelopes', async () => {
     const organization = (await db('tenants').where({ tenant: customer }).first('client_name')).client_name;
     const visibleList = await listCoManagedCustomerTickets(db, tech);
     expect(visibleList.rows.find(row => row.resource.id === ticketId)?.customerName).toBe(organization);
-    expect((await screen(tech)).customerName).toBe(organization);
+    expect(await screen(tech)).toMatchObject({ customerName: organization, summary: { customerName: organization } });
 
-    for (const redactedFields of [['client_name'], ['tenants'], ['*']]) {
+    for (const redactedFields of [['client_name'], ['tenants'], ['tenants.client_name'], ['customerName'], ['*']]) {
       await db('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId }).update({ redacted_fields: redactedFields });
       const list = await listCoManagedCustomerTickets(db, tech);
       const serializedList = JSON.stringify(list);
       expect(serializedList).not.toContain(organization);
       expect(list.rows.find(row => row.resource.id === ticketId)?.customerName).toBe('');
-      const detail = await screen(tech);
+      const queries: string[] = [];
+      const record = ({ sql }: { sql: string }) => queries.push(sql);
+      db.on('query', record);
+      const detail = await screen(tech).finally(() => db.removeListener('query', record));
+      expect(queries.some(sql => sql.includes('"tenants"') && sql.includes('"client_name"'))).toBe(false);
       expect(JSON.stringify(detail)).not.toContain(organization);
-      expect(detail.customerName).toBe('');
+      expect(detail).toMatchObject({ customerName: null, summary: { customerName: null } });
+      expect((await getCoManagedSharedTicketDetails(db, tech, resource())).fields).not.toHaveProperty('client');
     }
     await db('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId }).update({ redacted_fields: [] });
   });
@@ -166,6 +176,96 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(audit.actor_organization_name).toBeTruthy();
     const reference = await db('collaboration_actor_references').where({ tenant: customer, actor_reference_id: audit.actor_reference_id }).first();
     expect(reference).toMatchObject({ actor_tenant: msp, actor_user_id: tech.userId });
+  });
+
+  it('T008 and T009 keep action redactions distinct and enforce their intersection for ticket edits', async () => {
+    const tenant = msp;
+    const bundleId = randomUUID(), revisionId = randomUUID();
+    const relationship = db('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId });
+    const { sponsor_client_id } = await relationship.clone().first('sponsor_client_id');
+    await db('authorization_bundles').insert({ tenant, bundle_id: bundleId, bundle_key: 'shared-edit-action-redactions',
+      name: 'Shared edit action redactions', is_system: false, status: 'active' });
+    await db('authorization_bundle_revisions').insert({ tenant, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published' });
+    await db('authorization_bundles').where({ tenant, bundle_id: bundleId }).update({ published_revision_id: revisionId });
+    await db('authorization_bundle_rules').insert([['read', 'url'], ['update', 'title']].map(([action, field], position) => ({
+      tenant, bundle_id: bundleId, revision_id: revisionId, resource_type: 'ticket', action, position,
+      template_key: 'selected_clients', constraint_key: 'hide_sensitive_fields', effect: 'narrow',
+      config: JSON.stringify({ selectedClientIds: [sponsor_client_id], redactedFields: [field] }),
+    })));
+    const assignment = db('authorization_bundle_assignments').where({ tenant, bundle_id: bundleId });
+    await db('authorization_bundle_assignments').insert({ tenant, bundle_id: bundleId, target_type: 'user', target_id: tech.userId, status: 'active' });
+    await relationship.clone().update({ redacted_fields: ['description'] });
+    try {
+      for (const [action, fields] of [['read', ['url', 'description']], ['update', ['title', 'description']]] as const) {
+        await withCoManagedSharedWork(db, tech, resource(), action, async context => {
+          expect(context.redactedFields).toEqual(fields);
+          expect(context.readRedactedFields).toEqual(['url', 'description']);
+          expect(context.updateRedactedFields).toEqual(['title', 'description']);
+        });
+      }
+      const editor = await getCoManagedTicketEditor(db, tech, resource());
+      expect(editor.values.title).toBe('Printer down');
+      expect(editor.values).not.toHaveProperty('url');
+      expect(editor.editableFields).not.toContain('title');
+      expect(editor.editableFields).toContain('due_date');
+
+      holder.actor = tech;
+      holder.user = { user_id: tech.userId, tenant: msp, user_type: 'internal', roles: [] };
+      const { saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
+      const denied = await saveSharedTicketEditAction(resource(), {
+        operationId: randomUUID(), expected: { title: 'Printer down' }, patch: { title: 'Forbidden title' },
+      });
+      expect(denied).not.toMatchObject({ ok: true });
+      const due = '2027-01-01T00:00:00.000Z';
+      expect(await saveSharedTicketEditAction(resource(), {
+        operationId: randomUUID(), expected: { due_date: null }, patch: { due_date: due },
+      })).toMatchObject({ ok: true });
+      const row = await db('tickets').where({ tenant: customer, ticket_id: ticketId }).first('title', 'due_date');
+      expect(row.title).toBe('Printer down');
+      expect(new Date(row.due_date).toISOString()).toBe(due);
+    } finally {
+      await assignment.delete();
+      await relationship.clone().update({ redacted_fields: [] });
+    }
+  });
+
+  it('T014 rechecks a revocation in flight before replacing SLA priority mappings', async () => {
+    const target = { customerTenant: customer, relationshipId };
+    const manager = await actorFor(msp, [['co_management', 'manage']]);
+    const mspPriorities = [randomUUID(), randomUUID()];
+    await db('priorities').insert(mspPriorities.map((id, index) => ({
+      tenant: msp, priority_id: id, priority_name: `Mapping priority ${index}`, item_type: 'ticket', order_number: index + 1,
+    })));
+    const { priority_id: customerPriorityId } = await db('tickets').where({ tenant: customer, ticket_id: ticketId }).first('priority_id');
+    const mappings = db('co_managed_sla_priority_mappings').where({ tenant: msp, customer_tenant: customer, relationship_id: relationshipId });
+    await replaceCoManagedSlaPriorityMappings(db, manager, target, [{ customerPriorityId, mspPriorityId: mspPriorities[0] }]);
+    await replaceCoManagedSlaPriorityMappings(db, manager, target, [{ customerPriorityId, mspPriorityId: mspPriorities[1] }]);
+    expect(await mappings.clone().pluck('msp_priority_id')).toEqual([mspPriorities[1]]);
+    await expect(replaceCoManagedSlaPriorityMappings(db, admin, target, [])).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(replaceCoManagedSlaPriorityMappings(db, tech, target, [])).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+
+    const revocation = await db.transaction();
+    const { pid } = (await revocation.raw('SELECT pg_backend_pid() AS pid')).rows[0];
+    await revocation('user_roles').where({ tenant: msp, user_id: manager.userId }).delete();
+    let settled = false;
+    const save = replaceCoManagedSlaPriorityMappings(db, manager, target, []).then(
+      () => { settled = true; return null; },
+      error => { settled = true; return error; },
+    );
+    let blocked = false;
+    try {
+      for (let attempt = 0; !settled && attempt < 100; attempt++) {
+        const { rows } = await db.raw('SELECT 1 FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))', [pid]);
+        if (rows.length) { blocked = true; break; }
+        await delay(20);
+      }
+    } finally {
+      await revocation.commit();
+    }
+    const result = await save;
+    expect(blocked).toBe(true);
+    expect(result).toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(await mappings.clone().pluck('msp_priority_id')).toEqual([mspPriorities[1]]);
   });
 
   it('after hand-back responsibility returns to the customer', async () => {

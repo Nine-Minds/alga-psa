@@ -11,8 +11,9 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 let currentUser: any, testDb: Knex;
+let redactedFields: string[] = [];
 const admit = async (db: Knex, actor: any, resource: any, _action: string, work: (context: any) => Promise<unknown>) => {
-  const run = (trx: Knex.Transaction) => work({ trx, action: _action, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields: [] });
+  const run = (trx: Knex.Transaction) => work({ trx, action: _action, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields });
   return (db as any).isTransaction ? run(db as Knex.Transaction) : db.transaction(run);
 };
 vi.mock('../../../../packages/co-managed/src/sharedWork', async importOriginal => ({ ...(await importOriginal<any>()), withCoManagedSharedWork: admit }));
@@ -88,6 +89,26 @@ describe('conversation author shaping across the action boundary', () => {
     expect(byId(second, ids.user).author.referenceId).toBe(byId(first, ids.user).author.referenceId);
     const payload = JSON.stringify(first);
     for (const raw of [ownerUserId, contactId]) expect(payload).not.toContain(raw);
+  });
+
+  it('T012 applies organization-name policy independently to local and stored reference authors', async () => {
+    as(sponsor, sponsorTech);
+    const { createSharedTicketComment } = await import('@alga-psa/co-managed/sharedTicketCommentWriter');
+    const actor = { kind: 'session' as const, tenant: sponsor, userId: sponsorTech, sessionId: uuidv4() };
+    const foreign = await createSharedTicketComment(db, actor, resource, { operationId: uuidv4(), text: 'Reference attribution', audience: 'shared_it' });
+    const load = async () => (await actions()).getCoManagedTicketConversationScreenAction(resource);
+    const selected = [ids.user, ids.contact, foreign.commentId];
+    const authors = (page: any) => selected.map(id => page.items.find((item: any) => item.commentId === id).author);
+    const before = authors(await load());
+    expect(before.map(author => author.organizationName)).toEqual(['Owner Co', 'Owner Co', 'Sponsor MSP']);
+    try {
+      for (const field of ['client_name', 'tenants', 'organizationName', 'tenants.client_name', 'actor_organization_name']) {
+        redactedFields = [field];
+        expect(authors(await load())).toEqual(before.map(author => ({ ...author, organizationName: null })));
+      }
+    } finally {
+      redactedFields = [];
+    }
   });
 
   it('the owner\'s own reader keeps author ids', async () => {

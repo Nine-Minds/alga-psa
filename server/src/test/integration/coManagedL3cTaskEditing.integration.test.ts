@@ -74,6 +74,86 @@ describe('CM L3c task editing and assignment', () => {
     await db?.destroy().catch(() => undefined);
   });
 
+  const changeRedactions = (fields: string[]) => db('co_management_relationships')
+    .where({ tenant: world.customer, relationship_id: world.relationshipId }).update({ redacted_fields: fields });
+
+  it('T004 projects structural fields and drops rows with hidden resources or identifiers', async () => {
+    const project = await seedL3cProject(db, world, 'Structure projection', ['Structure task']);
+    const [taskId] = project.taskIds;
+    const mapping = uuidv4(), status = uuidv4();
+    await shareProject(db, world, project.projectId, true);
+    await db('statuses').insert({ tenant: world.customer, status_id: status, name: 'Task status', status_type: 'project',
+      item_type: 'project', order_number: 2, color: '#ABCDEF', icon: 'lock' });
+    await db('project_status_mappings').insert({ tenant: world.customer, project_status_mapping_id: mapping, project_id: project.projectId,
+      status_id: status, custom_name: 'Control status', display_order: 7, is_visible: true, is_standard: false });
+    await db('project_phases').where({ tenant: world.customer, phase_id: project.phaseId }).update({ order_key: 'a0' });
+    await db('project_tasks').where({ tenant: world.customer, task_id: taskId }).update({ order_key: 'a1', project_status_mapping_id: mapping });
+    await db('projects').where({ tenant: world.customer, project_id: project.projectId }).update({ start_date: new Date('2026-01-01') });
+    const screen = () => getCoManagedSharedProjectScreen(db, actor(), { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: project.projectId });
+
+    await assignCoManagedProjectTask(db, actor(), resource(taskId), { assignee: self(), expectedRevision: null });
+    const control = await screen();
+    expect(control.project).toMatchObject({ projectId: project.projectId, statusName: 'Open', startDate: expect.any(String) });
+    expect(control.phases[0]).toMatchObject({ phaseId: project.phaseId, orderKey: 'a0', wbsCode: expect.any(String) });
+    expect(control.tasks[0]).toMatchObject({ taskId, phaseId: project.phaseId, orderKey: 'a1', wbsCode: expect.any(String),
+      taskCreatedAt: expect.any(String), taskUpdatedAt: expect.any(String) });
+    expect(control.statuses[0]).toMatchObject({ statusMappingId: mapping, color: '#ABCDEF', icon: 'lock', displayOrder: 7 });
+
+    try {
+      await changeRedactions(['project_tasks.phase_id', 'project_phases.wbs_code', 'order_key', 'created_at', 'updated_at',
+        'statuses.color', 'statuses.icon', 'project_status_mappings.display_order', 'statuses.name', 'projects.start_date']);
+      const projected = await screen();
+      expect(projected.project).toMatchObject({ projectId: project.projectId, statusName: null, startDate: null });
+      expect(projected.phases[0]).toMatchObject({ phaseId: project.phaseId, orderKey: null, wbsCode: null });
+      expect(projected.tasks[0]).toMatchObject({ taskId, phaseId: null, orderKey: null, wbsCode: null, taskCreatedAt: null, taskUpdatedAt: null });
+      expect(projected.statuses[0]).toMatchObject({ statusMappingId: mapping, color: null, icon: null, displayOrder: null, name: null });
+      expect((await listCoManagedSharedProjectTasks(db, actor(), { customerTenant: world.customer,
+        relationshipId: world.relationshipId, projectId: project.projectId })).rows[0].taskUpdatedAt).toBeNull();
+      expect((await getCoManagedProjectTaskSnapshot(db, actor(), resource(taskId))).taskUpdatedAt).toBeNull();
+      for (const hidden of ['phase_id', 'project_phases']) {
+        await changeRedactions([hidden]);
+        expect((await screen()).phases).toEqual([]);
+      }
+      for (const hidden of ['project_tasks.task_id', 'project_tasks', 'tasks']) {
+        await changeRedactions([hidden]);
+        expect((await screen()).tasks).toEqual([]);
+      }
+      await changeRedactions(['projects.project_id']);
+      await expect(screen()).rejects.toThrow();
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
+  it('T005 masks fresh and stored assignment receipts while retaining candidate admission', async () => {
+    const project = await seedL3cProject(db, world, 'Assignment projection', ['Assigned task']);
+    await shareProject(db, world, project.projectId, true);
+    const task = resource(project.taskIds[0]);
+    const assign = (assignee = self(), expectedRevision: number | null = null, operationId = uuidv4()) =>
+      assignCoManagedProjectTask(db, actor(), task, { assignee, expectedRevision, operationId });
+    const operationId = uuidv4();
+    const control = await assign(self(), null, operationId);
+    expect(control.assigneeName).toBe('Test Project Manager');
+
+    try {
+      let revision = control.revision;
+      for (const hidden of ['assignee_name', 'users', 'teams']) {
+        await changeRedactions([hidden]);
+        expect(await assign(self(), null, operationId)).toMatchObject({ revision: control.revision, assigneeName: null });
+        const next = await assign(self(), revision);
+        expect(next).toMatchObject({ revision: revision + 1, assigneeName: null });
+        revision = next.revision;
+        await expect(assign({ kind: 'user', id: world.viewer.userId }, revision)).rejects.toThrow();
+      }
+      await changeRedactions(['co_managed_project_task_references.reference_id']);
+      await expect(assign(self(), null, operationId)).rejects.toThrow();
+      await expect(assign(self(), revision)).rejects.toThrow();
+      expect((await referenceRow(task.id)).revision).toBe(revision);
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
   it('applies an in-scope edit to the customer task and bumps the reference revision', async () => {
     const id = collab.taskIds[0];
     const snapshot = await openTask(id);

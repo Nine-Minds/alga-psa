@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { lockCoManagedLocalAuthentication } from './localAuthentication';
 import { evaluateCoManagedAccess, type CoManagedVisibilityMode } from './policy';
-import { coManagedEditFieldPaths, isCoManagedTaskResourceHidden } from './sharedWorkProjection';
+import { coManagedEditFieldPaths, isCoManagedTaskResourceHidden, maskCoManagedSnapshot } from './sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { withCoManagedSharedWork, CoManagedSharedWorkError, loadCoManagedHomeFacts, loadCoManagedLifecycleFacts,
   loadCoManagedStaffRoles, type CoManagedSessionActor, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
@@ -21,6 +21,7 @@ export type CoManagedSummaryValue = string | number | boolean | CoManagedDisplay
 export interface CoManagedSharedWorkSummary {
   resource: CoManagedSharedResource;
   revision: number;
+  customerName?: string | null;
   /** Allowlisted metadata only. A key is ABSENT when the source is empty or redacted; never a placeholder null. */
   fields: Record<string, CoManagedSummaryValue>;
 }
@@ -41,11 +42,13 @@ export function visibleCoManagedFields(candidates: Record<string, CoManagedSumma
 }
 const text = (value: unknown): string | null => value == null ? null : String(value);
 /** Organization display values are projected at the response boundary just like summary fields. */
-// LEVERAGE: pattern co-managed-org-name-projection — each response envelope calls this by hand (ticket list
-// here, ticket screen in ticketCollaboration.ts). A single projection boundary would make the third and later
-// envelopes impossible to forget; ticketConversation.ts:68 is the next one that would move onto it.
 export function visibleCoManagedOrganizationName(value: unknown, redactions: readonly string[]): string {
-  return isCoManagedReadFieldHidden(redactions, CO_MANAGED_ORGANIZATION_NAME_ALIASES) ? '' : text(value) ?? '';
+  return maskCoManagedSnapshot(redactions, { organizationName: text(value) }, { organizationName: CO_MANAGED_ORGANIZATION_NAME_ALIASES }).organizationName ?? '';
+}
+export async function readCoManagedTicketOrganizationName(trx: Knex.Transaction, tenant: string, redactions: readonly string[]): Promise<string> {
+  if (isCoManagedReadFieldHidden(redactions, CO_MANAGED_ORGANIZATION_NAME_ALIASES)) return '';
+  const row = await tenantDb(trx, tenant).table('tenants').first('client_name');
+  return visibleCoManagedOrganizationName(row?.client_name, redactions);
 }
 const date = (value: unknown): string | null => value == null ? null : value instanceof Date ? value.toISOString() : String(value);
 function reference(tenant: string, kind: CoManagedDisplayReference['kind'], id: unknown, name: unknown): CoManagedDisplayReference | null {
@@ -160,7 +163,10 @@ export async function readCoManagedSummaryCandidates(trx: Knex.Transaction, reso
 async function readSummary(context: CoManagedSharedWorkContext): Promise<CoManagedSharedWorkSummary> {
   const { trx, resource, revision, redactedFields } = context;
   if (resource.kind === 'project_task' && isCoManagedTaskResourceHidden(redactedFields)) throw new CoManagedSharedWorkError();
-  return { resource, revision, fields: visibleCoManagedFields(await readCoManagedSummaryCandidates(trx, resource), redactedFields) };
+  const fields = visibleCoManagedFields(await readCoManagedSummaryCandidates(trx, resource), redactedFields);
+  return { resource, revision, fields,
+    ...(resource.kind === 'ticket' ? { customerName: (await readCoManagedTicketOrganizationName(trx, resource.tenant, redactedFields)) || null } : {}),
+  };
 }
 
 /** Authorized read of one shared work item. A denial in ANY matrix layer is the same opaque error (404). */
@@ -283,9 +289,8 @@ export async function listCoManagedCustomerTickets(db: Knex, actor: CoManagedSes
       if (!boards.length && !explicit.size) continue;
       const scopeByBoard = new Map<string, { canCollaborate: boolean }>(boards.map((b: any) => [b.board_id, { canCollaborate: b.can_collaborate }]));
       const boardIds = boards.map((b: any) => b.board_id), explicitIds = [...explicit.keys()];
-      const customer = await tenantDb(trx, customerTenant).table('tenants').first('client_name');
-      const redactions = home.redactedFields.concat(lifecycle.relationship.redacted_fields ?? []);
-      const customerName = visibleCoManagedOrganizationName(customer?.client_name, redactions);
+      const redactions = home.readRedactedFields.concat(lifecycle.relationship.redacted_fields ?? []);
+      const customerName = await readCoManagedTicketOrganizationName(trx, customerTenant, redactions);
       sources.push({
         fetch: async (after, limit) => {
           const query = ticketQuery(trx, customerTenant).where(scoped => scoped.whereIn('tickets.board_id', boardIds).orWhereIn('tickets.ticket_id', explicitIds)).forShare('tickets');

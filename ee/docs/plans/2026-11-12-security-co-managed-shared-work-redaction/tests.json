@@ -1,0 +1,131 @@
+[
+  {
+    "id": "T001",
+    "description": "Behavioral (list boundary): projects model masked loader with relationship redactions naming clients.client_name, contacts.full_name, statuses.name, users.* returns NULL for client_name, contact_name, status_name/is_closed, manager name; fails without the descriptor fix",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F010"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Behavioral (Smart Search boundary): loadProjectTextRows / assembleProjectCandidate with the same qualified redactions emit no client, contact, status or manager value in the model candidate; task columns (priority_name, status_name, assigned_to_name) covered the same way",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F010"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit: descriptor registry generates aliases and SQL mask for every projected column; every column in PROJECT_MASKED_ROW_COLUMNS and each joined output has a descriptor with its concrete sources (extend project.maskedByIds.test.ts)",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F001"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed integration: getCoManagedSharedProjectScreen with relationship redactions for phase_id, project_tasks.phase_id, wbs_code, order_key, created_at/updated_at, and whole-resource project_phases / tasks: returned payload contains none of the hidden values; hidden resource/identifier drops rows; status color/icon/order follow status redactions",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F011"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed integration: assignCoManagedProjectTask with assignee_name / users / teams redacted returns null (or omits) assigneeName on a fresh receipt AND on an operationId replay, while eligibility is still enforced against the candidate; unredacted case still returns the name",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F011"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed integration: contact-scoped requester (effective project scope = contact) cannot list task ids, read a staff-started thread or create a comment on a project the portal hides, nor on a task whose status mapping is not visible; same-client contact with client scope and a visible project still works",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F015"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Unit: requester-visible-task helper returns identical project/task sets for batch listing and single-task admission (no divergence between listRequesterSharedTaskIds and withRequesterTaskPrincipal)",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F004"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed integration: assigned technician whose ticket:read rule exposes title but whose ticket:update rule redacts title cannot change title through editCoManagedTicket / saveSharedTicketEditAction; a field redacted for neither can still be edited; read display still shows the title",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F013"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Unit: loadCoManagedHomeFacts returns distinct read and update redaction sets and withCoManagedSharedPrincipal selects the set matching the action (read context gets read set, update context gets update set, both get relationship redactions)",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F013"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Behavioral: pendingRouting + deliverRoutingRow for an escalation_returned customer recipient whose ticket-read policy redacts title, ticket_number, actor and client_name emits only neutral values in email and in-app payloads; an evaluated recipient with unavailable redactions is skipped, never rendered unrestricted; sponsor-side behavior unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F014"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Behavioral: getCoManagedTicketScreen with relationship redacted_fields containing client_name returns no customerName (omitted or null) and performs no tenant name read outside the projection; unredacted case unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F012",
+      "F010"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed integration: getCoManagedTicketConversationScreen with client_name / tenants / organizationName redacted omits author.organizationName for customer-authored and reference-actor comments while keeping separately authorized displayName; extend coManagedConversationAuthorShaping integration test",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F010"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Behavioral: shared summary / list customerName honors organization-name redaction (or the intentional exception is asserted)",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F007"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "DB-backed integration (race): with manage permission revoked after the check would have run, replaceCoManagedSlaPriorityMappings writes nothing (permission checked and row-locked inside the writing transaction); revoked caller gets PERMISSION_DENIED; non-sponsor still FORBIDDEN; authorized save still replaces mappings",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F016",
+      "F017"
+    ]
+  }
+]
