@@ -34,7 +34,8 @@ import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { MIGRATION_CREATE_RESOURCES } from '@alga-psa/jobs/lib/migrations/applyPermissions';
 import { activeMspTechnicians, extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
-import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
+import { spreadsheetFailureFindings } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
+import { isMigrationFailureCode, isSpreadsheetPreparationFailure } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService, exclusionCsvRows } from './MigrationReportService';
 import {
   selectionPreview,
@@ -289,6 +290,10 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
   const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
   const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, await visibleConversionNotes(user, notes));
 
+  // This also protects rows written by earlier preparation workers.
+  const spreadsheetFailure = isSpreadsheetPreparationFailure(job);
+  const diagnostics = parseDiagnostics(job.failure_diagnostics);
+
   return {
     ...toSummary(job, entities, (await tenantImportStages(knex, tenant, [job])).get(migrationJobId)),
     sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
@@ -296,10 +301,10 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     ...preview,
     conversionNoteCount: Math.max(preview.conversionNotes.length,
       typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0),
-    failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
+    failureDiagnostics: spreadsheetFailure ? spreadsheetFailureFindings(job.failure_code, diagnostics) : diagnostics,
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
-    error: job.error ?? null,
+    error: spreadsheetFailure ? null : job.error ?? null,
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,
@@ -819,6 +824,12 @@ export async function getMigrationInspectionDiagnostics(
     .first();
   if (!row) {
     return [];
+  }
+  const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId })
+    .first('source_type', 'state', 'failure_code', 'records_import');
+  if (job && isSpreadsheetPreparationFailure(job)) {
+    const summary = parseReportSummary(row.summary);
+    return spreadsheetFailureFindings(job.failure_code, parseDiagnostics(summary.diagnostics));
   }
   const summary = typeof row.summary === 'string' ? JSON.parse(row.summary) : row.summary;
   return (summary as { diagnostics?: unknown[] }).diagnostics ?? [];

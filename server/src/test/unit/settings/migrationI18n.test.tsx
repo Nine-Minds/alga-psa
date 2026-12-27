@@ -489,9 +489,21 @@ it.each([
   expect(document.body).not.toHaveTextContent('English diagnostic prose');
 });
 
+it('renders the generic spreadsheet failure without showing legacy exception details', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode: 'conversion_failed',
+    error: "ENOENT: no such file or directory, open '/tmp/amp-prepare-a21/source.csv'",
+    failureDiagnostics: [{ code: 'AMP_NOT_SQLITE', message: 'Could not read /tmp/amp-prepare-a21/source.csv' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()('importExport.migration.failures.conversionFailed'));
+  expect(document.body).not.toHaveTextContent('/tmp/amp-prepare-a21');
+});
+
 it('shows the localized skip reasons when all spreadsheet rows were skipped in preparation', async () => {
   actions.details.mockResolvedValue({
     ...details, state: 'failed', sourceType: 'generic', failureCode: 'no_importable_records', failureDiagnostics: [],
+    error: 'The converted package carries no record any entity could import',
     conversionNotes: [{
       code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'English skip reason',
       params: { columns: 'email' },
@@ -503,6 +515,7 @@ it('shows the localized skip reasons when all spreadsheet rows were skipped in p
   const notes = await screen.findByTestId('amp-job-conversion-notes');
   expect(notes).toHaveTextContent(translator()('importExport.migration.conversion.missingRequired', { columns: 'email' }));
   expect(notes).not.toHaveTextContent('English skip reason');
+  expect(document.body).not.toHaveTextContent('The converted package carries no record');
 });
 
 it('shows no conversion-notes panel for a job that carried none', async () => {

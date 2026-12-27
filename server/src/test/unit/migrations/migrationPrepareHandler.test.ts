@@ -516,7 +516,30 @@ describe('migration_prepare', () => {
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
   });
 
-  it('retains distinct skip reasons when background spreadsheet conversion yields no records', async () => {
+  it('logs the spreadsheet exception and persists only a preparation failure code', async () => {
+    hoisted.job = {
+      ...connectWiseJob('uploaded'), source_type: 'generic', entity_type: 'contacts',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]), source_file_name: 'contacts.csv',
+    };
+    const raw = "ENOENT: no such file or directory, open '/tmp/amp-prepare-test/source.csv'";
+    const { ConversionWorkerError } = await import('@alga-psa/jobs/lib/migrations/conversionWorker');
+    hoisted.runConversionTask.mockRejectedValueOnce(new ConversionWorkerError('conversion_failed', raw, [
+      { code: 'AMP_NOT_SQLITE', message: raw },
+    ]));
+    const { default: logger } = await import('@alga-psa/core/logger');
+
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalledWith('[migration_prepare] failed', expect.objectContaining({
+      tenant: 'tenant-1', migrationJobId: 'job-1', failureCode: 'conversion_failed', error: raw,
+    }));
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({
+      state: 'failed', failure_code: 'conversion_failed', error: null, failure_diagnostics: null,
+    });
+    expect(JSON.stringify(hoisted.reports)).not.toContain('/tmp/amp-prepare-test');
+  });
+
+  it('retains the first five distinct skip reasons when spreadsheet conversion yields no records', async () => {
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
       source_file_id: null, source_file_name: 'contacts.csv',
@@ -528,22 +551,26 @@ describe('migration_prepare', () => {
       hoisted.workDirectories.push(directory);
       return _files.map((file) => ({ ...file, path: `${directory}/source.csv`, size: 24, sha256: 'a'.repeat(64) }));
     });
+    const distinct = ['email', 'first_name', 'last_name', 'title', 'phone', 'mobile'];
+    const warnings = ['email', 'email', ...distinct.slice(1), 'last_name'];
     hoisted.runConversionTask.mockImplementation(conversionProducing(
-      { ...VALID_VALIDATION, rowCounts: { package_diagnostics: 2 } },
-      { count: 2, diagnostics: [2, 3].map((sourceRow) => ({
-        code: 'CSV_MISSING_REQUIRED', severity: 'warning', sourceRow,
-        message: `source.csv row ${sourceRow}: Required email is missing.`,
-        params: { feed: 'source.csv', columns: 'email' },
+      { ...VALID_VALIDATION, rowCounts: { package_diagnostics: warnings.length } },
+      { count: warnings.length, diagnostics: warnings.map((column, index) => ({
+        code: 'CSV_MISSING_REQUIRED', severity: 'warning', sourceRow: index + 2,
+        message: `source.csv row ${index + 2}: Required ${column} is missing.`,
+        params: { feed: 'source.csv', columns: column },
       })) },
     ));
 
     await expect(runPrepare()).resolves.toBeUndefined();
 
-    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records' });
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records', error: null });
     const report = hoisted.reports.find((entry) => entry.report_type === 'conversion');
     expect(JSON.parse(String(report?.summary))).toEqual({
-      diagnostics: [{ code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'Required email is missing.', params: { columns: 'email' } }],
-      diagnosticCount: 1,
+      diagnostics: distinct.slice(0, 5).map(column => ({
+        code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: `Required ${column} is missing.`, params: { columns: column },
+      })),
+      diagnosticCount: 5,
     });
     expect(hoisted.uploadStream).not.toHaveBeenCalled();
     expect(hoisted.stage).not.toHaveBeenCalled();

@@ -380,7 +380,7 @@ const DiagnosticsList = ({ details }: { details: MigrationJobDetails }): React.J
 const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   const finding = csvReadFinding(details);
-  const showFailureDetails = !finding && !hasSpreadsheetFormatFailure(details.failureCode);
+  const showFailureDetails = details.sourceType !== 'generic' && !finding && !hasSpreadsheetFormatFailure(details.failureCode);
   const reason = migrationFailureMessage(details.failureCode, t, finding ?? undefined);
   return (
     <div className="space-y-4">

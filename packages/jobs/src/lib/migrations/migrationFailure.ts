@@ -93,5 +93,16 @@ export function isMigrationFailureCode(value: unknown): value is MigrationFailur
   return typeof value === 'string' && (MIGRATION_FAILURE_CODES as readonly string[]).includes(value);
 }
 
+/** Recognize preparation failures separately from apply failures and records imports. */
+export function isSpreadsheetPreparationFailure(job: {
+  source_type?: unknown;
+  state?: unknown;
+  failure_code?: unknown;
+  records_import?: unknown;
+}): boolean {
+  return job.source_type === 'generic' && job.records_import == null && job.state === 'failed'
+    && isMigrationFailureCode(job.failure_code);
+}
+
 /** Most validator findings persisted on a job; the operator reads a list, not a log. */
 export const MAX_PERSISTED_FAILURE_DIAGNOSTICS = 200;

@@ -1,3 +1,4 @@
+import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { ConversionNote } from './conversionWorker';
 
 /**
@@ -158,6 +159,22 @@ export function spreadsheetParseFailure(failure: { code: string; params?: unknow
     if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) params[field] = value;
   }
   return { error: `AMP_SPREADSHEET_${code}` as const, params };
+}
+
+/** The only preparation finding currently interpolated into the spreadsheet failure message. */
+export function spreadsheetFailureFindings(code: unknown, diagnostics: readonly AmpDiagnostic[]): AmpDiagnostic[] {
+  if (code !== 'csv_column_count' && code !== 'csv_unclosed_quote') return [];
+  const finding = diagnostics.find((item: { code?: unknown }) => item?.code === code);
+  if (!finding) return [];
+
+  const { row, found, expected } = finding as AmpDiagnostic & { row?: number; found?: number; expected?: number };
+  return [{
+    code: finding.code,
+    message: '',
+    ...(typeof row === 'number' && Number.isSafeInteger(row) && row > 0 ? { row } : {}),
+    ...(code === 'csv_column_count' && typeof found === 'number' && Number.isSafeInteger(found) && found >= 0 ? { found } : {}),
+    ...(code === 'csv_column_count' && typeof expected === 'number' && Number.isSafeInteger(expected) && expected > 0 ? { expected } : {}),
+  }];
 }
 
 /** Keep one example of each skip reason, even when it occurred on many rows. */
