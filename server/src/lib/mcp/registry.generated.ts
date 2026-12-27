@@ -65848,7 +65848,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "null"
                 ],
                 "format": "uuid",
-                "description": "Catalog item. Send this or product, not both."
+                "description": "Catalog item. Send exactly one of service_id, product and custom."
               },
               "product": {
                 "type": [
@@ -65911,6 +65911,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 ],
                 "additionalProperties": false,
                 "description": "A product to find in the catalog, or to create when options.create_missing_products is true."
+              },
+              "custom": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "A free-text line (labour, a setup fee) that is no catalog item. Not on a recurring line. It stays on the accepted quote."
               },
               "description": {
                 "type": "string",
@@ -66028,6 +66035,70 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minItems": 1,
           "maxItems": 500
         },
+        "discount": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "percentage"
+                  ]
+                },
+                "percentage": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 100
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1000
+                }
+              },
+              "required": [
+                "type",
+                "percentage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "fixed"
+                  ]
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Integer in minor units (e.g. cents) of the quote currency. Off the whole order."
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1000
+                }
+              },
+              "required": [
+                "type",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Discount on the whole order, spread over its lines on top of their own discounts."
+        },
         "options": {
           "type": "object",
           "properties": {
@@ -66047,7 +66118,34 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ],
               "format": "uuid",
-              "description": "Required with ticket_materials. Needs ticket:update and access to the ticket."
+              "description": "With ticket_materials, send this or new_ticket. Needs ticket:update and access to the ticket."
+            },
+            "new_ticket": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "An active board. Its default status and priority are used."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "Defaults to the title of the order."
+                }
+              },
+              "required": [
+                "board_id"
+              ],
+              "additionalProperties": false,
+              "description": "With ticket_materials, open a ticket for this order and add the materials there. The contact is not notified. Needs ticket:create."
             },
             "project_id": {
               "type": [
@@ -66245,6 +66343,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "so_id",
                 "so_number"
               ]
+            },
+            "ticket": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "ticket_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "ticket_number": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ticket_id",
+                "ticket_number"
+              ],
+              "description": "The ticket opened for options.new_ticket."
             },
             "materials": {
               "type": "array",

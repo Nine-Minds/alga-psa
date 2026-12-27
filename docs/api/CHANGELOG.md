@@ -15,6 +15,18 @@ Notable, externally visible changes to the Alga PSA REST API, newest first.
 
 **Migration note:** Integrations that delete tasks or phases should handle `409` by leaving the task in place or removing its time entries first. Subscribers that react to `project.task.assigned` will no longer see it for by-product assignee changes.
 
+## 2026-12-24 — Ordered quote import: free-text lines, a discount on the whole order, and a new ticket for materials
+
+**Affected endpoint:** `POST /api/v1/quotes/import-ordered`
+
+**Changes:**
+
+- **Free-text lines.** A line can be `custom: true` instead of naming a `service_id` or a `product`. It stays on the accepted quote (`not_converted` code `one_time_service`). A recurring line cannot be `custom`.
+- **Whole-order discount.** An optional top-level `discount`, with the same shape as a line discount, applies to the whole order on top of the discounts of its lines. A fixed discount larger than the order total returns `400`.
+- **New ticket for materials.** With `one_time_products: "ticket_materials"`, `options.new_ticket` (`board_id`, optional `title`) opens a ticket for the order instead of using an existing `ticket_id`. It needs `ticket:create`. The response returns it as `ticket`, and a repeat returns the same ticket.
+- **Refused win.** When open commitments keep the opportunity from being won, the `opportunity` step carries `refusal` (`code: "open_commitments"`, `count`) next to its English `reason`.
+- **Unchanged.** Requests that were valid before behave as before. The response has one new top-level field, `ticket`, which is `null` unless a ticket was opened.
+
 ## 2026-12-24 — Removing a contract line works again; contract-line calls check billing permissions
 
 **Affected:** `DELETE /api/v1/client-contract-lines/{id}`; `PUT /api/v1/contract-lines/{id}/activation`; `PUT /api/v1/contract-lines/{id}`; `PUT /api/v1/contract-lines/bulk`; `GET /api/v1/contract-lines/{id}/usage-metrics`; `POST /api/v1/contract-line-templates`; `POST /api/v1/contract-line-templates/{id}/create-contract-line`; permissions on `/api/v1/contract-lines/*`, `/api/v1/client-contract-lines/*`, `/api/v1/contract-line-templates/*`, `GET /api/v1/contracts`, `/api/v1/contracts/{contractId}/contract-lines/*`, `GET /api/v1/billing-analytics/overview` and the deprecated `/api/v1/company-contract-lines/*`
