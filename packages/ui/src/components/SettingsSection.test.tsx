@@ -135,12 +135,13 @@ describe('the width of a short control', () => {
     expect(style('outside')).toEqual({});
   });
 
-  it('lets the dropdowns of a row share the line up to that width', () => {
+  it('makes a dropdown in a row as wide as its text, so its neighbours stay on the line', () => {
     render(<SettingsSection title="Queue"><SettingsRow>{dropdown('status')}<button>Refresh</button></SettingsRow></SettingsSection>);
     expect(styleOf(document.getElementById('status-container')!)).toEqual({
-      flex: '1 1 10rem',
-      'min-width': '0',
-      'max-width': 'var(--ui-short-control-width)',
+      flex: '0 1 auto',
+      width: 'auto',
+      'min-width': '8rem',
+      'max-width': '100%',
     });
     expect(styleOf(screen.getByRole('button', { name: 'Refresh' }))).toEqual({});
   });

@@ -149,7 +149,7 @@ export function SettingsPart({ title, help, children }: { title: React.ReactNode
  * Controls in one row: a field and its button, filters, the buttons of a group. A labelled
  * control and a bare button end on the same line, and a narrow row wraps. Two controls that
  * stand beside each other always stand in this row, so nothing else sets their distance.
- * In a group its dropdowns share the line, each up to the one width of a short control.
+ * In a group a dropdown in this row is as wide as its text, so its neighbours stay beside it.
  */
 export function SettingsRow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (

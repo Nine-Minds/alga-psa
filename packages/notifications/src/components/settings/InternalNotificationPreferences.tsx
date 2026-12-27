@@ -258,9 +258,9 @@ export function InternalNotificationPreferences() {
                 );
 
                 return (
-                  <div key={`${category.internal_notification_category_id}-${subtype.internal_notification_subtype_id}-${index}`} className="flex items-center justify-between gap-toolbar">
+                  <div key={`${category.internal_notification_category_id}-${subtype.internal_notification_subtype_id}-${index}`} className="flex flex-wrap items-center justify-between gap-toolbar">
                     <Label className="text-sm">{subtype.display_title || subtype.name}</Label>
-                    <SettingsRow className="items-center justify-end">
+                    <SettingsRow className="ml-auto items-center justify-end">
                       <CustomSelect
                         id={`user-internal-subtype-priority-${subtype.internal_notification_subtype_id}`}
                         value={getSubtypeEffectivePriority(

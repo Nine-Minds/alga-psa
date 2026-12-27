@@ -13,12 +13,14 @@
   max-width: var(--ui-short-control-width);
 }
 
-/* In a row of a group the dropdowns share the line: each grows from 10rem up to the one width. */
+/* In a row of a group a dropdown is as wide as its text, so its neighbours stay on the line.
+   The minimum keeps short values, such as High and Low, at one width. */
 [data-settings-group] [data-settings-row]
   > :has(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
-  flex: 1 1 10rem;
-  min-width: 0;
-  max-width: var(--ui-short-control-width);
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 8rem;
+  max-width: 100%;
 }
 
 /* A second subject has a line above it. Directly at the top of a group there is nothing to divide;

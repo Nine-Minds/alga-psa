@@ -154,10 +154,11 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
   group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
-  language is cut. In a `SettingsRow` the dropdowns share the line, each up to that width. Free text
-  (a name, an address, a domain, a key) fills the column, and so does the time zone picker: its
-  value names the zone and its current time, and its list opens in place. A text field for a short
-  value, such as "30, 7, 1", takes `w-short-control`.
+  language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
+  such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
+  second line while the row has room. Free text (a name, an address, a domain, a key) fills the
+  column, and so does the time zone picker: its value names the zone and its current time, and its
+  list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`.
 - **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
   `className="justify-start"`, or a `SettingsRow` when the button has its own label.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
