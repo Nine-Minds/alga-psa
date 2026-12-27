@@ -1,6 +1,6 @@
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
 import { publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
-import { selectHourlyMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
+import { readStoredHourlyRate, selectHourlyMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 /**
  * Loads a live contract's full billing configuration into an in-memory
  * ContractScenario the simulator workspace can mutate freely. Strictly
@@ -112,6 +112,7 @@ interface TemplateServiceConfigRow {
 interface TemplateHourlyConfigRow {
   config_id: string;
   hourly_rate: number | string | null;
+  hourly_rate_explicit_zero: boolean;
   minimum_billable_time: number | string | null;
   round_up_to_nearest: number | string | null;
 }
@@ -473,6 +474,7 @@ export async function snapshotContractToScenario(
             .select(
               "config_id",
               "hourly_rate",
+              "hourly_rate_explicit_zero",
               "minimum_billable_time",
               "round_up_to_nearest",
             ) as Promise<TemplateHourlyConfigRow[]>,
@@ -757,7 +759,7 @@ async function buildScenarioLine(
           Math.round(configurationQuantity ?? serviceQuantity ?? 1),
         ),
         custom_rate: configDetails.baseConfig.configuration_type === "Hourly"
-          ? configurationCustomRate : configurationCustomRate ?? serviceCustomRate,
+          ? readStoredHourlyRate(configurationCustomRate) : configurationCustomRate ?? serviceCustomRate,
         default_rate: toCents(catalog.currency_rate),
         legacy_default_rate: toCents(catalog.default_rate),
         service_quantity: serviceQuantity,
@@ -888,14 +890,16 @@ function buildTemplateScenarioLine(
       config?.quantity != null ? Number(config.quantity) : null;
     const serviceCustomRate = toCents(membership.custom_rate);
     const configurationCustomRate = toCents(config?.custom_rate);
-    const customRate = configurationCustomRate ?? serviceCustomRate;
+    const customRate = configurationType === "Hourly"
+      ? readStoredHourlyRate(configurationCustomRate) ?? readStoredHourlyRate(serviceCustomRate)
+      : configurationCustomRate ?? serviceCustomRate;
 
     let configuration: ScenarioServiceConfig;
     if (configurationType === "Hourly") {
       const hourly = config ? hourlyByConfigId.get(config.config_id) : undefined;
       configuration = {
         configuration_type: "Hourly",
-        hourly_rate: toCents(hourly?.hourly_rate) ?? customRate,
+        hourly_rate: readStoredHourlyRate(hourly?.hourly_rate, hourly?.hourly_rate_explicit_zero) ?? customRate,
         minimum_billable_time:
           Number(hourly?.minimum_billable_time ?? 0) || 0,
         round_up_to_nearest:

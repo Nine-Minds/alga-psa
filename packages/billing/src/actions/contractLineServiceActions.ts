@@ -1,5 +1,6 @@
 'use server';
 
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import { loadContractLineServiceRoster } from '../lib/billing/contractLineServiceRoster';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
@@ -517,9 +518,10 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
             .where({ config_id: config.config_id })
             .first();
         } else if (config.configuration_type === 'Hourly') {
-          typeConfig = await tenantScopedTable(trx, tenant, 'contract_template_line_service_hourly_config')
+          const hourly = await tenantScopedTable(trx, tenant, 'contract_template_line_service_hourly_config')
             .where({ config_id: config.config_id })
             .first();
+          typeConfig = hourly ? { ...hourly, hourly_rate: readStoredHourlyRate(hourly.hourly_rate, hourly.hourly_rate_explicit_zero) } : null;
         } else if (config.configuration_type === 'Usage') {
           typeConfig = await tenantScopedTable(trx, tenant, 'contract_template_line_service_usage_config')
             .where({ config_id: config.config_id })
@@ -676,11 +678,12 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
           })
           .first();
       } else if (configToUse.configuration_type === 'Hourly') {
-        typeConfig = await tenantScopedTable(trx, tenant, 'contract_template_line_service_hourly_config')
+        const hourly = await tenantScopedTable(trx, tenant, 'contract_template_line_service_hourly_config')
           .where({
             config_id: configToUse.config_id,
           })
           .first();
+        typeConfig = hourly ? { ...hourly, hourly_rate: readStoredHourlyRate(hourly.hourly_rate, hourly.hourly_rate_explicit_zero) } : null;
       } else if (configToUse.configuration_type === 'Usage') {
         typeConfig = await tenantScopedTable(trx, tenant, 'contract_template_line_service_usage_config')
           .where({

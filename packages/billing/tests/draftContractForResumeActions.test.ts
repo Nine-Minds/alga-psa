@@ -739,10 +739,22 @@ describe('getDraftContractForResume action', () => {
     expect(result.hourly_services[0]).toMatchObject({
       service_id: 'svc-hourly',
       hourly_rate: 10100,
+      follows_catalog_hourly_rate: false,
     });
     expect(result.usage_services[0]).toMatchObject({
       service_id: 'svc-usage',
       unit_rate: 575,
+    });
+
+    const legacyRows = await getContractLineServicesWithConfigurations('hourly-1');
+    getContractLineServicesWithConfigurations.mockResolvedValueOnce(legacyRows.map((row: any) => ({
+      ...row,
+      typeConfig: { ...row.typeConfig, hourly_rate_explicit_zero: true },
+    })));
+    const explicit = await getDraftContractForResume('contract-1');
+    expect(explicit.hourly_services[0]).toMatchObject({
+      hourly_rate: 0,
+      follows_catalog_hourly_rate: false,
     });
   });
 

@@ -1,5 +1,6 @@
 'use server';
 
+import { readStoredHourlyRate, resolveHourlyServiceRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
@@ -1095,7 +1096,7 @@ export const createContractTemplateFromWizard = withAuth(async (
       const templateLineId = await recordTemplateMapping(hourlyPlanId, null);
 
       for (const service of filteredHourlyServices) {
-        const normalizedHourlyRate = firstPositiveRateInCents(
+        const normalizedHourlyRate = service.hourly_rate === 0 ? 0 : firstPositiveRateInCents(
           service.hourly_rate,
           hourlyCatalog.modeDefaults.get(service.service_id),
           hourlyCatalog.currentPrices.get(service.service_id)
@@ -1131,6 +1132,7 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
+          hourly_rate_explicit_zero: normalizedHourlyRate === 0,
           minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
           round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
@@ -1189,7 +1191,7 @@ export const createContractTemplateFromWizard = withAuth(async (
       const blockTemplateLineId = await recordTemplateMapping(blockPlanId, null);
 
       for (const service of entry.services) {
-        const normalizedHourlyRate = firstPositiveRateInCents(
+        const normalizedHourlyRate = service.hourly_rate === 0 ? 0 : firstPositiveRateInCents(
           service.hourly_rate,
           hourlyModeDefaultsByServiceId.get(service.service_id),
           serviceCatalogById.get(service.service_id)?.default_rate
@@ -1220,6 +1222,7 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
+          hourly_rate_explicit_zero: normalizedHourlyRate === 0,
           minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
           round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
@@ -3470,16 +3473,17 @@ export const getDraftContractForResume = withAuth(async (
       location_id: line.location_id ?? null,
       enable_proration: Boolean(line.enable_proration),
       custom_rate: line.rate != null ? Math.round(Number(line.rate)) : null,
-      members: servicesWithConfig.map(({ service, configuration, typeConfig, bucketConfig }) => {
+      members: servicesWithConfig.map(({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate }) => {
         const fixedTypeConfig =
           typeConfig && 'pricing_basis' in typeConfig ? (typeConfig as IContractLineServiceFixedConfig) : null;
         const hourlyCfg = isHourlyConfig(typeConfig) ? typeConfig : null;
         const usageCfg = isUsageConfig(typeConfig) ? typeConfig : null;
         const resolvedRate =
           line.contract_line_type === 'Hourly'
-            ? firstPositiveRateInCents(
-                hourlyCfg?.hourly_rate,
+            ? resolveHourlyServiceRate(
+                readStoredHourlyRate(hourlyCfg?.hourly_rate, hourlyCfg?.hourly_rate_explicit_zero),
                 configuration?.custom_rate,
+              ) ?? effective_hourly_rate ?? firstPositiveRateInCents(
                 hourlyModeDefaultsByServiceId.get(service.service_id),
                 service.default_rate
               )
@@ -3532,8 +3536,12 @@ export const getDraftContractForResume = withAuth(async (
     } else if (line.contract_line_type === 'Hourly') {
       servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate }) => {
         const hourlyConfig = isHourlyConfig(typeConfig) ? typeConfig : null;
-        const override = hourlyConfig?.hourly_rate ?? configuration?.custom_rate;
-        const hourlyRateCents = override ?? effective_hourly_rate ?? undefined;
+        const override = resolveHourlyServiceRate(
+          readStoredHourlyRate(hourlyConfig?.hourly_rate, hourlyConfig?.hourly_rate_explicit_zero),
+          configuration?.custom_rate,
+        );
+        const modePrefill = hourlyModeDefaultsByServiceId.get(service.service_id);
+        const hourlyRateCents = override ?? effective_hourly_rate ?? firstPositiveRateInCents(modePrefill, service.default_rate);
 
         // Resumed terms are the ones the line bills under: the line's own value
         // (an explicit 0 included), else the per-service copy — the engine's
@@ -3554,7 +3562,7 @@ export const getDraftContractForResume = withAuth(async (
           service_id: service.service_id,
           service_name: service.service_name,
           hourly_rate: hourlyRateCents,
-          follows_catalog_hourly_rate: override == null,
+          follows_catalog_hourly_rate: override == null && (effective_hourly_rate != null || modePrefill == null),
           bucket_overlay:
             bucketConfig && isBucketConfig(bucketConfig)
               ? {

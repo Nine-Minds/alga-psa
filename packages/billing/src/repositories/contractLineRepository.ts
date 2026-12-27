@@ -1,4 +1,5 @@
 import { ensureContractLineServiceConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { deleteTemplateLineDependents, deleteWizardBackingLines } from '../lib/billing/templateLineDeletion';
 import { Knex } from 'knex';
@@ -722,6 +723,7 @@ async function writeClonedServiceConfiguration(
       tenant,
       config_id: spec.config_id,
       hourly_rate: spec.hourly.hourly_rate,
+      hourly_rate_explicit_zero: spec.hourly.hourly_rate === 0,
       minimum_billable_time: spec.hourly.minimum_billable_time ?? 0,
       round_up_to_nearest: spec.hourly.round_up_to_nearest ?? 0,
       created_at: now,
@@ -1550,9 +1552,7 @@ async function cloneContractLineServiceRows(
         : null,
       hourly: configurationType === 'Hourly' || sourceHourlyTerms || sourceHourlyRate
         ? {
-            hourly_rate: sourceHourlyRate?.hourly_rate === null || sourceHourlyRate?.hourly_rate === undefined
-              ? null
-              : Number(sourceHourlyRate.hourly_rate),
+            hourly_rate: readStoredHourlyRate(sourceHourlyRate?.hourly_rate, sourceHourlyRate?.hourly_rate_explicit_zero),
             minimum_billable_time:
               sourceHourlyRate?.minimum_billable_time ?? sourceHourlyTerms?.minimum_billable_time ?? 0,
             round_up_to_nearest:

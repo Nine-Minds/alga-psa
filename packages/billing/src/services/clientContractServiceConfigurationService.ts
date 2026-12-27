@@ -1,4 +1,5 @@
 import { Knex } from 'knex';
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
   IContractLineServiceConfiguration,
@@ -53,6 +54,7 @@ type ContractLineServiceHourlyCoreRow = Omit<
   'hourly_rate' | 'minimum_billable_time' | 'round_up_to_nearest'
 > & {
   hourly_rate?: DbNumeric | null;
+  hourly_rate_explicit_zero?: boolean;
   minimum_billable_time?: DbNumeric | null;
   round_up_to_nearest?: DbNumeric | null;
 };
@@ -296,7 +298,7 @@ export class ClientContractServiceConfigurationService {
           config_id: baseConfig.config_id,
           minimum_billable_time: (hourlyCore?.minimum_billable_time ?? hourlyMeta?.minimum_billable_time) ?? 0,
           round_up_to_nearest: (hourlyCore?.round_up_to_nearest ?? hourlyMeta?.round_up_to_nearest) ?? 0,
-          hourly_rate: hourlyCore?.hourly_rate != null ? Number(hourlyCore.hourly_rate) : null,
+          hourly_rate: readStoredHourlyRate(hourlyCore?.hourly_rate, hourlyCore?.hourly_rate_explicit_zero),
           enable_overtime: Boolean(hourlyMeta?.enable_overtime),
           overtime_rate: hourlyMeta?.overtime_rate != null ? Number(hourlyMeta.overtime_rate) : null,
           overtime_threshold: hourlyMeta?.overtime_threshold ?? null,

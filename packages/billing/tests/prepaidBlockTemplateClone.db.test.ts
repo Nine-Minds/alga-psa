@@ -162,6 +162,31 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
     expect(rates).toEqual([null, null]);
   });
 
+  it('inherits catalog pricing for a legacy template zero and copies an explicit zero override', async () => {
+    const { templateLineId } = await seedTemplateLine(false, true);
+    const contractId = await newContract('EUR');
+    const templateConfigs = await db('contract_template_line_service_configuration')
+      .where({ tenant, template_line_id: templateLineId }).select('config_id', 'service_id');
+    for (const config of templateConfigs) {
+      await db('contract_template_line_service_hourly_config').where({ tenant, config_id: config.config_id })
+        .update({ hourly_rate: 0, hourly_rate_explicit_zero: config.service_id === svcB });
+    }
+    await db('service_prices').insert({
+      tenant, service_id: svcA, currency_code: 'EUR', effective_date: '2020-01-01', rate: 14000,
+    });
+    const result = await db.transaction((trx) =>
+      repo.cloneTemplateLineToContract(trx, tenant, contractId, templateLineId, { currencyCode: 'EUR' }));
+    const configs = await db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: result.contract_line_id }).select('config_id', 'service_id');
+    const rates = await db('contract_line_service_hourly_configs').where({ tenant })
+      .whereIn('config_id', configs.map((config) => config.config_id));
+    const stored = (serviceId: string) => rates.find((rate) =>
+      rate.config_id === configs.find((config) => config.service_id === serviceId)?.config_id);
+    expect(stored(svcA)).toMatchObject({ hourly_rate: null, hourly_rate_explicit_zero: false });
+    expect(stored(svcB)?.hourly_rate_explicit_zero).toBe(true);
+    expect(Number(stored(svcB)?.hourly_rate)).toBe(0);
+  });
+
   it.each([
     ['shared/billingClients/templateClone', () => legacyShared.cloneTemplateContractLine],
     ['packages/billing templateClone', () => legacyBilling.cloneTemplateContractLine],
@@ -279,7 +304,7 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
 
     // A preset without covered hourly rates cannot produce a block line.
     const unpricedLine = uuidv4();
-    await db('contract_lines').insert({ tenant, contract_line_id: unpricedLine, contract_id: contractId, contract_line_name: 'No rates', contract_line_type: 'Hourly' });
+    await db('contract_lines').insert({ tenant, contract_line_id: unpricedLine, contract_id: await newContract('JPY'), contract_line_name: 'No rates', contract_line_type: 'Hourly' });
     await db('contract_line_services').insert({ tenant, contract_line_id: unpricedLine, service_id: svcA });
     await expect(db.transaction((trx) => configService.copyPresetPrepaidBlockToLine(trx, tenant, presetId, unpricedLine))).rejects.toThrow();
   });

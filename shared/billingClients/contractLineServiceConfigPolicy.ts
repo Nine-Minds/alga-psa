@@ -118,6 +118,16 @@ export function resolveContractLineServiceConfig(
   return { configurationType, typeConfig: resolvedTypeConfig };
 }
 
+/** Historical zero placeholders were never billed as an override. */
+export function readStoredHourlyRate(
+  rate: number | string | null | undefined,
+  explicitZero = false,
+): number | null {
+  if (rate == null) return null;
+  const value = Number(rate);
+  return Number.isFinite(value) && (value > 0 || (value === 0 && explicitZero)) ? value : null;
+}
+
 /** Baseline hourly rate before entry, user-type and project overrides. */
 export function resolveHourlyServiceRate(
   hourlyRate: number | string | null | undefined,
@@ -129,7 +139,7 @@ export function resolveHourlyServiceRate(
     const rate = Number(value);
     return Number.isFinite(rate) && rate >= 0 ? rate : undefined;
   };
-  return nonNegativeRate(hourlyRate) ?? nonNegativeRate(configurationRate) ?? nonNegativeRate(currencyRate);
+  return nonNegativeRate(hourlyRate) ?? readStoredHourlyRate(configurationRate) ?? nonNegativeRate(currencyRate);
 }
 
 /** Keep the legacy all-members fallback when a line has no hourly configs. */

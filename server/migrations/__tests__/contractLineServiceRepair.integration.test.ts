@@ -47,7 +47,9 @@ beforeAll(async () => {
       contract_line_id uuid NOT NULL, service_id uuid NOT NULL, configuration_type text NOT NULL,
       custom_rate numeric, quantity integer, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_line_service_hourly_configs (tenant uuid, config_id uuid, hourly_rate numeric NOT NULL,
+      hourly_rate_explicit_zero boolean NOT NULL DEFAULT false,
       minimum_billable_time integer NOT NULL, round_up_to_nearest integer NOT NULL, PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_template_line_service_hourly_config (tenant uuid, config_id uuid, hourly_rate numeric, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_line_service_fixed_config (tenant uuid, config_id uuid, pricing_basis text,
       base_rate numeric, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_line_service_usage_config (tenant uuid, config_id uuid,
@@ -91,7 +93,7 @@ beforeAll(async () => {
     { ...config, tenant: neighbor, service_id: orphan },
   ]);
   await db('contract_line_service_hourly_configs').insert({
-    tenant, config_id: config.config_id, hourly_rate: 0, minimum_billable_time: 15, round_up_to_nearest: 15,
+    tenant, config_id: config.config_id, hourly_rate: 0, hourly_rate_explicit_zero: true, minimum_billable_time: 15, round_up_to_nearest: 15,
   });
 }, 60_000);
 
@@ -119,8 +121,7 @@ describe('contract line service membership repair', () => {
     const log = vi.spyOn(console, 'log');
     try {
       await migration.up(db);
-      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('1 repaired'));
-      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('"no effective hourly catalog rate in contract currency":1'));
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('2 repaired, 1 repaired hourly memberships without a current catalog rate'));
       await migration.up(db);
       expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired'));
     } finally {
@@ -131,7 +132,9 @@ describe('contract line service membership repair', () => {
     expect(repaired).toMatchObject({ configuration: { configuration_type: 'Hourly' }, effectiveHourlyRate: 13700 });
     expect(await db('contract_line_service_hourly_configs').where({ tenant, config_id: repaired?.configuration?.config_id }).first())
       .toMatchObject({ hourly_rate: null, minimum_billable_time: 0, round_up_to_nearest: 0 });
-    expect(after.find((row) => row.service.service_id === unresolved)?.effectiveHourlyRate).toBeNull();
+    expect(after.find((row) => row.service.service_id === unresolved)).toMatchObject({
+      configuration: { configuration_type: 'Hourly' }, effectiveHourlyRate: null,
+    });
     expect(await loadContractLineServiceRoster(db, neighbor, lineId, 'Hourly', 'CAD', '2026-12-26')).toEqual([]);
 
     // Verify the same schema can author catalog-inherited memberships atomically.

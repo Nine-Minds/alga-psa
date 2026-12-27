@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IService, IContractLineServiceConfiguration } from '@alga-psa/types';
 import { joinEffectiveServicePrice } from './pricing/joinEffectiveServicePrice';
-import { resolveHourlyServiceRate } from '../contractLineServiceConfigPolicy';
+import { readStoredHourlyRate, resolveHourlyServiceRate } from '../contractLineServiceConfigPolicy';
 
 /** Membership drives the read; overlays and legacy duplicate configs decorate it. */
 export async function loadContractLineServiceRoster(
@@ -35,6 +35,7 @@ export async function loadContractLineServiceRoster(
     member_quantity: number | null;
     configuration: IContractLineServiceConfiguration | null;
     hourly_rate: string | number | null;
+    hourly_rate_explicit_zero: boolean | null;
     currency_rate: string | number | null;
     fixed: { config_id: string; pricing_basis: 'unit' | 'bundle' | null; base_rate: number | null } | null;
     usage: { config_id: string; measurement_mode: 'additive' | 'period_total' | null } | null;
@@ -42,7 +43,7 @@ export async function loadContractLineServiceRoster(
   const rows = await query.where('member.contract_line_id', lineId)
     .select<Row[]>(
       'sc.*', 'member.service_id as service_id', 'st.name as service_type_name',
-      'member.custom_rate as member_rate', 'member.quantity as member_quantity', 'hourly.hourly_rate',
+      'member.custom_rate as member_rate', 'member.quantity as member_quantity', 'hourly.hourly_rate', 'hourly.hourly_rate_explicit_zero',
       knex.raw('case when esp.is_retired then null else esp.rate end as currency_rate'),
       knex.raw('row_to_json(cfg) as configuration'),
       knex.raw('row_to_json(fixed) as fixed'),
@@ -62,7 +63,7 @@ export async function loadContractLineServiceRoster(
       ?? group.find((row) => row.configuration && row.configuration.configuration_type !== 'Bucket')
       ?? group[0];
     const bucket = group.find((row) => row.configuration?.configuration_type === 'Bucket');
-    const { configuration, hourly_rate, currency_rate, member_rate, member_quantity, fixed, usage, ...service } = primary;
+    const { configuration, hourly_rate, hourly_rate_explicit_zero, currency_rate, member_rate, member_quantity, fixed, usage, ...service } = primary;
     return {
       service,
       configuration,
@@ -72,7 +73,7 @@ export async function loadContractLineServiceRoster(
       memberRate: member_rate == null ? null : Number(member_rate),
       bucketConfiguration: bucket?.configuration ?? null,
       effectiveHourlyRate: lineType === 'Hourly'
-        ? resolveHourlyServiceRate(hourly_rate, configuration?.custom_rate, currency_rate) ?? null
+        ? resolveHourlyServiceRate(readStoredHourlyRate(hourly_rate, hourly_rate_explicit_zero ?? false), configuration?.custom_rate, currency_rate) ?? null
         : null,
     };
   });

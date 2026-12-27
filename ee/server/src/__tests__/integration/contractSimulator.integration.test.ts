@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import { BillingEngine } from "@alga-psa/billing/lib/billing/billingEngine";
 import {
   afterAll,
   beforeAll,
@@ -35,6 +37,10 @@ import { fingerprintTenantTables } from "../utils/tableFingerprint";
 
 process.env.DB_PORT =
   process.env.DB_PORT === "6432" ? "5432" : process.env.DB_PORT;
+
+const { repairTenant: repairMemberships } = createRequire(import.meta.url)(
+  "../../../../../server/migrations/20261226000000_repair_contract_line_service_configurations.cjs",
+) as { repairTenant(db: Knex, tenant: string): Promise<{ repaired: number; hourlyWithoutCurrentPrice: number }> };
 
 let authenticatedTenant = "";
 let authenticatedUser = "";
@@ -257,7 +263,7 @@ describe("Contract simulator – migrated-schema integration", () => {
       clientName: "Simulator integration client",
       userType: "internal",
     });
-  }, 180_000);
+  }, 600_000);
 
   beforeEach(async () => {
     context = await helpers.beforeEach();
@@ -270,15 +276,27 @@ describe("Contract simulator – migrated-schema integration", () => {
     await helpers.afterAll();
   }, 60_000);
 
-  it("snapshots a membership-only hourly line with its inherited catalog rate", async () => {
-    // The fixture's hourly service has a pool for other scenarios. This test
-    // exercises the plain hourly path and removes the base and typed records.
+  it.each([false, true])("matches production hourly loading before and after repair (mixed=%s)", async (mixed) => {
     const db = context.db;
     const tenant = context.tenantId;
+    // Remove unrelated seed drift before inserting the case under test.
+    await repairMemberships(db, tenant);
     const line = fixture.lines.hourly;
-    const service = fixture.services.hourly;
+    const historical = fixture.services.hourly;
+    const available = await createPricedService(context, "Current hourly service", "hourly", 8000, undefined);
+    await db("contract_line_services").insert({ tenant, contract_line_id: line, service_id: available });
+    await db("service_prices").insert({
+      tenant, service_id: historical, currency_code: "USD",
+      effective_date: "2026-01-01", rate: 0, is_retired: true,
+    });
+
+    await db("contract_lines").where({ tenant, contract_line_id: line }).update({ cadence_owner: "contract" });
+    await db("contract_line_bucket_services").where({ tenant, contract_line_id: line }).delete();
+    await db("contract_line_buckets").where({ tenant, contract_line_id: line }).delete();
     const configIds = await db("contract_line_service_configuration")
-      .where({ tenant, contract_line_id: line, service_id: service }).pluck<string[]>("config_id");
+      .where({ tenant, contract_line_id: line })
+      .modify((query) => { if (mixed) query.whereNot("configuration_type", "Hourly"); })
+      .pluck<string[]>("config_id");
     for (const table of [
       "contract_line_service_hourly_configs", "contract_line_service_hourly_config",
       "contract_line_service_bucket_config",
@@ -286,20 +304,60 @@ describe("Contract simulator – migrated-schema integration", () => {
       await db(table).where({ tenant }).whereIn("config_id", configIds).delete();
     }
     await db("contract_line_service_configuration").where({ tenant }).whereIn("config_id", configIds).delete();
+    if (mixed) {
+      await db("contract_line_service_configuration").where({ tenant, config_id: fixture.configs.hourly })
+        .update({ custom_rate: 0 });
+      await db("contract_line_service_hourly_configs").where({ tenant, config_id: fixture.configs.hourly })
+        .update({ hourly_rate: 0 });
+    }
 
-    const scenario = await snapshotContractToScenario(db, tenant, {
-      contractId: fixture.contractId,
-      clientContractId: fixture.clientContractId,
-      clientId: context.clientId,
-    });
-    const hourly = scenario.lines.find((entry) => entry.key === line);
-    expect(hourly?.services).toEqual([
-      expect.objectContaining({
-        service_id: service,
-        default_rate: 5000,
-        configuration: expect.objectContaining({ configuration_type: "Hourly", hourly_rate: null }),
-      }),
-    ]);
+    await seedHistoricalActivity(context, fixture);
+    const activity = await db("time_entries").where({ tenant, contract_line_id: line, work_date: "2025-01-20" }).first();
+    await insertSupportedRows(db, "time_entries", [{
+      tenant, entry_id: uuidv4(), user_id: context.userId, contract_line_id: line,
+      service_id: available, work_item_id: activity.work_item_id, work_item_type: "ticket",
+      start_time: activity.start_time, end_time: activity.end_time, work_date: "2025-01-20",
+      work_timezone: "UTC", billable_duration: 60, approval_status: "APPROVED", invoiced: false,
+    }]);
+
+    const assertHistoricalCharges = async (expected: Record<string, number>) => {
+      const scenario = await snapshotContractToScenario(db, tenant, {
+        contractId: fixture.contractId, clientContractId: fixture.clientContractId,
+      });
+      const hourly = scenario.lines.find((entry) => entry.key === line)!;
+      expect(hourly.services.map((service) => service.service_id).sort()).toEqual(Object.keys(expected).sort());
+      expect(hourly.services.find((service) => service.service_id === historical)?.default_rate).toBeNull();
+
+      scenario.lines = [hourly];
+      scenario.horizon = { start_date: "2025-01-15T00:00:00Z", period_count: 2 };
+      for (const id of [historical, available]) scenario.assumptions[assumptionKey(line, id)] = { flat: 1 };
+      const simulated = await simulateContractScenario(db, tenant, scenario);
+      const simulatedCharges = Object.fromEntries(simulated.periods.flatMap((period) => period.lines)
+        .filter((charge) => charge.service_id === historical || charge.service_id === available)
+        .map((charge) => [charge.service_id, charge.net_amount]));
+
+      const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);
+      const live = await engine["calculateTimeBasedCharges"](
+        context.clientId, { tenant, startDate: "2025-01-15", endDate: "2025-02-15" },
+        {
+          client_contract_line_id: line, contract_line_id: line, client_contract_id: fixture.clientContractId,
+          client_id: context.clientId, contract_line_name: hourly.contract_line_name, contract_line_type: "Hourly",
+          currency_code: "USD", billing_timing: "arrears", is_active: true, start_date: "2025-01-15", end_date: null,
+        },
+        "monthly", {
+          duePosition: "arrears", servicePeriodStart: "2025-01-15", servicePeriodEnd: "2025-02-15",
+          servicePeriodStartExclusive: "2025-01-15", servicePeriodEndExclusive: "2025-02-15", coverageRatio: 1,
+          servicePeriodRecordId: null,
+        },
+      );
+      expect(Object.fromEntries(live.map((charge) => [charge.serviceId, charge.total]))).toEqual(expected);
+      expect(simulatedCharges, JSON.stringify(simulated.diagnostics)).toEqual(expected);
+    };
+
+    await assertHistoricalCharges(mixed ? { [historical]: 5000 } : { [historical]: 5000, [available]: 8000 });
+    const metrics = await repairMemberships(db, tenant);
+    expect(metrics).toMatchObject({ repaired: mixed ? 1 : 2, hourlyWithoutCurrentPrice: mixed ? 0 : 1 });
+    await assertHistoricalCharges({ [historical]: 5000, [available]: 8000 });
   });
 
   it("snapshots tenant-scoped assignment, cadence, catalog, configuration, tier, and schedule context", async () => {
@@ -1247,7 +1305,7 @@ async function createPricedService(
   name: string,
   billingMethod: "fixed" | "hourly" | "usage",
   rate: number,
-  taxRateId: string,
+  taxRateId?: string,
   unitOfMeasure = "each",
 ): Promise<string> {
   const serviceId = await createTestService(context, {

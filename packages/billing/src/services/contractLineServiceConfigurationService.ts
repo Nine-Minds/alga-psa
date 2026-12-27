@@ -1026,6 +1026,7 @@ export class ContractLineServiceConfigurationService {
         'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest', 'enable_overtime',
         'overtime_rate', 'overtime_threshold', 'enable_after_hours_rate', 'after_hours_multiplier',
       ]);
+      if (values.hourly_rate !== undefined) values.hourly_rate_explicit_zero = values.hourly_rate === 0;
       createDefaults = {
         minimum_billable_time: DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: DEFAULT_HOURLY_MINUTES,

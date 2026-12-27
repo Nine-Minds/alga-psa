@@ -661,6 +661,7 @@ async function cloneHourlyConfig(
     tenant,
     config_id: targetConfigId,
     hourly_rate: memberRate,
+      hourly_rate_explicit_zero: memberRate === 0,
     minimum_billable_time: minimumBillableTime,
     round_up_to_nearest: roundUpToNearest,
     created_at: trx.fn.now(),

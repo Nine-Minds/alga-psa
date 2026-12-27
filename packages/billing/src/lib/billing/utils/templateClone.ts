@@ -421,6 +421,7 @@ async function cloneHourlyConfig(
       tenant,
       config_id: targetConfigId,
       hourly_rate: memberRate,
+      hourly_rate_explicit_zero: memberRate === 0,
       minimum_billable_time: hourlyConfig?.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
       round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       created_at: trx.fn.now(),
@@ -429,6 +430,7 @@ async function cloneHourlyConfig(
     .onConflict(['tenant', 'config_id'])
     .merge({
       hourly_rate: memberRate,
+      hourly_rate_explicit_zero: memberRate === 0,
       updated_at: new Date().toISOString(),
     });
 }

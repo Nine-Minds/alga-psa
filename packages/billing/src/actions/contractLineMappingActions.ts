@@ -1,6 +1,7 @@
 // server/src/lib/actions/contractLineMappingActions.ts
 'use server'
 
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
 import { snapshotContractLinePrepaidBlockToTemplateLine } from '@alga-psa/shared/billingClients/templateClone';
@@ -391,30 +392,51 @@ export async function ensureTemplateLineSnapshot(
     const hourlyConfigs = await tenantScopedTable(knex, tenant, 'contract_line_service_hourly_config')
       .whereIn('config_id', configIds);
 
-    for (const hourly of hourlyConfigs) {
+    const hourlyCore = await tenantScopedTable(knex, tenant, 'contract_line_service_hourly_configs')
+      .whereIn('config_id', configIds)
+      .select('config_id', 'hourly_rate', 'hourly_rate_explicit_zero',
+        'minimum_billable_time', 'round_up_to_nearest') as Array<{
+          config_id: string;
+          hourly_rate: number | string | null;
+          hourly_rate_explicit_zero: boolean;
+          minimum_billable_time: number;
+          round_up_to_nearest: number;
+        }>;
+    const hourlyCoreById = new Map(hourlyCore.map((row) => [row.config_id, row]));
+    const termsById = new Map<string, typeof hourlyConfigs[number]>(
+      hourlyConfigs.map((row: { config_id: string }) => [row.config_id, row]),
+    );
+    for (const configId of new Set([...termsById.keys(), ...hourlyCoreById.keys()])) {
+      const hourly = termsById.get(configId);
+      const core = hourlyCoreById.get(configId);
+      const rate = readStoredHourlyRate(core?.hourly_rate, core?.hourly_rate_explicit_zero);
+      const rateFields = core ? { hourly_rate: rate, hourly_rate_explicit_zero: rate === 0 } : {};
+
       await tenantScopedTable(knex, tenant, 'contract_template_line_service_hourly_config')
         .insert({
           tenant,
-          config_id: hourly.config_id,
-          minimum_billable_time: hourly.minimum_billable_time,
-          round_up_to_nearest: hourly.round_up_to_nearest,
-          enable_overtime: hourly.enable_overtime,
-          overtime_rate: hourly.overtime_rate,
-          overtime_threshold: hourly.overtime_threshold,
-          enable_after_hours_rate: hourly.enable_after_hours_rate,
-          after_hours_multiplier: hourly.after_hours_multiplier,
-          created_at: hourly.created_at ?? now,
+          config_id: configId,
+          ...rateFields,
+          minimum_billable_time: core?.minimum_billable_time ?? hourly?.minimum_billable_time ?? 0,
+          round_up_to_nearest: core?.round_up_to_nearest ?? hourly?.round_up_to_nearest ?? 0,
+          enable_overtime: hourly?.enable_overtime,
+          overtime_rate: hourly?.overtime_rate,
+          overtime_threshold: hourly?.overtime_threshold,
+          enable_after_hours_rate: hourly?.enable_after_hours_rate,
+          after_hours_multiplier: hourly?.after_hours_multiplier,
+          created_at: hourly?.created_at ?? now,
           updated_at: now,
         })
         .onConflict(['tenant', 'config_id'])
         .merge({
-          minimum_billable_time: hourly.minimum_billable_time,
-          round_up_to_nearest: hourly.round_up_to_nearest,
-          enable_overtime: hourly.enable_overtime,
-          overtime_rate: hourly.overtime_rate,
-          overtime_threshold: hourly.overtime_threshold,
-          enable_after_hours_rate: hourly.enable_after_hours_rate,
-          after_hours_multiplier: hourly.after_hours_multiplier,
+          ...rateFields,
+          minimum_billable_time: core?.minimum_billable_time ?? hourly?.minimum_billable_time ?? 0,
+          round_up_to_nearest: core?.round_up_to_nearest ?? hourly?.round_up_to_nearest ?? 0,
+          enable_overtime: hourly?.enable_overtime,
+          overtime_rate: hourly?.overtime_rate,
+          overtime_threshold: hourly?.overtime_threshold,
+          enable_after_hours_rate: hourly?.enable_after_hours_rate,
+          after_hours_multiplier: hourly?.after_hours_multiplier,
           updated_at: now,
         });
     }

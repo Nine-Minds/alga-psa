@@ -1,4 +1,5 @@
 import { Knex } from 'knex';
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { requireTenantId, tenantDb } from '@alga-psa/db';
 import type { IContractLineServiceHourlyConfig, IUserTypeRate } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
@@ -37,7 +38,7 @@ export default class ContractLineServiceHourlyConfig {
       })
       .first();
     
-    return config || null;
+    return config ? { ...config, hourly_rate: readStoredHourlyRate(config.hourly_rate, config.hourly_rate_explicit_zero) } : null;
   }
 
   /**
@@ -50,7 +51,8 @@ export default class ContractLineServiceHourlyConfig {
     
     await this.table('contract_line_service_hourly_configs', tenant).insert({ // Corrected table name (plural)
       config_id: data.config_id,
-      hourly_rate: data.hourly_rate, // Add hourly_rate back
+      hourly_rate: data.hourly_rate,
+      hourly_rate_explicit_zero: data.hourly_rate === 0,
       minimum_billable_time: data.minimum_billable_time,
       round_up_to_nearest: data.round_up_to_nearest,
       // Removed contract line-wide fields that are now in contract_lines table:
@@ -75,6 +77,7 @@ export default class ContractLineServiceHourlyConfig {
     
     const updateData = {
       ...data,
+      ...(data.hourly_rate === undefined ? {} : { hourly_rate_explicit_zero: data.hourly_rate === 0 }),
       updated_at: new Date()
     };
     

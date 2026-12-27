@@ -451,15 +451,27 @@ describe.runIf(enabled)('renewal draft content', () => {
       }
       const sourceConfigs = await db('contract_line_service_configuration').where({ tenant, ...sourceLine }).orderBy('service_id');
       const draftConfigs = await db('contract_line_service_configuration').where({ tenant, ...draftLine }).orderBy('service_id');
-      expect(draftConfigs).toHaveLength(sourceConfigs.length);
-      for (let j = 0; j < sourceConfigs.length; j++) {
-        identities.set(draftConfigs[j].config_id, sourceConfigs[j].config_id);
+      const sourceMemberships = await db('contract_line_services').where({ tenant, ...sourceLine });
+      const orphanServiceIds = sourceMemberships.map((member) => member.service_id)
+        .filter((serviceId) => !sourceConfigs.some((config) => config.service_id === serviceId));
+      expect(draftConfigs).toHaveLength(sourceConfigs.length + orphanServiceIds.length);
+      for (const serviceId of orphanServiceIds) {
+        expect(draftConfigs.find((config) => config.service_id === serviceId)).toMatchObject({
+          configuration_type: source.contract_line_type,
+          custom_rate: null,
+        });
+      }
+      for (const sourceConfig of sourceConfigs) {
+        const draftConfig = draftConfigs.find((config) => config.service_id === sourceConfig.service_id
+          && config.configuration_type === sourceConfig.configuration_type);
+        expect(draftConfig).toBeDefined();
+        identities.set(draftConfig.config_id, sourceConfig.config_id);
         for (const table of [
           'contract_line_service_configuration', 'contract_line_service_fixed_config',
           'contract_line_service_hourly_configs', 'contract_line_service_hourly_config',
           'user_type_rates', 'contract_line_service_usage_config', 'contract_line_service_rate_tiers',
         ]) {
-          await compare(table, { config_id: sourceConfigs[j].config_id }, { config_id: draftConfigs[j].config_id });
+          await compare(table, { config_id: sourceConfig.config_id }, { config_id: draftConfig.config_id });
         }
       }
       const sourcePools = await db('contract_line_buckets').where({ tenant, ...sourceLine }).orderBy('bucket_name');

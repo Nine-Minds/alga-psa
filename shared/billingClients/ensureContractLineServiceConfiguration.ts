@@ -32,7 +32,7 @@ export async function ensureContractLineServiceConfiguration(
   if (configurationType === 'Hourly') {
     // Preserve the fallback terms of membership-only hourly services.
     await db.table('contract_line_service_hourly_configs').insert({
-      tenant, config_id, hourly_rate: hourlyOverride ?? null, minimum_billable_time: 0, round_up_to_nearest: 0,
+      tenant, config_id, hourly_rate: hourlyOverride ?? null, hourly_rate_explicit_zero: hourlyOverride === 0, minimum_billable_time: 0, round_up_to_nearest: 0,
     });
   } else if (configurationType === 'Fixed') {
     await db.table('contract_line_service_fixed_config').insert({ tenant, config_id, pricing_basis: 'bundle' });
