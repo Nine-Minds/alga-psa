@@ -351,7 +351,7 @@ describe('client quote billing actions', () => {
     quoteDecisionInsertLog = [];
     tenantScopeLog = [];
 
-    getConnectionMock.mockResolvedValue({ tenant: 'tenant-1' });
+    getConnectionMock.mockResolvedValue(buildTrx());
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx()));
     listByClientMock.mockImplementation(async (_db: any, _tenant: string, clientId: string) =>
       Object.values(quoteStore)
@@ -403,12 +403,12 @@ describe('client quote billing actions', () => {
     await getClientQuotes();
 
     expect(listByClientMock).toHaveBeenCalledWith(
-      { tenant: 'tenant-1' },
+      expect.any(Function),
       'tenant-1',
       'client-1'
     );
     expect(listByClientMock).not.toHaveBeenCalledWith(
-      { tenant: 'tenant-1' },
+      expect.any(Function),
       'tenant-1',
       'client-2'
     );
