@@ -1,9 +1,10 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conversation } from '@alga-psa/conversations';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
-import en from '../../../../../server/public/locales/en/features/tickets.json';
 import {
   createTicketConversation,
   getTicketConversation,
@@ -20,11 +21,16 @@ vi.mock('../../actions/ticketConversationActions', () => ({
   listTicketConversations: vi.fn(),
 }));
 
+const localesRoot = resolve(__dirname, '../../../../../server/public/locales/en');
+const en = JSON.parse(readFileSync(resolve(localesRoot, 'features/tickets.json'), 'utf8')) as Record<string, unknown>;
+const commonEn = JSON.parse(readFileSync(resolve(localesRoot, 'common.json'), 'utf8')) as Record<string, unknown>;
+
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      const translated = key.split('.').reduce<unknown>(
-        (data, part) => (data as Record<string, unknown>)?.[part], en,
+      const [source, path] = key.startsWith('common:') ? [commonEn, key.slice('common:'.length)] : [en, key];
+      const translated = path.split('.').reduce<unknown>(
+        (data, part) => (data as Record<string, unknown>)?.[part], source,
       );
       return typeof translated === 'string'
         ? translated.replace(/{{(\w+)}}/g, (match, variable: string) => String(options?.[variable] ?? match))
@@ -195,7 +201,7 @@ describe('S15 ticket conversation navigator', () => {
     const operation = create.mock.calls[0][1];
     expect(create.mock.calls[1]).toEqual(['ticket-a', operation]);
     expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
-    expect(screen.getByText('No messages yet.')).toBeVisible();
+    expect(await screen.findByText('No messages yet.')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(list).toHaveBeenCalledTimes(2);
   });

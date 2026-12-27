@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function NewTicketConversationDialog({ id, ticketId, audiences, onClose, onCreated }: Props) {
-  const { t } = useTranslation('features/tickets');
+  const { t } = useTranslation(['features/tickets', 'common']);
   const [name, setName] = useState('');
   const [audience, setAudience] = useState(audiences.find(({ value }) => value === 'organization_private')?.value ?? audiences[0].value);
   const [error, setError] = useState<'name' | 'create' | null>(null);
@@ -69,7 +69,7 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, onClose, 
       footer={
         <div className="flex justify-end gap-toolbar">
           <Button id={`${id}-cancel`} type="button" variant="ghost" onClick={onClose} disabled={submitting}>
-            {t('navigator.cancel')}
+            {t('common:actions.cancel')}
           </Button>
           <Button id={`${id}-create`} type="button" onClick={() => form.current?.requestSubmit()} disabled={submitting}>
             {submitting ? t('navigator.creating') : t('navigator.create')}

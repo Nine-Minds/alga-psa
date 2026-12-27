@@ -3732,7 +3732,6 @@
       "email": "Email",
       "other": "Altro tipo"
     },
-    "cancel": "Annulla",
     "create": "Crea",
     "creating": "Creazione in corso…",
     "invalidName": "Inserisci un nome da 1 a {{max}} caratteri.",

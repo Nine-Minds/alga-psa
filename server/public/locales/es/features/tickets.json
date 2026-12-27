@@ -3725,14 +3725,13 @@
     "newConversation": "Nueva conversación",
     "name": "Nombre",
     "audience": "Audiencia",
-    "privateAudience": "Tu organización",
-    "sharedAudience": "Tu organización y el equipo de TI del cliente",
+    "privateAudience": "Su organización",
+    "sharedAudience": "Su organización y el equipo de TI del cliente",
     "kind": {
       "internal": "Interna",
       "email": "Correo electrónico",
       "other": "Otro tipo"
     },
-    "cancel": "Cancelar",
     "create": "Crear",
     "creating": "Creando…",
     "invalidName": "Introduce un nombre de 1 a {{max}} caracteres.",

@@ -3594,7 +3594,6 @@
       "email": "E-Mail",
       "other": "Anderer Typ"
     },
-    "cancel": "Abbrechen",
     "create": "Erstellen",
     "creating": "Wird erstellt…",
     "invalidName": "Geben Sie einen Namen mit 1 bis {{max}} Zeichen ein.",

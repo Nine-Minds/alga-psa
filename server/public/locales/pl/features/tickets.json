@@ -3754,7 +3754,6 @@
       "email": "E-mail",
       "other": "Inny typ"
     },
-    "cancel": "Anuluj",
     "create": "Utwórz",
     "creating": "Tworzenie…",
     "invalidName": "Wpisz nazwę od 1 do {{max}} znaków.",

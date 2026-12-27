@@ -325,9 +325,10 @@ describe('contact:create seed from the page bootstrap', () => {
 
 it('S15 Grid keeps the native composer mounted while reading a named conversation', async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
+  const ticketId = baseProps().ticket.ticket_id ?? 'ticket-1';
   const row = {
     conversationId: 'conversation-1', name: 'Escalation', audience: 'organization_private',
-    kind: 'internal', ownerType: 'ticket', ownerId: baseProps().ticket.ticket_id, tenant: 'tenant-1',
+    kind: 'internal', ownerType: 'ticket', ownerId: ticketId, tenant: 'tenant-1',
     status: 'open', revision: 1, attentionVersion: 0, createdBy: 'user-1',
     createdAt: '2026-12-24T12:00:00.000Z', updatedAt: '2026-12-24T12:00:00.000Z',
     kindRegistered: true, canPost: true,
@@ -353,5 +354,5 @@ it('S15 Grid keeps the native composer mounted while reading a named conversatio
   expect(composer).toHaveValue('Unsent native draft');
   expect(window.location.href).toBe(url);
   expect(window.history.length).toBe(historyLength);
-  expect(listTicketConversations).toHaveBeenCalledWith(baseProps().ticket.ticket_id);
+  expect(listTicketConversations).toHaveBeenCalledWith(ticketId);
 });

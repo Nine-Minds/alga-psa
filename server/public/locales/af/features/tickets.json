@@ -3721,18 +3721,17 @@
   },
   "navigator": {
     "label": "Gesprekke",
-    "ticket": "Kaartjie",
+    "ticket": "Ondersteuningskaartjie",
     "newConversation": "Nuwe gesprek",
     "name": "Naam",
     "audience": "Gehoor",
-    "privateAudience": "Jou organisasie",
-    "sharedAudience": "Jou organisasie en die kliënt se IT-span",
+    "privateAudience": "U organisasie",
+    "sharedAudience": "U organisasie en die kliënt se IT-span",
     "kind": {
       "internal": "Intern",
       "email": "E-pos",
       "other": "Ander soort"
     },
-    "cancel": "Kanselleer",
     "create": "Skep",
     "creating": "Besig om te skep…",
     "invalidName": "Voer ’n naam van 1 tot {{max}} karakters in.",

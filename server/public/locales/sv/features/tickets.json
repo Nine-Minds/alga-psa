@@ -3594,7 +3594,6 @@
       "email": "E-post",
       "other": "Annan typ"
     },
-    "cancel": "Avbryt",
     "create": "Skapa",
     "creating": "Skapar…",
     "invalidName": "Ange ett namn med 1 till {{max}} tecken.",

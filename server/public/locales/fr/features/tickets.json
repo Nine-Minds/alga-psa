@@ -3724,7 +3724,7 @@
     "ticket": "Ticket",
     "newConversation": "Nouvelle conversation",
     "name": "Nom",
-    "audience": "Audience",
+    "audience": "Public",
     "privateAudience": "Votre organisation",
     "sharedAudience": "Votre organisation et le service informatique du client",
     "kind": {
@@ -3732,7 +3732,6 @@
       "email": "E-mail",
       "other": "Autre type"
     },
-    "cancel": "Annuler",
     "create": "Créer",
     "creating": "Création…",
     "invalidName": "Saisissez un nom de 1 à {{max}} caractères.",
