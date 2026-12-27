@@ -1,0 +1,154 @@
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
+import { createUser } from '../../../../test-utils/testDataFactory';
+import { createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
+import { createBillingProfile, createTicket } from '../../../../test-utils/billingProfileTestHelpers';
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+
+const testAuth = vi.hoisted(() => ({ user: { user_id: '', user_type: 'internal', tenant: '', roles: [] } }));
+const withAuth = vi.hoisted(() => (fn: (...args: any[]) => unknown) =>
+  (...args: unknown[]) => fn(testAuth.user, { tenant: testAuth.user.tenant }, ...args));
+vi.mock('@alga-psa/auth', async (original) => ({ ...await original<object>(), withAuth }));
+vi.mock('@alga-psa/auth/withAuth', async (original) => ({ ...await original<object>(), withAuth }));
+vi.mock('@alga-psa/auth/rbac', async (original) => ({ ...await original<object>(), hasPermission: async () => true }));
+vi.mock('@alga-psa/db', async (original) => ({
+  ...await original<object>(), createTenantKnex: async () => ({ knex: db, tenant: tenantId }),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+const require = createRequire(import.meta.url);
+const migration = require('../../../../migrations/20261227090100_enforce_work_item_billing_profile_ownership.cjs') as {
+  up: (trx: Knex.Transaction) => Promise<void>;
+};
+
+let db: Knex;
+let tenantId: string;
+let clientId: string;
+let otherClientId: string;
+let activeProfile: string;
+let archivedProfile: string;
+let foreignProfile: string;
+
+beforeAll(async () => {
+  wireLocalTestDbEnv();
+  db = await createTestDbConnection({ recreate: false });
+  tenantId = await ensureFixtureTenant(db);
+  testAuth.user.tenant = tenantId;
+  testAuth.user.user_id = await createUser(db, tenantId, { username: 'profile-ownership-test' });
+  ({ clientId } = await createSeatClient(db, tenantId));
+  ({ clientId: otherClientId } = await createSeatClient(db, tenantId));
+  const fixture = { db, tenantId };
+  activeProfile = await createBillingProfile(fixture, clientId, 'Active');
+  archivedProfile = await createBillingProfile(fixture, clientId, 'Archived');
+  foreignProfile = await createBillingProfile(fixture, otherClientId, 'Other client');
+  await db('client_billing_profiles').where({ tenant: tenantId, billing_profile_id: archivedProfile }).update({ is_active: false });
+}, 900_000);
+
+afterAll(async () => { await db?.destroy(); });
+
+describe('work item billing profile ownership', () => {
+  it('T015 rejects invalid assignments in ticket model creation and updates', async () => {
+    const ticketId = await createTicket({ db, tenantId }, {
+      clientId, title: 'Billing profile validation', ticketNumber: randomUUID(), billingProfileId: activeProfile,
+    });
+    await db.transaction(async (trx) => {
+      await expect(TicketModel.resolveTicketBillingProfileId(
+        { client_id: clientId, billing_profile_id: foreignProfile }, tenantId, trx,
+      )).rejects.toThrow('does not belong');
+      await expect(TicketModel.updateTicket(ticketId, { billing_profile_id: foreignProfile }, tenantId, trx))
+        .rejects.toThrow('does not belong');
+      await expect(TicketModel.updateTicket(ticketId, { billing_profile_id: archivedProfile }, tenantId, trx))
+        .rejects.toThrow('archived');
+      await expect(TicketModel.updateTicket(ticketId, { client_id: otherClientId }, tenantId, trx))
+        .resolves.toMatchObject({ client_id: otherClientId, billing_profile_id: null });
+    });
+  });
+
+  it('T015 rejects foreign and archived profiles on the canonical, cached and REST update paths', async () => {
+    const { updateTicket } = await import('../../../../../packages/tickets/src/actions/ticketActions');
+    const { updateTicketWithCache } = await import('../../../../../packages/tickets/src/actions/optimizedTicketActions');
+    const { TicketService } = await import('server/src/lib/api/services/TicketService');
+    const api = new TicketService();
+    vi.spyOn(api as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
+    const context = { tenant: tenantId, userId: testAuth.user.user_id, user: testAuth.user };
+    const canonical = [updateTicket, updateTicketWithCache] as const;
+    for (const update of canonical) {
+      const id = await createTicket({ db, tenantId }, {
+        clientId, title: 'Action ownership', ticketNumber: randomUUID(), billingProfileId: activeProfile,
+      });
+      await expect(update(id, { billing_profile_id: foreignProfile })).resolves.toMatchObject({ actionError: expect.stringContaining('does not belong') });
+      await expect(update(id, { billing_profile_id: archivedProfile })).resolves.toMatchObject({ actionError: expect.stringContaining('archived') });
+      expect(await db('tickets').where({ tenant: tenantId, ticket_id: id }).first('billing_profile_id'))
+        .toEqual({ billing_profile_id: activeProfile });
+      await expect(update(id, { client_id: otherClientId })).resolves.toBe('success');
+      expect(await db('tickets').where({ tenant: tenantId, ticket_id: id }).first('billing_profile_id'))
+        .toEqual({ billing_profile_id: null });
+    }
+    const id = await createTicket({ db, tenantId }, {
+      clientId, title: 'REST ownership', ticketNumber: randomUUID(), billingProfileId: activeProfile,
+    });
+    for (const billing_profile_id of [foreignProfile, archivedProfile]) {
+      await expect(api.update(id, { billing_profile_id } as never, context)).rejects.toThrow('Validation failed');
+    }
+    expect(await db('tickets').where({ tenant: tenantId, ticket_id: id }).first('billing_profile_id'))
+      .toEqual({ billing_profile_id: activeProfile });
+    await expect(api.update(id, { client_id: otherClientId }, context))
+      .resolves.toMatchObject({ client_id: otherClientId, billing_profile_id: null });
+  }, 60_000);
+
+  it('T016 reports and clears legacy rows, enforces both relationships and is repeatable', async () => {
+    await db.transaction(async (trx) => {
+      // Temporary tables provide a pre-migration schema without changing the
+      // already migrated tables used elsewhere in the test database.
+      await trx.raw('CREATE TEMP TABLE client_billing_profiles (tenant uuid, client_id uuid, billing_profile_id uuid) ON COMMIT DROP');
+      await trx.raw('CREATE TEMP TABLE tickets (tenant uuid, ticket_id uuid, client_id uuid, billing_profile_id uuid) ON COMMIT DROP');
+      await trx.raw('CREATE TEMP TABLE projects (tenant uuid, project_id uuid, client_id uuid, billing_profile_id uuid) ON COMMIT DROP');
+      await trx('client_billing_profiles').insert({ tenant: tenantId, client_id: otherClientId, billing_profile_id: foreignProfile });
+      const legacy = { tenant: tenantId, client_id: clientId, billing_profile_id: foreignProfile };
+      await trx('tickets').insert({ ...legacy, ticket_id: randomUUID() });
+      await trx('projects').insert({ ...legacy, project_id: randomUUID() });
+
+      const report = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await migration.up(trx);
+        expect(report).toHaveBeenCalledTimes(2);
+        await migration.up(trx);
+        expect(report).toHaveBeenCalledTimes(2);
+      } finally {
+        report.mockRestore();
+      }
+
+      for (const table of ['tickets', 'projects']) {
+        expect(await trx(table).first('billing_profile_id')).toEqual({ billing_profile_id: null });
+        await expect(trx.transaction((savepoint) => savepoint(table).insert(legacy)))
+          .rejects.toMatchObject({ code: '23503' });
+      }
+    });
+  });
+
+  it('T017 validates project creation and update payloads and clears the profile on a move', async () => {
+    const projectId = randomUUID();
+    await db.transaction(async (trx) => {
+      await expect(projectInsertWithCompletion(trx, tenantId, { client_id: clientId, billing_profile_id: foreignProfile }))
+        .rejects.toThrow('does not belong');
+      const statusId = randomUUID();
+      await trx('statuses').insert({
+        tenant: tenantId, status_id: statusId, name: 'Open', status_type: 'project', is_closed: false, order_number: 0,
+      });
+      const data = await projectInsertWithCompletion(trx, tenantId, {
+        tenant: tenantId, project_id: projectId, client_id: clientId, project_name: 'Ownership',
+        status: statusId, wbs_code: projectId, project_number: projectId, billing_profile_id: activeProfile,
+      });
+      await trx('projects').insert(data);
+      await expect(projectUpdateWithCompletion(trx, tenantId, projectId, { billing_profile_id: foreignProfile }))
+        .rejects.toThrow('does not belong');
+      const patch = await projectUpdateWithCompletion(trx, tenantId, projectId, { client_id: otherClientId });
+      const [moved] = await trx('projects').where({ tenant: tenantId, project_id: projectId }).update(patch).returning('*');
+      expect(moved).toMatchObject({ client_id: otherClientId, billing_profile_id: null });
+    });
+  });
+});

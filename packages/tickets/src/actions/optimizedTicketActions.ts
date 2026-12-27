@@ -1,5 +1,7 @@
 'use server';
 
+import { prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
+
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
@@ -3200,6 +3202,7 @@ export async function updateTicketInTransaction(
     const nextTeamId = validatedData.assigned_team_id ?? null;
     const updateData = { ...validatedData };
     delete updateData.assigned_team_id;
+    await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it

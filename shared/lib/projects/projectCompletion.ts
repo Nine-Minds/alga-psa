@@ -1,3 +1,4 @@
+import { assertOwnedActiveBillingProfile, prepareBillingProfilePatch } from '../../billingClients/billingProfileOwnership';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
@@ -28,6 +29,10 @@ export async function projectInsertWithCompletion(
   at: Date = new Date()
 ): Promise<Record<string, any>> {
   const rest = withoutCompletions(data);
+  if (typeof rest.billing_profile_id === 'string' && rest.billing_profile_id) {
+    if (!trx.isTransaction) throw new Error('A project billing profile assignment must run in a transaction');
+    await assertOwnedActiveBillingProfile(trx, tenant, typeof rest.client_id === 'string' ? rest.client_id : null, rest.billing_profile_id);
+  }
   const closed = await isClosedStatus(trx, tenant, rest.status);
   return { ...rest, completion_timestamps: closed ? [at.toISOString()] : [] };
 }
@@ -44,11 +49,14 @@ export async function projectUpdateWithCompletion(
   at: Date = new Date()
 ): Promise<Record<string, any>> {
   const rest = withoutCompletions(data);
-  if (rest.status === undefined) return rest;
-  if (!trx.isTransaction) throw new Error('A project status change must run in a transaction');
+  const canChangeProfile = rest.client_id !== undefined || rest.billing_profile_id !== undefined;
+  if (rest.status === undefined && !canChangeProfile) return rest;
+  if (!trx.isTransaction) throw new Error('A project status or billing profile change must run in a transaction');
   const current = await tenantDb(trx, tenant).table('projects')
-    .where('project_id', projectId).forUpdate().first('status');
-  if (!current || current.status === rest.status) return rest;
+    .where('project_id', projectId).forUpdate().first('status', 'client_id', 'billing_profile_id');
+  if (!current) return rest;
+  if (canChangeProfile) await prepareBillingProfilePatch(trx, tenant, current, rest);
+  if (rest.status === undefined || current.status === rest.status) return rest;
   if (await isClosedStatus(trx, tenant, current.status) || !(await isClosedStatus(trx, tenant, rest.status))) return rest;
   // Bound, not now(): Citus rejects non-IMMUTABLE functions in some distributed UPDATE forms.
   return { ...rest, completion_timestamps: trx.raw('array_append(completion_timestamps, ?::timestamptz)', [at.toISOString()]) };

@@ -1,5 +1,7 @@
 'use server';
 
+import { prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
+
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
@@ -1616,22 +1618,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         }
       }
 
-      // A billing profile decides which invoice this ticket's charges land on,
-      // so one belonging to another client is a billing error, not a UI slip
-      // (F051).
-      if ('billing_profile_id' in updateData && updateData.billing_profile_id) {
-        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
-        const profile = await tenantScopedTable(trx, 'client_billing_profiles', tenant)
-          .where({
-            billing_profile_id: updateData.billing_profile_id,
-            client_id: clientId
-          })
-          .first();
-
-        if (!profile) {
-          throw new Error('Invalid billing profile: Profile does not belong to the selected client');
-        }
-      }
+      await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
 
       // Check if we're updating the assigned_to field. An explicit `undefined`
       // is knex's "leave this column alone", so it must not count as a change —

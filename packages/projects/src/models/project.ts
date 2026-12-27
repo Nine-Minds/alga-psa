@@ -361,9 +361,12 @@ const ProjectModel = {
         finalInsertData.client_portal_config = JSON.stringify(client_portal_config);
       }
 
-      const [newProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
-        .insert(await projectInsertWithCompletion(knexOrTrx, tenant, finalInsertData))
+      const write = async (trx: Knex.Transaction) => tenantScopedTable<IProject>(trx, 'projects', tenant)
+        .insert(await projectInsertWithCompletion(trx, tenant, finalInsertData))
         .returning('*');
+      const [newProject] = knexOrTrx.isTransaction
+        ? await write(knexOrTrx as Knex.Transaction)
+        : await knexOrTrx.transaction(write);
 
       // Fetch the full project details including status info
       const projectWithStatus = await ProjectModel.getById(knexOrTrx, tenant, newProject.project_id);

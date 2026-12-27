@@ -1,3 +1,4 @@
+import { BillingProfileOwnershipError, prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
@@ -311,6 +312,9 @@ export function throwTicketModelCreateApiError(error: unknown): never {
 
   // R6: the create funnel refuses a priority or category that does not fit the board, naming the
   // field it refused, so the API answers 400 against that field.
+  if (error instanceof BillingProfileOwnershipError) {
+    throw new ValidationError('Validation failed', [{ path: ['billing_profile_id'], message: error.message }]);
+  }
   if (isBoardFieldRuleError(error)) {
     throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
   }
@@ -2068,7 +2072,7 @@ export class TicketService extends BaseService<ITicket> {
           board_id: data.board_id,
           client_id: data.client_id,
           location_id: data.location_id,
-          billing_profile_id: inheritedBillingProfileId ?? undefined,
+          billing_profile_id: (data as Partial<ITicket>).billing_profile_id ?? inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
           status_id: data.status_id,
           category_id: data.category_id,
@@ -2271,15 +2275,8 @@ export class TicketService extends BaseService<ITicket> {
 
     return withTransaction(knex, async (trx) => {
       // Get current ticket for event comparison
-      // An update that carries `attributes` re-writes the stored watch_list mirror, so it
-      // takes the same row lock as watcher writes (TicketWatcherService).
-      const currentTicketQuery = tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id });
-      // A caller-supplied authorization hook also needs the lock, so the decision is made
-      // against the exact row the write will modify.
-      if ((data as any).attributes !== undefined || options.authorize) {
-        currentTicketQuery.forUpdate();
-      }
-      const currentTicket = await currentTicketQuery.first();
+      const currentTicket = await tenantScopedTable(trx, 'tickets', context.tenant)
+        .where({ ticket_id: id }).forUpdate().first();
 
       if (!currentTicket) {
         throw new NotFoundError('Ticket not found');
@@ -2317,6 +2314,14 @@ export class TicketService extends BaseService<ITicket> {
           delete (cleanedData as any)[key];
         }
       });
+
+      await prepareBillingProfilePatch(trx, context.tenant, currentTicket, cleanedData as Partial<ITicket>)
+        .catch((error: unknown) => {
+          if (error instanceof BillingProfileOwnershipError) {
+            throw new ValidationError('Validation failed', [{ path: ['billing_profile_id'], message: error.message }]);
+          }
+          throw error;
+        });
 
       // Close-rule override flags are request options, not ticket columns.
       const overrideCloseRules = (cleanedData as any).override_close_rules === true;

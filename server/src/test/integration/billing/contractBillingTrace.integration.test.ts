@@ -534,34 +534,29 @@ describe('contract billing trace (loadContractBillingTrace)', () => {
     expect(candidate.terms.dueDateExample.dueDate).toBe(engine.dueDate);
   }, HOOK_TIMEOUT);
 
-  it('a ticket carrying another client\'s profile is still billed by the engine, so the trace lists it (even for a one-profile client)', async () => {
+  it('T014 rejects a legacy foreign work-item profile before loading or provisioning its tax settings', async () => {
     const clientId = await createClient(tenantId, 'Moved Ticket Client', 'net_30');
-    const defaultId = await ensureDefaultBillingProfile({ db, tenantId }, clientId);
+    await ensureDefaultBillingProfile({ db, tenantId }, clientId);
     const otherClientId = await createClient(tenantId, 'Profile Owner Client', 'net_30');
-    await ensureDefaultBillingProfile({ db, tenantId }, otherClientId);
     const foreignProfile = await createBillingProfile({ db, tenantId }, otherClientId, 'Foreign Facility');
-    await billSeparately(foreignProfile, 'net_15');
-    const { contractId } = await createContract(tenantId, clientId, { lineProfileIds: [null], lineType: 'Hourly', withService: true });
-    const ticketId = await createTicket({ db, tenantId }, {
-      clientId, title: 'Moved ticket', ticketNumber: `MV-${uuidv4().slice(0, 6)}`,
+    await table('client_billing_profiles').where({ billing_profile_id: foreignProfile }).update({ is_tax_exempt: true });
+
+    const regionCode = 'TRACE-PROFILE';
+    await setupClientTaxConfiguration({ db, tenantId, clientId } as any, { regionCode });
+    const rate = await table('tax_rates').where({ region_code: regionCode }).first('tax_rate_id');
+    expect(rate?.tax_rate_id).toBeTruthy();
+
+    const { BillingEngine } = await import('../../../../../packages/billing/src/lib/billing/billingEngine');
+    await db.transaction(async (trx) => {
+      const engine = BillingEngine.forTransaction(trx, tenantId);
+      await expect(engine['loadChargeComputeTaxContext']({
+        client: { client_id: clientId, is_tax_exempt: false },
+        locationId: null,
+        services: [rate],
+        workItemBillingProfileIds: [foreignProfile],
+      })).rejects.toThrow('profile does not belong to this client');
+      expect(await trx('client_tax_settings').where({ tenant: tenantId, client_id: clientId, billing_profile_id: foreignProfile })).toEqual([]);
     });
-    // The FK is tenant-scoped only, so this state is reachable (e.g. a ticket moved between clients).
-    await table('tickets').where({ ticket_id: ticketId }).update({ billing_profile_id: foreignProfile });
-
-    const trace = await traceOf(contractId);
-    const engine = await engineOutcomeForTicket(clientId, ticketId, contractId, defaultId);
-
-    expect(engine).toMatchObject({ billingProfileId: foreignProfile, source: 'work_item' });
-    expect(trace!.warnings.map((w) => w.code)).toContain('work_item_override_possible');
-    const candidate = trace!.workItemProfiles!.find((p) => p.billingProfileId === engine.billingProfileId)!;
-    // Attributed to the foreign profile, but it is not one of THIS client's
-    // separately-billing profiles, so the charge lands on this client's default
-    // invoice and carries the default's terms.
-    expect(candidate.invoiceProfile.billingProfileId).toBe(defaultId);
-    expect(candidate.invoiceReason).toBe('not_billed_separately');
-    expect(candidate.terms.dueDateExample.dueDate).toBe(
-      await resolveInvoiceDueDate(db, tenantId, clientId, ASOF, defaultId),
-    );
   }, HOOK_TIMEOUT);
 
   it('a line with no services cannot price time and is not flagged', async () => {
