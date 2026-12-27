@@ -173,6 +173,8 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // Checks service:update before permitting catalog cost fields in the response.
+  'catalogCostPolicyForUser',
 ]);
 
 export function isPermissionCheck(name: string): boolean {
