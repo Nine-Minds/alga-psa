@@ -556,6 +556,7 @@
       "title": "Konto",
       "subtitle": "Licenshantering finns i MSP-portalen",
       "howToPurchaseTitle": "Så köper du fler licenser:",
+      "howToPurchaseDescription": "Licenser köps i MSP-portalen. Det här är stegen att följa där.",
       "step1": "Logga in i MSP-portalen (om du har administratörsåtkomst)",
       "step2": "Gå till Inställningar → Kontohantering",
       "step3": "Klicka på ”Lägg till licenser” för att köpa fler licenser",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "Min profil",
+    "pageDescription": "Hantera dina personuppgifter, ditt lösenord och dina aviseringar.",
     "personalInfo": "Personuppgifter",
+    "personalInfoDescription": "Ditt namn, ditt telefonnummer och din tidszon i portalen, och e-postadressen du loggar in med.",
     "contactInfo": "Kontaktuppgifter",
     "clientInfo": "Kunduppgifter",
     "preferences": "Inställningar",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} oläst avisering",
       "unreadCount_other": "{{count}} olästa aviseringar",
       "title": "Aviseringsinställningar",
+      "description": "Välj vilka aviseringar du får via e-post och vilka du får i kundportalen. Detta ändrar bara dina egna aviseringar.",
       "email": "E-postaviseringar",
       "ticketUpdates": "Ärendeuppdateringar",
       "projectUpdates": "Projektuppdateringar",
@@ -1097,10 +1101,20 @@
       "description": "Med Pro kan portalen ligga på en anpassad domän. Portalens standardadress visas nedan.",
       "defaultAddressLabel": "Portalens standardadress",
       "upgradeHint": "Uppgradera till Pro för att konfigurera en kundportaldomän med din varumärkesprofil och automatisk certifikathantering."
+    },
+    "groupDescriptions": {
+      "account": "Namnet och webbplatsen som din tjänsteleverantör har registrerat för ditt företag.",
+      "contractLine": "Avtalsraden du har nu och hur ofta den faktureras.",
+      "invoices": "Upp till tio av ditt företags slutförda fakturor, med belopp och status.",
+      "logo": "Din tjänsteleverantör ser den här logotypen bredvid ditt företags namn.",
+      "details": "Det som din tjänsteleverantör har registrerat om ditt företag. De ser dina ändringar så snart du sparar.",
+      "locations": "Ditt företags platser och deras adresser, så som din tjänsteleverantör ser dem.",
+      "userManagement": "Personerna i ditt företag som har ett konto i kundportalen, och deras roller."
     }
   },
   "notifications": {
     "title": "Aviseringar",
+    "description": "Aviseringarna du har fått i kundportalen, nyaste först.",
     "bellUnreadAria": "Aviseringar ({{unread}} olästa)",
     "unreadDot": "Olästa aviseringar",
     "reconnecting": "Återansluter…",

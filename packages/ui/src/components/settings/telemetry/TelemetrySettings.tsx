@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useEffect } from "react";
-import { Switch } from "@alga-psa/ui/components/Switch";
-import { Label } from "@alga-psa/ui/components/Label";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
+import { SettingsPart, SettingsSection, SettingsSwitchField } from "@alga-psa/ui/components/SettingsSection";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export function TelemetrySettings() {
@@ -29,27 +28,20 @@ export function TelemetrySettings() {
   }, []);
 
   return (
-    <div className="space-y-4">
-      <div className="p-4 border rounded-lg">
-        <div className="flex items-center space-x-3">
-          <Switch
-            id="usage-stats"
-            checked={usageStatsEnabled}
-            disabled={true}
-            className="mt-1"
-          />
-          <div className="flex-1">
-            <Label htmlFor="usage-stats" className="text-sm font-medium text-gray-900">
-              {t('telemetry.fields.usageStats.label')}
-            </Label>
-            <p className="text-sm text-gray-600 mt-1">
-              {usageStatsEnabled
-                ? t('telemetry.fields.usageStats.enabledDescription')
-                : t('telemetry.fields.usageStats.disabledDescription')}
-            </p>
-          </div>
-        </div>
-      </div>
+    <SettingsSection
+      title={t('notifications.sections.telemetry.title')}
+      description={t('notifications.sections.telemetry.description')}
+    >
+      <SettingsSwitchField
+        id="usage-stats"
+        checked={usageStatsEnabled}
+        onCheckedChange={() => {}}
+        disabled
+        label={t('telemetry.fields.usageStats.label')}
+        help={usageStatsEnabled
+          ? t('telemetry.fields.usageStats.enabledDescription')
+          : t('telemetry.fields.usageStats.disabledDescription')}
+      />
 
       <Alert variant="info">
         <AlertDescription>
@@ -57,15 +49,14 @@ export function TelemetrySettings() {
         </AlertDescription>
       </Alert>
 
-      <div className="bg-gray-50 rounded-lg p-4">
-        <h4 className="text-sm font-medium text-gray-900 mb-2">{t('telemetry.sections.collectedData.title')}</h4>
-        <ul className="text-sm text-gray-600 space-y-1">
-          <li>• {t('telemetry.sections.collectedData.featureUsage')}</li>
-          <li>• {t('telemetry.sections.collectedData.errorReports')}</li>
-          <li>• {t('telemetry.sections.collectedData.performance')}</li>
-          <li>• {t('telemetry.sections.collectedData.configuration')}</li>
+      <SettingsPart title={t('telemetry.sections.collectedData.title')}>
+        <ul className="ml-4 list-disc space-y-fact text-sm text-muted-foreground">
+          <li>{t('telemetry.sections.collectedData.featureUsage')}</li>
+          <li>{t('telemetry.sections.collectedData.errorReports')}</li>
+          <li>{t('telemetry.sections.collectedData.performance')}</li>
+          <li>{t('telemetry.sections.collectedData.configuration')}</li>
         </ul>
-      </div>
-    </div>
+      </SettingsPart>
+    </SettingsSection>
   );
 }

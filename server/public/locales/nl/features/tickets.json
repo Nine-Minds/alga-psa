@@ -1424,6 +1424,7 @@
   "settings": {
     "categories": {
       "title": "Categorieën",
+      "sectionDescription": "Deel de tickets van een bord in op onderwerp. Elke categorie hoort bij één bord en kan subcategorieën hebben.",
       "allBoards": "Alle borden",
       "filterByBoard": "Filter op bord",
       "addCategory": "Categorie toevoegen",

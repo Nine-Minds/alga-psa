@@ -3,6 +3,7 @@
 import { createTenantKnex } from '@/lib/db'
 import { withAuth, hasPermission } from '@alga-psa/auth'
 import { tenantDb } from '@alga-psa/db'
+import { callerMayUseRegistryEntry } from '../extensions/registryAccess'
 
 export interface ExtensionVersionListItem {
   versionId: string
@@ -14,6 +15,7 @@ export interface ExtensionVersionListItem {
 
 /**
  * Fetch all published versions for a registry extension in the current tenant context.
+ * An extension the tenant neither owns nor shares lists nothing, like an unknown id.
  * Rows are returned newest-first and include an installed marker for the tenant's current install.
  */
 export const fetchExtensionVersions = withAuth(async (user, { tenant }, extensionId: string): Promise<ExtensionVersionListItem[]> => {
@@ -22,6 +24,8 @@ export const fetchExtensionVersions = withAuth(async (user, { tenant }, extensio
   if (user.user_type === 'client') throw new Error('Insufficient permissions')
   const allowed = await hasPermission(user, 'extension', 'read', knex)
   if (!allowed) throw new Error('Insufficient permissions')
+
+  if (!(await callerMayUseRegistryEntry(knex, tenant, extensionId))) return []
 
   const extensionDb = tenantDb(knex, tenant)
   const versions = await extensionDb.table('extension_version')

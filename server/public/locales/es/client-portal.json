@@ -556,6 +556,7 @@
       "title": "Cuenta",
       "subtitle": "La gestión de licencias está disponible en el portal MSP",
       "howToPurchaseTitle": "Cómo comprar licencias adicionales:",
+      "howToPurchaseDescription": "Las licencias se compran en el portal MSP. Estos son los pasos que debe seguir allí.",
       "step1": "Inicie sesión en el portal MSP (si tiene acceso de administrador)",
       "step2": "Ve a Configuración → Gestión de cuentas",
       "step3": "Haga clic en \"Agregar licencias\" para comprar más licencias",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "Mi perfil",
+    "pageDescription": "Administre sus datos personales, contraseña y notificaciones.",
     "personalInfo": "Información personal",
+    "personalInfoDescription": "Su nombre, su número de teléfono y su zona horaria en el portal, y el correo electrónico con el que inicia sesión.",
     "contactInfo": "Información de contacto",
     "clientInfo": "Información de la empresa",
     "preferences": "Preferencias",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} notificación no leída",
       "unreadCount_other": "{{count}} notificaciones no leídas",
       "title": "Configuración de notificaciones",
+      "description": "Elija qué notificaciones recibe por correo electrónico y cuáles recibe en el portal del cliente. Esto solo cambia sus propias notificaciones.",
       "email": "Notificaciones por correo",
       "ticketUpdates": "Actualizaciones de tickets",
       "projectUpdates": "Actualizaciones de proyectos",
@@ -1097,10 +1101,20 @@
       "description": "Los clientes con el plan Pro pueden alojar el portal en un dominio personalizado. Su dirección alojada predeterminada se muestra a continuación.",
       "defaultAddressLabel": "Dirección predeterminada del portal",
       "upgradeHint": "Actualice al plan Pro para configurar un dominio de portal del cliente con su marca y certificados automatizados."
+    },
+    "groupDescriptions": {
+      "account": "El nombre y el sitio web que su proveedor de servicios tiene registrados para su empresa.",
+      "contractLine": "La línea de contrato que tiene ahora y con qué frecuencia se factura.",
+      "invoices": "Hasta diez de las facturas finalizadas de su empresa, con su importe y estado.",
+      "logo": "Su proveedor de servicios ve este logotipo junto al nombre de su empresa.",
+      "details": "Lo que su proveedor de servicios tiene registrado sobre su empresa. Verá sus cambios en cuanto usted guarde.",
+      "locations": "Las ubicaciones de su empresa y sus direcciones, tal como las ve su proveedor de servicios.",
+      "userManagement": "Las personas de su empresa que tienen una cuenta del portal del cliente, y sus roles."
     }
   },
   "notifications": {
     "title": "Notificaciones",
+    "description": "Las notificaciones que ha recibido en el portal del cliente, primero las más recientes.",
     "bellUnreadAria": "Notificaciones ({{unread}} sin leer)",
     "unreadDot": "Notificaciones sin leer",
     "reconnecting": "Reconectando...",

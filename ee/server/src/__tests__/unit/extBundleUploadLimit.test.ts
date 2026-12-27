@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'u1', user_type: 'internal' }, { tenant: 't1' }, ...args),
+  hasPermission: async () => true,
+}));
 vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ tenant: 't1', knex: {} })) }));
 vi.mock('../../lib/storage/s3-client', () => ({ getS3Client: () => ({ send: vi.fn() }), getBundleBucket: () => 'b' }));
 vi.mock('../../lib/storage/bundles/s3-bundle-store', () => ({ createS3BundleStore: () => ({ putObject: vi.fn() }) }));

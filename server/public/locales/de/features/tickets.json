@@ -1320,6 +1320,7 @@
   "settings": {
     "categories": {
       "title": "Kategorien",
+      "sectionDescription": "Ordnen Sie die Tickets eines Boards nach Thema. Jede Kategorie gehört zu einem Board und kann Unterkategorien haben.",
       "allBoards": "Alle Boards",
       "filterByBoard": "Nach Board filtern",
       "addCategory": "Kategorie hinzufügen",

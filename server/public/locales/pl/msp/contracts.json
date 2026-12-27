@@ -801,6 +801,7 @@
       "subtitleLabel": "Podtytuł faktury"
     },
     "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
+    "inactive": "Nieaktywna",
     "marketplaceBinding": {
       "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     }
@@ -3001,7 +3002,8 @@
       "invalidTemplateCurrency": "„{{currency}}” nie jest prawidłowym kodem waluty ISO 4217",
       "templateCurrencyHasPriceSet": "Ten szablon ma już cennik w {{currency}}. Usuń go, zanim ustawisz {{currency}} jako walutę bazową.",
       "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować.",
-      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy."
+      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy.",
+      "templateDraftLineRemoved": "Z tej wersji roboczej usunięto linię umowy. Kreator konfiguracji odtwarza wersję roboczą na podstawie szablonu umowy i ponownie dodałby tę linię. Sprawdź wersję roboczą i aktywuj ją na stronie umowy."
     },
     "pricingSchedule": {
       "endAfterEffective": "Data zakończenia musi być późniejsza niż data wejścia w życie",

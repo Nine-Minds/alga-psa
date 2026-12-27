@@ -24,6 +24,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ColumnDefinition } from '@alga-psa/types';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -196,6 +197,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.name'),
       dataIndex: 'type_name',
+      minWidth: '220px',
       render: (value: string, record: IInteractionType) => (
         <div className="flex items-center space-x-2">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
@@ -207,6 +209,7 @@ const InteractionTypesSettings: React.FC = () => {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
       width: '10%',
+      minWidth: '110px',
       render: (value: number) => (
         <span className="text-gray-600">{value || 0}</span>
       ),
@@ -215,6 +218,7 @@ const InteractionTypesSettings: React.FC = () => {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
       width: '10%',
+      minWidth: '90px',
       render: (_: any, record: IInteractionType) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -256,24 +260,21 @@ const InteractionTypesSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator 
-            layout="stacked" 
-            text={t('interactions.types.loading')}
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('interactions.types.loading')}
+          spinnerProps={{ size: 'md' }}
+        />
       </div>
     );
   }
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold mb-4 text-gray-800">{t('interactions.types.title')}</h3>
+    <>
+      <SettingsSection title={t('interactions.types.title')} description={t('interactions.types.description')}>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -287,11 +288,10 @@ const InteractionTypesSettings: React.FC = () => {
           pageSize={pageSize}
           onItemsPerPageChange={handlePageSizeChange}
         />
-        <div className="mt-4 flex gap-2">
-          <Button 
+        <SettingsRow>
+          <Button
             id='add-interaction-type-button'
-            onClick={() => setShowAddDialog(true)} 
-            className="bg-primary-500 text-white hover:bg-primary-600"
+            onClick={() => setShowAddDialog(true)}
           >
             <Plus className="h-4 w-4 mr-2" /> {t('interactions.types.actions.addType')}
           </Button>
@@ -311,8 +311,8 @@ const InteractionTypesSettings: React.FC = () => {
           >
             {t('interactions.types.actions.importStandard')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       <DeleteEntityDialog
         id="delete-interaction-type-dialog"
@@ -543,7 +543,7 @@ const InteractionTypesSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

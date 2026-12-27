@@ -172,7 +172,7 @@ export const CustomTabs = ({
 
   const defaultListClass = orientation === 'vertical'
     ? 'flex flex-col border-r border-border/60 space-y-1 pr-4'
-    : 'flex items-center border-b border-[rgb(var(--color-border-200))] mb-head';
+    : 'flex flex-wrap items-center border-b border-[rgb(var(--color-border-200))] mb-head';
 
   const defaultTriggerClass = orientation === 'vertical'
     ? 'w-full justify-start px-3 py-2 text-left text-sm text-muted-foreground hover:text-foreground border-l-2 border-transparent data-[state=active]:border-primary-500 data-[state=active]:text-primary-600'

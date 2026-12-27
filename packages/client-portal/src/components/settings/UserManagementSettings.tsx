@@ -4,7 +4,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
@@ -416,21 +417,25 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.firstName'),
       dataIndex: 'first_name',
       width: '15%',
+      minWidth: '130px',
     },
     {
       title: tProfile('clientSettings.users.lastName'),
       dataIndex: 'last_name',
       width: '15%',
+      minWidth: '130px',
     },
     {
       title: tProfile('clientSettings.users.email'),
       dataIndex: 'email',
       width: '20%',
+      minWidth: '210px',
     },
     {
       title: tProfile('clientSettings.users.phone'),
       dataIndex: 'phone',
       width: '12%',
+      minWidth: '140px',
       render: (value, record) => (
         <PhoneText value={record.phone} fallback={tProfile('account.notAvailable', { defaultValue: 'N/A' })} />
       ),
@@ -439,6 +444,7 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.roles'),
       dataIndex: 'user_id',
       width: '13%',
+      minWidth: '140px',
       render: (userId) => {
         const roles = userRoles[userId] || [];
         return (
@@ -454,6 +460,7 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
       width: '15%',
+      minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{tProfile('clientSettings.users.never', 'Never')}</span>;
@@ -477,6 +484,7 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.status'),
       dataIndex: 'is_inactive',
       width: '10%',
+      minWidth: '100px',
       render: (value, record) => (
         <Badge variant={record.is_inactive ? 'error' : 'success'}>
           {record.is_inactive ? tProfile('clientSettings.users.inactive') : tProfile('clientSettings.users.active')}
@@ -489,6 +497,7 @@ export function UserManagementSettings() {
       dataIndex: 'actions',
       sortable: false,
       width: '5%',
+      minWidth: '80px',
       render: (_, record) => (
         <div className="flex justify-center">
           <DropdownMenu>
@@ -528,125 +537,119 @@ export function UserManagementSettings() {
 
   if (error) {
     return (
-      <div className="bg-destructive/10 border border-destructive/30 rounded-md p-4">
-        <p className="text-destructive">{error}</p>
-      </div>
+      <Alert variant="destructive">
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
     );
   }
 
   if (loading) {
     return (
-      <div className="animate-pulse">
-        <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
-        <div className="h-32 bg-gray-200 rounded"></div>
+      <div className="animate-pulse space-y-field">
+        <div className="h-8 w-1/4 rounded bg-[rgb(var(--color-border-200))]"></div>
+        <div className="h-32 rounded bg-[rgb(var(--color-border-200))]"></div>
       </div>
     );
   }
 
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <div className="flex justify-between mb-4">
-          <div className="relative">
-            <SearchInput
-              placeholder={tProfile('clientSettings.users.searchUsers')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onClear={() => setSearchTerm('')}
-              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
+    <SettingsSection
+      wide
+      title={tProfile('clientSettings.tabs.userManagement')}
+      description={tProfile('clientSettings.groupDescriptions.userManagement')}
+    >
+      <SettingsRow>
+        <SearchInput
+          placeholder={tProfile('clientSettings.users.searchUsers')}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          onClear={() => setSearchTerm('')}
+          containerClassName="p-0"
+          className="w-64"
+        />
+      </SettingsRow>
+      <DataTable
+        id="client-portal-user-management-table"
+        data={filteredUsers}
+        columns={columns}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+      />
+      <SettingsRow>
+        <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
+      </SettingsRow>
+
+      {showNewUserForm && (
+        <SettingsPart title={tProfile('clientSettings.users.addNewUser')}>
+          <SettingsField label={tProfile('clientSettings.users.firstName')} htmlFor="firstName">
+            <Input
+              id="firstName"
+              value={newUser.firstName}
+              onChange={(e) => setNewUser({ ...newUser, firstName: e.target.value })}
             />
-          </div>
-          <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
-        </div>
-
-        {showNewUserForm && (
-          <div className="mb-4 p-4 border rounded-md">
-            <h3 className="text-lg font-semibold mb-2">{tProfile('clientSettings.users.addNewUser')}</h3>
-            <div className="space-y-2">
-              <div>
-                <Label htmlFor="firstName">{tProfile('clientSettings.users.firstName')}</Label>
-                <Input
-                  id="firstName"
-                  value={newUser.firstName}
-                  onChange={(e) => setNewUser({ ...newUser, firstName: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label htmlFor="lastName">{tProfile('clientSettings.users.lastName')}</Label>
-                <Input
-                  id="lastName"
-                  value={newUser.lastName}
-                  onChange={(e) => setNewUser({ ...newUser, lastName: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label htmlFor="email">{tProfile('clientSettings.users.email')}</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={newUser.email}
-                  onChange={(e) => {
-                    setNewUser({ ...newUser, email: e.target.value });
-                    // Clear error when user starts typing
-                    if (error) {
-                      setError(null);
-                    }
-                  }}
-                />
-              </div>
-              <div>
-                <Label htmlFor="password">{tProfile('auth.password')}</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={newUser.password}
-                    onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  >
-                    {showPassword ? (
-                      <Eye className="h-5 w-5 text-gray-400" />
-                    ) : (
-                      <EyeOff className="h-5 w-5 text-gray-400" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="role">{tProfile('clientSettings.users.roles')}</Label>
-                <CustomSelect
-                  value={newUser.roleId}
-                  onValueChange={(value) => setNewUser({ ...newUser, roleId: value })}
-                  options={availableRoles.map((role): SelectOption => ({
-                    value: role.role_id,
-                    label: role.role_name
-                  }))}
-                  placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
-                />
-              </div>
-              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create user')}</Button>
+          </SettingsField>
+          <SettingsField label={tProfile('clientSettings.users.lastName')} htmlFor="lastName">
+            <Input
+              id="lastName"
+              value={newUser.lastName}
+              onChange={(e) => setNewUser({ ...newUser, lastName: e.target.value })}
+            />
+          </SettingsField>
+          <SettingsField label={tProfile('clientSettings.users.email')} htmlFor="email">
+            <Input
+              id="email"
+              type="email"
+              value={newUser.email}
+              onChange={(e) => {
+                setNewUser({ ...newUser, email: e.target.value });
+                // Clear error when user starts typing
+                if (error) {
+                  setError(null);
+                }
+              }}
+            />
+          </SettingsField>
+          <SettingsField label={tProfile('auth.password')} htmlFor="password">
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center"
+              >
+                {showPassword ? (
+                  <Eye className="h-5 w-5 text-gray-400" />
+                ) : (
+                  <EyeOff className="h-5 w-5 text-gray-400" />
+                )}
+              </button>
             </div>
-          </div>
-        )}
-
-        <div className="mt-4">
-          <DataTable
-            id="client-portal-user-management-table"
-            data={filteredUsers}
-            columns={columns}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-          />
-        </div>
-      </CardContent>
+          </SettingsField>
+          <SettingsField label={tProfile('clientSettings.users.roles')} htmlFor="role">
+            <CustomSelect
+              value={newUser.roleId}
+              onValueChange={(value) => setNewUser({ ...newUser, roleId: value })}
+              options={availableRoles.map((role): SelectOption => ({
+                value: role.role_id,
+                label: role.role_name
+              }))}
+              placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
+            />
+          </SettingsField>
+          <SettingsRow>
+            <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create user')}</Button>
+          </SettingsRow>
+        </SettingsPart>
+      )}
 
       {/* Delete Confirmation Modal */}
       <DeleteEntityDialog
@@ -787,7 +790,7 @@ export function UserManagementSettings() {
           </div>
         </DialogContent>
       </Dialog>
-    </Card>
+    </SettingsSection>
   );
 }
 

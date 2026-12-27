@@ -402,7 +402,6 @@
       "description": "Zaawansowane zarządzanie pakietami autoryzacji jest dostępne w warstwie Pro. Zaktualizuj, aby zarządzać ponownie używalnymi pakietami zawężania."
     },
     "hero": {
-      "badge": "Obszar roboczy Pro",
       "title": "Pakiety autoryzacji",
       "subtitle": "Zarządzaj Pro zawężaniem dostępu z wersjami roboczymi, przypisaniami z zakresem i bezpieczną symulacją z jednego centrum sterowania.",
       "newBundle": "Nowy pakiet",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteka",
       "title": "Biblioteka pakietów autoryzacji",
       "description": "Przeglądaj status pakietu, zarządzaj zmianami cyklu życia i otwieraj dedykowany obszar roboczy dla jednego pakietu na raz.",
       "searchPlaceholder": "Szukaj pakietów według nazwy lub opisu",

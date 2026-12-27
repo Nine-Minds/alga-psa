@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportJobView, TenantExportList } from '@/lib/migrations/types';
@@ -117,52 +117,32 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
   const canManage = list?.canManage ?? false;
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <CardTitle>{t('importExport.export.home.title', { defaultValue: 'Exports' })}</CardTitle>
-            <CardDescription>
-              {t('importExport.export.home.description', { version: AMP_TRANSFER_VERSION, defaultValue: 'Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.' })}
-            </CardDescription>
-          </div>
-          {canManage && (
-            <div className="flex flex-col items-start gap-1 md:items-end">
-              <Button
-                id="tenant-export-new-button"
-                onClick={() => setNewExportOpen(true)}
-                disabled={Boolean(active)}
-                className="w-full md:w-auto"
-              >
-                {t('importExport.export.actions.new', { defaultValue: 'New export' })}
-              </Button>
-              {active && (
-                <span className="text-xs text-muted-foreground">
-                  {t('importExport.export.home.activeExplanation', { defaultValue: 'One export runs at a time. Wait for the current one to finish, or cancel it.' })}
-                </span>
-              )}
-            </div>
-          )}
-        </CardHeader>
-        <CardContent>
-          {loadError && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
-            </Alert>
-          )}
-          {actionError && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertDescription>{migrationDisplayErrorMessage(actionError, t)}</AlertDescription>
-            </Alert>
-          )}
+    <SettingsSections>
+      {/* Above the table: at the right, the seven columns do not fit in every language. */}
+      <SettingsSection
+        wide
+        title={t('importExport.export.home.title', { defaultValue: 'Exports' })}
+        description={t('importExport.export.home.description', { version: AMP_TRANSFER_VERSION, defaultValue: 'Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.' })}
+      >
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+          </Alert>
+        )}
+        {actionError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(actionError, t)}</AlertDescription>
+          </Alert>
+        )}
 
-          {isLoading ? (
-            <div className="flex h-40 items-center justify-center">
-              <Spinner size="md" />
-            </div>
-          ) : (list?.exports.length ?? 0) === 0 && !loadError ? (
-            <ExportsEmptyState />
-          ) : (
+        {isLoading ? (
+          <div className="flex h-40 items-center justify-center">
+            <Spinner size="md" />
+          </div>
+        ) : (list?.exports.length ?? 0) === 0 && !loadError ? (
+          <ExportsEmptyState />
+        ) : (
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -274,9 +254,25 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                 })}
               </TableBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+        {canManage && (
+          <SettingsRow className="items-center">
+            <Button
+              id="tenant-export-new-button"
+              onClick={() => setNewExportOpen(true)}
+              disabled={Boolean(active)}
+            >
+              {t('importExport.export.actions.new', { defaultValue: 'New export' })}
+            </Button>
+            {active && (
+              <span className="text-xs text-muted-foreground">
+                {t('importExport.export.home.activeExplanation', { defaultValue: 'One export runs at a time. Wait for the current one to finish, or cancel it.' })}
+              </span>
+            )}
+          </SettingsRow>
+        )}
+      </SettingsSection>
 
       <NewExportDialog
         isOpen={isNewExportOpen}
@@ -287,7 +283,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
           onSelectExport(exportJobId);
         }}
       />
-    </div>
+    </SettingsSections>
   );
 };
 
@@ -295,9 +291,9 @@ const ExportsEmptyState = (): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   return (
     <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
-      <h3 className="text-sm font-semibold text-foreground">
+      <p className="text-sm font-semibold text-foreground">
         {t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
-      </h3>
+      </p>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
         {t('importExport.export.home.empty.amp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.' })}
       </p>
