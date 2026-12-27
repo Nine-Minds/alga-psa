@@ -107,13 +107,13 @@ interface TemplateRowShape {
  * The tenant rows as they currently read. A derived row's stored body is whatever the system
  * template was when it was written; what the tenant has is the current system template, so that
  * is what gets classified and applied over. Without this a derived row would read as
- * "customized" the day after any system change and the apply would skip it. The palette is the
- * last applied one, the one classification compares against; brand assets are not needed here,
- * classification normalizes them away.
+ * "customized" the day after any system change and the apply would skip it. Each row is resolved
+ * in its own stored palette and decoration, exactly what the email resolver serves; callers then
+ * classify against the applied palette. Brand assets are not needed here, classification
+ * normalizes them away.
  */
 function withDerivedRowsResolved<T extends { tenantTemplates: TemplateRowShape[]; systemTemplates: TemplateRowShape[] }>(
   rows: T,
-  appliedPalette: EmailPaletteTokens | null | undefined,
 ): T {
   const systemByKey = new Map(rows.systemTemplates.map((row) => [rowKey(row.name, row.language_code), row]));
   return {
@@ -121,7 +121,7 @@ function withDerivedRowsResolved<T extends { tenantTemplates: TemplateRowShape[]
     tenantTemplates: rows.tenantTemplates.map((row) => {
       const systemRow = systemByKey.get(rowKey(row.name, row.language_code));
       if (!systemRow || !isUntouchedDerivation(row)) return row;
-      return { ...row, ...deriveTemplate(systemRow, appliedPalette ?? row.derived_palette!, decoratorFor(row.derived_decoration)) };
+      return { ...row, ...deriveTemplate(systemRow, row.derived_palette!, decoratorFor(row.derived_decoration)) };
     }),
   };
 }
@@ -187,7 +187,7 @@ export const getEmailBrandingStatusAction = withAuth(async (
     const suggestion = suggestEmailPalette({ theme: settings.theme, branding: settings.branding ?? null });
 
     const { systemTemplates, tenantTemplates } = withDerivedRowsResolved(
-      await loadTemplateRows(trx, tenant), palette?.appliedPalette,
+      await loadTemplateRows(trx, tenant),
     );
     const tenantByKey = new Map(tenantTemplates.map((row) => [rowKey(row.name, row.language_code), row]));
 
@@ -283,7 +283,7 @@ export const previewEmailBrandingApplyAction = withAuth(async (
     const palette = readEmailBrandingPalette(settings.emailBranding);
     if (!palette) throw new Error('No email branding palette has been saved');
 
-    const rows = withDerivedRowsResolved(await loadTemplateRowsForName(trx, tenant, name), palette.appliedPalette);
+    const rows = withDerivedRowsResolved(await loadTemplateRowsForName(trx, tenant, name));
     return { settings, palette, ...rows };
   });
 
@@ -325,7 +325,7 @@ export const applyEmailBrandingAction = withAuth(async (
     const palette = readEmailBrandingPalette(settings.emailBranding);
     if (!palette) throw new Error('No email branding palette has been saved');
 
-    const rows = withDerivedRowsResolved(await loadTemplateRows(trx, tenant), palette.appliedPalette);
+    const rows = withDerivedRowsResolved(await loadTemplateRows(trx, tenant));
     return { settings, palette, ...rows };
   });
 
@@ -453,7 +453,7 @@ export const removeEmailBrandingAction = withAuth(async (
     await requireSettingsUpdate(user, trx);
     const settings = await readTenantSettings(trx, tenant);
     const palette = readEmailBrandingPalette(settings.emailBranding);
-    const rows = withDerivedRowsResolved(await loadTemplateRows(trx, tenant), palette?.appliedPalette);
+    const rows = withDerivedRowsResolved(await loadTemplateRows(trx, tenant));
     return { settings, palette, ...rows };
   });
 

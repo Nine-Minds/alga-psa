@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampDerivedTemplate } from '@alga-psa/email/derivedTemplates';
 import { STOCK_EMAIL_PALETTE, applyEmailPalette, decorateBrandedHtml, resolveEmailPalette } from '@alga-psa/email/branding';
 import { fakeTenantDb, quoteBody } from '../../../../email/src/__tests__/helpers/quoteTemplateFixtures';
 
@@ -27,7 +28,7 @@ vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const { lookupEmailTemplate } = await import('@alga-psa/email/templateLookup');
-const { applyEmailBrandingAction } = await import('./emailBrandingActions');
+const { applyEmailBrandingAction, getEmailBrandingStatusAction } = await import('./emailBrandingActions');
 
 const PALETTE = { primary: '#aa2200', secondary: '#112233' };
 const TARGET = resolveEmailPalette(PALETTE);
@@ -80,5 +81,49 @@ describe('applyEmailBrandingAction records the decoration it wrote', () => {
     const html = (await served()).template.html_content;
     expect(html).not.toContain('data-alga-brand-logo');
     expect(html).not.toContain('Powered by AlgaPSA');
+  });
+});
+
+describe('a derived row stamped in stock colours under a brand palette', () => {
+  const BRAND = { primary: '#0f6e5a', secondary: '#f59e0b' };
+  const BRAND_TARGET = resolveEmailPalette(BRAND);
+
+  function installStockStamped() {
+    install({ ...BRAND, appliedPalette: BRAND_TARGET, appliedAt: '2026-01-01T00:00:00.000Z' }, BRANDING);
+    const content = { subject: NEW.subject, html_content: NEW.html_content, text_content: NEW.text_content };
+    const stamped = stampDerivedTemplate(content, { id: 7, ...content }, STOCK_EMAIL_PALETTE);
+    expect(stamped.derived_palette).toEqual(STOCK_EMAIL_PALETTE);
+    state.tables.tenant_email_templates = [{
+      id: 'row-1', tenant: TENANT, name: 'quote-email', language_code: 'en', ...stamped,
+    }];
+  }
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('is not reported as branded in the applied palette', async () => {
+    installStockStamped();
+    const status = await getEmailBrandingStatusAction();
+    const quote = status.templates.find((template: any) => template.name === 'quote-email' && template.language === 'en');
+    expect(quote?.state).not.toBe('branded');
+  });
+
+  it('is no longer skipped as "unchanged" by a plain apply, and a non-overwrite apply that includes it rewrites and re-stamps it', async () => {
+    installStockStamped();
+    const plain = await applyEmailBrandingAction({ names: ['quote-email'], languages: ['en'] } as any);
+    expect(plain.skipped).toEqual([{ name: 'quote-email', language: 'en', state: 'customized', reason: 'customized' }]);
+    expect(state.tables.tenant_email_templates[0].derived_palette).toEqual(STOCK_EMAIL_PALETTE);
+
+    const result = await applyEmailBrandingAction({ names: ['quote-email'], languages: ['en'], includeCustomized: ['quote-email'] } as any);
+    expect(result.failed).toEqual([]);
+    expect(result.skipped).toEqual([]);
+    expect(result.written.length).toBeGreaterThan(0);
+
+    const row = state.tables.tenant_email_templates.find((r: any) => r.name === 'quote-email');
+    expect(row.derived_palette).toEqual(BRAND_TARGET);
+    expect(row.derived_from_system_id).toBe(7);
+    expect(row.derived_snapshot_hash).toBeTruthy();
+    expect(row.html_content).toBe(decorateBrandedHtml(
+      applyEmailPalette(NEW.html_content, STOCK_EMAIL_PALETTE, BRAND_TARGET), row.derived_decoration,
+    ));
   });
 });
