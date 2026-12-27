@@ -8,7 +8,6 @@ import {
 import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
 import {
   EntraMappingValidationError,
-  findManagedTenantAssignmentConflicts,
   isEntraMappingConflictError,
   isEntraMappingValidationError,
 } from '@ee/lib/integrations/entra/mapping/validation';
@@ -173,12 +172,6 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   const sharedDirectoryWritesEnabled = isEntraSharedDirectoryWritesEnabled();
-  if (!sharedDirectoryWritesEnabled) {
-    const conflicts = findManagedTenantAssignmentConflicts(normalizedMappings);
-    if (conflicts.length > 0) {
-      return badRequest(conflicts[0].message);
-    }
-  }
 
   const invalidMappedDecision = normalizedMappings.find(
     (mapping) => mapping.mappingState === 'mapped' && !mapping.clientId

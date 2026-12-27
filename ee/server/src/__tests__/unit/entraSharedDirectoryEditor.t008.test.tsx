@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EntraTenantMappingTable } from '@ee/components/settings/integrations/EntraTenantMappingTable';
 import { EntraClientsTab } from '@ee/components/settings/integrations/entra/EntraClientsTab';
 import { EntraSharedDirectoryEditorDialog } from '@ee/components/settings/integrations/entra/EntraSharedDirectoryEditorDialog';
+import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
 import type { EntraConfirmedMapping } from '@alga-psa/integrations/actions';
 
 const {
@@ -1450,5 +1451,51 @@ describe('S16 Shared Entra Directory Multi-Client Editor & Lifecycle UI (F040, F
 
     fireEvent.click(document.getElementById('entra-shared-row-remove-draft-b')!);
     expect(document.getElementById('entra-shared-row-card-draft-b')).toBeNull();
+  });
+
+  it('T018 live default: exposes multi-row editor controls when driven by the live sharedDirectoryWrites capability and renders zero raw UUIDs', async () => {
+    const liveCapability = isEntraSharedDirectoryWritesEnabled();
+    expect(liveCapability).toBe(true);
+
+    getEntraMappingPreviewMock.mockResolvedValue({
+      success: true,
+      data: {
+        autoMatched: [
+          {
+            managedTenantId: UUID_MT_SHARED,
+            entraTenantId: UUID_ENTRA_SHARED,
+            displayName: 'Contoso Live Shared Directory',
+            primaryDomain: 'live-shared.contoso.test',
+            sourceUserCount: 40,
+            mappingState: 'mapped',
+            mappedClientId: UUID_CLIENT_A,
+            existingMapping: {
+              mappingId: UUID_MAP_A,
+              clientId: UUID_CLIENT_A,
+              clientName: 'Alpha Corp',
+              mappingState: 'mapped',
+              clientPortalEntraProvisioningMode: 'built_in',
+              clientPortalEntitlementGroupId: UUID_GRP_PORTAL_ALPHA,
+            },
+            match: {
+              clientId: UUID_CLIENT_A,
+              clientName: 'Alpha Corp',
+              confidenceScore: 1,
+              reason: 'exact_domain',
+            },
+          },
+        ],
+        fuzzyCandidates: [],
+        unmatched: [],
+      },
+    });
+
+    const { container } = render(
+      <EntraTenantMappingTable sharedDirectoryWrites={liveCapability} />
+    );
+    await screen.findByText('Contoso Live Shared Directory');
+
+    expect(document.getElementById(`entra-manage-clients-${UUID_MT_SHARED}`)).not.toBeNull();
+    assertNoRawUuidsVisible(container);
   });
 });
