@@ -2,6 +2,12 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-27 — Time sheets ignore scalar notes on create and update
+
+The OpenAPI schemas for `POST /api/v1/time-sheets` and `PUT /api/v1/time-sheets/{id}` now list only supported request fields. Clients can still send scalar `notes` with valid requests. The API ignores the value and never saves or returns it. A permitted PUT containing only that field returns the current sheet.
+
+Use `approval_notes` on the approval endpoint or post free-form comments to `/api/v1/time-sheets/{id}/comments`. The `notes` array in detailed responses continues to show submission and approval history.
+
 ## 2026-12-25 — Project tasks: deletes refused when time is logged, new task webhook events
 
 **Affected:** `DELETE /api/v1/projects/tasks/{taskId}`, `DELETE /api/v1/projects/{id}/phases/{phaseId}`; project webhooks
